@@ -30,6 +30,10 @@ argus/adapters/__init__.py).  No I/O lives in this module.
 import dataclasses
 import re
 
+# Interface constant (v0.0.2 Task 4, argus.interfaces.MethodologyAdapter);
+# the classify/detect logic below is untouched by the seam declaration.
+methodology_id = "superpowers"
+
 # `superpowers:<name>` — also covers the `skill_view("superpowers:` form,
 # which contains the same substring.  VERIFIED@hermes main git.14c58b5
 # (2026-11-30 probe): the marker rides in skill_view/delegate arguments.
