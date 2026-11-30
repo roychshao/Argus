@@ -23,7 +23,10 @@ same id + same content -> ("duplicate", None); same id + different content
 arrival is the fact. Duplicate comparison canonicalizes JSON with
 sort_keys before comparing, so wire key order can never fabricate an
 id-conflict; payloads/records are stored as TEXT via
-json.dumps(..., sort_keys=True, separators=(",", ":")).
+json.dumps(..., sort_keys=True, separators=(",", ":")).  bytes values
+(real state.db BLOB columns) cross that boundary losslessly as
+{"__bytes_b64__": base64} markers — see BYTES_KEY below; never str()-coerced,
+never dropped.
 
 On the raw plane, "content" is the payload JSON ONLY (contract phrase:
 同 id、同內容 — 內容 = payload). received_at is an ingestion-side stamp,
@@ -50,6 +53,7 @@ caller's job (argus.events, Tasks 3/5). The connection is opened with
 check_same_thread=False plus an internal lock so the v0.0.3 FastAPI server
 (threadpool route handlers) can share one Store safely.
 """
+import base64
 import json
 import sqlite3
 import threading
@@ -59,6 +63,51 @@ from typing import Iterator
 # Canonical JSON encoding used for BOTH storage and duplicate comparison:
 # key order and whitespace on the wire must never change identity.
 _DUMP = dict(sort_keys=True, separators=(",", ":"))
+
+#: Self-describing, lossless encoding for bytes/bytearray values that meet
+#: json.dumps — real state.db rows carry BLOB columns (e.g. messages
+#: .display_identity) and sqlite hands them to us as `bytes` (fix round 1,
+#: blade-6 smoke: importing a real home crashed with
+#: "TypeError: Object of type bytes is not JSON serializable"). A BLOB is
+#: mapped to {"__bytes_b64__": <base64 text>} — never str()-coerced (the
+#: repr "b'\\x00..'" would rewrite bytes into lies) and never dropped
+#: (storage-policy §1: the raw plane is verbatim). base64 is injective and
+#: the marker key names the type, so the value is decodable back to the
+#: exact original bytes (pinned per-row in
+#: tests/test_backend_import.py::test_real_state_db_imports_verbatim).
+#: The encoding lives at the SERIALIZER boundary (json_bytes_default is
+#: wired as default= into every backend json.dumps site): in-memory dicts
+#: keep real bytes; only stored TEXT and wire serializations carry the
+#: marker form. Honesty tradeoff, stated: downstream full-text scans
+#: (interpretation fingerprint sweep) see the base64 marker, not raw bytes
+#: — binary payloads were never greppable text, and the lossless
+#: round-trip through source.raw_ref remains the cure
+#: (contracts/semantic-pipeline.md §Full-Text). Values no json.dumps can
+#: take (sets, custom objects...) still raise TypeError — honest, loud.
+BYTES_KEY = "__bytes_b64__"
+
+
+def json_bytes_default(obj):
+    """json.dumps(default=) hook: encode bytes losslessly, pass nothing else.
+
+    Anything that is not a bytes-like raises TypeError from json itself
+    (this hook re-raises for unknown types) — coercion of the uncoercible
+    stays forbidden."""
+    if isinstance(obj, (bytes, bytearray, memoryview)):
+        return {BYTES_KEY: base64.b64encode(bytes(obj)).decode("ascii")}
+    raise TypeError(f"Object of type {type(obj).__name__} "
+                    "is not JSON serializable")
+
+
+def decode_bytes_marker(value):
+    """Inverse of BYTES_KEY encoding: marker dict -> original bytes.
+    Non-markers pass through unchanged (single values; iterate dicts to
+    undo a whole payload)."""
+    if (isinstance(value, dict) and set(value) == {BYTES_KEY}
+            and isinstance(value[BYTES_KEY], str)):
+        return base64.b64decode(value[BYTES_KEY], validate=True)
+    return value
+
 
 _DDL = (
     """
@@ -119,7 +168,7 @@ _DDL = (
 
 
 def _canonical_json(value: object) -> str:
-    return json.dumps(value, **_DUMP)
+    return json.dumps(value, default=json_bytes_default, **_DUMP)
 
 
 class Store:

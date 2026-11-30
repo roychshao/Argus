@@ -16,13 +16,14 @@ Covers the plan's Task 2 Step 1 key cases:
 Dict-plane round-trip against argus.events.CanonicalEvent is exercised in
 test_canonical_roundtrip_matches_dataclass.
 """
+import base64
 import json
 import sqlite3
 
 import pytest
 
 from argus import events
-from argus.backend.storage import Store
+from argus.backend.storage import Store, decode_bytes_marker
 
 
 # ------------------------------------------------------------------ builders
@@ -341,3 +342,41 @@ def test_reopen_persistence(tmp_path):
         assert s2._con.execute("PRAGMA journal_mode").fetchone()[0].lower() == "wal"
     finally:
         s2.close()
+
+
+# ------------------------------------------------------ bytes / BLOB plane
+
+def test_bytes_payload_encodes_losslessly_at_the_boundary(store):
+    """Real state.db rows carry BLOB columns (fix round 1, blade-6 smoke).
+    They cross json.dumps as {'__bytes_b64__': base64} — lossless and
+    self-describing; no str() coercion, no drop, no crash."""
+    blob = b"\x00\xff\x13binary\xff"
+    rec = raw_record(payload={"content": "ok", "ident": blob})
+    assert store.write_raw(rec) == ("accepted", None)
+    stored = store._con.execute(
+        "SELECT payload FROM raw WHERE raw_id = ?", (rec["raw_id"],)
+    ).fetchone()[0]
+    parsed = json.loads(stored)  # the TEXT column is valid JSON
+    assert parsed["ident"] == {"__bytes_b64__":
+                               base64.b64encode(blob).decode("ascii")}
+    assert parsed["content"] == "ok"
+    got = store.get_raw(rec["raw_id"].rsplit("/", 1)[-1])
+    assert decode_bytes_marker(got["payload"]["ident"]) == blob
+    # re-write: the SAME bytes (even a fresh object) compare duplicate —
+    # encoding is deterministic, so RF3 idempotency survives real data
+    assert store.write_raw(raw_record(payload={"content": "ok",
+                                               "ident": bytes(blob)})) == \
+        ("duplicate", None)
+    # different bytes under the same id -> honest id-conflict, row untouched
+    assert store.write_raw(raw_record(payload={"content": "ok",
+                                               "ident": b"other"})) == \
+        ("rejected", "id-conflict")
+    assert store.get_raw(rec["raw_id"].rsplit("/", 1)[-1])["payload"]["ident"] \
+        == parsed["ident"]
+
+
+def test_non_json_type_other_than_bytes_still_raises(store):
+    """Only bytes-like values are encoded — a set stays an honest TypeError
+    (no silent coercion of the uncoercible)."""
+    with pytest.raises(TypeError):
+        store.write_raw(raw_record(payload={"weird": {1, 2}}))

@@ -73,7 +73,7 @@ from .interpretation import load_declared, scan_run
 from .normalizers.hermes import (MAPPING_VERSION, MAPS_DIR, canonicalize,
                                  load_tool_map)
 from .sse import EventBus
-from .storage import Store
+from .storage import Store, json_bytes_default
 
 __all__ = ["ingest_events", "declared_with_warning", "MAX_EVENTS",
            "MAX_BODY_BYTES", "UUID7_RE"]
@@ -176,7 +176,8 @@ def ingest_events(store: Store, batch: dict, *, bus: EventBus | None = None,
 
     # ---------------------------------------------------------- transport
     wire = {"events": events, "origin": origin}
-    if len(json.dumps(wire, separators=(",", ":")).encode("utf-8")) > MAX_BODY_BYTES:
+    if len(json.dumps(wire, separators=(",", ":"),
+                      default=json_bytes_default).encode("utf-8")) > MAX_BODY_BYTES:
         return 413, _envelope("batch-too-large",
                               "wire body exceeds the 4 MB batch cap — split and resend")
     if not isinstance(origin, str) or origin not in _ORIGINS:

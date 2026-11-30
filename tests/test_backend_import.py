@@ -24,7 +24,11 @@ rulings R1/R4 assign those at the importer level; every event the importer
 persists must pass CanonicalEvent.from_dict (iron-law enforcement at the
 caller, per storage.py's docstring).
 """
+import base64
 import json
+import shutil
+import sqlite3
+from pathlib import Path
 
 import pytest
 
@@ -539,3 +543,95 @@ def test_cli_main_writes_into_store_file(store, tmp_path):
         assert set(s2.run_ids()) == {"x", "y"}
     finally:
         s2.close()
+
+
+# ---------------------------------------------------- real state.db (BLOBs)
+
+REAL_DB = Path(__file__).resolve().parents[1] / "fixtures" / "real" / "state.db"
+
+
+def _copy_real_home(dest):
+    """fixtures/real/README.md: always copy the full state.db* set —
+    never state.db alone (WAL sidecar caveat)."""
+    dest.mkdir(parents=True)
+    for f in sorted(REAL_DB.parent.glob("state.db*")):
+        shutil.copy2(f, dest / f.name)
+    return dest
+
+
+@pytest.mark.skipif(
+    not REAL_DB.is_file(),
+    reason="real fixture drop zone empty (fixtures/real/ is git-ignored; "
+           "drop ~/.hermes/state.db* there to enable)")
+def test_real_state_db_imports_verbatim(store, tmp_path):
+    """v0.0.3 acceptance: Historical Import of REAL runs. The real state.db
+    carries BLOB columns (messages.display_identity); they must cross the
+    store boundary losslessly via the self-describing __bytes_b64__ encoding
+    — never str()-coerced, never dropped (fix round 1, blade-6 smoke)."""
+    home = _copy_real_home(tmp_path / "real_home")
+    src = sqlite3.connect(f"file:{REAL_DB}?mode=ro", uri=True)
+    blob_rows = src.execute(
+        "SELECT id, display_identity FROM messages"
+        " WHERE typeof(display_identity) = 'blob'").fetchall()
+    src.close()
+    assert blob_rows, "real fixture expected to carry BLOB columns"
+
+    res = import_home(store, home)          # must not raise (was: TypeError)
+    assert res["accepted"] > 0
+    assert res["rejected"] == 0
+
+    # every raw payload round-trips through the store's own TEXT column
+    con = sqlite3.connect(store.path)
+    payloads = con.execute("SELECT payload FROM raw").fetchall()
+    n_native = con.execute("SELECT COUNT(*) FROM raw").fetchone()[0]
+    n_canon = con.execute("SELECT COUNT(*) FROM canonical").fetchone()[0]
+    con.close()
+    assert len(payloads) == n_native == len(list(store.iter_raw()))
+    for (text,) in payloads:
+        assert isinstance(json.loads(text), dict)   # valid JSON TEXT
+
+    # per-row losslessness: each source BLOB equals, byte for byte, the
+    # base64-decode of its marker in the imported raw payload
+    by_native = {r["native_id"]: r["payload"] for r in store.iter_raw()}
+    marker_keys = sum(
+        1 for p in by_native.values()
+        if isinstance(p.get("display_identity"), dict)
+        and set(p["display_identity"]) == {"__bytes_b64__"})
+    assert marker_keys == len(blob_rows)
+    for mid, raw_bytes in blob_rows:
+        enc = by_native[str(mid)]["display_identity"]["__bytes_b64__"]
+        assert base64.b64decode(enc, validate=True) == raw_bytes
+
+    # get_raw works on sampled event_ids (head / middle / tail)
+    ids = [r["raw_id"].rsplit("/", 1)[-1] for r in store.iter_raw()]
+    for eid in (ids[0], ids[len(ids) // 2], ids[-1]):
+        got = store.get_raw(eid)
+        assert got is not None and got["raw_id"].endswith("/" + eid)
+        assert json.loads(json.dumps(got["payload"])) == got["payload"]
+
+    # canonical plane survived the real data
+    assert n_canon > 0
+
+    # RF3 pinned against REAL bytes-bearing rows: same dataset_id re-import
+    # lands all-duplicate, zero rewrite, zero rejection
+    first = json.dumps([dict(r) for r in store.iter_raw()], sort_keys=True)
+    res2 = import_home(store, home, dataset_id=res["dataset_id"])
+    assert res2["accepted"] == 0 and res2["rejected"] == 0
+    assert res2["duplicate"] == res["accepted"] + res["duplicate"]
+    again = json.dumps([dict(r) for r in store.iter_raw()], sort_keys=True)
+    assert again == first
+
+
+@pytest.mark.skipif(
+    not REAL_DB.is_file(),
+    reason="real fixture drop zone empty (git-ignored)")
+def test_real_state_db_cli_smoke_twice(tmp_path):
+    """The exact blade-6 crash command, twice: run1 accepts, run2 is
+    all-duplicate, neither run traces back."""
+    home = _copy_real_home(tmp_path / "h")
+    db = tmp_path / "x.db"
+    r1 = main([str(home), "--store", str(db), "--dataset-id", "dreal"])
+    assert r1["accepted"] > 0
+    r2 = main([str(home), "--store", str(db), "--dataset-id", "dreal"])
+    assert r2["accepted"] == 0 and r2["rejected"] == 0
+    assert r2["duplicate"] == r1["accepted"] + r1["duplicate"]

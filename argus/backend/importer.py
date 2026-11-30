@@ -59,7 +59,7 @@ from ..events import new_event_id
 from ..runtimes import hermes as rh
 from .ingest import MAX_EVENTS, ingest_events
 from .normalizers.hermes import native_type_of, sessions_to_raw_events
-from .storage import Store
+from .storage import Store, json_bytes_default
 
 __all__ = ["import_home", "derive_all", "main"]
 
@@ -185,7 +185,8 @@ def _run_batches(plan: list[tuple[dict, list[dict]]]):
         size = 64
         first = True
         for ev in evs:
-            est = len(json.dumps(ev, separators=(",", ":"))) + 2
+            est = len(json.dumps(ev, separators=(",", ":"),
+                                 default=json_bytes_default)) + 2
             if chunk and (len(chunk) >= CHUNK_MAX_EVENTS
                           or size + est > CHUNK_MAX_BYTES):
                 batches.append((chunk, tws if first else []))

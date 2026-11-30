@@ -54,6 +54,7 @@ import tomllib
 from pathlib import Path
 
 from ...events import (EventSource, EventTrace, new_event_id)
+from ..storage import json_bytes_default
 from ...runtimes.hermes import (_call_ids, _connect_ro, _excerpt, _iso,
                                 _mapping, _parse_json, _result_says_failure,
                                 _session_status)
@@ -282,7 +283,7 @@ def _message_events(raw: dict, payload: dict, ctx: dict | None) -> list[dict]:
                 continue
             args = func.get(k["call_args_key"]) if isinstance(func, dict) else None
             if args is not None and not isinstance(args, str):
-                args = json.dumps(args)
+                args = json.dumps(args, default=json_bytes_default)
             out.append(_event(
                 raw, payload, "message", occurred, trace, "tool_call",
                 {"name": name,

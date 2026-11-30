@@ -31,7 +31,7 @@ from .ingest import MAX_BODY_BYTES, ingest_events
 from .query import (decode_cursor, interpretation_view, instance_info,
                     list_runs_page, run_detail, run_events_page, run_exists)
 from .sse import EventBus
-from .storage import Store
+from .storage import Store, json_bytes_default
 
 __all__ = ["create_app"]
 
@@ -190,7 +190,8 @@ def create_app(store: Store, bus: EventBus | None = None) -> FastAPI:
                 # the client refetches the backlog via /events (see sse.py).
                 yield ": reconnect-too-old\n\n"
             async for ev in bus.subscribe(last_event_id):
-                data = json.dumps(ev, sort_keys=True, separators=(",", ":"))
+                data = json.dumps(ev, sort_keys=True, separators=(",", ":"),
+                                default=json_bytes_default)
                 yield f"id: {ev['event_id']}\ndata: {data}\n\n"
 
         return StreamingResponse(frames(), media_type="text/event-stream")

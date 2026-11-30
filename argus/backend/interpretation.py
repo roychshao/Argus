@@ -52,7 +52,7 @@ from pathlib import Path
 
 from ..adapters.superpowers import _MARKER_RE
 from ..events import new_event_id
-from .storage import Store
+from .storage import Store, json_bytes_default
 
 __all__ = ["FINGERPRINTS", "PRODUCED_BY", "DECLARED_REF",
            "scan_run", "load_declared"]
@@ -125,7 +125,7 @@ def _fingerprint_hits(store: Store, events: list[dict]):
         raw = store.get_raw(ev["event_id"])
         if raw is None:
             continue  # honest absence: an orphan canonical is no evidence
-        text = json.dumps(raw["payload"])
+        text = json.dumps(raw["payload"], default=json_bytes_default)
         for adapter in sorted(FINGERPRINTS):
             for marker in sorted(FINGERPRINTS[adapter].findall(text)):
                 # R-A dedupe: identical value+ref appears exactly once
