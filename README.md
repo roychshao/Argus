@@ -158,7 +158,7 @@ v0.0.2 is contracts-only, so the three remaining park-outs below close by
   (pending) and `argus/runtimes/hermes.py:470` (goal cap).
 - **Concurrency** — ownership settled in the contracts: store/wiring
   boundaries per integration-contract §1, idempotency/buffer semantics per
-  reliability-spec §6; the process-global `WARNINGS` ledger is documented as
+  reliability-spec §2/§5; the process-global `WARNINGS` ledger is documented as
   the v0.0.2 reality in `argus/interfaces.py`. `plugin_api._CACHE`
   retirement lands in v0.0.3 with the standalone backend's per-request
   readers (the benign-race exposure today is dashboard-threadpool-only).
