@@ -504,6 +504,32 @@ def test_resolved_trailing_tool_row_not_pending_done(tmp_path, home_builder):
     assert run.summary_row()["status"] == "done"
 
 
+def test_partially_resolved_trailing_tool_row_stays_unknown(tmp_path, home_builder):
+    # Fix round 1 (polish D hole): an assistant row launches TWO calls; the
+    # transcript ends after only ONE result row under cli_close.  The trailing
+    # tool row resolves its own call, but the sibling call has NO result row --
+    # an unresolved tool call at close -> unknown, never a fabricated done
+    # (_session_status contract: no completion evidence).
+    home = home_builder.make(tmp_path / "pt", sessions=[{
+        "id": "part", "started_at": 1.0, "end_reason": "cli_close",
+        "messages": [
+            home_builder.user("go"),
+            home_builder.assistant(calls=[
+                home_builder.call("read_file", arguments={"path": "a"},
+                                  id="call_part1"),
+                home_builder.call("read_file", arguments={"path": "b"},
+                                  id="call_part2"),
+            ], ts=2.0),
+            {"role": "tool", "content": "{}", "tool_name": "read_file",
+             "tool_call_id": "call_part1"},  # only call_part1 resolved
+        ],
+    }])
+    run = list_runs(home)[0]
+    worker = run.stages[0].worker
+    assert [c.ok for c in worker.tools] == [True, False]  # part2 unresolved
+    assert run.summary_row()["status"] == "unknown"
+
+
 def test_orphan_trailing_tool_row_stays_unknown(tmp_path, home_builder):
     # Polish D counter-case (unchanged): a tool row whose call was never
     # launched by an assistant turn stays the conservative pending tail.

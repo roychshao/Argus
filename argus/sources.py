@@ -292,7 +292,11 @@ def _analyze(home: Path, sid: str) -> dict:
             # following assistant row recomputes below).  Only an orphan
             # tool row (never launched) keeps the conservative heuristic.
             tid = r["tool_call_id"]
-            pending = tid is None or str(tid) not in launched
+            # Fix round 1: resolving THIS row is not enough -- any OTHER
+            # launched call still lacking a result row keeps the tail pending
+            # (partial resolution must never fabricate `done`).
+            pending = (tid is None or str(tid) not in launched
+                       or any(c not in results for c in launched))
         elif r["role"] == k["role_assistant"]:
             if r["content"]:
                 last_assistant = r["content"]
