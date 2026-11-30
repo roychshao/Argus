@@ -15,7 +15,7 @@ Argus 是一個 **Standalone、Local-first、Agent-Agnostic 的 Observability Pl
 |---|---|---|
 | **1. Agent Integrations** | 裝在 Agent 環境的 Plugin/Hook/Adapter:擷取事件→轉成 Argus Event Protocol→送到 Ingestion Endpoint;必要時 Offline Buffer+Retry | 不是完整 Collector;不做儲存與正規化 |
 | **2. Ingestion Layer**(Backend 內) | 接收/驗證事件、Event ID 與 Idempotency、緩衝與可靠寫入、ordering metadata、**保存 Raw Events** | 不解釋方法論 |
-| **3. Processing & Semantic Layer** | Runtime Normalization(Hermes/Claude Code/Codex 原生語義→Canonical)+ Methodology Interpretation(Superpowers/Hephaestus/Kanban→Stage 語義) | 不虛構來源沒有的語義 |
+| **3. Processing & Semantic Layer** | Runtime Normalization(Hermes/Claude Code/Codex 原生語義→Canonical)+ Methodology Interpretation(Superpowers/Kanban/…→Stage 語義;解釋產物入 Interpretation Store,不進事實流——ADR-0001) | 不虛構來源沒有的語義 |
 | **4. Argus Core** | Canonical Trace Model(Run→Stage→Worker→Event/Activity→Artifact)、Storage、Query API;保留 source_runtime/native_id/native_type/timestamp/raw_reference/metadata/provenance | 不抹除 runtime-specific metadata |
 | **5. Datasource-driven Dashboard** | 透過 **Datasource Registry** 連 Argus Backend(Name/Endpoint/Connection type/Auth/Status);一個 Dashboard 可連多個 Argus Instance(本機/LAN/遠端) | **不直接讀任何 Agent Runtime 原始資料** |
 
@@ -35,7 +35,7 @@ Argus 是一個 **Standalone、Local-first、Agent-Agnostic 的 Observability Pl
 
 ## 目前階段
 
-**v0.0.1 ✅、v0.0.1.1 ✅、v0.0.2 ✅**(tag `v0.0.2`,142 tests 綠;Roy 2026-11-30 親批 Event Protocol＋Ingestion API 兩份契約)。純契約版:contracts/ 四檔+examples、events.py 物化、interfaces 三 Protocol、sources 歸位 runtimes/(零行為變更)。**下一步 = v0.0.3(Standalone Backend + Dashboard,技術選型仍 proposed)**。
+**v0.0.1 ✅、v0.0.1.1 ✅、v0.0.2 ✅**(tag `v0.0.2`,142 tests 綠;Roy 2026-11-30 親批 Event Protocol＋Ingestion API 兩份契約)。純契約版:contracts/ 四檔+examples、events.py 物化、interfaces 三 Protocol、sources 歸位 runtimes/(零行為變更)。**下一步 = v0.0.2.1(Semantic-Pipeline Contracts Addendum,spec-only;2026-11-30 架構校準插入,見版本路線)→ v0.0.3(Standalone Backend + Dashboard,技術選型仍 proposed)**。
 
 ## 版本路線
 
@@ -73,14 +73,26 @@ Argus 是一個 **Standalone、Local-first、Agent-Agnostic 的 Observability Pl
   4. 四條遺留 UNVERIFIED 各自歸檔到明确契約條目(解决或標記為 v0.0.3 前提)。
 - **Exit Criteria**:Roy 核准 Event Protocol 與 Ingestion API 兩份契約。
 
-### v0.0.3 — Standalone Argus Backend & Dashboard(依賴 v0.0.2)
+### v0.0.2.1 — Semantic-Pipeline Contracts Addendum(依賴 v0.0.2 ✅;插入理由見 docs/adr/0001–0004)
+
+- **Goals**:補上 v0.0.2 未涵蓋的語義管線契約——Activity Taxonomy、Workflow Detection/Resolution、Methodology Interpretation 與解釋記錄;修掉校準報告 C1–C3 三個契約衝突。**spec-only,零行為變更,不動 contracts/ 現有四檔**(修改既有契約屬本版刀內工作)。
+- **Scope**:
+  - 新增 `contracts/semantic-pipeline.md`:證據模型(fingerprint|declared,無 confidence 分數)、解釋記錄 schema(ADR-0001 欄位表)、判測全文規則(ADR-0002 §6)。
+  - 新增 `contracts/activity-taxonomy.md`:標準活動詞彙與 tool_call→活動映射的存放位置(ADR-0003 §4;core schema 不收方法論專有名詞)。
+  - openapi 最小修訂:`methodology` 枚舉開放化、`stage_marker` description 改寫、`InstanceInfo.capabilities.contract_version`(ADR-0003/0004)。
+  - ADR-0003 §5 顯示剖面欄位定義(UI 實作不在本版)。
+- **Deliverables**:兩份新契約、openapi 修訂 diff、更新版 Contract Gap Matrix(3.2/3.3 無 Missing 殘留)、contract tests 更新。
+- **Acceptance**:既有 142+ 測試綠;Gap Matrix 複驗;向後相容(已批值語義不變,只放寬不收緊)。
+- **Exit Criteria**:Roy 批 `semantic-pipeline.md` 與 `activity-taxonomy.md`。
+
+### v0.0.3 — Standalone Argus Backend & Dashboard(依賴 v0.0.2.1)
 
 - **Goals**:Argus 可獨立啟動,不再依賴 Hermes Web Server/SDK。
-- **Backend**:獨立 Ingestion API(收 v0.0.2 契約的實作:驗證/去重/錯誤處理)、Raw Event Storage、Canonical Trace Storage、Query API、Historical Import pipeline。
+- **Backend**:獨立 Ingestion API(收 v0.0.2 契約的實作:驗證/去重/錯誤處理)、Raw Event Storage、Canonical Trace Storage、**Interpretation Store(解釋記錄+revision 鏈,ADR-0001)**、Query API、Historical Import pipeline(**含判測全文規則實作**:fingerprint 匹配經 raw_ref 回查全文,清掉 goal 500 字元截斷欠帳——ADR-0002 §6)。
 - **Dashboard**:獨立 Web UI;**Datasource Registry**(新增/編輯/移除/測試連線);Project/Run 瀏覽;Runtime filter;Trace/Worker/Artifact 檢視;mobile-friendly responsive。
 - **Deployment**:Local-first;Docker Compose;Backend 無 Dashboard 亦獨立收集;Hermes Plugin 降為 optional 相容入口。
 - **Proposed 技術選型(未定案)**:FastAPI / React+TS / Tailwind+shadcn-ui / SQLite / SSE。
-- **Acceptance**:未裝 Hermes 的機器 `docker compose up` → 透過 Hermes Historical Import 匯入的 run 可完整回放;透過 Ingestion API 收的事件可即時看(SSE);Datasource 断線時 UI 誠實降級。
+- **Acceptance**:未裝 Hermes 的機器 `docker compose up` → 透過 Hermes Historical Import 匯入的 run 可完整回放;透過 Ingestion API 收的事件可即時看(SSE);Datasource 断線時 UI 誠實降級;**先判 unrecognized 的 run 其後取得明確證據時,可重放且辨識歷程可見(revision 鏈,ADR-0001)**。
 
 ### v0.0.4 — Multi-Runtime Agent Integrations(依賴 v0.0.3)
 
@@ -91,7 +103,7 @@ Argus 是一個 **Standalone、Local-first、Agent-Agnostic 的 Observability Pl
 
 ### v0.0.5 — Multi-Methodology Support(依賴 v0.0.4)
 
-- **Scope**:Methodology Adapters:Superpowers、Hephaestus、Kanban-based、native/未結構化;自動識別。Kanban 工作流語義在此版。
+- **Scope**:Methodology Adapters:Superpowers、Kanban-based、native/未結構化(自動呈現);辨識只依決定性證據(fingerprint/declared),無命中一律 `unrecognized`——ADR-0002。Kanban 工作流語義在此版。各方法論可依 adapter 顯示剖面走不同前端呈現(剖面欄=ADR-0003 §5);非開發活動的 run 照常顯示＋「未觀察到開發活動」標註。
 - **Acceptance**:可識別者正確標註;不可識別者走一般 Run/Event 視圖且資料完整;新增方法論不改 Core。
 
 ### v0.0.6 — Artifact Intelligence(依賴 v0.0.4)
@@ -113,7 +125,8 @@ Argus 是一個 **Standalone、Local-first、Agent-Agnostic 的 Observability Pl
 
 **已定案(本文件)**:六段管線職責分工;Integration≠Collector;Datasource=對 Backend 不是對 Runtime;Raw/Canonical 分離;雙匯入路徑同模型;read-only;OTLP 暫不實作。
 **已定案(11/30 補記)**:API contract 格式=OpenAPI;事件採**扁平 CanonicalEvent+tree-reference**,不採 OTel 三層包覆(設計=docs/superpowers/specs/2026-11-30-argus-v002-kickoff.md)。
-**待 v0.0.2 定案**:Event Protocol 欄位級細節(kind 枚舉定稿)、Idempotency/ordering 機制選型、Ingestion API 形態(HTTP POST 批 vs 流)。
+**已定案(11/30 補記 2,架構校準;Roy 裁決)**:解釋層與事實流分離、改判走 revision 鏈不覆蓋(ADR-0001);方法論辨識只用決定性證據 fingerprint/declared、無命中一律 unrecognized、不做 confidence 分數與行為推論(ADR-0002);methodology 欄開放化與 stage_marker 退場的方向(ADR-0003);契約版本走 capabilities 協商(ADR-0004);hephaestus 自路線圖除名;非開發 run 照常顯示＋標註。
+**已定案(v0.0.2 收口)**:Event Protocol 欄位級細節(9 kind 定稿)、Idempotency/ordering 機制(reliability-spec 刀4)、Ingestion API 形態(HTTP POST 批)。
 **待 v0.0.3 定案**:技術選型全部(React/SSE/Docker 等皆 proposed)。
 **待未來驗證**:OTLP 相容性、多 Argus Instance  federated 查詢、Claude Code/Codex 實際可攔的資料面。
 
