@@ -1,0 +1,299 @@
+"""Query-side projections for /api/v1/* (v0.0.3 blade 4/8, Task 5).
+
+Ruling R-L — the only inputs are the Canonical Store and the latest
+interpretation record. argus/trace.py is deliberately NOT imported here:
+the /api/v1/* surface mirrors the contract shapes (openapi
+additionalProperties:false) directly; the Hermes plugin keeps its own
+trace.py path untouched (brief: zero behaviour change). The one retained
+session_id lives where the contract says — worker.session_id.
+
+Stage model: events group by trace.worker_id (absent == the run's root,
+the main worker); the main group comes first, then workers by their first
+event seq — stage_count fields the UI pipeline reads ride this grouping.
+This backend path never calls adapters.superpowers.classify (that stays
+plugin-side): every stage is labelled kind 'other' and name 'main'/'' —
+the KNOWN v0.0.3 SIMPLIFICATION (the stage_kind vocabulary migration is
+v0.0.3+ per ADR-0003 §3; the contract's kind enum allows 'other', so the
+shape holds). Methodology and dev_activity project from the interpretation
+record (null methodology -> 'unrecognized', semantic-pipeline §Resolution;
+dev_activity absent == never asserted, §Dev-Activity).
+
+Run status follows storage-policy §5 (canonical six -> trace.py four:
+done/failed/running/unknown, interrupted+timed_out -> failed, anything
+outside the vocabulary -> unknown, never defaulted to done) folded per
+trace.py Run.summary_row precedence: any failed stage -> failed, else any
+running -> running, else all done -> done, else unknown.
+"""
+import base64
+
+from .storage import Store
+
+__all__ = ["instance_info", "list_runs_page", "run_detail",
+           "run_events_page", "interpretation_view", "RUN_EXISTS_SQL"]
+
+#: R-M / ADR-0004: what GET /api/v1/instance honestly reports.
+CONTRACT_VERSION = "0.0.3"
+
+#: raw_ref grammar, storage-policy §1/§2
+_RAWREF_PREFIX = "raw://"
+
+#: storage-policy §5 projection table (verbatim rows; off-table values ->
+#: 'unknown' — never 'done', iron law 1).
+STATUS_MAP = {"done": "done", "failed": "failed", "interrupted": "failed",
+              "timed_out": "failed", "running": "running", "unknown": "unknown"}
+
+RUN_EXISTS_SQL = "SELECT 1 FROM canonical WHERE run_id = ? LIMIT 1"
+
+
+def run_exists(store: Store, run_id: str) -> bool:
+    row = store._con.execute(RUN_EXISTS_SQL, (run_id,)).fetchone()
+    return row is not None
+
+
+# ------------------------------------------------------------------ instance
+
+def instance_info(store: Store) -> dict:
+    """GET /api/v1/instance — registry 'test connection' answer (InstanceInfo).
+    dataset_ids come from the Raw Store; the full scan is the known v0.0.3
+    simplification (a DISTINCT query belongs to a storage.py blade later —
+    this task adds no store methods)."""
+    datasets = sorted({raw["dataset_id"] for raw in store.iter_raw()})
+    return {
+        "name": "Argus",
+        "version": CONTRACT_VERSION,
+        "api_version": "v1",
+        "dataset_ids": datasets,
+        "capabilities": {
+            "live_stream": True,          # this app implements /api/v1/stream
+            "contract_version": CONTRACT_VERSION,
+        },
+    }
+
+
+# ---------------------------------------------------------------- run facts
+
+def _run_events(store: Store, run_id: str) -> list[dict]:
+    """Every canonical event of one run, seq-ascending, paged to exhaustion."""
+    events: list[dict] = []
+    after: int | None = None
+    while True:
+        page = store.canonical_by_run(run_id, after_seq=after, limit=500)
+        if not page:
+            return events
+        events.extend(page)
+        after = page[-1]["seq"]
+
+
+def _worker_groups(events: list[dict]) -> list[tuple[str, list[dict]]]:
+    """Group by trace.worker_id; the root group (worker_id absent, or equal
+    to the run's own id) leads, workers follow by first event seq (R-L)."""
+    groups: dict[str, list[dict]] = {}
+    for ev in events:
+        wid = ev["trace"].get("worker_id") or events[0]["trace"]["run_id"]
+        groups.setdefault(str(wid), []).append(ev)
+    root = events[0]["trace"]["run_id"] if events else ""
+    ordered = sorted(groups.items(), key=lambda kv: (kv[0] != root,
+                                                     kv[1][0]["seq"]))
+    return ordered
+
+
+def _project_status(payload_status) -> str:
+    return STATUS_MAP.get(payload_status, "unknown")
+
+
+def _group_status(evs: list[dict], is_main: bool) -> str:
+    kind = "run_status" if is_main else "worker_status"
+    last = [e for e in evs if e["kind"] == kind]
+    if not last:
+        return "unknown"
+    return _project_status(last[-1]["payload"].get("status"))
+
+
+def _tool_rows(evs: list[dict]) -> tuple[list[dict], int]:
+    """trace.py ToolCall rows rebuilt from the fact stream: calls in seq
+    order paired FIFO by tool name with their tool_result events. ok mirrors
+    argus/runtimes/hermes.py:335 discipline — has_result AND not
+    result-says-failure; the pairing key is the name (no call id on the
+    canonical plane). tools_total is the real call count (no cap here)."""
+    calls: list[dict] = []
+    by_name: dict[str, list[dict]] = {}
+    for ev in evs:
+        if ev["kind"] == "tool_call":
+            row = {"name": str(ev["payload"].get("name", "")),
+                   "ok": False,                       # no result yet (pending)
+                   "_answered": False,
+                   "ts": ev["occurred_at"],
+                   "args": ev["payload"].get("args_excerpt")}
+            calls.append(row)
+            by_name.setdefault(row["name"], []).append(row)
+        elif ev["kind"] == "tool_result":
+            name = str(ev["payload"].get("name", ""))
+            open_rows = [r for r in by_name.get(name, [])
+                         if not r["_answered"]]
+            if open_rows:
+                row = open_rows[0]
+                row["_answered"] = True
+                row["ok"] = bool(ev["payload"].get("ok", False))
+    for r in calls:
+        r.pop("_answered", None)
+    return calls, len(calls)
+
+
+def _facts(store: Store, run_id: str) -> dict:
+    """The single per-run computation both projections read from."""
+    events = _run_events(store, run_id)
+    started_ev = next((e for e in events if e["kind"] == "run_started"), None)
+    title = started_ev["payload"].get("title") if started_ev else None
+    started = started_ev["occurred_at"] if started_ev else (
+        events[0]["occurred_at"] if events else None)
+    rec = store.latest_interpretation(run_id)
+    methodology = rec["methodology"] if rec else None
+    groups = _worker_groups(events)
+    root = events[0]["trace"]["run_id"] if events else run_id
+    stages = []
+    for wid, evs in groups:
+        is_main = wid == root
+        spawn = next((e for e in evs if e["kind"] == "worker_spawned"), None)
+        start_ev = next((e for e in evs if e["kind"] == "run_started"), None)
+        tools, tools_total = _tool_rows(evs)
+        summary = next((e["payload"].get("text")
+                        for e in reversed(evs)
+                        if e["kind"] == "message"
+                        and e["payload"].get("role") == "assistant"), None)
+        status = _group_status(evs, is_main)
+        ended = None
+        status_evs = [e for e in evs
+                      if e["kind"] == ("run_status" if is_main else "worker_status")]
+        if status_evs and status_evs[-1]["payload"].get("status") in (
+                "done", "failed", "interrupted", "timed_out"):
+            ended = status_evs[-1]["occurred_at"]
+        stages.append({
+            "name": "main" if is_main else "",   # R-L known simplification
+            "kind": "other",                     # classify stays plugin-side
+            "status": status,
+            "started": evs[0]["occurred_at"],
+            "ended": ended,
+            "worker": {
+                "session_id": wid,               # the contract's one session_id
+                "model": (start_ev["payload"].get("model") if start_ev
+                          else spawn["payload"].get("model"))
+                if (start_ev or spawn) else None,
+                "goal": spawn["payload"].get("goal_excerpt") if spawn else None,
+                "summary": summary,
+                "tools": tools,
+                "status": status,
+                "tools_total": tools_total,
+            },
+            "_runtime": evs[0]["source"]["runtime"],
+        })
+    statuses = [s["status"] for s in stages]
+    if "failed" in statuses:
+        status = "failed"
+    elif "running" in statuses:
+        status = "running"
+    elif statuses and all(s == "done" for s in statuses):
+        status = "done"
+    else:
+        status = "unknown"
+    return {"events": events, "title": title, "started": started,
+            "rec": rec, "methodology": methodology or "unrecognized",
+            "stages": stages, "status": status}
+
+
+# -------------------------------------------------------------------- faces
+
+def _summary_row(store: Store, run_id: str, f: dict | None = None) -> dict:
+    if f is None:
+        f = _facts(store, run_id)
+    stages = f["stages"]
+    row = {
+        "run_id": run_id,
+        "title": f["title"],
+        "started": f["started"],
+        "methodology": f["methodology"],
+        "stages_done": sum(1 for s in stages if s["status"] == "done"),
+        "stages_total": len(stages),
+        "status": f["status"],
+    }
+    if f["rec"] is not None:                     # optional field: absent ==
+        row["dev_activity"] = f["rec"]["dev_activity"]   # never asserted
+    return row
+
+
+def _runtime_of(f: dict) -> set[str]:
+    return {e["source"]["runtime"] for e in f["events"]}
+
+
+def list_runs_page(store: Store, *, runtime: str | None = None,
+                   methodology: str | None = None, status: str | None = None,
+                   limit: int = 25, offset: int = 0) -> dict:
+    """GET /api/v1/runs — deterministic listing (Store.run_ids order is
+    MIN(occurred_at), run_id tiebreak), opaque cursor = encoded offset.
+    R-M: nothing is excluded by default — unrecognized runs ride the list."""
+    items = []
+    for run_id in store.run_ids():
+        f = _facts(store, run_id)
+        if runtime is not None and runtime not in _runtime_of(f):
+            continue
+        if methodology is not None:
+            if f["rec"] is None:
+                if methodology != "unrecognized":
+                    continue
+            elif methodology != (f["rec"]["methodology"] or "unrecognized"):
+                continue                          # R-M: open record value
+        if status is not None and f["status"] != status:
+            continue
+        items.append(_summary_row(store, run_id, f))
+    page = items[offset:offset + limit]
+    nxt = offset + limit
+    return {"items": page,
+            "next_cursor": encode_cursor(nxt) if nxt < len(items) else None}
+
+
+def encode_cursor(offset: int) -> str:
+    return "b64:" + base64.urlsafe_b64encode(f"o:{offset}".encode()).decode()
+
+
+def decode_cursor(cursor: str) -> int:
+    """Opaque by contract; a cursor the server cannot decode is the caller's
+    bug — raise ValueError and let app.py answer 400 invalid-request."""
+    if not isinstance(cursor, str) or not cursor.startswith("b64:"):
+        raise ValueError("not an Argus cursor")
+    payload = base64.urlsafe_b64decode(cursor[4:].encode()).decode()
+    head, sep, digits = payload.partition(":")
+    if head != "o" or not digits.isdigit():
+        raise ValueError("malformed cursor payload")
+    return int(digits)
+
+
+def run_detail(store: Store, run_id: str) -> dict:
+    """GET /api/v1/runs/{run_id} — RunDetail == openapi shape (R-L); stages
+    expose the public fields only (the internal _runtime tag is filtered)."""
+    f = _facts(store, run_id)
+    detail = {
+        "run_id": run_id,
+        "title": f["title"],
+        "started": f["started"],
+        "methodology": f["methodology"],
+        "stages": [{k: v for k, v in s.items() if not k.startswith("_")}
+                   for s in f["stages"]],
+    }
+    if f["rec"] is not None:
+        detail["dev_activity"] = f["rec"]["dev_activity"]
+    return detail
+
+
+def run_events_page(store: Store, run_id: str, *, after_seq: int | None = None,
+                    limit: int = 500) -> dict:
+    """GET /api/v1/runs/{run_id}/events — the deterministic replay read:
+    seq ascending, next_after_seq is the resume cursor (null at end)."""
+    items = store.canonical_by_run(run_id, after_seq=after_seq, limit=limit)
+    return {"items": items,
+            "next_after_seq": items[-1]["seq"] if len(items) == limit else None}
+
+
+def interpretation_view(store: Store, run_id: str) -> dict:
+    """GET /api/v1/runs/{run_id}/interpretation — ruling R-M: latest record
+    of the supersedes chain plus the full history, created_at ascending."""
+    return {"current": store.latest_interpretation(run_id),
+            "history": store.interpretation_history(run_id)}

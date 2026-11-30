@@ -186,6 +186,9 @@ def test_every_response_ref_is_defined_and_errors_are_envelopes():
                 assert "content" in resp, f"{path}:{code}"
                 if "application/json" not in resp["content"]:
                     # SSE carries text/event-stream frames (StreamEvent schema), not JSON
+                    # (Task 1 review M1 carried): only 2xx may carry the stream —
+                    # an error response must stay an application/json ErrorEnvelope.
+                    assert code[0] == "2", f"{path}:{code}: non-2xx must be JSON ErrorEnvelope"
                     assert set(resp["content"]) == {"text/event-stream"}, f"{path}:{code}"
                     ref_name(resp["content"]["text/event-stream"]["schema"])
                     continue
