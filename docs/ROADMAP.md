@@ -35,7 +35,7 @@ Argus 是一個 **Standalone、Local-first、Agent-Agnostic 的 Observability Pl
 
 ## 目前階段
 
-**v0.0.1 ✅、v0.0.1.1 ✅**(tag `v0.0.1.1`,71 tests 綠)。**下一步 = v0.0.2(純架構奠基版:定契約,不動功能)**。
+**v0.0.1 ✅、v0.0.1.1 ✅、v0.0.2 ✅**(tag `v0.0.2`,142 tests 綠;Roy 2026-11-30 親批 Event Protocol＋Ingestion API 兩份契約)。純契約版:contracts/ 四檔+examples、events.py 物化、interfaces 三 Protocol、sources 歸位 runtimes/(零行為變更)。**下一步 = v0.0.3(Standalone Backend + Dashboard,技術選型仍 proposed)**。
 
 ## 版本路線
 
@@ -55,7 +55,7 @@ Argus 是一個 **Standalone、Local-first、Agent-Agnostic 的 Observability Pl
 - **Acceptance(已達成)**:真格式 e2e + mutation 雙向證明;71 綠。
 - **遺留**:四條 UNVERIFIED 開放項 → 於 v0.0.2/v0.0.3 的契约與儲存設計中結案。
 
-### v0.0.2 — Core & Integration Architecture ⏭ 待開始(本版)
+### v0.0.2 — Core & Integration Architecture ✅ 已完成(2026-11-30,Roy 批 Event Protocol＋Ingestion API)
 
 - **Goals**:把「六段管線」的介面與資料契約**先定案**,不要求實作所有 Runtime。
 - **Dependencies**:v0.0.1.1 ✅。
