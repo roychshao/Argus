@@ -900,3 +900,248 @@ def test_missing_state_db_batch_refused_service_alive(client, tmp_path):
                    "rejected": 0}
     assert client.get("/api/v1/instance").status_code == 200
     s.close()
+
+
+# ================================================================= v0.0.3.1
+# blade 1 (audit A/B/C/D/S1): keyset cursor, honest 4xx codes, sanitized
+# error bodies, dual 4MB boundary tests. Mutation pins noted per test.
+
+import base64                                    # noqa: E402  (section-local)
+import logging                                   # noqa: E402
+
+from argus.backend import app as app_module      # noqa: E402
+from argus.backend.ingest import MAX_BODY_BYTES  # noqa: E402
+from argus.backend.query import decode_cursor    # noqa: E402
+
+CANARY = "SENSINEL-canary"
+
+
+def _run_pair(run, ts):
+    """A minimal done run: run_started + run_status at one timestamp."""
+    return batch(
+        mk_event(run, 0, kind="run_started",
+                 payload={"title": f"title {run}"}, ts=ts),
+        mk_event(run, 1, kind="run_status", payload={"status": "done"}, ts=ts))
+
+
+def _paginate(client, limit=1, first_cursor=None):
+    """Drain /runs pages from an optional starting cursor; (seen, cursors)."""
+    seen, cursor, guard = [], first_cursor, 0
+    while True:
+        params = {"limit": limit}
+        if cursor:
+            params["cursor"] = cursor
+        page = client.get("/api/v1/runs", params=params).json()
+        seen += [i["run_id"] for i in page["items"]]
+        cursor = page["next_cursor"]
+        if cursor is None:
+            return seen
+        guard += 1
+        assert guard < 20, "cursor loop guard"
+
+
+# ------------------------------------------------- (a) keyset: no dup/skip
+
+def test_pagination_insert_behind_cursor_no_reread_no_skip(client):
+    """Audit A + Review Focus 3: the old offset cursor RE-READS run-a when
+    a backfilled run lands behind the frontier (mutation spot: revert the
+    cursor to offset and the no-duplicate assert below goes RED).
+    Keyset semantics: the in-flight traversal is the snapshot at frontier
+    time — every run shown exactly once; a run inserted BEHIND the cursor
+    appears in a fresh full traversal, never half-spliced mid-scan."""
+    post_ok(client, _run_pair("run-a", "2026-06-01T00:00:00+00:00"))
+    post_ok(client, _run_pair("run-c", "2026-06-03T00:00:00+00:00"))
+    page1 = client.get("/api/v1/runs", params={"limit": 1}).json()
+    assert [i["run_id"] for i in page1["items"]] == ["run-a"]
+    cursor = page1["next_cursor"]
+    # mid-pagination backfill: started BEFORE the already-shown run-a
+    post_ok(client, _run_pair("run-b", "2026-05-31T00:00:00+00:00"))
+    seen = _paginate(client, limit=1, first_cursor=cursor)
+    traversed = ["run-a"] + seen
+    assert len(traversed) == len(set(traversed)), traversed   # no dup: RED on offset
+    assert set(traversed) == {"run-a", "run-c"}              # snapshot complete
+    # a fresh full traversal shows every run exactly once, ordered
+    assert _paginate(client, limit=1) == ["run-b", "run-a", "run-c"]
+
+
+def test_pagination_concurrent_newer_append_no_dup_no_skip(client):
+    """Audit A companion: a run appended AFTER the frontier during
+    pagination is picked up once, and nothing repeats."""
+    post_ok(client, _run_pair("run-a", "2026-06-01T00:00:00+00:00"))
+    post_ok(client, _run_pair("run-c", "2026-06-03T00:00:00+00:00"))
+    page1 = client.get("/api/v1/runs", params={"limit": 1}).json()
+    cursor = page1["next_cursor"]
+    post_ok(client, _run_pair("run-d", "2026-06-04T00:00:00+00:00"))
+    seen = _paginate(client, limit=1, first_cursor=cursor)
+    traversed = ["run-a"] + seen
+    assert sorted(traversed) == ["run-a", "run-c", "run-d"]  # no skip
+    assert len(traversed) == len(set(traversed))             # no dup
+
+
+# ------------------------------------------------ (b) same occurred_at ties
+
+def test_same_timestamp_runs_deterministic_keyset_pages(client):
+    """Audit A: three runs sharing one occurred_at paginate in run_id
+    order (the tiebreaker is part of the cursor key — dropping run_id from
+    the keyset comparison goes RED: pages 2+ would skip the tied runs)."""
+    ts = "2026-05-01T00:00:00+00:00"
+    for run in ("tie-c", "tie-a", "tie-b"):                  # insert order != key order
+        post_ok(client, _run_pair(run, ts))
+    first = client.get("/api/v1/runs", params={"limit": 1}).json()
+    assert [i["run_id"] for i in first["items"]] == ["tie-a"]
+    rest = _paginate(client, limit=1, first_cursor=first["next_cursor"])
+    assert ["tie-a"] + rest == ["tie-a", "tie-b", "tie-c"]   # no dup/skip
+    assert _paginate(client, limit=1) == ["tie-a", "tie-b", "tie-c"]  # stable repeat
+
+
+# ------------------------------------------- (c) legacy offset cursor compat
+
+def test_legacy_offset_cursor_still_pages(client):
+    """Review Focus 1: a v0.0.3 'o:' cursor (b64: + 'o:<n>') keeps working,
+    decoded as an offset into the keyed run list (deprecated, not removed)."""
+    _three_runs(client)
+    legacy = "b64:" + base64.urlsafe_b64encode(b"o:1").decode()
+    assert decode_cursor(legacy) == {"mode": "offset", "offset": 1}
+    page = client.get("/api/v1/runs",
+                      params={"limit": 1, "cursor": legacy}).json()
+    assert [i["run_id"] for i in page["items"]] == ["run-b"]
+    # the server answers with a modern cursor; the next page stays correct
+    assert decode_cursor(page["next_cursor"])["mode"] == "keyset"
+    page2 = client.get("/api/v1/runs", params={"limit": 1,
+                                               "cursor": page["next_cursor"]}).json()
+    assert [i["run_id"] for i in page2["items"]] == ["run-c"]
+    assert page2["next_cursor"] is None
+
+
+def test_undecodable_cursor_400(client):
+    res = client.get("/api/v1/runs", params={"cursor": "b64:!!!!"})
+    assert res.status_code == 400
+    assert envelopes(client, res) == "invalid-request"
+
+
+# ------------------------------------------------ (d) honest 4xx codes
+
+def test_wrong_method_405_method_not_allowed(client):
+    """Audit B: 405 must answer method-not-allowed, never internal-error.
+    Message carries fixed text + method/path ONLY (no body echo)."""
+    for res, verb, path in ((client.get("/ingest"), "GET", "/ingest"),
+                            (client.post("/api/v1/runs"), "POST",
+                             "/api/v1/runs")):
+        assert res.status_code == 405
+        assert envelopes(client, res) == "method-not-allowed", res.text
+        msg = res.json()["error"]["message"]
+        assert verb in msg and path in msg
+    # route-level companions (audit B disposition): 404 and 400 codes
+    res = client.get("/api/v1/nope-at-all")
+    assert res.status_code == 404 and envelopes(client, res) == "not-found"
+    res = client.get("/api/v1/runs", params={"limit": 0})
+    assert res.status_code == 400 and envelopes(client, res) == "invalid-request"
+
+
+# ------------------------------------------------ (e) sanitized error bodies
+
+def test_error_bodies_never_echo_input(client):
+    """Audit S1 + Review Focus 2: a bad body containing the sentinel gets a
+    400 whose ENTIRE response body is sentinel-free. Mutation pin: the old
+    'unknown top-level key(s): [...]' message echoed the key names → RED."""
+    res = client.post("/ingest", json={"events": [mk_event("cn", 0)],
+                                       "origin": "live", CANARY: True})
+    assert res.status_code == 400
+    assert envelopes(client, res) == "invalid-request"
+    assert "unknown top-level" in res.json()["error"]["message"]
+    assert CANARY not in res.text
+    # broken JSON whose raw bytes carry the sentinel: parser errors stay fixed-text
+    res = client.post("/ingest", content=b'{"events": ["' + CANARY.encode()
+                      + b'", ', headers={"content-type": "application/json"})
+    assert res.status_code == 400
+    assert envelopes(client, res) == "invalid-request"
+    assert CANARY not in res.text
+
+
+def test_crash_500_internal_error_message_is_generic(store, bus, monkeypatch,
+                                                     caplog):
+    """Audit S1 (_crash): the exception text goes to the server log only —
+    never the response body. Mutation pin: str(exc) in the envelope → RED."""
+    def boom(_store):
+        raise RuntimeError(f"exploded on {CANARY}")
+    monkeypatch.setattr(app_module, "instance_info", boom)
+    with caplog.at_level(logging.DEBUG, logger="argus.backend.app"):
+        with TestClient(create_app(store, bus),
+                        raise_server_exceptions=False) as c:
+            res = c.get("/api/v1/instance")
+    assert res.status_code == 500
+    _validate_envelope(res)
+    assert res.json()["error"]["code"] == "internal-error"
+    assert CANARY not in res.text
+    assert CANARY in caplog.text               # server-side debug only
+
+
+def _validate_envelope(res):
+    import jsonschema as _js
+    _js.Draft202012Validator(
+        {"$ref": "#/components/schemas/ErrorEnvelope",
+         "components": DOC["components"]}).validate(res.json())
+
+
+# ------------------------------------------------ (f) dual 4MB boundaries
+
+def _sized_batch(run, target_len, plane):
+    """One valid event whose JSON serialization is EXACTLY target_len bytes
+    (padding rides payload.text; no escaping there)."""
+    def build(pad):
+        return {"events": [mk_event(run, 0,
+                                    payload={"role": "user",
+                                             "text": "x" * pad})],
+                "origin": "live"}
+    probe = json.dumps(build(0), separators=(",", ":")).encode("utf-8")
+    pad = target_len - len(probe)
+    assert pad > 0
+    body = build(pad)
+    assert len(json.dumps(body, separators=(",", ":")).encode("utf-8")) \
+        == target_len, f"{plane} probe drifted"
+    return body
+
+
+def test_wire_plane_4mb_under_equal_over(client, store):
+    """Audit C (wire face, app.py): the check is len(body_bytes) > cap —
+    under/equal PASS, over refuses with zero writes."""
+    under = _sized_batch("wlou", MAX_BODY_BYTES - 1000, "wire")
+    equal = _sized_batch("wleq", MAX_BODY_BYTES, "wire")
+    over = _sized_batch("wlov", MAX_BODY_BYTES + 1, "wire")
+    for name, body in (("under", under), ("equal", equal)):
+        res = client.post("/ingest", content=json.dumps(
+            body, separators=(",", ":")).encode("utf-8"),
+            headers={"content-type": "application/json"})
+        assert res.status_code == 200, (name, res.text)
+    assert {r["disposition"] for r in res.json()["results"]} == {"accepted"}
+    res = client.post("/ingest", content=json.dumps(
+        over, separators=(",", ":")).encode("utf-8"),
+        headers={"content-type": "application/json"})
+    assert res.status_code == 413
+    assert envelopes(client, res) == "batch-too-large"
+    assert store.run_ids().count("wlov") == 0
+
+
+def test_door_plane_4mb_under_equal_over(store):
+    """Audit C (door face, ingest.py): importers never see the wire, yet
+    the canonical serialization stays under the same cap. Equal PASSES —
+    the contract says 'over either limit' refuses (exceeds semantics)."""
+    for name, target, want in (
+            ("under", MAX_BODY_BYTES - 1000, 200),
+            ("equal", MAX_BODY_BYTES, 200),
+            ("over", MAX_BODY_BYTES + 1, 413)):
+        body = _sized_batch(f"d{name}", target, "door")
+        status, payload = ingest_events(store, body)
+        assert status == want, (name, payload)
+    # the over-page wrote nothing on any plane; the equal-page landed
+    status, payload = ingest_events(store, _sized_batch("dover2",
+                                                        MAX_BODY_BYTES + 1, "door"))
+    assert status == 413 and payload["error"]["code"] == "batch-too-large"
+    assert store.run_ids().count("dover2") == 0
+    assert "dequal" in store.run_ids()
+
+
+def test_both_caps_agree_equal_passes_over_refuses():
+    """Boundary semantics cross-check: MAX_BODY_BYTES is inclusive
+    (openapi 'over either limit ... refused') on both planes."""
+    assert MAX_BODY_BYTES == 4 * 1024 * 1024

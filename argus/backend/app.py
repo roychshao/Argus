@@ -27,6 +27,7 @@ create_app(store, bus) is untouched for tests.
 """
 import asyncio
 import json
+import logging
 import os
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -44,6 +45,8 @@ from .sse import RECONNECT_TOO_OLD, EventBus
 from .storage import Store, json_bytes_default
 
 __all__ = ["create_app", "build_app", "web_dist"]
+
+_logger = logging.getLogger("argus.backend.app")
 
 
 def _envelope(code: str, message: str) -> dict:
@@ -84,22 +87,49 @@ def create_app(store: Store, bus: EventBus | None = None) -> FastAPI:
     app.state.bus = bus
 
     @app.exception_handler(RequestValidationError)
-    async def _validation(_req, exc):        # contract has no 422: 400
-        return JSONResponse(_envelope("invalid-request", str(exc)),
+    async def _validation(request, exc):     # contract has no 422: 400
+        # S1: fixed text + field NAMES only — FastAPI's str(exc) embeds
+        # input fragments (payload content); that goes to the debug log.
+        fields = sorted({"".join(f".{p}" for p in err.get("loc", ())[1:])
+                         for err in exc.errors() if err.get("loc")})
+        detail = f" — field(s){', '.join(fields)} rejected" if fields else ""
+        _logger.debug("request validation failed: %s", exc)
+        return JSONResponse(_envelope("invalid-request",
+                                      "request body did not validate" + detail),
                             status_code=400)
 
     @app.exception_handler(StarletteHTTPException)
-    async def _http(_req, exc):
-        if exc.status_code == 404:
-            return JSONResponse(_envelope("not-found", "no such route"),
-                                  status_code=404)
-        return JSONResponse(_envelope("internal-error", str(exc.detail)),
+    async def _http(request, exc):
+        # B: honest status -> error.code mapping (ErrorEnvelope.code is an
+        # open string — zero contract change). Messages are fixed text; the
+        # 405 message may name method/path, never the request body.
+        code = {404: "not-found", 405: "method-not-allowed"}.get(
+            exc.status_code)
+        if code is None:
+            code = ("invalid-request" if 400 <= exc.status_code < 500
+                    else "internal-error")
+        if exc.status_code == 405:
+            message = (f"method {request.method} not allowed on "
+                       f"{request.url.path}")
+        elif code == "not-found":
+            message = "no such route"
+        elif code == "invalid-request":
+            message = f"bad request (HTTP {exc.status_code})"
+        else:
+            message = "internal error"
+        return JSONResponse(_envelope(code, message),
                             status_code=exc.status_code)
 
     @app.exception_handler(Exception)
-    async def _crash(_req, exc):             # transport-level, retriable
-        return JSONResponse(_envelope("internal-error", str(exc)),
-                            status_code=500)
+    async def _crash(request, exc):          # transport-level, retriable
+        # S1: the exception text (may quote input) is server-side debug
+        # only — the wire body carries fixed text.
+        _logger.debug("unhandled error on %s %s", request.method,
+                      request.url.path, exc_info=exc)
+        return JSONResponse(_envelope(
+            "internal-error",
+            "internal error — the request failed server-side; the detail "
+            "is in the server log"), status_code=500)
 
     # ------------------------------------------------------------- /ingest
 
@@ -107,6 +137,11 @@ def create_app(store: Store, bus: EventBus | None = None) -> FastAPI:
     async def ingest(request: Request):
         body_bytes = await request.body()
         if len(body_bytes) > MAX_BODY_BYTES:  # wire-body cap, zero reads
+            # R-DUAL-4MB face 1 (audit C): guards the PARSE layer against
+            # oversized wire bytes. The door re-checks the canonical
+            # serialization (ingest_events, ingest.py) — importer paths
+            # never see the wire but stay capped. 'exceeds' semantics: an
+            # EXACTLY-at-cap body passes on both faces.
             return JSONResponse(
                 _envelope("batch-too-large",
                     "wire body exceeds the 4 MB batch cap — "
@@ -114,16 +149,22 @@ def create_app(store: Store, bus: EventBus | None = None) -> FastAPI:
         try:
             batch = json.loads(body_bytes)
         except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+            _logger.debug("body rejected by JSON parser: %s", exc)
             return JSONResponse(
-                _envelope("invalid-request", f"body is not JSON: {exc}"),
+                _envelope("invalid-request", "body is not valid JSON"),
                 status_code=400)
         if isinstance(batch, dict) and set(batch) - {"events", "origin"}:
             # IngestRequest additionalProperties:false — the door's private
             # keys (_raw_twins/_declared) are NOT wire fields (R-G).
+            # S1: the offending key NAMES are input — withheld from the
+            # wire body, logged server-side only.
+            _logger.debug("unknown top-level key(s): %s",
+                          sorted(set(batch) - {"events", "origin"}))
             return JSONResponse(
                 _envelope("invalid-request",
-                          "unknown top-level key(s): "
-                          f"{sorted(set(batch) - {'events', 'origin'})}"),
+                          "unknown top-level key(s) in the request body — "
+                          "only 'events' and 'origin' are defined "
+                          "(names logged server-side)"),
                 status_code=400)
         status, payload = await run_in_threadpool(
             lambda: ingest_events(store, batch, bus=bus))
@@ -146,10 +187,10 @@ def create_app(store: Store, bus: EventBus | None = None) -> FastAPI:
                                                  "unknown"):
             return _bad_param("status", "enum done|failed|running|unknown")
         cursor = qp.get("cursor")
-        offset = 0
+        cur = None
         if cursor is not None:
             try:
-                offset = decode_cursor(cursor)
+                cur = decode_cursor(cursor)   # keyset, or legacy offset dict
             except Exception:
                 return _bad_param("cursor", "opaque strings only")
         return list_runs_page(
@@ -157,7 +198,7 @@ def create_app(store: Store, bus: EventBus | None = None) -> FastAPI:
             runtime=request.query_params.get("runtime"),
             methodology=request.query_params.get("methodology"),
             status=request.query_params.get("status"),
-            limit=limit, offset=offset)
+            limit=limit, cursor=cur)
 
     @app.get("/api/v1/runs/{run_id}")
     def get_run(run_id: str):

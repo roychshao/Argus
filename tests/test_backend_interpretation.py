@@ -331,3 +331,56 @@ def test_record_field_table_and_ids(store, monkeypatch):
 def test_fingerprints_table_shares_the_adapter_regex():
     assert set(FINGERPRINTS) == {"superpowers"}
     assert FINGERPRINTS["superpowers"] is sp_adapter._MARKER_RE  # single source
+
+
+# ------------------------------------------- v0.0.3.1 blade 1: (g) + (h)
+
+def test_multi_adapter_tiebreak_lowest_id_wins(store, monkeypatch):
+    """Audit D: the rule is 'lexicographically smallest adapter id wins'
+    (interpretation.py min(fp_adapters)) — pinned the moment a second
+    adapter can be registered. Evidence enumerates EVERY hit, ordered
+    (seq, adapter, marker); the enumeration is deterministic across calls."""
+    monkeypatch.setattr(interpretation, "FINGERPRINTS", {
+        "zeta": re.compile("ZETA-MARK"),
+        "alpha": re.compile("ALPHA-MARK"),
+    })
+    put_pair(store, "tb", dataset_id="dtb",
+             text="first ZETA-MARK then ALPHA-MARK and ZETA-MARK again")
+    rec = scan_run(store, "tb")
+    assert rec["methodology"] == "alpha"          # min(adapter id) decides
+    eid = store.canonical_by_run("tb", limit=10)[0]["event_id"]
+    assert rec["evidence"] == [                    # full listing, (adapter, marker) order
+        {"type": "fingerprint", "ref": eid, "value": "ALPHA-MARK"},
+        {"type": "fingerprint", "ref": eid, "value": "ZETA-MARK"},
+    ]
+    evs = store.canonical_by_run("tb", limit=10)
+    e1, a1 = interpretation._fingerprint_hits(store, evs)
+    e2, a2 = interpretation._fingerprint_hits(store, evs)
+    assert e1 == e2 and a1 == a2 == ["alpha", "zeta"]  # stable, both adapters listed
+
+
+def test_marker_only_in_canonical_never_hits(store):
+    """Audit G reverse proof (input isolation): the fingerprint scan reads
+    ONLY the raw plane (§Full-Text). A marker planted in the canonical
+    message.text while the raw twin stays clean must NOT be recognized."""
+    event_id = events.new_event_id()
+    raw_id = f"raw://dcanon/{event_id}"
+    store.write_raw({"raw_id": raw_id,
+                     "received_at": "2026-01-01T00:00:00+00:00",
+                     "dataset_id": "dcanon", "runtime": "hermes",
+                     "native_id": event_id,
+                     "payload": {"id": 0, "session_id": "canonly",
+                                 "role": "user", "content": "plain chat",
+                                 "timestamp": 1.0}})
+    ev = {"event_id": event_id, "occurred_at": "2026-01-01T00:00:00+00:00",
+          "source": {"runtime": "hermes", "native_id": "0",
+                     "native_type": "message", "raw_ref": raw_id},
+          "trace": {"run_id": "canonly"}, "seq": 0, "kind": "message",
+          "payload": {"role": "user", "text": f"use {MARKER} now"}}
+    assert store.put_canonical(ev) == ("accepted", None)
+    # the canonical plane visibly carries the marker...
+    assert MARKER in json.dumps(store.get_canonical(event_id)["payload"])
+    # ...and the scan still sees nothing: raw is the only input.
+    rec = scan_run(store, "canonly")
+    assert rec["methodology"] is None
+    assert rec["evidence"] == []

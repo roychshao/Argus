@@ -343,6 +343,15 @@ class Store:
         )
         return [r[0] for r in cur]
 
+    def run_first_ts(self) -> dict[str, str]:
+        """run_id -> MIN(occurred_at) over that run's canonical events.
+        Read-only SQL face of the run_ids() ordering key: the stable ordering
+        key (first_occurred_at, run_id) is the keyset cursor basis (query.py
+        list_runs_page, v0.0.3.1 audit A)."""
+        cur = self._con.execute(
+            "SELECT run_id, MIN(occurred_at) FROM canonical GROUP BY run_id")
+        return {row[0]: row[1] for row in cur}
+
     # --------------------------------------------------- interpretation store
 
     def put_interpretation(self, rec: dict) -> None:

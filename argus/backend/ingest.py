@@ -175,6 +175,11 @@ def ingest_events(store: Store, batch: dict, *, bus: EventBus | None = None,
     origin = batch.get("origin")
 
     # ---------------------------------------------------------- transport
+    # R-DUAL-4MB face 2 (audit C): the CANONICAL-SERIALIZATION cap — every
+    # door (importer paths included, which never see a wire body) is
+    # governed here. The wire face is app.py's len(body_bytes) check before
+    # JSON parse (parse-layer DoS guard); the two are distinct duties, not
+    # a duplicate. 'exceeds' semantics: exactly-at-cap passes on both faces.
     wire = {"events": events, "origin": origin}
     if len(json.dumps(wire, separators=(",", ":"),
                       default=json_bytes_default).encode("utf-8")) > MAX_BODY_BYTES:

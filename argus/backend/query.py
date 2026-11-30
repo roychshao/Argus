@@ -25,6 +25,7 @@ trace.py Run.summary_row precedence: any failed stage -> failed, else any
 running -> running, else all done -> done, else unknown.
 """
 import base64
+import bisect
 
 from .storage import Store
 
@@ -229,12 +230,37 @@ def _runtime_of(f: dict) -> set[str]:
 
 def list_runs_page(store: Store, *, runtime: str | None = None,
                    methodology: str | None = None, status: str | None = None,
-                   limit: int = 25, offset: int = 0) -> dict:
-    """GET /api/v1/runs — deterministic listing (Store.run_ids order is
-    MIN(occurred_at), run_id tiebreak), opaque cursor = encoded offset.
-    R-M: nothing is excluded by default — unrecognized runs ride the list."""
+                   limit: int = 25, cursor: dict | None = None) -> dict:
+    """GET /api/v1/runs — deterministic keyset pagination (v0.0.3.1 audit A;
+    Store.run_ids order is MIN(occurred_at), run_id tiebreak).
+
+    R-CURSOR-1: the window is taken over the FULL ordered keyed run list
+    FIRST — key = (run_first_ts, run_id), the run_ids() spine order — then
+    the filters run WITHIN the window, and next_cursor is the LAST KEYED
+    entry of the window (not the last returned item). Consequences, pinned
+    by tests: a filtered-short page still advances correctly (no dup/skip
+    across pages); a filtered-out row legitimately yields a short page.
+    A run inserted BEHIND the cursor mid-traversal (backfill with an
+    earlier first timestamp) is honestly outside the in-flight snapshot —
+    a fresh traversal shows it. Perf note: per-run facts are computed ONLY
+    for the windowed run_ids.
+    cursor: None (first page) or a decode_cursor() dict — 'keyset' mode
+    windows by key > cursor; 'offset' mode is the DEPRECATED v0.0.3 wire
+    form and windows from an offset into the keyed list (compat kept).
+    R-M: nothing is excluded by default — unrecognized runs ride the list.
+    """
+    keys = store.run_ids()
+    first = store.run_first_ts()
+    if cursor is None:
+        start = 0
+    elif cursor["mode"] == "keyset":
+        want = (cursor["first_occurred_at"], cursor["run_id"])
+        start = bisect.bisect_right([(first[r], r) for r in keys], want)
+    else:                                   # deprecated legacy offset
+        start = cursor["offset"]
+    window = keys[start:start + limit]
     items = []
-    for run_id in store.run_ids():
+    for run_id in window:
         f = _facts(store, run_id)
         if runtime is not None and runtime not in _runtime_of(f):
             continue
@@ -247,26 +273,44 @@ def list_runs_page(store: Store, *, runtime: str | None = None,
         if status is not None and f["status"] != status:
             continue
         items.append(_summary_row(store, run_id, f))
-    page = items[offset:offset + limit]
-    nxt = offset + limit
-    return {"items": page,
-            "next_cursor": encode_cursor(nxt) if nxt < len(items) else None}
+    nxt = start + len(window)
+    return {"items": items,
+            "next_cursor": (encode_cursor(first[window[-1]], window[-1])
+                            if window and nxt < len(keys) else None)}
 
 
-def encode_cursor(offset: int) -> str:
-    return "b64:" + base64.urlsafe_b64encode(f"o:{offset}".encode()).decode()
+def encode_cursor(first_occurred_at: str, run_id: str) -> str:
+    """Keyset cursor (v0.0.3.1 audit A): b64 of 'k:<iso>!<run_id>' — the
+    run's ordering key itself, so concurrent inserts can never shift the
+    frontier the way an offset could. Opaque on the wire (contract: cursor
+    strings are opaque, so this format change is contract-free)."""
+    payload = f"k:{first_occurred_at}!{run_id}"
+    return "b64:" + base64.urlsafe_b64encode(payload.encode()).decode()
 
 
-def decode_cursor(cursor: str) -> int:
-    """Opaque by contract; a cursor the server cannot decode is the caller's
-    bug — raise ValueError and let app.py answer 400 invalid-request."""
+def decode_cursor(cursor: str) -> dict:
+    """Dual-format decoder, opaque by contract; a cursor the server cannot
+    decode is the caller's bug — raise ValueError and let app.py answer 400
+    invalid-request.
+
+    'k:<iso>!<run_id>' -> {"mode": "keyset", "first_occurred_at": ...,
+                           "run_id": ...}          (current format)
+    'o:<int>'          -> {"mode": "offset", "offset": <int>}
+        DEPRECATED: the v0.0.3 offset form, accepted for in-flight clients
+        and mapped onto the same keyed spine.
+    """
     if not isinstance(cursor, str) or not cursor.startswith("b64:"):
         raise ValueError("not an Argus cursor")
     payload = base64.urlsafe_b64decode(cursor[4:].encode()).decode()
-    head, sep, digits = payload.partition(":")
-    if head != "o" or not digits.isdigit():
-        raise ValueError("malformed cursor payload")
-    return int(digits)
+    head, sep, rest = payload.partition(":")
+    if head == "k" and sep and "!" in rest:
+        ts, bang, rid = rest.partition("!")
+        if not ts:
+            raise ValueError("malformed cursor payload")
+        return {"mode": "keyset", "first_occurred_at": ts, "run_id": rid}
+    if head == "o" and rest.isdigit():
+        return {"mode": "offset", "offset": int(rest)}
+    raise ValueError("malformed cursor payload")
 
 
 def run_detail(store: Store, run_id: str) -> dict:
