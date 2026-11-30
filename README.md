@@ -19,6 +19,52 @@ is a standalone, local-first, agent-agnostic observability platform — see
 [`docs/ROADMAP.md`](docs/ROADMAP.md) (v3) for the six-stage pipeline and the
 version plan; the Hermes plugin remains a compatibility entry point.
 
+## Standalone backend + dashboard (v0.0.3)
+
+The v0.0.3 deliverable: a **standalone FastAPI backend** (ingest/query/SSE per
+[`contracts/argus.openapi.yaml`](contracts/argus.openapi.yaml)) plus a
+**React+TS+Tailwind dashboard** that talks to it through the same contract.
+The Hermes plugin above keeps working unchanged — it is now the *compatibility
+entry*; prefer this section for new deployments.
+
+```sh
+pip install -e .[dev]                        # packaging added in blade 8
+
+# 1) import your Hermes history through the SAME door POST /ingest runs
+#    (ruling R-G — one implementation, no bypass):
+python3 -m argus.backend.importer ~/.hermes            # [--dataset-id X] [--store PATH]
+# 2) build the dashboard once:
+cd web && npm ci && npm run build && cd ..             # -> web/dist
+# 3) serve everything (API + dashboard, same origin) with the zero-arg factory:
+uvicorn argus.backend.app:build_app --factory --host 127.0.0.1 --port 8230
+```
+
+Env knobs the factory reads: `ARGUS_DB` (store path, default
+`~/.argus/argus.db`, parents auto-created), `ARGUS_DATA` (directory holding
+`declared.toml` — the declared channel, `contracts/semantic-pipeline.md`
+§Declared), `ARGUS_WEB_DIST` (dashboard dir override for non-repo layouts,
+e.g. docker). `web/dist` missing degrades to an honest JSON placeholder — the
+API surface never depends on the build.
+
+**Docker (PARTIAL):** [`docker/compose.yml`](docker/compose.yml) +
+[`docker/Dockerfile`](docker/Dockerfile) are a multi-stage build (node 24
+dashboard build → python 3.13-slim `pip install .`, port 8230, `/data`
+volume). **No docker daemon exists in the build sandbox**, so every directive
+was verified by manual review instead of `docker build` — the full
+PASS/UNVERIFIED ledger is `.superpowers/sdd/docker-checklist.md` (task-8
+report artifact). Run `docker compose -f docker/compose.yml up --build` on a
+host with a daemon to close its R-D1.
+
+**Re-import policy** (canonical text: `argus/backend/ingest.py` +
+`argus/backend/importer.py` §Re-import): re-importing the **same
+`--dataset-id`** replays duplicate-clean — every event resolves to its
+recorded id via the import manifest, zero rewrites, byte-identical canonical
+store. An **out-of-order backfill** re-import renumbers seqs per run (ruling
+R4 recomputes 0..n-1); events whose recomputed seq collides with stored rows
+are refused **honestly** (`seq-conflict` rejections in the response) —
+**stored facts are never mutated**, first arrival is the fact. Use a distinct
+`--dataset-id` per snapshot if you want the shadow copy kept.
+
 What you get in the **Argus** tab:
 
 - A run picker (title + stages done/total) with a methodology badge —
@@ -169,9 +215,10 @@ v0.0.2 is contracts-only, so the three remaining park-outs below close by
 python3 -m pytest -q          # from the repo root (pytest 9.x)
 ```
 
-Suite as of v0.0.2: **142 passed** (contract lints in
-`tests/test_contracts.py` and interface pins in `tests/test_interfaces.py`
-included).
+Suite as of v0.0.3: **266 passed** (the 142 v0.0.2 contract/interface pins
+are all still here, untouched — plugin compatibility); plus `cd web &&
+npm test` → 19 vitest cases for the dashboard (registry, evidence paging,
+interpretation-state classifier).
 
 The suite covers the trace model, probe, sources, superpowers adapter, API
 router (via TestClient), and live headless-chromium render checks

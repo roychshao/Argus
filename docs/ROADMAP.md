@@ -35,7 +35,7 @@ Argus 是一個 **Standalone、Local-first、Agent-Agnostic 的 Observability Pl
 
 ## 目前階段
 
-**v0.0.1 ✅、v0.0.1.1 ✅、v0.0.2 ✅**(tag `v0.0.2`,142 tests 綠;Roy 2026-11-30 親批 Event Protocol＋Ingestion API 兩份契約)。純契約版:contracts/ 四檔+examples、events.py 物化、interfaces 三 Protocol、sources 歸位 runtimes/(零行為變更)。**下一步 = v0.0.2.1(Semantic-Pipeline Contracts Addendum,spec-only;2026-11-30 架構校準插入,見版本路線)→ v0.0.3(Standalone Backend + Dashboard,技術選型仍 proposed)**。
+**v0.0.1 ✅、v0.0.1.1 ✅、v0.0.2 ✅**(tag `v0.0.2`,142 tests 綠;Roy 2026-11-30 親批 Event Protocol＋Ingestion API 兩份契約)。純契約版:contracts/ 四檔+examples、events.py 物化、interfaces 三 Protocol、sources 歸位 runtimes/(零行為變更)。**下一步 = v0.0.2.1(Semantic-Pipeline Contracts Addendum,spec-only;2026-11-30 架構校準插入,見版本路線)→ v0.0.3(Standalone Backend + Dashboard,技術選型仍 proposed)**。v0.0.2.1 契約增補交付待批、v0.0.3 實作完成待批(tag `v0.0.3`,測試基線 266 綠 + web vitest 19 綠;docker 驗證 PARTIAL——沙箱無 daemon,清單見 `.superpowers/sdd/docker-checklist.md`)。
 
 ## 版本路線
 
