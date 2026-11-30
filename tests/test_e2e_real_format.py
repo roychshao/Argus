@@ -7,8 +7,10 @@ through sources -> superpowers adapter -> plugin_api router -> the shipped
 dashboard bundle and lands in the DOM at 420px as:
 
   * a teal `superpowers` methodology badge (NOT the `unrecognized` fallback),
-    detected purely from the marker riding INSIDE the skill_view call's
-    JSON arguments (the v0.0.1 title/summary scan would miss this home),
+    detected ONLY via the marker riding INSIDE the skill_view call's JSON
+    arguments: no other slot in this fixture carries a `superpowers:` token
+    (child goals are marker-free, delegate summaries are marker-free), so
+    the badge can only render through the v0.0.1.1 ToolCall.args scan path,
   * a `plan_task` row and a `review` row — the two delegate children, each
     linked ONLY via the parent_session_id FK (+ goal-text evidence).
 
@@ -45,8 +47,12 @@ pytestmark = pytest.mark.skipif(
 )
 
 PLAN_GOAL = "Task 1: implement the real-format sources reader (pure functions only)"
-REVIEW_GOAL = ("You are a reviewer subagent: read the reader diff and return a "
-               "VERDICT (use superpowers:requesting-code-review)")
+# Marker-free on purpose: 'review'/'VERDICT' keep it classified kind=review
+# (argus/adapters/superpowers.py _REVIEW_RE) without carrying a
+# `superpowers:` token — the ONLY marker in this fixture rides in the
+# skill_view call args below.
+REVIEW_GOAL = ("Review the reader diff in dashboard/plugin_api.py as a "
+               "reviewer subagent and file a VERDICT:")
 
 
 def _superpowers_sessions(c):
@@ -131,7 +137,10 @@ def test_real_format_superpowers_home_renders_pipeline(tmp_path):
             # no uncaught page errors anywhere on the journey
             assert page.locator("[data-harness-error]").count() == 0
 
-            # badge: detected from marker-in-ARGS alone; must NOT be 'unrecognized'
+            # badge: detected from marker-in-ARGS alone (fixture scrubbed
+            # of every other superpowers: token; unit-level pin:
+            # tests/test_superpowers_adapter.py::test_marker_only_in_skill_view_args_is_detected).
+            # Must NOT be 'unrecognized'.
             badge = page.locator(".argus-badge--teal")
             assert badge.count() == 1, "teal methodology badge missing"
             assert badge.inner_text().strip() == "superpowers"

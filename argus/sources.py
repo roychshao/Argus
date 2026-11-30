@@ -103,8 +103,8 @@ _mapping = {
     #   wording of failing end_reason/result statuses has no real sample yet
     #   (README checklist).
     # --- caps (brief-pinned) ---
-    "max_list_runs": 100,
-    "max_tools_per_worker": 500,       # cap; Worker.tools_total carries the real count
+    "max_list_runs": 100,               # Argus policy constant (not Hermes schema)
+    "max_tools_per_worker": 500,       # cap; Worker.tools_total carries the real count. Argus policy constant (not Hermes schema)
     # --- cache-stamp path only (plugin_api._stamp); NOT a data source anymore ---
     "transcripts_dir": "sessions",     # VERIFIED@hermes main git.14c58b5 (2026-11-30 probe: dir exists, holds gateway mirror + request dumps)
 }
