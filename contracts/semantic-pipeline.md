@@ -81,6 +81,8 @@ Interpretation Store 的每條記錄 **MUST** 恰好帶下列欄位（ADR-0001 �
 
 - 段 `[runtime]` / `[dataset]`，值一律為方法論名字串；`[dataset]` 命中 **MUST** 優先於
   `[runtime]`（較精確的宣告覆蓋較广的宣告）。
+- 一個 run 對應到 `[dataset]` 鍵的方式：取其 raw／canonical 列所帶的 `dataset_id`
+  （canonical 經 `source.raw_ref` 配對，storage-policy §1/§2）。
 - 缺檔／缺段 = 無宣告（空集合），**MUST NOT** 因缺檔報錯——宣告是可選增強，不是前提。
 - 命中宣告時 **MUST** 產出 evidence `{type: "declared", ref: "config://declared", value: <name>}`
   （§Evidence 表）。

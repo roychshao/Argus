@@ -1,0 +1,325 @@
+"""Tests for the v0.0.3 interpretation engine (Task 4, blade 3/8).
+
+Locks the brief's Task 4 Step 1 cases plus the controller rulings:
+- (a) the marker lives at index 2050+ of the child's first_user row — beyond
+  EVERY canonical excerpt cap (goal_excerpt 500, message.text 2000): the
+  fingerprint scan must still hit, and it hits ONLY because it re-reads the
+  raw twin (semantic-pipeline §Full-Text). Mutation check: a canonical-only
+  sweep goes RED here (payload-level assertion below proves the marker is
+  absent from the entire canonical plane of the run).
+- R-A evidence shapes: fingerprint {type, ref=canonical event_id, value=
+  matched marker}, deduped on identical value+ref; declared
+  {type, ref="config://declared", value=<name>}.
+- (b) revision chain: unknown record -> declared-corroborated superpowers
+  record, supersedes links, history len 2, latest exactly 1 (§Revision).
+- (c) declared name WITHOUT a registered adapter -> methodology None
+  (projects unrecognized) but the declared evidence item is kept (§Resolution,
+  R-C); dataset keys win over runtime keys (R-F).
+- (d) rescan with the same inputs returns None and appends nothing;
+  evidence-only drift does NOT append (R-B — replay stability).
+- (e) dev_activity True/False/None from activity_index rows (R-D); a
+  dev_activity flip DOES append (the comparison is (methodology, dev_activity)).
+- load_declared: missing/corrupt file = {} (never raises, §Declared).
+- record field table = §Record, 8 columns, produced_by pinned, id UUIDv7.
+
+Fixture discipline (R5): the 501+ home is built fresh with the conftest
+real-format builder; shared factories are never mutated. The anti-circularity
+grep — 'superpowers:' appears exactly once across all serialized state.db
+rows — runs inside test (a), like Task 3 did.
+"""
+import json
+import re
+
+import pytest
+
+import argus.backend.interpretation as interpretation
+from argus import events
+from argus.adapters import superpowers as sp_adapter
+from argus.backend.importer import import_home
+from argus.backend.interpretation import FINGERPRINTS, load_declared, scan_run
+from argus.backend.normalizers.hermes import sessions_to_raw_events
+from argus.backend.storage import Store
+
+from conftest import assistant, delegate_call, make_real_format_home, user
+
+MARKER = "superpowers:brainstorming"
+UUIDV7 = re.compile(
+    r"^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
+
+
+@pytest.fixture
+def store(tmp_path):
+    s = Store(tmp_path / "argus.db")
+    yield s
+    s.close()
+
+
+def put_pair(store, run_id, dataset_id="dint", runtime="hermes", text="hello",
+             occurred_at="2026-01-01T00:00:00+00:00"):
+    """One raw row + its canonical twin (event_id shared UUID, storage-policy
+    §1): the minimal honest surface scan_run consumes outside the importer."""
+    event_id = events.new_event_id()
+    raw_id = f"raw://{dataset_id}/{event_id}"
+    seq = len(store.canonical_by_run(run_id, limit=1000))
+    store.write_raw({"raw_id": raw_id, "received_at": occurred_at,
+                     "dataset_id": dataset_id, "runtime": runtime,
+                     "native_id": event_id,
+                     "payload": {"id": seq, "session_id": run_id,
+                                 "role": "user", "content": text,
+                                 "timestamp": 1.0}})
+    ev = {"event_id": event_id, "occurred_at": occurred_at,
+          "source": {"runtime": runtime, "native_id": str(seq),
+                     "native_type": "message", "raw_ref": raw_id},
+          "trace": {"run_id": run_id}, "seq": seq, "kind": "message",
+          "payload": {"role": "user", "text": text[:2000]}}
+    assert store.put_canonical(ev) == ("accepted", None)
+    return ev
+
+
+# ------------------------------------------------------------ fingerprint plane
+
+def _marker_home(tmp_path):
+    """Child first_user carries the marker at index 2051 — beyond the 500
+    goal_excerpt AND the 2000 message.text caps: reachable ONLY via raw."""
+    goal = "p" * 2050 + " " + MARKER + " finish the job"
+    home = make_real_format_home(tmp_path / "h", sessions=[
+        {"id": "ix", "started_at": "2026-01-01T10:00:00",
+         "ended_at": "2026-01-01T10:03:00", "end_reason": "cli_close",
+         "model": "gpt-test",
+         "messages": [
+             user("run the skill", ts="2026-01-01T10:00:00"),
+             assistant(calls=[delegate_call(["run the skill"],
+                                           [{"status": "completed",
+                                             "summary": "shipped"}])],
+                       ts="2026-01-01T10:00:20")]},
+        {"id": "ix1", "parent": "ix", "started_at": "2026-01-01T10:00:21",
+         "ended_at": "2026-01-01T10:02:00", "end_reason": "agent_close",
+         "model": "gpt-test",
+         "messages": [user(goal, ts="2026-01-01T10:00:21"),
+                      assistant("worked", ts="2026-01-01T10:02:00")]}])
+    return goal, home
+
+
+def test_fingerprint_hits_beyond_every_canonical_excerpt(store, tmp_path):
+    """Brief Step 1(a): 501+-char marker still resolves superpowers — via the
+    raw hop only. A canonical-only sweep goes RED on this test."""
+    goal, home = _marker_home(tmp_path)
+    import_home(store, home, dataset_id="dmark")
+
+    # anti-circularity grep (RF2): the marker rides exactly one carrier
+    rows = list(sessions_to_raw_events(home, "dmark"))
+    blob = json.dumps([r["payload"] for r in rows], sort_keys=True)
+    assert blob.count("superpowers:") == 1
+    assert goal.count("superpowers:") == 1
+
+    # the WHOLE canonical plane of the run is marker-free (mutation proof:
+    # sweep canonical instead of raw and scan_run below answers unrecognized)
+    evs = [e for r in store.run_ids()
+           for e in store.canonical_by_run(r, limit=1000)]
+    assert all(MARKER not in json.dumps(e["payload"]) for e in evs)
+
+    rec = scan_run(store, "ix")
+    assert rec is not None and rec["methodology"] == "superpowers"
+    fp = [x for x in rec["evidence"] if x["type"] == "fingerprint"]
+    assert len(fp) == 1  # R-A: dedupe identical value+ref
+    assert fp[0]["value"] == MARKER
+    assert fp[0]["ref"].startswith("0") and UUIDV7.match(fp[0]["ref"])
+    # ref == the canonical event whose raw twin carries the marker
+    carrier = [e for e in evs if e["kind"] == "message"
+               and MARKER in store.get_raw(e["event_id"])["payload"]["content"]]
+    assert len(carrier) == 1
+    assert fp[0]["ref"] == carrier[0]["event_id"]
+
+
+def test_repeated_marker_in_one_raw_dedupes(store):
+    put_pair(store, "dd", text=f"go {MARKER} and {MARKER} again")
+    rec = scan_run(store, "dd")
+    assert rec["methodology"] == "superpowers"
+    eid = store.canonical_by_run("dd", limit=10)[0]["event_id"]
+    assert rec["evidence"] == [{"type": "fingerprint", "ref": eid,
+                                "value": MARKER}]  # R-A: dedupe value+ref
+
+
+def test_distinct_markers_same_raw_are_separate_evidence(store):
+    put_pair(store, "dm", text=f"first {MARKER}, then superpowers:executing-plans")
+    rec = scan_run(store, "dm")
+    eid = store.canonical_by_run("dm", limit=10)[0]["event_id"]
+    assert rec["evidence"] == [
+        {"type": "fingerprint", "ref": eid, "value": MARKER},
+        {"type": "fingerprint", "ref": eid, "value": "superpowers:executing-plans"},
+    ]
+
+
+def test_no_evidence_projects_none_methodology(store):
+    put_pair(store, "clean", dataset_id="dclean", text="just chatting")
+    rec = scan_run(store, "clean")
+    assert rec["methodology"] is None
+    assert rec["evidence"] == []
+
+
+# ------------------------------------------------------------------ declared
+
+def test_declared_runtime_key_corroborates_registered_adapter(store):
+    put_pair(store, "dr", dataset_id="drt", runtime="hermes", text="hi")
+    rec = scan_run(store, "dr", declared={"hermes": "superpowers"})
+    assert rec["methodology"] == "superpowers"  # R-C: registered name
+    assert rec["evidence"] == [{"type": "declared",
+                                "ref": "config://declared",
+                                "value": "superpowers"}]  # R-A
+
+
+def test_declared_without_adapter_keeps_evidence_projects_none(store):
+    """Brief Step 1(c): unrecognized methodology, declared value preserved."""
+    put_pair(store, "dc", dataset_id="dc")
+    rec = scan_run(store, "dc", declared={"dc": "hephaestus"})
+    assert rec["methodology"] is None
+    assert {"type": "declared", "ref": "config://declared",
+            "value": "hephaestus"} in rec["evidence"]
+
+
+def test_dataset_key_wins_over_runtime_key(store):
+    put_pair(store, "dw", dataset_id="dW", runtime="hermes")
+    rec = scan_run(store, "dw",
+                   declared={"hermes": "zephyr", "dW": "superpowers"})
+    assert rec["methodology"] == "superpowers"
+    assert [x["value"] for x in rec["evidence"]] == ["superpowers"]
+    # the reverse: the precise (dataset) declaration wins even when it is the
+    # unregistered one — runtime must not override it
+    put_pair(store, "dw2", dataset_id="dZ", runtime="hermes")
+    rec2 = scan_run(store, "dw2",
+                    declared={"hermes": "superpowers", "dZ": "zephyr"})
+    assert rec2["methodology"] is None
+    assert [x["value"] for x in rec2["evidence"]] == ["zephyr"]
+
+
+# ------------------------------------------------------------------- revision
+
+def test_revision_chain_unknown_to_superpowers(store, tmp_path):
+    """Brief Step 1(b): scan -> None-methodology record; declared arrives;
+    rescan appends, supersedes links, history 2, latest exactly 1."""
+    put_pair(store, "chain", dataset_id="dchain", text="no marker here")
+    r1 = scan_run(store, "chain")
+    assert r1 is not None and r1["methodology"] is None
+    assert r1["supersedes"] is None
+    r2 = scan_run(store, "chain", declared={"dchain": "superpowers"})
+    assert r2 is not None and r2["methodology"] == "superpowers"
+    assert r2["supersedes"] == r1["interpretation_id"]
+    assert r1["interpretation_id"] != r2["interpretation_id"]
+    hist = store.interpretation_history("chain")
+    assert len(hist) == 2
+    assert [h["supersedes"] for h in hist] == [None, r1["interpretation_id"]]
+    latest = store.latest_interpretation("chain")
+    assert latest["interpretation_id"] == r2["interpretation_id"]
+
+
+def test_rescan_is_idempotent_zero_append(store, tmp_path):
+    """Brief Step 1(d): identical inputs -> scan returns None, no new row."""
+    goal, home = _marker_home(tmp_path)
+    import_home(store, home, dataset_id="dmark")
+    declared = {"dmark": "superpowers"}
+    r1 = scan_run(store, "ix", declared=declared)
+    assert r1 is not None
+    n1 = len(store.interpretation_history("ix"))
+    rows1 = store.interpretation_history("ix")
+    assert scan_run(store, "ix", declared=declared) is None
+    assert len(store.interpretation_history("ix")) == n1
+    assert store.interpretation_history("ix") == rows1
+
+
+def test_evidence_only_drift_does_not_append(store):
+    """R-B: the no-change comparison is ONLY (methodology, dev_activity) —
+    new evidence for the same judgment is recalculation, not revision."""
+    put_pair(store, "drift", dataset_id="ddf", text=f"use {MARKER} now")
+    r1 = scan_run(store, "drift")
+    assert r1["methodology"] == "superpowers"
+    put_pair(store, "drift", dataset_id="ddf", text=f"again {MARKER} later")
+    assert scan_run(store, "drift") is None
+    assert len(store.interpretation_history("drift")) == 1
+
+
+# ---------------------------------------------------------------- dev_activity
+
+def test_dev_activity_true_false_none(store):
+    e1 = put_pair(store, "devT", dataset_id="ddev", text="read it")
+    store.put_activity(e1["event_id"], "READ", "read_file", "v1")
+    assert scan_run(store, "devT")["dev_activity"] is True
+
+    e2 = put_pair(store, "devF", dataset_id="ddev", text="chatter")
+    store.put_activity(e2["event_id"], "UNKNOWN", "mystery_tool", "v1")
+    assert scan_run(store, "devF")["dev_activity"] is False
+
+    put_pair(store, "devN", dataset_id="ddev", text="no activity rows yet")
+    assert scan_run(store, "devN")["dev_activity"] is None
+
+
+def test_dev_activity_flip_appends_revision(store):
+    """The comparison covers (methodology, dev_activity): a dev_activity flip
+    on the same methodology IS a revision (brief Step 1(e) + R-B)."""
+    e = put_pair(store, "flip", dataset_id="dfl", text="talk only")
+    store.put_activity(e["event_id"], "UNKNOWN", "mystery", "v1")
+    r1 = scan_run(store, "flip")
+    assert r1["dev_activity"] is False
+    e2 = put_pair(store, "flip", dataset_id="dfl", text="now a command")
+    store.put_activity(e2["event_id"], "EXECUTE", "terminal", "v1")
+    r2 = scan_run(store, "flip")
+    assert r2 is not None and r2["dev_activity"] is True
+    assert r2["supersedes"] == r1["interpretation_id"]
+    assert r2["methodology"] is None == r1["methodology"]
+    # False -> True on an unchanged methodology must also append: a
+    # comparison that ignored dev_activity returns None here and goes RED
+    e3 = put_pair(store, "flip2", dataset_id="dfl", text="chatter")
+    store.put_activity(e3["event_id"], "UNKNOWN", "mystery", "v1")
+    s1 = scan_run(store, "flip2")
+    assert s1["dev_activity"] is False
+    e4 = put_pair(store, "flip2", dataset_id="dfl", text="a command")
+    store.put_activity(e4["event_id"], "EXECUTE", "terminal", "v1")
+    s2 = scan_run(store, "flip2")
+    assert s2 is not None and s2["dev_activity"] is True
+    assert s2["supersedes"] == s1["interpretation_id"]
+
+
+# ------------------------------------------------------------------ load_declared
+
+def test_load_declared_reads_both_sections(tmp_path):
+    p = tmp_path / "declared.toml"
+    p.write_text('[runtime]\nhermes = "superpowers"\n\n'
+                 '[dataset]\n"abc-123" = "hephaestus"\n')
+    assert load_declared(p) == {"hermes": "superpowers",
+                                "abc-123": "hephaestus"}
+
+
+def test_load_declared_missing_file_is_empty(tmp_path):
+    assert load_declared(tmp_path / "nope.toml") == {}
+
+
+def test_load_declared_corrupt_file_is_empty(tmp_path):
+    p = tmp_path / "bad.toml"
+    p.write_text("[runtime\nhermes = ")
+    assert load_declared(p) == {}
+
+
+def test_load_declared_missing_section_is_empty(tmp_path):
+    p = tmp_path / "only.toml"
+    p.write_text('[dataset]\n"d1" = "superpowers"\n')
+    assert load_declared(p) == {"d1": "superpowers"}
+
+
+# ----------------------------------------------------------------- record shape
+
+def test_record_field_table_and_ids(store, monkeypatch):
+    monkeypatch.setattr(interpretation, "_utc_now_iso",
+                        lambda: "2026-11-30T00:00:00+00:00")
+    put_pair(store, "shape", dataset_id="dsh", text="hi")
+    rec = scan_run(store, "shape")
+    assert set(rec) == {"interpretation_id", "run_id", "methodology",
+                        "dev_activity", "evidence", "supersedes",
+                        "produced_by", "created_at"}  # §Record, exactly 8
+    assert UUIDV7.match(rec["interpretation_id"])
+    assert rec["produced_by"] == "argus-backend/interpretation@0.0.3"
+    assert rec["created_at"] == "2026-11-30T00:00:00+00:00"
+    assert rec["run_id"] == "shape"
+
+
+def test_fingerprints_table_shares_the_adapter_regex():
+    assert set(FINGERPRINTS) == {"superpowers"}
+    assert FINGERPRINTS["superpowers"] is sp_adapter._MARKER_RE  # single source
