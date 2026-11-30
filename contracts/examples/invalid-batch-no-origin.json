@@ -1,0 +1,13 @@
+{
+  "events": [
+    {
+      "event_id": "0194a6b0-0000-7000-8000-000000000001",
+      "occurred_at": "2026-11-30T03:00:01.000Z",
+      "source": { "runtime": "hermes", "native_id": "n-001", "native_type": "run_start", "raw_ref": "raw://hermes/2026-11-30/n-001" },
+      "trace": { "run_id": "run-2026-11-30-0002" },
+      "seq": 1,
+      "kind": "run_started",
+      "payload": { "title": "Batch missing the required origin flag" }
+    }
+  ]
+}

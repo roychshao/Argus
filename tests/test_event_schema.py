@@ -70,6 +70,7 @@ EXPECTED_FAILURE_KEYWORD = {
     "invalid-no-raw-ref.json": "raw_ref",        # iron law 3: raw_ref mandatory
     "invalid-status-vocab.json": "status",        # iron law 1: closed status enum
     "invalid-bad-uuid7.json": "pattern",          # event_id must be UUIDv7
+    "invalid-batch-no-origin.json": "origin",     # IngestRequest.origin required
 }
 
 
@@ -90,6 +91,27 @@ def test_batch_examples_are_ingest_requests():
     errors = list(validator("IngestRequest").iter_errors(batch))
     assert not errors, "; ".join(map(error_text, errors))
     assert "events" in batch
+    assert batch["origin"] == "live"
+
+
+def test_batch_schemas_match_plan_pins():
+    """F1-F3 guards: origin enum, per-event results, wrapped ErrorEnvelope."""
+    assert Schemas["IngestRequest"]["required"] == ["events", "origin"]
+    assert Schemas["IngestRequest"]["properties"]["origin"]["enum"] == [
+        "live", "historical_import",
+    ]
+    assert "replay" not in Schemas["IngestRequest"]["properties"]
+    assert Schemas["IngestResponse"]["required"] == ["results"]
+    result = Schemas["IngestResponse"]["properties"]["results"]["items"]
+    assert result["required"] == ["index", "event_id", "disposition"]
+    assert result["properties"]["disposition"]["enum"] == [
+        "accepted", "duplicate", "rejected",
+    ]
+    assert "id-conflict" in str(Schemas["IngestResponse"])
+    assert Schemas["ErrorEnvelope"]["required"] == ["error"]
+    inner = Schemas["ErrorEnvelope"]["properties"]["error"]
+    assert inner["required"] == ["code", "message"]
+    assert "details" in inner["properties"]
 
 
 def test_all_nine_kinds_have_valid_examples():

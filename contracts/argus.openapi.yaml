@@ -257,47 +257,74 @@ components:
       type: object
       additionalProperties: false
       description: >-
-        Body of POST /ingest (paths defined in Task 3). Historical Import
-        uses the same shape with replay: true — no side channel.
-      required: [events]
+        Body of POST /ingest (paths defined in Task 3). Live and Historical
+        Import share this shape and differ only by the required origin flag
+        — no side channel.
+      required: [events, origin]
       properties:
         events:
           type: array
           minItems: 1
           items:
             $ref: '#/components/schemas/CanonicalEvent'
-        replay:
-          type: boolean
-          description: Historical-import marker; omitted for live traffic.
+        origin:
+          type: string
+          enum: [live, historical_import]
+          description: Provenance of the batch; live traffic vs historical import.
 
     IngestResponse:
       type: object
       additionalProperties: false
-      description: Outcome of one /ingest batch.
-      required: [accepted, rejected]
+      description: >-
+        Outcome of one /ingest batch, one result per submitted event.
+        Id-conflict rule: if an event_id was already ingested with different
+        content, that result carries disposition "rejected" and
+        reason "id-conflict" (already-seen with identical content is
+        "duplicate").
+      required: [results]
       properties:
-        accepted:
-          type: integer
-          minimum: 0
-        duplicates:
-          type: integer
-          minimum: 0
-          description: Events dropped as already-seen event_id (idempotency key).
-        rejected:
+        results:
           type: array
           items:
-            $ref: '#/components/schemas/ErrorEnvelope'
+            type: object
+            additionalProperties: false
+            required: [index, event_id, disposition]
+            properties:
+              index:
+                type: integer
+                minimum: 0
+                description: Position of the event in the submitted events array.
+              event_id:
+                type: string
+              disposition:
+                type: string
+                enum: [accepted, duplicate, rejected]
+                description: >-
+                  Per-event outcome. rejected with reason "id-conflict" when
+                  the same event_id arrives with different content than the
+                  already-stored event.
+              reason:
+                type: string
+                description: >-
+                  Machine-readable explanation, present on rejections (and
+                  duplicates where useful); "id-conflict" for the
+                  same-event_id-different-content case.
 
     ErrorEnvelope:
       type: object
       additionalProperties: false
-      description: Machine-readable error for one rejected event.
-      required: [code, message]
+      description: Machine-readable error, wrapped per plan pin (error.{code,message,details?}).
+      required: [error]
       properties:
-        code:
-          type: string
-        message:
-          type: string
-        details:
+        error:
           type: object
-          additionalProperties: {}
+          additionalProperties: false
+          required: [code, message]
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            details:
+              type: object
+              additionalProperties: {}
