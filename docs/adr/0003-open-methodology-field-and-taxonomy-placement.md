@@ -1,6 +1,6 @@
 # ADR-0003 — methodology 欄位開放化、stage_marker 事實流角色退場、Activity Taxonomy 定位
 
-Status: Proposed（v0.0.2.1 刀內實施，實施時轉 Accepted）
+Status: Accepted（v0.0.2.1 刀1 已實施——openapi 修訂與 contracts/ 兩新檔落地，2026-11-30）
 Date: 2026-11-30
 
 ## Context

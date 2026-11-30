@@ -1,6 +1,6 @@
 # ADR-0004 — 契約版本用 capabilities 協商，不加 schema_version 欄
 
-Status: Proposed（v0.0.2.1 刀內實施，實施時轉 Accepted）
+Status: Accepted（v0.0.2.1 刀1 已實施——capabilities 協商落地 openapi，2026-11-30）
 Date: 2026-11-30
 
 ## Context

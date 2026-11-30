@@ -86,9 +86,9 @@ paths:
       description: >-
         The Datasource Registry itself is Dashboard-side state, NOT a backend
         endpoint (kickoff knife-2 pin); this GET is what the registry pings to
-        verify a configured Argus instance. capabilities.live_stream stays
-        false in v0.0.2 — SSE (/api/v1/stream) is deliberately undefined this
-        version (v0.0.3).
+        verify a configured Argus instance. capabilities drive contract
+        negotiation (ADR-0004): live_stream reports actual SSE availability
+        (GET /api/v1/stream), contract_version names the contract served.
       responses:
         '200':
           description: Instance identity, dataset inventory, capability flags.
@@ -227,6 +227,56 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
+  /api/v1/stream:
+    get:
+      operationId: streamEvents
+      summary: Server-Sent Events stream of canonical event notifications.
+      description: >-
+        SSE (text/event-stream), served when and only when
+        capabilities.live_stream is true (ADR-0004 negotiation). Each frame's
+        `id:` field carries the canonical event_id; the `data:` payload is a
+        StreamEvent notification {event_id, run_id, seq, kind} — fact stream
+        only, interpretation is read from the per-run interpretation endpoint.
+        Reconnect via Last-Event-ID: frames already delivered under that id
+        MUST NOT be re-sent (at-least-once over the event_id idempotency key,
+        contracts/reliability-spec.md §Idempotency).
+      responses:
+        '200':
+          description: Open SSE stream; one StreamEvent frame per canonical event.
+          content:
+            text/event-stream:
+              schema:
+                $ref: '#/components/schemas/StreamEvent'
+  /api/v1/runs/{run_id}/interpretation:
+    get:
+      operationId: getRunInterpretation
+      summary: Interpretation records of one run — latest plus full revision chain.
+      description: >-
+        Read face of the Interpretation Store (contracts/semantic-pipeline.md
+        §Record/§Revision). current == latest record of the supersedes chain
+        (null when the run has no interpretation yet); history == all records
+        ascending by created_at. Re-adjudication appends — nothing is ever
+        mutated in place.
+      parameters:
+        - name: run_id
+          in: path
+          required: true
+          description: Run identifier as carried in CanonicalEvent.trace.run_id.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Latest interpretation record plus the revision chain.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InterpretationResponse'
+        '404':
+          description: Unknown run_id; error.code "run-not-found".
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
 
 components:
   schemas:
@@ -311,9 +361,11 @@ components:
     EventKind:
       type: string
       description: >-
-        Finalized nine values (kickoff ellipsis resolved). `stage_marker` is
-        the methodology-adapter-injected stage boundary event (eventized
-        trace.py Stage.kind) — contract slot only in v0.0.2.
+        Finalized nine values (kickoff ellipsis resolved). `stage_marker`
+        carries ONLY factual stage boundaries emitted by the source/runtime
+        itself; methodology-injected stage boundaries are interpretation
+        records, never fact-stream events (contracts/semantic-pipeline.md
+        §Store — ADR-0001/0003; the enum list itself is frozen append-only).
       enum:
         - run_started
         - run_status
@@ -370,7 +422,7 @@ components:
     StageMarkerPayload:
       type: object
       additionalProperties: false
-      description: Stage boundary injected by a methodology adapter (trace.py Stage.kind eventized).
+      description: Stage boundary as stated by the source/runtime itself (eventized trace.py Stage.kind). Methodology-adapter-injected boundaries MUST NOT use this payload — they live in interpretation records (contracts/semantic-pipeline.md §Store; ADR-0003 §2 retires the injection role, the kind stays in EventKind append-only).
       required: [stage_name, stage_kind]
       properties:
         stage_name:
@@ -565,8 +617,9 @@ components:
       additionalProperties: false
       description: >-
         GET /api/v1/instance payload — also the Datasource Registry
-        "test connection" answer. live_stream false this version: SSE is
-        deferred to v0.0.3 (kickoff knife-2 pin).
+        "test connection" answer. capabilities are the contract-negotiation
+        face (ADR-0004): live_stream is reported as-is, contract_version
+        names the contract this instance serves.
       required: [name, version, api_version, dataset_ids, capabilities]
       properties:
         name:
@@ -587,8 +640,17 @@ components:
           properties:
             live_stream:
               type: boolean
-              const: false
-              description: Reserved flag; true only when /api/v1/stream (SSE) lands in v0.0.3.
+              description: >-
+                True when GET /api/v1/stream (SSE) is served. The v0.0.2
+                const-false pin is retired by ADR-0004 — the backend MUST
+                report actual capability honestly, no aspirational flags.
+            contract_version:
+              type: string
+              description: >-
+                Contract version this instance serves (e.g. "0.0.3"); the
+                negotiation key integrators/importers read before delivering
+                (ADR-0004 — capabilities negotiation instead of a per-event
+                schema_version field).
 
     RunSummary:
       type: object
@@ -607,7 +669,6 @@ components:
           type: ["string", "null"]
         methodology:
           type: string
-          enum: [superpowers, unrecognized]
         stages_done:
           type: integer
           minimum: 0
@@ -617,6 +678,13 @@ components:
         status:
           type: string
           enum: [done, failed, running, unknown]
+        dev_activity:
+          type: ["boolean", "null"]
+          description: >-
+            Optional since v0.0.2.1 (semantic-pipeline §Dev-Activity):
+            development activity observed for this run — true / false
+            ("no development activity observed") / null (insufficient data);
+            absent == not asserted, consumers MUST tolerate absence.
 
     RunListPage:
       type: object
@@ -649,7 +717,12 @@ components:
           type: ["string", "null"]
         methodology:
           type: string
-          enum: [superpowers, unrecognized]
+        dev_activity:
+          type: ["boolean", "null"]
+          description: >-
+            Optional since v0.0.2.1 (semantic-pipeline §Dev-Activity):
+            development activity observed for this run; absent == not
+            asserted, consumers MUST tolerate absence.
         stages:
           type: array
           items:
@@ -725,3 +798,100 @@ components:
         next_after_seq:
           type: ["integer", "null"]
           description: seq to pass as after_seq for the next page; null == end of stream.
+
+    # ---- v0.0.2.1 addendum: interpretation read-face + SSE notification.
+    # ---- Field-table authority: contracts/semantic-pipeline.md (§Record).
+
+    StreamEvent:
+      type: object
+      additionalProperties: false
+      description: >-
+        SSE data payload of one notification on GET /api/v1/stream; the
+        frame's id: field carries the same event_id. Fact stream only —
+        interpretation never travels here (semantic-pipeline §Store).
+      required: [event_id, run_id, seq, kind]
+      properties:
+        event_id:
+          type: string
+          pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+        run_id:
+          type: string
+        seq:
+          type: integer
+          minimum: 0
+        kind:
+          $ref: '#/components/schemas/EventKind'
+
+    InterpretationRecord:
+      type: object
+      additionalProperties: false
+      description: >-
+        One versioned interpretation record of the Interpretation Store —
+        field table authoritative in contracts/semantic-pipeline.md §Record
+        (ADR-0001). Append-only: re-adjudication adds a record linked via
+        supersedes; records are never mutated in place (§Revision).
+      required: [interpretation_id, run_id, methodology, dev_activity, evidence, supersedes, produced_by, created_at]
+      properties:
+        interpretation_id:
+          type: string
+          pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+          description: Record primary key — UUIDv7, same mint as event ids (reliability-spec §ID).
+        run_id:
+          type: string
+          description: The interpreted run.
+        methodology:
+          type: ["string", "null"]
+          description: >-
+            Adapter id or null (projected as "unrecognized" —
+            semantic-pipeline §Resolution). Open string value space
+            (ADR-0003 §1); null here, never in the RunSummary/RunDetail
+            projection.
+        dev_activity:
+          type: ["boolean", "null"]
+          description: Whether development activity was observed (semantic-pipeline §Dev-Activity).
+        evidence:
+          type: array
+          description: Deterministic evidence entries — the only two kinds, no confidence scores (ADR-0002).
+          items:
+            type: object
+            additionalProperties: false
+            required: [type, ref, value]
+            properties:
+              type:
+                type: string
+                enum: [fingerprint, declared]
+              ref:
+                type: string
+                description: Canonical event_id of the fingerprint hit, or "config://declared" for user declarations.
+              value:
+                type: string
+                description: The matched marker string, or the declared methodology name.
+        supersedes:
+          type: ["string", "null"]
+          description: Previous record id in the identification-history chain; null for the first version.
+        produced_by:
+          type: string
+          description: Component that produced this record (normalizer / adapter / user-declaration).
+        created_at:
+          type: string
+          format: date-time
+          description: UTC wall clock of record creation.
+
+    InterpretationResponse:
+      type: object
+      additionalProperties: false
+      description: >-
+        GET /api/v1/runs/{run_id}/interpretation payload — latest record
+        plus the full revision chain (semantic-pipeline §Revision).
+      required: [current, history]
+      properties:
+        current:
+          description: Latest record of the supersedes chain; null when the run has no interpretation record yet.
+          oneOf:
+            - $ref: '#/components/schemas/InterpretationRecord'
+            - type: "null"
+        history:
+          type: array
+          items:
+            $ref: '#/components/schemas/InterpretationRecord'
+          description: All records ascending by created_at — every judgment and its basis stays queryable.

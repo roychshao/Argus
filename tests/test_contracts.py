@@ -136,6 +136,8 @@ PINNED_OPS = {
     "/api/v1/runs": "get",
     "/api/v1/runs/{run_id}": "get",
     "/api/v1/runs/{run_id}/events": "get",
+    "/api/v1/stream": "get",
+    "/api/v1/runs/{run_id}/interpretation": "get",
 }
 HTTP_METHODS = {"get", "put", "post", "delete", "patch", "head", "options", "trace"}
 
@@ -148,11 +150,17 @@ def test_path_roster_is_pinned():
         assert not extras, f"{path} has unpinned extra methods: {extras}"
 
 
-def test_no_sse_path_this_version():
-    """/api/v1/stream is explicitly NOT defined in v0.0.2 (deferred to v0.0.3)."""
-    assert "/api/v1/stream" not in Paths
-    live = Schemas["InstanceInfo"]["properties"]["capabilities"]["properties"]["live_stream"]
-    assert live.get("const") is False
+def test_sse_defined_with_caps_negotiation():
+    """v0.0.2.1 (ADR-0004): SSE is defined; capabilities negotiate, not pin.
+
+    Carried fix from test_no_sse_path_this_version, whose v0.0.2 world had
+    no /api/v1/stream and a const-false live_stream reserved flag."""
+    assert "/api/v1/stream" in Paths
+    caps = Schemas["InstanceInfo"]["properties"]["capabilities"]["properties"]
+    live = caps["live_stream"]
+    assert live["type"] == "boolean"
+    assert "const" not in live, "live_stream must report actual capability, not a pinned const"
+    assert "contract_version" in caps
 
 
 def responses_of(path, method):
@@ -175,7 +183,12 @@ def test_every_response_ref_is_defined_and_errors_are_envelopes():
     for path, item in Paths.items():
         for method, op in item.items():
             for code, resp in op["responses"].items():
-                assert "content" in resp and "application/json" in resp["content"], f"{path}:{code}"
+                assert "content" in resp, f"{path}:{code}"
+                if "application/json" not in resp["content"]:
+                    # SSE carries text/event-stream frames (StreamEvent schema), not JSON
+                    assert set(resp["content"]) == {"text/event-stream"}, f"{path}:{code}"
+                    ref_name(resp["content"]["text/event-stream"]["schema"])
+                    continue
                 name = ref_name(schema_of(resp))
                 if code[0] in "45":
                     assert name == "ErrorEnvelope", f"{path} {method} {code} must be ErrorEnvelope, got {name}"
@@ -258,15 +271,16 @@ def test_query_component_roster_exists():
 def test_run_summary_matches_summary_row_shape():
     row = Run("s").summary_row()
     props = set(Schemas["RunSummary"]["properties"])
-    assert props == (set(row) - {"session_id"}) | {"run_id"}
-    assert set(Schemas["RunSummary"]["required"]) == props
+    assert props == (set(row) - {"session_id"}) | {"run_id", "dev_activity"}
+    # dev_activity is the v0.0.2.1 optional addition — everything else stays required
+    assert set(Schemas["RunSummary"]["required"]) == props - {"dev_activity"}
     status = Schemas["RunSummary"]["properties"]["status"]
     assert status["enum"] == ["done", "failed", "running", "unknown"]  # trace.py 4-value, not EventStatus
 
 
 def test_run_detail_matches_run_to_dict_shape():
     props = Schemas["RunDetail"]["properties"]
-    assert set(props) == (set(Run("s").to_dict()) - {"session_id"}) | {"run_id"}
+    assert set(props) == (set(Run("s").to_dict()) - {"session_id"}) | {"run_id", "dev_activity"}
     stage = props["stages"]["items"]
     assert set(stage["properties"]) == set(Stage().to_dict())
     worker = stage["properties"]["worker"]
@@ -293,6 +307,42 @@ def test_instance_info_shape():
     caps = info["properties"]["capabilities"]
     assert set(caps["required"]) == {"live_stream"}
     assert caps["properties"]["live_stream"]["type"] == "boolean"
+
+
+# ------------------------------------------------- v0.0.2.1 semantic-pipeline face
+
+def test_methodology_projection_is_open_string():
+    """ADR-0003 §1: relaxation only — the closed [superpowers, unrecognized]
+    enum is removed from both projections; value space = adapter ids ∪ unrecognized
+    (contracts/semantic-pipeline.md §Resolution)."""
+    for name in ("RunSummary", "RunDetail"):
+        m = Schemas[name]["properties"]["methodology"]
+        assert m["type"] == "string", name
+        assert "enum" not in m, f"{name}.methodology must not re-close the enum"
+
+
+def test_interpretation_endpoint_pins_current_history_wrapper():
+    resp = responses_of("/api/v1/runs/{run_id}/interpretation", "get")
+    assert "404" in resp
+    assert ref_name(schema_of(resp["200"])) == "InterpretationResponse"
+    wrapper = Schemas["InterpretationResponse"]
+    assert set(wrapper["required"]) == {"current", "history"}
+    record_ref = "#/components/schemas/InterpretationRecord"
+    assert wrapper["properties"]["history"]["items"]["$ref"] == record_ref
+    assert {"$ref": record_ref} in wrapper["properties"]["current"]["oneOf"]
+    assert {"type": "null"} in wrapper["properties"]["current"]["oneOf"]
+
+
+def test_interpretation_record_field_table_matches_semantic_pipeline():
+    """semantic-pipeline.md §Record is the field table — the schema mirrors it exactly."""
+    rec = Schemas["InterpretationRecord"]
+    assert set(rec["properties"]) == {
+        "interpretation_id", "run_id", "methodology", "dev_activity",
+        "evidence", "supersedes", "produced_by", "created_at",
+    }
+    assert set(rec["required"]) == set(rec["properties"])  # stored record: all fields present
+    ev = rec["properties"]["evidence"]["items"]
+    assert ev["properties"]["type"]["enum"] == ["fingerprint", "declared"]  # ADR-0002, no third kind
 
 
 # ------------------------------------------------------------- (c) ingest examples
