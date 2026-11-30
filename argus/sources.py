@@ -85,7 +85,12 @@ _mapping = {
     # --- status vocabulary ---
     "status_map": {
         "completed": "done",           # VERIFIED@hermes main git.14c58b5 (2026-11-30 probe: only value ever observed)
-        "failed": "failed", "interrupted": "failed", "timed_out": "failed",
+        # UNVERIFIED — seen: only completed + agent_close/cli_close in the
+        # 2026-11-30 probe; reconcile at v0.0.2.  Vocabulary carried from
+        # v0.0.1 (README checklist); behaviour unchanged.
+        "failed": "failed",            # UNVERIFIED
+        "interrupted": "failed",       # UNVERIFIED
+        "timed_out": "failed",         # UNVERIFIED
         "running": "running",          # UNVERIFIED — no failing/running sample in the probe db; vocabulary kept from v0.0.1 (README checklist)
     },
     "end_reason_map": {
@@ -236,8 +241,22 @@ def _call_ids(entry: dict) -> list[str]:
 
 
 def _result_says_failure(content) -> bool:
-    val, ok = _parse_json(content, "tool result", "-")
-    return ok and isinstance(val, dict) and val.get("success") is False
+    """success:false marker check on a tool result row's content.
+
+    v0.0.1.1 Task 2 polish: a parse failure here does NOT skip the row (the
+    call is kept, ok=True -- the result row exists); only this marker
+    heuristic is skipped.  The warning wording now matches that behaviour.
+    """
+    if content is None:
+        return False
+    if not isinstance(content, (dict, list)):
+        try:
+            content = json.loads(content)
+        except (json.JSONDecodeError, TypeError, ValueError):
+            _warn("-: malformed tool result JSON — row kept, failure-marker "
+                  "heuristic skipped")
+            return False
+    return isinstance(content, dict) and content.get("success") is False
 
 
 def _analyze(home: Path, sid: str) -> dict:
@@ -258,6 +277,7 @@ def _analyze(home: Path, sid: str) -> dict:
     tools: list[ToolCall] = []
     tools_total = 0
     pending = False
+    launched: set[str] = set()  # call ids an assistant row has emitted so far
     first_user = last_assistant = None
     delegates: list[dict] = []
     cap = k["max_tools_per_worker"]
@@ -267,7 +287,12 @@ def _analyze(home: Path, sid: str) -> dict:
             if isinstance(r["content"], str):
                 first_user = r["content"]
         elif r["role"] == k["role_tool"]:
-            pending = True  # tool row without a following assistant turn = unfinished tail
+            # v0.0.1.1 Task 2 polish: a result row for a call an assistant
+            # row already launched RESOLVES it -- not a pending tail (the
+            # following assistant row recomputes below).  Only an orphan
+            # tool row (never launched) keeps the conservative heuristic.
+            tid = r["tool_call_id"]
+            pending = tid is None or str(tid) not in launched
         elif r["role"] == k["role_assistant"]:
             if r["content"]:
                 last_assistant = r["content"]
@@ -291,6 +316,7 @@ def _analyze(home: Path, sid: str) -> dict:
                     _warn(f"{sid}: tool_calls entry without function.name — call skipped")
                     continue
                 cid = next(iter(_call_ids(entry)), None)
+                launched.update(_call_ids(entry))
                 raw_result = results.get(cid) if cid in results else None
                 has_result = cid in results if cid else False
                 args = func.get(k["call_args_key"]) if isinstance(func, dict) else None

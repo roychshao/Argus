@@ -31,8 +31,10 @@ import dataclasses
 import re
 
 # `superpowers:<name>` — also covers the `skill_view("superpowers:` form,
-# which contains the same substring.  UNVERIFIED against real transcripts at
-# the deferred checkpoint (fixtures/README.md); pinned by plan Task 4.
+# which contains the same substring.  VERIFIED@hermes main git.14c58b5
+# (2026-11-30 probe): the marker rides in skill_view/delegate arguments.
+# This regex is the adapter's single source of truth — tests pin it and
+# guard against duplicate marker literals elsewhere in the codebase.
 _MARKER_RE = re.compile(r"superpowers:[A-Za-z0-9][A-Za-z0-9._-]*")
 
 # Review discriminators on the child goal.  Word-start so plan-task goals like

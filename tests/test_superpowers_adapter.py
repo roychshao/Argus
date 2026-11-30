@@ -176,3 +176,96 @@ def test_unlinked_delegate_defaults_to_plan_task(tmp_path, home_builder):
     assert out.methodology == "superpowers"
     assert out.stages[1].kind == "plan_task"
     assert out.stages[1].name == ""
+
+# ------------------------------------------- real-format marker placement (Task 2)
+
+
+def test_marker_only_in_skill_view_args_is_detected(tmp_path, home_builder):
+    # v0.0.1.1 Task 2 A: the verified real skill_view shape carries the marker
+    # ONLY inside function.arguments ({"name": "superpowers:brainstorming"}).
+    # Title/goal/summary are marker-free on purpose: detection must ride the
+    # ToolCall.args path, not the old text slots.
+    sessions = [
+        {
+            "id": "args-only",
+            "started_at": "2026-01-13T09:00:00",
+            "end_reason": "cli_close",
+            "messages": [
+                home_builder.user("Follow the plan with subagents"),
+                {"assistant": None, "calls": [
+                    home_builder.call(
+                        "skill_view",
+                        arguments={"name": "superpowers:brainstorming"},
+                        result={"success": True, "content": "SKILL.md body"}),
+                ]},
+                home_builder.assistant("wrapped up"),
+            ],
+        },
+    ]
+    home = home_builder.make(tmp_path / "ao", sessions=sessions)
+    run = get_run_detail(home, "args-only")
+
+    # preconditions: marker absent from every legacy slot, present in args
+    assert run.title is not None and "superpowers:" not in run.title
+    main = run.stages[0].worker
+    assert "superpowers:" not in (main.goal or "")
+    assert "superpowers:" not in (main.summary or "")
+    skill_call = next(c for c in main.tools if c.name == "skill_view")
+    assert '\"superpowers:brainstorming\"' in skill_call.args
+
+    out = classify(run, {})
+    assert out.methodology == "superpowers"
+
+
+def test_marker_beyond_args_excerpt_detected_via_delegate_stage_goal(tmp_path, home_builder):
+    # v0.0.1.1 Task 2 A (reviewer gap): a multi-task delegate whose arguments
+    # string exceeds ToolCall.args' 200-char excerpt puts the later task's
+    # superpowers marker OUTSIDE the excerpt.  sources parses tasks[].goal
+    # from the FULL arguments string (no 200-char cap; the stage goal is
+    # excerpted at 500), so detection must still fire via stage goals.
+    filler = "Implement step one of the ledger migration and report deltas. " * 4
+    marker_goal = (
+        "Audit the whole change set and post a VERDICT, following "
+        "superpowers:requesting-code-review for the checklist"
+    )
+    home = home_builder.make(tmp_path / "mg", sessions=[{
+        "id": "mg1",
+        "started_at": "2026-01-14T09:00:00",
+        "end_reason": "cli_close",
+        "messages": [
+            home_builder.user("Execute the plan"),
+            {"assistant": None, "calls": [
+                home_builder.delegate_call(
+                    [filler, marker_goal],
+                    [{"summary": "step one landed"}, {"summary": "audited"}]),
+            ]},
+            home_builder.assistant("all tasks merged"),
+        ],
+    }])
+    run = get_run_detail(home, "mg1")
+    delegate = next(c for c in run.stages[0].worker.tools
+                    if c.name == "delegate_task")
+    # the gap itself, pinned: marker past the 200-char args excerpt
+    assert len(delegate.args) == 200
+    assert "superpowers:" not in delegate.args
+    assert any("superpowers:" in (s.worker.goal or "") for s in run.stages[1:])
+
+    out = classify(run, {})
+    assert out.methodology == "superpowers"
+
+
+def test_marker_regex_is_single_source_of_truth():
+    # Task 2 A: the marker pattern lives ONLY in the adapter's _MARKER_RE;
+    # no other argus/dashboard module may compile its own superpowers: regex.
+    import subprocess
+    from pathlib import Path
+    import argus.adapters.superpowers as sp
+
+    assert sp._MARKER_RE.pattern == r"superpowers:[A-Za-z0-9][A-Za-z0-9._-]*"
+    repo = Path(sp.__file__).resolve().parents[2]
+    hits = subprocess.run(
+        ["grep", "-rn", "--include=*.py", "superpowers:", "argus", "dashboard"],
+        cwd=repo, capture_output=True, text=True).stdout.splitlines()
+    foreign = [h for h in hits if not h.startswith("argus/adapters/superpowers.py:")]
+    assert not [h for h in foreign if "re.compile" in h], foreign
+

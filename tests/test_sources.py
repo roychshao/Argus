@@ -454,3 +454,67 @@ def test_mapping_has_no_unverified_column_facts():
             if re.match(rf'\s*"{re.escape(key)}":', line) and "UNVERIFIED" in line:
                 offenders.append(line.strip())
     assert offenders == [], offenders
+
+# ------------------------------------------- Task-1 polish (v0.0.1.1 Task 2)
+
+
+def test_malformed_tool_result_json_keeps_row_and_warns_honestly(tmp_path, home_builder):
+    # Polish C: a tool result row whose content isn't JSON only defeats the
+    # success:false marker heuristic — the CALL IS KEPT (ok=True, the result
+    # row exists).  The warning must say so; "row skipped" was false.
+    home = home_builder.make(tmp_path / "mr", sessions=[{
+        "id": "mres", "started_at": 1.0, "end_reason": "cli_close",
+        "messages": [
+            home_builder.user("go"),
+            home_builder.assistant(calls=[
+                home_builder.call("read_file", arguments={"path": "a"},
+                                  result="<<corrupted binary, not JSON>>"),
+            ], ts=2.0),
+            home_builder.assistant("done", ts=3.0),
+        ],
+    }])
+    run = get_run_detail(home, "mres")
+    worker = run.stages[0].worker
+    assert [c.name for c in worker.tools] == ["read_file"]  # row kept
+    assert worker.tools[0].ok is True
+    warns = [w for w in sources.WARNINGS if "tool result" in w]
+    assert len(warns) == 1
+    assert "row kept" in warns[0] and "row skipped" not in warns[0]
+
+
+def test_resolved_trailing_tool_row_not_pending_done(tmp_path, home_builder):
+    # Polish D (behaviour change): a closed session whose LAST row is a tool
+    # result for a call a prior assistant turn LAUNCHED is resolved, not a
+    # dangling tail -> positive completion evidence (clean end_reason over a
+    # non-empty transcript) -> done, not unknown.
+    home = home_builder.make(tmp_path / "tt", sessions=[{
+        "id": "tail", "started_at": 1.0, "end_reason": "cli_close",
+        "messages": [
+            home_builder.user("go"),
+            home_builder.assistant(calls=[
+                home_builder.call("read_file", arguments={"path": "a"},
+                                  id="call_tail1"),
+            ], ts=2.0),
+            {"role": "tool", "content": "{}", "tool_name": "read_file",
+             "tool_call_id": "call_tail1"},  # real order: result after call
+        ],
+    }])
+    run = list_runs(home)[0]
+    assert run.stages[0].worker.tools[0].ok is True  # resolved call
+    assert run.summary_row()["status"] == "done"
+
+
+def test_orphan_trailing_tool_row_stays_unknown(tmp_path, home_builder):
+    # Polish D counter-case (unchanged): a tool row whose call was never
+    # launched by an assistant turn stays the conservative pending tail.
+    home = home_builder.make(tmp_path / "ot", sessions=[{
+        "id": "orph", "started_at": 1.0, "end_reason": "cli_close",
+        "messages": [
+            home_builder.user("go"),
+            home_builder.assistant("thinking", ts=2.0),
+            {"role": "tool", "content": "{}", "tool_name": "read_file",
+             "tool_call_id": "call_never_launched"},
+        ],
+    }])
+    assert list_runs(home)[0].summary_row()["status"] == "unknown"
+
