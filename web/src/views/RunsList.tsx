@@ -1,12 +1,31 @@
-// Mobile-first runs list: ≤420px single column; cursor "更多"; runtime/
-// methodology/status filters; offline -> ErrorPanel; zero rows -> empty state.
+// Mobile-first runs list (v0.0.3.1 blade 3 information architecture):
+// line 1 = objective (title, or (未命名 run)), line 2 = source/methodology/
+// status/progress chips (hue as dot/badge bg, ink text), line 3 = started +
+// run_id as secondary monospace with a copy button. ≤420px single column;
+// cursor "更多"; runtime/methodology/status filters; offline -> ErrorPanel;
+// zero rows -> empty state; first load -> skeleton rows. The fetch/state
+// machine below is deliberately identical to v0.0.3 (no regressions).
 
 import { useCallback, useEffect, useState } from "react";
 import { listRuns, type DataSourceEntry, type ListRunsParams, type RunSummary } from "../api";
 import { loadEntries } from "../registry";
-import { StatusChip, MethodologyBadge, NoDevActivityChip, fmtTime, ErrorPanel } from "./shared";
+import { runRowModel } from "../runRow";
+import { StatusChip, MethodologyBadge, NoDevActivityChip, CopyButton, fmtTime, ErrorPanel } from "./shared";
 
 const PAGE_SIZE = 25;
+
+function SkeletonRow() {
+  return (
+    <div aria-hidden className="bg-panel border border-line rounded-md p-3 min-h-[88px] animate-pulse">
+      <div className="h-4 w-2/3 rounded bg-panel-alt" />
+      <div className="mt-2 flex gap-2">
+        <div className="h-4 w-16 rounded bg-panel-alt" />
+        <div className="h-4 w-16 rounded bg-panel-alt" />
+      </div>
+      <div className="mt-2 h-3 w-1/2 rounded bg-panel-alt" />
+    </div>
+  );
+}
 
 export default function RunsList({ invalidateSignal }: { invalidateSignal?: number }) {
   const [datasources] = useState<DataSourceEntry[]>(() => loadEntries());
@@ -60,7 +79,7 @@ export default function RunsList({ invalidateSignal }: { invalidateSignal?: numb
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [invalidateSignal]);
 
-  const touch = "min-h-[40px] px-3 rounded border border-ink/20 bg-panel text-sm";
+  const touch = "min-h-[40px] px-3 rounded-md border border-line bg-panel text-sm text-ink placeholder:text-ink-soft";
 
   return (
     <div className="flex flex-col gap-4">
@@ -68,7 +87,7 @@ export default function RunsList({ invalidateSignal }: { invalidateSignal?: numb
         <div className="flex flex-wrap gap-2 text-sm">
           {datasources.map((d, i) => (
             <button key={d.name} onClick={() => setActive(i)}
-              className={`${touch} ${i === active ? "border-accent text-accent font-semibold" : ""}`}>
+              className={`${touch} ${i === active ? "border-primary font-semibold text-primary" : "text-ink"}`}>
               {d.name}
             </button>
           ))}
@@ -108,41 +127,69 @@ export default function RunsList({ invalidateSignal }: { invalidateSignal?: numb
 
       {error && <ErrorPanel message={error} onRetry={() => void fetchPage(false)} />}
 
+      {!error && runs.length === 0 && loading && (
+        <div className="flex flex-col gap-2" aria-label="載入中" aria-busy="true">
+          <SkeletonRow />
+          <SkeletonRow />
+          <SkeletonRow />
+        </div>
+      )}
+
       {!error && runs.length === 0 && !loading && (
-        <div className="bg-panel rounded-lg p-6 text-center text-ink/70">
+        <div className="bg-panel rounded-md border border-line p-6 text-center text-ink-soft">
           尚無 run——資料源目前沒有任何執行紀錄。
         </div>
       )}
 
-      <ul className="flex flex-col gap-2">
-        {runs.map((r) => (
-          <li key={r.run_id}>
-            <a
-              href={`#/run/${encodeURIComponent(r.run_id)}`}
-              className="block bg-panel rounded-lg p-3 border border-ink/10 hover:border-accent/40 min-h-[40px]"
-            >
-              <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-2">
-                <span className="font-semibold truncate">{r.title ?? r.run_id}</span>
-                <span className="sm:ml-auto flex flex-wrap items-center gap-1">
-                  <StatusChip status={r.status} />
-                  <MethodologyBadge methodology={r.methodology} />
+      <ul className="flex flex-col gap-2" aria-busy={loading}>
+        {runs.map((r) => {
+          // The run row's ONLY source-carrying word is `methodology` (the
+          // public RunSummary shape filters the internal _runtime tag out),
+          // so line 2's source|methodology slot renders one honest chip for
+          // it — no runtime string is invented. durationText is always null
+          // here: RunSummary has no end field, and a list row never claims
+          // or dashes what the data cannot support (detail page owns that).
+          const m = runRowModel(r);
+          return (
+            <li key={m.runId} className="relative">
+              <a
+                href={`#/run/${encodeURIComponent(m.runId)}`}
+                className="block bg-panel rounded-md p-3 border border-line hover:border-primary/50 min-h-[40px]"
+              >
+                {/* line 1 — objective */}
+                <div className="font-semibold text-ink max-w-[60ch] truncate"
+                  title={m.hasTitle ? r.title ?? undefined : undefined}>
+                  {m.objective}
+                </div>
+                {/* line 2 — source / methodology / status / progress */}
+                <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs">
+                  <MethodologyBadge methodology={m.source} />
+                  <StatusChip status={m.status} />
                   <NoDevActivityChip devActivity={r.dev_activity} />
-                </span>
+                  {m.timing.durationText && (
+                    <span className="text-ink-soft">耗時 {m.timing.durationText}</span>
+                  )}
+                  <span className="text-ink-soft">階段 {m.progress.text}</span>
+                </div>
+                {/* line 3 — started + run_id (secondary monospace; copy sits right) */}
+                <div className="mt-1.5 flex flex-wrap items-center gap-x-3 pr-24 text-xs text-ink-soft">
+                  {m.timing.started && <span>開始 {fmtTime(m.timing.started)}</span>}
+                  <span className="font-mono">{m.runId}</span>
+                </div>
+              </a>
+              <div className="absolute bottom-2 right-2">
+                <CopyButton text={m.runId} />
               </div>
-              <div className="text-xs text-ink/60 mt-1 flex gap-3">
-                <span>{fmtTime(r.started)}</span>
-                <span>階段 {r.stages_done}/{r.stages_total}</span>
-              </div>
-            </a>
-          </li>
-        ))}
+            </li>
+          );
+        })}
       </ul>
 
-      {loading && <p className="text-sm text-ink/60 text-center">載入中…</p>}
+      {loading && <p className="text-sm text-ink-soft text-center">載入中…</p>}
 
       {!loading && cursor && (
         <button onClick={() => void fetchPage(true, cursor)}
-          className="self-center min-h-[40px] px-6 py-2 rounded bg-accent text-panel font-semibold">
+          className="self-center min-h-[40px] px-6 py-2 rounded-md bg-primary text-panel font-semibold hover:bg-primary-hover">
           更多
         </button>
       )}
