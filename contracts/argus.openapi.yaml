@@ -1,5 +1,6 @@
-# Argus v0.0.2 — single-file API contract (OpenAPI 3.1, components-only in this slice).
-# Paths/HTTP surface land in Task 3 (slice 2). No external $ref allowed (Roy single-file ruling).
+# Argus v0.0.2 — single-file API contract (OpenAPI 3.1: event schemas from
+# slice 1a + full HTTP paths surface from slice 2). No external $ref allowed
+# (Roy single-file ruling); tests/test_contracts.py lints this.
 openapi: "3.1.0"
 info:
   title: Argus API Contract
@@ -23,6 +24,204 @@ x-argus-payload-by-kind:
   tool_result: ToolResultPayload
   artifact: ArtifactPayload
   message: MessagePayload
+
+paths:
+  /ingest:
+    post:
+      operationId: ingestEvents
+      summary: Receive one batch of canonical events (live or historical import).
+      description: >-
+        Body == IngestRequest; single events travel as one-event batches.
+        event_id may be absent per event — ingestion then mints a UUIDv7 and
+        reports it in results[].event_id (storage-policy §2/§3,
+        contracts/integration-contract.md). Batch caps: 500 events / 4 MB —
+        over either, the WHOLE batch fails with 413 "batch-too-large".
+        Per-event outcomes (accepted/duplicate/rejected, incl. reason
+        "id-conflict" for same-event_id-different-content) are reported
+        inside the 200 IngestResponse; 4xx/5xx ErrorEnvelope is reserved
+        for transport-level failures only (kickoff knife-2 pin).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IngestRequest'
+      responses:
+        '200':
+          description: Batch processed; one disposition result per submitted event.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IngestResponse'
+        '400':
+          description: Malformed body (schema-invalid beyond the documented event_id absence); error.code "invalid-request".
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '413':
+          description: >-
+            Batch over caps (max 500 events or 4 MB serialized) — the whole
+            batch is refused, nothing stored; error.code "batch-too-large".
+            Split and resend.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Transport-level failure (e.g. Raw Store write error); retriable per reliability-spec §Retry; error.code "internal-error".
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /api/v1/instance:
+    get:
+      operationId: getInstanceInfo
+      summary: Instance self-description — doubles as the Datasource Registry "test connection" endpoint.
+      description: >-
+        The Datasource Registry itself is Dashboard-side state, NOT a backend
+        endpoint (kickoff knife-2 pin); this GET is what the registry pings to
+        verify a configured Argus instance. capabilities.live_stream stays
+        false in v0.0.2 — SSE (/api/v1/stream) is deliberately undefined this
+        version (v0.0.3).
+      responses:
+        '200':
+          description: Instance identity, dataset inventory, capability flags.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstanceInfo'
+        '500':
+          description: Backend unavailable; error.code "internal-error".
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /api/v1/runs:
+    get:
+      operationId: listRuns
+      summary: Paginated run list (RunSummary rows from the canonical projection).
+      description: >-
+        Cursor pagination: opaque cursor strings only, no page numbers.
+        Order MUST be stable for a fixed dataset (deterministic listing).
+      parameters:
+        - name: runtime
+          in: query
+          required: false
+          description: Filter by source runtime id (e.g. "hermes").
+          schema:
+            type: string
+        - name: methodology
+          in: query
+          required: false
+          description: Filter by interpreted methodology (e.g. "superpowers", "unrecognized").
+          schema:
+            type: string
+        - name: status
+          in: query
+          required: false
+          description: Filter by projected run status — trace.py 4-value vocabulary (storage-policy §5), not the 6-value EventStatus.
+          schema:
+            type: string
+            enum: [done, failed, running, unknown]
+        - name: limit
+          in: query
+          required: false
+          description: Page size; default 25, hard maximum 100.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 25
+        - name: cursor
+          in: query
+          required: false
+          description: Opaque cursor from a previous next_cursor; absent == first page.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: One page of RunSummary rows plus opaque next_cursor (null at end of list).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunListPage'
+        '400':
+          description: Invalid query parameters (e.g. limit > 100); error.code "invalid-request".
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /api/v1/runs/{run_id}:
+    get:
+      operationId: getRunDetail
+      summary: One run — the trace.py Run projection (run_id replaces session_id).
+      parameters:
+        - name: run_id
+          in: path
+          required: true
+          description: Run identifier as carried in CanonicalEvent.trace.run_id.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Run detail with stages/workers/tool-calls.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunDetail'
+        '404':
+          description: Unknown run_id; error.code "run-not-found".
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /api/v1/runs/{run_id}/events:
+    get:
+      operationId: listRunEvents
+      summary: Canonical events of one run, ascending seq — the deterministic replay read.
+      parameters:
+        - name: run_id
+          in: path
+          required: true
+          description: Run identifier as carried in CanonicalEvent.trace.run_id.
+          schema:
+            type: string
+        - name: after_seq
+          in: query
+          required: false
+          description: Return events with seq strictly greater than this; absent == from the beginning.
+          schema:
+            type: integer
+            minimum: 0
+        - name: limit
+          in: query
+          required: false
+          description: Page size; default and hard maximum 500 (mirrors the /ingest batch cap).
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 500
+            default: 500
+      responses:
+        '200':
+          description: One page of CanonicalEvent ordered by seq ascending; next_after_seq null at end of stream.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventPage'
+        '400':
+          description: Invalid query parameters; error.code "invalid-request".
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: Unknown run_id; error.code "run-not-found".
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
 
 components:
   schemas:
@@ -257,14 +456,23 @@ components:
       type: object
       additionalProperties: false
       description: >-
-        Body of POST /ingest (paths defined in Task 3). Live and Historical
-        Import share this shape and differ only by the required origin flag
-        — no side channel.
+        Body of POST /ingest (single events travel as one-event batches).
+        Live and Historical Import share this shape and differ only by the
+        required origin flag — no side channel. Batch caps (both enforced on
+        the whole batch): maxItems 500 events below, and 4 MB serialized
+        payload size — over either limit the batch is rejected in full with
+        HTTP 413, error code "batch-too-large". Per-event event_id may be
+        absent on this wire: ingestion then mints a UUIDv7 and returns it in
+        IngestResponse.results[].event_id (primary path for historical
+        imports; CanonicalEvent itself stays event_id-required, so this
+        relaxation is normative in the integration/reliability contracts, not
+        in the per-event schema).
       required: [events, origin]
       properties:
         events:
           type: array
           minItems: 1
+          maxItems: 500
           items:
             $ref: '#/components/schemas/CanonicalEvent'
         origin:
@@ -328,3 +536,172 @@ components:
             details:
               type: object
               additionalProperties: {}
+
+    # ---- Query-side projection schemas (Task 3, knife-2). These describe
+    # ---- the READ surface built on the canonical store, not stored records.
+
+    InstanceInfo:
+      type: object
+      additionalProperties: false
+      description: >-
+        GET /api/v1/instance payload — also the Datasource Registry
+        "test connection" answer. live_stream false this version: SSE is
+        deferred to v0.0.3 (kickoff knife-2 pin).
+      required: [name, version, api_version, dataset_ids, capabilities]
+      properties:
+        name:
+          type: string
+        version:
+          type: string
+        api_version:
+          type: string
+        dataset_ids:
+          type: array
+          items:
+            type: string
+          description: dataset_id inventory — 'live' plus one UUIDv7 per historical import (storage-policy §2).
+        capabilities:
+          type: object
+          additionalProperties: false
+          required: [live_stream]
+          properties:
+            live_stream:
+              type: boolean
+              const: false
+              description: Reserved flag; true only when /api/v1/stream (SSE) lands in v0.0.3.
+
+    RunSummary:
+      type: object
+      additionalProperties: false
+      description: >-
+        List-row projection == argus/trace.py Run.summary_row() shape with
+        session_id renamed to run_id (v0.0.2 ruling). status is the trace.py
+        4-value projection (storage-policy §5), NOT the 6-value EventStatus.
+      required: [run_id, title, started, methodology, stages_done, stages_total, status]
+      properties:
+        run_id:
+          type: string
+        title:
+          type: ["string", "null"]
+        started:
+          type: ["string", "null"]
+        methodology:
+          type: string
+          enum: [superpowers, unrecognized]
+        stages_done:
+          type: integer
+          minimum: 0
+        stages_total:
+          type: integer
+          minimum: 0
+        status:
+          type: string
+          enum: [done, failed, running, unknown]
+
+    RunListPage:
+      type: object
+      additionalProperties: false
+      description: One page of GET /api/v1/runs.
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/RunSummary'
+        next_cursor:
+          type: ["string", "null"]
+          description: Opaque cursor for the following page; null == end of list. No page numbers exist.
+
+    RunDetail:
+      type: object
+      additionalProperties: false
+      description: >-
+        One run == argus/trace.py Run.to_dict() shape with session_id renamed
+        to run_id; nested Stage/Worker/ToolCall objects mirror their to_dict()
+        field sets exactly (additionalProperties false everywhere).
+      required: [run_id, title, started, methodology, stages]
+      properties:
+        run_id:
+          type: string
+        title:
+          type: ["string", "null"]
+        started:
+          type: ["string", "null"]
+        methodology:
+          type: string
+          enum: [superpowers, unrecognized]
+        stages:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [name, kind, status, started, ended, worker]
+            properties:
+              name:
+                type: string
+              kind:
+                type: string
+                enum: [plan_task, review, gate, other]
+              status:
+                type: string
+                enum: [done, failed, running, unknown]
+              started:
+                type: ["string", "null"]
+              ended:
+                type: ["string", "null"]
+              worker:
+                type: ["object", "null"]
+                additionalProperties: false
+                required: [session_id, model, goal, summary, tools, status, tools_total]
+                properties:
+                  session_id:
+                    type: ["string", "null"]
+                    description: Worker's own runtime session id (trace.py Worker field, unchanged name).
+                  model:
+                    type: ["string", "null"]
+                  goal:
+                    type: ["string", "null"]
+                    description: >-
+                      Goal excerpt — sources truncate at 500 chars; registered
+                      as a known Hermes-Normalizer limitation in
+                      contracts/integration-contract.md (v0.0.3 settlement).
+                  summary:
+                    type: ["string", "null"]
+                  tools:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [name, ok, ts, args]
+                      properties:
+                        name:
+                          type: string
+                        ok:
+                          type: boolean
+                        ts:
+                          type: ["string", "null"]
+                        args:
+                          type: ["string", "null"]
+                  status:
+                    type: string
+                    enum: [done, failed, running, unknown]
+                  tools_total:
+                    type: integer
+                    minimum: 0
+                    description: Real tool-call count before the 500-row cap (trace.py honest-total field).
+
+    EventPage:
+      type: object
+      additionalProperties: false
+      description: >-
+        One page of GET /api/v1/runs/{run_id}/events; items sorted by seq
+        ascending — the deterministic replay read (kickoff knife-2 pin).
+      required: [items, next_after_seq]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CanonicalEvent'
+        next_after_seq:
+          type: ["integer", "null"]
+          description: seq to pass as after_seq for the next page; null == end of stream.

@@ -1,0 +1,21 @@
+{
+  "results": [
+    {
+      "index": 0,
+      "event_id": "01a22c49-5e1e-7004-beea-9f8b9b925157",
+      "disposition": "accepted"
+    },
+    {
+      "index": 1,
+      "event_id": "01a22c49-5e1e-7005-943c-7cca63b72aac",
+      "disposition": "duplicate",
+      "reason": "already stored, identical content"
+    },
+    {
+      "index": 2,
+      "event_id": "01a22c49-5e1e-7005-943c-7cca63b72aac",
+      "disposition": "rejected",
+      "reason": "id-conflict"
+    }
+  ]
+}

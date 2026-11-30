@@ -1,0 +1,43 @@
+{
+  "origin": "historical_import",
+  "events": [
+    {
+      "event_id": "01a22c49-5e1e-7001-ba2f-e681daa4665f",
+      "occurred_at": "2026-10-14T09:30:00.000Z",
+      "source": {
+        "runtime": "hermes",
+        "native_id": "n-001",
+        "native_type": "run_start",
+        "raw_ref": "raw://01a22c49-5e1e-7007-b11a-4511aa6159ef/01a22c49-5e1e-7001-ba2f-e681daa4665f"
+      },
+      "trace": {
+        "run_id": "run-2026-10-14-backfill"
+      },
+      "seq": 1,
+      "kind": "run_started",
+      "payload": {
+        "title": "Backfill: october sprint",
+        "model": "qwen3.8-flash-next"
+      }
+    },
+    {
+      "event_id": "01a22c49-5e1e-7002-9fb9-dd67f5403e33",
+      "occurred_at": "2026-10-14T09:41:00.000Z",
+      "source": {
+        "runtime": "hermes",
+        "native_id": "n-002",
+        "native_type": "run_end",
+        "raw_ref": "raw://01a22c49-5e1e-7007-b11a-4511aa6159ef/01a22c49-5e1e-7002-9fb9-dd67f5403e33"
+      },
+      "trace": {
+        "run_id": "run-2026-10-14-backfill"
+      },
+      "seq": 2,
+      "kind": "run_status",
+      "payload": {
+        "status": "done",
+        "end_reason": "session closed"
+      }
+    }
+  ]
+}
