@@ -1,0 +1,74 @@
+<!doctype html>
+<!-- DEV HARNESS ONLY (tests/harness): fakes the Hermes dashboard plugin host
+     (window.__HERMES_PLUGIN_SDK__ + window.__HERMES_PLUGINS__) with REAL React
+     18 UMD vendored beside this file. The product bundle under dashboard/dist
+     contains none of this. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Argus dev harness</title>
+<link rel="stylesheet" href="/dashboard-plugins/argus/argus.css">
+</head>
+<body>
+<div id="root"></div>
+<script src="react.min.js"></script>
+<script src="react-dom.min.js"></script>
+<script>
+(function () {
+  "use strict";
+  window.addEventListener("error", function (ev) {
+    var d = document.createElement("div");
+    d.setAttribute("data-harness-error", String(ev.message || ev));
+    document.body.appendChild(d);
+  });
+  window.__HERMES_PLUGIN_SDK__ = {
+    React: React,
+    hooks: { useState: React.useState, useEffect: React.useEffect },
+    fetchJSON: function (url) {
+      return fetch(url).then(function (r) {
+        if (!r.ok) { var e = new Error(String(r.status)); e.status = r.status; throw e; }
+        return r.json();
+      });
+    },
+    utils: {
+      isoTimeAgo: function (iso) {
+        var t = Date.parse(iso);
+        if (isNaN(t)) return iso;
+        var d = Math.max(0, Date.now() - t), day = 86400000;
+        if (d < 3600000) return Math.round(d / 60000) + "m ago";
+        if (d < day) return Math.round(d / 3600000) + "h ago";
+        return Math.round(d / day) + "d ago";
+      }
+    },
+    components: {
+      Card: function (p) { return React.createElement("div", { className: "argus-sdk-card" }, p.children); },
+      Badge: function (p) { return React.createElement("span", { className: "argus-badge argus-badge--" + (p.tone || "muted") }, p.children); },
+      Button: function (p) { return React.createElement("button", { type: "button", onClick: p.onClick, className: p.className }, p.children); }
+    }
+  };
+  window.__HERMES_PLUGINS__ = {
+    register: function (name, comp) { window.__argusTab = comp; window.__argusName = name; }
+  };
+})();
+</script>
+<script src="/dashboard-plugins/argus/dist/index.js"></script>
+<script>
+(function () {
+  "use strict";
+  if (!window.__argusTab) {
+    var miss = document.createElement("div");
+    miss.setAttribute("data-harness-error", "argus never registered");
+    document.body.appendChild(miss);
+    return;
+  }
+  var el = React.createElement(window.__argusTab);
+  if (ReactDOM.createRoot) {
+    ReactDOM.createRoot(document.getElementById("root")).render(el);
+  } else {
+    ReactDOM.render(el, document.getElementById("root"));
+  }
+})();
+</script>
+</body>
+</html>
