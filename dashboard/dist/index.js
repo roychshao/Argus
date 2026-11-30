@@ -115,7 +115,7 @@
       h("pre", { className: "argus-pre" }, w.goal || "\u2014"),
       h("h4", null, "Final summary"),
       h("pre", { className: "argus-pre" }, w.summary || "\u2014"),
-      h("h4", null, "Tools (" + tools.length + ")"),
+      h("h4", null, "Tools (" + total + ")"),
       shown.length === 0
         ? h("p", { className: "argus-more" }, "no tool calls recorded")
         : h("ul", { className: "argus-tools" }, shown.map(function (t, i) {
