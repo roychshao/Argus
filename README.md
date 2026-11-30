@@ -78,6 +78,21 @@ Everything in v0.0.1 was built and accepted against **synthetic** fixtures
    ```
    …then note the outcome in the SDD ledger (`.superpowers/sdd/progress.md`)
    and fix `_mapping` where the report disagrees.
+
+   Reconciliation checklist parked by design during v0.0.1 (each verified
+   against real data before v0.0.2 starts):
+   - all `# UNVERIFIED` entries in `sources.py::_mapping`, PLUS the same
+     literals in `probe.py:53-54` (a discovery tool may legitimately keep its
+     own defaults — decide there), and the salvage mirror tagged
+     `CHECKPOINT-RECONCILIATION` in `plugin_api.py` (grep for it)
+   - superpowers detection marker placement (does the real transcript carry
+     `superpowers:<name>` in tool args/results, and should detection keep
+     scanning title/model/summary?)
+   - child-link edge cases: pool double-link / delegate-order mismatch
+     (`sources.py` `_resolve_child`) on real multi-delegate sessions
+   - drawer heading `Tools (N)` -> print `tools_total`, not capped length
+   - cosmetic: warning wording `"no state.db under {home}"` must follow
+     `_mapping["state_db_file"]`
 2. Install the plugin for real:
    ```sh
    hermes plugins install /path/to/argus
