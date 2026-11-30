@@ -102,7 +102,10 @@
     var w = stage.worker || {};
     var tools = w.tools || [];
     var shown = tools.slice(0, TOOL_CAP);
-    var more = tools.length - shown.length;
+    // Real total from Worker.tools_total (server-side 500 cap; final-review
+    // wave 3); older payloads without the field fall back to list length.
+    var total = typeof w.tools_total === "number" ? w.tools_total : tools.length;
+    var more = total - shown.length;
     return h("div", { className: "argus-drawer", "data-stage": stage.name },
       h("button", {
         className: "argus-close", type: "button",
@@ -165,10 +168,15 @@
       lines.push(h("p", { className: "argus-empty", key: "e" }, "no stages recorded"));
     }
     stages.forEach(function (s, i) {
+      // Composite identity (final-review wave 2): sources emits name="" for
+      // every unnamed delegate, so keying the open state on s.name alone
+      // toggled ALL unnamed drawers together. ?drawer= still matches named
+      // stages only (unnamed stages are not deep-linkable by design).
+      var key = s.name || ("stage-" + i);
       lines.push(h(Row, {
         key: i, stage: s,
-        open: props.openStage === s.name,
-        onToggle: function () { props.onToggle(props.openStage === s.name ? null : s.name); },
+        open: props.openStage === key,
+        onToggle: function () { props.onToggle(props.openStage === key ? null : key); },
         onClose: function () { props.onToggle(null); }
       }));
     });

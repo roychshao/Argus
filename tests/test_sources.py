@@ -177,6 +177,24 @@ def test_list_runs_real_completion_not_vacuous_done(tmp_path, home_builder):
         assert r.summary_row()["stages_total"] <= 1
 
 
+def test_worker_tools_total_is_real_count_before_the_cap(tmp_path, home_builder, monkeypatch):
+    # Final-review wave 3: tools_total counts EVERY call before
+    # max_tools_per_worker so the frontend "+N more" stays honest on huge
+    # transcripts (cap shrunk to 2 here; the 500 behaviour is identical).
+    monkeypatch.setitem(sources._mapping, "max_tools_per_worker", 2)
+    calls = [home_builder.tool_call(f"term{i}", result={"ok": True}) for i in range(3)]
+    home = home_builder.make(tmp_path / "caps", sessions=[
+        {"id": "big", "created_at": "2026-01-06T00:00:00",
+         "lines": [home_builder.user_turn("many tools"),
+                   home_builder.gpt_turn(calls=calls, completed=True)]},
+    ])
+    run = get_run_detail(home, "big")
+    w = run.stages[0].worker
+    assert len(w.tools) == 2
+    assert w.tools_total == 3
+    assert run.to_dict()["stages"][0]["worker"]["tools_total"] == 3
+
+
 def test_list_runs_missing_transcript_honest_unknown(tmp_path, home_builder):
     home = home_builder.make(tmp_path / "mt", sessions=[
         {"id": "gone", "created_at": "2026-01-04T00:00:00", "lines": []},

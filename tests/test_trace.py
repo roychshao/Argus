@@ -85,3 +85,20 @@ def test_round_trip():
     assert partial.name == ""
     assert partial.status == "unknown"
     assert partial.worker.tools == []
+
+
+def test_summary_row_empty_stages_is_unknown_not_vacuous_done():
+    # Final-review wave 5: all() over [] is vacuously True - a stage-less Run
+    # must say "unknown", never "done" (same honesty ruling as sources).
+    run = Run(session_id="e", methodology="superpowers", stages=[])
+    row = run.summary_row()
+    assert row["status"] == "unknown"
+    assert row["stages_total"] == 0
+
+
+def test_worker_tools_total_defaults_to_len_tools():
+    # Final-review wave 3: unset (-1) resolves to len(tools); a supplied
+    # pre-cap total passes through untouched.
+    assert Worker(tools=[ToolCall(name="a", ok=True)]).tools_total == 1
+    assert Worker().tools_total == 0
+    assert Worker(tools=[], tools_total=503).tools_total == 503

@@ -27,6 +27,15 @@ class Worker:
     summary: str | None = None
     tools: list[ToolCall] = field(default_factory=list)
     status: Literal["done", "failed", "running", "unknown"] = "unknown"
+    # Real tool-call count BEFORE sources' max_tools_per_worker cap (plan
+    # Review-Focus line 2: "caps tool rows at 500 with '+N more'").  -1 means
+    # "not supplied" and resolves to len(tools) in __post_init__, so every
+    # existing construction site keeps honest semantics untouched.
+    tools_total: int = -1
+
+    def __post_init__(self) -> None:
+        if self.tools_total < 0:
+            self.tools_total = len(self.tools)
 
     def to_dict(self) -> dict:
         return dataclasses.asdict(self)
@@ -62,7 +71,7 @@ class Run:
             status = "failed"
         elif "running" in statuses:
             status = "running"
-        elif all(s == "done" for s in statuses):
+        elif statuses and all(s == "done" for s in statuses):
             status = "done"
         else:
             status = "unknown"

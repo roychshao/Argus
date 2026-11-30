@@ -14,6 +14,7 @@ Schema facts are SYNTHETIC-home facts (tests/conftest.py); family_home is the
 fixture with db rows (plain fake_home's list_runs is empty by design).
 """
 
+import os
 import sqlite3
 
 import pytest
@@ -188,6 +189,25 @@ def test_salvage_shape_change_never_500(client, family_home, monkeypatch):
     assert body["runs"] == []
     assert any("salvage failed" in w and "ValueError" in w
                for w in body["warnings"])
+
+
+def test_cache_stamp_follows_mapped_transcripts_dir(tmp_path, home_builder, monkeypatch):
+    """Final-review wave 4: _stamp/_db_warnings must not hardcode 'state.db'/
+    'sessions' — with the transcripts dir renamed via sources._mapping, a
+    hardcoded path freezes the stamp and the cache would NEVER invalidate."""
+    from argus import sources
+    home = home_builder.make(tmp_path / "renamed", sessions=[
+        {"id": "z", "created_at": "2026-01-07T00:00:00",
+         "lines": [home_builder.user_turn("renamed dir"),
+                   home_builder.gpt_turn(content="one", ts="2026-01-07T00:00:10")]},
+    ])
+    (home / "sessions").rename(home / "chats")
+    monkeypatch.setitem(sources._mapping, "transcripts_dir", "chats")
+    tf = home / "chats" / "20260107_z.jsonl"
+    s1 = plugin_api._stamp(home)
+    assert s1 > 0.0, "stamp must see the mapped dir, not the literal 'sessions'"
+    os.utime(tf, (s1 + 1000, s1 + 1000))
+    assert plugin_api._stamp(home) > s1, "transcript change must move the stamp"
 
 
 def test_router_is_module_level_and_import_pure():

@@ -15,6 +15,7 @@ headless Chromium against the SDK-faking harness (tests/harness/) and asserts:
 Skips (with a loud reason) if chromium is missing or React was never vendored.
 """
 
+import contextlib
 import json
 import os
 import re
@@ -228,6 +229,107 @@ def test_empty_state_zero_runs(tmp_path):
                    "--window-size=420,900", s.url("/harness/index.html")])
         assert shot.is_file()
         _pixel_sane(shot)
+    finally:
+        s.stop()
+
+
+@contextlib.contextmanager
+def _playwright_page(server, width=420):
+    """Real-browser page for click-verification (final-review wave 2, test A):
+    Playwright is preferred over the chromium --dump-dom pattern because an
+    UNNAMED stage (name="") cannot be deep-linked via ?drawer=, so the
+    one-drawer-per-click behaviour is only reachable through a real click.
+    Skips (loudly) if the playwright module can't launch the system chromium."""
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        pytest.skip("playwright module not installed — click regression not run")
+    with sync_playwright() as pw:
+        try:
+            browser = pw.chromium.launch(executable_path=CHROMIUM,
+                                         args=["--no-sandbox", "--disable-gpu"])
+        except Exception as exc:  # browser missing/broken in this sandbox
+            pytest.skip("playwright cannot launch chromium: %s" % exc)
+        try:
+            page = browser.new_page(viewport={"width": width, "height": 900})
+            yield page
+        finally:
+            browser.close()
+
+
+def _conftest():
+    sys.path.insert(0, str(ROOT))
+    sys.path.insert(0, str(ROOT / "tests"))
+    import conftest
+    return conftest
+
+
+def test_click_one_unnamed_delegate_opens_exactly_one_drawer(tmp_path):
+    """Regression A (final-review wave 2): a plain UNRECOGNIZED run with two
+    delegate_task calls yields two name='' stages. Pre-fix the drawer open
+    state keyed on s.name alone, so clicking ONE row toggled BOTH drawers."""
+    c = _conftest()
+    sessions = [{
+        "id": "solo",
+        "created_at": "2026-01-08T00:00:00",
+        "lines": [
+            c.user_turn("plain run with two unnamed delegates"),
+            c.gpt_turn(calls=[
+                c.delegate(result={"status": "completed", "summary": "first done"}),
+                c.delegate(result={"status": "completed", "summary": "second done"}),
+            ], ts="2026-01-08T00:01:00"),
+            c.gpt_turn(content="wrapped up", ts="2026-01-08T00:02:00"),
+        ],
+    }]
+    home = _build_home(tmp_path, sessions=sessions)
+    s = Server(home)
+    try:
+        with _playwright_page(s) as page:
+            page.goto(s.url("/harness/index.html"))
+            page.wait_for_selector(".argus-row")
+            assert page.locator(".argus-row").count() == 3  # main + 2 delegates
+            unnamed = page.locator(".argus-row", has_text="(unnamed stage)")
+            assert unnamed.count() == 2, "expected two unnamed delegate rows"
+            assert page.locator(".argus-drawer").count() == 0
+            unnamed.first.click()
+            page.wait_for_selector(".argus-drawer")
+            assert page.locator(".argus-drawer").count() == 1, (
+                "drawer state keyed on s.name: clicking one unnamed delegate "
+                "toggled every unnamed drawer together")
+            assert page.locator('button.argus-row[aria-expanded="true"]').count() == 1
+            assert "first done" in page.locator(".argus-drawer").inner_text()
+            unnamed.nth(1).click()  # move the open one: still exactly one drawer
+            assert page.locator(".argus-drawer").count() == 1
+            assert "second done" in page.locator(".argus-drawer").inner_text()
+            assert page.locator("[data-harness-error]").count() == 0
+    finally:
+        s.stop()
+
+
+def test_picker_no_horizontal_overflow_at_420(tmp_path):
+    """Regression B (final-review wave 1): a run whose 120-char title lands in
+    the picker must not widen the page — at a 420px viewport the document's
+    scrollWidth stays 420 (pre-fix measurement: 586)."""
+    c = _conftest()
+    long_title = "Argus long-title probe run " * 6  # 162 chars -> _trunc'ed to 120
+    assert len(long_title) >= 130
+    sessions = [{
+        "id": "longy",
+        "created_at": "2026-01-09T00:00:00",
+        "lines": [c.user_turn(long_title),
+                  c.gpt_turn(content="ok", ts="2026-01-09T00:01:00")],
+    }]
+    home = _build_home(tmp_path, sessions=sessions)
+    s = Server(home)
+    try:
+        with _playwright_page(s) as page:
+            page.goto(s.url("/harness/index.html"))
+            page.wait_for_selector("select[aria-label='Select run']")
+            opt = page.locator("select[aria-label='Select run'] option").first.inner_text()
+            assert "Argus long-title probe run" in opt  # the 120-char title is loaded
+            sw = page.evaluate("document.documentElement.scrollWidth")
+            # scrollWidth == viewport width whenever nothing overflows.
+            assert sw <= 420, "horizontal overflow at 420px: scrollWidth=%s" % sw
     finally:
         s.stop()
 

@@ -55,9 +55,12 @@ def _home() -> Path:
 
 
 def _stamp(home: Path) -> float:
-    """Max mtime over state.db + the sessions dir and its files — cheap walk."""
+    """Max mtime over state.db + the sessions dir and its files — cheap walk.
+    Paths route through sources._mapping (final-review wave 4): a renamed
+    transcripts dir would otherwise freeze this stamp and the cache forever."""
     stamp = 0.0
-    for p in (home / "state.db", home / "sessions"):
+    for p in (home / sources._mapping["state_db_file"],
+              home / sources._mapping["transcripts_dir"]):
         try:
             if p.is_dir():
                 stamp = max(stamp, p.stat().st_mtime)
@@ -85,7 +88,7 @@ def _load_cached(home: Path) -> tuple[list[Run], list[str]]:
 
 def _db_warnings(home: Path) -> list[str]:
     """One-line reason when state.db is absent/corrupt (never raises)."""
-    db = home / "state.db"
+    db = home / sources._mapping["state_db_file"]
     if not db.is_file():
         return [f"no state.db under {home}"]
     try:

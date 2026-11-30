@@ -48,6 +48,10 @@
 
 .argus-picker select {
   flex: 1 1 220px;
+  min-width: 0;                 /* final-review wave 1: lets the flex item
+                                   shrink below intrinsic width so long run
+                                   titles reach the ellipsis instead of
+                                   overflowing the 420px viewport */
   min-height: 44px;
   font-size: 15px;
   padding: 6px 8px;

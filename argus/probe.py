@@ -25,7 +25,7 @@ _DELEGATE_MARKER = "delegate_task"
 
 def default_home() -> Path:
     """HERMES_HOME env var, else ~/.hermes."""
-    return Path(os.environ.get("HERMES_HOME", "~/.hermes")).expanduser()
+    return Path(os.environ.get("HERMES_HOME") or "~/.hermes").expanduser()
 
 
 def probe_home(path) -> dict:

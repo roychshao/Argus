@@ -51,6 +51,8 @@ _mapping = {
     "transcripts_dir": "sessions",              # UNVERIFIED — fixtures/README.md layout
     "transcript_name_for_id": "*_{session_id}.jsonl",  # UNVERIFIED — README shows
     #   YYYYMMDD_<id>.jsonl; real naming may differ (uuid-only, nested dirs, ...).
+    "transcript_name_bare": "{session_id}.jsonl",  # UNVERIFIED — bare-<id> fallback
+    #   in _transcript_path when the glob finds nothing.
     # --- jsonl line grammar (verify: first lines of fixtures/real/sessions/*.jsonl;
     #     synthetic grammar is DEFINED in tests/conftest.py) ---
     "role_key": "role",                   # UNVERIFIED
@@ -62,6 +64,8 @@ _mapping = {
     "completed_key": "completed",         # UNVERIFIED — ruling: use if it exists in real data
     "tool_calls_key": "tool_calls",       # UNVERIFIED — entries: str name OR dict
     "call_name_key": "name",              # UNVERIFIED
+    "call_ok_key": "ok",                  # UNVERIFIED — explicit per-call bool
+    #   (dict call entry, or inside its result dict).
     "call_result_key": "result",          # UNVERIFIED — inline results; real format may
     #                                          split results into separate lines.
     "result_child_id_key": "session_id",  # UNVERIFIED
@@ -79,7 +83,8 @@ _mapping = {
     #   lines by substring too); check against real delegate_task result text.
     # --- caps (brief-pinned) ---
     "max_list_runs": 100,
-    "max_tools_per_worker": 500,          # frontend renders "+N more" (Review-Focus line 2)
+    "max_tools_per_worker": 500,          # cap; Worker.tools_total carries the real
+    #   count so the frontend can render "+N more" (Review-Focus line 2).
 }
 
 # brief-pinned guard: iter_jsonl must cap at exactly this
@@ -183,7 +188,7 @@ def _transcript_path(home: Path, session_id: str) -> Path | None:
     )
     if matches:
         return matches[0]
-    fallback = sess_dir / f"{session_id}.jsonl"  # UNVERIFIED: bare-<id> naming fallback
+    fallback = sess_dir / _mapping["transcript_name_bare"].format(session_id=session_id)  # UNVERIFIED naming fallback
     return fallback if fallback.is_file() else None
 
 
@@ -197,7 +202,8 @@ def _trunc(text: str | None, limit: int) -> str | None:
 def _analyze_transcript(path: Path) -> dict:
     """Single streaming pass: main-agent view of one session transcript.
 
-    Returns {status, title, model, tools, delegates, started_ts, ended_ts}.
+    Returns {status, title, model, tools, tools_total, delegates, started_ts,
+    ended_ts}.
     status derivation (controller ruling):
       - last gpt turn still has tool_calls without results at EOF -> running
       - any explicit completed flag, or a gpt turn with no pending calls
@@ -208,6 +214,7 @@ def _analyze_transcript(path: Path) -> dict:
     status, model = "unknown", None
     first_user, title = None, None
     tools: list[ToolCall] = []
+    tools_total = 0  # every tool call seen, incl. those past the cap
     delegates: list = []  # one entry per delegate_task call, in order
     started_ts = ended_ts = None
     saw_gpt = pending = explicit_done = False
@@ -239,13 +246,14 @@ def _analyze_transcript(path: Path) -> dict:
                 elif isinstance(call, dict):
                     name = call.get(k["call_name_key"]) or "tool"
                     result = call.get(k["call_result_key"])
-                    ok = call.get("ok")
+                    ok = call.get(k["call_ok_key"])
                     if ok is None:
-                        ok = bool(result.get("ok", True)) if isinstance(result, dict) else result is not None
+                        ok = bool(result.get(k["call_ok_key"], True)) if isinstance(result, dict) else result is not None
                 else:
                     continue
                 if name == k["delegate_tool_name"]:
                     delegates.append(result)
+                tools_total += 1  # real count BEFORE the cap (Worker.tools_total)
                 if len(tools) < cap:
                     tools.append(ToolCall(name=str(name), ok=bool(ok), ts=ts))
                 if result is None:
@@ -265,6 +273,7 @@ def _analyze_transcript(path: Path) -> dict:
         "goal": _trunc(first_user, 500),
         "model": model,
         "tools": tools,
+        "tools_total": tools_total,
         "delegates": delegates,
         "started_ts": started_ts,
         "ended_ts": ended_ts,
@@ -283,6 +292,7 @@ def _main_stage(session_id: str, info: dict, started: str | None) -> Stage:
             model=info["model"],
             goal=info["goal"],
             tools=info["tools"],
+            tools_total=info.get("tools_total", len(info["tools"])),
             status=info["status"],
         ),
     )
@@ -324,17 +334,19 @@ def _resolve_child(home: Path, view: dict) -> dict:
     child_id = view["child_id"]
     goal = model = None
     child_tools: list[ToolCall] = []
+    child_tools_total = 0
     if child_id:
         path = _transcript_path(home, child_id)
         if path is not None:
             cinfo = _analyze_transcript(path)
             goal, model, child_tools = cinfo["goal"], cinfo["model"], cinfo["tools"]
+            child_tools_total = cinfo.get("tools_total", len(child_tools))
             if status is None:
                 status = cinfo["status"]
     if status is None:
         status = "unknown"
     return {"child_id": child_id, "status": status, "goal": goal,
-            "model": model, "tools": child_tools}
+            "model": model, "tools": child_tools, "tools_total": child_tools_total}
 
 
 def _run_row(home: Path, session_id: str, created_at,
@@ -345,7 +357,8 @@ def _run_row(home: Path, session_id: str, created_at,
     else:
         # honest empty: db row exists, transcript absent
         info = {"status": "unknown", "title": None, "goal": None, "model": None,
-                "tools": [], "delegates": [], "started_ts": None, "ended_ts": None}
+                "tools": [], "tools_total": 0, "delegates": [],
+                "started_ts": None, "ended_ts": None}
     run = Run(
         session_id=session_id,
         title=info["title"],
@@ -374,6 +387,7 @@ def _run_row(home: Path, session_id: str, created_at,
                     goal=r["goal"],
                     summary=view["summary"],
                     tools=r["tools"],
+                    tools_total=r["tools_total"],
                     status=r["status"],
                 ),
             )

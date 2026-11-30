@@ -14,6 +14,15 @@ def _make_synthetic_home(tmp_path):
     return make_home(tmp_path)  # Task 2 canonical minimal home, now in conftest.py
 
 
+def test_default_home_empty_env_falls_back(monkeypatch):
+    # Final-review wave 6: an empty HERMES_HOME behaves like unset (the
+    # `or` form plugin_api._home already used).
+    from pathlib import Path
+    from argus.probe import default_home
+    monkeypatch.setenv("HERMES_HOME", "")
+    assert default_home() == Path.home() / ".hermes"
+
+
 def test_probe_synthetic_home(tmp_path):
     home = _make_synthetic_home(tmp_path)
     payload = probe_home(home)
