@@ -8,6 +8,8 @@ Hermes home (`state.db` via sqlite `mode=ro` URI + `sessions/*.jsonl` streamed l
 - `probe-report-synthetic.json` — output of the probe against a **synthetic** tmp home
   built by the tests (flagged `"_synthetic": true`). It demonstrates the report shape;
   it is NOT real host data and no schema fact in the parser may cite it as ground truth.
+- `synthetic/superpowers_run/` — canonical superpowers-shaped session fixture for the
+  Task 4 adapter (`sessions.json` is the source of truth; see its README). Synthetic only.
 - `real/` — **git-ignored** drop zone for real host fixtures (see below). Does not exist yet.
 
 ## Acquiring real fixtures (deferred Step 5 checkpoint — when Roy is at a computer)
