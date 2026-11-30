@@ -1,10 +1,11 @@
 # Argus — read-only session replay for the Hermes dashboard
 
-Argus is a Hermes dashboard plugin (v0.0.1) that replays **past** sessions from
+Argus is a Hermes dashboard plugin (v0.0.1.1) that replays **past** sessions from
 your Hermes home into a methodology-aware pipeline view. It never writes
 anything: `state.db` is only ever opened via a sqlite `mode=ro` URI (and never
-created), transcripts are streamed line-by-line (never slurped), and there are
-zero Hermes-core changes — everything lives under this plugin directory.
+created), transcripts are read row-by-row from the db (never slurped), and
+there are zero Hermes-core changes — everything lives under this plugin
+directory.
 
 What you get in the **Argus** tab:
 
@@ -27,8 +28,8 @@ Mirrors what ships into `~/.hermes/plugins/argus/`:
 ```
 argus/                     # pure-python replay core (no HTTP, no dashboard)
   probe.py                 #   read-only home survey (CLI: python3 -m argus.probe <home>)
-  sources.py               #   state.db + sessions/*.jsonl readers (mode=ro; schema
-                           #   facts isolated in _mapping, tagged '# UNVERIFIED')
+  sources.py               #   state.db readers (mode=ro; schema facts isolated
+                           #   in _mapping, tagged '# VERIFIED@<probe>' since v0.0.1.1)
   trace.py                 #   neutral Run/Stage/Worker/ToolCall dataclasses
   adapters/superpowers.py  #   methodology classifier / stage labeller
 dashboard/                 # what the Hermes dashboard host loads
@@ -61,43 +62,76 @@ docs/evidence/             # acceptance screenshots (mvp.png) + plan PDFs
 `HERMES_HOME` selects which home is replayed (default `~/.hermes`); tests point
 it at fixture homes.
 
-## When you have a computer (v0.0.1.1 checkpoint)
+## Real-data reconciliation (v0.0.1.1) — DONE
 
-Everything in v0.0.1 was built and accepted against **synthetic** fixtures
-(Roy was phone-only). Two commands to close the loop on real data:
+v0.0.1 was built and accepted against **synthetic** fixtures (Roy was
+phone-only). v0.0.1.1 replaced every schema guess with the **verified real
+Hermes persistence format**, measured 2026-11-30 against hermes-agent main @
+git.14c58b5 via `fixtures/real/probe-report.json` + `fixtures/real/state.db`
+(git-ignored; see `fixtures/README.md` for the WAL-sidecar caveat — always
+copy `state.db*`, never `state.db` alone). All transcripts live ONLY in
+`state.db` (`sessions` + `messages` tables); the `sessions/*.jsonl` read path
+is retired — post-flush homes may not even have those files.
 
-1. Drop real fixtures and re-run the probe, then reconcile the schema facts
-   tagged `# UNVERIFIED` in `argus/sources.py::_mapping` against the live
-   report (this is the deferred Task 2/Step 5 checkpoint — see
-   `fixtures/README.md` for the WAL-sidecar caveat: always copy `state.db*`,
-   never `state.db` alone; everything under `fixtures/real/` stays git-ignored):
-   ```sh
-   mkdir -p fixtures/real
-   cp ~/.hermes/state.db* ~/.hermes/sessions -t fixtures/real/
-   python3 -m argus.probe fixtures/real --json > fixtures/real/probe-report.json
-   ```
-   …then note the outcome in the SDD ledger (`.superpowers/sdd/progress.md`)
-   and fix `_mapping` where the report disagrees.
+Reconciliation checklist — every parked v0.0.1 item, closed:
 
-   Reconciliation checklist parked by design during v0.0.1 (each verified
-   against real data before v0.0.2 starts):
-   - all `# UNVERIFIED` entries in `sources.py::_mapping`, PLUS the same
-     literals in `probe.py:53-54` (a discovery tool may legitimately keep its
-     own defaults — decide there), and the salvage mirror tagged
-     `CHECKPOINT-RECONCILIATION` in `plugin_api.py` (grep for it)
-   - superpowers detection marker placement (does the real transcript carry
-     `superpowers:<name>` in tool args/results, and should detection keep
-     scanning title/model/summary?)
-   - child-link edge cases: pool double-link / delegate-order mismatch
-     (`sources.py` `_resolve_child`) on real multi-delegate sessions
-   - drawer heading `Tools (N)` -> print `tools_total`, not capped length
-   - cosmetic: warning wording `"no state.db under {home}"` must follow
-     `_mapping["state_db_file"]`
-2. Install the plugin for real:
-   ```sh
-   hermes plugins install /path/to/argus
-   ```
-   then restart the dashboard and open the Argus tab against your own history.
+- [x] **sources read the DB format** — `sources._mapping`'s `# UNVERIFIED`
+      quarantine cleared (facts now `# VERIFIED@hermes main git.14c58b5`);
+      `probe.py` keeps its own layout defaults on purpose (it is the
+      discovery tool that feeds the reconciliation), and the
+      `CHECKPOINT-RECONCILIATION` salvage mirror in `plugin_api.py` is
+      reconciled to the same row shape + top-level rule.
+- [x] **child linking** — delegate children resolve ONLY via the
+      `parent_session_id` FK (+ goal-text evidence); the v0.0.1 pool-order
+      guessing is deleted from the code.
+- [x] **superpowers marker placement** — the real transcript carries
+      `superpowers:<name>` in the skill_view call's **arguments** JSON;
+      `ToolCall.args` (first 200 chars) exposes it to the adapter, and the
+      title/model/summary scan stays as a secondary signal.
+- [x] **drawer heading `Tools (N)`** — prints the worker's `tools_total`
+      (real count), not the 500-capped list length: a 503-call worker reads
+      `Tools (503)` + `+3 more` (regression-tested in
+      `tests/test_e2e_real_format.py`).
+- [x] **status vocabulary tags** — `completed`, `cli_close` and
+      `agent_close` are now VERIFIED with probe citations; the never-observed
+      failing strings moved to the list below.
+
+Acceptance proof: `tests/test_e2e_real_format.py` (headless chromium at
+420px) builds a real-FORMAT superpowers home end-to-end and asserts the DOM
+shows the `superpowers` badge (not `unrecognized`) plus a `plan_task` row and
+a `review` row; `docs/evidence/v011-pipeline.png` is that run's screenshot.
+
+**Version-drift re-probe** (run after upgrading Hermes, before trusting
+`_mapping`):
+
+```sh
+python3 -m argus.probe ~/.hermes --json > /tmp/probe.json
+diff <(jq -S .state_db fixtures/real/probe-report.json) <(jq -S .state_db /tmp/probe.json)
+```
+
+…a diff means the persistence format moved — re-verify `sources._mapping`
+against the new report before anything else.
+
+Still open: install the plugin against your own history with
+`hermes plugins install /path/to/argus`, restart the dashboard, and reload
+the Argus tab.
+
+## Still UNVERIFIED (post-v0.0.1.1)
+
+Carried into v0.0.2 — real ledger items the 2026-11-30 probe could not prove:
+
+- `failed` / `interrupted` / `timed_out` status strings were never observed
+  in real data (only `completed` + `cli_close`/`agent_close`); reconcile at
+  v0.0.2, where live events should produce them.
+- The assistant-branch pending check only inspects the **current row's**
+  calls (`sources.py:341`) — latent until real transcripts show mid-session
+  dropped result rows.
+- The 500-char goal excerpt cap (`sources.py:468`) means a methodology
+  marker past the 500th char of one delegate goal would evade detection
+  there.
+- Concurrency: `sources.WARNINGS` is a module global and `plugin_api._CACHE`
+  is a plain dict — a benign race under the dashboard threadpool today (no
+  server consumer), revisit when v0.0.2 live events add per-request readers.
 
 ## Tests
 
@@ -114,6 +148,10 @@ reruns never dirty committed evidence.
 ## Acceptance evidence
 
 `docs/evidence/mvp.png` — 420px pipeline with one drawer open, against the
-synthetic home (the single committed acceptance shot; re-shoot manually with
-`tests/dev_serve.py` + chromium if the frontend changes). Task 6's intermediate
-shots (`task6-*.png`) are historical; tests no longer touch them.
+v0.0.1 synthetic home (historical). `docs/evidence/v011-pipeline.png` — the
+**v0.0.1.1** acceptance shot: the same 420px view against a REAL-FORMAT
+superpowers home, captured by `tests/test_e2e_real_format.py` during its run
+(`ARGUS_EVIDENCE_PATH=docs/evidence/v011-pipeline.png python3 -m pytest
+tests/test_e2e_real_format.py::test_real_format_superpowers_home_renders_pipeline`).
+Task 6's intermediate shots (`task6-*.png`) are historical; tests no longer
+touch them.

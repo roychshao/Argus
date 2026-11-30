@@ -14,15 +14,15 @@ Argus 是一套通用的 **Agent Observability 系統**,核心目標是將不同
 
 ## 版本開發順序
 
-| 版本 | 名稱 | 範圍 |
-|---|---|---|
-| v0.0.1 | Replay MVP | 核心 Trace Model、Hermes SQLite/JSONL 解析、Superpowers Adapter、FastAPI Backend、Dashboard Frontend、測試與 Plugin Packaging;支援歷史 Session Replay |
-| v0.0.1.1 | Real Data Validation | 在 GX10 真實 Hermes 環境驗證 Parser:SQLite Schema、Session JSONL 格式、Parent/Child Session 關聯、Delegate Task Mapping;修正所有 UNVERIFIED 欄位,確保真實資料能正確回放 |
-| v0.0.2 | Live Observability | Live Event Bridge 與 Streaming,Dashboard 即時顯示 Run/Stage/Worker 狀態變化;加入 Kanban Event Source |
-| v0.0.3 | Multi-Methodology Support | 擴充 Hephaestus、Kanban、Single-agent 等 Workflow Adapter,不同工作方法統一經 Neutral Trace Model 呈現 |
-| v0.0.4 | Artifact Intelligence | Artifact 升級為一級資料物件:檔案變更追蹤、Git Commit 關聯、Worker/Stage/Artifact 關聯、Review 與產出物對應 |
-| v0.0.5 | Advanced Observability | Worker Timeline、Stage Duration、Agent Execution Metrics、Failure Analysis、Worker Dependency Visualization、歷史 Run 比較 |
-| v1.0.0 | Production Release | 穩定 API、安裝與升級機制、Adapter Extension Architecture、文件、權限與安全性設計、版本相容性政策、正式發佈 |
+| 版本 | 名稱 | 範圍 | 狀態 |
+|---|---|---|---|
+| v0.0.1 | Replay MVP | 核心 Trace Model、Hermes SQLite/JSONL 解析、Superpowers Adapter、FastAPI Backend、Dashboard Frontend、測試與 Plugin Packaging;支援歷史 Session Replay | ✅ 已完成 |
+| v0.0.1.1 | Real Data Validation | 在 GX10 真實 Hermes 環境驗證 Parser:SQLite Schema、Session JSONL 格式、Parent/Child Session 關聯、Delegate Task Mapping;修正所有 UNVERIFIED 欄位,確保真實資料能正確回放 | ✅ 已完成(本發行,tag `v0.0.1.1`;真實格式為 state.db sessions+messages,JSONL 路徑退役;遺留項見 README § Still UNVERIFIED) |
+| v0.0.2 | Live Observability | Live Event Bridge 與 Streaming,Dashboard 即時顯示 Run/Stage/Worker 狀態變化;加入 Kanban Event Source | ⏭ 下一版 |
+| v0.0.3 | Multi-Methodology Support | 擴充 Hephaestus、Kanban、Single-agent 等 Workflow Adapter,不同工作方法統一經 Neutral Trace Model 呈現 | 待開發 |
+| v0.0.4 | Artifact Intelligence | Artifact 升級為一級資料物件:檔案變更追蹤、Git Commit 關聯、Worker/Stage/Artifact 關聯、Review 與產出物對應 | 待開發 |
+| v0.0.5 | Advanced Observability | Worker Timeline、Stage Duration、Agent Execution Metrics、Failure Analysis、Worker Dependency Visualization、歷史 Run 比較 | 待開發 |
+| v1.0.0 | Production Release | 穩定 API、安裝與升級機制、Adapter Extension Architecture、文件、權限與安全性設計、版本相容性政策、正式發佈 | 待開發 |
 
 ## 長期設計原則
 
