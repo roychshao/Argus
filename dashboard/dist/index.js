@@ -87,6 +87,15 @@
     return s ? s : "unknown";
   }
 
+  // ?drawer= deep-link is consumed EXACTLY ONCE, by the first detail load;
+  // switching runs afterwards must not re-open the drawer (Task 7 polish 1).
+  var pendingDrawer = queryParam("drawer");
+  function consumeDrawerParam() {
+    var d = pendingDrawer;
+    pendingDrawer = null;
+    return d;
+  }
+
   // --- drawer --------------------------------------------------------------
   function Drawer(props) {
     var stage = props.stage;
@@ -131,7 +140,7 @@
       },
         h("span", { className: "argus-glyph", "aria-hidden": "true" }, glyph(stage.status)),
         h("span", { className: "argus-row-main" },
-          h("span", { className: "argus-stage-name" }, stage.name || "(unnamed stage)"),
+          h("span", { className: "argus-stage-name", title: stage.name || "" }, stage.name || "(unnamed stage)"),
           h("span", { className: "argus-meta" }, metaBits.join(" \u00B7 "))),
         h("span", { className: "argus-kind argus-kind--" + (stage.kind || "other") },
           stage.kind || "other")),
@@ -144,7 +153,7 @@
     if (!detail) return h("p", { className: "argus-empty" }, "loading\u2026");
     if (props.notFound) {
       return h("p", { className: "argus-notice" },
-        "unrecognized: plain run \u2014 details unavailable (unknown session).");
+        "unknown session — no run with this id.");
     }
     var lines = [];
     if (detail.methodology !== "superpowers") {
@@ -195,7 +204,7 @@
       if (!selected) { setDetail(null); return; }
       var cancelled = false;
       setDetail(null);
-      setOpenStage(queryParam("drawer")); // deep-link: ?drawer=<stage name>
+      setOpenStage(consumeDrawerParam()); // deep-link ?drawer=<stage name>, once only
       fetchJSON(API + "/runs/" + encodeURIComponent(selected)).then(function (data) {
         if (!cancelled) setDetail(data);
       }).catch(function (err) {
@@ -222,7 +231,21 @@
           "Have a chat or kick off a superpowers run, then reload this tab.")));
     }
 
-    var sel = runs.filter(function (r) { return r.session_id === selected; })[0] || runs[0];
+    var known = runs.some(function (r) { return r.session_id === selected; });
+    // Unknown ?run= must NOT fall back to runs[0]'s identity (Task 7 polish 2):
+    // header and detail say 'unknown session'; a child-session deep link keeps
+    // the detail (resolved server-side) and shows its own row in the picker.
+    var sel = known
+      ? runs.filter(function (r) { return r.session_id === selected; })[0]
+      : (detail && !detail.notFound && !detail.error ? detail : null);
+    var options = runs.map(function (r) {
+      return h("option", { key: r.session_id, value: r.session_id },
+        (r.title || r.session_id) + " \u00B7 " + r.stages_done + "/" + r.stages_total);
+    });
+    if (!known) {
+      options.unshift(h("option", { key: "__selected__", value: selected },
+        (sel && (sel.title || sel.session_id)) || "unknown session"));
+    }
     var selDetailErr = detail && detail.error
       ? h("p", { className: "argus-notice" }, "Could not read run: " + detail.error) : null;
 
@@ -231,15 +254,11 @@
       h("div", { className: "argus-picker" },
         h("select", {
           "aria-label": "Select run",
-          value: sel.session_id,
+          value: selected,
           onChange: function (ev) { setSelected(ev.target.value); }
-        }, runs.map(function (r) {
-          return h("option", { key: r.session_id, value: r.session_id },
-            (r.title || r.session_id) + " \u00B7 " + r.stages_done + "/" + r.stages_total);
-        })),
-        h(Badge, { tone: sel.methodology === "superpowers" ? "teal" : "muted" },
-          sel.methodology === "superpowers" ? "superpowers" : "unrecognized")),
-      h("h3", null, sel.title || sel.session_id),
+        }, options),
+        sel ? h(Badge, { tone: sel.methodology === "superpowers" ? "teal" : "muted" },
+          sel.methodology === "superpowers" ? "superpowers" : "unrecognized") : null),
       selDetailErr,
       h(Detail, {
         detail: detail,

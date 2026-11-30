@@ -79,7 +79,8 @@
   gap: 10px;
   width: 100%;
   min-height: 44px;               /* touch target */
-  padding: 8px 10px;
+  padding: 8px 12px;              /* horizontal matches .argus-drawer padding
+                                     (Task 7 polish: badge no longer edge-touching) */
   margin: 0;
   border: 0;
   border-bottom: 1px solid #e2e8f0;
@@ -161,17 +162,36 @@
 }
 .argus-more { color: #64748b; font-size: 12px; }
 .argus-close {
+  /* 40x40 touch target kept; glyph box now reads as a button (Task 7
+     polish): 18px bold glyph + currentColor border, zero hardcoded hex. */
   float: right;
   min-width: 40px;
   min-height: 40px;
-  border: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: 8px;
+  border: 1px solid currentColor;
+  border-radius: 8px;
   background: transparent;
-  color: #0f766e;
-  font-size: 14px;
+  color: inherit;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1;
   cursor: pointer;
 }
 .argus-empty {
   padding: 18px 12px;
   color: #64748b;
   font-size: 14px;
+}
+
+/* Fallback card (product bundle and dev harness both route Card here when the
+   SDK component is absent/mismatched — Task 7 polish 6d: screenshots reflect
+   reality instead of an unstyled div). */
+.argus-card {
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #fff;
+  padding: 12px;
 }

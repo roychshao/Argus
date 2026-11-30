@@ -1,12 +1,16 @@
-"""Task 6 headless render/empty-state checks for the Argus dashboard tab.
+"""Task 6/7 headless render/empty-state checks for the Argus dashboard tab.
 
 Boots tests/dev_serve.py (real Task-5 router + product statics), drives
 headless Chromium against the SDK-faking harness (tests/harness/) and asserts:
   * pipeline stage names + glyphs + kind tags reach the DOM (brief Step 2),
   * the drawer renders for a deep-linked stage (?drawer=<name>),
-  * screenshots at 420px are pixel-sane (PIL stddev, non-blank),
+  * an unknown ?run= id says 'unknown session' in header and detail,
+  * screenshots at 420px are pixel-sane (PIL stddev, non-blank) — written to
+    tmp_path so a rerun never dirties tracked evidence PNGs (Task 7 polish),
   * a home with zero runs shows the friendly empty line and no uncaught JS
-    errors (brief Step 3).
+    errors (brief Step 3),
+  * with the registry present but __HERMES_PLUGIN_SDK__ absent, the bundle
+    really renders its one-line notice in a live page (Task 7 polish 6a).
 
 Skips (with a loud reason) if chromium is missing or React was never vendored.
 """
@@ -17,7 +21,6 @@ import re
 import shutil
 import subprocess
 import sys
-import tempfile
 import time
 import urllib.parse
 import urllib.request
@@ -28,7 +31,6 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 CHROMIUM = shutil.which("chromium") or shutil.which("chromium-browser") or shutil.which("google-chrome")
 REACT = ROOT / "tests" / "harness" / "react.min.js"
-EVIDENCE = ROOT / "docs" / "evidence"
 
 pytestmark = pytest.mark.skipif(
     not (CHROMIUM and REACT.is_file()),
@@ -59,20 +61,45 @@ class Server:
         env = dict(os.environ, HERMES_HOME=str(home))
         self.p = subprocess.Popen(
             [sys.executable, str(ROOT / "tests" / "dev_serve.py")],
-            stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env, text=True,
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env,
         )
+        # Wall-clock-bounded read (Task 7 polish 6b): a dev_serve that boots but
+        # never prints the URL must not hang the suite on a blocking read.
         deadline = time.time() + 25
         self.base = None
-        for line in self.p.stdout:
-            m = re.search(r"http://127\.0\.0\.1:\d+", line)
-            if m:
-                self.base = m.group(0)
+        buf = b""
+        fd = self.p.stdout.fileno()
+        try:
+            os.set_blocking(fd, False)
+        except (OSError, ValueError):
+            pass
+        while time.time() < deadline and self.base is None:
+            try:
+                chunk = os.read(fd, 4096)
+            except BlockingIOError:
+                chunk = b""
+            except (OSError, ValueError):
                 break
-            if time.time() > deadline:
+            if chunk:
+                buf += chunk
+                m = re.search(rb"http://127\.0\.0\.1:\d+", buf)
+                if m:
+                    self.base = m.group(0).decode()
+            elif self.p.poll() is not None:
                 break
+            else:
+                time.sleep(0.05)
         if not self.base:
-            err = self.p.stderr.read() if self.p.poll() is not None else "(still booting)"
-            self.stop()
+            err = ""
+            self.p.terminate()
+            try:
+                self.p.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                self.p.kill()
+            try:
+                err = self.p.stderr.read().decode(errors="replace") or ""
+            except (OSError, ValueError):
+                err = "(unreadable)"
             raise RuntimeError(f"dev_serve never printed a URL; stderr tail: {err[-800:]}")
 
     def stop(self):
@@ -118,8 +145,10 @@ def _assert_no_page_errors(dom, stderr):
 
 
 def test_pipeline_renders_rows_and_deep_linked_drawer(tmp_path):
-    """Brief Step 2: 4-stage run at 420px — rows via dump-dom, drawer open."""
-    EVIDENCE.mkdir(parents=True, exist_ok=True)
+    """Brief Step 2: 4-stage run at 420px — rows via dump-dom, drawer open.
+    Screenshots land in tmp_path (Task 7 polish 6c): reruns never dirty
+    tracked docs/evidence PNGs; the one committed acceptance shot is
+    docs/evidence/mvp.png, re-shot manually per README."""
     home = _build_home(tmp_path)
     s = Server(home)
     try:
@@ -134,6 +163,7 @@ def test_pipeline_renders_rows_and_deep_linked_drawer(tmp_path):
         assert "plan_task" in dom and "review" in dom  # kind tags
         assert "claude-opus-4-1" in dom              # model when known
         assert "superpowers" in dom                  # teal methodology badge
+        assert 'title="Task 2' in dom                # ellipsis rows carry full name
         _assert_no_page_errors(dom, "")
 
         # deep-linked drawer (?drawer=<stage name>) — same result a tap gives
@@ -145,14 +175,14 @@ def test_pipeline_renders_rows_and_deep_linked_drawer(tmp_path):
         assert dom2.count('aria-expanded="true"') == 1
 
         # screenshots: rows + open drawer, and the plain list
-        shot = EVIDENCE / "task6-drawer-420.png"
+        shot = tmp_path / "drawer-420.png"
         r = _chromium(["--virtual-time-budget=8000", "--screenshot=%s" % shot,
                        "--window-size=420,900",
                        s.url("/harness/index.html?drawer=" + urllib.parse.quote(stage, safe=""))])
         assert r.returncode == 0 and shot.is_file(), "screenshot failed: " + r.stderr[-400:]
         print("drawer-420 stddev: %.1f" % _pixel_sane(shot))
 
-        shot2 = EVIDENCE / "task6-pipeline-420.png"
+        shot2 = tmp_path / "pipeline-420.png"
         r = _chromium(["--virtual-time-budget=8000", "--screenshot=%s" % shot2,
                        "--window-size=420,900", s.url("/harness/index.html")])
         assert r.returncode == 0 and shot2.is_file()
@@ -161,9 +191,24 @@ def test_pipeline_renders_rows_and_deep_linked_drawer(tmp_path):
         s.stop()
 
 
+def test_unknown_run_deep_link_says_unknown_session(tmp_path):
+    """Task 7 polish 2: an unknown ?run= id must NOT borrow runs[0]'s identity —
+    header (picker) and detail both say 'unknown session'."""
+    home = _build_home(tmp_path)
+    s = Server(home)
+    try:
+        dom = _dom(s, "?run=definitely-not-a-session")
+        assert "unknown session" in dom, "header/detail missing 'unknown session'"
+        assert 'unknown session — no run with this id.' in dom
+        # and it did not fall back to rendering a real run's stages
+        assert 'class="argus-row"' not in dom
+        _assert_no_page_errors(dom, "")
+    finally:
+        s.stop()
+
+
 def test_empty_state_zero_runs(tmp_path):
     """Brief Step 3: zero runs -> friendly line, no console errors."""
-    EVIDENCE.mkdir(parents=True, exist_ok=True)
     home = _build_home(tmp_path, sessions=[])  # state.db exists, table empty
     s = Server(home)
     try:
@@ -178,7 +223,7 @@ def test_empty_state_zero_runs(tmp_path):
             capture_output=True, text=True, timeout=90)
         assert r.returncode == 0
         _assert_no_page_errors(r.stdout, r.stderr)
-        shot = EVIDENCE / "task6-empty-420.png"
+        shot = tmp_path / "empty-420.png"
         _chromium(["--virtual-time-budget=8000", "--screenshot=%s" % shot,
                    "--window-size=420,900", s.url("/harness/index.html")])
         assert shot.is_file()
@@ -187,21 +232,28 @@ def test_empty_state_zero_runs(tmp_path):
         s.stop()
 
 
-def test_sdk_absent_guard_falls_back_to_notice():
-    """Plan constraint: without window.__HERMES_PLUGIN_SDK__ the bundle must
-    register a one-line notice, never throw.  Live-check: fetch the bundle,
-    eval it with __HERMES_PLUGINS__ present but SDK missing, assert the
-    registered component returns a plain string array (no createElement call)."""
-    home = _build_home(tempfile.mkdtemp())
+def test_sdk_absent_guard_falls_back_to_notice(tmp_path):
+    """Plan constraint, REAL check (Task 7 polish 6a): on a page where the
+    plugin registry exists but window.__HERMES_PLUGIN_SDK__ does not (old
+    dashboard), the bundle registers a one-line-notice component; mounting it
+    renders the notice text with zero uncaught page errors."""
+    home = _build_home(tmp_path)
     s = Server(home)
     try:
+        # Contract guard: the SDK-less branch must stay DOM-free in the bundle
+        # itself (renders via returned array, never createElement).
         js = urllib.request.urlopen(s.url("/dashboard-plugins/argus/dist/index.js")).read().decode()
-        # Static contract for the guard branch:
         assert "__HERMES_PLUGIN_SDK__" in js
         assert "needs a newer Hermes dashboard SDK" in js
-        assert 'registry.register("argus"' in js
-        # And the page with SDK present registers fine (render tests).
-        dom = _dom(s)
-        assert "Task 2" in dom
+        # Live eval: registry present, SDK absent.
+        r = subprocess.run(
+            [CHROMIUM, "--headless=new", "--no-sandbox", "--disable-gpu",
+             "--enable-logging=stderr", "--v=0", "--virtual-time-budget=8000",
+             "--dump-dom", s.url("/harness/nosdk.html")],
+            capture_output=True, text=True, timeout=90)
+        assert r.returncode == 0, "chromium nosdk.html failed: " + r.stderr[-400:]
+        assert "needs a newer Hermes dashboard SDK to show runs." in r.stdout, \
+            "SDK-absent notice not rendered in DOM"
+        _assert_no_page_errors(r.stdout, r.stderr)
     finally:
         s.stop()

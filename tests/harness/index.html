@@ -42,7 +42,7 @@
       }
     },
     components: {
-      Card: function (p) { return React.createElement("div", { className: "argus-sdk-card" }, p.children); },
+      Card: function (p) { return React.createElement("div", { className: "argus-card" }, p.children); },
       Badge: function (p) { return React.createElement("span", { className: "argus-badge argus-badge--" + (p.tone || "muted") }, p.children); },
       Button: function (p) { return React.createElement("button", { type: "button", onClick: p.onClick, className: p.className }, p.children); }
     }

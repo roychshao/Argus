@@ -1,0 +1,50 @@
+<!doctype html>
+<!-- DEV HARNESS ONLY (tests/harness): simulates an OLDER dashboard host —
+     the plugin registry exists but window.__HERMES_PLUGIN_SDK__ does not.
+     The product bundle must register a one-line notice component and throw
+     nothing (plan constraint). Used by test_sdk_absent_guard_falls_back_to_notice. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Argus dev harness (no SDK)</title>
+<link rel="stylesheet" href="/dashboard-plugins/argus/argus.css">
+</head>
+<body>
+<div id="root"></div>
+<script src="react.min.js"></script>
+<script src="react-dom.min.js"></script>
+<script>
+(function () {
+  "use strict";
+  window.addEventListener("error", function (ev) {
+    var d = document.createElement("div");
+    d.setAttribute("data-harness-error", String(ev.message || ev));
+    document.body.appendChild(d);
+  });
+  // Deliberately NO window.__HERMES_PLUGIN_SDK__ here — old dashboard host.
+  window.__HERMES_PLUGINS__ = {
+    register: function (name, comp) { window.__argusTab = comp; window.__argusName = name; }
+  };
+})();
+</script>
+<script src="/dashboard-plugins/argus/dist/index.js"></script>
+<script>
+(function () {
+  "use strict";
+  if (!window.__argusTab) {
+    var miss = document.createElement("div");
+    miss.setAttribute("data-harness-error", "argus never registered");
+    document.body.appendChild(miss);
+    return;
+  }
+  var el = React.createElement(window.__argusTab);
+  if (ReactDOM.createRoot) {
+    ReactDOM.createRoot(document.getElementById("root")).render(el);
+  } else {
+    ReactDOM.render(el, document.getElementById("root"));
+  }
+})();
+</script>
+</body>
+</html>
