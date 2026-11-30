@@ -8,7 +8,7 @@ import { StatusChip, MethodologyBadge, NoDevActivityChip, fmtTime, ErrorPanel } 
 
 const PAGE_SIZE = 25;
 
-export default function RunsList() {
+export default function RunsList({ invalidateSignal }: { invalidateSignal?: number }) {
   const [datasources] = useState<DataSourceEntry[]>(() => loadEntries());
   const [active, setActive] = useState(0);
   const [runs, setRuns] = useState<RunSummary[]>([]);
@@ -51,6 +51,14 @@ export default function RunsList() {
     void fetchPage(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, filters.runtime, filters.methodology, filters.status]);
+
+  // SSE frame -> invalidate the current page fetch (never a fake row insert).
+  // App-level debounce keeps a burst to one refetch; appended "更多" pages
+  // reset to page 1 on invalidate — honest, the cursor stays available.
+  useEffect(() => {
+    if (invalidateSignal) void fetchPage(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [invalidateSignal]);
 
   const touch = "min-h-[40px] px-3 rounded border border-ink/20 bg-panel text-sm";
 

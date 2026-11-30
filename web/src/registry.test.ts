@@ -123,4 +123,21 @@ describe("datasource registry (localStorage 'argus.datasources')", () => {
     expect(next[0].status).toBe("online");
     expect(next[0].last_error ?? null).toBeNull();
   });
+
+  it("drops malformed elements ('[null]' used to parse and crash render)", () => {
+    const s = memStorage();
+    s.setItem(STORAGE_KEY, "[null]");
+    expect(loadEntries(s)).toHaveLength(1); // all-malformed -> honest defaults
+    expect(loadEntries(s)[0].name).toBe("本機 Argus");
+
+    s.setItem(STORAGE_KEY, JSON.stringify([null, 42, entry({ name: "kept" })]));
+    const mixed = loadEntries(s);
+    expect(mixed.map((e) => e.name)).toEqual(["kept"]);
+
+    s.setItem(STORAGE_KEY, '[{"name":"no-endpoint"}]'); // endpoint missing -> malformed
+    expect(loadEntries(s)[0].name).toBe("本機 Argus");
+
+    s.setItem(STORAGE_KEY, "[]"); // legitimately emptied by the user -> stays empty
+    expect(loadEntries(s)).toEqual([]);
+  });
 });

@@ -1,0 +1,53 @@
+// Evidence drill-down helpers (Task 7). Pure over an injected page fetcher so
+// the paging search is unit-testable without a network (vitest).
+//
+// A fingerprint evidence record's `ref` is the canonical event_id that
+// carried the methodology marker. Events are paged by seq via
+// GET /runs/{id}/events (limit<=500, after_seq cursor), so an old ref can sit
+// beyond page 1: we walk pages up to a sane cap and report honestly when the
+// cap truncates the hunt ("...more pages") instead of pretending absence.
+
+import type { CanonicalEvent, EventPage } from "./api";
+
+export const MAX_EVIDENCE_PAGES = 10;
+export const EVIDENCE_PAGE_LIMIT = 500; // backend max page size
+
+export type EventPageFetcher = (
+  afterSeq: number | undefined,
+  limit: number,
+) => Promise<EventPage>;
+
+export interface FingerprintSearch {
+  event: CanonicalEvent | null;
+  pagesScanned: number;
+  truncated: boolean; // cap hit while next_after_seq was still non-null
+}
+
+export async function findEventByFingerprint(
+  fetchPage: EventPageFetcher,
+  eventId: string,
+  maxPages: number = MAX_EVIDENCE_PAGES,
+): Promise<FingerprintSearch> {
+  let afterSeq: number | undefined = undefined;
+  let pages = 0;
+  for (let i = 0; i < maxPages; i++) {
+    const page = await fetchPage(afterSeq, EVIDENCE_PAGE_LIMIT);
+    pages++;
+    const hit = page.items.find((e) => e.event_id === eventId);
+    if (hit) return { event: hit, pagesScanned: pages, truncated: false };
+    if (page.next_after_seq === null || page.next_after_seq === undefined) {
+      return { event: null, pagesScanned: pages, truncated: false };
+    }
+    afterSeq = page.next_after_seq;
+    const more = i === maxPages - 1;
+    if (more) return { event: null, pagesScanned: pages, truncated: true };
+  }
+  return { event: null, pagesScanned: pages, truncated: true };
+}
+
+// Declared-channel evidence renders as static provenance, never a lookup.
+export const isDeclaredRef = (ev: { type: string; ref: string; value?: string }): boolean =>
+  ev.type === "declared" || ev.ref.startsWith("config://");
+
+export const shortId = (id: string, head = 8, tail = 4): string =>
+  id.length <= head + tail + 1 ? id : `${id.slice(0, head)}…${id.slice(-tail)}`;

@@ -30,13 +30,27 @@ const memoryFallback = (() => {
 const store = (s?: StorageLike): StorageLike =>
   s ?? (typeof globalThis.localStorage !== "undefined" ? globalThis.localStorage : memoryFallback);
 
+// Task-6 review fix: a hand-corrupted array ('[null]', '[42]') used to parse
+// fine and then crash render on e.target.name access. Guard every element;
+// if the array had members but NONE survive, storage is corrupt -> defaults.
+export function isEntry(v: unknown): v is DataSourceEntry {
+  return (
+    typeof v === "object" && v !== null && !Array.isArray(v) &&
+    typeof (v as Record<string, unknown>).name === "string" &&
+    typeof (v as Record<string, unknown>).endpoint === "string" &&
+    (v as Record<string, unknown>).connection_type === "http"
+  );
+}
+
 export function loadEntries(s?: StorageLike): DataSourceEntry[] {
   const raw = store(s).getItem(STORAGE_KEY);
   if (!raw) return defaultEntries();
   try {
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return defaultEntries();
-    return parsed as DataSourceEntry[];
+    const good = parsed.filter(isEntry);
+    if (good.length === 0 && parsed.length > 0) return defaultEntries();
+    return good;
   } catch {
     return defaultEntries(); // corrupt storage degrades honestly, never crashes
   }
