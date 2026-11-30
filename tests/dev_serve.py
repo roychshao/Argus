@@ -9,7 +9,7 @@ URL on stdout once listening (tests/test_frontend_render.py parses it).
 
 HERMES_HOME selects the fixture home; unset -> builds a throwaway home from
 fixtures/synthetic/superpowers_run/sessions.json via the shared conftest
-builder (family fixture also available by pointing HERMES_HOME at one).
+real-format builder (family fixture also available by pointing HERMES_HOME at one).
 """
 
 import importlib.util
@@ -33,7 +33,7 @@ def _ensure_home() -> None:
         (ROOT / "fixtures" / "synthetic" / "superpowers_run" / "sessions.json")
         .read_text(encoding="utf-8")
     )
-    home = conftest.make_home(Path(tempfile.mkdtemp()) / "h", sessions=sessions)
+    home = conftest.make_real_format_home(Path(tempfile.mkdtemp()) / "h", sessions=sessions)
     os.environ["HERMES_HOME"] = str(home)
 
 

@@ -3,15 +3,27 @@
 Run: python3 -m pytest (from repo root /workspace/artifacts/argus)
 """
 
+import json
 import sqlite3
 
 from argus.probe import probe_home
-from conftest import make_home  # shared builder, extracted per Task 3 plan note
 
 
 def _make_synthetic_home(tmp_path):
-    # Placeholder schema; real schema is discovered at the (deferred) real-data checkpoint.
-    return make_home(tmp_path)  # Task 2 canonical minimal home, now in conftest.py
+    """Task 2's canonical minimal probe home, kept INLINE: test_probe tests the
+    probe tool's jsonl SURVEY ability (sessions/*.jsonl may still exist as
+    legacy/pending-cache files); the sources reader itself is DB-only since
+    v0.0.1.1 and the old shared make_home builder is retired."""
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    con = sqlite3.connect(tmp_path / "state.db")
+    con.execute("CREATE TABLE sessions (id TEXT PRIMARY KEY, parent_id TEXT, created_at TEXT)")
+    con.commit()
+    con.close()
+    sess = tmp_path / "sessions"
+    sess.mkdir()
+    line = {"role": "gpt", "content": "hi", "tool_calls": ["delegate_task"]}
+    (sess / "20260101_x.jsonl").write_text(json.dumps(line) + "\n", encoding="utf-8")
+    return tmp_path
 
 
 def test_default_home_empty_env_falls_back(monkeypatch):

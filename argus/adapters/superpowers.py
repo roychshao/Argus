@@ -3,14 +3,15 @@
 Detection (plan Task 4): ``methodology="superpowers"`` iff a transcript turn
 shows a skill load of a ``superpowers:`` sibling — marker text
 ``skill_view("superpowers:`` or ``superpowers:<name>`` appearing in tool
-args/results.  Because ``argus.trace.ToolCall`` keeps only ``name``/``ok``/``ts``
-(sources drops dict-style call args), the marker surfaces in the trace model in
-exactly three places, all scanned here:
+args/results.  Since v0.0.1.1 every ``ToolCall`` also carries ``args`` (the
+JSON-arguments excerpt, where the verified real format keeps the
+``skill_view`` marker), so markers inside call arguments are detectable too.
+The marker surfaces in the trace model in these places, all scanned here:
 
-  * ``ToolCall.name`` — bare-marker string tool-call lines are preserved
-    verbatim by ``sources._analyze_transcript`` (the probe-style form), and a
-    dict call keeps at least the tool name (e.g. ``skill_view`` alone is NOT a
+  * ``ToolCall.name`` — the tool name (``skill_view`` alone is NOT a
     marker — no colon, no match);
+  * ``ToolCall.args`` — the arguments excerpt, where the verified real
+    format keeps the marker (``{"name": "superpowers:<x>"}``);
   * a child's goal (first user message) — delegate prompts reference the skill,
     e.g. ``... use superpowers:requesting-code-review``;
   * a delegate result summary string.
@@ -56,6 +57,11 @@ def _run_strings(run):
         for call in worker.tools:
             if call.name:
                 yield call.name
+            # v0.0.1.1: with the real format the marker text lives in the
+            # call's JSON arguments (skill_view {"name": "superpowers:..."})
+            # — ToolCall.args makes it visible without I/O in this layer.
+            if getattr(call, "args", None):
+                yield call.args
 
 
 def detect_superpowers(run, children=None):

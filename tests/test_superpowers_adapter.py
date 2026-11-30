@@ -1,15 +1,15 @@
-"""Task 4: superpowers adapter tests.
+"""Task 4 (migrated v0.0.1.1): superpowers adapter tests.
 
-The canonical synthetic session lives in
-fixtures/synthetic/superpowers_run/sessions.json (single source of truth) and
-is built into a REAL home via the shared conftest make_home, so classify()
-always consumes Run objects produced by sources.get_run_detail — never a
-hand-rolled jsonl blob (controller ruling).
+The canonical fixture lives in
+fixtures/synthetic/superpowers_run/sessions.json (single source of truth) in
+the VERIFIED real format (state.db sessions+messages) and is built into a
+home via the shared conftest.make_real_format_home, so classify() always
+consumes Run objects produced by sources.get_run_detail — never a
+hand-rolled blob (controller ruling).
 
-Scope note: the fixture keeps delegate order == child creation order
-(2 plan children + 1 review child), so the known Task-3 mis-link case
-(sources.py:358-363, order mismatch) is deliberately NOT exercised here —
-it is out of scope for Task 4.
+With the real format the skill marker appears in tool-call `arguments`
+(skill_view {"name": "superpowers:<x>"}); ToolCall.args carries the excerpt
+and detect_superpowers() scans it.
 """
 
 import json
@@ -37,7 +37,7 @@ def _run_and_children(home):
     children = {
         s["id"]: get_run_detail(home, s["id"])
         for s in _sessions()
-        if s.get("parent_id") == "sp-parent"
+        if s.get("parent") == "sp-parent"
     }
     return run, children
 
@@ -77,7 +77,8 @@ def test_detect_and_reclassify(tmp_path, home_builder):
 
 
 def test_plain_run_passthrough(tmp_path, home_builder):
-    home = home_builder.make_family(tmp_path / "fam")
+    from conftest import family_sessions
+    home = home_builder.make(tmp_path / "fam", sessions=family_sessions())
     run = get_run_detail(home, "x")
     children = {"child_x1": get_run_detail(home, "child_x1")}
 
@@ -94,8 +95,10 @@ def test_plain_run_passthrough(tmp_path, home_builder):
 
 
 def test_review_stage_from_child_goal(tmp_path, home_builder):
-    # kind comes from the CHILD GOAL (first user message), not the delegate
-    # summary text; name is the goal truncated to 60 chars.
+    # kind comes from the CHILD GOAL (delegate arguments.tasks[].goal, which
+    # equals the child's first user message), not the delegate summary text;
+    # name is the goal truncated to 60 chars.  Detection rides on the
+    # skill_view call's arguments excerpt (ToolCall.args).
     goal = (
         "Rebuild the pipeline presentation layer so that rows stay readable "
         "on a review branch and the VERDICT lands in the run summary"
@@ -104,29 +107,30 @@ def test_review_stage_from_child_goal(tmp_path, home_builder):
     sessions = [
         {
             "id": "sp2",
-            "created_at": "2026-01-11T09:00:00",
-            "lines": [
-                home_builder.user_turn("Follow the plan with subagents"),
-                home_builder.gpt_turn(
-                    calls=[
-                        'skill_view("superpowers:subagent-driven-development")',
-                        home_builder.delegate(
-                            result={"session_id": "sp2-c1", "status": "completed",
-                                    "summary": "child finished cleanly"},
-                        ),
-                    ],
-                    ts="2026-01-11T09:00:05",
-                ),
-                home_builder.gpt_turn(content="done", ts="2026-01-11T09:01:00"),
+            "started_at": "2026-01-11T09:00:00",
+            "end_reason": "cli_close",
+            "messages": [
+                home_builder.user("Follow the plan with subagents"),
+                {"assistant": None, "calls": [
+                    home_builder.call(
+                        "skill_view",
+                        arguments={"name": "superpowers:subagent-driven-development"},
+                        result={"success": True}),
+                    home_builder.delegate_call(
+                        [goal],
+                        [{"status": "completed", "summary": "child finished cleanly"}]),
+                ]},
+                home_builder.assistant("done"),
             ],
         },
         {
             "id": "sp2-c1",
-            "parent_id": "sp2",
-            "created_at": "2026-01-11T09:00:06",
-            "lines": [
-                home_builder.user_turn(goal),
-                home_builder.gpt_turn(content="shipped", ts="2026-01-11T09:00:50"),
+            "parent": "sp2",
+            "started_at": "2026-01-11T09:00:06",
+            "end_reason": "agent_close",
+            "messages": [
+                home_builder.user(goal),
+                home_builder.assistant("shipped"),
             ],
         },
     ]
@@ -144,22 +148,23 @@ def test_review_stage_from_child_goal(tmp_path, home_builder):
 
 
 def test_unlinked_delegate_defaults_to_plan_task(tmp_path, home_builder):
-    # A delegate with no linkable child (no result id, no db parent row) must
-    # still be rewritten (brief: kind='other' delegate -> review else plan_task)
+    # A delegate whose child vanished (no FK session at all) must still be
+    # rewritten (brief: kind='other' delegate -> review else plan_task)
     # without crashing, with an empty name (no goal available).
     sessions = [
         {
             "id": "sp3",
-            "created_at": "2026-01-12T09:00:00",
-            "lines": [
-                home_builder.user_turn("Run the plan"),
-                home_builder.gpt_turn(
-                    calls=[
-                        'skill_view("superpowers:executing-plans")',
-                        home_builder.delegate(result=None),
-                    ],
-                    ts="2026-01-12T09:00:05",
-                ),
+            "started_at": "2026-01-12T09:00:00",
+            "end_reason": "cli_close",
+            "messages": [
+                home_builder.user("Run the plan"),
+                {"assistant": None, "calls": [
+                    home_builder.call(
+                        "skill_view",
+                        arguments={"name": "superpowers:executing-plans"},
+                        result={"success": True}),
+                    home_builder.call("delegate_task", arguments={"tasks": [{}]}),
+                ]},
             ],
         },
     ]

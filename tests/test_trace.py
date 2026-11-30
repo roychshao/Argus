@@ -65,7 +65,9 @@ def test_round_trip():
         "name": "x",
         "ok": False,
         "ts": "t",
+        "args": None,
     }
+    assert ToolCall(name="x", ok=True, args='{"a": 1}').to_dict()["args"] == '{"a": 1}'
 
     row = run.summary_row()
     assert set(row) == {

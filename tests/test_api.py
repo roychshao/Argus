@@ -1,4 +1,4 @@
-"""Task 5: dashboard backend (dashboard/plugin_api.py) tests.
+"""Task 5 (migrated v0.0.1.1): dashboard backend (dashboard/plugin_api.py) tests.
 
 Composition contract (plan Task 5 + controller rulings in .superpowers/sdd/):
 - module-level ``router = APIRouter()``; importable with NO dashboard present;
@@ -10,8 +10,9 @@ Composition contract (plan Task 5 + controller rulings in .superpowers/sdd/):
 - Cache keyed by (home, max-mtime of state.db + sessions dir), invalidated on
   any change.
 
-Schema facts are SYNTHETIC-home facts (tests/conftest.py); family_home is the
-fixture with db rows (plain fake_home's list_runs is empty by design).
+Schema facts are the VERIFIED real format (tests/conftest.py
+make_real_format_home: state.db sessions+messages tables); family_home is the
+fixture with db rows.
 """
 
 import os
@@ -38,10 +39,20 @@ def client():
     return TestClient(app)
 
 
+def _insert_session(home, sid, parent=None, started=None):
+    con = sqlite3.connect(home / "state.db")
+    con.execute(
+        "INSERT INTO sessions (id, parent_session_id, started_at) VALUES (?, ?, ?)",
+        (sid, parent, started if started is not None else 1799000000.0),
+    )
+    con.commit()
+    con.close()
+
+
 # ------------------------------------------------------------- GET /runs
 
 
-def test_list_returns_the_two_synthetic_runs(client, family_home, monkeypatch):
+def test_list_returns_the_two_runs(client, family_home, monkeypatch):
     monkeypatch.setenv("HERMES_HOME", str(family_home))
     res = client.get("/runs")
     assert res.status_code == 200
@@ -65,6 +76,9 @@ def test_detail_has_stages(client, family_home, monkeypatch):
     assert run["session_id"] == "x"
     assert len(run["stages"]) == 2  # main + the delegate child (Task-3 ruling)
     assert run["stages"][1]["worker"]["session_id"] == "child_x1"
+    assert run["stages"][0]["worker"]["tools"][1]["name"] == "delegate_task"
+    assert run["stages"][1]["worker"]["tools"] == []  # child made no tool calls
+    assert "args" in run["stages"][0]["worker"]["tools"][0]  # v0.0.1.1 field passthrough
     assert run["methodology"] == "unrecognized"  # no superpowers marker in family fixture
     assert client.get("/runs/y").json()["stages"][0]["name"] == "main"
 
@@ -100,15 +114,18 @@ def test_missing_db_yields_200_empty(client, family_home, monkeypatch):
     assert isinstance(res.json()["warnings"], list)
 
 
-def test_unreadable_transcript_degrades_not_500(client, family_home, monkeypatch):
-    """Task-3 parked minor: sources._run_row opens transcripts unguarded; a
-    read error (here: path is a directory) must degrade, never 500."""
-    con = sqlite3.connect(family_home / "state.db")
-    con.execute("INSERT INTO sessions (id, parent_id, created_at) "
-                "VALUES ('w', NULL, '2026-01-03T09:00:00')")
-    con.commit()
-    con.close()
-    (family_home / "sessions" / "20260103_w.jsonl").mkdir()  # open() -> OSError
+def test_detail_failure_degrades_not_500(client, family_home, monkeypatch):
+    """Per-row read failure (e.g. a messages-table I/O error) must degrade to
+    an honest summary-only row + warning — never a 500 (Review-Focus)."""
+    _insert_session(family_home, "w")
+    real = plugin_api.get_run_detail
+
+    def flaky(home=None, session_id=None):
+        if session_id == "w":
+            raise sqlite3.OperationalError("disk I/O error (simulated)")
+        return real(home, session_id)
+
+    monkeypatch.setattr(plugin_api, "get_run_detail", flaky)
     monkeypatch.setenv("HERMES_HOME", str(family_home))
     res = client.get("/runs")
     assert res.status_code == 200
@@ -118,6 +135,7 @@ def test_unreadable_transcript_degrades_not_500(client, family_home, monkeypatch
     assert w["status"] == "unknown"  # honest degraded row, never vacuous done
     x = next(r for r in body["runs"] if r["session_id"] == "x")
     assert x["title"] == "Rebuild the dashboard widget"  # healthy rows survive
+    assert any("w" in msg and "unavailable" in msg for msg in body["warnings"])
     assert client.get("/runs/w").json()["stages"][0]["status"] == "unknown"
 
 
@@ -143,11 +161,7 @@ def test_cache_hit_and_mtime_invalidation(client, family_home, monkeypatch):
     client.get("/runs"); client.get("/runs"); client.get("/runs/x")
     assert len(calls) == 1  # repeat GETs served from cache
     # a db write (fixture db, allowed) bumps the fingerprint -> re-load
-    con = sqlite3.connect(family_home / "state.db")
-    con.execute("INSERT INTO sessions (id, parent_id, created_at) "
-                "VALUES ('z', NULL, '2026-01-04T09:00:00')")
-    con.commit()
-    con.close()
+    _insert_session(family_home, "z", started=1899000000.0)  # newest first
     res = client.get("/runs")
     assert len(calls) == 2
     assert res.json()["runs"][0]["session_id"] == "z"
@@ -172,42 +186,62 @@ def test_gets_are_strictly_read_only(client, family_home, monkeypatch):
 
 
 def test_salvage_shape_change_never_500(client, family_home, monkeypatch):
-    """Task 5 fix round 1: salvage mirrors sources' UNVERIFIED row shape.
-    A shape drift (here: 2-tuples instead of 3) raises ValueError on unpack,
+    """Salvage mirrors sources' dict-row shape (v0.0.1.1 reconciliation).
+    A shape drift (here: stale 3-tuples) raises TypeError on subscript —
     NOT sqlite3.Error — the widened Exception catch must still degrade to
     200 + honest warning, never a 500."""
     from argus import sources as argus_sources
-    def boom(home):  # drive us into the salvage branch
-        raise OSError("simulated unreadable transcript")
+
+    def boom(home):
+        raise OSError("simulated read failure")
     monkeypatch.setattr(plugin_api, "list_runs", boom)
     monkeypatch.setattr(argus_sources, "_query_sessions",
-                        lambda home: [("x", "2026-01-02T09:00:00")])  # 2-tuple drift
+                        lambda home: [("x", None, 1767000000.0)])  # pre-v0.0.1.1 tuples
     monkeypatch.setenv("HERMES_HOME", str(family_home))
     res = client.get("/runs")
     assert res.status_code == 200
     body = res.json()
     assert body["runs"] == []
-    assert any("salvage failed" in w and "ValueError" in w
+    assert any("salvage failed" in w and "TypeError" in w
                for w in body["warnings"])
+
+
+def test_salvage_success_path_rebuilt(client, family_home, monkeypatch):
+    """The reconciled salvage mirror must actually WORK on the new row shape:
+    when list_runs blows up but the db is readable, per-row detail rebuilds
+    the full listing (never an empty answer on recoverable data)."""
+    from argus import sources as argus_sources
+
+    def boom(home):
+        raise OSError("simulated read failure")
+    monkeypatch.setattr(plugin_api, "list_runs", boom)
+    monkeypatch.setenv("HERMES_HOME", str(family_home))
+    res = client.get("/runs")
+    assert res.status_code == 200
+    body = res.json()
+    assert [r["session_id"] for r in body["runs"]] == ["y", "x"]
+    assert body["runs"][1]["stages_total"] == 2  # x rebuilt with its delegate
+    assert any("degraded" in w for w in body["warnings"])
 
 
 def test_cache_stamp_follows_mapped_transcripts_dir(tmp_path, home_builder, monkeypatch):
     """Final-review wave 4: _stamp/_db_warnings must not hardcode 'state.db'/
-    'sessions' — with the transcripts dir renamed via sources._mapping, a
-    hardcoded path freezes the stamp and the cache would NEVER invalidate."""
+    'sessions' — with the dir renamed via sources._mapping, a hardcoded path
+    freezes the stamp and the cache would NEVER invalidate. (v0.0.1.1: the
+    dir is cache-stamp-only — sources reads nothing from it anymore.)"""
     from argus import sources
     home = home_builder.make(tmp_path / "renamed", sessions=[
-        {"id": "z", "created_at": "2026-01-07T00:00:00",
-         "lines": [home_builder.user_turn("renamed dir"),
-                   home_builder.gpt_turn(content="one", ts="2026-01-07T00:00:10")]},
+        {"id": "z", "started_at": 1767000000.0, "end_reason": "cli_close",
+         "messages": [home_builder.user("mapped dir")]},
     ])
     (home / "sessions").rename(home / "chats")
     monkeypatch.setitem(sources._mapping, "transcripts_dir", "chats")
-    tf = home / "chats" / "20260107_z.jsonl"
     s1 = plugin_api._stamp(home)
     assert s1 > 0.0, "stamp must see the mapped dir, not the literal 'sessions'"
+    tf = home / "chats" / "request_dump_z.json"
+    tf.write_text("{}", encoding="utf-8")
     os.utime(tf, (s1 + 1000, s1 + 1000))
-    assert plugin_api._stamp(home) > s1, "transcript change must move the stamp"
+    assert plugin_api._stamp(home) > s1, "dir content change must move the stamp"
 
 
 def test_router_is_module_level_and_import_pure():

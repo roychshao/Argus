@@ -14,6 +14,10 @@ class ToolCall:
     name: str
     ok: bool
     ts: str | None = None
+    # v0.0.1.1: first 200 chars of the call's JSON `arguments` string as
+    # stored on the assistant row (verified real format) — methodology-
+    # neutral context for adapters (skill markers live here). None = absent.
+    args: str | None = None
 
     def to_dict(self) -> dict:
         return dataclasses.asdict(self)

@@ -1,188 +1,292 @@
-"""Shared synthetic Hermes-home builder for Argus tests.
+"""Shared REAL-FORMAT synthetic Hermes-home builder for Argus tests.
 
-`make_home` + line helpers were extracted from Task 2's tests/test_probe.py
-builder (per plan Task 3: "shared `fake_home` builder extracted from Task 2
-test"), then generalized so later tasks can seed N sessions with transcripts.
+v0.0.1.1: the old synthetic-schema builders (make_home/family_home) are
+RETIRED — every test home now matches the VERIFIED real persistence format
+measured against hermes-agent main @ git.14c58b5 (2026-11-30; see
+fixtures/real/probe-report.json and .superpowers/sdd/v0011-task-1-brief.md
+"Verified format facts").  Real transcripts live ONLY in state.db tables —
+no per-session jsonl files are read by sources anymore.
 
-Synthetic schema NOTE: no real host data was available in the sandbox
-(controller ruling, .superpowers/sdd/task-3-brief.md), so this fixture home —
-NOT a real Hermes home — defines the shape that argus/sources.py::_mapping
-encodes. Every fact here is tagged UNVERIFIED in sources.py and must be
-reconciled at the deferred real-data checkpoint (fixtures/README.md).
+Layout produced:
+  <home>/state.db   sqlite tables (verified column names/types, subset):
+      sessions(id TEXT PRIMARY KEY, source TEXT, parent_session_id TEXT,
+               started_at REAL, ended_at REAL, end_reason TEXT, model TEXT,
+               title TEXT, message_count INTEGER, tool_call_count INTEGER,
+               archived INTEGER DEFAULT 0, hidden INTEGER DEFAULT 0,
+               pinned INTEGER DEFAULT 0, cwd TEXT, git_branch TEXT)
+      messages(id INTEGER PRIMARY KEY AUTOINCREMENT, session_id TEXT,
+               role TEXT, content TEXT, tool_name TEXT, tool_call_id TEXT,
+               tool_calls TEXT, timestamp REAL, active INTEGER DEFAULT 1,
+               compacted INTEGER DEFAULT 0)
+  <home>/sessions/  always-created dir (real homes keep the gateway routing
+               mirror + request dumps here; sources reads NOTHING from it —
+               it exists only so plugin_api's cache stamp has a path).
 
-Layout produced (mirrors probe.py expectations and fixtures/README.md):
-  <home>/state.db                 sqlite table sessions(id, parent_id, created_at)
-  <home>/sessions/<YYYYMMDD>_<id>.jsonl   one JSON object per line
+Session dict (builder input):
+  {id, started_at: float epoch | ISO str, ended_at?: same, end_reason?:
+   'cli_close'|'agent_close'|..., parent?: <session id> (sets source=
+   'subagent'), source?, model?, title?, archived=0, hidden=0,
+   messages=[message entries]}
+Message entry shapes:
+  {"user": text, "ts"?: epoch/ISO}
+  {"assistant": text|None, "ts"?: ..., "calls"?: [call...],
+   "tool_calls_raw"?: str}     raw string written to messages.tool_calls
+                               (injects malformed JSON for negative tests)
+  {"role": <raw role>, "content"?: ...}   passthrough (system rows etc.)
+Call dict (becomes one element of an assistant row's tool_calls JSON array
+plus, when result is not None, a linked role='tool' result row):
+  {"name": str, "arguments"?: dict|json str, "result"?: dict|str,
+   "id"?: str (auto call_testNNNNNN)}
 
-Transcript line grammar (synthetic, consumed by sources.py):
-  {"role": "user", "content": str}                      first user turn -> title/goal
-  {"role": "gpt", "content": str?, "ts": str?,          a model turn
-   "model": str?, "completed": true?, "tool_calls": [...]}
-  tool_call entry: str name (bare marker, Task-2 probe style), or dict
-   {"name": str, "args": dict?, "ok": bool?,
-    "result": {"session_id":?, "status"?, "summary"?} | str?}
-  result missing on a call == still pending when it is the file's last gpt
-  turn -> session status "running" (no fabricated done).
+The multi-tool_calls-per-row and JSON-string `arguments` encodings are the
+verified real shapes (plan Review Focus lines 1-2).
 """
 
 import json
 import sqlite3
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
 
-# --- line builders -------------------------------------------------------
+_SESSIONS_DDL = """
+CREATE TABLE sessions (
+    id TEXT PRIMARY KEY,
+    source TEXT,
+    parent_session_id TEXT,
+    started_at REAL,
+    ended_at REAL,
+    end_reason TEXT,
+    model TEXT,
+    title TEXT,
+    message_count INTEGER,
+    tool_call_count INTEGER,
+    archived INTEGER DEFAULT 0,
+    hidden INTEGER DEFAULT 0,
+    pinned INTEGER DEFAULT 0,
+    cwd TEXT,
+    git_branch TEXT
+)
+"""
+
+_MESSAGES_DDL = """
+CREATE TABLE messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_id TEXT,
+    role TEXT,
+    content TEXT,
+    tool_name TEXT,
+    tool_call_id TEXT,
+    tool_calls TEXT,
+    timestamp REAL,
+    active INTEGER DEFAULT 1,
+    compacted INTEGER DEFAULT 0
+)
+"""
 
 
-def user_turn(text):
-    return {"role": "user", "content": text}
+def _epoch(value):
+    """REAL epoch seconds; ISO strings are convenience for readable tests."""
+    if value is None:
+        return None
+    if isinstance(value, (int, float)):
+        return float(value)
+    return datetime.fromisoformat(value).replace(tzinfo=timezone.utc).timestamp()
 
 
-def gpt_turn(content=None, calls=None, ts=None, model=None, completed=None):
-    obj = {"role": "gpt"}
-    if content is not None:
-        obj["content"] = content
+# --- entry builders -------------------------------------------------------
+
+
+def user(text, ts=None):
+    return {"user": text, "ts": ts}
+
+
+def assistant(content=None, calls=None, ts=None, tool_calls_raw=None):
+    obj = {"assistant": content}
     if ts is not None:
         obj["ts"] = ts
-    if model is not None:
-        obj["model"] = model
-    if completed is not None:
-        obj["completed"] = completed
     if calls is not None:
-        obj["tool_calls"] = list(calls)
+        obj["calls"] = list(calls)
+    if tool_calls_raw is not None:
+        obj["tool_calls_raw"] = tool_calls_raw
     return obj
 
 
-def tool_call(name, args=None, ok=None, result=None):
+def call(name, arguments=None, result=None, id=None):
     obj = {"name": name}
-    if args is not None:
-        obj["args"] = args
-    if ok is not None:
-        obj["ok"] = ok
+    if arguments is not None:
+        obj["arguments"] = arguments
     if result is not None:
         obj["result"] = result
+    if id is not None:
+        obj["id"] = id
     return obj
 
 
-def delegate(result=None, args=None):
-    """A delegate_task call; `result` may be a dict payload or free text."""
-    return tool_call("delegate_task", args=args, result=result)
+def delegate_call(tasks, results=None, id=None):
+    """A delegate_task call in the verified real shape:
+    arguments={'tasks': [{'goal': g}, ...]}; `results` is a task_index-aligned
+    list of result entries (None entries are omitted -> missing-result tests).
+    results=None means the call has no result row at all (pending)."""
+    args = {"tasks": [t if isinstance(t, dict) else {"goal": t} for t in tasks]}
+    result = None
+    if results is not None:
+        result = {
+            "results": [
+                dict({"task_index": i, "status": "completed"}, **e)
+                for i, e in enumerate(results)
+                if e is not None
+            ]
+        }
+    return call("delegate_task", arguments=args, result=result, id=id)
 
 
-# --- home builder --------------------------------------------------------
+# --- home builder ----------------------------------------------------------
 
-_SESSIONS_DDL = (
-    "CREATE TABLE sessions (id TEXT PRIMARY KEY, parent_id TEXT, created_at TEXT)"
-)
+_CALL_SEQ = [0]
 
 
-def make_home(tmp_path, sessions=None, *, state_db=True):
-    """Build a synthetic Hermes home under tmp_path and return its Path.
+def _next_call_id():
+    _CALL_SEQ[0] += 1
+    return f"call_test{_CALL_SEQ[0]:06d}"
 
-    sessions: list of dicts {id, created_at (ISO str), parent_id=None,
-              lines=list[dict] (transcript jsonl lines)}.
-    sessions=None reproduces Task 2's minimal probe home EXACTLY (empty
-    sessions table + one 1-line 20260101_x.jsonl with a delegate marker) —
-    test_probe.py uses this for regression parity.
+
+def make_real_format_home(tmp_path, sessions=()):
+    """Build a REAL-FORMAT synthetic Hermes home under tmp_path; return Path.
+
+    sessions: list of session dicts (see module docstring). A child session
+    is `{..., "parent": <id>}` -> source='subagent' + parent_session_id FK,
+    exactly like the verified production rows.
     """
     tmp_path = Path(tmp_path)
     tmp_path.mkdir(parents=True, exist_ok=True)
+    (tmp_path / "sessions").mkdir(exist_ok=True)
 
-    if sessions is None:
-        # Task 2 canonical minimal home (regression-tested by test_probe.py).
-        if state_db:
-            con = sqlite3.connect(tmp_path / "state.db")
-            con.execute(_SESSIONS_DDL)
-            con.commit()
-            con.close()
-        sess = tmp_path / "sessions"
-        sess.mkdir()
-        line = {"role": "gpt", "content": "hi", "tool_calls": ["delegate_task"]}
-        (sess / "20260101_x.jsonl").write_text(json.dumps(line) + "\n", encoding="utf-8")
-        return tmp_path
-
-    sess_dir = tmp_path / "sessions"
-    sess_dir.mkdir(exist_ok=True)
-    if state_db:
-        con = sqlite3.connect(tmp_path / "state.db")
-        con.execute(_SESSIONS_DDL)
-        for s in sessions:
-            con.execute(
-                "INSERT INTO sessions (id, parent_id, created_at) VALUES (?, ?, ?)",
-                (s["id"], s.get("parent_id"), s["created_at"]),
-            )
-        con.commit()
-        con.close()
+    con = sqlite3.connect(tmp_path / "state.db")
+    con.execute(_SESSIONS_DDL)
+    con.execute(_MESSAGES_DDL)
     for s in sessions:
-        date = s["created_at"][:10].replace("-", "")
-        body = "".join(json.dumps(line) + "\n" for line in s.get("lines", []))
-        (sess_dir / f"{date}_{s['id']}.jsonl").write_text(body, encoding="utf-8")
+        parent = s.get("parent")
+        source = s.get("source") or ("subagent" if parent else "oneshot")
+        n_calls = 0
+        rows = []  # (role, content, tool_name, tool_call_id, tool_calls, ts)
+        for m in s.get("messages", []):
+            ts = _epoch(m.get("ts"))
+            if "user" in m:
+                rows.append(("user", m["user"], None, None, None, ts))
+            elif "assistant" in m:
+                tc_json = None
+                n_calls += len(m.get("calls") or [])
+                if m.get("tool_calls_raw") is not None:
+                    tc_json = m["tool_calls_raw"]
+                elif m.get("calls"):
+                    entries = []
+                    for c in m["calls"]:
+                        cid = c.get("id") or _next_call_id()
+                        args = c.get("arguments")
+                        entries.append({
+                            "id": cid,
+                            "call_id": cid,
+                            "type": "function",
+                            "function": {
+                                "name": c["name"],
+                                "arguments": json.dumps(args) if isinstance(args, (dict, list)) else (args if args is not None else ""),
+                            },
+                        })
+                        if c.get("result") is not None:
+                            res = c["result"]
+                            rows.append(("tool", json.dumps(res) if not isinstance(res, str) else res,
+                                         c["name"], cid, None, None))
+                    tc_json = json.dumps(entries)
+                rows.append(("assistant", m["assistant"], None, None, tc_json, ts))
+            else:  # raw passthrough row (e.g. system)
+                rows.append((m["role"], m.get("content"), m.get("tool_name"),
+                             m.get("tool_call_id"), m.get("tool_calls"), ts))
+        con.execute(
+            "INSERT INTO sessions (id, source, parent_session_id, started_at,"
+            " ended_at, end_reason, model, title, message_count,"
+            " tool_call_count, archived, hidden) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (s["id"], source, parent, _epoch(s["started_at"]),
+             _epoch(s.get("ended_at")), s.get("end_reason"), s.get("model"),
+             s.get("title"), len(rows), n_calls,
+             s.get("archived", 0), s.get("hidden", 0)),
+        )
+        for role, content, tool_name, call_id, tc, ts in rows:
+            con.execute(
+                "INSERT INTO messages (session_id, role, content, tool_name,"
+                " tool_call_id, tool_calls, timestamp) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (s["id"], role, content, tool_name, call_id, tc, ts),
+            )
+    con.commit()
+    con.close()
     return tmp_path
 
 
-# --- canonical fixtures --------------------------------------------------
+# --- canonical fixtures ----------------------------------------------------
 
 
 def family_sessions():
-    """2 top-level runs (x newest? no: y is newer) + 1 child of x.
+    """2 top-level runs (y newer than x) + 1 delegate child of x, real format.
 
-    Task 5 expects 'the 2 synthetic runs' from list_runs: x (has a completed
-    delegate child) and y (plain run). child_x1 is NOT top-level.
+    Task 5 expects 'the 2 runs' from list_runs: x (completed delegate with a
+    FK-linked child) and y (plain run). child_x1 is NOT top-level.
     """
     return [
         {
             "id": "x",
-            "created_at": "2026-01-01T10:00:00",
-            "lines": [
-                user_turn("Rebuild the dashboard widget"),
-                gpt_turn(
-                    calls=[
-                        tool_call("read_file", args={"path": "a.py"}, result={"ok": True}),
-                        delegate(
-                            args={"task": "probe notes"},
-                            result={"session_id": "child_x1", "status": "completed",
-                                    "summary": "notes collected"},
-                        ),
-                    ],
-                    ts="2026-01-01T10:00:30",
-                ),
-                gpt_turn(content="widget rebuilt", ts="2026-01-01T10:02:00"),
+            "started_at": "2026-01-01T10:00:00",
+            "ended_at": "2026-01-01T10:02:00",
+            "end_reason": "cli_close",
+            "model": "gpt-test",
+            "messages": [
+                user("Rebuild the dashboard widget"),
+                assistant(calls=[
+                    call("read_file", arguments={"path": "a.py"},
+                         result={"ok": True}),
+                    delegate_call(["collect probe notes"],
+                                  [{"status": "completed",
+                                    "summary": "notes collected",
+                                    "model": "gpt-test"}]),
+                ], ts="2026-01-01T10:00:30"),
+                assistant("widget rebuilt", ts="2026-01-01T10:02:00"),
             ],
         },
         {
             "id": "child_x1",
-            "parent_id": "x",
-            "created_at": "2026-01-01T10:00:31",
-            "lines": [
-                user_turn("collect probe notes"),
-                gpt_turn(content="done, notes written", ts="2026-01-01T10:01:00"),
+            "parent": "x",
+            "started_at": "2026-01-01T10:00:31",
+            "ended_at": "2026-01-01T10:01:00",
+            "end_reason": "agent_close",
+            "model": "gpt-test",
+            "messages": [
+                user("collect probe notes"),
+                assistant("done, notes written", ts="2026-01-01T10:01:00"),
             ],
         },
         {
             "id": "y",
-            "created_at": "2026-01-02T09:00:00",
-            "lines": [
-                user_turn("Fix the flaky test"),
-                gpt_turn(content="patched sleep", ts="2026-01-02T09:01:00"),
+            "started_at": "2026-01-02T09:00:00",
+            "ended_at": "2026-01-02T09:01:00",
+            "end_reason": "cli_close",
+            "messages": [
+                user("Fix the flaky test"),
+                assistant("patched sleep", ts="2026-01-02T09:01:00"),
             ],
         },
     ]
 
 
-def make_family_home(tmp_path):
-    return make_home(tmp_path, family_sessions())
-
-
 @pytest.fixture
 def fake_home(tmp_path):
-    """Task 2's minimal synthetic home, byte-identical to the probe builder."""
-    return make_home(tmp_path)
+    """A valid, EMPTY real-format home (state.db with the real tables)."""
+    return make_real_format_home(tmp_path / "h", sessions=[])
 
 
 @pytest.fixture
 def family_home(tmp_path):
-    """2 top-level runs + 1 child; shape Task 5's 'two synthetic runs' expects."""
-    return make_family_home(tmp_path)
+    """2 top-level runs + 1 child; shape Task 5's 'two runs' fixture expects."""
+    return make_real_format_home(tmp_path / "fam", sessions=family_sessions())
 
 
 @pytest.fixture
@@ -190,11 +294,10 @@ def home_builder(tmp_path):
     """Factory fixture: tests call home_builder.make(sessions=[...]) themselves."""
 
     class _Builder:
-        make = staticmethod(make_home)
-        make_family = staticmethod(make_family_home)
-        user_turn = staticmethod(user_turn)
-        gpt_turn = staticmethod(gpt_turn)
-        tool_call = staticmethod(tool_call)
-        delegate = staticmethod(delegate)
+        make = staticmethod(make_real_format_home)
+        user = staticmethod(user)
+        assistant = staticmethod(assistant)
+        call = staticmethod(call)
+        delegate_call = staticmethod(delegate_call)
 
     return _Builder

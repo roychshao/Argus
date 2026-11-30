@@ -1,218 +1,158 @@
-"""Task 3: sources reader tests (list_runs / get_run_detail / iter_jsonl).
+"""v0.0.1.1 Task 3 successor: sources reader tests — REAL verified format.
 
-Schema facts here are SYNTHETIC-home facts (controller ruling: real host data
-unavailable); see tests/conftest.py docstring and argus/sources.py::_mapping.
+Every fact exercised here is pinned to the verified Hermes persistence format
+(sessions + messages tables in state.db; hermes main @ git.14c58b5,
+2026-11-30 probe).  Homes are built by tests/conftest.make_real_format_home;
+the jsonl path and iter_jsonl are RETIRED (deleted from argus.sources).
 """
 
-import builtins
 import json
-import sqlite3
+from datetime import datetime, timezone
 
 import pytest
 
 from argus import sources
-from argus.sources import UnknownSession, get_run_detail, iter_jsonl, list_runs
+from argus.sources import UnknownSession, get_run_detail, list_runs
 from argus.trace import Run
 
-# ---------------------------------------------------------------- iter_jsonl
+
+def _iso(value):
+    ts = value if isinstance(value, (int, float)) else \
+        datetime.fromisoformat(value).replace(tzinfo=timezone.utc).timestamp()
+    return datetime.fromtimestamp(ts, timezone.utc).isoformat()
 
 
-def test_iter_jsonl_skips_bad_lines_and_counts(tmp_path, home_builder):
-    home = tmp_path / "h"
-    home_builder.make(home, sessions=[{"id": "a", "created_at": "2026-01-01T00:00:00",
-                                       "lines": []}])
-    f = home / "sessions" / "20260101_a.jsonl"
-    with f.open("w", encoding="utf-8") as fh:
-        fh.write(json.dumps({"role": "user", "content": "go"}) + "\n")
-        fh.write("not json at all\n")
-        fh.write(json.dumps([1, 2, 3]) + "\n")  # valid json, wrong shape (not a dict)
-        fh.write(json.dumps({"role": "gpt"}) + "\n")
-
-    stream = iter_jsonl(f)
-    objs = list(stream)
-    assert [o["role"] for o in objs] == ["user", "gpt"]
-    assert stream.bad_lines == 2  # the corrupt line and the non-dict line
+def _family():
+    from conftest import family_sessions
+    return family_sessions()
 
 
-def test_iter_jsonl_caps_at_max_lines(tmp_path, home_builder, monkeypatch):
-    assert sources.MAX_LINES == 200_000  # brief-pinned guard
-    home = tmp_path / "h"
-    home_builder.make(home, sessions=[{"id": "a", "created_at": "2026-01-01T00:00:00",
-                                       "lines": []}])
-    f = home / "sessions" / "20260101_a.jsonl"
-    with f.open("w", encoding="utf-8") as fh:
-        for i in range(50):
-            fh.write(json.dumps({"role": "gpt", "content": f"turn {i}"}) + "\n")
-    monkeypatch.setattr(sources, "MAX_LINES", 10)
-    objs = list(iter_jsonl(f))
-    assert len(objs) == 10  # capped, and only 10 lines were ever parsed
+# ---------------------------------------------------------------- module surface
 
-
-def test_iter_jsonl_never_reads_whole_file(tmp_path, home_builder, monkeypatch):
-    home = tmp_path / "h"
-    home_builder.make(home, sessions=[{"id": "a", "created_at": "2026-01-01T00:00:00",
-                                       "lines": [home_builder.gpt_turn(content="x")]}])
-    f = home / "sessions" / "20260101_a.jsonl"
-    real_open = builtins.open
-    counter = {"whole": 0}
-
-    class _Guard:
-        def __init__(self, fh):
-            self._fh = fh
-
-        def read(self, *a):
-            counter["whole"] += 1
-            return self._fh.read(*a)
-
-        def readlines(self, *a):
-            counter["whole"] += 1
-            return self._fh.readlines(*a)
-
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *a):
-            return self._fh.__exit__(*a)
-
-        def __iter__(self):
-            return iter(self._fh)
-
-        def __getattr__(self, name):
-            return getattr(self._fh, name)
-
-    def fake_open(path, *a, **k):
-        return _Guard(real_open(path, *a, **k))
-
-    monkeypatch.setattr(builtins, "open", fake_open)
-    list(iter_jsonl(f))
-    assert counter["whole"] == 0
+def test_iter_jsonl_and_jsonl_path_retired():
+    # probe confirmed sessions/*.jsonl may not exist post-flush: the read path
+    # is deleted, not dual-pathed (plan: Global Constraints / YAGNI).
+    assert not hasattr(sources, "iter_jsonl")
+    assert not hasattr(sources, "_transcript_path")
+    assert not hasattr(sources, "_analyze_transcript")
 
 
 # ------------------------------------------------------------------ list_runs
 
-def _many_sessions(n):
-    out = []
-    for i in range(n):
-        out.append({
-            "id": f"s{i:03d}",
-            "created_at": f"2026-01-{(i % 28) + 1:02d}T00:00:00",
-            "lines": [
-                {"role": "user", "content": f"task {i}"},
-                {"role": "gpt", "content": "done", "ts": f"2026-01-01T00:00:0{i % 10}"},
-            ],
-        })
-    return out
-
-
-def test_list_runs_streams_and_caps(tmp_path, home_builder, monkeypatch):
-    home = home_builder.make(tmp_path / "big", sessions=_many_sessions(101))
-    real_open = builtins.open
-    counter = {"whole": 0}
-
-    class _Guard:
-        def __init__(self, fh):
-            self._fh = fh
-
-        def read(self, *a):
-            counter["whole"] += 1
-            return self._fh.read(*a)
-
-        def readlines(self, *a):
-            counter["whole"] += 1
-            return self._fh.readlines(*a)
-
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *a):
-            return self._fh.__exit__(*a)
-
-        def __iter__(self):
-            return iter(self._fh)
-
-        def __getattr__(self, name):
-            return getattr(self._fh, name)
-
-    monkeypatch.setattr(builtins, "open", lambda p, *a, **k: _Guard(real_open(p, *a, **k)))
+def test_list_runs_newest_first_top_level_only(tmp_path, home_builder):
+    home = home_builder.make(tmp_path / "fam", sessions=_family())
     runs = list_runs(home)
-    assert len(runs) == 100  # cap, per brief
-    assert counter["whole"] == 0  # no whole-file reads anywhere
-    assert {r.session_id for r in runs}  # 100 of 101; exact order asserted elsewhere
-
-
-def test_list_runs_newest_first_and_top_level_only(tmp_path, home_builder):
-    home = home_builder.make_family(tmp_path / "fam")
-    runs = list_runs(home)
-    assert [r.session_id for r in runs] == ["y", "x"]  # y created later; child excluded
+    assert [r.session_id for r in runs] == ["y", "x"]  # y started later; child excluded
     for r in runs:
         assert isinstance(r, Run)
         assert r.methodology == "unrecognized"
-        assert r.title  # derived from first user turn
-        assert r.started == {"y": "2026-01-02T09:00:00", "x": "2026-01-01T10:00:00"}[r.session_id]
+        assert r.title  # sessions.title NULL -> first-user-message fallback
+    by = {r.session_id: r for r in runs}
+    assert by["y"].started == _iso("2026-01-02T09:00:00")  # started_at REAL -> ISO
+    assert by["x"].started == _iso("2026-01-01T10:00:00")
 
 
-def test_list_runs_real_completion_not_vacuous_done(tmp_path, home_builder):
-    # Controller ruling: empty/vacuous 'done' is fabrication; status must come
-    # from the transcript's own completion state when derivable.
-    sessions = [
-        {"id": "finished", "created_at": "2026-01-03T00:00:00",
-         "lines": [home_builder.gpt_turn(content="all done", ts="t")]},
-        {"id": "running", "created_at": "2026-01-03T01:00:00",
-         "lines": [home_builder.gpt_turn(calls=[home_builder.tool_call("terminal")])]},
-        {"id": "empty", "created_at": "2026-01-03T02:00:00", "lines": []},
-        {"id": "flagged", "created_at": "2026-01-03T03:00:00",
-         "lines": [home_builder.gpt_turn(content="x", completed=True)]},
-    ]
-    home = home_builder.make(tmp_path / "st", sessions=sessions)
-    by_id = {r.session_id: r for r in list_runs(home)}
-    assert by_id["finished"].summary_row()["status"] == "done"
-    assert by_id["running"].summary_row()["status"] == "running"
-    assert by_id["empty"].summary_row()["status"] == "unknown"
-    assert by_id["flagged"].summary_row()["status"] == "done"
-    # Worker entries only for the main agent: one stage per row, no child stages.
-    for r in by_id.values():
-        assert len(r.stages) <= 1
-        if r.stages:
-            assert r.stages[0].worker.session_id == r.session_id
-        assert r.summary_row()["stages_total"] <= 1
+def test_list_runs_title_from_sessions_title_column(tmp_path, home_builder):
+    home = home_builder.make(tmp_path / "t", sessions=[{
+        "id": "named", "started_at": 1.0, "title": "curated title",
+        "end_reason": "cli_close",
+        "messages": [home_builder.user("the prompt")],
+    }])
+    run = list_runs(home)[0]
+    assert run.title == "curated title"
 
 
-def test_worker_tools_total_is_real_count_before_the_cap(tmp_path, home_builder, monkeypatch):
-    # Final-review wave 3: tools_total counts EVERY call before
-    # max_tools_per_worker so the frontend "+N more" stays honest on huge
-    # transcripts (cap shrunk to 2 here; the 500 behaviour is identical).
-    monkeypatch.setitem(sources._mapping, "max_tools_per_worker", 2)
-    calls = [home_builder.tool_call(f"term{i}", result={"ok": True}) for i in range(3)]
-    home = home_builder.make(tmp_path / "caps", sessions=[
-        {"id": "big", "created_at": "2026-01-06T00:00:00",
-         "lines": [home_builder.user_turn("many tools"),
-                   home_builder.gpt_turn(calls=calls, completed=True)]},
+def test_list_runs_caps_at_max_list_runs(tmp_path, home_builder):
+    sessions = [{"id": f"s{i:03d}", "started_at": float(i),
+                 "end_reason": "cli_close",
+                 "messages": [home_builder.user(f"task {i}")]}
+                for i in range(101)]
+    home = home_builder.make(tmp_path / "big", sessions=sessions)
+    runs = list_runs(home)
+    assert len(runs) == sources._mapping["max_list_runs"] == 100
+    assert runs[0].session_id == "s100"  # started_at DESC
+
+
+def test_list_runs_excludes_archived_hidden_but_detail_resolves(tmp_path, home_builder):
+    def sess(i, **kw):
+        base = {"id": f"g{i}", "started_at": float(i), "end_reason": "cli_close",
+                "messages": [home_builder.user(f"job {i}")]}
+        base.update(kw)
+        return base
+    home = home_builder.make(tmp_path / "ah", sessions=[
+        sess(1), sess(2, archived=1), sess(3, hidden=1),
     ])
-    run = get_run_detail(home, "big")
-    w = run.stages[0].worker
-    assert len(w.tools) == 2
-    assert w.tools_total == 3
-    assert run.to_dict()["stages"][0]["worker"]["tools_total"] == 3
+    ids = [r.session_id for r in list_runs(home)]
+    assert ids == ["g1"]  # archived=1 / hidden=1 absent from listings
+    for sid in ("g2", "g3"):  # still resolvable by direct detail id
+        assert get_run_detail(home, sid).session_id == sid
 
 
-def test_list_runs_missing_transcript_honest_unknown(tmp_path, home_builder):
-    home = home_builder.make(tmp_path / "mt", sessions=[
-        {"id": "gone", "created_at": "2026-01-04T00:00:00", "lines": []},
+def test_children_never_appear_as_top_level_runs(tmp_path, home_builder):
+    home = home_builder.make(tmp_path / "kid", sessions=[
+        {"id": "p", "started_at": 2.0, "end_reason": "cli_close",
+         "messages": [home_builder.user("parent")]},
+        {"id": "c", "parent": "p", "started_at": 3.0, "end_reason": "agent_close",
+         "messages": [home_builder.user("child goal")]},
     ])
-    (home / "sessions" / "20260104_gone.jsonl").unlink()  # db row, no transcript
+    assert [r.session_id for r in list_runs(home)] == ["p"]
+
+
+# ------------------------------------------------- main status (end_reason + rows)
+
+def test_main_status_honest_from_end_reason_and_rows(tmp_path, home_builder):
+    home = home_builder.make(tmp_path / "st", sessions=[
+        {"id": "closed", "started_at": 4.0, "end_reason": "cli_close",
+         "messages": [home_builder.user("go"),
+                      home_builder.assistant("all done")]},
+        {"id": "live", "started_at": 5.0,  # no end_reason -> still open
+         "messages": [home_builder.user("go")]},
+        {"id": "pruned", "started_at": 6.0, "end_reason": "cli_close",
+         "messages": []},  # db row exists, retention pruned every message
+        {"id": "dangling", "started_at": 7.0, "end_reason": "cli_close",
+         "messages": [home_builder.user("go"),
+                      home_builder.assistant(calls=[home_builder.call("terminal")])]},
+    ])
+    by = {r.session_id: r for r in list_runs(home)}
+    assert by["closed"].summary_row()["status"] == "done"
+    assert by["live"].summary_row()["status"] == "running"
+    assert by["pruned"].summary_row()["status"] == "unknown"  # Review Focus 5
+    assert by["dangling"].summary_row()["status"] == "unknown"
+    # ended with an unresolved tool call: no completion evidence -> honest
+    # unknown, never a vacuous done
+    for r in by.values():  # list rows carry ONLY the main stage (Task-3 ruling)
+        assert len(r.stages) == 1
+        assert r.stages[0].worker.session_id == r.session_id
+        assert r.stages[0].name == "main"
+
+
+def test_main_status_failed_from_end_reason_marker(tmp_path, home_builder):
+    home = home_builder.make(tmp_path / "fl", sessions=[{
+        "id": "crashed", "started_at": 1.0, "end_reason": "interrupted",
+        "messages": [home_builder.user("go"), home_builder.assistant("half")],
+    }])
+    assert list_runs(home)[0].summary_row()["status"] == "failed"
+
+
+def test_pruned_row_title_none_but_started_honest(tmp_path, home_builder):
+    home = home_builder.make(tmp_path / "mt", sessions=[{
+        "id": "gone", "started_at": "2026-01-04T00:00:00", "messages": [],
+    }])
     runs = list_runs(home)
     assert len(runs) == 1
     assert runs[0].title is None
     assert runs[0].summary_row()["status"] == "unknown"
-    assert runs[0].started == "2026-01-04T00:00:00"  # created_at is still honest
+    assert runs[0].started == _iso("2026-01-04T00:00:00")  # started_at still honest
 
+
+# ---------------------------------------------------------------- db graceful
 
 def test_list_runs_corrupt_db_returns_empty_and_never_writes(tmp_path):
     db = tmp_path / "state.db"
     db.write_bytes(b"this is definitely not sqlite")
     (tmp_path / "sessions").mkdir()
     before = {p.name: p.stat().st_mtime_ns for p in tmp_path.iterdir()}
-    assert list_runs(tmp_path) == []  # graceful, like probe_home
+    assert list_runs(tmp_path) == []
     after = {p.name: p.stat().st_mtime_ns for p in tmp_path.iterdir()}
     assert after == before  # read-only contract
 
@@ -223,109 +163,265 @@ def test_list_runs_never_creates_state_db(tmp_path):
     assert not (tmp_path / "state.db").exists()
 
 
-# ----------------------------------------------------------- get_run_detail
+def test_list_runs_empty_home_returns_empty(tmp_path, home_builder):  # Review Focus 5
+    home = home_builder.make(tmp_path / "empty", sessions=[])
+    assert list_runs(home) == []
 
-def test_detail_adds_delegate_stages_for_children(tmp_path, home_builder):
-    home = home_builder.make_family(tmp_path / "fam")
+
+# ------------------------------------------------------- assistant tool_calls rows
+
+def test_multiple_calls_in_one_row_become_one_toolcall_each(tmp_path, home_builder):
+    # Review Focus 1: one assistant row carries MULTIPLE calls in tool_calls JSON.
+    home = home_builder.make(tmp_path / "mc", sessions=[{
+        "id": "m", "started_at": 1.0, "end_reason": "cli_close",
+        "messages": [home_builder.user("go"), {"assistant": None, "calls": [
+            home_builder.call("read_file", arguments={"path": "a.py"},
+                              result={"ok": True}, id="call_a"),
+            home_builder.call("terminal", arguments={"command": "ls -la"},
+                              result={"ok": True}, id="call_b")]}],
+    }])
+    run = get_run_detail(home, "m")
+    tools = run.stages[0].worker.tools
+    assert [t.name for t in tools] == ["read_file", "terminal"]
+    assert all(t.ok for t in tools)
+    assert tools[0].args == '{"path": "a.py"}'  # args = the JSON-string arguments
+    assert run.stages[0].worker.tools_total == 2
+
+
+def test_failed_tool_result_marks_not_ok(tmp_path, home_builder):
+    home = home_builder.make(tmp_path / "fok", sessions=[{
+        "id": "f", "started_at": 1.0, "end_reason": "cli_close",
+        "messages": [home_builder.user("go"), {"assistant": None, "calls": [
+            home_builder.call("skill_view", arguments={"name": "nope"},
+                              result={"success": False, "error": "not found"})]}],
+    }])
+    tool = get_run_detail(home, "f").stages[0].worker.tools[0]
+    assert tool.ok is False
+
+
+def test_args_excerpt_truncated_to_200_chars(tmp_path, home_builder):
+    big = json.dumps({"command": "x" * 500})
+    home = home_builder.make(tmp_path / "ex", sessions=[{
+        "id": "e", "started_at": 1.0, "end_reason": "cli_close",
+        "messages": [home_builder.user("go"), {"assistant": None, "calls": [
+            home_builder.call("terminal", arguments=big, result={"ok": True})]}],
+    }])
+    tool = get_run_detail(home, "e").stages[0].worker.tools[0]
+    assert tool.args == big[:200]
+    assert len(tool.args) == 200
+
+
+def test_malformed_tool_calls_json_skips_row_with_warning(tmp_path, home_builder):
+    # Review Focus 1: malformed tool_calls -> skip the row, +warning, never crash.
+    sources.WARNINGS.clear()
+    home = home_builder.make(tmp_path / "mf", sessions=[{
+        "id": "mf", "started_at": 1.0, "end_reason": "cli_close",
+        "messages": [
+            home_builder.user("go"),
+            home_builder.assistant("note", tool_calls_raw="{not json at all"),
+            {"assistant": None, "calls": [
+                home_builder.call("read_file", result={"ok": True})]},
+        ],
+    }])
+    run = get_run_detail(home, "mf")  # must not raise
+    assert [t.name for t in run.stages[0].worker.tools] == ["read_file"]
+    assert run.stages[0].worker.tools_total == 1
+    assert sum("malformed tool_calls" in w for w in sources.WARNINGS) == 1
+
+
+def test_tools_capped_at_500_with_honest_tools_total(tmp_path, home_builder):
+    home = home_builder.make(tmp_path / "cap", sessions=[{
+        "id": "busy", "started_at": 1.0, "end_reason": "cli_close",
+        "messages": [home_builder.user("go"), {"assistant": None, "calls": [
+            home_builder.call(f"term{i}", arguments={"i": i}, result={"ok": True})
+            for i in range(600)]}],
+    }])
+    w = get_run_detail(home, "busy").stages[0].worker
+    assert len(w.tools) == sources._mapping["max_tools_per_worker"] == 500
+    assert w.tools_total == 600  # real count BEFORE the cap ("+N more" seam)
+
+
+# ------------------------------------------------------------- delegate stages
+
+def test_detail_adds_delegate_stages_linked_via_fk_only(tmp_path, home_builder):
+    # Review Focus 3: the verified result JSON carries NO child session id —
+    # linking is FK + goal evidence only.  Pool-order guessing is gone.
+    home = home_builder.make(tmp_path / "fam", sessions=_family())
     run = get_run_detail(home, "x")
-    assert run.stages[0].worker.session_id == "x"  # main agent
+    assert run.stages[0].worker.session_id == "x"
     delegates = [s for s in run.stages if s.worker and s.worker.session_id == "child_x1"]
     assert len(delegates) == 1
     st = delegates[0]
-    assert st.kind == "other"
+    assert st.kind == "other" and st.name == ""
     assert st.worker.status == "done"
     assert st.worker.summary == "notes collected"
-    assert st.worker.goal == "collect probe notes"  # from child's first user turn
+    assert st.worker.goal == "collect probe notes"  # from call arguments.tasks[0].goal
     assert [t.name for t in run.stages[0].worker.tools] == ["read_file", "delegate_task"]
 
 
-def test_detail_child_worker_status(tmp_path, home_builder):
-    # Review-Focus line 5: interrupted/timed_out results must NOT render done.
-    sessions = [{
-        "id": "p", "created_at": "2026-01-05T00:00:00",
-        "lines": [
-            home_builder.gpt_turn(calls=[
-                home_builder.delegate(result={"session_id": "c1", "status": "interrupted"}),
-                home_builder.delegate(result={"session_id": "c2", "status": "timed_out",
-                                              "summary": "partial work"}),
-                home_builder.delegate(result="the child was interrupted before finishing"),
-            ], ts="t"),
-            home_builder.gpt_turn(content="wrapped up", ts="t2"),
-        ],
-    }]
-    home = home_builder.make(tmp_path / "ds", sessions=sessions)
-    run = get_run_detail(home, "p")
-    kids = {s.worker.session_id: s for s in run.stages if s.kind == "other"
-            and s.worker and s.worker.session_id != "p"}
-    assert len(kids) == 3
-    for k in kids.values():
-        assert k.worker.status != "done"
-        assert k.status != "done"
-    assert kids["c1"].worker.status == kids["c2"].worker.status == "failed"
+def test_two_tasks_in_one_delegate_call_become_two_stages(tmp_path, home_builder):
+    home = home_builder.make(tmp_path / "two", sessions=[
+        {"id": "p2", "started_at": 2.0, "end_reason": "cli_close",
+         "messages": [{"assistant": None, "calls": [home_builder.delegate_call(
+             ["Implement feature A", "Review feature A"],
+             [{"status": "completed", "summary": "A done"},
+              {"status": "completed", "summary": "VERDICT: ok"}])]},
+            home_builder.assistant("wrapped up")]},
+        {"id": "cB", "parent": "p2", "started_at": 2.5, "end_reason": "agent_close",
+         "messages": [home_builder.user("Review feature A")]},
+        {"id": "cA", "parent": "p2", "started_at": 2.4, "end_reason": "agent_close",
+         "messages": [home_builder.user("Implement feature A")]},
+    ])
+    run = get_run_detail(home, "p2")
+    kids = run.stages[1:]
+    assert len(kids) == 2
+    by_goal = {s.worker.goal: s for s in kids}
+    # FK+goal match links each task to the RIGHT child (child creation order
+    # cB,cA is deliberately reversed vs task order — pool-order guessing would
+    # swap them)
+    assert by_goal["Implement feature A"].worker.session_id == "cA"
+    assert by_goal["Review feature A"].worker.session_id == "cB"
+    assert all(s.worker.status == "done" for s in kids)
 
 
-def test_child_session_missing_unknown(tmp_path, home_builder):
-    # Review-Focus line 3: referenced-but-absent child transcript -> unknown, no raise.
-    sessions = [{
-        "id": "p2", "created_at": "2026-01-06T00:00:00",
-        "lines": [
-            home_builder.gpt_turn(calls=[
-                home_builder.delegate(result={"session_id": "vanished",
-                                              "summary": "no completion evidence"}),
-            ], ts="t"),
-            home_builder.gpt_turn(content="end", ts="t2"),
-        ],
-    }]
-    home = home_builder.make(tmp_path / "cm", sessions=sessions)
-    run = get_run_detail(home, "p2")  # must not raise
-    child = [s for s in run.stages if s.worker and s.worker.session_id == "vanished"]
-    assert len(child) == 1
-    assert child[0].worker.status == "unknown"
-
-
-def test_detail_unlinkable_delegate_has_none_session_id(tmp_path, home_builder):
-    # "child id if linkable, else None": no result id AND no db parent link.
-    sessions = [{
-        "id": "p3", "created_at": "2026-01-07T00:00:00",
-        "lines": [home_builder.gpt_turn(calls=[home_builder.delegate(result=None)], ts="t")],
-    }]
-    home = home_builder.make(tmp_path / "ul", sessions=sessions)
+def test_delegate_result_missing_results_is_unknown_with_warning(tmp_path, home_builder):
+    # Review Focus 2: malformed / `results`-less delegate JSON -> unknown
+    # (+warning), NEVER done, even though the child closed cleanly.
+    sources.WARNINGS.clear()
+    home = home_builder.make(tmp_path / "mr", sessions=[
+        {"id": "p3", "started_at": 2.0, "end_reason": "cli_close",
+         "messages": [{"assistant": None, "calls": [
+             home_builder.call("delegate_task",
+                               arguments={"tasks": [{"goal": "solo task"}]},
+                               result={"note": "no results key here"})]}]},
+        {"id": "c3", "parent": "p3", "started_at": 2.1, "end_reason": "agent_close",
+         "messages": [home_builder.user("solo task"),
+                      home_builder.assistant("child looks fine")]},
+    ])
     run = get_run_detail(home, "p3")
-    child = run.stages[-1]
-    assert child.kind == "other"
-    assert child.worker.session_id is None
-    assert child.worker.status == "unknown"  # pending call, no evidence
+    stage = run.stages[1]
+    assert stage.worker.status == "unknown"
+    assert stage.status == "unknown"
+    assert stage.worker.session_id == "c3"  # FK link survives; status stays honest
+    assert any("results" in w for w in sources.WARNINGS)
 
 
-def test_detail_tools_capped_at_500(tmp_path, home_builder):
-    calls = [home_builder.tool_call("terminal", args={"i": i}, result={"ok": True})
-             for i in range(600)]
-    sessions = [{"id": "busy", "created_at": "2026-01-08T00:00:00",
-                 "lines": [home_builder.gpt_turn(calls=calls, ts="t")]}]
-    home = home_builder.make(tmp_path / "cap", sessions=sessions)
-    run = get_run_detail(home, "busy")
-    assert len(run.stages[0].worker.tools) == 500
+def test_malformed_delegate_result_json_never_crashes(tmp_path, home_builder):
+    sources.WARNINGS.clear()
+    home = home_builder.make(tmp_path / "mrd", sessions=[
+        {"id": "pm", "started_at": 2.0, "end_reason": "cli_close",
+         "messages": [{"assistant": None, "calls": [
+             home_builder.call("delegate_task",
+                               arguments={"tasks": [{"goal": "task m"}]},
+                               result="{definitely not json")]},
+            home_builder.assistant("kept going")]},
+        {"id": "cm", "parent": "pm", "started_at": 2.5, "end_reason": "agent_close",
+         "messages": [home_builder.user("task m")]},
+    ])
+    stage = get_run_detail(home, "pm").stages[1]
+    assert stage.worker.status == "unknown"
+    assert any("delegate" in w.lower() for w in sources.WARNINGS)
 
 
-def test_detail_child_link_falls_back_to_db_parent_id(tmp_path, home_builder):
-    # result without session_id, but db says child_b is p4's child -> linkable.
-    sessions = [
-        {"id": "p4", "created_at": "2026-01-09T00:00:00", "lines": [
-            home_builder.gpt_turn(calls=[home_builder.delegate(result=None)], ts="t")]},
-        {"id": "child_b", "parent_id": "p4", "created_at": "2026-01-09T00:00:01",
-         "lines": [home_builder.user_turn("subtask goal"),
-                   home_builder.gpt_turn(content="sub done", ts="t2")]},
-    ]
-    home = home_builder.make(tmp_path / "fb", sessions=sessions)
-    run = get_run_detail(home, "p4")
-    child = run.stages[-1]
-    assert child.worker.session_id == "child_b"
-    assert child.worker.status == "done"  # derived from child's own transcript
-    assert child.worker.goal == "subtask goal"
+def test_child_linked_but_messages_pruned_is_unknown(tmp_path, home_builder):
+    # Review Focus 5: child row exists via FK, messages pruned -> unknown worker
+    # even when the delegate result says completed.
+    home = home_builder.make(tmp_path / "cp", sessions=[
+        {"id": "p4", "started_at": 2.0, "end_reason": "cli_close",
+         "messages": [{"assistant": None, "calls": [home_builder.delegate_call(
+             ["pruned task"],
+             [{"status": "completed", "summary": "claims done"}])]}]},
+        {"id": "c4", "parent": "p4", "started_at": 2.1, "end_reason": "agent_close",
+         "messages": []},
+    ])
+    stage = get_run_detail(home, "p4").stages[1]
+    assert stage.worker.session_id == "c4"
+    assert stage.worker.status == "unknown"
 
+
+def test_child_status_cascade_entry_then_end_reason_then_markers(tmp_path, home_builder):
+    home = home_builder.make(tmp_path / "cas", sessions=[
+        # 1: entry says interrupted -> failed (child end_reason must not win)
+        {"id": "p1", "started_at": 2.0, "end_reason": "cli_close",
+         "messages": [{"assistant": None, "calls": [home_builder.delegate_call(
+             ["task 1"], [{"status": "interrupted"}])]}]},
+        {"id": "c1", "parent": "p1", "started_at": 2.5, "end_reason": "agent_close",
+         "messages": [home_builder.user("task 1"),
+                      home_builder.assistant("child text")], "model": "sub-m"},
+        # 2: no status in entry; child closed agent_close -> done (end_reason step)
+        {"id": "p2b", "started_at": 4.0, "end_reason": "cli_close",
+         "messages": [{"assistant": None, "calls": [home_builder.delegate_call(
+             ["task 2"], [{"api_calls": 3}])]}]},
+        {"id": "c2", "parent": "p2b", "started_at": 4.5, "end_reason": "agent_close",
+         "messages": [home_builder.user("task 2"),
+                      home_builder.assistant("clean finish")]},
+        # 3: no result row at all; child still open -> running
+        {"id": "p3b", "started_at": 6.0, "end_reason": "cli_close",
+         "messages": [{"assistant": None, "calls": [home_builder.call(
+             "delegate_task", arguments={"tasks": [{"goal": "task 3"}]})]}]},
+        {"id": "c3", "parent": "p3b", "started_at": 6.5,
+         "messages": [home_builder.user("task 3")]},
+    ])
+    s1 = get_run_detail(home, "p1").stages[1]
+    assert s1.worker.status == "failed"
+    assert s1.worker.model == "sub-m"  # model from the child's sessions.model
+    assert s1.worker.summary == "child text"  # fallback: child's last assistant turn
+    s2 = get_run_detail(home, "p2b").stages[1]
+    assert s2.worker.status == "done"
+    s3 = get_run_detail(home, "p3b").stages[1]
+    assert s3.worker.status == "running"
+    assert s3.worker.session_id == "c3"  # FK child, no result row needed
+
+
+def test_done_needs_summary_or_child_evidence(tmp_path, home_builder):
+    # completed status WITHOUT a summary: done still requires SOME completion
+    # evidence — the child's clean close supplies it here.
+    home = home_builder.make(tmp_path / "ns", sessions=[
+        {"id": "p5", "started_at": 1.0, "end_reason": "cli_close",
+         "messages": [{"assistant": None, "calls": [home_builder.delegate_call(
+             ["goal here"], [{"status": "completed"}])]}]},
+        {"id": "c5", "parent": "p5", "started_at": 1.5, "end_reason": "agent_close",
+         "messages": [home_builder.user("goal here"),
+                      home_builder.assistant("child summary lives here")]},
+    ])
+    stage = get_run_detail(home, "p5").stages[1]
+    assert stage.worker.status == "done"
+    assert stage.worker.summary == "child summary lives here"
+
+
+def test_fk_orphan_child_gets_own_stage_when_parent_pruned(tmp_path, home_builder):
+    # FK-only linking: parent rows pruned (no delegate calls visible), yet the
+    # child session exists with parent_session_id set -> honest stage per child.
+    home = home_builder.make(tmp_path / "orph", sessions=[
+        {"id": "p6", "started_at": 1.0, "end_reason": "cli_close", "messages": []},
+        {"id": "c6", "parent": "p6", "started_at": 1.5, "end_reason": "agent_close",
+         "messages": [home_builder.user("orphaned subtask"),
+                      home_builder.assistant("worked")]},
+    ])
+    run = get_run_detail(home, "p6")
+    assert len(run.stages) == 2
+    st = run.stages[1]
+    assert st.worker.session_id == "c6"
+    assert st.worker.goal == "orphaned subtask"
+    assert st.worker.status == "done"
+
+
+def test_delegate_call_with_no_child_and_no_result_is_unknown_none(tmp_path, home_builder):
+    home = home_builder.make(tmp_path / "ul", sessions=[{
+        "id": "p7", "started_at": 1.0, "end_reason": "cli_close",
+        "messages": [{"assistant": None, "calls": [
+            home_builder.call("delegate_task",
+                              arguments={"tasks": [{"goal": "x"}]})]}],
+    }])
+    stage = get_run_detail(home, "p7").stages[1]
+    assert stage.worker.session_id is None
+    assert stage.worker.status == "unknown"
+
+
+# ----------------------------------------------------------- detail graceful
 
 def test_get_run_detail_unknown_session_raises(tmp_path, home_builder):
-    home = home_builder.make_family(tmp_path / "fam")
+    home = home_builder.make(tmp_path / "fam", sessions=_family())
     with pytest.raises(UnknownSession):
         get_run_detail(home, "nope")
 
@@ -336,3 +432,25 @@ def test_get_run_detail_corrupt_db_raises_unknown_not_sqlite(tmp_path):
     (tmp_path / "sessions").mkdir()
     with pytest.raises(UnknownSession):
         get_run_detail(tmp_path, "whatever")
+
+
+# ------------------------------------------------------------ _mapping health
+
+def test_mapping_has_no_unverified_column_facts():
+    # v0.0.1.1 mission: every LAYOUT fact (files/tables/columns/roles) is
+    # VERIFIED against the real db.  Genuinely-unproven vocabulary (failing
+    # status/end_reason wording) may keep its UNVERIFIED tag — it is not a
+    # layout key and belongs on the README checklist.
+    layout_keys = [k for k in sources._mapping
+                   if k.endswith(("_column", "_file", "_table"))
+                   or k in ("child_source_value", "role_user", "role_assistant",
+                            "role_tool", "transcripts_dir")]
+    assert layout_keys, "mapping lost its layout keys"
+    import re
+    src = open(sources.__file__, encoding="utf-8").read()
+    offenders = []
+    for key in layout_keys:
+        for line in src.splitlines():
+            if re.match(rf'\s*"{re.escape(key)}":', line) and "UNVERIFIED" in line:
+                offenders.append(line.strip())
+    assert offenders == [], offenders

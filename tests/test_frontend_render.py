@@ -44,7 +44,7 @@ pytestmark = pytest.mark.skipif(
 
 
 def _build_home(tmp_root, sessions=None):
-    """Fixture home via the shared conftest builder (same one tests use)."""
+    """Real-format fixture home via the shared conftest builder."""
     sys.path.insert(0, str(ROOT))
     sys.path.insert(0, str(ROOT / "tests"))
     import conftest
@@ -54,7 +54,7 @@ def _build_home(tmp_root, sessions=None):
             (ROOT / "fixtures" / "synthetic" / "superpowers_run" / "sessions.json")
             .read_text(encoding="utf-8")
         )
-    return conftest.make_home(Path(tmp_root) / "home", sessions=sessions)
+    return conftest.make_real_format_home(Path(tmp_root) / "home", sessions=sessions)
 
 
 class Server:
@@ -271,14 +271,17 @@ def test_click_one_unnamed_delegate_opens_exactly_one_drawer(tmp_path):
     c = _conftest()
     sessions = [{
         "id": "solo",
-        "created_at": "2026-01-08T00:00:00",
-        "lines": [
-            c.user_turn("plain run with two unnamed delegates"),
-            c.gpt_turn(calls=[
-                c.delegate(result={"status": "completed", "summary": "first done"}),
-                c.delegate(result={"status": "completed", "summary": "second done"}),
-            ], ts="2026-01-08T00:01:00"),
-            c.gpt_turn(content="wrapped up", ts="2026-01-08T00:02:00"),
+        "started_at": "2026-01-08T00:00:00",
+        "ended_at": "2026-01-08T00:02:00",
+        "end_reason": "cli_close",
+        "messages": [
+            c.user("plain run with two unnamed delegates"),
+            c.assistant(calls=[c.delegate_call(
+                ["ship the alpha feature", "ship the beta feature"],
+                [{"status": "completed", "summary": "first done"},
+                 {"status": "completed", "summary": "second done"}])],
+                ts="2026-01-08T00:01:00"),
+            c.assistant("wrapped up", ts="2026-01-08T00:02:00"),
         ],
     }]
     home = _build_home(tmp_path, sessions=sessions)
@@ -315,9 +318,11 @@ def test_picker_no_horizontal_overflow_at_420(tmp_path):
     assert len(long_title) >= 130
     sessions = [{
         "id": "longy",
-        "created_at": "2026-01-09T00:00:00",
-        "lines": [c.user_turn(long_title),
-                  c.gpt_turn(content="ok", ts="2026-01-09T00:01:00")],
+        "started_at": "2026-01-09T00:00:00",
+        "ended_at": "2026-01-09T00:01:00",
+        "end_reason": "cli_close",
+        "messages": [c.user(long_title),
+                     c.assistant("ok", ts="2026-01-09T00:01:00")],
     }]
     home = _build_home(tmp_path, sessions=sessions)
     s = Server(home)

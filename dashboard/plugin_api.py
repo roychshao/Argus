@@ -12,8 +12,8 @@ Endpoints (plan Task 5):
                                 {"error": "unknown session"}
 
 Degradation contract (controller ruling 1 / Review-Focus): a read failure —
-corrupt or missing state.db, or an unreadable transcript (the OSError gap
-parked from Task 3's _run_row) — NEVER surfaces as a 500.  The list endpoint
+corrupt or missing state.db (v0.0.1.1: sources is db-only; transcript-open
+OSError gaps are gone) — NEVER surfaces as a 500.  The list endpoint
 degrades to honest summary-only rows plus a `warnings` line naming the
 reason; the detail endpoint 404s only for ids that are truly unresolvable.
 
@@ -23,8 +23,9 @@ Cache (ruling 2): _load_classified results memoized per
 Read-only everywhere: sqlite opens only through sources' `mode=ro` gate; this
 module never writes and never creates a db file.  sources._query_sessions is
 reached (module-attribute access, same package) solely to rebuild degraded
-listings after an OSError — the public list_runs cannot return on that failure
-mode; see the checkpoint-reconciliation comment in _load_classified.
+listings after a list_runs failure — the public API cannot return on that
+failure mode; see the reconciled CHECKPOINT-RECONCILIATION comment in
+_load_classified.
 """
 
 import os
@@ -143,26 +144,28 @@ def _load_classified(home: Path) -> tuple[list[Run], list[str]]:
     try:
         tops = list_runs(home)
     except (sqlite3.Error, OSError) as exc:
-        # sources guards sqlite errors; the OSError gap (transcript open) is
-        # ours to catch (Task-3 parked minor): salvage per-row, never 500.
+        # sources guards sqlite errors; the OSError branch is defensive-only
+        # since v0.0.1.1 (sources is db-only, no transcript opens left).
         #
-        # KNOWN CHECKPOINT-RECONCILIATION SITE (Task 5 review fix): the
-        # 3-tuple row shape and the top-level rule (parent_id IS NULL) below
-        # MIRROR schema facts that authoritatively live in sources
-        # (_mapping — UNVERIFIED) / sources.list_runs; the public API cannot
-        # return on this failure mode, so salvage reaches into
-        # sources._query_sessions (attribute access, monkeypatch-visible).
-        # Reconcile with sources when _mapping is verified against real data.
-        warnings.append(f"listing degraded by unreadable transcript: {exc}")
+        # CHECKPOINT-RECONCILIATION SITE — RECONCILED (v0.0.1.1 Task 1):
+        # sources._query_sessions now returns dict rows keyed
+        # sid/parent/started/... and the top-level rule is
+        # parent_session_id IS NULL AND archived=0 AND hidden=0, ordered
+        # started_at DESC (VERIFIED@hermes main git.14c58b5, 2026-11-30
+        # probe).  This salvage mirror matches sources.list_runs exactly;
+        # the public API cannot return on this failure mode.
+        warnings.append(f"listing degraded by read failure: {exc}")
         try:
-            rows = sorted(((sid, c) for sid, p, c in sources._query_sessions(home) if p is None),
-                          key=lambda r: (r[1] or "", str(r[0])), reverse=True)
+            rows = sorted((r for r in sources._query_sessions(home)
+                           if r["parent"] is None and not r["archived"] and not r["hidden"]),
+                          key=lambda r: (r["started"] if r["started"] is not None else float("-inf"),
+                                         str(r["sid"])), reverse=True)
             runs = []
-            for sid, created in rows[:sources._mapping["max_list_runs"]]:
+            for r in rows[:sources._mapping["max_list_runs"]]:
                 try:
-                    runs.append(_classify_full(home, get_run_detail(home, sid)))
+                    runs.append(_classify_full(home, get_run_detail(home, r["sid"])))
                 except (UnknownSession, sqlite3.Error, OSError):
-                    runs.append(_unknown_row(sid, created))  # the broken row only
+                    runs.append(_unknown_row(r["sid"], sources._iso(r["started"])))
             return runs, warnings
         except Exception as inner:  # never-500: widened catch — a row-shape
             # change in sources raises ValueError on unpack, not sqlite3.Error;

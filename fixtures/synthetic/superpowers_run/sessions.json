@@ -1,128 +1,165 @@
 [
   {
     "id": "sp-parent",
-    "created_at": "2026-01-10T10:00:00",
-    "lines": [
+    "started_at": "2026-01-10T10:00:00",
+    "ended_at": "2026-01-10T10:02:00",
+    "end_reason": "cli_close",
+    "model": "claude-opus-4-1",
+    "messages": [
       {
-        "role": "user",
-        "content": "Execute the Argus plan with superpowers subagent-driven development"
+        "user": "Execute the Argus plan with superpowers:subagent-driven-development",
+        "ts": "2026-01-10T10:00:00"
       },
       {
-        "role": "gpt",
+        "assistant": null,
         "ts": "2026-01-10T10:00:05",
-        "tool_calls": [
+        "calls": [
           {
             "name": "skills_list",
-            "result": {
-              "ok": true
-            }
+            "arguments": {},
+            "result": {"ok": true}
           },
-          "skill_view(\"superpowers:subagent-driven-development\")"
+          {
+            "name": "skill_view",
+            "arguments": {"name": "superpowers:subagent-driven-development"},
+            "result": {"success": true, "instructions": "plan + parallel subagents"}
+          }
         ]
       },
       {
-        "role": "gpt",
+        "assistant": null,
         "ts": "2026-01-10T10:00:10",
-        "tool_calls": [
+        "calls": [
           {
             "name": "delegate_task",
-            "args": {
-              "task": "Task 2: build the superpowers adapter semantics layer"
+            "arguments": {
+              "tasks": [
+                {
+                  "goal": "Task 2: build the superpowers adapter semantics layer (detect markers, reclassify delegate stages, pure functions only)"
+                }
+              ]
             },
             "result": {
-              "session_id": "sp-child-t2",
-              "status": "completed",
-              "summary": "adapter implemented, tests green"
+              "results": [
+                {
+                  "task_index": 0,
+                  "status": "completed",
+                  "summary": "adapter implemented, tests green",
+                  "model": "claude-opus-4-1"
+                }
+              ]
             }
           }
         ]
       },
       {
-        "role": "gpt",
+        "assistant": null,
         "ts": "2026-01-10T10:00:40",
-        "tool_calls": [
+        "calls": [
           {
             "name": "delegate_task",
-            "args": {
-              "task": "Task 3: wire the dashboard backend router"
+            "arguments": {
+              "tasks": [
+                {
+                  "goal": "Task 3: wire the dashboard backend router with cached classified runs"
+                }
+              ]
             },
             "result": {
-              "session_id": "sp-child-t3",
-              "status": "completed",
-              "summary": "endpoints live"
+              "results": [
+                {
+                  "task_index": 0,
+                  "status": "completed",
+                  "summary": "endpoints live",
+                  "model": "claude-opus-4-1"
+                }
+              ]
             }
           }
         ]
       },
       {
-        "role": "gpt",
+        "assistant": null,
         "ts": "2026-01-10T10:01:10",
-        "tool_calls": [
+        "calls": [
           {
             "name": "delegate_task",
-            "args": {
-              "task": "code review of the adapter diff"
+            "arguments": {
+              "tasks": [
+                {
+                  "goal": "You are a reviewer subagent: read the adapter diff and return a VERDICT (use superpowers:requesting-code-review)"
+                }
+              ]
             },
             "result": {
-              "session_id": "sp-child-rev",
-              "status": "completed",
-              "summary": "VERDICT: approved"
+              "results": [
+                {
+                  "task_index": 0,
+                  "status": "completed",
+                  "summary": "VERDICT: approved",
+                  "model": "claude-opus-4-1"
+                }
+              ]
             }
           }
         ]
       },
       {
-        "role": "gpt",
-        "content": "All tasks and the review are complete",
-        "ts": "2026-01-10T10:01:40",
-        "model": "claude-opus-4-1"
+        "assistant": "All tasks and the review are complete",
+        "ts": "2026-01-10T10:01:40"
       }
     ]
   },
   {
     "id": "sp-child-t2",
-    "parent_id": "sp-parent",
-    "created_at": "2026-01-10T10:00:11",
-    "lines": [
+    "parent": "sp-parent",
+    "started_at": "2026-01-10T10:00:11",
+    "ended_at": "2026-01-10T10:00:35",
+    "end_reason": "agent_close",
+    "model": "claude-opus-4-1",
+    "messages": [
       {
-        "role": "user",
-        "content": "Task 2: build the superpowers adapter semantics layer (detect markers, reclassify delegate stages, pure functions only)"
+        "user": "Task 2: build the superpowers adapter semantics layer (detect markers, reclassify delegate stages, pure functions only)",
+        "ts": "2026-01-10T10:00:11"
       },
       {
-        "role": "gpt",
-        "content": "Task 2 done: classify() implemented with tests green",
+        "assistant": "Task 2 done: classify() implemented with tests green",
         "ts": "2026-01-10T10:00:35"
       }
     ]
   },
   {
     "id": "sp-child-t3",
-    "parent_id": "sp-parent",
-    "created_at": "2026-01-10T10:00:41",
-    "lines": [
+    "parent": "sp-parent",
+    "started_at": "2026-01-10T10:00:41",
+    "ended_at": "2026-01-10T10:01:05",
+    "end_reason": "agent_close",
+    "model": "claude-opus-4-1",
+    "messages": [
       {
-        "role": "user",
-        "content": "Task 3: wire the dashboard backend router with cached classified runs"
+        "user": "Task 3: wire the dashboard backend router with cached classified runs",
+        "ts": "2026-01-10T10:00:41"
       },
       {
-        "role": "gpt",
-        "content": "Task 3 done: /runs and /runs/{id} endpoints live",
+        "assistant": "Task 3 done: /runs and /runs/{id} endpoints live",
         "ts": "2026-01-10T10:01:05"
       }
     ]
   },
   {
     "id": "sp-child-rev",
-    "parent_id": "sp-parent",
-    "created_at": "2026-01-10T10:01:11",
-    "lines": [
+    "parent": "sp-parent",
+    "started_at": "2026-01-10T10:01:11",
+    "ended_at": "2026-01-10T10:01:35",
+    "end_reason": "agent_close",
+    "model": "claude-opus-4-1",
+    "messages": [
       {
-        "role": "user",
-        "content": "You are a reviewer subagent: read the adapter diff and return a VERDICT (use superpowers:requesting-code-review)"
+        "user": "You are a reviewer subagent: read the adapter diff and return a VERDICT (use superpowers:requesting-code-review)",
+        "ts": "2026-01-10T10:01:11"
       },
       {
-        "role": "gpt",
-        "content": "VERDICT: approved, ship it",
+        "assistant": "VERDICT: approved, ship it",
         "ts": "2026-01-10T10:01:35"
       }
     ]
