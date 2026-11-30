@@ -279,7 +279,8 @@ def main(argv: list[str] | None = None) -> dict:
     """python -m argus.backend.importer <hermes-home> [--dataset-id X]
     [--store PATH] — writes straight through the shared ingest door
     (``door=None`` -> argus.backend.ingest.ingest_events, ruling R-G: the
-    exact code POST /ingest runs; the CLI is the no-bus fact-only door)."""
+    exact code POST /ingest runs; the CLI door writes facts AND their
+    interpretation — only SSE publish is bus-gated)."""
     ap = argparse.ArgumentParser(prog="argus.backend.importer")
     ap.add_argument("home", type=Path)
     ap.add_argument("--dataset-id", default=None)

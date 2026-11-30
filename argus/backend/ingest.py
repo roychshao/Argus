@@ -11,12 +11,12 @@ is: raw twin first (receipt is permanent, storage-policy §1/§4), canonical
 put (§3 honest idempotency), then the ruling R-J post-write hooks —
 activity_index assignment (hermes tool_call/tool_result, maps/hermes.toml,
 mapping_version from the toml else 'hermes-v1'), SSE publish of the
-StreamEvent per ACCEPTED canonical event after its write (R-K), and
-``scan_run`` per run the batch touched — publish and scan ride the door
-that has a bus (live POST /ingest and app-wired imports); the CLI import
-door (bus=None) stays fact-only exactly as blades 2/3 delivered it, so an
-imported run gains its first interpretation when it is imported through
-the app or touched by live traffic.
+StreamEvent per ACCEPTED canonical event after its write (R-K, bus-gated),
+and ``scan_run`` per batch-touched run — the scan rides EVERY door, bus or
+not: a run imported through any door has its interpretation record at
+latest the moment ingest_events returns (pre-review correction; ADR-0002 —
+identification is deterministic, not deferred; v0.0.3 acceptance: imported
+runs render with their methodology badge). Only SSE publish requires a bus.
 
 Ruling R-H — dataset identity: ``dataset_id`` is read from each event's
 ``source.raw_ref`` grammar (``raw://<dataset_id>/<event_id>``), never from a
@@ -277,13 +277,16 @@ def ingest_events(store: Store, batch: dict, *, bus: EventBus | None = None,
                              "seq": ev["seq"], "kind": ev["kind"]})
     for ref in sorted(set(twins_by_ref) - referenced):   # zero-event receipts
         store.write_raw(twins_by_ref[ref])               # (system rows etc.)
-    if touched and bus is not None:
-        # R-J scan hook on the LIVE door (per batch-touched run) and on app
-        # wiring's import door (run-packed batches => once per run). The CLI
-        # door (bus=None) writes facts only — interpretation stays the
-        # interpretation layer's call, exactly as blades 2/3 delivered it
-        # (importer.py module docstring); server-side import wiring passes
-        # the bus and gets the scan with it.
+    if touched:
+        # R-J scan hook on EVERY door (pre-review correction): every
+        # batch-touched run has its latest interpretation the moment
+        # ingest_events returns — identification is deterministic, not
+        # deferred (ADR-0002; v0.0.3 acceptance: imported runs render with
+        # their methodology badge). Run-packed importer batches => once
+        # per run; a duplicate-only replay leaves `touched` empty and
+        # appends nothing. SSE publish (in the write loop) stays the ONLY
+        # bus-gated hook — a stream needs a bus, a judgment needs only
+        # the store.
         use_declared = declared if declared is not None else (
             batch_declared if batch_declared is not None
             else declared_with_warning())

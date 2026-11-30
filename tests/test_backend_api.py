@@ -783,16 +783,37 @@ def test_app_wired_import_door_scans_and_publishes(store, tmp_path, bus):
     assert set(bus._index) == ids                  # SSE published per event
 
 
-def test_cli_import_writes_no_interpretation_rows(store, tmp_path):
-    """The fact-only CLI door (blades 2/3 discipline): scan_run stays the
-    interpretation layer's explicit call — task-4 tests pin this."""
+def test_cli_import_door_scans_and_is_replay_clean(store, tmp_path):
+    """Pre-review correction (R-J, controller ruling): interpretation
+    rides EVERY door. A pure CLI import (door=None, no bus) leaves every
+    touched run with its latest interpretation the moment import returns
+    (ADR-0002 — identification is deterministic, not deferred; v0.0.3
+    acceptance: imported runs render with their methodology badge). A
+    second identical import adds ZERO rows on all three planes: raw,
+    canonical, interpretation."""
     home = make_real_format_home(tmp_path / "h", sessions=[
         {"id": "cy", "started_at": "2026-01-01T10:00:00",
          "end_reason": "cli_close",
-         "messages": [user("hi", ts="2026-01-01T10:00:00")]}])
-    import_home(store, home, dataset_id="dcy")
-    assert store.latest_interpretation("cy") is None
-    assert store.activities_for_run("cy") == []      # no tool events
+         "messages": [user(f"please run {MARKER}", ts="2026-01-01T10:00:00"),
+                      assistant(calls=[call("terminal", arguments={"command": "ls"},
+                                            result={"ok": True})],
+                                ts="2026-01-01T10:00:30")]}])
+    res = import_home(store, home, dataset_id="dcy")   # default CLI door, no bus
+    assert res["rejected"] == 0 and res["accepted"] > 0
+    cur = store.latest_interpretation("cy")            # scanned at import time
+    assert cur is not None and cur["methodology"] == "superpowers"
+    assert cur["dev_activity"] is True                 # EXECUTE observed
+    assert store.activities_for_run("cy")              # R-J assignment: always
+    raw1 = [dict(x) for x in store.iter_raw()]
+    can1 = store.canonical_by_run("cy", limit=1000)
+    h1 = store.interpretation_history("cy")
+    assert len(h1) == 1                               # one door scan per run
+    res2 = import_home(store, home, dataset_id="dcy")  # identical replay
+    assert res2["accepted"] == 0 and res2["rejected"] == 0
+    assert res2["duplicate"] > 0
+    assert [dict(x) for x in store.iter_raw()] == raw1        # raw plane frozen
+    assert store.canonical_by_run("cy", limit=1000) == can1   # canonical frozen
+    assert store.interpretation_history("cy") == h1           # ZERO new records
 
 
 def test_reimport_renumbered_backfill_refuses_seq_conflict_honestly(tmp_path):

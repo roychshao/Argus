@@ -118,8 +118,13 @@ def test_fingerprint_hits_beyond_every_canonical_excerpt(store, tmp_path):
            for e in store.canonical_by_run(r, limit=1000)]
     assert all(MARKER not in json.dumps(e["payload"]) for e in evs)
 
-    rec = scan_run(store, "ix")
+    # pre-review correction (R-J): import_home's CLI door already scanned
+    # the run — assert END STATE, not append-on-return (ADR-0002:
+    # identification is deterministic, not deferred). A canonical-only
+    # sweep mutation makes THIS record's methodology None -> RED.
+    rec = store.latest_interpretation("ix")
     assert rec is not None and rec["methodology"] == "superpowers"
+    assert scan_run(store, "ix") is None  # idempotent rescan appends nothing
     fp = [x for x in rec["evidence"] if x["type"] == "fingerprint"]
     assert len(fp) == 1  # R-A: dedupe identical value+ref
     assert fp[0]["value"] == MARKER
@@ -213,16 +218,19 @@ def test_revision_chain_unknown_to_superpowers(store, tmp_path):
 
 
 def test_rescan_is_idempotent_zero_append(store, tmp_path):
-    """Brief Step 1(d): identical inputs -> scan returns None, no new row."""
+    """Brief Step 1(d): identical inputs -> scan returns None, no new row.
+    Pre-review correction (R-J): the import door already judged run 'ix'
+    (ADR-0002 — identification rides every door, not deferred), so the
+    pin is END STATE: a latest record exists after import and a same-
+    judgment rescan (declared corroborating the fingerprint) appends 0."""
     goal, home = _marker_home(tmp_path)
     import_home(store, home, dataset_id="dmark")
     declared = {"dmark": "superpowers"}
-    r1 = scan_run(store, "ix", declared=declared)
-    assert r1 is not None
-    n1 = len(store.interpretation_history("ix"))
+    r1 = store.latest_interpretation("ix")
+    assert r1 is not None and r1["methodology"] == "superpowers"
     rows1 = store.interpretation_history("ix")
+    assert len(rows1) == 1  # exactly the door's one scan — no append-on-import pile-up
     assert scan_run(store, "ix", declared=declared) is None
-    assert len(store.interpretation_history("ix")) == n1
     assert store.interpretation_history("ix") == rows1
 
 
