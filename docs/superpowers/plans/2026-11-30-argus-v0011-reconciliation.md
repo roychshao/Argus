@@ -44,5 +44,5 @@
 
 ## Task 3: acceptance + docs closeout
 
-**Files:** `tests/test_e2e_real_format.py` (NEW: build real-format superpowers home → API → dev_serve+chromium → dump-dom shows `superpowers` badge + plan_task/review rows), README (strike reconciled checklist items; add version-drift re-probe note: `python3 -m argus.probe ~/.hermes --json > /tmp/probe.json && diff <(jq -S del(._synthetic,errors) ) ...` keep simple), roadmap: mark v0.0.1.1 status; tag `v0.0.1.1` (annotated).
+**Files:** `tests/test_e2e_real_format.py` (NEW: build real-format superpowers home → API → dev_serve+chromium → dump-dom shows `superpowers` badge + plan_task/review rows), also drawer heading `Tools (N)` -> print `tools_total` (frontend one-liner carried from v0.0.1 parked list). README (strike reconciled checklist items; add version-drift re-probe note: `python3 -m argus.probe ~/.hermes --json > /tmp/probe.json && diff <(jq -S del(._synthetic,errors) ) ...` keep simple), roadmap: mark v0.0.1.1 status; tag `v0.0.1.1` (annotated).
 - [ ] Steps: full suite green → E2E render check committed as `docs/evidence/v011-pipeline.png` → README/ROADMAP updates → commit + tag.
