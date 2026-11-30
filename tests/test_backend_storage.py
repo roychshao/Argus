@@ -117,6 +117,20 @@ def test_raw_id_conflict_never_mutates(store):
     assert store.get_raw(rec["raw_id"].rsplit("/", 1)[1])["payload"] == {"text": "hello"}
 
 
+def test_raw_duplicate_comparison_is_payload_only(store):
+    # Task 3 review fix (controller ruling): received_at is an ingestion-side
+    # stamp, not event content. Same event_id, byte-identical payload,
+    # DIFFERENT received_at -> duplicate (never id-conflict), and the stored
+    # row keeps the FIRST received_at verbatim (先到為事實, no rewrite).
+    rec = raw_record()
+    assert store.write_raw(rec) == ("accepted", None)
+    restamped = {**rec, "received_at": "2027-06-01T12:34:56Z"}
+    assert store.write_raw(restamped) == ("duplicate", None)
+    got = store.get_raw(rec["raw_id"].rsplit("/", 1)[1])
+    assert got["received_at"] == rec["received_at"]
+    assert got["payload"] == rec["payload"]
+
+
 def test_iter_raw_dataset_filter(store):
     a = raw_record(event_id="0190a000-0000-7000-8000-00000000000a", dataset_id="live")
     b = raw_record(event_id="0190b000-0000-7000-8000-00000000000b", dataset_id="d-1")

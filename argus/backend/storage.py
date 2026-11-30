@@ -25,6 +25,15 @@ sort_keys before comparing, so wire key order can never fabricate an
 id-conflict; payloads/records are stored as TEXT via
 json.dumps(..., sort_keys=True, separators=(",", ":")).
 
+On the raw plane, "content" is the payload JSON ONLY (contract phrase:
+同 id、同內容 — 內容 = payload). received_at is an ingestion-side stamp,
+not event content, so it is excluded from the duplicate/id-conflict
+comparison (Task 3 review fix, controller ruling): a re-submit of an
+identical payload under a different received_at is a duplicate, and the
+stored row keeps its FIRST-arrival received_at verbatim (先到為事實).
+dataset_id is already carried in the raw_id key itself; runtime/native_id
+ride along as honest first-arrival metadata, never rewritten.
+
 The interpretation and activity tables expose no mutate path at all:
 re-appending an identical row is a no-op; re-appending different content
 under an existing id raises ValueError("id-conflict"). This store never
@@ -136,6 +145,13 @@ class Store:
         The indexed event_id column is the last segment of raw_id
         ('raw://<dataset_id>/<event_id>' — storage-policy §1: raw and
         canonical share one UUID, that pairing is the audit trail).
+
+        Duplicate comparison is the payload JSON ONLY (canonicalized via
+        _canonical_json). received_at is an ingestion-side stamp, not
+        event content — it is excluded so that Task 5's live /ingest can
+        never turn an identical-payload re-submit into an id-conflict
+        (Task 3 review fix, controller ruling). The stored row is never
+        rewritten: first arrival's received_at is the fact.
         """
         key = raw["raw_id"]
         event_id = key.rsplit("/", 1)[-1]
@@ -150,8 +166,7 @@ class Store:
         )
         with self._lock:
             row = self._con.execute(
-                "SELECT received_at, dataset_id, runtime, native_id, payload "
-                "FROM raw WHERE raw_id = ?", (key,)
+                "SELECT payload FROM raw WHERE raw_id = ?", (key,)
             ).fetchone()
             if row is None:
                 self._con.execute(
@@ -161,7 +176,7 @@ class Store:
                 )
                 self._con.commit()
                 return ("accepted", None)
-            if row == params[2:]:
+            if row[0] == params[-1]:
                 return ("duplicate", None)
             return ("rejected", "id-conflict")
 
