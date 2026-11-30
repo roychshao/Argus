@@ -65,7 +65,7 @@ Argus 是一個 **Standalone、Local-first、Agent-Agnostic 的 Observability Pl
   - Event ID、Idempotency、Ordering、Retry、Offline Buffer 的**規格**(實作在 v0.0.3)。
   - Hermes 專屬解析與方法論解讀在架構上分離(Normalizer vs Adapter)。
   - 現有 Hermes Plugin 保留為相容性入口。
-- **Deliverables**:架構設計文件、Event Schema 文件、Integration/Normalizer/Adapter interfaces 程式碼骨架、API contract(OpenAPI/JSON Schema 擇一固定格式)、資料流與元件責任圖、contract tests。
+- **Deliverables**:架構設計文件、Event Schema 文件、Integration/Normalizer/Adapter interfaces 程式碼骨架、API contract(格式=OpenAPI,Roy 11/30 定案;event schema 內嵌 components/schemas)、資料流與元件責任圖、contract tests。
 - **Acceptance Criteria**:
   1. 一份文件能让不熟悉 Argus 的人正確實作一個新 Runtime Integration。
   2. Contract tests:现有 Hermes replay 資料經新 Event Protocol 往返(raw→canonical→query)語義不丟失。
@@ -112,7 +112,8 @@ Argus 是一個 **Standalone、Local-first、Agent-Agnostic 的 Observability Pl
 ## 已定案 vs 待驗證
 
 **已定案(本文件)**:六段管線職責分工;Integration≠Collector;Datasource=對 Backend 不是對 Runtime;Raw/Canonical 分離;雙匯入路徑同模型;read-only;OTLP 暫不實作。
-**待 v0.0.2 定案**:Event Protocol 欄位級細節、Idempotency/ordering 機制選型、Ingestion API 形態(HTTP POST 批 vs 流)。
+**已定案(11/30 補記)**:API contract 格式=OpenAPI;事件採**扁平 CanonicalEvent+tree-reference**,不採 OTel 三層包覆(設計=docs/superpowers/specs/2026-11-30-argus-v002-kickoff.md)。
+**待 v0.0.2 定案**:Event Protocol 欄位級細節(kind 枚舉定稿)、Idempotency/ordering 機制選型、Ingestion API 形態(HTTP POST 批 vs 流)。
 **待 v0.0.3 定案**:技術選型全部(React/SSE/Docker 等皆 proposed)。
 **待未來驗證**:OTLP 相容性、多 Argus Instance  federated 查詢、Claude Code/Codex 實際可攔的資料面。
 
