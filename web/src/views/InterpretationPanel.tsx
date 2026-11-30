@@ -1,5 +1,6 @@
 // InterpretationPanel — the read face of the revision chain on a run detail.
-//   current: latest record (null + empty history -> honest '尚未辨識')
+//   current: latest record (null + empty history -> honest '尚未辨識';
+//     a FAILED fetch -> '解讀記錄載入失敗' + retry — CT2, never conflated)
 //   evidence: each row drill-downable — fingerprint refs locate the canonical
 //     event via paged /events (cap MAX_EVIDENCE_PAGES, truncated shown '...more
 //     pages'), declared refs render as a static provenance line.
@@ -126,9 +127,33 @@ function RecordBody({ ds, runId, rec }:
   );
 }
 
-export default function InterpretationPanel({ ds, data, runId }:
-  { ds: DataSourceEntry; data: InterpretationResponse | null; runId: string }) {
+export default function InterpretationPanel({ ds, data, runId, error, onRetry }:
+  { ds: DataSourceEntry; data: InterpretationResponse | null; runId: string;
+    error?: string | null; onRetry?: () => void }) {
   const [showHistory, setShowHistory] = useState(false);
+
+  // CT2 (blade-7 review w1): a FAILED fetch is its own honest state —
+  // '解讀記錄載入失敗' + retry — never collapsed into '尚未辨識'. A genuine
+  // {current:null, history:[]} still reads as 尚未辨識 (classifier:
+  // interpState.ts, pinned by interpState.test.ts).
+  if (error != null) {
+    return (
+      <section className="bg-panel rounded-lg p-4 border border-alert/40">
+        <h2 className="font-semibold">辨識解讀</h2>
+        <p className="text-sm text-alert mt-1" role="alert">
+          解讀記錄載入失敗：{error}
+        </p>
+        {onRetry && (
+          <button
+            onClick={onRetry}
+            className="mt-2 min-h-[40px] px-3 rounded border border-ink/20 text-sm hover:border-accent/40"
+          >
+            重試載入
+          </button>
+        )}
+      </section>
+    );
+  }
 
   if (!data || (data.current === null && data.history.length === 0)) {
     return (

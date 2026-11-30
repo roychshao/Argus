@@ -58,7 +58,15 @@ export function loadEntries(s?: StorageLike): DataSourceEntry[] {
 
 export function saveEntries(entries: DataSourceEntry[], s?: StorageLike): void {
   store(s).setItem(STORAGE_KEY, JSON.stringify(entries));
+  // CT3 (blade-7 review w2): same-tab registry changes are invisible to the
+  // 'storage' event (cross-tab only) — announce them so App can rebind the
+  // SSE client to the new active datasource.
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event(REGISTRY_EVENT));
+  }
 }
+
+export const REGISTRY_EVENT = "argus:registry-changed";
 
 // First run seeds one same-origin datasource: '' resolves through the vite
 // dev proxy to localhost:8230 and is same-origin against the served build.

@@ -99,6 +99,7 @@ export default function RunDetail({ runId, invalidateSignal }:
   const [ds] = useState<DataSourceEntry[]>(() => loadEntries());
   const [detail, setDetail] = useState<RunDetailData | null>(null);
   const [interp, setInterp] = useState<InterpretationResponse | null>(null);
+  const [interpError, setInterpError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [openStage, setOpenStage] = useState<number | null>(null);
@@ -108,12 +109,19 @@ export default function RunDetail({ runId, invalidateSignal }:
     setLoading(true);
     setError(null);
     try {
+      // CT2: the interpretation fetch failure is KEPT, not swallowed —
+      // the panel shows '解讀記錄載入失敗' + retry instead of pretending
+      // the run has no records. The run detail itself still renders.
       const [d, i] = await Promise.all([
         fetchRunDetail(ds[0], runId),
-        getRunInterpretation(ds[0], runId).catch(() => null), // bonus context, never fatal
+        getRunInterpretation(ds[0], runId).then(
+          (r) => ({ ok: true as const, r }),
+          (e: unknown) => ({ ok: false as const,
+                             message: e instanceof Error ? e.message : String(e) })),
       ]);
       setDetail(d);
-      setInterp(i);
+      if (i.ok) { setInterp(i.r); setInterpError(null); }
+      else { setInterp(null); setInterpError(i.message); }
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -170,7 +178,9 @@ export default function RunDetail({ runId, invalidateSignal }:
         ))}
       </ol>
 
-      {ds[0] && <InterpretationPanel ds={ds[0]} runId={runId} data={interp} />}
+      {ds[0] && <InterpretationPanel ds={ds[0]} runId={runId} data={interp}
+                                     error={interpError}
+                                     onRetry={() => void load()} />}
     </div>
   );
 }

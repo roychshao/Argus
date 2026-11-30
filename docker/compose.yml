@@ -1,0 +1,13 @@
+# single-service deployment: backend + built dashboard + sqlite volume.
+# build context is the repo ROOT (../) because the Dockerfile COPYs both
+# argus/ (python) and web/ (dashboard build stage).
+services:
+  argus:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    ports:
+      - "8230:8230"
+    volumes:
+      - ./argus-data:/data
+    restart: unless-stopped

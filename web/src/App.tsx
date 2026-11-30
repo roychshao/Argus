@@ -9,7 +9,7 @@ import RunsList from "./views/RunsList";
 import RunDetail from "./views/RunDetail";
 import Datasources from "./views/Datasources";
 import { connectLive, type LiveStatus } from "./live";
-import { loadEntries } from "./registry";
+import { loadEntries, REGISTRY_EVENT } from "./registry";
 
 export function parseRoute(hash: string): { view: string; param?: string } {
   const path = hash.replace(/^#/, "") || "/";
@@ -52,13 +52,33 @@ export default function App() {
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
 
+  // CT3 (blade-7 review w2): the live connection follows the ACTIVE
+  // datasource endpoint. Registry lives in localStorage: cross-tab edits
+  // ride the 'storage' event, same-tab edits ride REGISTRY_EVENT (fired by
+  // saveEntries), and navigating back from #/datasources rides hashchange.
+  // The effect deps on the endpoint STRING, so a change closes the old
+  // EventSource cleanly (connectLive().close) before opening the new one.
+  const [endpoint, setEndpoint] = useState<string | null>(
+    () => loadEntries()[0]?.endpoint ?? null);
+
   useEffect(() => {
-    const ds = loadEntries()[0];
-    if (!ds) {
+    const sync = () => setEndpoint(loadEntries()[0]?.endpoint ?? null);
+    window.addEventListener("hashchange", sync);
+    window.addEventListener("storage", sync);
+    window.addEventListener(REGISTRY_EVENT, sync);
+    return () => {
+      window.removeEventListener("hashchange", sync);
+      window.removeEventListener("storage", sync);
+      window.removeEventListener(REGISTRY_EVENT, sync);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (endpoint === null) {
       setLiveStatus("offline");
       return;
     }
-    return connectLive(ds.endpoint, {
+    return connectLive(endpoint, {
       onStatus: setLiveStatus,
       onFrame: () => {
         // debounce bursts: one invalidate per frame window
@@ -69,6 +89,10 @@ export default function App() {
         }, 300);
       },
     }).close;
+  }, [endpoint]);
+
+  useEffect(() => () => {
+    if (timerRef.current) clearTimeout(timerRef.current);
   }, []);
 
   return (

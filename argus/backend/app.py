@@ -16,14 +16,24 @@ error.code "run-not-found".
 
 Lifespan binds the asyncio loop into the EventBus so threadpool route
 handlers can publish from their worker threads (sse.py).
+
+v0.0.3 blade 8 (CT1): ``build_app()`` is the zero-arg uvicorn factory —
+``uvicorn argus.backend.app:build_app --factory``. It reads ARGUS_DB
+(default ``~/.argus/argus.db``, parents created) and ARGUS_DATA (the dir
+holding declared.toml; consumed at scan time by ingest.declared_with_warning),
+assembles the SAME routes as create_app (one shared assembly function, no
+fork), and serves the built web dashboard (web/dist) from the same origin.
+create_app(store, bus) is untouched for tests.
 """
 import asyncio
 import json
+import os
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -33,7 +43,7 @@ from .query import (decode_cursor, interpretation_view, instance_info,
 from .sse import EventBus
 from .storage import Store, json_bytes_default
 
-__all__ = ["create_app"]
+__all__ = ["create_app", "build_app", "web_dist"]
 
 
 def _envelope(code: str, message: str) -> dict:
@@ -197,3 +207,84 @@ def create_app(store: Store, bus: EventBus | None = None) -> FastAPI:
         return StreamingResponse(frames(), media_type="text/event-stream")
 
     return app
+
+
+# ------------------------------------------------- deployment factory (CT1)
+
+#: Repo-layout default for the built dashboard; tests monkeypatch this seam
+#: (build_app calls web_dist() at request time through the closure below).
+WEB_DIST = Path(__file__).resolve().parents[2] / "web" / "dist"
+
+NOT_BUILT_NOTE = ("web not built — run `npm ci && npm run build` in web/ "
+                  "(the JSON API surface is unaffected)")
+
+
+def web_dist() -> Path:
+    """Where the built dashboard lives. ARGUS_WEB_DIST overrides the repo-
+    layout default (deployments with a different tree, e.g. docker where the
+    package lands in site-packages); tests monkeypatch WEB_DIST directly."""
+    env = os.environ.get("ARGUS_WEB_DIST")
+    return Path(env) if env else WEB_DIST
+
+
+def build_app() -> FastAPI:
+    """Zero-arg uvicorn factory: `uvicorn argus.backend.app:build_app --factory`.
+
+    ENV: ARGUS_DB (store path, default ~/.argus/argus.db, parents created);
+    ARGUS_DATA (dir holding declared.toml — read at scan time by
+    ingest.declared_with_warning; defaulted to ~/.argus here). Assembles the
+    SAME routes as create_app (one assembly function, ruling R-G spirit) and
+    additionally serves web/dist from the same origin.
+    """
+    db_path = Path(os.environ.get("ARGUS_DB")
+                   or (Path.home() / ".argus" / "argus.db")).expanduser()
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    os.environ.setdefault("ARGUS_DATA", str(Path.home() / ".argus"))
+    store = Store(db_path)
+    app = create_app(store)
+
+    inner_lifespan = app.router.lifespan_context
+
+    @asynccontextmanager
+    async def _lifespan(_app: FastAPI):
+        async with inner_lifespan(_app):
+            yield
+        store.close()              # deployments: release the sqlite handle
+
+    app.router.lifespan_context = _lifespan
+    _mount_web(app)
+    return app
+
+
+def _mount_web(app: FastAPI) -> None:
+    """Serve the built dashboard from the API's own origin (blade 8: the
+    blade-7 /tmp dist proxy dies with CT1). Registered AFTER every API route,
+    so /api/v1/* and /ingest keep matching their own handlers first; the only
+    API-surface overlap left is a GET on the POST-only /ingest, which is
+    re-raised as 405 through the standard handler (zero behaviour change vs
+    create_app) — a contract-missing api/* GET answers via the ErrorEnvelope.
+    """
+    built = web_dist().is_dir() and (web_dist() / "index.html").is_file()
+    base = web_dist().resolve()
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    async def web(full_path: str):
+        if full_path == "ingest":
+            raise StarletteHTTPException(status_code=405)
+        if full_path == "api" or full_path.startswith("api/"):
+            return JSONResponse(_envelope("not-found", "no such route"),
+                                status_code=404)
+        if not built:
+            return JSONResponse({"web": NOT_BUILT_NOTE})
+        candidate = (base / full_path) if full_path else base / "index.html"
+        try:
+            candidate = candidate.resolve()
+        except OSError:
+            candidate = base  # unroutable path -> treated as missing below
+        if candidate.is_dir():
+            candidate = candidate / "index.html"
+        if candidate.is_relative_to(base) and candidate.is_file():
+            return FileResponse(candidate)
+        return JSONResponse(_envelope("not-found",
+                                      f"no such path: /{full_path}"),
+                            status_code=404)

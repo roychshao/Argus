@@ -1,0 +1,33 @@
+# Argus packaging (v0.0.3 blade 8, deployment knife): makes `pip install -e .`
+# and the docker multi-stage `pip install .` real. The Hermes plugin install
+# path (README §Install: copy the directory into ~/.hermes/plugins/) is
+# unaffected — pyproject.toml ships with the plugin tree but the host never
+# reads it. Runtime deps are exactly the standalone backend's imports; the
+# replay core (argus/events|trace|sources|adapters) stays stdlib-only.
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "argus"
+version = "0.0.3"
+description = "Local-first, agent-agnostic agent-run observability: standalone ingest/query/SSE backend + dashboard (Hermes plugin remains the compatibility entry)"
+requires-python = ">=3.13"
+dependencies = [
+  "fastapi>=0.115",
+  "uvicorn>=0.30",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest",
+  "httpx",        # fastapi TestClient
+  "jsonschema",   # contract example lint (tests/test_contracts.py)
+  "PyYAML",       # openapi parsing in the same lint
+]
+
+[tool.setuptools.packages.find]
+include = ["argus*"]
+
+[tool.setuptools.package-data]
+"argus.backend.normalizers" = ["maps/*.toml"]
