@@ -21,9 +21,10 @@ Cache (ruling 2): _load_classified results memoized per
 (home, max-mtime of state.db + sessions dir); any change invalidates.
 
 Read-only everywhere: sqlite opens only through sources' `mode=ro` gate; this
-module never writes and never creates a db file.  _query_sessions is reused
-from sources (same package) solely to rebuild degraded listings after an
-OSError — the public list_runs cannot return on that failure mode.
+module never writes and never creates a db file.  sources._query_sessions is
+reached (module-attribute access, same package) solely to rebuild degraded
+listings after an OSError — the public list_runs cannot return on that failure
+mode; see the checkpoint-reconciliation comment in _load_classified.
 """
 
 import os
@@ -33,10 +34,10 @@ from pathlib import Path
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 
+from argus import sources
 from argus.adapters.superpowers import classify
 from argus.sources import (
     UnknownSession,
-    _query_sessions,  # same-package internal: degraded-listing salvage only
     get_run_detail,
     list_runs,
 )
@@ -141,19 +142,29 @@ def _load_classified(home: Path) -> tuple[list[Run], list[str]]:
     except (sqlite3.Error, OSError) as exc:
         # sources guards sqlite errors; the OSError gap (transcript open) is
         # ours to catch (Task-3 parked minor): salvage per-row, never 500.
+        #
+        # KNOWN CHECKPOINT-RECONCILIATION SITE (Task 5 review fix): the
+        # 3-tuple row shape and the top-level rule (parent_id IS NULL) below
+        # MIRROR schema facts that authoritatively live in sources
+        # (_mapping — UNVERIFIED) / sources.list_runs; the public API cannot
+        # return on this failure mode, so salvage reaches into
+        # sources._query_sessions (attribute access, monkeypatch-visible).
+        # Reconcile with sources when _mapping is verified against real data.
         warnings.append(f"listing degraded by unreadable transcript: {exc}")
         try:
-            rows = sorted(((sid, c) for sid, p, c in _query_sessions(home) if p is None),
+            rows = sorted(((sid, c) for sid, p, c in sources._query_sessions(home) if p is None),
                           key=lambda r: (r[1] or "", str(r[0])), reverse=True)
-        except sqlite3.Error as inner:
-            return [], warnings + [f"db salvage failed: {inner}"]
-        runs = []
-        for sid, created in rows[:100]:  # parity with _mapping['max_list_runs']
-            try:
-                runs.append(_classify_full(home, get_run_detail(home, sid)))
-            except (UnknownSession, sqlite3.Error, OSError):
-                runs.append(_unknown_row(sid, created))  # the broken row only
-        return runs, warnings
+            runs = []
+            for sid, created in rows[:sources._mapping["max_list_runs"]]:
+                try:
+                    runs.append(_classify_full(home, get_run_detail(home, sid)))
+                except (UnknownSession, sqlite3.Error, OSError):
+                    runs.append(_unknown_row(sid, created))  # the broken row only
+            return runs, warnings
+        except Exception as inner:  # never-500: widened catch — a row-shape
+            # change in sources raises ValueError on unpack, not sqlite3.Error;
+            # degrade to an empty list with an honest warning instead.
+            return [], warnings + [f"db salvage failed: {type(inner).__name__}: {inner}"]
     runs = []
     for row in tops:
         try:

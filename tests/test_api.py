@@ -170,6 +170,26 @@ def test_gets_are_strictly_read_only(client, family_home, monkeypatch):
     assert not list(family_home.glob("*.db-*"))  # no -wal/-journal sidecars
 
 
+def test_salvage_shape_change_never_500(client, family_home, monkeypatch):
+    """Task 5 fix round 1: salvage mirrors sources' UNVERIFIED row shape.
+    A shape drift (here: 2-tuples instead of 3) raises ValueError on unpack,
+    NOT sqlite3.Error — the widened Exception catch must still degrade to
+    200 + honest warning, never a 500."""
+    from argus import sources as argus_sources
+    def boom(home):  # drive us into the salvage branch
+        raise OSError("simulated unreadable transcript")
+    monkeypatch.setattr(plugin_api, "list_runs", boom)
+    monkeypatch.setattr(argus_sources, "_query_sessions",
+                        lambda home: [("x", "2026-01-02T09:00:00")])  # 2-tuple drift
+    monkeypatch.setenv("HERMES_HOME", str(family_home))
+    res = client.get("/runs")
+    assert res.status_code == 200
+    body = res.json()
+    assert body["runs"] == []
+    assert any("salvage failed" in w and "ValueError" in w
+               for w in body["warnings"])
+
+
 def test_router_is_module_level_and_import_pure():
     from fastapi import APIRouter
     assert isinstance(plugin_api.router, APIRouter)
