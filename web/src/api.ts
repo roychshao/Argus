@@ -1,0 +1,185 @@
+// Typed client for the Argus v0.0.3 HTTP surface (contracts/argus.openapi.yaml
+// frozen at a4258d5). Base URL always comes from the registry entry.
+// 4xx/5xx carry the ErrorEnvelope {error:{code,message,details?}} shape.
+
+export interface DataSourceEntry {
+  name: string;
+  endpoint: string; // "" == same origin (dev proxy / backend serves dist)
+  connection_type: "http";
+  auth: null;
+  status: "unknown" | "online" | "offline";
+  last_checked: string | null;
+  last_error?: string | null;
+}
+
+export interface InstanceInfo {
+  name: string;
+  version: string;
+  api_version: string;
+  dataset_ids: string[];
+  capabilities: { live_stream: boolean; contract_version?: string };
+}
+
+export type RunStatus = "done" | "failed" | "running" | "unknown";
+
+export interface RunSummary {
+  run_id: string;
+  title: string | null;
+  started: string | null;
+  methodology: string;
+  stages_done: number;
+  stages_total: number;
+  status: RunStatus;
+  dev_activity?: boolean | null; // absent == not asserted — tolerate
+}
+
+export interface RunListPage {
+  items: RunSummary[];
+  next_cursor: string | null;
+}
+
+export interface ToolCall {
+  name: string;
+  ok: boolean;
+  ts: string | null;
+  args: string | null;
+}
+
+export interface RunWorker {
+  session_id: string | null;
+  model: string | null;
+  goal: string | null;
+  summary: string | null;
+  tools: ToolCall[];
+  status: RunStatus;
+  tools_total: number;
+}
+
+export interface RunStage {
+  name: string;
+  kind: "plan_task" | "review" | "gate" | "other";
+  status: RunStatus;
+  started: string | null;
+  ended: string | null;
+  worker: RunWorker | null;
+}
+
+export interface RunDetail {
+  run_id: string;
+  title: string | null;
+  started: string | null;
+  methodology: string;
+  dev_activity?: boolean | null;
+  stages: RunStage[];
+}
+
+export interface CanonicalEvent {
+  event_id: string;
+  occurred_at: string;
+  source: { runtime: string; native_id: string; native_type: string; raw_ref: string };
+  trace: { run_id: string; stage_id?: string | null; worker_id?: string | null; parent_worker_id?: string | null };
+  seq: number;
+  kind: string;
+  payload: Record<string, unknown>;
+  metadata?: Record<string, unknown>;
+}
+
+export interface EventPage {
+  items: CanonicalEvent[];
+  next_after_seq: number | null;
+}
+
+export interface Evidence {
+  type: "fingerprint" | "declared";
+  ref: string;
+  value: string;
+}
+
+export interface InterpretationRecord {
+  interpretation_id: string;
+  run_id: string;
+  methodology: string | null;
+  dev_activity: boolean | null;
+  evidence: Evidence[];
+  supersedes: string | null;
+  produced_by: string;
+  created_at: string;
+}
+
+export interface InterpretationResponse {
+  current: InterpretationRecord | null;
+  history: InterpretationRecord[];
+}
+
+export interface ListRunsParams {
+  runtime?: string;
+  methodology?: string;
+  status?: RunStatus | "";
+  limit?: number;
+  cursor?: string;
+}
+
+export class ApiError extends Error {
+  code: string;
+  status: number;
+  constructor(code: string, message: string, status = 0) {
+    super(message);
+    this.code = code;
+    this.status = status;
+  }
+}
+
+const base = (d: DataSourceEntry): string =>
+  d.endpoint.replace(/\/+$/, "");
+
+async function request<T>(d: DataSourceEntry, path: string, params?: Record<string, string | number | undefined>): Promise<T> {
+  const url = new URL(base(d) + path, window.location.href);
+  if (params) {
+    for (const [k, v] of Object.entries(params)) {
+      if (v !== undefined && v !== "") url.searchParams.set(k, String(v));
+    }
+  }
+  const rel = base(d) + path + (url.search || "");
+  let res: Response;
+  try {
+    res = await fetch(rel);
+  } catch (e) {
+    throw new ApiError("network", `無法連線到資料源（${e instanceof Error ? e.message : String(e)}）`);
+  }
+  if (!res.ok) {
+    let code = `http-${res.status}`;
+    let message = res.statusText || "請求失敗";
+    try {
+      const body = await res.json();
+      if (body && body.error) {
+        code = body.error.code ?? code;
+        message = body.error.message ?? message;
+      }
+    } catch {
+      /* non-JSON error body — keep the http-status code */
+    }
+    throw new ApiError(code, message, res.status);
+  }
+  return (await res.json()) as T;
+}
+
+export const getInstanceInfo = (d: DataSourceEntry): Promise<InstanceInfo> =>
+  request(d, "/api/v1/instance");
+
+export const listRuns = (d: DataSourceEntry, params: ListRunsParams = {}): Promise<RunListPage> =>
+  request(d, "/api/v1/runs", {
+    runtime: params.runtime,
+    methodology: params.methodology,
+    status: params.status,
+    limit: params.limit,
+    cursor: params.cursor,
+  });
+
+export const getRunDetail = (d: DataSourceEntry, runId: string): Promise<RunDetail> =>
+  request(d, `/api/v1/runs/${encodeURIComponent(runId)}`);
+
+export const listRunEvents = (d: DataSourceEntry, runId: string, afterSeq?: number, limit?: number): Promise<EventPage> =>
+  request(d, `/api/v1/runs/${encodeURIComponent(runId)}/events`, { after_seq: afterSeq, limit });
+
+export const getRunInterpretation = (d: DataSourceEntry, runId: string): Promise<InterpretationResponse> =>
+  request(d, `/api/v1/runs/${encodeURIComponent(runId)}/interpretation`);

@@ -1,0 +1,130 @@
+// Datasource Registry — Dashboard LOCAL state in localStorage under
+// 'argus.datasources' (integration-contract §3; NOT a backend endpoint).
+// ping() NEVER throws: failure returns {ok:false, error} so the UI can show
+// an honest offline state (Review Focus 5).
+
+import type { DataSourceEntry, InstanceInfo } from "./api";
+
+export const STORAGE_KEY = "argus.datasources";
+export const PING_TIMEOUT_MS = 5000;
+
+export interface PingResult {
+  ok: boolean;
+  info?: InstanceInfo;
+  error?: string;
+}
+
+interface StorageLike {
+  getItem(k: string): string | null;
+  setItem(k: string, v: string): void;
+}
+
+const memoryFallback = (() => {
+  const m = new Map<string, string>();
+  return {
+    getItem: (k: string) => (m.has(k) ? m.get(k)! : null),
+    setItem: (k: string, v: string) => { m.set(k, v); },
+  };
+})();
+
+const store = (s?: StorageLike): StorageLike =>
+  s ?? (typeof globalThis.localStorage !== "undefined" ? globalThis.localStorage : memoryFallback);
+
+export function loadEntries(s?: StorageLike): DataSourceEntry[] {
+  const raw = store(s).getItem(STORAGE_KEY);
+  if (!raw) return defaultEntries();
+  try {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return defaultEntries();
+    return parsed as DataSourceEntry[];
+  } catch {
+    return defaultEntries(); // corrupt storage degrades honestly, never crashes
+  }
+}
+
+export function saveEntries(entries: DataSourceEntry[], s?: StorageLike): void {
+  store(s).setItem(STORAGE_KEY, JSON.stringify(entries));
+}
+
+// First run seeds one same-origin datasource: '' resolves through the vite
+// dev proxy to localhost:8230 and is same-origin against the served build.
+function defaultEntries(): DataSourceEntry[] {
+  return [
+    {
+      name: "本機 Argus",
+      endpoint: "",
+      connection_type: "http",
+      auth: null,
+      status: "unknown",
+      last_checked: null,
+    },
+  ];
+}
+
+export function addEntry(entries: DataSourceEntry[], entry: DataSourceEntry): DataSourceEntry[] {
+  return [...entries, entry];
+}
+
+export function updateEntry(
+  entries: DataSourceEntry[],
+  name: string,
+  patch: Partial<DataSourceEntry>,
+): DataSourceEntry[] {
+  return entries.map((e) => (e.name === name ? { ...e, ...patch } : e));
+}
+
+export function removeEntry(entries: DataSourceEntry[], name: string): DataSourceEntry[] {
+  return entries.filter((e) => e.name !== name);
+}
+
+export interface PingOptions {
+  timeoutMs?: number;
+  fetchImpl?: typeof fetch;
+}
+
+export async function ping(endpoint: string, opts: PingOptions = {}): Promise<PingResult> {
+  const timeoutMs = opts.timeoutMs ?? PING_TIMEOUT_MS;
+  const doFetch = opts.fetchImpl ?? fetch;
+  const url = endpoint.replace(/\/+$/, "") + "/api/v1/instance";
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await doFetch(url, { signal: ctrl.signal });
+    if (!res.ok) {
+      let message = `HTTP ${res.status}`;
+      try {
+        const body = await res.json();
+        if (body?.error?.message) message = body.error.message;
+      } catch { /* envelope-less failure */ }
+      return { ok: false, error: message };
+    }
+    const info = (await res.json()) as InstanceInfo;
+    return { ok: true, info };
+  } catch (e) {
+    const msg = e instanceof Error && e.name === "AbortError"
+      ? `連線逾時（>${Math.round(timeoutMs / 1000)} 秒）`
+      : e instanceof Error ? e.message : String(e);
+    return { ok: false, error: msg };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// Ping + persist the honest online/offline state on the entry. Never throws.
+export async function pingAndMark(
+  entries: DataSourceEntry[],
+  name: string,
+  opts: PingOptions = {},
+  s?: StorageLike,
+): Promise<{ entries: DataSourceEntry[]; result: PingResult }> {
+  const target = entries.find((e) => e.name === name);
+  if (!target) throw new Error(`unknown datasource: ${name}`);
+  const result = await ping(target.endpoint, opts);
+  const next = updateEntry(entries, name, {
+    status: result.ok ? "online" : "offline",
+    last_checked: new Date().toISOString(),
+    last_error: result.ok ? null : result.error ?? "unknown error",
+  });
+  saveEntries(next, s);
+  return { entries: next, result };
+}
