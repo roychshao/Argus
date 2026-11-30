@@ -1,0 +1,14 @@
+{
+  "event_id": "0194a6b0-0000-4000-8000-0000000000d4",
+  "occurred_at": "2026-11-30T04:10:00.000Z",
+  "source": {
+    "runtime": "hermes",
+    "native_id": "evt-9303",
+    "native_type": "assistant_message",
+    "raw_ref": "raw://hermes/2026-11-30/evt-9303"
+  },
+  "trace": { "run_id": "run-2026-11-30-0005" },
+  "seq": 1,
+  "kind": "message",
+  "payload": { "role": "user", "text": "event_id here is a UUIDv4, not v7." }
+}
