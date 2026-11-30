@@ -1,0 +1,29 @@
+# Argus activity map for the `hermes` runtime — data file, not code.
+# Contract: contracts/activity-taxonomy.md §Mapping (shape) and §Version
+# (mapping_version "hermes-v1": bump the suffix when these rows change).
+# key = Hermes-native tool name (verbatim string), value = §Vocabulary
+# category (closed ten: READ WRITE EXECUTE TEST VCS SPAWN REVIEW
+# COMMUNICATE META UNKNOWN).
+# UNKNOWN IRON RULE: a tool not listed here is UNKNOWN — no name-similarity
+# guessing, no default category. Only tools VERIFIED present in the hermes
+# runtime vocabulary (argus/runtimes/hermes.py probe constants + the live
+# Hermes tool surface) are listed.
+
+[tool]
+read_file = "READ"
+search_files = "READ"
+session_search = "READ"
+vision_analyze = "READ"
+web_search = "READ"
+web_extract = "READ"
+write_file = "WRITE"
+patch = "WRITE"
+terminal = "EXECUTE"
+execute_code = "EXECUTE"
+process_manage = "EXECUTE"
+browser_exec = "EXECUTE"
+text_to_speech = "COMMUNICATE"
+delegate_task = "SPAWN"
+skills_list = "META"
+skill_view = "META"
+skill_manage = "META"

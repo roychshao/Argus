@@ -1,6 +1,6 @@
 """SQLite persistence for the v0.0.3 standalone backend (blade 2).
 
-Four append-friendly stores in one WAL database (design spec §架構):
+Five append-friendly stores in one WAL database (design spec §架構):
 
     raw            RawEvent Store — permanent, append-only (storage-policy §1, §4)
     canonical      Canonical Store — derived, rebuildable from raw (§3)
@@ -9,6 +9,13 @@ Four append-friendly stores in one WAL database (design spec §架構):
                    §Record, field-for-field (8 columns)
     activity_index activity taxonomy index — derived; the row shape is
                    contracts/activity-taxonomy.md §Index, field-for-field
+    import_manifest (dataset_id, native_key) -> event_id, append-only — the
+                   importer's id-determinism ledger (Task 3 ruling R1): the
+                   first import of a dataset mints UUIDv7s and records them;
+                   re-import reuses the recorded ids so every event lands
+                   `duplicate` (Review Focus 3). native_key is
+                   '<native_type>:<native_id>' of the raw row. manifest_put
+                   is the ONLY insert path; it never updates or deletes.
 
 Idempotency is honest and identical on both event stores (storage-policy §3):
 same id + same content -> ("duplicate", None); same id + different content
@@ -90,6 +97,15 @@ _DDL = (
         mapping_version TEXT NOT NULL
     )
     """,
+    """
+    CREATE TABLE IF NOT EXISTS import_manifest (
+        dataset_id TEXT NOT NULL,
+        native_key TEXT NOT NULL,
+        event_id   TEXT NOT NULL UNIQUE
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS manifest_lookup ON import_manifest"
+    " (dataset_id, native_key)",
 )
 
 
@@ -189,7 +205,18 @@ class Store:
     def put_canonical(self, ev: dict) -> tuple[str, str | None]:
         """Idempotent append of a CanonicalEvent dict (same semantics as
         write_raw; run_id/seq/occurred_at/kind are derived query columns
-        that mirror the stored event JSON — the JSON is the fact)."""
+        that mirror the stored event JSON — the JSON is the fact).
+
+        Collision path, documented per the Task 2 review: the UNIQUE index
+        canonical_run_seq (run_id, seq) can refuse an insert even when the
+        event_id is fresh — a NEW event claiming a slot another event
+        already occupies (e.g. the same home imported under a second
+        dataset_id, whose events replay to identical (run_id, seq) keys).
+        The raw sqlite3.IntegrityError is caught here, rolled back, and
+        reported honestly as ("rejected", "seq-conflict"); the already
+        stored row is never touched. The event_id idempotency branch
+        (duplicate / id-conflict) is evaluated FIRST, so a re-put of an
+        existing event still answers duplicate regardless of its slot."""
         key = ev["event_id"]
         params = (
             key,
@@ -204,11 +231,17 @@ class Store:
                 "SELECT event FROM canonical WHERE event_id = ?", (key,)
             ).fetchone()
             if row is None:
-                self._con.execute(
-                    "INSERT INTO canonical (event_id, run_id, seq, occurred_at,"
-                    " kind, event) VALUES (?, ?, ?, ?, ?, ?)",
-                    params,
-                )
+                try:
+                    self._con.execute(
+                        "INSERT INTO canonical (event_id, run_id, seq, occurred_at,"
+                        " kind, event) VALUES (?, ?, ?, ?, ?, ?)",
+                        params,
+                    )
+                except sqlite3.IntegrityError:
+                    # UNIQUE(run_id, seq) slot taken — honest refusal, zero
+                    # mutation of the stored row (see docstring).
+                    self._con.rollback()
+                    return ("rejected", "seq-conflict")
                 self._con.commit()
                 return ("accepted", None)
             if row[0] == _canonical_json(ev):
@@ -358,6 +391,40 @@ class Store:
              "mapping_version": r[3]}
             for r in cur
         ]
+
+    # ------------------------------------------------------- import manifest
+
+    def manifest_put(self, dataset_id: str, native_key: str,
+                     event_id: str) -> None:
+        """Append one (dataset_id, native_key) -> event_id entry (ruling R1).
+        Append-only: an identical re-put is a no-op; a fresh id for an
+        existing key extends the ordered list (fan-out rows own several ids).
+        Append-only by construction — the manifest never mutates or drops a
+        row; it is the id ledger and nothing else."""
+        with self._lock:
+            row = self._con.execute(
+                "SELECT 1 FROM import_manifest WHERE dataset_id = ?"
+                " AND native_key = ? AND event_id = ?",
+                (dataset_id, native_key, event_id),
+            ).fetchone()
+            if row is None:
+                self._con.execute(
+                    "INSERT INTO import_manifest (dataset_id, native_key,"
+                    " event_id) VALUES (?, ?, ?)",
+                    (dataset_id, native_key, event_id),
+                )
+                self._con.commit()
+
+    def manifest_get(self, dataset_id: str, native_key: str) -> list[str]:
+        """Recorded ids in insertion (rowid) order — the order the importer
+        assigned them to the row's canonicalize() outputs, which is itself
+        deterministic given the same source rows (R1/R4 replay contract)."""
+        cur = self._con.execute(
+            "SELECT event_id FROM import_manifest WHERE dataset_id = ?"
+            " AND native_key = ? ORDER BY rowid ASC",
+            (dataset_id, native_key),
+        )
+        return [r[0] for r in cur]
 
     # -------------------------------------------------------------- plumbing
 

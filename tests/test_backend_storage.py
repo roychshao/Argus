@@ -159,6 +159,29 @@ def test_id_conflict_never_mutates(store):
     assert store.get_canonical(ev["event_id"])["payload"] == ev["payload"]
 
 
+def test_canonical_run_seq_collision_is_rejected_not_mutating(store):
+    # Task 2 review carry: the UNIQUE(run_id, seq) index (canonical_run_seq)
+    # refuses a fresh event_id that claims an occupied slot. Put A in
+    # (run-c, seq 5); a DIFFERENT event B with the same (run-c, 5) must be
+    # refused honestly and leave A byte-identical.
+    a = canonical_event("0190c300-0000-7000-8000-00000000000a",
+                        run_id="run-c", seq=5)
+    assert store.put_canonical(a) == ("accepted", None)
+    b = canonical_event("0190c301-0000-7000-8000-00000000000b",
+                        run_id="run-c", seq=5)
+    assert store.put_canonical(b) == ("rejected", "seq-conflict")
+    assert store.get_canonical(a["event_id"]) == a  # first arrival is the fact
+    assert store.get_canonical(b["event_id"]) is None
+    # the underlying index really is the guard: raw insert violates it loudly
+    with pytest.raises(sqlite3.IntegrityError):
+        store._con.execute(
+            "INSERT INTO canonical (event_id, run_id, seq, occurred_at,"
+            " kind, event) VALUES ('x', 'run-c', 5, 't', 'message', '{}')")
+        store._con.rollback()
+    # re-put of A still answers duplicate (idempotency branch precedes)
+    assert store.put_canonical(a) == ("duplicate", None)
+
+
 def test_canonical_by_run_seq_order_after_seq_limit(store):
     run = "run-sort"
     for i in (2, 10, 1, 3):
@@ -238,7 +261,6 @@ def test_interpretation_revision_chain_two_versions_latest_one(store):
 
 
 def test_interpretation_append_only_no_mutate_path(store):
-    src = sqlite3.connect  # noqa: F841  (keep import lint-neutral)
     r = interp_record("01913000-0000-7000-8000-000000000006")
     store.put_interpretation(r)
     with pytest.raises(ValueError):  # different content under same id -> refused
