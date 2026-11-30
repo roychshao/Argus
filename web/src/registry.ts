@@ -34,12 +34,49 @@ const store = (s?: StorageLike): StorageLike =>
 // fine and then crash render on e.target.name access. Guard every element;
 // if the array had members but NONE survive, storage is corrupt -> defaults.
 export function isEntry(v: unknown): v is DataSourceEntry {
+  return isHttpShape(v) && (v as Record<string, unknown>).connection_type === "http";
+}
+
+// Audit E: 'connection_type' is the ONLY thing that must not disqualify an
+// entry. Anything structurally sound (name+endpoint+connection_type strings)
+// survives the load; non-http ones are kept but pinned to an honest offline
+// state so the Datasources page can show them instead of swallowing data.
+interface LooseEntry extends Omit<DataSourceEntry, "connection_type"> {
+  connection_type: string;
+}
+
+function isStructuralEntry(v: unknown): v is LooseEntry {
   return (
     typeof v === "object" && v !== null && !Array.isArray(v) &&
     typeof (v as Record<string, unknown>).name === "string" &&
     typeof (v as Record<string, unknown>).endpoint === "string" &&
-    (v as Record<string, unknown>).connection_type === "http"
+    typeof (v as Record<string, unknown>).connection_type === "string"
   );
+}
+
+function isHttpShape(v: unknown): v is object {
+  return (
+    typeof v === "object" && v !== null && !Array.isArray(v) &&
+    typeof (v as Record<string, unknown>).name === "string" &&
+    typeof (v as Record<string, unknown>).endpoint === "string"
+  );
+}
+
+// Normalize one stored element: valid entry -> itself; non-http -> kept with
+// offline + reason (observability, never a silently missing row); anything
+// else -> null (malformed, same corruption guard as before).
+export function normalizeEntry(v: unknown): DataSourceEntry | null {
+  if (!isStructuralEntry(v)) return null;
+  if (v.connection_type === "http") {
+    // connection_type checked at runtime; literal-type of DataSourceEntry
+    // can't be narrowed from a `string`-typed property, so assert the shape.
+    return v as unknown as DataSourceEntry;
+  }
+  return {
+    ...v,
+    status: "offline",
+    last_error: "unsupported connection_type",
+  } as DataSourceEntry;
 }
 
 export function loadEntries(s?: StorageLike): DataSourceEntry[] {
@@ -48,7 +85,9 @@ export function loadEntries(s?: StorageLike): DataSourceEntry[] {
   try {
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return defaultEntries();
-    const good = parsed.filter(isEntry);
+    const good = parsed
+      .map(normalizeEntry)
+      .filter((e): e is DataSourceEntry => e !== null);
     if (good.length === 0 && parsed.length > 0) return defaultEntries();
     return good;
   } catch {

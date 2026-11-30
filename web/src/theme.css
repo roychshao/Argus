@@ -1,7 +1,16 @@
+@import "./tokens.css";
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 body {
   @apply bg-bg text-ink antialiased;
+}
+
+/* Global Constraints: keyboard focus must always be visible — 2px primary
+   outline on every interactive element (v0.0.3.1 blade 2). */
+:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
 }

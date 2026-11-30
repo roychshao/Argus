@@ -1,0 +1,50 @@
+/* Argus design tokens — v0.0.3.1 blade 2 (Global Constraints color table,
+ * REVISED per Roy live feedback + pixel analysis of
+ * docs/evidence/v003-ui-style-ref.png; structure/rules unchanged).
+ * Single source of truth for all colors; views consume these via tailwind
+ * semantic names (Task 3-5) or var() directly. Near-neutral warm-white field
+ * ('不要太暖' — LESS cream than the sampled #faf5ef), white panels, thin
+ * warm-grey lines, GRAPHITE primary (primary action = charcoal buttons, not
+ * orange). No large blue, no large cream fields. Orange (#af5f2e) is banned
+ * from fields: warning-adjacent emphasis only, <= small accents.
+ *
+ * Methodology mapping (sole mapping table — views must not hand-pick):
+ *   superpowers -> success | declared-corroborated -> info | unrecognized -> neutral
+ *
+ * Every token ships twice:
+ *   --color-X        full color (use in plain CSS / focus rings)
+ *   --color-X-rgb    "R G B" channel triplet (tailwind <alpha-value> maps,
+ *                    so existing utilities like text-ink/60 keep working)
+ */
+:root {
+  --color-bg: #faf9f7;          /* near-neutral warm white page field */
+  --color-bg-rgb: 250 249 247;
+  --color-panel: #ffffff;       /* card/panel surface */
+  --color-panel-rgb: 255 255 255;
+  --color-panel-alt: #f4f3f1;   /* subtle alternate surface */
+  --color-panel-alt-rgb: 244 243 241;
+  --color-ink: #262522;         /* charcoal; ref-dominant; >=4.5:1 on bg/panel */
+  --color-ink-rgb: 38 37 34;
+  --color-ink-soft: #6f6e6a;    /* secondary text only */
+  --color-ink-soft-rgb: 111 110 106;
+  --color-line: #e4e2de;        /* thin borders */
+  --color-line-rgb: 228 226 222;
+  --color-primary: #4a4845;     /* graphite — primary actions */
+  --color-primary-rgb: 74 72 69;
+  --color-primary-hover: #35332f;
+  --color-primary-hover-rgb: 53 51 47;
+  --color-success: #5b7f5e;     /* methodology: superpowers */
+  --color-success-rgb: 91 127 94;
+  --color-warning: #a07826;
+  --color-warning-rgb: 160 120 38;
+  --color-error: #a34a3f;
+  --color-error-rgb: 163 74 63;
+  --color-info: #5c6f8a;        /* methodology: declared-corroborated */
+  --color-info-rgb: 92 111 138;
+  --color-neutral: #8a8781;     /* methodology: unrecognized */
+  --color-neutral-rgb: 138 135 129;
+  --color-muted-purple: #7f589a;/* category palette anchor */
+  --color-muted-purple-rgb: 127 88 154;
+  --color-orange-accent: #af5f2e; /* warning-adjacent small accents ONLY */
+  --color-orange-accent-rgb: 175 95 46;
+}

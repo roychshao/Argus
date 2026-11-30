@@ -124,6 +124,39 @@ describe("datasource registry (localStorage 'argus.datasources')", () => {
     expect(next[0].last_error ?? null).toBeNull();
   });
 
+  it("keeps non-http entries visible: offline + 'unsupported connection_type' (audit E)", () => {
+    const s = memStorage();
+    const fileish = { ...entry({ name: "files" }), connection_type: "file" };
+    s.setItem(STORAGE_KEY, JSON.stringify([entry({ name: "web" }), fileish]));
+    const es = loadEntries(s);
+    expect(es.map((e) => e.name)).toEqual(["web", "files"]); // never silently dropped
+    const f = es.find((e) => e.name === "files")!;
+    expect(f.status).toBe("offline");
+    expect(f.last_error).toBe("unsupported connection_type");
+    expect((f.connection_type as string)).toBe("file"); // stored value preserved
+  });
+
+  it("a non-http entry alone counts as surviving data, not corruption", () => {
+    const s = memStorage();
+    s.setItem(STORAGE_KEY, JSON.stringify([
+      null,
+      { name: "ftp", endpoint: "ftp://x", connection_type: "ftp" },
+    ]));
+    const es = loadEntries(s);
+    expect(es).toHaveLength(1);
+    expect(es[0].name).toBe("ftp");
+    expect(es[0].status).toBe("offline");
+    expect(es[0].last_error).toBe("unsupported connection_type");
+  });
+
+  it("entries missing connection_type (or non-string) stay malformed", () => {
+    const s = memStorage();
+    s.setItem(STORAGE_KEY, JSON.stringify([
+      { name: "weird", endpoint: "x", connection_type: 42 },
+    ]));
+    expect(loadEntries(s)[0].name).toBe("本機 Argus"); // all-malformed -> defaults
+  });
+
   it("drops malformed elements ('[null]' used to parse and crash render)", () => {
     const s = memStorage();
     s.setItem(STORAGE_KEY, "[null]");
