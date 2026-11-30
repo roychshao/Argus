@@ -98,6 +98,9 @@ def _worker_groups(events: list[dict]) -> list[tuple[str, list[dict]]]:
 
 
 def _project_status(payload_status) -> str:
+    """Last-resort mapping (F4 pin): CanonicalEvent.from_dict enforces the
+    closed vocabulary upstream, so off-table values only arrive via bypassing
+    callers — they map to 'unknown', never 'done'."""
     return STATUS_MAP.get(payload_status, "unknown")
 
 

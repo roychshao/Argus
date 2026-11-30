@@ -1,0 +1,55 @@
+# Docker deployment checklist — v0.0.3 blade 8 (PARTIAL by design)
+
+**Why PARTIAL:** this sandbox has NO docker daemon (`docker` CLI absent —
+`command -v docker` empty). `docker build` was never run. Every directive
+below was verified by reading the official docs and/or first-principles arg
+reasoning, per the plan's "hadolint 不可用則人工清單入 ledger" ruling.
+`hadolint` is also unavailable (pip/apt image only) — this list is the
+manual lint. Statuses: PASS = reasoned/doc-backed and safe; UNVERIFIED =
+needs one `docker build` on Roy's host to confirm.
+
+## Directive-by-directive (docker/Dockerfile)
+
+| # | Directive | Verdict | Basis |
+|---|-----------|---------|-------|
+| 1 | `# syntax=docker/dockerfile:1` | PASS | Standard frontend pragma (docs.docker.com BuildKit); enables stable 1.x parsing incl. here-docs-free multi-stage. |
+| 2 | `FROM node:24-alpine AS webbuild` | PASS | Tag live & multi-platform on Docker Hub (verified 2026-11-30 search results: `24-alpine` == 24.13.x, "krypton" LTS line). Node 24 is the toolchain vite 6 / vitest 2 / react 19 CI runs on (web/package.json). |
+| 3 | `WORKDIR /build` | PASS | Auto-created; conventional non-root-safe path for a builder stage. |
+| 4 | `COPY web/package.json web/package-lock.json ./` + `RUN npm ci` | PASS | npm ci requires BOTH files, lockfile present in repo (web/package-lock.json, git-tracked). Lockfile-first layer = documented caching pattern. UNVERIFIED (minor): a stale lock vs package.json would fail `npm ci` — lockfile was green in CI-equivalent local `npm run build` (vite output 248 kB). |
+| 5 | `COPY web/ ./` + `RUN npm run build` | PASS | `build` == `tsc --noEmit && vite build` (package.json scripts); produces /build/dist (vite default outDir). web/.gitignore excludes dist/node_modules from the repo, so the layer is source-only. |
+| 6 | `FROM python:3.13-slim` | PASS | Tag live, multi-arch (`3.13.18-slim`, trixie). Repo's whole test suite runs on 3.13 (tomllib needs 3.11+; pyproject declares >=3.13; sandbox baseline is 3.13.18). |
+| 7 | `RUN useradd --system --create-home argus` | PASS | Adduser on debian-slim; system uid <1000 typically — see RISK R-D2 re bind-mount ownership. |
+| 8 | `COPY pyproject.toml README.md ./ ; COPY argus/ ./argus/ ; RUN pip install --no-cache-dir .` | PASS (docs) — UNVERIFIED (build) | pyproject.toml exists (blade 8, NEW file: the repo had NO packaging before; plugin install is cp-r per README §Install). `packages.find include=["argus*"]` so setuptools doesn't auto-discover `web`/`tests`/`dashboard`; `argus.backend.normalizers` carries maps/*.toml via package-data (ingest.py opens MAPS_DIR via __file__ → resolves inside site-packages). README.md is NOT referenced by pyproject (no dynamic metadata) — the COPY is a harmless cache anchor for the pyproject layer. |
+| 9 | `COPY --from=webbuild --chown=argus:argus /build/dist ./web/dist` | PASS | Multi-stage COPY; `--chown` supported by BuildKit classic COPY. Dist then lives at /app/web/dist, advertised to the app via `ARGUS_WEB_DIST` (argus/backend/app.py web_dist seam). |
+| 10 | `ENV ARGUS_DB=/data/argus.db ARGUS_DATA=/data ARGUS_WEB_DIST=/app/web/dist` | PASS | Exactly the three env knobs the zero-arg factory reads (argus/backend/app.py build_app / web_dist; ingest.declared_with_warning for ARGUS_DATA). |
+| 11 | `RUN mkdir -p /data && chown argus:argus /data` BEFORE `VOLUME /data` | PASS | Documented volume-init behaviour: an ANONYMOUS volume inherits the image path's contents+ownership; the chown must therefore run before VOLUME (done). Bind mounts do NOT (RISK R-D2). |
+| 12 | `USER argus` after the installs | PASS | Least-privilege pattern (docker docs "Use a non-root user"); nothing after it needs root. |
+| 13 | `EXPOSE 8230` | PASS | Cosmetic/contractual; matches CMD --port and the openapi example ports. |
+| 14 | `CMD ["uvicorn","argus.backend.app:build_app","--factory","--host","0.0.0.0","--port","8230"]` | PASS | uvicorn docs: `--factory` treats APP as `() -> ASGI` callable, called with NO arguments — precisely CT1's build_app(); entry verified working LOCALLY (daemon-free) by the blade-8 smoke: `uvicorn argus.backend.app:build_app --factory --port <free>` served /api + dist + SSE (report task-8-report.md, evidence CT1/CT5). exec-form avoids shell; `0.0.0.0` binds in-container all-ifaces. |
+| 15 | compose.yml `build.context: ..` `dockerfile: docker/Dockerfile` | PASS | Compose spec v2 schema; context must be repo root (COPY paths). One service, port 8230:8230, `./argus-data:/data`, `restart: unless-stopped`. UNVERIFIED: `docker compose config` never executed (no daemon/CLI). |
+| 16 | `VOLUME /data` (capital) | PASS (accepted, lint warning) | hadolint DL3004 flags capital VOLUME as deprecated-style vs lowercase `volume` — still supported; kept because the plan's docker directive names it. |
+
+## Risks / residual (to close on Roy's host)
+
+- **R-D1 (UNVERIFIED):** `docker build -f docker/Dockerfile .` end-to-end
+  (npm ci network, pip resolution fastapi/uvicorn wheels).
+- **R-D2 (design):** bind-mount `./argus-data:/data` keeps HOST ownership.
+  The container runs as a <1000 system uid; on hosts where ./argus-data is
+  not world/group-writable for that uid, sqlite open fails. Mitigation
+  options for the host test: `install -d -g <container-gid> -m 770
+  argus-data`, or add `user: "0:0"` temporarily, or switch to a named volume
+  (inherits image ownership). NOT silently "fixed" — documented here per
+  honest-degradation policy; if Roy prefers root, deleting `USER argus` is
+  the one-line change.
+- **R-D3:** declared.toml is read from /data — dropping a file into
+  ./argus-data at runtime reaches scan_run without rebuild (by design,
+  §Declared).
+
+## Host verification commands (for the approval round)
+
+```sh
+docker build -f docker/Dockerfile -t argus:0.0.3 .
+mkdir -p argus-data && docker compose -f docker/compose.yml up
+python -m argus.backend.importer ~/.hermes   # after `docker exec` OR via /ingest
+open http://localhost:8230/                  # dashboard served by build_app
+```

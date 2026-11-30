@@ -28,16 +28,33 @@ import threading
 
 RING_MAX = 1000
 
+#: Sentinel yielded by subscribe() when this subscriber's queue overflowed
+#: (a frame was skipped while it stalled). The SSE route renders it as the
+#: existing ``: reconnect-too-old`` ignorable comment — the client's
+#: documented move is a /events refetch; the frame is NEVER silently lost.
+RECONNECT_TOO_OLD = object()
+
+
+class _SubscriberQueue(asyncio.Queue):
+    """Bounded per-subscriber queue + honest gap marker (final-review F1):
+    ``dropped`` is set on the loop thread when a publish found the queue
+    full and skipped this subscriber's frame."""
+
+    def __init__(self, maxsize: int):
+        super().__init__(maxsize=maxsize)
+        self.dropped = False
+
 
 class EventBus:
     """Ring buffer + subscriber queues; publish() sync, subscribe() async."""
 
-    def __init__(self, ring_max: int = RING_MAX):
+    def __init__(self, ring_max: int = RING_MAX, queue_max: int = RING_MAX):
         self._lock = threading.Lock()
         self._ring = collections.deque(maxlen=ring_max)  # [(ordinal, ev)]
         self._index: dict[str, int] = {}                 # event_id -> ordinal
         self._ordinal = 0                               # last assigned
-        self._subs: list[asyncio.Queue] = []
+        self._queue_max = queue_max                     # per-subscriber bound
+        self._subs: list[_SubscriberQueue] = []
         self._loop: asyncio.AbstractEventLoop | None = None
 
     # ------------------------------------------------------------- wiring
@@ -76,10 +93,20 @@ class EventBus:
         if loop is not None and subs:
             for q in subs:
                 try:
-                    loop.call_soon_threadsafe(q.put_nowait, (ordrogen, ev))
+                    loop.call_soon_threadsafe(self._offer, q, (ordrogen, ev))
                 except RuntimeError:
                     pass  # loop closed mid-shutdown: subscriber is gone
         return True
+
+    def _offer(self, q: _SubscriberQueue, item) -> None:
+        """Runs on the subscriber's loop (F1): bounded hand-off. A full
+        queue means that subscriber stalled — drop THIS frame (memory stays
+        bounded, ring+idempotency keep no-write honesty) and mark the gap so
+        the next read surfaces reconnect-too-old instead of silent loss."""
+        try:
+            q.put_nowait(item)
+        except asyncio.QueueFull:
+            q.dropped = True
 
     # ---------------------------------------------------------- consumer
 
@@ -98,12 +125,15 @@ class EventBus:
 
     async def subscribe(self, last_event_id: str | None = None):
         """Async iterator of StreamEvent dicts — the consumed face Task 5's
-        SSE route frames as 'id:'/'data:' lines."""
+        SSE route frames as 'id:'/'data:' lines. A stalled subscriber whose
+        bounded queue overflows additionally yields the RECONNECT_TOO_OLD
+        sentinel once (F1) so the skipped frame signals a /events refetch
+        instead of vanishing silently."""
         try:
             self.bind_loop(asyncio.get_running_loop())
         except RuntimeError:
             pass
-        queue: asyncio.Queue = asyncio.Queue()
+        queue: _SubscriberQueue = _SubscriberQueue(self._queue_max)
         with self._lock:
             self._subs.append(queue)
         try:
@@ -114,6 +144,12 @@ class EventBus:
                     last_delivered = ordinal
                     yield ev
             while True:
+                if queue.dropped and queue.empty():
+                    # F1 honesty: a frame was skipped while this subscriber
+                    # stalled — signal before the next await so the gap can
+                    # never be delivered as if it had never existed.
+                    queue.dropped = False
+                    yield RECONNECT_TOO_OLD
                 ordinal, ev = await queue.get()
                 if ordinal <= last_delivered:
                     continue  # raced replay window — never deliver twice

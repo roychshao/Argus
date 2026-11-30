@@ -23,6 +23,7 @@ TestClient stream note: httpx iter_lines/iter_text buffer chunked bodies
 here; all SSE reads use raw iter_raw() chunks split on the \\n\\n frame
 separator (verified mechanics).
 """
+import asyncio
 import json
 import re
 import threading
@@ -36,7 +37,7 @@ from fastapi.testclient import TestClient
 from argus.backend.app import create_app
 from argus.backend.importer import import_home
 from argus.backend.ingest import ingest_events
-from argus.backend.sse import EventBus
+from argus.backend.sse import RING_MAX, RECONNECT_TOO_OLD, EventBus
 from argus.backend.storage import Store
 from argus.events import new_event_id
 
@@ -706,6 +707,61 @@ def test_fresh_connect_gets_no_replay(client):
     frames = sse_read(client, 1, hook=lambda: client.post(
         "/ingest", json=batch(e2)))
     assert frame_ids(frames) == [e2["event_id"]]
+
+
+def test_sse_subscriber_queues_default_bounded_to_ring():
+    """Final-review F1 fix value: the per-subscriber asyncio.Queue is
+    bounded at the ring width (maxsize=1000), not unbounded."""
+    assert RING_MAX == 1000
+    assert EventBus()._queue_max == RING_MAX
+
+
+def test_sse_stalled_subscriber_overflow_is_bounded_and_honest():
+    """Final-review F1 mutation pin: remove the queue maxsize and no drop
+    ever happens — this test goes RED (no sentinel, unbounded growth).
+    A stalled subscriber whose bounded queue overflows skips the incoming
+    frame, stays bounded, and its NEXT read yields RECONNECT_TOO_OLD (the
+    SSE route renders it as the existing ': reconnect-too-old' comment ->
+    /events refetch), never silent loss; live frames then resume."""
+    bus = EventBus(queue_max=2)
+    evs = [{"event_id": new_event_id(), "run_id": "ov", "seq": i,
+            "kind": "message"} for i in range(6)]
+
+    async def drive():
+        sub = bus.subscribe()
+        first = asyncio.ensure_future(sub.__anext__())
+        await asyncio.sleep(0)              # generator up: binds loop, registers
+        assert bus.publish(evs[0]) is True
+        seq = [await first]                 # e1 delivered; generator parked
+        for ev in evs[1:5]:                 # e2, e3 queue; e4, e5 overflow-drop
+            assert bus.publish(ev) is True
+        await asyncio.sleep(0)              # let the _offer callbacks run
+        q = bus._subs[0]
+        assert q.maxsize == 2 and len(q._queue) <= 2   # no unbounded growth
+        for _ in range(3):                  # e2, e3, then the honesty sentinel
+            seq.append(await sub.__anext__())
+        assert bus.publish(evs[5]) is True  # live path resumes after the signal
+        await asyncio.sleep(0)
+        seq.append(await sub.__anext__())
+        await sub.aclose()
+        return seq
+
+    seq = asyncio.run(drive())
+    assert [e["event_id"] for e in seq[:3]] == [e["event_id"] for e in evs[:3]]
+    assert seq[3] is RECONNECT_TOO_OLD
+    assert seq[4]["event_id"] == evs[5]["event_id"]
+
+
+def test_project_status_off_vocabulary_falls_back_to_unknown():
+    """Final-review F4 (defense-in-depth pin): the closed status vocabulary
+    is enforced upstream by CanonicalEvent.from_dict (argus/events.py), so
+    the STATUS_MAP.get fallback is unreachable through any stored/HTTP path.
+    Reached directly here (private-helper imports are house style in this
+    suite): an off-table value must project 'unknown' — NEVER 'done'."""
+    from argus.backend.query import _project_status
+    assert _project_status("mystery-status") == "unknown"
+    assert _project_status(None) == "unknown"
+    assert _project_status("done") == "done"      # in-vocabulary hit unchanged
 
 
 # ------------------------------------------------------- R-G one door, R-J

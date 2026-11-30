@@ -51,9 +51,10 @@ API surface never depends on the build.
 dashboard build → python 3.13-slim `pip install .`, port 8230, `/data`
 volume). **No docker daemon exists in the build sandbox**, so every directive
 was verified by manual review instead of `docker build` — the full
-PASS/UNVERIFIED ledger is `.superpowers/sdd/docker-checklist.md` (task-8
-report artifact). Run `docker compose -f docker/compose.yml up --build` on a
-host with a daemon to close its R-D1.
+PASS/UNVERIFIED ledger is tracked at [`docker/CHECKLIST.md`](docker/CHECKLIST.md)
+(moved out of the gitignored `.superpowers/sdd/docker-checklist.md` task-8
+artifact, contents verbatim). Run `docker compose -f docker/compose.yml up
+--build` on a host with a daemon to close its R-D1.
 
 **Re-import policy** (canonical text: `argus/backend/ingest.py` +
 `argus/backend/importer.py` §Re-import): re-importing the **same
