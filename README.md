@@ -7,6 +7,11 @@ created), transcripts are read row-by-row from the db (never slurped), and
 there are zero Hermes-core changes — everything lives under this plugin
 directory.
 
+That is the **current shipped shape (v0.0.1/v0.0.1.1)**. The product direction
+is a standalone, local-first, agent-agnostic observability platform — see
+[`docs/ROADMAP.md`](docs/ROADMAP.md) (v3) for the six-stage pipeline and the
+version plan; the Hermes plugin remains a compatibility entry point.
+
 What you get in the **Argus** tab:
 
 - A run picker (title + stages done/total) with a methodology badge —
@@ -118,20 +123,25 @@ the Argus tab.
 
 ## Still UNVERIFIED (post-v0.0.1.1)
 
-Carried into v0.0.2 — real ledger items the 2026-11-30 probe could not prove:
+Open per ROADMAP v3 (`docs/ROADMAP.md`, six-stage pipeline plan):
 
 - `failed` / `interrupted` / `timed_out` status strings were never observed
-  in real data (only `completed` + `cli_close`/`agent_close`); reconcile at
-  v0.0.2, where live events should produce them.
+  in real data (only `completed` + `cli_close`/`agent_close`). The status
+  vocabulary gets *defined* in the v0.0.2 Canonical Event Schema and only
+  *validated against reality* when Live Ingestion arrives in v0.0.3.
 - The assistant-branch pending check only inspects the **current row's**
   calls (`sources.py:341`) — latent until real transcripts show mid-session
-  dropped result rows.
+  dropped result rows. Resolve when Hermes-specific parsing moves into the
+  Hermes Normalizer (v0.0.2 scope: architectural separation).
 - The 500-char goal excerpt cap (`sources.py:468`) means a methodology
   marker past the 500th char of one delegate goal would evade detection
-  there.
+  there. Same home: v0.0.2 Normalizer/Adapter separation (or a documented
+  schema-level truncation policy).
 - Concurrency: `sources.WARNINGS` is a module global and `plugin_api._CACHE`
   is a plain dict — a benign race under the dashboard threadpool today (no
-  server consumer), revisit when v0.0.2 live events add per-request readers.
+  server consumer). First real exposure is the v0.0.3 standalone backend
+  with per-request readers; the contract (who owns warnings, cache
+  invalidation) must be settled in the v0.0.2 Ingestion/Query API contract.
 
 ## Tests
 
