@@ -1,0 +1,366 @@
+"""SQLite persistence for the v0.0.3 standalone backend (blade 2).
+
+Four append-friendly stores in one WAL database (design spec §架構):
+
+    raw            RawEvent Store — permanent, append-only (storage-policy §1, §4)
+    canonical      Canonical Store — derived, rebuildable from raw (§3)
+    interpretation Interpretation Store — revision chain, one row per judgment
+                   version; the column table is contracts/semantic-pipeline.md
+                   §Record, field-for-field (8 columns)
+    activity_index activity taxonomy index — derived; the row shape is
+                   contracts/activity-taxonomy.md §Index, field-for-field
+
+Idempotency is honest and identical on both event stores (storage-policy §3):
+same id + same content -> ("duplicate", None); same id + different content
+-> ("rejected", "id-conflict") and the stored row is NEVER touched — first
+arrival is the fact. Duplicate comparison canonicalizes JSON with
+sort_keys before comparing, so wire key order can never fabricate an
+id-conflict; payloads/records are stored as TEXT via
+json.dumps(..., sort_keys=True, separators=(",", ":")).
+
+The interpretation and activity tables expose no mutate path at all:
+re-appending an identical row is a no-op; re-appending different content
+under an existing id raises ValueError("id-conflict"). This store never
+issues a mutate or a row-removal statement (append-only by construction —
+grep-verified by tests).
+
+Reads are replay-friendly: iter_raw is fully deterministic (raw_id order),
+canonical_by_run orders by seq, run_ids orders by MIN(occurred_at) with a
+run_id tiebreak, interpretation history by created_at ascending.
+
+Store is a DUMB, HONEST persistence layer: stdlib sqlite3 only, no FastAPI,
+no validation of event dicts — CanonicalEvent law enforcement is the
+caller's job (argus.events, Tasks 3/5). The connection is opened with
+check_same_thread=False plus an internal lock so the v0.0.3 FastAPI server
+(threadpool route handlers) can share one Store safely.
+"""
+import json
+import sqlite3
+import threading
+from pathlib import Path
+from typing import Iterator
+
+# Canonical JSON encoding used for BOTH storage and duplicate comparison:
+# key order and whitespace on the wire must never change identity.
+_DUMP = dict(sort_keys=True, separators=(",", ":"))
+
+_DDL = (
+    """
+    CREATE TABLE IF NOT EXISTS raw (
+        raw_id      TEXT PRIMARY KEY,
+        event_id    TEXT NOT NULL UNIQUE,
+        received_at TEXT NOT NULL,
+        dataset_id  TEXT NOT NULL,
+        runtime     TEXT NOT NULL,
+        native_id   TEXT NOT NULL,
+        payload     TEXT NOT NULL
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS canonical (
+        event_id    TEXT PRIMARY KEY,
+        run_id      TEXT NOT NULL,
+        seq         INTEGER NOT NULL,
+        occurred_at TEXT NOT NULL,
+        kind        TEXT NOT NULL,
+        event       TEXT NOT NULL
+    )
+    """,
+    "CREATE UNIQUE INDEX IF NOT EXISTS canonical_run_seq "
+    "ON canonical (run_id, seq)",
+    """
+    CREATE TABLE IF NOT EXISTS interpretation (
+        interpretation_id TEXT PRIMARY KEY,
+        run_id            TEXT NOT NULL,
+        methodology       TEXT,
+        dev_activity      INTEGER,
+        evidence          TEXT NOT NULL,
+        supersedes        TEXT,
+        produced_by       TEXT NOT NULL,
+        created_at        TEXT NOT NULL
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS interpretation_run "
+    "ON interpretation (run_id, created_at)",
+    """
+    CREATE TABLE IF NOT EXISTS activity_index (
+        event_id        TEXT PRIMARY KEY,
+        category        TEXT NOT NULL,
+        activity        TEXT NOT NULL,
+        mapping_version TEXT NOT NULL
+    )
+    """,
+)
+
+
+def _canonical_json(value: object) -> str:
+    return json.dumps(value, **_DUMP)
+
+
+class Store:
+    """One sqlite file, four stores, honest idempotency (see module docstring)."""
+
+    def __init__(self, path: Path | str):
+        self.path = Path(path)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self._lock = threading.Lock()
+        self._con = sqlite3.connect(str(self.path), check_same_thread=False)
+        self._con.execute("PRAGMA journal_mode=WAL")
+        self._con.execute("PRAGMA foreign_keys=ON")
+        with self._lock:
+            for stmt in _DDL:
+                self._con.execute(stmt)
+            self._con.commit()
+
+    # ------------------------------------------------------------ raw store
+
+    def write_raw(self, raw: dict) -> tuple[str, str | None]:
+        """Idempotent append of a RawEvent (openapi components RawEvent).
+
+        The indexed event_id column is the last segment of raw_id
+        ('raw://<dataset_id>/<event_id>' — storage-policy §1: raw and
+        canonical share one UUID, that pairing is the audit trail).
+        """
+        key = raw["raw_id"]
+        event_id = key.rsplit("/", 1)[-1]
+        params = (
+            key,
+            event_id,
+            raw["received_at"],
+            raw["dataset_id"],
+            raw["runtime"],
+            raw["native_id"],
+            _canonical_json(raw["payload"]),
+        )
+        with self._lock:
+            row = self._con.execute(
+                "SELECT received_at, dataset_id, runtime, native_id, payload "
+                "FROM raw WHERE raw_id = ?", (key,)
+            ).fetchone()
+            if row is None:
+                self._con.execute(
+                    "INSERT INTO raw (raw_id, event_id, received_at, dataset_id,"
+                    " runtime, native_id, payload) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    params,
+                )
+                self._con.commit()
+                return ("accepted", None)
+            if row == params[2:]:
+                return ("duplicate", None)
+            return ("rejected", "id-conflict")
+
+    def get_raw(self, event_id: str) -> dict | None:
+        """Fetch a raw row by its paired canonical event_id."""
+        row = self._con.execute(
+            "SELECT raw_id, received_at, dataset_id, runtime, native_id, payload "
+            "FROM raw WHERE event_id = ?", (event_id,)
+        ).fetchone()
+        return self._raw_row(row) if row else None
+
+    def iter_raw(self, dataset_id: str | None = None) -> Iterator[dict]:
+        """Replay order: raw_id (dataset first, then UUIDv7 event_id) —
+        deterministic, never insertion order."""
+        if dataset_id is None:
+            cur = self._con.execute(
+                "SELECT raw_id, received_at, dataset_id, runtime, native_id, payload "
+                "FROM raw ORDER BY raw_id"
+            )
+        else:
+            cur = self._con.execute(
+                "SELECT raw_id, received_at, dataset_id, runtime, native_id, payload "
+                "FROM raw WHERE dataset_id = ? ORDER BY raw_id", (dataset_id,)
+            )
+        for row in cur:
+            yield self._raw_row(row)
+
+    @staticmethod
+    def _raw_row(row) -> dict:
+        return {
+            "raw_id": row[0],
+            "received_at": row[1],
+            "dataset_id": row[2],
+            "runtime": row[3],
+            "native_id": row[4],
+            "payload": json.loads(row[5]),
+        }
+
+    # ------------------------------------------------------- canonical store
+
+    def put_canonical(self, ev: dict) -> tuple[str, str | None]:
+        """Idempotent append of a CanonicalEvent dict (same semantics as
+        write_raw; run_id/seq/occurred_at/kind are derived query columns
+        that mirror the stored event JSON — the JSON is the fact)."""
+        key = ev["event_id"]
+        params = (
+            key,
+            ev["trace"]["run_id"],
+            ev["seq"],
+            ev["occurred_at"],
+            ev["kind"],
+            _canonical_json(ev),
+        )
+        with self._lock:
+            row = self._con.execute(
+                "SELECT event FROM canonical WHERE event_id = ?", (key,)
+            ).fetchone()
+            if row is None:
+                self._con.execute(
+                    "INSERT INTO canonical (event_id, run_id, seq, occurred_at,"
+                    " kind, event) VALUES (?, ?, ?, ?, ?, ?)",
+                    params,
+                )
+                self._con.commit()
+                return ("accepted", None)
+            if row[0] == _canonical_json(ev):
+                return ("duplicate", None)
+            return ("rejected", "id-conflict")
+
+    def get_canonical(self, event_id: str) -> dict | None:
+        row = self._con.execute(
+            "SELECT event FROM canonical WHERE event_id = ?", (event_id,)
+        ).fetchone()
+        return json.loads(row[0]) if row else None
+
+    def canonical_by_run(self, run_id: str, after_seq: int | None = None,
+                         limit: int = 500) -> list[dict]:
+        """Events of one run, ascending by seq; after_seq is a resume cursor
+        (seq > after_seq), matching the SSE replay contract."""
+        if after_seq is None:
+            cur = self._con.execute(
+                "SELECT event FROM canonical WHERE run_id = ?"
+                " ORDER BY seq ASC LIMIT ?", (run_id, limit)
+            )
+        else:
+            cur = self._con.execute(
+                "SELECT event FROM canonical WHERE run_id = ? AND seq > ?"
+                " ORDER BY seq ASC LIMIT ?", (run_id, after_seq, limit)
+            )
+        return [json.loads(r[0]) for r in cur]
+
+    def run_ids(self) -> list[str]:
+        """Distinct runs, ordered by when each run's earliest canonical event
+        happened (MIN(occurred_at)), run_id as tiebreak — deterministic."""
+        cur = self._con.execute(
+            "SELECT run_id FROM canonical GROUP BY run_id"
+            " ORDER BY MIN(occurred_at) ASC, run_id ASC"
+        )
+        return [r[0] for r in cur]
+
+    # --------------------------------------------------- interpretation store
+
+    def put_interpretation(self, rec: dict) -> None:
+        """Append one §Record row. supersedes comes from the caller; this
+        store never links or rewrites — the chain is data, not mechanism.
+
+        Identical re-append is a no-op (recalculation replay); a different
+        record under an existing interpretation_id raises ValueError —
+        revision is a NEW record, never a mutation.
+        """
+        params = (
+            rec["interpretation_id"],
+            rec["run_id"],
+            rec["methodology"],
+            None if rec["dev_activity"] is None else int(rec["dev_activity"]),
+            _canonical_json(rec["evidence"]),
+            rec["supersedes"],
+            rec["produced_by"],
+            rec["created_at"],
+        )
+        cols = ("interpretation_id", "run_id", "methodology", "dev_activity",
+                "evidence", "supersedes", "produced_by", "created_at")
+        with self._lock:
+            row = self._con.execute(
+                "SELECT %s FROM interpretation WHERE interpretation_id = ?"
+                % ", ".join(cols), (params[0],)
+            ).fetchone()
+            if row is None:
+                self._con.execute(
+                    "INSERT INTO interpretation (%s) VALUES (%s)"
+                    % (", ".join(cols), ", ".join("?" * len(cols))),
+                    params,
+                )
+                self._con.commit()
+                return
+            if tuple(row) == params:
+                return  # identical replay: duplicate, zero rewrite
+            raise ValueError("id-conflict")
+
+    def _interp_row(self, row) -> dict:
+        dev = row[3]
+        return {
+            "interpretation_id": row[0],
+            "run_id": row[1],
+            "methodology": row[2],
+            "dev_activity": None if dev is None else bool(dev),
+            "evidence": json.loads(row[4]),
+            "supersedes": row[5],
+            "produced_by": row[6],
+            "created_at": row[7],
+        }
+
+    _INTERP_COLS = ("interpretation_id, run_id, methodology, dev_activity,"
+                    " evidence, supersedes, produced_by, created_at")
+
+    def latest_interpretation(self, run_id: str) -> dict | None:
+        """The chain's end for this run — exactly one row: max created_at,
+        interpretation_id (UUIDv7, monotonic) as deterministic tiebreak."""
+        row = self._con.execute(
+            "SELECT %s FROM interpretation WHERE run_id = ?"
+            " ORDER BY created_at DESC, interpretation_id DESC LIMIT 1"
+            % self._INTERP_COLS, (run_id,)
+        ).fetchone()
+        return self._interp_row(row) if row else None
+
+    def interpretation_history(self, run_id: str) -> list[dict]:
+        """Every version, ascending by created_at (openapi
+        InterpretationResponse.history)."""
+        cur = self._con.execute(
+            "SELECT %s FROM interpretation WHERE run_id = ?"
+            " ORDER BY created_at ASC, interpretation_id ASC"
+            % self._INTERP_COLS, (run_id,)
+        )
+        return [self._interp_row(r) for r in cur]
+
+    # ------------------------------------------------------- activity index
+
+    def put_activity(self, event_id: str, category: str, activity: str,
+                     mapping_version: str) -> None:
+        """One activity_index row per canonical event (taxonomy §Index).
+        Same-id same-content is a no-op; different content is refused —
+        a re-mapping rebuilds via a fresh replay, never in place."""
+        params = (event_id, category, activity, mapping_version)
+        with self._lock:
+            row = self._con.execute(
+                "SELECT category, activity, mapping_version FROM activity_index"
+                " WHERE event_id = ?", (event_id,)
+            ).fetchone()
+            if row is None:
+                self._con.execute(
+                    "INSERT INTO activity_index (event_id, category, activity,"
+                    " mapping_version) VALUES (?, ?, ?, ?)",
+                    params,
+                )
+                self._con.commit()
+                return
+            if tuple(row) == params[1:]:
+                return
+            raise ValueError("id-conflict")
+
+    def activities_for_run(self, run_id: str) -> list[dict]:
+        """Index rows of one run's events, in canonical seq order."""
+        cur = self._con.execute(
+            "SELECT a.event_id, a.category, a.activity, a.mapping_version"
+            " FROM activity_index a JOIN canonical c ON c.event_id = a.event_id"
+            " WHERE c.run_id = ? ORDER BY c.seq ASC", (run_id,)
+        )
+        return [
+            {"event_id": r[0], "category": r[1], "activity": r[2],
+             "mapping_version": r[3]}
+            for r in cur
+        ]
+
+    # -------------------------------------------------------------- plumbing
+
+    def close(self) -> None:
+        with self._lock:
+            self._con.close()
