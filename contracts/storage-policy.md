@@ -10,7 +10,7 @@
 - 列格式 == OpenAPI `components/schemas.RawEvent`：
   `raw_id / received_at / dataset_id / runtime / native_id / payload`。
 - **`raw_id = "raw://" + dataset_id + "/" + event_id`**。
-  这里的 `event_id` 與對應 canonical event 的 `event_id` 是**同一個 UUID**：
+  這裡的 `event_id` 與對應 canonical event 的 `event_id` 是**同一個 UUID**：
   canonical ↔ raw 一一配對，是整個系統的回溯命脈（debug 時由 canonical
   的 `source.raw_ref` 一跳直達 raw 原檔；reparse 時由 raw 一跳重建
   canonical）。`source.raw_ref` 必填即此規則的 contract 化（鐵律 3）。

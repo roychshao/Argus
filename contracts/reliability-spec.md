@@ -73,16 +73,19 @@
 - importer **MUST** 自產 `event_id`（矩陣列為準）；ingestion 端補發（openapi
   `POST /ingest` description 的 leniency 路徑）僅留給確實無力發號的發送端——
   這是**寬容條款不是常規路徑**，id 一旦偏離產生當下，§ID 的時間可排序性即告失效。
-- `dataset_id` 與 `raw_id` 兩列 **MUST** 由 ingestion 側定稿：canonical ↔ raw 以
-  **同一個 UUID** 一一配對（storage-policy §1，回溯命脈），發送端 **MUST NOT** 在
-  請求裡自帶這兩個欄位。
+- `dataset_id` 與 `raw_id` 兩列的**規則與派生** **MUST** 由 ingestion 側定稿：canonical ↔ raw 以
+  **同一個 UUID** 一一配對（storage-policy §1，回溯命脈），`raw_id` 一律由 ingestion 依
+  `raw://<dataset_id>/<event_id>` 派生；`dataset_id` 的**值**則由 importer 依
+  storage-policy §2 定義的語法產生（每次 import 一個 UUIDv7）——「由 ingestion 側定稿」指的是
+  語法與派生規則，不是值本身。發送端 **MUST NOT** 自創語法，亦 **MUST NOT** 在請求裡直接
+  攜帶這兩個欄位。
 - **status 完備性（Task 2 review 結清，綁所有含 status 的 payload 與投影）**：
   Normalizer 輸出的 canonical event，其 `RunStatusPayload` / `WorkerStatusPayload`
   **MUST** 恒帶 `status` 欄——證據缺失時 **MUST** 輸出 `unknown`，
   **MUST NOT** 省略該欄，**MUST NOT** 預設 `done`（鐵律 1 的投影端表述：
   缺席的 status 欄比 `unknown` 更壞，因為它邀請下游自造預設值）。
 
-### 驗證依據（README § Still UNVERIFIED，lines 124–144）
+### 驗證依據（README「§ Still UNVERIFIED — closed in v0.0.2」及其後的 Deferred to v0.0.3 條）
 
 - **Live 列是 contract-only**：live 路徑本版無實作（`CanonicalEventNormalizer` 的
   live 實作在 v0.0.3；SSE 未定義、`capabilities.live_stream` 釘死 false），矩陣的

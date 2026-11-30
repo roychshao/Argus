@@ -1,11 +1,18 @@
 # Argus — read-only session replay for the Hermes dashboard
 
-Argus is a Hermes dashboard plugin (v0.0.1.1) that replays **past** sessions from
+Argus is a Hermes dashboard plugin (v0.0.2 — contracts release; the shipped
+runtime behaviour is still v0.0.1.1) that replays **past** sessions from
 your Hermes home into a methodology-aware pipeline view. It never writes
 anything: `state.db` is only ever opened via a sqlite `mode=ro` URI (and never
 created), transcripts are read row-by-row from the db (never slurped), and
 there are zero Hermes-core changes — everything lives under this plugin
 directory.
+
+v0.0.2 adds the **contract layer only**: `contracts/` (OpenAPI, storage
+policy, integration contract, reliability spec) plus the materialized
+canonical-event schema (`argus/events.py`) and structural seams
+(`argus/interfaces.py`) — zero new runtime behaviour (ROADMAP v3: spec now,
+code in v0.0.3).
 
 That is the **current shipped shape (v0.0.1/v0.0.1.1)**. The product direction
 is a standalone, local-first, agent-agnostic observability platform — see
@@ -33,10 +40,20 @@ Mirrors what ships into `~/.hermes/plugins/argus/`:
 ```
 argus/                     # pure-python replay core (no HTTP, no dashboard)
   probe.py                 #   read-only home survey (CLI: python3 -m argus.probe <home>)
-  sources.py               #   state.db readers (mode=ro; schema facts isolated
-                           #   in _mapping, tagged '# VERIFIED@<probe>' since v0.0.1.1)
+  events.py                #   canonical event dataclasses + new_event_id() UUIDv7 (v0.0.2)
+  interfaces.py            #   runtime_checkable Protocols for the seams (v0.0.2, zero logic)
+  sources.py               #   facade re-exporting argus.runtimes.hermes; the state.db
+                           #   readers (mode=ro; schema facts isolated in _mapping,
+                           #   tagged '# VERIFIED@<probe>' since v0.0.1.1)
+  runtimes/hermes.py       #   the Hermes reader body (moved from sources.py in v0.0.2)
   trace.py                 #   neutral Run/Stage/Worker/ToolCall dataclasses
   adapters/superpowers.py  #   methodology classifier / stage labeller
+contracts/                 # v0.0.2 single source of truth (specs only, no code)
+  argus.openapi.yaml       #   ingestion + backend/datasource HTTP API
+  storage-policy.md        #   raw/canonical store rules, IDs, status projection
+  integration-contract.md  #   integrator obligations, MUST list, known limitations
+  reliability-spec.md      #   ID/idempotency/ordering/retry/buffer (the authority)
+  examples/                #   canonical/raw example payloads (linted by test_contracts.py)
 dashboard/                 # what the Hermes dashboard host loads
   manifest.json            #   tab + entry + css + api declaration
   dist/index.js            #   one IIFE, no build step; registers via
@@ -121,33 +138,40 @@ Still open: install the plugin against your own history with
 `hermes plugins install /path/to/argus`, restart the dashboard, and reload
 the Argus tab.
 
-## Still UNVERIFIED (post-v0.0.1.1)
+**Deferred to v0.0.3:** the `failed` / `interrupted` / `timed_out` status
+strings remain unobserved in real data (only `completed` +
+`cli_close`/`agent_close` ever seen). v0.0.2 *defines* the closed vocabulary
+(`argus/events.py::STATUSES` + the contracts' status-completeness clause,
+reliability-spec §Assignment Matrix); validation against reality happens
+when Live Ingestion arrives in v0.0.3.
 
-Open per ROADMAP v3 (`docs/ROADMAP.md`, six-stage pipeline plan):
+## Still UNVERIFIED (post-v0.0.1.1) — closed in v0.0.2
 
-- `failed` / `interrupted` / `timed_out` status strings were never observed
-  in real data (only `completed` + `cli_close`/`agent_close`). The status
-  vocabulary gets *defined* in the v0.0.2 Canonical Event Schema and only
-  *validated against reality* when Live Ingestion arrives in v0.0.3.
-- The assistant-branch pending check only inspects the **current row's**
-  calls (`sources.py:341`) — latent until real transcripts show mid-session
-  dropped result rows. Resolve when Hermes-specific parsing moves into the
-  Hermes Normalizer (v0.0.2 scope: architectural separation).
-- The 500-char goal excerpt cap (`sources.py:468`) means a methodology
-  marker past the 500th char of one delegate goal would evade detection
-  there. Same home: v0.0.2 Normalizer/Adapter separation (or a documented
-  schema-level truncation policy).
-- Concurrency: `sources.WARNINGS` is a module global and `plugin_api._CACHE`
-  is a plain dict — a benign race under the dashboard threadpool today (no
-  server consumer). First real exposure is the v0.0.3 standalone backend
-  with per-request readers; the contract (who owns warnings, cache
-  invalidation) must be settled in the v0.0.2 Ingestion/Query API contract.
+v0.0.2 is contracts-only, so the three remaining park-outs below close by
+**ownership assignment**, not by code (ROADMAP v3):
+
+- **Pending row-level check** and the **500-char goal excerpt cap** —
+  registered as Hermes Normalizer **known limitations** in
+  [`contracts/integration-contract.md`](contracts/integration-contract.md)
+  §4 (Known limitations), to be reconciled in v0.0.3 — not contract gaps.
+  Code refs moved with the reader in slice 3: `argus/runtimes/hermes.py:343`
+  (pending) and `argus/runtimes/hermes.py:470` (goal cap).
+- **Concurrency** — ownership settled in the contracts: store/wiring
+  boundaries per integration-contract §1, idempotency/buffer semantics per
+  reliability-spec §6; the process-global `WARNINGS` ledger is documented as
+  the v0.0.2 reality in `argus/interfaces.py`. `plugin_api._CACHE`
+  retirement lands in v0.0.3 with the standalone backend's per-request
+  readers (the benign-race exposure today is dashboard-threadpool-only).
 
 ## Tests
 
 ```sh
 python3 -m pytest -q          # from the repo root (pytest 9.x)
 ```
+
+Suite as of v0.0.2: **142 passed** (contract lints in
+`tests/test_contracts.py` and interface pins in `tests/test_interfaces.py`
+included).
 
 The suite covers the trace model, probe, sources, superpowers adapter, API
 router (via TestClient), and live headless-chromium render checks

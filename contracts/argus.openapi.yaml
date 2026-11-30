@@ -482,10 +482,11 @@ components:
         payload size — over either limit the batch is rejected in full with
         HTTP 413, error code "batch-too-large". Per-event event_id may be
         absent on this wire: ingestion then mints a UUIDv7 and returns it in
-        IngestResponse.results[].event_id (primary path for historical
-        imports; CanonicalEvent itself stays event_id-required, so this
-        relaxation is normative in the integration/reliability contracts, not
-        in the per-event schema).
+        IngestResponse.results[].event_id (leniency for senders unable to
+        mint — the normative path per reliability-spec §Assignment Matrix is
+        that the importer mints its own event_ids; CanonicalEvent itself
+        stays event_id-required, so this relaxation is normative in the
+        integration/reliability contracts, not in the per-event schema).
       required: [events, origin]
       properties:
         events:

@@ -62,7 +62,8 @@ def test_facade_file_alias_points_at_the_real_body():
     from argus.runtimes import hermes
 
     assert sources.__file__ == hermes.__file__
-    src = open(sources.__file__, encoding="utf-8").read()
+    with open(sources.__file__, encoding="utf-8") as f:
+        src = f.read()
     assert '"sessions_table": "sessions"' in src
 
 

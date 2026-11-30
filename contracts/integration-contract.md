@@ -22,13 +22,15 @@ Integrator（装在 Agent 環境的 Plugin / Hook / Adapter）的全部職責是
 - 一個 integrator 只負責一個 runtime 的原生捕獲（Hermes integrator、
   Claude Code integrator……），跨 runtime 的匯流發生在 Backend，不在客户端。
 
-`event_id` 可缺席交給 ingestion 補發 UUIDv7（historical import 主用此路）；
+`event_id` 由產生端發號——Live 由 integrator 發、Historical Import 由
+importer 自產（規範路徑見 reliability-spec §Assignment Matrix）；ingestion
+補發缺席的 `event_id` 是**寬容條款**，僅留給確實無力發號的發送端，非常規路徑。
 一旦生成即終身不變（reliability-spec §ID）。`seq` 由 normalizer 在入
 canonical store 時指派，integrator 有來源序列時才帶。
 
 ## 2. MUST 一致性清單
 
-- integrator **MUST** 以「重發不變 `event_id`」達成 idempotency：重試永不換 ID；
+- integrator **MUST** 以「重發不變 `event_id`」達成 idempotency（reliability-spec §Idempotency）：重試永不換 ID；
   同 ID 同內容 → `duplicate`（200 內回報，非錯誤）；同 ID 不同內容 →
   `rejected` + `reason: "id-conflict"`，integrator **MUST** 停止重發該事件並
   記錄 dead-letter（無限重試 id-conflict = bug）。
@@ -70,9 +72,11 @@ incremental 讀法），v0.0.3 啟用時才翻 true。
 限制，v0.0.3 對帳時處理**，不是本版契約缺口：
 
 1. **pending 行級檢查**：assistant-branch 的 pending 判斷目前只看
-   **當行**的 calls（`sources.py:341`）——真實 transcripts 出現 mid-session
+   **當行**的 calls（`argus/runtimes/hermes.py:343`，v0.0.2 刀3 自 `sources.py`
+   遷入）——真實 transcripts 出現 mid-session
    掉 result 行的樣本後，由 Hermes Normalizer 升級演算法結案。
-2. **goal 500 字元截斷**：`sources.py:468` 的 goal excerpt 截在 500 字元，
+2. **goal 500 字元截斷**：`argus/runtimes/hermes.py:470` 的 goal excerpt 截在 500 字元（v0.0.2 刀3 自 `sources.py:468`
+   遷入），
    超過第 500 字元的方法論 marker 會逃過偵測。canonical 側承載
    `WorkerSpawnedPayload.goal_excerpt`，截斷策略在此明文登記；
    由 Hermes Normalizer 於 v0.0.3 決定是否改為 schema 級 truncation policy。
