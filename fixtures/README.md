@@ -24,6 +24,12 @@ Naming/layout expected inside `fixtures/real/` (mirrors `~/.hermes`):
 - `state.db` (+ any `-wal`/`-shm` sidecars)
 - `sessions/YYYYMMDD_<id>.jsonl` — one file per session transcript
 
+**WAL sidecar caveat:** probing a WAL-mode `state.db` whose `-wal`/`-shm` sidecars
+are absent may cause sqlite to **create those sidecar files** in the copy dir. The
+`.db` bytes themselves are never modified, and no error is raised. The `cp ~/.hermes/state.db*`
+command above (sidecars included, per the layout note) avoids this — always copy the
+full `state.db*` set, never `state.db` alone.
+
 Then re-run the probe and reconcile `argus/sources.py` `_mapping` (tagged `# UNVERIFIED`)
 against the live schema, as a follow-up task:
 

@@ -3,8 +3,12 @@
 Usage: python3 -m argus.probe <hermes_home> [--json]
 
 Hard rules (plan constraints):
-- Never write anything: sqlite is opened with a mode=ro URI, and a state.db that
-  does not exist is reported as absent -- never created.
+- The state.db file itself is never written: sqlite is opened with a mode=ro URI,
+  and a state.db that does not exist is reported as absent -- never created.
+  Known side effect: reading a WAL-mode state.db whose -wal/-shm sidecars are
+  absent can make sqlite create those sidecar files next to the db (the db bytes
+  are untouched). Mitigation: copy fixtures as `state.db*` (sidecars included)
+  -- see fixtures/README.md, real-data acquisition.
 - Stdlib only.
 - Session jsonl files are streamed line-by-line and capped at MAX_LINES per file.
 """

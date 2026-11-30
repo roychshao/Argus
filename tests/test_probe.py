@@ -70,3 +70,24 @@ def test_probe_nonexistent_home_does_not_raise(tmp_path):
     assert payload["state_db"]["exists"] is False
     assert payload["session_files"] == []
     assert any("nope" in e for e in payload["errors"])
+
+
+def test_probe_wal_db_never_modifies_db_file(tmp_path):
+    # Documented read-only boundary: sqlite may CREATE -wal/-shm sidecars when
+    # reading a WAL-mode db whose sidecars are absent, but the .db itself must
+    # be untouched (size + mtime unchanged). See probe.py module docstring.
+    db = tmp_path / "state.db"
+    con = sqlite3.connect(db)
+    con.execute("PRAGMA journal_mode=WAL")
+    con.execute(
+        "CREATE TABLE sessions (id TEXT PRIMARY KEY, parent_id TEXT, created_at TEXT)"
+    )
+    con.commit()
+    con.close()
+    for sidecar in (db.with_name("state.db-wal"), db.with_name("state.db-shm")):
+        sidecar.unlink(missing_ok=True)  # simulate a sidecar-less WAL db
+    before = db.stat()
+    payload = probe_home(tmp_path)
+    after = db.stat()
+    assert payload["state_db"]["exists"] is True
+    assert (after.st_size, after.st_mtime_ns) == (before.st_size, before.st_mtime_ns)
