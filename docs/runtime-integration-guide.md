@@ -19,6 +19,10 @@
   `argus/backend/runtimes_registry.py`（AST lint：
   `tests/test_import_direction.py`，相对 import、`from .. import x` 属性式、
   `importlib.import_module('…')` 字面量三种写法都查）。
+  **Caveat（v0.0.4 T3 carry）**：lint 是静态的——**computed-string 间接**
+  （如 `importlib.import_module("argus.runtimes." + name)`）会躲过 AST
+  检查。今日没有任何注册者这样写；把这种写法纳入侦测的 runtime 级 CI
+  tripwire 排入 v0.0.5，目前该面靠 code review 守。
 - hermes 的注册走**和第三方完全相同的公开 API**：
   `argus/backend/normalizers/hermes.py` 在 module 尾端自调
   `runtimes_registry.register(RuntimeSpec(...))`。之所以选「自我注册」而非
@@ -127,6 +131,36 @@ runtimes_registry.register(runtimes_registry.RuntimeSpec(
   `argus.backend.runtimes_registry` 并呼叫 `register()`。注册要发生在
   该 runtime 的数据**进门前**；没赶上也不要紧——见 §3。
 - 没有自动发现扫描，也不会有：显式一行，grep 得到。
+- **CLI 現實（v0.0.4 T3 carry，修正 T1 report 的措辞）**：importer CLI
+  （`python -m argus.backend.importer <home> [--dataset-id X] [--store P]`）
+  **没有 `--runtime` 旗标**，走的是 `import_home` 的 `runtime="hermes"`
+  default——CLI 面是 hermes-only。注册你的 runtime＝**in-process**：你的
+  包 import `runtimes_registry.register()` 落一行动作后，程式呼叫
+  `import_home(store, home, runtime="你的id")` 才走得进門。要 CLI 化是
+  v0.0.5 的 additive 项目，今天的文件别假装它有。
+- **註冊生命週期（v0.0.4 T3 carry）**：把注册想成**在 app build 之前**
+  完成——`create_app`/`build_app` 起來-serving 之後才 hot-add（或
+  unregister）一個 runtime，管線各段「下一次查表就會看到你」，但這個
+  mid-flight 狀態**沒有任何測試覆蓋，不在設計內**（import 門與 per-call
+  lookup 恰好逐次查 registry，所以行为是「未规划但通常可用」——别依赖）。
+  对称地，unregister 之後進行中的讀取也不會炸（§3 降级表）。
+- **map 快取 staleness（v0.0.4 T3 carry）**：`maps/<runtime>.toml` 是
+  **每 process 每 runtime 讀一次**（v0.0.3 語義原樣搬進 registry 的
+  `_TOOL_MAP_CACHE`，design §1 cache = by design）。跑服務時改檔**不會**
+  生效——除非 `register()` 同 runtime_id 重注册一次（替換流程會 drop 該
+  runtime 的快取條目）或重啟程序。這是特性不是 bug：map 是版本化資料
+  （§Version bump mapping_version），熱重讀屬 v0.0.5+。
+
+### reader_hint 的消費點（T3 裁定：暫 N/A，理由入檔）
+
+`RuntimeSpec.reader_hint` 目前**沒有產品消費點**——T3 是它自然的候選
+（「/stats 或 instance 面列 registry 註冊的 runtime ids」），但 design §3
+pin 死的 StatsResponse 沒有 runtime roster 欄，而往 InstanceInfo 加欄**抵觸
+本修正案「既有 schema 零變動」的约束**（capabilities touch 需 owner 另批）。
+所以 reader_hint 維持「provenance/debug字串-only、永不 dispatch」語義
+（registry dataclass 註解即此意）；消費點（例如未來 instance 面
+`registered_runtimes: [{id, reader_hint}…]`）列為 v0.0.5 的 additive 候选，
+到時連同 capabilities 表述一起送 owner。
 
 ## 3. 語義缺席时会发生什么（如实清单）
 
