@@ -10,8 +10,11 @@ makes its evidence purely deterministic — no confidence scores anywhere.
 
 Evidence collection (controller rulings R-A..R-F, this blade):
 
-* fingerprint — regexes live in ``FINGERPRINTS``; the ``superpowers`` pattern
-  IS the adapter's ``_MARKER_RE`` object, imported, never re-compiled
+* fingerprint — regexes live in ``FINGERPRINTS`` (v0.0.4 T1: the live
+  aggregate of the RuntimeRegistry's registered fingerprint slices); the
+  ``superpowers`` pattern
+  IS the adapter's ``_MARKER_RE`` object, crossed once in
+  ``runtimes_registry`` and never re-compiled
   (tests/test_superpowers_adapter.py guards single source of truth). Matching
   runs against the RAW payload of each canonical event's twin
   (``Store.get_raw``, JSON-dumped) — never against canonical excerpts:
@@ -50,16 +53,21 @@ import tomllib
 from datetime import datetime, timezone
 from pathlib import Path
 
-from ..adapters.superpowers import _MARKER_RE
 from ..events import new_event_id
+from . import runtimes_registry as _registry
 from .storage import Store, json_bytes_default
 
 __all__ = ["FINGERPRINTS", "PRODUCED_BY", "DECLARED_REF",
            "scan_run", "load_declared"]
 
 #: adapter id -> deterministic marker regex (§Evidence table). The registered
-#: set IS this dict's keys (R-C). One entry today; siblings join here.
-FINGERPRINTS: dict[str, re.Pattern] = {"superpowers": _MARKER_RE}
+#: set IS this dict's keys (R-C). v0.0.4 T1: it is the registry's LIVE
+#: aggregate object — runtime modules register slices through
+#: RuntimeSpec.fingerprints (hermes contributes ``superpowers``, whose
+#: pattern IS the adapter's _MARKER_RE object — crossed in
+#: runtimes_registry, never re-compiled here; tests pin the identity), and
+#: a test-time third-party registration appears here without import.
+FINGERPRINTS: dict[str, re.Pattern] = _registry.fingerprints()
 
 PRODUCED_BY = "argus-backend/interpretation@0.0.3"
 DECLARED_REF = "config://declared"

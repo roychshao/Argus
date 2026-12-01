@@ -55,9 +55,22 @@ from pathlib import Path
 
 from ...events import (EventSource, EventTrace, new_event_id)
 from ..storage import json_bytes_default
-from ...runtimes.hermes import (_call_ids, _connect_ro, _excerpt, _iso,
-                                _mapping, _parse_json, _result_says_failure,
-                                _session_status)
+# v0.0.4 T1: the crossing into argus.runtimes.hermes goes through the
+# registry bridge (runtimes_registry is the single file allowed to import
+# runtime modules — tests/test_import_direction.py); the helper names below
+# are exactly the objects this module imported directly before the registry
+# (identity, not copies).
+from .. import runtimes_registry as _registry
+
+_rt = _registry.runtime_module("hermes")
+_call_ids = _rt._call_ids
+_connect_ro = _rt._connect_ro
+_excerpt = _rt._excerpt
+_iso = _rt._iso
+_mapping = _rt._mapping
+_parse_json = _rt._parse_json
+_result_says_failure = _rt._result_says_failure
+_session_status = _rt._session_status
 
 runtime_id = "hermes"
 
@@ -82,9 +95,9 @@ MAPS_DIR = Path(__file__).parent / "maps"
 
 # closed §Vocabulary set — an out-of-vocabulary map value is treated as
 # unlisted (=> UNKNOWN), contracts/activity-taxonomy.md §Mapping.
-_CATEGORIES = frozenset({
-    "READ", "WRITE", "EXECUTE", "TEST", "VCS", "SPAWN", "REVIEW",
-    "COMMUNICATE", "META", "UNKNOWN"})
+# v0.0.4 T1: the set moved to the registry (generic map loading lives
+# there now); this name stays as the module's alias for it.
+_CATEGORIES = _registry.CATEGORIES
 
 
 def _row(raw: dict, key: str):
@@ -433,3 +446,62 @@ def tool_category(name: str | None, runtime: str = "hermes") -> str:
     if not isinstance(name, str):
         return "UNKNOWN"
     return load_tool_map(runtime).get(name, "UNKNOWN")
+
+
+# ----------------------------------------------- importer helpers (v0.0.4 T1)
+# Relocated verbatim from argus/backend/importer.py (rulings R4/R1 tiebreak
+# and RF3 replay context are HERMES facts — they belong with this runtime
+# module; the importer reaches them through the RuntimeSpec fields below).
+
+
+def row_order(raw: dict) -> tuple:
+    """R4 tiebreak 'native row order': sessions rows rank before message
+    rows; within a table, by row id (session id string / message id float)."""
+    payload = raw["payload"]
+    if native_type_of(payload) == "session":
+        return (0, 0.0, str(payload.get("id")))
+    mid = payload.get("id")
+    try:
+        mid = float(mid)
+    except (TypeError, ValueError):
+        mid = 0.0
+    return (1, mid, "")
+
+
+def context_from_raws(raws: list[dict]) -> dict:
+    """Rebuild the canonicalize context from raw payloads alone — every
+    input of derive_all is a row already in the Raw Store (RF3)."""
+    k = _mapping
+    sessions: dict[str, dict] = {}
+    for raw in sorted(raws, key=row_order):
+        if native_type_of(raw["payload"]) == "session":
+            sessions[str(raw["payload"].get("id"))] = raw["payload"]
+    messages: dict[str, list] = {}
+    for raw in sorted(raws, key=row_order):
+        payload = raw["payload"]
+        if native_type_of(payload) == "message":
+            messages.setdefault(str(payload.get(k["msg_session_column"])),
+                                []).append(payload)
+    return {"sessions": sessions, "messages": messages}
+
+
+# ------------------------------------------------------ self-registration ---
+# v0.0.4 T1 (design §1): the built-in Hermes integration registers through
+# the SAME public API a third party uses (runtimes_registry.register, called
+# from this module — no registry-internal wiring). Every callable below is
+# the exact object the pre-registry importer/ingest imported directly, so
+# dispatch moves to a lookup with zero behavior change; the values mirror
+# the old module constants (MAPS_DIR/MAPPING_VERSION/_warn/_MARKER_RE).
+_registry.register(_registry.RuntimeSpec(
+    runtime_id=runtime_id,
+    canonicalize=canonicalize,
+    read=sessions_to_raw_events,
+    native_type_of=native_type_of,
+    context_from_raws=context_from_raws,
+    row_order=row_order,
+    warn=_rt._warn,
+    maps_dir=MAPS_DIR,
+    mapping_version=MAPPING_VERSION,
+    fingerprints={"superpowers": _registry.adapter_marker("superpowers")},
+    reader_hint="argus.runtimes.hermes (state.db)",
+))

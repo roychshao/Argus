@@ -1,5 +1,10 @@
 """Hermes historical importer — state.db -> Raw Store -> Canonical Store
-(v0.0.3 blade 2/8, Task 3).
+(v0.0.3 blade 2/8, Task 3; v0.0.4 T1: every runtime-specific touchpoint in
+this module — reader, normalizer, manifest key, seq tiebreak, warning ledger
+— now arrives through an explicit ``argus.backend.runtimes_registry.RuntimeSpec``
+lookup instead of direct imports, so a second integration imports with zero
+core diff. The default ``runtime="hermes"`` keeps every v0.0.3 call path,
+dispositions and byte shapes identical.)
 
 Pipeline (storage-policy §1/§3, design spec 'Historical'): every state.db
 row becomes one RawEvent (payload verbatim, permanent), the normalizer
@@ -50,18 +55,20 @@ CLI below.
 """
 import argparse
 import json
+import logging
 import os
 import sqlite3
 from pathlib import Path
 from typing import Iterator
 
 from ..events import new_event_id
-from ..runtimes import hermes as rh
 from .ingest import MAX_EVENTS, ingest_events
-from .normalizers.hermes import native_type_of, sessions_to_raw_events
+from .runtimes_registry import lookup, spec_ids
 from .storage import Store, json_bytes_default
 
 __all__ = ["import_home", "derive_all", "main"]
+
+_logger = logging.getLogger("argus.backend.importer")
 
 #: door-chunk caps: stay strictly under the wire caps of ruling R-I so an
 #: import never 413s on packaging alone (a single >3.4 MB event is the
@@ -70,28 +77,42 @@ CHUNK_MAX_EVENTS = MAX_EVENTS
 CHUNK_MAX_BYTES = 3_500_000
 
 
-def _native_key(raw: dict) -> str:
-    return f"{native_type_of(raw['payload'])}:{raw['native_id']}"
+def _runtime_spec(runtime: str):
+    """Import doors REQUIRE a reader: a runtime id that never registered
+    has nothing to read from — refuse loudly (an import cannot invent
+    rows), unlike the fact-plane paths that degrade silently.
+    (v0.0.4 T1: this replaced the module-level direct imports of
+    argus.runtimes.hermes / normalizers — same objects, via the registry.)"""
+    spec = lookup(runtime)
+    if spec is None or spec.read is None or spec.canonicalize is None \
+            or spec.native_type_of is None:
+        raise ValueError(
+            f"runtime {runtime!r} is not registered for historical import "
+            f"(registered: {sorted(spec_ids()) or 'none'}) — import needs a "
+            "reader + normalizer; live ingest of its canonical events is "
+            "unaffected")
+    return spec
+
+
+def _native_key(raw: dict, spec) -> str:
+    return f"{spec.native_type_of(raw['payload'])}:{raw['native_id']}"
 
 
 def _row_order(raw: dict) -> tuple:
-    """R4 tiebreak 'native row order': sessions rows rank before message
-    rows; within a table, by row id (session id string / message id float)."""
-    payload = raw["payload"]
-    if native_type_of(payload) == "session":
-        return (0, 0.0, str(payload.get("id")))
-    mid = payload.get("id")
-    try:
-        mid = float(mid)
-    except (TypeError, ValueError):
-        mid = 0.0
-    return (1, mid, "")
+    """R4 tiebreak 'native row order', dispatched per row through the
+    registry. A row whose runtime is unregistered (or declares no ranker)
+    lands honestly AFTER every ranked row — never merged into hermes'
+    session/message order space."""
+    spec = lookup(raw["runtime"])
+    if spec is None or spec.row_order is None:
+        return (2, 0.0, str(raw["raw_id"]))
+    return spec.row_order(raw)
 
 
 def import_home(store: Store, home: Path, dataset_id: str | None = None,
                 declared: dict[str, str] | None = None,
-                door=None) -> dict:
-    """Import one Hermes home into `store`; returns
+                door=None, *, runtime: str = "hermes") -> dict:
+    """Import one runtime home into `store`; returns
     {"dataset_id", "accepted", "duplicate", "rejected"} summed over the
     canonical dispositions the door reports (the raw-plane twin rides the
     same idempotency inside the door — first arrival is the fact on both
@@ -103,6 +124,11 @@ def import_home(store: Store, home: Path, dataset_id: str | None = None,
     EventBus so imported events also publish live frames. Every write this
     function performs goes through that door: no bypass.
 
+    ``runtime`` (v0.0.4 T1): the RuntimeRegistry id whose spec supplies the
+    reader/normalizer/manifest/ranking helpers. The default "hermes" makes
+    every v0.0.3 call site byte-identical; a second integration imports
+    through the SAME function with its own id.
+
     ``declared`` is forwarded to the door (batch key ``_declared``) so
     scan_run judges this import with the caller's declared map; None lets
     the door fall back to $ARGUS_DATA/declared.toml.
@@ -111,21 +137,27 @@ def import_home(store: Store, home: Path, dataset_id: str | None = None,
     focus 5: the service survives; there is nothing to fabricate). A corrupt
     db => sqlite3.Error is caught the same way with one WARNINGS line.
     """
+    spec = _runtime_spec(runtime)
     door = door or ingest_events
     dataset_id = dataset_id or new_event_id()
     counts = {"accepted": 0, "duplicate": 0, "rejected": 0}
-    home = Path(home).expanduser()
     try:
-        rows = list(sessions_to_raw_events(home, dataset_id))
+        home = Path(home).expanduser()   # path-like locators normalize once;
+    except TypeError:                    # non-filesystem homes pass through
+        pass
+    try:
+        rows = list(spec.read(home, dataset_id))
     except sqlite3.Error as exc:
-        rh._warn(f"{home}: state.db unreadable ({exc}) — batch refused")
+        (spec.warn or _logger.warning)("home unreadable: %s (%s) — batch refused"
+                                       % (home, exc))
         return {"dataset_id": dataset_id, **counts}
 
     plan: list[tuple[dict, list[dict]]] = []
     all_events: list[tuple[dict, dict]] = []  # (raw, event)
     for raw in rows:
-        events = canonicalize_with(raw)
-        native_key = _native_key(raw)
+        events = spec.canonicalize(raw)  # rows keep the private context key
+        # (canonicalize's cross-row facts, R2); twins strip it in _run_batches
+        native_key = _native_key(raw, spec)
         ids = store.manifest_get(dataset_id, native_key)
         need = max(len(events), 1)  # a raw row always owns >= 1 id
         while len(ids) < need:
@@ -154,7 +186,8 @@ def import_home(store: Store, home: Path, dataset_id: str | None = None,
                 _tally(counts, res["disposition"])
         else:  # whole-chunk transport refusal (413/400) — honest zero writes
             counts["rejected"] += len(evs)
-            rh._warn(f"import batch refused: {status} {body}")
+            (spec.warn or _logger.warning)("import batch refused: %s %s",
+                                           status, body)
     return {"dataset_id": dataset_id, **counts}
 
 
@@ -200,39 +233,21 @@ def _run_batches(plan: list[tuple[dict, list[dict]]]):
     return batches
 
 
-def canonicalize_with(raw: dict) -> list[dict]:
-    """canonicalize() with the context key normalized: the ``context`` rides
-    on raw dicts streamed straight from a home; replay paths re-attach it via
-    _context_from_raws() before calling this."""
-    from .normalizers.hermes import canonicalize
-    ctx = raw.get("context")
-    clean = {k: v for k, v in raw.items() if k != "context"}
-    if ctx is not None:
-        clean["context"] = ctx
-    return canonicalize(clean)
-
-
-def _context_from_raws(raws: list[dict]) -> dict:
-    """Rebuild the canonicalize context from raw payloads alone — every
-    input of derive_all is a row already in the Raw Store (RF3)."""
-    k = rh._mapping
-    sessions: dict[str, dict] = {}
-    for raw in sorted(raws, key=_row_order):
-        if native_type_of(raw["payload"]) == "session":
-            sessions[str(raw["payload"].get("id"))] = raw["payload"]
-    messages: dict[str, list] = {}
-    for raw in sorted(raws, key=_row_order):
-        payload = raw["payload"]
-        if native_type_of(payload) == "message":
-            messages.setdefault(str(payload.get(k["msg_session_column"])),
-                                []).append(payload)
-    return {"sessions": sessions, "messages": messages}
+def canonicalize_with(raw: dict, *, runtime: str = "hermes") -> list[dict]:
+    """canonicalize() for one raw dict through its RuntimeSpec — the
+    ``context`` rides on raw dicts streamed straight from a home; replay
+    paths re-attach it via the spec's context_from_raws before calling this
+    (v0.0.4 T1: dispatch moved from the direct normalizer import to the
+    registry; the resolved function is the identical object)."""
+    return _runtime_spec(runtime).canonicalize(raw)
 
 
 def _assign_seq(all_events: list[tuple[dict, dict]]) -> None:
     """R4: per run_id, integers 0..n-1 in (occurred_at, native row order,
     position within the row) sequence. Input order is deterministic (raw
-    stream order), so equal keys keep stable manifest order on replay."""
+    stream order), so equal keys keep stable manifest order on replay.
+    v0.0.4 T1: the row-order tiebreak is each row's runtime's spec fn
+    (_row_order above) — identical values for hermes rows."""
     by_run: dict[str, list] = {}
     for raw, ev in all_events:
         by_run.setdefault(ev["trace"]["run_id"], []).append((raw, ev))
@@ -257,13 +272,36 @@ def derive_all(store: Store, dataset_id: str | None = None) -> Iterator[dict]:
     alone. Yields fully-formed events (event_id + seq included), equal to
     what import_home wrote: the RF3 replay equation derive_all(raw)==canonical
     is `list(derive_all(store)) == stored canonical events` as a set on
-    (run_id, seq)."""
+    (run_id, seq).
+
+    v0.0.4 T1: rows dispatch to their own runtime's spec (replay context
+    rebuilt per runtime through spec.context_from_raws). A row whose runtime
+    is NOT registered is skipped with a warning — honest absence, never a
+    guess (the stored fact plane is untouched; only its canonical replay
+    cannot be rebuilt without a normalizer)."""
     rows = list(store.iter_raw(dataset_id))
-    ctx = _context_from_raws(rows)
+    by_runtime: dict[str, list[dict]] = {}
+    for raw in rows:
+        by_runtime.setdefault(raw["runtime"], []).append(raw)
+    contexts: dict[str, dict] = {}
+    for rt, rs in by_runtime.items():
+        spec = lookup(rt)
+        if spec is None or spec.canonicalize is None:
+            continue  # warned once per row below, never silently
+        contexts[rt] = (spec.context_from_raws(rs)
+                        if spec.context_from_raws else {})
     all_events: list[tuple[dict, dict]] = []
     for raw in rows:
-        events = canonicalize_with({**raw, "context": ctx})
-        ids = store.manifest_get(raw["dataset_id"], _native_key(raw))
+        rt = raw["runtime"]
+        spec = lookup(rt)
+        if spec is None or spec.canonicalize is None:
+            _logger.warning(
+                "derive_all: raw row %s names unregistered runtime %r — "
+                "skipped (its canonical events are not derivable; register "
+                "the runtime to replay its history)", raw["raw_id"], rt)
+            continue
+        events = spec.canonicalize({**raw, "context": contexts[rt]})
+        ids = store.manifest_get(raw["dataset_id"], _native_key(raw, spec))
         for i, ev in enumerate(events):
             ev["event_id"] = ids[i] if i < len(ids) else raw["raw_id"].rsplit("/", 1)[-1]
             ev["source"]["raw_ref"] = raw["raw_id"]

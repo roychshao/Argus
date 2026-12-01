@@ -9,8 +9,10 @@ canonical events are therefore byte-identical via either door;
 tests/test_backend_api.py pins that equality. The per-event write sequence
 is: raw twin first (receipt is permanent, storage-policy §1/§4), canonical
 put (§3 honest idempotency), then the ruling R-J post-write hooks —
-activity_index assignment (hermes tool_call/tool_result, maps/hermes.toml,
-mapping_version from the toml else 'hermes-v1'), SSE publish of the
+activity_index assignment (tool_call/tool_result events of a REGISTERED
+runtime, activity map resolved through argus/backend/runtimes_registry.py —
+maps/<runtime>.toml, mapping_version from the toml else the runtime's
+registered fallback, 'hermes-v1' for Hermes), SSE publish of the
 StreamEvent per ACCEPTED canonical event after its write (R-K, bus-gated),
 and ``scan_run`` per batch-touched run — the scan rides EVERY door, bus or
 not: a run imported through any door has its interpretation record at
@@ -69,9 +71,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from ..events import CanonicalEvent, new_event_id
+from . import runtimes_registry as _registry
 from .interpretation import load_declared, scan_run
-from .normalizers.hermes import (MAPPING_VERSION, MAPS_DIR, canonicalize,
-                                 load_tool_map)
 from .sse import EventBus
 from .storage import Store, json_bytes_default
 
@@ -89,10 +90,6 @@ UUID7_RE = re.compile(
 _ORIGINS = ("live", "historical_import")
 
 _logger = logging.getLogger("argus.backend.ingest")
-
-# maps/hermes.toml [tool] tables are pure data; one process-wide read is
-# enough (mapping_version rides along, activity-taxonomy §Version).
-_TOOL_MAP_CACHE: dict[str, tuple[dict[str, str], str]] = {}
 
 
 def _utc_now_iso() -> str:
@@ -124,37 +121,31 @@ def declared_with_warning(path: Path | None = None) -> dict[str, str]:
     return load_declared(path)
 
 
-def _tool_map_and_version(runtime: str = "hermes") -> tuple[dict[str, str], str]:
-    if runtime not in _TOOL_MAP_CACHE:
-        version = MAPPING_VERSION
-        try:
-            with (Path(MAPS_DIR) / f"{runtime}.toml").open("rb") as fh:
-                data = tomllib.load(fh)
-            if isinstance(data.get("mapping_version"), str):
-                version = data["mapping_version"]
-        except (OSError, tomllib.TOMLDecodeError):
-            pass
-        # load_tool_map applies the §Mapping closed-vocabulary filter
-        _TOOL_MAP_CACHE[runtime] = (load_tool_map(runtime), version)
-    return _TOOL_MAP_CACHE[runtime]
-
-
 def _dataset_of(raw_ref: str) -> str:
     return raw_ref[len("raw://"):].rsplit("/", 1)[0]
 
 
 def _assign_activity(store: Store, ev: dict) -> None:
-    """Ruling R-J: activity_index rows for hermes tool_call/tool_result
-    events (category from maps/hermes.toml; unlisted tool => UNKNOWN, the
-    §Mapping iron rule). Classification is enhancement, never a precondition:
-    a conflicted re-append is logged and swallowed, the ingest stands."""
-    if ev["source"]["runtime"] != "hermes" or ev["kind"] not in ("tool_call", "tool_result"):
+    """Ruling R-J: activity_index rows for a REGISTERED runtime's
+    tool_call/tool_result events (category from the runtime's activity map —
+    ``maps/<runtime>.toml`` resolved and cached through the RuntimeRegistry,
+    unlisted tool => UNKNOWN, the §Mapping iron rule). v0.0.4 T1: the
+    hard-coded hermes branch became a registry lookup — same table, same
+    version precedence, same UNKNOWN floor for hermes; an UNREGISTERED
+    runtime keeps the old skip (no map to consult, classification is
+    enhancement, never a precondition: a conflicted re-append is logged and
+    swallowed, the ingest stands)."""
+    runtime = ev["source"]["runtime"]
+    if ev["kind"] not in _registry.TOOL_ACTIVITY_KINDS:
         return
+    tool_map = _registry.tool_map_for(runtime)
+    if tool_map is None:
+        return  # runtime not registered under this id — no activity vocabulary
     name = ev["payload"].get("name")
     if not isinstance(name, str):
         return  # §Index: activity is the source tool name verbatim — absent
     #        stays absent (iron law 2); no name, no row, no guessing.
-    table, version = _tool_map_and_version("hermes")
+    table, version = tool_map
     category = table.get(name, "UNKNOWN")
     try:
         store.put_activity(ev["event_id"], category, name, version)

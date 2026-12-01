@@ -1,0 +1,300 @@
+"""The RuntimeRegistry — single dispatch point for per-runtime integrations
+(v0.0.4 blade 1/5, Task 1; design spec §1 ruling: Strategy + Registry ONLY).
+
+What this module is
+-------------------
+``runtime_id -> RuntimeSpec``: one explicit registration table for the four
+things a runtime integration provides (design spec §1's inventory made
+callable):
+
+1. a READER   — ``read(home, dataset_id)`` streams raw event dicts (the
+   historical-import shape; storage-policy §1 keeps payloads verbatim),
+2. a NORMALIZER — ``canonicalize(raw)`` derives 0..n canonical events per raw
+   row (the CanonicalEvent dict shape frozen by contracts/; event_id/seq are
+   assigned by the importer, rulings R1/R4),
+3. an ACTIVITY MAP — ``maps/<runtime>.toml``-shaped data plus its
+   ``mapping_version`` (§Mapping closed-vocabulary rules live HERE, in the
+   registry, because they are contract rules, not runtime code),
+4. a FINGERPRINT slice — adapter-id -> marker regex, contributed to
+   ``interpretation.FINGERPRINTS`` (§Evidence of semantic-pipeline.md; the
+   patterns ride the runtime that hosts the methodology markers).
+
+Plus the deterministic helpers the import door needs to stay runtime-agnostic
+(``native_type_of``, ``context_from_raws``, ``row_order``, ``warn``).
+
+What the registry is NOT
+------------------------
+No template method, no plugin framework, no entry-point scanning (design §1
+pattern ruling — the pipeline stages are frozen by contracts/; a registry
+lookup is the whole pattern). No dynamic discovery: registration is an
+explicit ``register(spec)`` call. The built-in Hermes integration registers
+through the SAME public API a third party uses: ``argus/backend/normalizers/
+hermes.py`` calls ``register()`` at its module tail (self-registration).
+Chosen OVER explicit wiring inside this file for one reason: wiring here
+would make the registry import its registrants, which (a) inverts the
+dependency the import-direction lint exists to protect and (b) creates a
+module-import cycle between registry and normalizer. The bottom ``import``
+of ``.normalizers`` is the only concession, and it triggers registration —
+it never touches registry-internal names.
+
+Import direction (tests/test_import_direction.py enforces)
+----------------------------------------------------------
+This file is the ONLY module under ``argus/backend/`` allowed to import
+``argus.runtimes.*`` / ``argus.adapters.*`` (the two crossing imports below).
+Core pipeline modules (ingest, importer, interpretation, query, app) route
+every runtime-specific question through ``lookup()`` / ``tool_map_for()`` /
+``fingerprints()``; per-runtime bridge modules (normalizers/<runtime>.py)
+reach runtime internals only through the accessor bridges below
+(``runtime_module``, ``adapter_marker``) so the crossing stays in one file.
+
+Honest degradation: an unregistered runtime id never crashes the pipeline.
+Ingest stores canonical facts as received (raw_ref/dataset planes are
+runtime-free), ``_assign_activity`` skips (no map), fingerprint resolution
+sees no slice (methodology -> ``unrecognized``), the API surfaces the runs
+as facts without interpretation. Only the historical-import door
+(``importer.import_home``) needs a reader and refuses with a clear
+ValueError — import cannot invent rows it has no reader for.
+"""
+import re
+import tomllib
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Callable, Iterable
+
+# ---------------------------------------------- THE single crossing point ---
+# tests/test_import_direction.py: no other module under argus/backend/ may
+# import these packages; everything below this line is bridge or mechanism.
+from ..adapters.superpowers import _MARKER_RE
+from ..runtimes import hermes as _hermes_runtime_module
+# --------------------------------------------------------------------------
+
+__all__ = ["RuntimeSpec", "RUNTIMES", "register", "unregister", "lookup",
+           "spec_ids", "fingerprints", "tool_map_for", "read_map_file",
+           "runtime_module", "adapter_marker", "TOOL_ACTIVITY_KINDS",
+           "CATEGORIES"]
+
+#: canonical kinds whose payload.name indexes into activity_index (ruling R-J;
+#: vocabulary-wide, not runtime-specific — any runtime's tool events index).
+TOOL_ACTIVITY_KINDS = ("tool_call", "tool_result")
+
+#: contracts/activity-taxonomy.md §Vocabulary closed set — an out-of-vocab
+#: map value is treated as unlisted (=> UNKNOWN), contracts/activity-
+#: taxonomy.md §Mapping. Lives here (was normalizers/hermes.py) because the
+#: registry now owns generic map loading; §Mapping failure is identical to
+#: unlisted — classification is enhancement, never a precondition.
+CATEGORIES = frozenset({
+    "READ", "WRITE", "EXECUTE", "TEST", "VCS", "SPAWN", "REVIEW",
+    "COMMUNICATE", "META", "UNKNOWN"})
+
+#: adapter id -> marker regex, from the adapter crossing import above. The
+#: registry never re-compiles: the object identity of _MARKER_RE is pinned
+#: by tests/test_backend_interpretation.py (single source of truth).
+_ADAPTER_MARKERS = {"superpowers": _MARKER_RE}
+
+#: runtime id -> the bridge module object (reader hint). Third-party
+#: runtimes have no entry here — the bridge exists only so the core's
+#: crossing (Hermes's verified state.db probe internals) stays in this file.
+_RUNTIME_MODULES: dict[str, object] = {"hermes": _hermes_runtime_module}
+
+
+def runtime_module(runtime_id: str):
+    """Bridge accessor: the ``argus.runtimes.<runtime_id>`` module object for
+    a BUILT-IN runtime (used by normalizers/hermes.py instead of a forbidden
+    direct import). KeyError for anything not crossing here by design."""
+    return _RUNTIME_MODULES[runtime_id]
+
+
+def adapter_marker(adapter_id: str):
+    """Bridge accessor: the methodology adapter's marker regex object."""
+    return _ADAPTER_MARKERS[adapter_id]
+
+
+@dataclass(frozen=True)
+class RuntimeSpec:
+    """The four-piece integration surface plus the import-door helpers.
+
+    Field contract (docs/runtime-integration-guide.md walks a third party
+    through each). A field may be None only where noted — None is a
+    DELIBERATE opt-out ("this runtime has no history plane / no map / no
+    fingerprints"), never a placeholder the pipeline fills in: where a stage
+    would have used it, the pipeline degrades exactly as documented at
+    module top. ``ingest_events`` itself never consults the reader/canonical
+    fields (they belong to the importer); a live POST only needs the runtime
+    id to match ``source.runtime`` for the activity hook.
+
+    runtime_id
+        string written verbatim into ``source.runtime``; every pipeline
+        lookup keys on it.
+    read(home, dataset_id) -> iterable of raw dicts | None
+        historical reader (Strategy fn); None => this runtime declares NO
+        history plane, ``import_home`` refuses it honestly. Raw dicts carry
+        provisional ``raw_id`` (``raw://<dataset_id>/<fresh-id>``),
+        ``received_at``, ``dataset_id``, ``native_id``, ``payload``
+        (verbatim) and optional private ``context``. ``home`` is an opaque
+        locator the runtime defines (a Hermes home dir; a fake may ignore it).
+    canonicalize(raw) -> list of CanonicalEvent dicts (no event_id/seq)
+        the raw->canonical map (§Mapping/R3 caps are the runtime's duty).
+        Required whenever ``read`` is set (the importer canonicalizes every
+        row it reads); may be None for a live-only runtime.
+    native_type_of(payload) -> str | None
+        the manifest key's type part, ``<native_type>:<native_id>`` (R1);
+        None => the runtime does not use the manifest id-determinism path
+        (its ``import_home`` cannot assign stable ids and must say so).
+    context_from_raws(raws) -> dict
+        rebuild canonicalize's cross-row context from raw rows alone —
+        REQUIRED for the replay equation derive_all(raw) == canonical (RF3).
+    row_order(raw) -> tuple
+        R4 tiebreak rank; MUST return the comparable shape (int, float, str)
+        so mixed-runtime sort keys never TypeError.
+    warn(message) -> None
+        the runtime's honest WARNINGS ledger (reliability-spec: refusals are
+        logged, never swallowed).
+    maps_dir / mapping_version
+        activity map data (Strategy + data): ``maps_dir/<runtime_id>.toml``
+        with ``[tool]`` + optional ``mapping_version``; ``mapping_version``
+        is the fallback stamp when the toml carries none (activity-taxonomy
+        §Version).
+    fingerprints
+        this runtime's slice of the methodology marker namespace, adapter id
+        -> compiled regex (dict-slice). Registering an adapter id that
+        already exists with a DIFFERENT pattern is refused (silently
+        shadowing a fingerprint is how attribution bugs get born).
+    reader_hint
+        provenance/debug string only — never used for dispatch (the runtime
+        id is the single dispatch key; there is no second axis).
+    """
+    runtime_id: str
+    canonicalize: Callable[[dict], list[dict]]
+    read: Callable[[object, str], Iterable[dict]] | None = None
+    native_type_of: Callable[[dict], str] | None = None
+    context_from_raws: Callable[[list[dict]], dict] | None = None
+    row_order: Callable[[dict], tuple] | None = None
+    warn: Callable[[str], None] | None = None
+    maps_dir: Path | None = None
+    mapping_version: str = "v0"
+    fingerprints: dict = field(default_factory=dict)
+    reader_hint: str | None = None   # provenance string ONLY — never dispatch
+
+
+RUNTIMES: dict[str, RuntimeSpec] = {}
+
+#: aggregate of every registered spec's fingerprints slice — THE live object
+#: interpretation.FINGERPRINTS is bound to (identity pinned by tests).
+_FINGERPRINTS: dict[str, re.Pattern] = {}
+
+#: maps/<runtime>.toml are pure data; one process-wide read per runtime
+#: (the v0.0.3 cache, moved with the behavior).
+_TOOL_MAP_CACHE: dict[str, tuple[dict[str, str], str]] = {}
+
+
+def register(spec: RuntimeSpec) -> None:
+    """Public registration API — the ONLY way a runtime joins the pipeline
+    (built-ins and third parties call this SAME function). Re-registering a
+    runtime_id replaces the spec atomically: the old fingerprint slice is
+    withdrawn first, the map cache entry dropped, then the new slice merged.
+    Raises ValueError on a fingerprint id owned by a DIFFERENT pattern
+    outside that replacement flow."""
+    prior = RUNTIMES.get(spec.runtime_id)
+    for adapter_id, pattern in spec.fingerprints.items():
+        existing = _FINGERPRINTS.get(adapter_id)
+        if (existing is not None and existing is not pattern
+                and (prior is None or adapter_id not in prior.fingerprints)):
+            raise ValueError(
+                f"fingerprint adapter id {adapter_id!r} is already registered "
+                f"to a different pattern by runtime "
+                f"{_owner_of(adapter_id)!r} — pick a distinct adapter id")
+    if prior is not None:
+        _withdraw_fingerprints(prior)
+        _TOOL_MAP_CACHE.pop(spec.runtime_id, None)
+    RUNTIMES[spec.runtime_id] = spec
+    for adapter_id, pattern in spec.fingerprints.items():
+        _FINGERPRINTS[adapter_id] = pattern
+
+
+def unregister(runtime_id: str) -> RuntimeSpec | None:
+    """Remove one runtime (test seam for mutation proofs; the pipeline must
+    then degrade exactly as documented at module top). Returns the spec or
+    None. The historical CLI/importer keep working from stored rows — only
+    NEW imports for that runtime are refused."""
+    spec = RUNTIMES.pop(runtime_id, None)
+    if spec is None:
+        return None
+    _withdraw_fingerprints(spec)
+    _TOOL_MAP_CACHE.pop(runtime_id, None)
+    return spec
+
+
+def _withdraw_fingerprints(spec: RuntimeSpec) -> None:
+    for adapter_id in spec.fingerprints:
+        _FINGERPRINTS.pop(adapter_id, None)
+
+
+def _owner_of(adapter_id: str) -> str | None:
+    for spec in RUNTIMES.values():
+        if adapter_id in spec.fingerprints:
+            return spec.runtime_id
+    return None
+
+
+def lookup(runtime_id: str) -> RuntimeSpec | None:
+    """The single runtime-id dispatch answer. None == 'not integrated':
+    callers degrade per the module docstring, never guess."""
+    return RUNTIMES.get(runtime_id)
+
+
+def spec_ids() -> list[str]:
+    return sorted(RUNTIMES)
+
+
+def fingerprints() -> dict[str, re.Pattern]:
+    """The LIVE aggregate fingerprint table (same object across calls —
+    registrations are visible without re-import). interpretation.py binds
+    FINGERPRINTS to this object."""
+    return _FINGERPRINTS
+
+
+# --------------------------------------------------------------- activity map
+
+def read_map_file(path: Path, *, default_version: str) -> tuple[dict[str, str], str]:
+    """One maps/<runtime>.toml -> ([tool] table filtered to the closed
+    §Vocabulary, mapping_version). Missing file / bad TOML -> ({}, default):
+    §Mapping — a map failure is enhancement-absent, never a precondition."""
+    version = default_version
+    try:
+        with Path(path).open("rb") as fh:
+            data = tomllib.load(fh)
+    except (OSError, tomllib.TOMLDecodeError):
+        return {}, default_version
+    if isinstance(data.get("mapping_version"), str):
+        version = data["mapping_version"]
+    table = data.get("tool") if isinstance(data.get("tool"), dict) else {}
+    return ({str(name): val for name, val in table.items()
+            if isinstance(val, str) and val in CATEGORIES}, version)
+
+
+def tool_map_for(runtime_id: str) -> tuple[dict[str, str], str] | None:
+    """Cached ([tool] table, mapping_version) for a REGISTERED runtime;
+    None for an unregistered runtime id (nothing to load, honest skip).
+    Keeps the v0.0.3 read semantics of ingest._tool_map_and_version
+    byte-identical for hermes: same file path grammar, same version
+    precedence (toml value, else the spec's mapping_version)."""
+    spec = RUNTIMES.get(runtime_id)
+    if spec is None:
+        return None
+    if spec.maps_dir is None:
+        return {}, spec.mapping_version   # registered without a map: every
+        # tool is unlisted (§Mapping: mapping absent == unlisted, UNKNOWN)
+    if runtime_id not in _TOOL_MAP_CACHE:
+        _TOOL_MAP_CACHE[runtime_id] = read_map_file(
+            Path(spec.maps_dir) / f"{runtime_id}.toml",
+            default_version=spec.mapping_version)
+    return _TOOL_MAP_CACHE[runtime_id]
+
+
+# ------------------------------------------------ built-in registration seam
+# Importing the registry guarantees the built-in runtimes are registered,
+# whichever module the process imports first. normalizers/<runtime>.py files
+# self-register at their tail through the PUBLIC register() above; this line
+# merely triggers that module (no registry-internal names, no wiring here —
+# the WHY of self-registration is documented at module top).
+from . import normalizers as _normalizers  # noqa: E402,F401
