@@ -51,3 +51,24 @@ export const isDeclaredRef = (ev: { type: string; ref: string; value?: string })
 
 export const shortId = (id: string, head = 8, tail = 4): string =>
   id.length <= head + tail + 1 ? id : `${id.slice(0, head)}…${id.slice(-tail)}`;
+
+// Raw-payload display cap (blade-4 zone 4: NO silent truncation). The view
+// shows text and MUST surface `truncated` so the reader always knows whether
+// they are looking at a JSON excerpt or the complete payload (same honesty
+// contract as the capped-pages search above).
+export const PAYLOAD_PREVIEW_LIMIT = 2000;
+
+export interface PayloadPreview {
+  text: string;
+  truncated: boolean;
+}
+
+export function payloadPreview(
+  payload: unknown,
+  limit: number = PAYLOAD_PREVIEW_LIMIT,
+): PayloadPreview {
+  const full = JSON.stringify(payload, null, 2) ?? String(payload);
+  return full.length > limit
+    ? { text: full.slice(0, limit), truncated: true }
+    : { text: full, truncated: false };
+}

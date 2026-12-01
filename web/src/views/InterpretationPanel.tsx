@@ -1,11 +1,21 @@
-// InterpretationPanel — the read face of the revision chain on a run detail.
-//   current: latest record (null + empty history -> honest '尚未辨識';
-//     a FAILED fetch -> '解讀記錄載入失敗' + retry — CT2, never conflated)
-//   evidence: each row drill-downable — fingerprint refs locate the canonical
-//     event via paged /events (cap MAX_EVIDENCE_PAGES, truncated shown '...more
-//     pages'), declared refs render as a static provenance line.
-//   history: records asc, rendered oldest -> newest with supersedes arrows.
-
+// InterpretationPanel — Methodology Analysis + Evidence Drill-down on a run
+// detail (v0.0.3.1 blade-4 information architecture, zones 3–4).
+//   status: the FOUR states come from the existing pure classifier
+//     (interpState.ts): error -> 解讀記錄載入失敗+retry | absent -> 尚未辨識 |
+//     history-only / current -> the record body. A failed fetch is never
+//     collapsed into '尚未辨識' (CT2).
+//   methodology: recognized values render their word; unrecognized shows
+//     「證據不足 (insufficient evidence)」— never a fabricated reason.
+//   honesty sentence (fixed copy, brief Step 2): observing a Skill or event
+//     does not prove the methodology was followed in full.
+//   evidence: grouped by source channel (fingerprint / declared); each
+//     fingerprint row drills into the canonical event via paged /events
+//     (capped-pages honesty from evidence.ts stays). Raw payloads display
+//     through redactString with a per-run in-memory 「顯示未遮罩原文」toggle,
+//     and a banner states excerpt-vs-complete via payloadPreview.truncated —
+//     never silent truncation.
+//   history: records by created_at asc, supersedes arrows, with aria order
+//     text so the chain reads correctly to assistive tech.
 import { useState } from "react";
 import {
   listRunEvents,
@@ -13,12 +23,18 @@ import {
   type InterpretationResponse, type CanonicalEvent,
 } from "../api";
 import {
-  findEventByFingerprint, isDeclaredRef, shortId, MAX_EVIDENCE_PAGES,
+  findEventByFingerprint, isDeclaredRef, shortId, payloadPreview,
+  MAX_EVIDENCE_PAGES,
 } from "../evidence";
+import { redactString } from "../redact";
+import { classifyInterp } from "../interpState";
+import { methodologyState, UNRECOGNIZED as UNRECOGNIZED_FALLBACK } from "../runRow";
 import { MethodologyBadge, NoDevActivityChip, fmtTime } from "./shared";
 
-function EvidenceDrill({ ds, runId, ev }:
-  { ds: DataSourceEntry; runId: string; ev: Evidence }) {
+const HONESTY_SENTENCE = "观察到某個 Skill 或事件，不代表已證明完整遵循該方法論。";
+
+function EvidenceDrill({ ds, runId, ev, showRaw }:
+  { ds: DataSourceEntry; runId: string; ev: Evidence; showRaw: boolean }) {
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<
     { phase: "idle" } | { phase: "loading" } |
@@ -50,9 +66,11 @@ function EvidenceDrill({ ds, runId, ev }:
   if (declared) {
     // Static provenance line: the value came from declared config, not events.
     return (
-      <li className="text-sm bg-bg rounded p-2 border border-ink/10">
-        <span className="font-mono text-xs text-accent">declared</span>{" "}
-        <code className="font-mono break-all">{ev.ref}</code> → {ev.value}
+      <li className="text-sm bg-panel-alt rounded p-2 border border-line">
+        <span className="font-mono text-xs text-ink rounded border border-line bg-panel px-1.5 py-0.5">declared</span>{" "}
+        <code className="font-mono break-all text-ink">{ev.ref}</code>
+        <span className="text-ink-soft"> → </span>
+        <span className="text-ink">{ev.value}</span>
       </li>
     );
   }
@@ -62,67 +80,107 @@ function EvidenceDrill({ ds, runId, ev }:
       <button
         onClick={() => void toggle()}
         aria-expanded={open}
-        className="w-full text-left min-h-[40px] px-2 py-1 rounded border border-ink/10 bg-bg hover:border-accent/40 flex flex-wrap items-center gap-2"
+        className="w-full text-left min-h-[40px] px-2 py-1 rounded-md border border-line bg-panel-alt hover:border-primary/60 flex flex-wrap items-center gap-2 text-ink"
       >
-        <span className="font-mono text-xs text-accent">fingerprint</span>
+        <span className="font-mono text-xs rounded border border-line bg-panel px-1.5 py-0.5">fingerprint</span>
         <span>{ev.value}</span>
-        <span className="font-mono text-xs text-ink/50 ml-auto break-all">{shortId(ev.ref)}</span>
-        <span className="text-xs text-ink/50">{open ? "收起 ▲" : "查看事件 ▼"}</span>
+        <span className="font-mono text-xs text-ink-soft ml-auto break-all">{shortId(ev.ref)}</span>
+        <span className="text-xs text-ink-soft">{open ? "收起 ▲" : "查看事件 ▼"}</span>
       </button>
       {open && (
-        <div className="mt-1 ml-2 pl-2 border-l-2 border-accent/30">
-          {state.phase === "loading" && <p className="text-xs text-ink/60">查證中…</p>}
+        <div className="mt-1 ml-2 pl-3 border-l-2 border-line">
+          {state.phase === "loading" && <p className="text-xs text-ink-soft">查證中…</p>}
           {state.phase === "error" && (
-            <p className="text-xs text-alert" role="alert">查證失敗：{state.message}</p>
+            <p className="text-xs text-error" role="alert">查證失敗：{state.message}</p>
           )}
           {state.phase === "missing" && (
-            <p className="text-xs text-warn">
-               scanned {state.pages} 頁找不到該 event
+            <p className="text-xs text-ink">
+              <span aria-hidden className="inline-block w-2 h-2 rounded-full bg-warning mr-1.5" />
+              scanned {state.pages} 頁找不到該 event
               {state.truncated ? `（超過 ${MAX_EVIDENCE_PAGES} 頁上限，...more pages）` : "（可能已被清理）"}
             </p>
           )}
-          {state.phase === "found" && (
-            <div className="bg-panel rounded p-2 border border-ink/10 text-xs flex flex-col gap-1">
-              <div className="flex flex-wrap gap-2">
-                <span className="font-semibold">{state.event.kind}</span>
-                <span className="font-mono text-ink/60">seq {state.event.seq}</span>
-                <span className="text-ink/60">{fmtTime(state.event.occurred_at)}</span>
-                <span className="text-ink/60">runtime: {state.event.source.runtime}</span>
+          {state.phase === "found" && (() => {
+            // excerpt-vs-complete is DECIDED by payloadPreview, then stated.
+            const prev = payloadPreview(state.event.payload);
+            const red = redactString(prev.text);
+            return (
+              <div className="bg-panel rounded-md p-2 border border-line text-xs flex flex-col gap-1">
+                <div className="flex flex-wrap gap-2 items-center">
+                  <span className="font-semibold text-ink">{state.event.kind}</span>
+                  <span className="font-mono text-ink-soft">seq {state.event.seq}</span>
+                  <span className="text-ink-soft">{fmtTime(state.event.occurred_at)}</span>
+                  <span className="text-ink-soft">runtime: {state.event.source.runtime}</span>
+                </div>
+                <div className="font-mono break-all text-ink-soft">{state.event.event_id}</div>
+                {/* truncation banner — never a silent cut */}
+                <p className="text-xs text-ink rounded border border-line bg-panel-alt px-2 py-1">
+                  {prev.truncated ? "以下為截斷節錄（完整 payload 請由事件端點分頁取得）" : "以下為完整 payload"}
+                </p>
+                {/* masking banner + per-run in-memory raw toggle (state lives in the panel) */}
+                <p className="text-xs text-ink-soft">
+                  {red.masked ? "內容經顯示層遮罩（憑證格式）" : "未偵測到常見憑證格式——顯示原文"}
+                  {" · "}
+                  {showRaw ? "當前顯示：未遮罩原文" : "當前顯示：遮罩後"}
+                </p>
+                <pre className="whitespace-pre-wrap break-all bg-panel-alt rounded p-2 max-h-64 overflow-auto text-ink">
+                  {showRaw ? prev.text : red.text}
+                </pre>
               </div>
-              <div className="font-mono break-all text-ink/70">{state.event.event_id}</div>
-              <pre className="whitespace-pre-wrap break-all bg-bg rounded p-2 max-h-48 overflow-auto">
-                {JSON.stringify(state.event.payload, null, 2).slice(0, 2000)}
-              </pre>
-            </div>
-          )}
+            );
+          })()}
         </div>
       )}
     </li>
   );
 }
 
-function RecordBody({ ds, runId, rec }:
-  { ds: DataSourceEntry; runId: string; rec: InterpretationRecord }) {
+function RecordBody({ ds, runId, rec, showRaw }:
+  { ds: DataSourceEntry; runId: string; rec: InterpretationRecord; showRaw: boolean }) {
+  const unrecognized = methodologyState(rec.methodology ?? UNRECOGNIZED_FALLBACK) === "unrecognized";
+  const fingerprints = rec.evidence.filter((e) => !isDeclaredRef(e));
+  const declareds = rec.evidence.filter((e) => isDeclaredRef(e));
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
-        <MethodologyBadge methodology={rec.methodology ?? "unrecognized"} />
+        <MethodologyBadge methodology={rec.methodology ?? UNRECOGNIZED_FALLBACK} />
         <NoDevActivityChip devActivity={rec.dev_activity} />
-        <span className="text-xs text-ink/60">{fmtTime(rec.created_at)}</span>
-        <span className="text-xs font-mono text-ink/50 ml-auto">{shortId(rec.interpretation_id)}</span>
+        <span className="text-xs text-ink-soft">{fmtTime(rec.created_at)}</span>
+        <span className="text-xs font-mono text-ink-soft ml-auto">{shortId(rec.interpretation_id)}</span>
       </div>
+      {/* the four methodology states, each in words — no fabricated reasons */}
       {rec.methodology === null && (
-        <p className="text-xs text-ink/60">methodology 欄為 null——以 unrecognized 顯示（後端未指認）。</p>
+        <p className="text-xs text-ink-soft">methodology 欄為 null——後端未指認，以 unrecognized 顯示。</p>
       )}
-      <p className="text-xs text-ink/60">produced_by: {rec.produced_by}</p>
-      <ul className="flex flex-col gap-1">
-        {rec.evidence.length === 0 && (
-          <li className="text-xs text-ink/60">無決定性證據。</li>
-        )}
-        {rec.evidence.map((ev, i) => (
-          <EvidenceDrill key={`${ev.type}:${ev.ref}:${i}`} ds={ds} runId={runId} ev={ev} />
-        ))}
-      </ul>
+      {unrecognized && (
+        <p className="text-sm text-ink">
+          <span aria-hidden className="inline-block w-2 h-2 rounded-full bg-neutral mr-1.5" />
+          證據不足 (insufficient evidence)
+        </p>
+      )}
+      <p className="text-xs text-ink-soft">produced_by: {rec.produced_by}</p>
+
+      <div>
+        <p className="text-xs font-semibold text-ink">證據（{rec.evidence.length} 筆，依來源通道分組）</p>
+        <p className="text-xs text-ink-soft mt-0.5">{HONESTY_SENTENCE}</p>
+        <ul className="flex flex-col gap-1 mt-1.5">
+          {rec.evidence.length === 0 && (
+            <li className="text-xs text-ink-soft">無決定性證據。</li>
+          )}
+          {fingerprints.length > 0 && (
+            <li className="text-xs font-semibold text-ink-soft pt-1">事件通道（fingerprint——可回溯至 canonical event）</li>
+          )}
+          {fingerprints.map((ev, i) => (
+            <EvidenceDrill key={`fp:${ev.ref}:${i}`} ds={ds} runId={runId} ev={ev} showRaw={showRaw} />
+          ))}
+          {declareds.length > 0 && (
+            <li className="text-xs font-semibold text-ink-soft pt-1">宣告通道（declared——來自宣告設定，非事件觀察）</li>
+          )}
+          {declareds.map((ev, i) => (
+            <EvidenceDrill key={`dc:${ev.ref}:${i}`} ds={ds} runId={runId} ev={ev} showRaw={showRaw} />
+          ))}
+        </ul>
+      </div>
     </div>
   );
 }
@@ -131,22 +189,22 @@ export default function InterpretationPanel({ ds, data, runId, error, onRetry }:
   { ds: DataSourceEntry; data: InterpretationResponse | null; runId: string;
     error?: string | null; onRetry?: () => void }) {
   const [showHistory, setShowHistory] = useState(false);
+  // per-run, in-memory only (component instance is run-scoped): NEVER persisted.
+  const [showRaw, setShowRaw] = useState(false);
 
-  // CT2 (blade-7 review w1): a FAILED fetch is its own honest state —
-  // '解讀記錄載入失敗' + retry — never collapsed into '尚未辨識'. A genuine
-  // {current:null, history:[]} still reads as 尚未辨識 (classifier:
-  // interpState.ts, pinned by interpState.test.ts).
-  if (error != null) {
+  const kind = classifyInterp(error, data).kind;
+
+  if (kind === "error") {
     return (
-      <section className="bg-panel rounded-lg p-4 border border-alert/40">
-        <h2 className="font-semibold">辨識解讀</h2>
-        <p className="text-sm text-alert mt-1" role="alert">
+      <section aria-label="方法論分析" className="bg-panel rounded-md p-4 border border-line border-l-4 border-l-error">
+        <h2 className="font-semibold text-ink">方法論分析</h2>
+        <p className="text-sm text-error mt-1" role="alert">
           解讀記錄載入失敗：{error}
         </p>
         {onRetry && (
           <button
             onClick={onRetry}
-            className="mt-2 min-h-[40px] px-3 rounded border border-ink/20 text-sm hover:border-accent/40"
+            className="mt-2 min-h-[40px] px-4 py-2 rounded-md bg-primary text-panel text-sm font-semibold hover:bg-primary-hover"
           >
             重試載入
           </button>
@@ -155,28 +213,45 @@ export default function InterpretationPanel({ ds, data, runId, error, onRetry }:
     );
   }
 
-  if (!data || (data.current === null && data.history.length === 0)) {
+  if (kind === "absent") {
     return (
-      <section className="bg-panel rounded-lg p-4 border border-ink/10">
-        <h2 className="font-semibold">辨識解讀</h2>
-        <p className="text-sm text-ink/60 mt-1">尚未辨識——此 run 尚無解讀記錄。</p>
+      <section aria-label="方法論分析" className="bg-panel rounded-md p-4 border border-line">
+        <h2 className="font-semibold text-ink">方法論分析</h2>
+        <p className="text-sm text-ink-soft mt-1">尚未辨識——此 run 尚無解讀記錄。</p>
+        <p className="text-xs text-ink-soft mt-1">{HONESTY_SENTENCE}</p>
       </section>
     );
   }
 
   // history is contractually ascending; sort defensively by created_at anyway
-  const chain = [...data.history].sort((a, b) =>
+  const chain = data ? [...data.history].sort((a, b) =>
     a.created_at === b.created_at
       ? 0
-      : a.created_at < b.created_at ? -1 : 1);
+      : a.created_at < b.created_at ? -1 : 1) : [];
 
   return (
-    <section className="bg-panel rounded-lg p-4 border border-ink/10 flex flex-col gap-3">
-      <h2 className="font-semibold">辨識解讀</h2>
-      {data.current ? (
-        <RecordBody ds={ds} runId={runId} rec={data.current} />
+    <section aria-label="方法論分析與證據" className="bg-panel rounded-md p-4 border border-line flex flex-col gap-3">
+      <h2 className="font-semibold text-ink">方法論分析</h2>
+
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {/* evidence raw-display toggle: text + dot dual-coded, in-memory only */}
+        <label className="inline-flex items-center gap-2 text-xs text-ink min-h-[40px] cursor-pointer">
+          <input
+            type="checkbox"
+            checked={showRaw}
+            onChange={(e) => setShowRaw(e.target.checked)}
+            className="w-4 h-4 accent-primary"
+          />
+          顯示未遮罩原文
+          <span aria-hidden className={`w-2 h-2 rounded-full ${showRaw ? "bg-warning" : "bg-success"}`} />
+          <span className="text-ink-soft">{showRaw ? "目前顯示原始文字" : "目前顯示遮罩後文字"}</span>
+        </label>
+      </div>
+
+      {data?.current ? (
+        <RecordBody ds={ds} runId={runId} rec={data.current} showRaw={showRaw} />
       ) : (
-        <p className="text-sm text-ink/60">current 為 null——僅有歷史版本可查。</p>
+        <p className="text-sm text-ink-soft">current 為 null——僅有歷史版本可查（無最新版本可指認）。</p>
       )}
 
       {chain.length > 1 && (
@@ -184,25 +259,25 @@ export default function InterpretationPanel({ ds, data, runId, error, onRetry }:
           <button
             onClick={() => setShowHistory((v) => !v)}
             aria-expanded={showHistory}
-            className="min-h-[40px] px-3 rounded border border-ink/20 text-sm hover:border-accent/40"
+            className="min-h-[40px] px-3 rounded-md border border-line bg-panel text-sm text-ink hover:border-primary/60"
           >
             改判歷史（{chain.length} 版）{showHistory ? " ▲" : " ▼"}
           </button>
           {showHistory && (
-            <ol className="mt-2 flex flex-col">
+            <ol className="mt-2 flex flex-col" aria-label={`改判歷史：由舊到新（第 1 版最舊，共 ${chain.length} 版）`}>
               {chain.map((rec, i) => (
                 <li key={rec.interpretation_id}>
                   {i > 0 && (
-                    <div className="text-xs text-ink/50 py-1 pl-2" aria-hidden>
+                    <div className="text-xs text-ink-soft py-1 pl-2">
                       ↓ supersedes {shortId(rec.supersedes ?? chain[i - 1].interpretation_id)}
                       {rec.supersedes === null && "（此版未帶 supersedes 欄）"}
                     </div>
                   )}
-                  <div className={`rounded p-3 ${i === chain.length - 1 ? "border border-accent/40" : "border border-ink/10 opacity-80"}`}>
-                    <p className="text-xs text-ink/60 mb-1">
-                      第 {i + 1}/{chain.length} 版（{fmtTime(rec.created_at)}）
+                  <div className={`rounded-md p-3 border ${i === chain.length - 1 ? "border-primary/60" : "border-line"}`}>
+                    <p className="text-xs text-ink-soft mb-1" aria-live="off">
+                      第 {i + 1}/{chain.length} 版（{fmtTime(rec.created_at)}）——由舊到新排序
                     </p>
-                    <RecordBody ds={ds} runId={runId} rec={rec} />
+                    <RecordBody ds={ds} runId={runId} rec={rec} showRaw={showRaw} />
                   </div>
                 </li>
               ))}

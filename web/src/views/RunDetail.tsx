@@ -1,96 +1,190 @@
-// RunDetail (Task 7): deep link #/run/<id>, header facts, stages rendered as
-// accordion on mobile / horizontal columns at >=768px, worker drawer
-// (goal/summary/tools), plus the InterpretationPanel evidence drill-down.
-// Honesty rules carried from the plugin path: 'Tools (N)' uses tools_total
-// (never the capped array length), null/absent fields render nothing, stage
-// kinds are shown verbatim — the backend labels everything 'other' except
-// 'main', so no methodology-flavored names are invented.
-
+// RunDetail — v0.0.3.1 blade-4 information architecture. Five zones, top to
+// bottom, over the FROZEN RunDetail API shape (no new fields — Review Focus 5):
+//   1. Run Overview    objective + full run_id w/ copy, status chip DERIVED
+//                      from stages, runtime/datasource from what workers
+//                      actually carry, started + ended/duration ONLY when
+//                      deriveRunTiming can prove them (partial -> 來源未齊全).
+//   2. Execution Timeline  timelineRows(): stages ordered by started, the
+//                      missing-time bucket appended in seq order tagged
+//                      時間未提供; each row expands to the worker's tool
+//                      (activity) rows — stage/activity stay separate layers.
+//   3./4. Methodology Analysis + Evidence Drill-down  -> InterpretationPanel.
+//   5. Outcome / Verification  static honest card — the API carries no
+//                      test/build/commit data; nothing is invented.
+// Honesty rules carried from v0.0.3: 'Tools (N)' uses tools_total (never the
+// capped array length); stage kinds shown verbatim; null/absent fields render
+// the stated fallback, never a placeholder claiming data exists.
 import { useCallback, useEffect, useState } from "react";
 import {
   getRunDetail as fetchRunDetail,
   getRunInterpretation,
   type DataSourceEntry, type InterpretationResponse,
-  type RunDetail as RunDetailData, type RunStage, type RunWorker,
+  type RunDetail as RunDetailData,
 } from "../api";
 import { loadEntries } from "../registry";
+import { deriveRunTiming, deriveRunStatus, timelineRows, type TimelineRow } from "../runModel";
+import { UNTITLED, methodologyState } from "../runRow";
+import { shortId } from "../evidence";
+import { redactString } from "../redact";
 import InterpretationPanel from "./InterpretationPanel";
 import {
-  StatusChip, MethodologyBadge, NoDevActivityChip, fmtTime, ErrorPanel,
+  StatusChip, MethodologyBadge, NoDevActivityChip, CopyButton, fmtTime, ErrorPanel,
 } from "./shared";
 
-const KIND_LABEL: Record<string, string> = {
-  plan_task: "plan_task", review: "review", gate: "gate", other: "other",
-};
+const CHIP =
+  "inline-flex items-center gap-1.5 rounded border border-line bg-panel-alt px-2 py-0.5 text-xs text-ink";
 
-function WorkerDrawer({ worker }: { worker: RunWorker }) {
-  const [open, setOpen] = useState(false);
-  const truncated = worker.tools.length < worker.tools_total;
+// Long args render as an explicit excerpt with an expand-to-full control —
+// the full string is ALREADY in the RunDetail response, so expanding reads
+// from that one API object (no fabricated event↔tool association).
+const ARGS_EXCERPT_LEN = 160;
+
+function ActivityRow({ tool, index }: { tool: TimelineRow["activities"][number]; index: number }) {
+  const [full, setFull] = useState(false);
+  const args = tool.args ?? "";
+  const needsExcerpt = args.length > ARGS_EXCERPT_LEN;
+  const shown = full || !needsExcerpt ? args : args.slice(0, ARGS_EXCERPT_LEN);
+  const red = redactString(shown);
   return (
-    <div className="mt-2">
+    <li key={`${tool.name}:${tool.ts ?? "-"}:${index}`}
+        className="text-xs bg-panel-alt rounded-md p-2 border border-line">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="font-mono text-ink">{tool.name}</span>
+        {/* color + text dual-coded; hues as dot only */}
+        <span className="inline-flex items-center gap-1 text-ink">
+          <span aria-hidden className={`w-2 h-2 rounded-full ${tool.ok ? "bg-success" : "bg-error"}`} />
+          {tool.ok ? "成功" : "失敗"}
+        </span>
+        <span className="text-ink-soft">{tool.ts ? fmtTime(tool.ts) : "時間未提供"}</span>
+        {needsExcerpt && (
+          <button
+            type="button"
+            onClick={() => setFull((v) => !v)}
+            aria-expanded={full}
+            className="ml-auto min-h-[40px] px-2 rounded-md border border-line bg-panel text-ink hover:border-primary/60"
+          >
+            {full ? "收起完整內容 ▲" : "展開完整內容 ▼"}
+          </button>
+        )}
+      </div>
+      {args && (
+        <>
+          <p className="text-[11px] text-ink-soft mt-1">
+            {needsExcerpt && !full
+              ? `以下為截斷節錄（args 前 ${ARGS_EXCERPT_LEN} 字元，共 ${args.length}）`
+              : "以下為 RunDetail 回傳之完整 args 欄位"}
+            {red.masked && " · 含顯示層憑證遮罩"}
+          </p>
+          <pre className="whitespace-pre-wrap break-all text-ink mt-1 max-h-48 overflow-auto">{red.text}</pre>
+        </>
+      )}
+    </li>
+  );
+}
+
+function TimelineRowView({ row }: { row: TimelineRow }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <li className="bg-panel rounded-md border border-line">
       <button
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="min-h-[40px] max-w-full px-3 rounded border border-ink/20 text-sm bg-bg hover:border-accent/40 flex items-center gap-2"
+        className="w-full text-left min-h-[44px] px-3 py-2 flex flex-wrap items-center gap-2"
       >
-        <span className="truncate">Worker（{worker.session_id ?? "無 session"}）</span>
-        <span aria-hidden>{open ? "▲" : "▼"}</span>
+        <span className="font-semibold text-ink">{row.label}</span>
+        <span className="font-mono text-xs text-ink-soft rounded border border-line bg-panel-alt px-1.5 py-0.5">
+          {row.kind}
+        </span>
+        <StatusChip status={row.status} />
+        {row.timeMissing && (
+          <span className={CHIP} title="stage.started 為 null 或無法解析">時間未提供</span>
+        )}
+        <span className="text-xs text-ink-soft">
+          開始 {row.started ? fmtTime(row.started) : "—"} ／ 結束 {row.ended ? fmtTime(row.ended) : "—"}
+        </span>
+        <span className="ml-auto text-xs text-ink-soft" aria-hidden>{open ? "▲" : "▼"}</span>
       </button>
       {open && (
-        <div className="mt-2 ml-2 pl-3 border-l-2 border-accent/30 flex flex-col gap-2">
-          {worker.model && <p className="text-xs text-ink/70">model: <code className="font-mono">{worker.model}</code></p>}
-          {worker.goal && (
-            <div>
-              <p className="text-xs font-semibold text-ink/70">目標</p>
-              <p className="text-sm whitespace-pre-wrap">{worker.goal}</p>
-            </div>
+        <div className="px-3 pb-3 flex flex-col gap-2 border-t border-line pt-2">
+          {(row.model || row.sessionId) && (
+            <p className="text-xs text-ink-soft">
+              {row.model && <>model：<code className="font-mono text-ink">{row.model}</code>{" · "}</>}
+              {row.sessionId && <>worker session：<code className="font-mono text-ink">{shortId(row.sessionId)}</code></>}
+            </p>
           )}
-          {worker.summary && (
+          {row.goalExcerpt && (
             <div>
-              <p className="text-xs font-semibold text-ink/70">摘要</p>
-              <p className="text-sm whitespace-pre-wrap">{worker.summary}</p>
+              <p className="text-xs font-semibold text-ink-soft">目標節錄</p>
+              <p className="text-sm text-ink whitespace-pre-wrap">{row.goalExcerpt}</p>
             </div>
           )}
           <div>
             {/* N is tools_total — the full count, not the capped array (blade-6 honesty) */}
-            <p className="text-xs font-semibold text-ink/70">Tools ({worker.tools_total})</p>
-            <ul className="flex flex-col gap-1 mt-1">
-              {worker.tools.map((t, i) => (
-                <li key={`${t.name}:${t.ts}:${i}`} className="text-xs bg-bg rounded p-2 border border-ink/10">
-                  <span className={`font-mono ${t.ok ? "text-accent" : "text-alert"}`}>{t.name}</span>
-                  {t.ts && <span className="text-ink/50 ml-2">{fmtTime(t.ts)}</span>}
-                  {t.args && <pre className="whitespace-pre-wrap break-all text-ink/60 mt-1">{t.args}</pre>}
-                </li>
-              ))}
-            </ul>
-            {truncated && (
-              <p className="text-xs text-warn mt-1">
-                僅顯示前 {worker.tools.length} 筆（共 {worker.tools_total}）——其餘超出回傳上限。
+            <p className="text-xs font-semibold text-ink-soft">
+              活動（tools）— 回傳 {row.activities.length} 筆／共 {row.toolsTotal} 筆
+            </p>
+            {row.activities.length === 0 ? (
+              <p className="text-xs text-ink-soft mt-1">目前來源未提供此活動層資料。</p>
+            ) : (
+              <ul className="flex flex-col gap-1 mt-1.5">
+                {row.activities.map((t, i) => <ActivityRow key={i} tool={t} index={i} />)}
+              </ul>
+            )}
+            {row.toolsTruncated && (
+              <p className="text-xs text-ink mt-1">
+                <span aria-hidden className="inline-block w-2 h-2 rounded-full bg-warning mr-1.5" />
+                僅顯示前 {row.activities.length} 筆（共 {row.toolsTotal}）——其餘超出回傳上限。
               </p>
             )}
           </div>
         </div>
       )}
-    </div>
+    </li>
   );
 }
 
-function StageFacts({ stage }: { stage: RunStage }) {
+function Overview({ detail }: { detail: RunDetailData }) {
+  const timing = deriveRunTiming(detail);
+  const status = deriveRunStatus(detail);
+  // runtime/datasource line: ONLY what the stages' workers actually carry.
+  const models = [...new Set(detail.stages.map((s) => s.worker?.model).filter((m): m is string => Boolean(m)))];
+  const hasTitle = Boolean(detail.title?.trim());
   return (
-    <>
+    <section aria-label="Run 總覽" className="bg-panel rounded-md p-4 border border-line flex flex-col gap-2">
+      <h1 className="text-lg font-bold text-ink break-words max-w-[70ch]"
+          title={hasTitle ? detail.title ?? undefined : undefined}>
+        {hasTitle ? detail.title : UNTITLED}
+      </h1>
+      <div className="flex flex-wrap gap-2 items-center">
+        <StatusChip status={status} />
+        <MethodologyBadge methodology={detail.methodology} />
+        <NoDevActivityChip devActivity={detail.dev_activity} />
+      </div>
+      <div className="text-xs text-ink-soft flex flex-wrap gap-x-4 gap-y-1">
+        <span>開始：{timing.started ? fmtTime(timing.started) : "目前來源未提供此類資料"}</span>
+        {timing.ended ? (
+          <>
+            <span>結束：{fmtTime(timing.ended)}</span>
+            {timing.durationText && <span>期間：{timing.durationText}</span>}
+          </>
+        ) : timing.partial ? (
+          <span>結束時間：來源未齊全（尚有階段未結束）</span>
+        ) : (
+          <span>結束：目前來源未提供此類資料</span>
+        )}
+      </div>
+      <p className="text-xs text-ink-soft">
+        runtime／datasource：
+        {models.length > 0
+          ? <> worker model <code className="font-mono text-ink">{models.join("、")}</code>
+              {" · "}worker session {detail.stages.filter((s) => s.worker?.session_id).length}/{detail.stages.length} 個階段有記錄</>
+          : " 來源未提供"}
+      </p>
       <div className="flex flex-wrap items-center gap-2">
-        <span className="font-semibold">{stage.name || "（未命名階段）"}</span>
-        <span className="text-xs font-mono text-ink/60 rounded bg-bg px-1.5 py-0.5 border border-ink/10">
-          {KIND_LABEL[stage.kind] ?? stage.kind}
-        </span>
-        <StatusChip status={stage.status} />
+        <p className="text-xs text-ink-soft font-mono break-all">{detail.run_id}</p>
+        <CopyButton text={detail.run_id} />
       </div>
-      <div className="text-xs text-ink/60 mt-1 flex flex-wrap gap-3">
-        <span>開始：{fmtTime(stage.started)}</span>
-        <span>結束：{fmtTime(stage.ended)}</span>
-      </div>
-      {stage.worker && <WorkerDrawer worker={stage.worker} />}
-    </>
+    </section>
   );
 }
 
@@ -102,7 +196,6 @@ export default function RunDetail({ runId, invalidateSignal }:
   const [interpError, setInterpError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [openStage, setOpenStage] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     if (!ds[0]) return;
@@ -137,50 +230,49 @@ export default function RunDetail({ runId, invalidateSignal }:
   }, [invalidateSignal]);
 
   if (error) return <ErrorPanel message={error} onRetry={() => void load()} />;
-  if (loading && !detail) return <p className="text-sm text-ink/60">載入中…</p>;
+  if (loading && !detail) return <p className="text-sm text-ink-soft">載入中…</p>;
   if (!detail) return null;
+
+  const rows = timelineRows(detail);
 
   return (
     <div className="flex flex-col gap-4">
-      <a href="#/" className="text-sm text-accent min-h-[40px] inline-flex items-center">← 回到 Runs</a>
+      <a href="#/" className="text-sm text-primary min-h-[40px] inline-flex items-center">← 回到 Runs</a>
 
-      <div className="bg-panel rounded-lg p-4 border border-ink/10">
-        <h1 className="text-lg font-bold break-all">{detail.title ?? detail.run_id}</h1>
-        <div className="flex flex-wrap gap-2 items-center mt-2">
-          <MethodologyBadge methodology={detail.methodology} />
-          <NoDevActivityChip devActivity={detail.dev_activity} />
-          <span className="text-xs text-ink/60">開始：{fmtTime(detail.started)}</span>
-        </div>
-        <p className="text-xs text-ink/50 font-mono mt-1 break-all">{detail.run_id}</p>
-      </div>
+      {/* zone 1 — Run Overview */}
+      <Overview detail={detail} />
 
-      {/* mobile <768px: accordion; desktop md (>=768px): horizontal columns */}
-      <ol className="flex flex-col gap-2 md:hidden">
-        {detail.stages.map((s, i) => (
-          <li key={i} className="bg-panel rounded-lg border border-ink/10">
-            <button
-              onClick={() => setOpenStage(openStage === i ? null : i)}
-              aria-expanded={openStage === i}
-              className="w-full text-left min-h-[44px] px-3 py-2 flex items-center gap-2"
-            >
-              <span className="font-semibold">{s.name || `階段 ${i + 1}`}</span>
-              <span className="ml-auto text-xs text-ink/50">{openStage === i ? "▲" : "▼"}</span>
-            </button>
-            {openStage === i && <div className="px-3 pb-3"><StageFacts stage={s} /></div>}
-          </li>
-        ))}
-      </ol>
-      <ol className="hidden md:grid grid-flow-col auto-cols-[minmax(240px,1fr)] gap-3 items-start overflow-x-auto">
-        {detail.stages.map((s, i) => (
-          <li key={i} className="bg-panel rounded-lg p-3 border border-ink/10 min-w-[240px] overflow-hidden">
-            <StageFacts stage={s} />
-          </li>
-        ))}
-      </ol>
+      {/* zone 2 — Execution Timeline (stage rows; activities nest inside each) */}
+      <section aria-label="執行時間軸" className="flex flex-col gap-2">
+        <h2 className="font-semibold text-ink">執行時間軸</h2>
+        <p className="text-xs text-ink-soft">
+          節點＝階段（依開始時間排序；無法解析時間者排尾並標「時間未提供」，不造假時間戳）；展開＝該 worker 的活動列。
+          {methodologyState(detail.methodology) === "unrecognized" && "（methodology 未識別——時間軸僅陳列事實）"}
+        </p>
+        <ol className="flex flex-col gap-2">
+          {rows.length === 0 && (
+            <li className="bg-panel rounded-md border border-line p-3 text-sm text-ink-soft">
+              目前來源未提供此類資料——此 run 沒有階段記錄。
+            </li>
+          )}
+          {rows.map((r) => <TimelineRowView key={r.key} row={r} />)}
+        </ol>
+      </section>
 
+      {/* zones 3+4 — Methodology Analysis + Evidence Drill-down */}
       {ds[0] && <InterpretationPanel ds={ds[0]} runId={runId} data={interp}
                                      error={interpError}
                                      onRetry={() => void load()} />}
+
+      {/* zone 5 — Outcome / Verification (static honesty card; nothing invented) */}
+      <section aria-label="結果與驗證" className="bg-panel rounded-md p-4 border border-line">
+        <h2 className="font-semibold text-ink">結果與驗證（Outcome / Verification）</h2>
+        <p className="text-sm text-ink mt-1">目前來源未提供此類資料</p>
+        <p className="text-xs text-ink-soft mt-1">
+          <span aria-hidden className="inline-block w-2 h-2 rounded-full bg-neutral mr-1.5" />
+          test／build／commit 結果需 v0.0.4+ 的 collector 資料面——本頁不顯示推測值。
+        </p>
+      </section>
     </div>
   );
 }
