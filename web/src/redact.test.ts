@@ -172,3 +172,358 @@ describe("redactedExcerpt cut-mid-secret boundary (F1)", () => {
     expect(redactedExcerpt(s, 100).truncated).toBe(false);
   });
 });
+
+// ===========================================================================
+// v0.0.3.2 Task 3 — masking regression corpus (JSON boundaries, multi-token,
+// cut-mid-token at EVERY rule, negative sweep) + display-path audit.
+// Every assertion was PROBED against the shipped RULES before being pinned;
+// behavioural asymmetries are stated in the test names, not smoothed over.
+// ===========================================================================
+
+import { payloadPreview } from "./evidence";
+
+const GH36 = "a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8"; // 36 mixed alnum
+const GH = "ghp_" + GH36; // masked -> ghp_***q7R8
+const AKIA_BODY = "QZ7XK4VN9RB2TF5J"; // 16 × [0-9A-Z]
+const AK = "AKIA" + AKIA_BODY; // masked -> AKIA***TF5J
+const XOXB_BODY = "QZ7XK4VN9RB2T"; // 13 alnum
+const XOXB = "xoxb-" + XOXB_BODY; // masked -> xoxb***B2T
+const JWT = "QZ7XK4VN9RB2TF5JC0H"; // 19 token chars, has digits
+const PWVAL = "QZ7XK4VN9RB2TF5JCH8MD3"; // 22 chars (json-password value)
+const PEM_BLOCK = [
+  "-----BEGIN RSA PRIVATE KEY-----",
+  "QZ7XK4VN9RB2TF5JCH8MD3PGW6YL0S1EAU4K",
+  "-----END RSA PRIVATE KEY-----",
+].join("\n");
+// uppercase+digits 36-char body for boundary/cut cases — lowercase letters
+// of GH36 collide with JSON scaffolding in char-set leak checks.
+const BODY36 = "QZ7XK4VN9RB2TF5JCH8MD3PGW6YL0S1EAU4K";
+const GHUP = "ghp_" + BODY36; // masked -> ghp_***EAU4K
+
+// Everything maskSecret collapses away (excludes the first4/last4 policy).
+const middle = (s: string) => (s.length > 8 ? s.slice(4, s.length - 4) : s);
+
+describe("T3-1 JSON property values (masking survives JSON quoting)", () => {
+  it('{"token":"ghp_<36>"} is masked (value ends with a quote)', () => {
+    const r = redactString(`{"token":"${GH}"}`);
+    expect(r.masked).toBe(true);
+    expect(r.text).not.toContain(GH36);
+    expect(r.text).toContain("ghp_***q7R8");
+  });
+
+  it('{"key": "AKIA+16"} is masked (space after colon tolerated)', () => {
+    const r = redactString(`{"key": "${AK}"}`);
+    expect(r.masked).toBe(true);
+    expect(r.text).not.toContain(AKIA_BODY);
+    expect(r.text).toContain("AKIA***TF5J");
+  });
+
+  it("token inside an escaped-quoted JSON string value is masked", () => {
+    // The v0.0.3.1 final-fix blade removed `"` from the trailing guards
+    // because every JSON-embedded token ends with a quote; pin that a
+    // `\"`-quoted token mid-value masks too.
+    const nested = JSON.stringify({ note: `he said "${GH}" then left` });
+    const r = redactString(nested);
+    expect(r.masked).toBe(true);
+    expect(r.text).not.toContain(GH36);
+  });
+
+  it("password value containing an escaped quote leaks NOTHING after the escape", () => {
+    // {"password": "ab\"cd"} — v0.0.3.1's value class [^"]* stopped at the
+    // escaped quote and rendered the tail ("cd") raw outside the mask.
+    // T3 fix: the value class accepts \" pairs, the whole value collapses.
+    const s = '{"password": "ab\\"cd"}';
+    const r = redactString(s);
+    expect(r.masked).toBe(true);
+    expect(r.text).toBe('{"password": "***"}');
+    expect(r.text).not.toContain("cd");
+  });
+});
+
+describe("T3-2 boundary characters after a token", () => {
+  const SEPS: Array<[string, string]> = [
+    ["comma", ","], ["right-brace", "}"], ["right-bracket", "]"],
+    ["right-paren", ")"], ["space", " "], ["newline", "\n"],
+    ["semicolon", ";"], ["double-quote", '"'], ["single-quote", "'"],
+    ["period", "."], ["end-of-string", ""],
+  ];
+  for (const [name, c] of SEPS) {
+    it(`ghp_+36 then ${name} -> masked`, () => {
+      const r = redactString(`${GHUP}${c}`);
+      expect(r.masked).toBe(true);
+      expect(r.text).not.toContain(BODY36);
+    });
+    it(`AKIA+16 then ${name} -> masked`, () => {
+      const r = redactString(`${AK}${c}`);
+      expect(r.masked).toBe(true);
+      expect(r.text).not.toContain(AKIA_BODY);
+    });
+  }
+
+  // Exact-length rule, pinned: MORE alnum than the spec length means the
+  // string is NOT a token of that format — masking stays OFF (over-masking
+  // longer ids is the 誤刪率 discipline of Review Focus 4).
+  it("ghp_ + 37 alnum -> NOT masked (exact length)", () => {
+    const s = GH + "A";
+    expect(redactString(s)).toEqual({ text: s, masked: false });
+  });
+  it("ghp_ + 36 then lowercase letter -> NOT masked (lowercase continues the [A-Za-z0-9] run)", () => {
+    const s = GH + "a";
+    expect(redactString(s)).toEqual({ text: s, masked: false });
+  });
+  it("AKIA + 17 uppercase -> NOT masked (exact length)", () => {
+    const s = AK + "X";
+    expect(redactString(s)).toEqual({ text: s, masked: false });
+  });
+  it("AKIA + 16 then lowercase letter -> masked (ASYMMETRY pinned: the aws lookahead lists only [A-Z0-9] run-continuation chars — lowercase is not treated as run continuation)", () => {
+    const r = redactString(AK + "a");
+    expect(r.masked).toBe(true);
+    expect(r.text).toContain("AKIA***TF5J");
+    expect(r.text).not.toContain(AKIA_BODY);
+  });
+});
+
+describe("T3-3 quoting styles around a token (\\b boundaries — actual behaviour: all mask)", () => {
+  it("single-quoted 'ghp_…' prose style -> masked", () => {
+    const r = redactString(`pass the '${GH}' token to curl`);
+    expect(r.masked).toBe(true);
+    expect(r.text).not.toContain(GH36);
+  });
+  it("parenthesized (AKIA…) -> masked", () => {
+    const r = redactString(`( ${AK} )`);
+    expect(r.masked).toBe(true);
+    expect(r.text).not.toContain(AKIA_BODY);
+  });
+  it("single-quoted 'xoxb-…' -> masked", () => {
+    const r = redactString(`config: '${XOXB}'`);
+    expect(r.masked).toBe(true);
+    expect(r.text).not.toContain(XOXB_BODY);
+  });
+});
+
+describe("T3-4 multiple tokens on one line (order-independent)", () => {
+  it("3 formats in one line -> all masked", () => {
+    const s = `key=${AK} pat ${GH} slack ${XOXB} end`;
+    const r = redactString(s);
+    expect(r.masked).toBe(true);
+    expect(r.text).not.toContain(AKIA_BODY);
+    expect(r.text).not.toContain(GH36);
+    expect(r.text).not.toContain(XOXB_BODY);
+    expect((r.text.match(/\*\*\*/g) ?? []).length).toBe(3);
+  });
+  it("same tokens shuffled -> identical masking", () => {
+    for (const s of [
+      `key=${AK} pat ${GH} slack ${XOXB} end`,
+      `slack ${XOXB} key=${AK} end pat ${GH}`,
+    ]) {
+      const r = redactString(s);
+      expect(r.text).not.toContain(AKIA_BODY);
+      expect(r.text).not.toContain(GH36);
+      expect(r.text).not.toContain(XOXB_BODY);
+      expect((r.text.match(/\*\*\*/g) ?? []).length).toBe(3);
+    }
+  });
+  it("bearer + json-password + ghp in one JSON blob -> all masked", () => {
+    const s = `{"password": "${PWVAL}", "auth": "Bearer ${JWT}", "pat": "${GH}"}`;
+    const r = redactString(s);
+    expect(r.masked).toBe(true);
+    expect(r.text).not.toContain(middle(PWVAL));
+    expect(r.text).not.toContain(middle(JWT));
+    expect(r.text).not.toContain(GH36);
+  });
+});
+
+describe("T3-5 six-format positive sweep (bare AND inside JSON blobs)", () => {
+  const FORMATS: Array<[string, string, string, string, string]> = [
+    // name, bare sample, JSON-blob sample, masked fragment, forbidden body
+    ["pem-private-key", PEM_BLOCK, `{"key": "${PEM_BLOCK}"}`, "----***----", middle(PEM_BLOCK)],
+    ["json-password", `{"password": "hunter2-s3cret-pw"}`, `{"cfg": 1, "password": "hunter2-s3cret-pw"}`, '"password": "hunt***', "r2-s3cret"],
+    ["bearer-token", `Authorization: Bearer ${JWT}`, `{"auth": "Bearer ${JWT}"}`, `Bearer QZ7X***`, middle(JWT)],
+    ["aws-access-key", AK, `{"aws_key": "${AK}"}`, "AKIA***TF5J", AKIA_BODY],
+    ["github-pat", GH, `{"api_key": "${GH}"}`, "ghp_***q7R8", middle(GH)],
+    ["slack-token", XOXB, `{"bot_token": "${XOXB}"}`, "xoxb***RB2T", XOXB_BODY],
+  ];
+  for (const [name, bare, json, frag, body] of FORMATS) {
+    it(`${name} bare -> masked`, () => {
+      const r = redactString(bare);
+      expect(r.masked).toBe(true);
+      expect(r.text).toContain(frag);
+      expect(r.text).not.toContain(body);
+    });
+    it(`${name} inside a JSON blob -> masked, zero body chars`, () => {
+      const r = redactString(json);
+      expect(r.masked).toBe(true);
+      expect(r.text).toContain(frag);
+      expect(r.text).not.toContain(body);
+    });
+  }
+});
+
+describe("T3-5b negative sweep (must NOT mask)", () => {
+  const negatives: Array<[string, string]> = [
+    ["bare word password", "Rotate the password on the dashboard, not here."],
+    ["base64-looking words", "payload SGVsbG8gd29ybGQ== and YWJjZGVmZ2hpamts is just transport"],
+    ["ghp_ + 35 (too short)", "ghp_" + GH36.slice(0, 35)],
+    ["ghp_ + 38 (too long)", "ghp_" + GH36 + "AB"],
+    ["Bearer + dictionary words (no digit)", "the Bearer token certificate expires tomorrow"],
+    ["Bearer + 20 chars but no digit (entropy gate)", "Bearer QZQZQZQZQZQZQZQZQZQZ"],
+    ["PEM PUBLIC header fragment alone", "-----BEGIN PUBLIC KEY----- nothing sensitive follows"],
+    ["xox style prefix, wrong rest", "xoxq-QZ7XK4VN9RB2T and xoxb-QZ7XK4 too short and xoxb-style wording"],
+    ["AKIA + 15 (too short)", "AKIA" + AKIA_BODY.slice(0, 15)],
+    ["ghp_ bare prefix", "the ghp_ prefix marks classic PATs"],
+    ["Chinese config prose", "伺服器密碼請參閱設定檔，port 8230 host 127.0.0.1。"],
+    ["single-quoted key password (rule needs \"-quoted keys)", "{'password': 'hunter2secret'}"],
+  ];
+  for (const [name, s] of negatives) {
+    it(`leaves ${name} untouched`, () => {
+      expect(redactString(s)).toEqual({ text: s, masked: false });
+    });
+  }
+
+  it("PEM PRIVATE header fragment ALONE -> masked (documented: the rule tolerates header-only and swallows to end-of-string — conservative by design; pinning it so any relaxation is a deliberate change)", () => {
+    const s = 'log mentions "-----BEGIN RSA PRIVATE KEY----- end of log line';
+    const r = redactString(s);
+    expect(r.masked).toBe(true);
+    expect(r.text).toContain("***");
+    expect(r.text).not.toContain("PRIVATE KEY");
+  });
+});
+
+// --- T3-6: cut-mid-token at EVERY rule type, both excerpt surfaces ---------
+// Redact-BEFORE-slice collapses each secret to first4 + '***' + last4, so a
+// cut landing 7 chars into the masked run shows AT MOST the first-4 policy
+// chars — for the four literal-prefix formats (ghp_, AKIA, xoxb, '----')
+// that is literally ZERO token-body characters.
+type CutCase = {
+  name: string;
+  head: string; // ends exactly at the masked unit's first char
+  secret: string; // what maskSecret receives
+  tail: string;
+};
+const DOT = (n: number) => ".".repeat(Math.max(0, n)); // '.' is non-word (safe for \b) and outside all token alphabets except bearer's scheme text
+const cutCases: CutCase[] = [
+  { name: "github-pat", head: '{"api_key": "', secret: GHUP, tail: '", "z": true}' },
+  { name: "aws-access-key", head: '{"aws_key": "', secret: AK, tail: '"}' },
+  { name: "slack-token", head: '{"bot": "', secret: XOXB, tail: '"}' },
+  { name: "bearer-token", head: "Authorization: Bearer ", secret: JWT, tail: " done" },
+  { name: "json-password", head: '{"password": "', secret: PWVAL, tail: '"}' },
+  { name: "pem-private-key", head: "", secret: PEM_BLOCK, tail: "" },
+];
+for (const cc of cutCases) {
+  for (const LIMIT of [160, 2000]) {
+    it(`${cc.name}: redactedExcerpt @${LIMIT} cut mid-token -> zero secret-body chars survive`, () => {
+      // bearer's '.'-pad would be consumed INTO the token run (dots are in
+      // TOKEN_CHARS) and shift the masked run left — prepend it before the
+      // scheme word instead; '.'/space is a \b boundary for Bearer.
+      const isBearer = cc.name === "bearer-token";
+      const input = isBearer
+        ? DOT(LIMIT - 7 - cc.head.length - 1) + " " + cc.head + cc.secret + cc.tail
+        : DOT(LIMIT - 7 - cc.head.length) + cc.head + cc.secret + cc.tail;
+      expect(input.length).toBeGreaterThan(LIMIT);
+      const r = redactedExcerpt(input, LIMIT);
+      expect(r.truncated).toBe(true);
+      expect(r.masked).toBe(true);
+      // chars of the secret beyond its first4, minus anything already
+      // present in the surrounding scaffolding OR in the literal first-4
+      // themselves (the AKIA 'K' / PEM '-' collide with body alphabets).
+      const other = input.replace(cc.secret, "") + cc.secret.slice(0, 4);
+      const forbidden = new Set([...cc.secret.slice(4)].filter((c) => !other.includes(c)));
+      const leaked = [...r.text].filter((ch) => forbidden.has(ch));
+      expect(leaked).toEqual([]);
+    });
+  }
+}
+
+describe("T3-6b evidence side: payloadPreview (2000-char preview) crosses every token", () => {
+  const TARGET = 1993; // 2000 - 7: masked run's first4+'***' then ends exactly at the cut
+  const LONGJWT = "QZ7XK4VN9RB2TF5JC0H".repeat(105).slice(0, 1980); // bearer: the token itself spans the cut
+  const cases: Array<{ name: string; payload: (pad: number) => object; secret: string; anchor: string }> = [
+    { name: "github-pat", secret: GHUP, anchor: GHUP.slice(0, 12), payload: (p) => ({ data: DOT(p) + GHUP }) },
+    { name: "aws-access-key", secret: AK, anchor: AK.slice(0, 12), payload: (p) => ({ data: DOT(p) + AK }) },
+    { name: "slack-token", secret: XOXB, anchor: XOXB.slice(0, 10), payload: (p) => ({ data: DOT(p) + XOXB }) },
+    { name: "json-password", secret: PWVAL, anchor: PWVAL.slice(0, 10), payload: (p) => ({ password: DOT(p) + PWVAL }) },
+    { name: "pem-private-key", secret: PEM_BLOCK, anchor: "-----BEGIN RSA", payload: (p) => ({ data: DOT(p) + PEM_BLOCK }) },
+  ];
+  for (const c of cases) {
+    it(`${c.name}: payloadPreview.maskedText leaks zero middle chars at the 2000 cut; truncated from ORIGINAL length`, () => {
+      // Dot-pad is serialized verbatim, so anchor position == pad + const:
+      // probe once, shift the pad so the anchor lands exactly at TARGET.
+      const probe = JSON.stringify(c.payload(1900), null, 2);
+      const pad = 1900 + (TARGET - probe.indexOf(c.anchor));
+      const payload = c.payload(pad);
+      const full = JSON.stringify(payload, null, 2);
+      expect(full.indexOf(c.anchor)).toBe(TARGET);
+      expect(full.length).toBeGreaterThan(2000);
+      const prev = payloadPreview(payload);
+      expect(prev.truncated).toBe(true);
+      expect(prev.masked).toBe(true);
+      expect(prev.maskedText).not.toContain(middle(c.secret));
+      // raw opt-in field stays length-capped (the default UI never renders it)
+      expect(prev.text.length).toBeLessThanOrEqual(2000);
+    });
+  }
+  it("bearer-token: a 1980-char Bearer token crossing the 2000 cut shows only first4/***/last4", () => {
+    const prev = payloadPreview({ auth: `Bearer ${LONGJWT}` });
+    expect(prev.truncated).toBe(true);
+    expect(prev.masked).toBe(true);
+    expect(prev.maskedText).toContain("Bearer QZ7X***");
+    expect(prev.maskedText).not.toContain(LONGJWT.slice(100, 160));
+    expect(prev.maskedText).not.toContain(LONGJWT.slice(900, 960));
+  });
+});
+
+// --- T3-7: display-path audit (static grep as vitest case) ------------------
+// No jsdom/@testing-library exists in this workspace (vitest env=node), so
+// the audit runs over the SOURCE of every render path that can show
+// payload/args/raw. Covered sinks must keep their masking call sites;
+// carried gaps live in a ledger — when T4/T5 fixes one, its ledger test
+// fails until the entry is removed, so the audit cannot silently drift.
+const fsSpec = "node:fs";
+const fs = (await import(fsSpec)) as unknown as {
+  readFileSync(path: URL, encoding: string): string;
+  readdirSync(dir: URL): string[];
+};
+const readSrc = (rel: string) => fs.readFileSync(new URL(rel, import.meta.url), "utf8");
+
+const COVERED_SINKS: Array<[string, string, RegExp]> = [
+  ["RunDetail args -> redactedExcerpt (redact-before-slice, F1)", "views/RunDetail.tsx", /redactedExcerpt\(args/],
+  ["RunDetail activity <pre> renders the masked excerpt only", "views/RunDetail.tsx", /\{red\.text\}<\/pre>/],
+  ["InterpretationPanel payload: maskedText default, raw only via showRaw", "views/InterpretationPanel.tsx", /\{showRaw \? prev\.text : prev\.maskedText\}/],
+  ["InterpretationPanel states the raw/masked mode in the banner", "views/InterpretationPanel.tsx", /當前顯示：未遮罩原文/],
+];
+const LEDGER_CARRIED_GAPS: Array<[string, string, RegExp, string]> = [
+  ["goalExcerpt renders UNMASKED (no banner)", "views/RunDetail.tsx", /\{row\.goalExcerpt\}<\/p>/,
+    "BLOCKED-CARRY: rendered at web/src/views/RunDetail.tsx:121 (view file, T4/T5-owned)"],
+  ["runModel goalExcerpt is raw slice (source of that carry)", "./runModel.ts", /goal\.slice\(0, GOAL_EXCERPT_LEN\)/,
+    "BLOCKED-CARRY: web/src/runModel.ts:154 — outside T3 ownership; fix = redactedExcerpt(goal, GOAL_EXCERPT_LEN)"],
+  ["declared evidence value renders UNMASKED", "views/InterpretationPanel.tsx", /<span className="text-ink">\{ev\.value\}<\/span>/,
+    "BLOCKED-CARRY: web/src/views/InterpretationPanel.tsx:75 (view, T4/T5-owned)"],
+  ["fingerprint evidence value renders UNMASKED", "views/InterpretationPanel.tsx", /<span>\{ev\.value\}<\/span>/,
+    "BLOCKED-CARRY: web/src/views/InterpretationPanel.tsx:88 (view, T4/T5-owned)"],
+];
+
+describe("T3-7 display-path audit", () => {
+  for (const [name, file, re] of COVERED_SINKS) {
+    it(`covered: ${name}`, () => {
+      expect(readSrc(file)).toMatch(re);
+    });
+  }
+  for (const [name, file, re, carry] of LEDGER_CARRIED_GAPS) {
+    it(`ledger still lists: ${name} [${carry}]`, () => {
+      expect(readSrc(file)).toMatch(re);
+    });
+  }
+  it("every <pre> data block in views renders a masked expression (auto-scan of new sinks)", () => {
+    const viewsDir = new URL("./views/", import.meta.url);
+    const offenders: string[] = [];
+    for (const f of fs.readdirSync(viewsDir).filter((n) => n.endsWith(".tsx"))) {
+      const src = readSrc("views/" + f);
+      for (const m of src.matchAll(/<pre[^>]*>([\s\S]{0,220}?)<\/pre>/g)) {
+        if (!/red\.text|maskedText|showRaw \? prev\.text/.test(m[1])) {
+          offenders.push(`${f}: <pre>${m[1].slice(0, 60)}</pre>`);
+        }
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+});

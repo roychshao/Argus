@@ -35,8 +35,11 @@ const RULES: readonly Rule[] = [
   },
   {
     // JSON-ish "password": "value" — key stays visible, value masked.
+    // v0.0.3.2 T3: the value class accepts \" escape pairs (a bare [^"]*
+    // stopped at an escaped quote and rendered the value tail raw — pinned
+    // by the escaped-quote RED test in redact.test.ts).
     name: "json-password",
-    re: /("password"\s*:\s*")([^"]*)(")/gi,
+    re: /("password"\s*:\s*")((?:[^"\\]|\\.)*)(")/gi,
     repl: (_m, prefix, value) => `${String(prefix)}${maskSecret(String(value))}"`,
   },
   {
