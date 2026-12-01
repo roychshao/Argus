@@ -4,13 +4,105 @@
 @tailwind components;
 @tailwind utilities;
 
+/* v0.0.3.2 T2 — Warm Gruvbox base. Body is the canvas field with ink text
+   (tailwind utility names on the page still go through the transitional
+   aliases at the bottom of this file until T5 re-points them). */
 body {
-  @apply bg-bg text-ink antialiased;
+  margin: 0;
+  background-color: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
 }
 
-/* Global Constraints: keyboard focus must always be visible — 2px primary
-   outline on every interactive element (v0.0.3.1 blade 2). */
+/* Global Constraints: keyboard focus must always be visible — 2px ring on
+   every interactive element. v0.0.3.2: the ring is ACCENT (spec §3: accent
+   owns active/selected/focus); accent-on-canvas is 4.45:1 (>3:1 non-text). */
 :focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+/* Global Constraints: prefers-reduced-motion is honored everywhere (T2
+   binding 4). Zeroes transitions/animations (incl. tailwind animate-pulse
+   on running/LIVE dots) globally so no component has to opt in. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@layer components {
+  /* Sidebar utilities — consumed by the T4 shell (dark nav is T4; these
+     tokens/utilities exist from T2 so T4 writes zero hex). Text is
+     sidebar-text (13.4:1); hover swaps to the sidebar-surface band. */
+  .sidebar-shell {
+    background-color: var(--color-sidebar);
+    color: var(--color-sidebar-text);
+  }
+  .sidebar-item {
+    color: var(--color-sidebar-text);
+    border-radius: var(--radius-md);
+    transition: background-color var(--motion-fast) var(--ease-standard);
+  }
+  .sidebar-item:hover {
+    background-color: var(--color-sidebar-surface);
+  }
+  .sidebar-item-active {
+    background-color: var(--color-accent);
+    /* surface (#fbf7f0) on accent = 4.6:1 (sidebar-text would be 4.33 —
+       fails 4.5; use surface). */
+    color: var(--color-surface);
+  }
+
+  /* Selected-row utility (spec §4 Runs table): accent-soft band + left
+     accent rail, ink text — explicitly NOT a saturated full-row highlight. */
+  .row-selected {
+    background-color: var(--color-accent-soft);
+    color: var(--color-ink);
+    box-shadow: inset var(--border-rail) 0 0 var(--color-accent);
+  }
+
+  /* Status chip shell (dual-coding host): soft/neutral tint background that
+     carries INK text; the hue lives in the dot. T4/T5 consume. */
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    border: var(--border-1) solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background-color: var(--color-surface-muted);
+    color: var(--color-ink);
+    font-size: var(--text-label);
+    padding: 2px var(--space-2);
+  }
+}
+
+/* ---- transitional aliases (v0.0.3.1 -> v0.0.3.2) ------------------------ *
+ * Old tailwind semantic names keep resolving, onto the NEW values, so pages
+ * not yet migrated render correctly mid-chain. REMOVED IN T5 together with
+ * the view migration (docs/design-system.md "Aliases" table). Tailwind
+ * reads only the -rgb triplets; the hex vars are aliased for completeness. */
+:root {
+  --color-bg: var(--color-canvas);
+  --color-bg-rgb: var(--color-canvas-rgb);
+  --color-panel: var(--color-surface);            /* text-panel on accent = 4.6:1 ok */
+  --color-panel-rgb: var(--color-surface-rgb);
+  --color-panel-alt: var(--color-surface-muted);
+  --color-panel-alt-rgb: var(--color-surface-muted-rgb);
+  --color-line: var(--color-border);
+  --color-line-rgb: var(--color-border-rgb);
+  --color-primary: var(--color-accent);           /* graphite era over: accent is primary */
+  --color-primary-rgb: var(--color-accent-rgb);
+  --color-primary-hover: var(--color-accent-hover);
+  --color-primary-hover-rgb: var(--color-accent-hover-rgb);
+  --color-orange-accent: var(--color-accent);     /* banned-as-field; zero consumers now */
+  --color-orange-accent-rgb: var(--color-accent-rgb);
+  /* success/warning/error/info/neutral/muted-purple/ink/ink-soft: same NAMES
+     continue as real tokens in tokens.css (values updated / warning kept). */
 }

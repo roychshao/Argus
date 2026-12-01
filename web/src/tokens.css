@@ -1,50 +1,162 @@
-/* Argus design tokens — v0.0.3.1 blade 2 (Global Constraints color table,
- * REVISED per Roy live feedback + pixel analysis of
- * docs/evidence/v003-ui-style-ref.png; structure/rules unchanged).
- * Single source of truth for all colors; views consume these via tailwind
- * semantic names (Task 3-5) or var() directly. Near-neutral warm-white field
- * ('不要太暖' — LESS cream than the sampled #faf5ef), white panels, thin
- * warm-grey lines, GRAPHITE primary (primary action = charcoal buttons, not
- * orange). No large blue, no large cream fields. Orange (#af5f2e) is banned
- * from fields: warning-adjacent emphasis only, <= small accents.
+/* Argus design tokens — v0.0.3.2 blade T2 (Warm Gruvbox).
  *
- * Methodology mapping (sole mapping table — views must not hand-pick):
+ * SOLE palette table (supersedes the v0.0.3.1 table — that mapping is
+ * retired; values pixel-calibrated from docs/evidence/v0032-ui-style-ref.png,
+ * census: canvas-family ≈67% warm white, dark ≈14.7% (sidebar + ink),
+ * muted band ≈#f6efe6, brown accent ≈0.9% — restraint is part of the
+ * language: accent appears ONLY on active nav / selected row / focus /
+ * primary button, never as a field fill):
+ *
+ *   token            value      role
+ *   ───────────────  ─────────  ─────────────────────────────────────────
+ *   canvas           #f9f3ea    main page field (compromise from measured
+ *                               #fbf5ed toward the less-blinding instruction F5F0E8 end)
+ *   surface          #fbf7f0    cards / panels
+ *   surface-muted    #f6efe6    table head, zebra band, secondary surface
+ *   border           #d8ccbc    thin 1px lines (measured #dad1c7)
+ *   ink              #282522    primary text — ALSO the sidebar field (spec §3)
+ *   ink-soft         #6f675d    secondary text (5.04:1 on canvas)
+ *   sidebar          #282522    left nav field
+ *   sidebar-surface  #332f2b    nav hover/active field on sidebar
+ *   sidebar-text     #f5f0e8    nav text (13.4:1 on sidebar)
+ *   accent           #a65e36    active/selected/focus/primary (white text 4.91:1
+ *                               — F2 fallback #9a5730 NOT needed)
+ *   accent-hover     #8f4f2e    accent hover state
+ *   accent-soft      #eed8c5    selected-row background (ink text 11.1:1)
+ *   success          #687442    done — methodology: superpowers
+ *   success-soft     #e5e9d4    success chip/row tint (carries INK text)
+ *   error            #b04a35    failed — 4.91:1 on canvas, may be text
+ *   error-soft       #f3ded5    error chip/row tint (carries INK text)
+ *   running          #d18b32    in-progress dot/pulse (NEW — replaces the
+ *                               v0.0.3.1 warning-as-in-progress slot; text
+ *                               contrast FAILS (2.3:1) -> DOT/RAIL ONLY)
+ *   running-soft     #f6e6c8    running chip/row tint (carries INK text)
+ *   info             #45707a    methodology: declared-corroborated — gruvbox
+ *                               cyan, low saturation (NOT generic SaaS blue);
+ *                               4.94:1 on canvas, may be text
+ *   neutral          #8a8378    methodology: unrecognized / unknown state
+ *
+ * Methodology mapping (SOLE mapping table — views must not hand-pick):
  *   superpowers -> success | declared-corroborated -> info | unrecognized -> neutral
  *
- * Every token ships twice:
+ * State semantics:
+ *   done -> success | failed -> error | running -> running | anomaly notices
+ *   (dev_activity=false, hidden-raw toggle) -> warning #a07826 — KEPT from
+ *   v0.0.3.1 for ANOMALY ONLY (dot/border use; 3.65:1 on canvas -> never
+ *   text). Status colors never load alone: every state is color + text
+ *   dual-coded (v0.0.3.1 rule carries over unchanged).
+ *
+ * Carried-over anchors (not in spec §3; kept so pre-migration pages render):
+ *   warning #a07826       anomaly slot (see above)
+ *   muted-purple #7f589a  category-palette anchor — RuntimeChip dot ONLY (T5
+ *                         decides whether the gruvbox board keeps or recolors it)
+ *
+ * Every color token ships twice:
  *   --color-X        full color (use in plain CSS / focus rings)
  *   --color-X-rgb    "R G B" channel triplet (tailwind <alpha-value> maps,
- *                    so existing utilities like text-ink/60 keep working)
+ *                    so alpha utilities like text-ink/70 keep working).
+ * Transitional aliases for OLD names (bg/panel/panel-alt/line/primary/
+ * primary-hover/orange-accent) live in theme.css — T5 removes them.
  */
 :root {
-  --color-bg: #faf9f7;          /* near-neutral warm white page field */
-  --color-bg-rgb: 250 249 247;
-  --color-panel: #ffffff;       /* card/panel surface */
-  --color-panel-rgb: 255 255 255;
-  --color-panel-alt: #f4f3f1;   /* subtle alternate surface */
-  --color-panel-alt-rgb: 244 243 241;
-  --color-ink: #262522;         /* charcoal; ref-dominant; >=4.5:1 on bg/panel */
-  --color-ink-rgb: 38 37 34;
-  --color-ink-soft: #6f6e6a;    /* secondary text only */
-  --color-ink-soft-rgb: 111 110 106;
-  --color-line: #e4e2de;        /* thin borders */
-  --color-line-rgb: 228 226 222;
-  --color-primary: #4a4845;     /* graphite — primary actions */
-  --color-primary-rgb: 74 72 69;
-  --color-primary-hover: #35332f;
-  --color-primary-hover-rgb: 53 51 47;
-  --color-success: #5b7f5e;     /* methodology: superpowers */
-  --color-success-rgb: 91 127 94;
-  --color-warning: #a07826;
+  /* ---- fields & lines ------------------------------------------------- */
+  --color-canvas: #f9f3ea;
+  --color-canvas-rgb: 249 243 234;
+  --color-surface: #fbf7f0;
+  --color-surface-rgb: 251 247 240;
+  --color-surface-muted: #f6efe6;
+  --color-surface-muted-rgb: 246 239 230;
+  --color-border: #d8ccbc;
+  --color-border-rgb: 216 204 188;
+  /* ---- text ------------------------------------------------------------ */
+  --color-ink: #282522;
+  --color-ink-rgb: 40 37 34;
+  --color-ink-soft: #6f675d;
+  --color-ink-soft-rgb: 111 103 93;
+  /* ---- sidebar trio ---------------------------------------------------- */
+  --color-sidebar: #282522;
+  --color-sidebar-rgb: 40 37 34;
+  --color-sidebar-surface: #332f2b;
+  --color-sidebar-surface-rgb: 51 47 43;
+  --color-sidebar-text: #f5f0e8;
+  --color-sidebar-text-rgb: 245 240 232;
+  /* ---- accent (restraint: active/selected/focus/primary ONLY) ---------- */
+  --color-accent: #a65e36;
+  --color-accent-rgb: 166 94 54;
+  --color-accent-hover: #8f4f2e;
+  --color-accent-hover-rgb: 143 79 46;
+  --color-accent-soft: #eed8c5;
+  --color-accent-soft-rgb: 238 216 197;
+  /* ---- status (dot/text dual-coded, never color-only) ------------------- */
+  --color-success: #687442;
+  --color-success-rgb: 104 116 66;
+  --color-success-soft: #e5e9d4;
+  --color-success-soft-rgb: 229 233 212;
+  --color-error: #b04a35;
+  --color-error-rgb: 176 74 53;
+  --color-error-soft: #f3ded5;
+  --color-error-soft-rgb: 243 222 213;
+  --color-running: #d18b32;
+  --color-running-rgb: 209 139 50;
+  --color-running-soft: #f6e6c8;
+  --color-running-soft-rgb: 246 230 200;
+  --color-warning: #a07826;   /* anomaly-only, carried value (see header) */
   --color-warning-rgb: 160 120 38;
-  --color-error: #a34a3f;
-  --color-error-rgb: 163 74 63;
-  --color-info: #5c6f8a;        /* methodology: declared-corroborated */
-  --color-info-rgb: 92 111 138;
-  --color-neutral: #8a8781;     /* methodology: unrecognized */
-  --color-neutral-rgb: 138 135 129;
-  --color-muted-purple: #7f589a;/* category palette anchor */
+  /* ---- methodology / semantics ------------------------------------------ */
+  --color-info: #45707a;      /* gruvbox cyan — declared-corroborated */
+  --color-info-rgb: 69 112 122;
+  --color-neutral: #8a8378;   /* warm grey — unrecognized */
+  --color-neutral-rgb: 138 131 120;
+  --color-muted-purple: #7f589a; /* category anchor — RuntimeChip dot only */
   --color-muted-purple-rgb: 127 88 154;
-  --color-orange-accent: #af5f2e; /* warning-adjacent small accents ONLY */
-  --color-orange-accent-rgb: 175 95 46;
+
+  /* ---- typography (measured consumers, v0.0.3.1 codebase) -------------- *
+   * text-xs ×50 (labels/chips), text-sm ×23 (body rows), text-lg ×3
+   * (brand/nav); font-semibold ×22 / font-bold ×3; font-mono ×19 (run ids). */
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, "Noto Sans", sans-serif;   /* consumer: theme.css body */
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas,
+    "Liberation Mono", "Courier New", monospace;        /* consumer: T4/T5 id text */
+  --text-label: 12px;   /* = tailwind text-xs, the measured label size */
+  --text-body: 14px;    /* = tailwind text-sm */
+  --text-brand: 18px;   /* = tailwind text-lg */
+  --leading-snug: 1.375; /* chip/row line height used by compact text */
+
+  /* ---- spacing (measured: gap-1/2 ×34, p-3/4 ×13, mt-1/2 ×23) ---------- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --touch-min: 40px;    /* min-h-[40px] ×13 — touch target floor (spec §4) */
+
+  /* ---- radius (rule: <=6px surfaces; full for dots — measured rounded-md ×27,
+   * rounded-full ×13) ----------------------------------------------------- */
+  --radius-sm: 4px;     /* chips */
+  --radius-md: 6px;     /* cards, buttons, inputs */
+  --radius-full: 9999px; /* status dots */
+
+  /* ---- border ----------------------------------------------------------- */
+  --border-1: 1px;      /* every hairline in the current pages */
+  --border-rail: 4px;   /* status rail, e.g. ErrorPanel border-l-* */
+
+  /* ---- shadow (measured current usage: NONE — flat fields with 1px lines;
+   * single optional card elevation for T4 if the canvas/surface pair reads
+   * too flat at 420px. Not otherwise in use.) ------------------------------ */
+  --shadow-card: 0 1px 2px rgb(var(--color-ink-rgb) / 0.06);
+
+  /* ---- focus (spec: accent owns focus; theme.css :focus-visible) -------- */
+  --focus-ring: 2px solid var(--color-accent);
+  --focus-offset: 2px;
+
+  /* ---- z-index (measured current usage: NONE; reserved so T4's fixed
+   * sidebar and any sticky table head have ONE agreed stack) --------------- */
+  --z-sidebar: 20;
+  --z-sticky: 10;
+
+  /* ---- motion (measured: only tailwind animate-pulse ×3; hover/selection
+   * transitions arrive with T4/T5 and MUST use these) ---------------------- */
+  --motion-fast: 120ms;  /* color/border hover transitions */
+  --motion-base: 200ms;  /* selection, row highlight */
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
 }

@@ -1,0 +1,131 @@
+# Argus Design System — v0.0.3.2 (Warm Gruvbox)
+
+> Blade T2. The SOLE palette table lives in the header comment of
+> `web/src/tokens.css`; values are pixel-calibrated from
+> `docs/evidence/v0032-ui-style-ref.png` and anchored by design spec §3
+> (`docs/superpowers/specs/2026-12-01-argus-v0032-design.md`). The v0.0.3.1
+> "graphite" table is superseded and retired.
+
+## 1. Principles
+
+1. **One color source.** Every hex lives in `web/src/tokens.css`. Components
+   consume tokens via `var(--color-*)` or `theme.css` utilities — enforced by
+   `web/src/tokens.test.ts` (a grep-style test: zero hex literals anywhere in
+   `web/src` outside `tokens.css`, comments stripped; red-first verified).
+2. **Restraint is the design.** Pixel census of the reference: canvas-family
+   warm white ≈67%, dark ink/sidebar ≈14.7%, muted band, brown accent ≈0.9%.
+   Accent appears ONLY on: active nav, selected row, focus ring, primary
+   button. Never as a field fill, never behind large text.
+3. **Status is never color-only.** Every state renders hue (dot / rail /
+   tint) **plus** a text label (v0.0.3.1 doctrine, unchanged).
+4. **Text contrast ≥ 4.5:1** everywhere (computed in `tokens.test.ts` from
+   the shipped tokens, not from this document).
+
+## 2. Color tokens
+
+Format: `--color-X` (full) + `--color-X-rgb` ("R G B" triplet for tailwind
+`<alpha-value>` maps). Contrast column = computed WCAG ratio.
+
+| Token | Value | Role | Contrast evidence |
+|---|---|---|---|
+| `canvas` | `#f9f3ea` | main page field (body) | ink on it 13.8 |
+| `surface` | `#fbf7f0` | cards, panels | ink on it 14.3 |
+| `surface-muted` | `#f6efe6` | table head, zebra band, chip fill | ink on it 13.4 |
+| `border` | `#d8ccbc` | 1px hairlines (measured `#dad1c7`) | non-text |
+| `ink` | `#282522` | primary text; doubles as sidebar field | ≥13 on all fields |
+| `ink-soft` | `#6f675d` | secondary text only | 5.0 on canvas, 5.2 on surface |
+| `sidebar` | `#282522` | left nav field (T4 shell) | text 13.4 |
+| `sidebar-surface` | `#332f2b` | nav hover band | text 11.7 |
+| `sidebar-text` | `#f5f0e8` | nav text | — |
+| `accent` | `#a65e36` | active/selected/focus/primary btn | **WHITE 4.91 ✓ (F2 fallback `#9a5730` not needed)**; `surface` text 4.6 ✓ |
+| `accent-hover` | `#8f4f2e` | accent hover | WHITE 6.3 |
+| `accent-soft` | `#eed8c5` | selected-row bg | ink 11.1 |
+| `success` | `#687442` | done · methodology **superpowers** | as text 4.6 on canvas |
+| `success-soft` | `#e5e9d4` | success tint | ink 12.3 |
+| `error` | `#b04a35` | failed | as text 4.9 on canvas |
+| `error-soft` | `#f3ded5` | error tint | ink 11.8 |
+| `running` | `#d18b32` | in-progress dot/pulse — NEW, replaces v0.0.3.1's warning-as-in-progress slot | **2.3 on its soft → DOT/RAIL ONLY, never text** (test-guarded) |
+| `running-soft` | `#f6e6c8` | running tint | ink 12.4 |
+| `info` | `#45707a` | methodology **declared-corroborated** — gruvbox cyan, deliberately not SaaS blue | as text 4.9 on canvas |
+| `neutral` | `#8a8378` | methodology **unrecognized**, unknown/offline dots | dot ≥3.5 |
+| `warning` | `#a07826` | ANOMALY NOTICES ONLY (dev_activity=false, hidden-raw toggle) — value carried from v0.0.3.1 by design decision (T2 brief: "your call, documented"); never text | dot 3.5–3.6 |
+| `muted-purple` | `#7f589a` | category anchor — RuntimeChip dot ONLY; carried over, T5 may recolor to the gruvbox board | dot 5.2 |
+
+**Methodology mapping (SOLE — views must not hand-pick):**
+`superpowers → success` · `declared-corroborated → info` · `unrecognized → neutral`
+
+**State semantics:** `done→success` · `failed→error` · `running→running`
+(SSE "連線中" interim dot uses the running hue in T4; today it is still
+`bg-warning` and re-renders via the transitional value — T4 re-points it) ·
+anomaly→`warning` · unknown/offline→`neutral`.
+
+### Status chip recipe (T4/T5)
+
+`background: var(--color-*-soft)` (or `surface-muted`), **text = `ink`**,
+hue appears as the 8px `aria-hidden` dot (plus label text). A status hue may
+be used as *text* only on `canvas`/`surface` and only for `success`, `error`,
+`info` — the test table pins exactly these. `running`/`warning` never carry
+text (they fail 4.5; they are dot/rail hues).
+
+## 3. Component tokens (measured consumers, not invented scales)
+
+Each token below lists what consumes it *today* (measured by grep over
+`web/src`) or which blade task adopts it — no speculative tokens.
+
+| Section | Token | Value | Consumer (measured) |
+|---|---|---|---|
+| typography | `--font-sans` | system stack | `theme.css` body |
+| typography | `--font-mono` | system mono | `font-mono` ids ×19 (tailwind default = same stack) |
+| typography | `--text-label/-body/-brand` | 12/14/18px | `text-xs` ×50 / `text-sm` ×23 / `text-lg` ×3 |
+| spacing | `--space-1…6` | 4·8·12·16·24px | `gap-1/2` ×34, `p-3/4` ×13, `mt-1/2` ×23 |
+| spacing | `--touch-min` | 40px | `min-h-[40px]` ×13 (spec §4 touch floor) |
+| radius | `--radius-sm/-md/-full` | 4/6/9999px | chips `rounded` ×~20, `rounded-md` ×27, dots `rounded-full` ×13 — rule: ≤6px surfaces |
+| border | `--border-1` / `--border-rail` | 1px / 4px | every hairline; `border-l-4` status rail (`ErrorPanel`) |
+| shadow | `--shadow-card` | `0 1px 2px ink/6%` | **none today** (measured: `shadow-*` grep = 0 — flat fields with 1px lines are the language); single optional elevation reserved for T4's master-detail panel |
+| focus | `--focus-ring/-offset` | 2px accent / 2px | `theme.css :focus-visible` (accent owns focus per spec §3) |
+| z-index | `--z-sidebar` / `--z-sticky` | 20 / 10 | none today (grep = 0); reserved so T4's fixed sidebar + sticky table head share one stack |
+| motion | `--motion-fast/-base`, `--ease-standard` | 120/200ms | only `animate-pulse` ×3 today; T4/T5 hover/selection transitions MUST use these |
+
+## 4. Motion & `prefers-reduced-motion`
+
+`theme.css` carries a global media query zeroing `transition-duration`,
+`animation-duration` (to 0.01ms) and animation iteration — covering
+tailwind's `animate-pulse` on running/LIVE dots without any component opt-in.
+Tested by `tokens.test.ts`.
+
+## 5. Transitional aliases (theme.css — REMOVED IN T5)
+
+Pages migrate to new names in T4/T5; until then tailwind's existing semantic
+classes keep working because their CSS vars alias onto the new tokens:
+
+| Old name (tailwind) | Alias → new token | Notes |
+|---|---|---|
+| `bg` | → `canvas` | body/hover fields |
+| `panel` | → `surface` | incl. `text-panel` button text (4.6:1 on accent ✓) |
+| `panel-alt` | → `surface-muted` | chip fills |
+| `line` | → `border` | hairlines |
+| `primary`, `primary-hover` | → `accent`, `accent-hover` | graphite era over |
+| `orange-accent` | → `accent` | zero consumers today; kept for grep-safety only |
+
+Not aliases (real tokens under the same names): `ink`, `ink-soft`, `success`,
+`warning`, `error`, `info`, `neutral`, `muted-purple` — values updated per §2,
+`warning` kept. `T5 removes the alias block` and re-points views; the alias
+existence is test-pinned in `tokens.test.ts` so an accidental early deletion
+goes red.
+
+## 6. Honest-presentation carries (unchanged)
+
+No statistics cards (F1 closed), no speculated timings, five-zone detail
+semantics and fixed honesty sentences stay as tested. This blade changes
+**appearance tokens only** — shell/dark sidebar lands in T4, so a T2-era
+screenshot shows the warm canvas/surface/border palette with the old top
+header still in place (by design).
+
+## 7. Evidence
+
+* `tokens.test.ts` — 44 tests: SOLE table lock (25: set + 22 values +
+  triplets + F2), contrast math (16), hex discipline + aliases +
+  reduced-motion (3).
+* `.superpowers/sdd-v0032/shots/v0032-t2-palette.png` — live app screenshot
+  (uvicorn `build_app`, tmp home, seeded runs across all 4 statuses;
+  1280×900 chromium headless).
