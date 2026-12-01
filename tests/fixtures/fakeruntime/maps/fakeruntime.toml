@@ -1,0 +1,11 @@
+# Argus activity map for the `fakeruntime` proof integration (v0.0.4 T1).
+# Same shape/grammar contracts/activity-taxonomy.md §Mapping requires of
+# every runtime: key = runtime-native tool name verbatim, value = closed
+# §Vocabulary category. fake_mystery is DELIBERATELY unlisted — the corpus
+# exercises the UNKNOWN iron rule through a second runtime.
+
+mapping_version = "fakeruntime-v1"
+
+[tool]
+fake_read = "READ"
+fake_write = "WRITE"
