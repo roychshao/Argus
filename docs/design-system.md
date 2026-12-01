@@ -1,7 +1,7 @@
 # Argus Design System — v0.0.3.2 (Warm Gruvbox)
 
-> Blade T2. The SOLE palette table lives in the header comment of
-> `web/src/tokens.css`; values are pixel-calibrated from
+> Blade T2, final proofed at T6. The SOLE palette table lives in the header
+> comment of `web/src/tokens.css`; values are pixel-calibrated from
 > `docs/evidence/v0032-ui-style-ref.png` and anchored by design spec §3
 > (`docs/superpowers/specs/2026-12-01-argus-v0032-design.md`). The v0.0.3.1
 > "graphite" table is superseded and retired.
@@ -112,18 +112,18 @@ before that can happen):
 
 Never aliases (real tokens under the same names, still live): `ink`,
 `ink-soft`, `success`, `warning`, `error`, `info`, `neutral`, `muted-purple`.
-Residue: `tailwind.config.ts` still declares the old color names pointing at
-the deleted `--color-*-rgb` vars — inert (no utility is generated once no
-source uses the class), deferred to T6's config pass (file outside T5 scope).
+The former residue — `tailwind.config.ts` still declaring the old color names
+against the deleted `--color-*-rgb` vars — was RESOLVED at T6 (CF-6.3): the
+seven dead entries are removed; the names above are now the whole palette
+surface, and `viewsMigration.test.ts` keeps any re-introduction red.
 
-## 6. Honest-presentation carries (unchanged)
 ## 6. Honest-presentation carries (unchanged) + masking-scan blind spots
 
 No statistics cards (F1 closed), no speculated timings, five-zone detail
-semantics and fixed honesty sentences stay as tested. This blade changes
-**appearance tokens only** — shell/dark sidebar lands in T4, so a T2-era
-screenshot shows the warm canvas/surface/border palette with the old top
-header still in place (by design).
+semantics and fixed honesty sentences stay as tested. (T2 wording, final
+state: the shell it deferred HAS landed — dark sidebar ≥1024px, collapsed
+topnav <1024px (CF-T6.1 band flip keeps the 768px content column ≥640px),
+master-detail list+panel ≥1280px.)
 
 Display-masking enforcement (redact.test.ts T3-7 + CF-T5.3) is static
 source-grep over `web/src/views/*.tsx`. What it does NOT see, stated
@@ -138,7 +138,9 @@ honestly (T5 scope decision from the T3 review):
 * identifiers: the `<p>`/`<td>` heuristic fires on payload/args/value/
   excerpt name fragments; a data string flowing through an identifier that
   never mentions them (e.g. a renamed field) slips past — allow-list
-  entries carry the justification chain so drift goes red.
+  entries carry the justification chain so drift goes red. Since T6
+  (CF-6.2) the allow-list is matched PER EXPRESSION: one allow-listed
+  expression can no longer vouch for a raw sink sharing its block.
 * string literals are stripped before matching (honest banner copy like
   「完整 payload」 is prose, not a data chain).
 * CF-T5.2: the `\b` whole-token rules cannot see a credential glued behind
@@ -154,3 +156,9 @@ honestly (T5 scope decision from the T3 review):
 * `.superpowers/sdd-v0032/shots/v0032-t2-palette.png` — live app screenshot
   (uvicorn `build_app`, tmp home, seeded runs across all 4 statuses;
   1280×900 chromium headless).
+* T6 closeout evidence: `v0032-final-{1280,1024,768,420,360}.png` (five-
+  viewport sweep from `e2e_v0032.py`, flows 1–12 of instruction §7, all
+  assertions in-code) + `v0032-t6-chip-1440-{base,head}.png` (CF-6.1
+  before/after). Pixel-level human vision review of these shots was
+  DEGRADED to element-geometry sweeps + PIL diff this session (vision
+  endpoint down both sides — stated in the delivery ledger, not hidden).

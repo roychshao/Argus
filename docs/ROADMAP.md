@@ -67,10 +67,10 @@ Argus 是一個 **Standalone、Local-first、Agent-Agnostic 的 Observability Pl
   - 現有 Hermes Plugin 保留為相容性入口。
 - **Deliverables**:架構設計文件、Event Schema 文件、Integration/Normalizer/Adapter interfaces 程式碼骨架、API contract(格式=OpenAPI,Roy 11/30 定案;event schema 內嵌 components/schemas)、資料流與元件責任圖、contract tests。
 - **Acceptance Criteria**:
-  1. 一份文件能让不熟悉 Argus 的人正確實作一個新 Runtime Integration。
-  2. Contract tests:现有 Hermes replay 資料經新 Event Protocol 往返(raw→canonical→query)語義不丟失。
+  1. 一份文件能讓不熟悉 Argus 的人正確實作一個新 Runtime Integration。
+  2. Contract tests:現有 Hermes replay 資料經新 Event Protocol 往返(raw→canonical→query)語義不丟失。
   3. 全部既有測試綠(重構僅搬家,零行為變更)。
-  4. 四條遺留 UNVERIFIED 各自歸檔到明确契約條目(解决或標記為 v0.0.3 前提)。
+  4. 四條遺留 UNVERIFIED 各自歸檔到明確契約條目(解決或標記為 v0.0.3 前提)。
 - **Exit Criteria**:Roy 核准 Event Protocol 與 Ingestion API 兩份契約。
 
 ### v0.0.2.1 — Semantic-Pipeline Contracts Addendum(依賴 v0.0.2 ✅;插入理由見 docs/adr/0001–0004)
@@ -103,12 +103,32 @@ Argus 是一個 **Standalone、Local-first、Agent-Agnostic 的 Observability Pl
 - **Acceptance**:286 pytest + 80 vitest 綠;舊 `o:` offset 游標 HTTP 走查相容(解得開、會終止、不重不漏);未觸及 contract/plugin 血統測試(零波瀾);截圖 vision 檢查(1280/420)通過。
 - **Exit Criteria**:Roy 核准本版交付(tag `v0.0.3.1`)。
 
+### v0.0.3.2 — Blade:T1–T6 併發修復 + Masking 語料 + Warm Gruvbox(依賴 v0.0.3.1;2026-12-01)
+
+- **Goals**:SQLite 讀路徑併發安全落地(解掉 v0.0.4 前置債)、masking 回歸語料雙向固定、UI 全面改上 Warm Gruvbox 設計系統(design spec §3 為唯一色表)、Adapter 命名定案。
+- **✅ 已完成**:
+  - 併發修復(`a9daafc`/`6e31a4a`):所有 `_con` 讀點入鎖 + busy_timeout + busy 時鎖內 rollback 再重試;BASE 8x200 併發壓力重現 500 率 http 14.5%/raw 4.6% → 修復後 **0%/0%**(跨行程真實競態測試在案);pytest 基線 286→299。
+  - Masking 回歸語料(`034db35`):正/負雙向 corpus + 顯示路徑靜態審計(allow-list 逐運算式匹配,T6 收緊);先遮後截 args/evidence 兩面成立。
+  - Warm Gruvbox tokens(`8b629b4`)+ `docs/design-system.md`;T4 shell(深色 sidebar + runs 表 + master-detail ≥1280px)、T5 詳情/資料源適配 + v0.0.3.1 過渡別名全退。
+  - T6 收尾:chip 適配(td 右緣裁切修復,base-vs-head 像素佐證)、768–1023 band 改走 topnav(內容欄 ≥640px 實測)、tailwind config 7 筆死色移除、指令 §7 全流程 1–12 E2E 腳本化(`.superpowers/sdd-v0032/e2e_v0032.py`,live app + chromium)。
+  - 五視口(1280/1024/768/420/360)零水平溢出(逐視口 scrollWidth 斷言 + 截圖存證);256 vitest / 299 pytest / tsc / build 全綠。
+  - **命名定案**:方法論解讀元件＝**Methodology Adapter**(定案於 `docs/architecture.md`,12/01 Roy)。
+- **❌ 未完成(本版如實聲明)**:
+  - **Docker/GX10 實機 NOT RUN**:沙箱無 daemon——`docker/CHECKLIST.md` v0.0.3.2 後續驗證清單僅**產出不執行**,於 Roy host 一併 close(延續 v0.0.3.1 R-D 系列)。
+  - 截圖之肉眼 vision 覆核於 T5/T6 端點降級(兩側皆掛),以 element-sweep + PIL 量測替代——交付報告與 ledger 皆有降級聲明。
+- **⏭ 延後**:
+  - 統計卡/聚合端點(Roy F1 拍定:v0.0.4 有真資料再做)。
+  - `iter_raw` 鎖下快照的分頁化(鎖持有時間有界化)→ v0.0.4。
+  - Methodology Adapter 第二家(12/01 定名的實作屬 v0.0.5)。
+- **Acceptance**:e2e_v0032.py 12/12 PASS;offset 游標相容走查不回歸;contracts/ 對 v0.0.3.1 支線(`19b9a13`)零 diff。
+- **Exit Criteria**:Roy 核准本版交付(tag `v0.0.3.2`)。
+
 ### v0.0.4 — Multi-Runtime Agent Integrations(依賴 v0.0.3)
 
 - **Goals**:Agent-Agnostic 落地。優先序:Hermes → Claude Code → Codex。Collector System 的 Integration 側擴展(事件協議沿用 v0.0.2 定案,驗證各 Runtime 假設不侵入他方;術語對照 12/01:本節＝Adapter 擴充架構落地)。
 - **Scope**:每 Runtime 一個 Integration(按各自可用的 Plugin/Hook/Session Log 途徑)+ Normalizer;run/session identity、worker/subagent 關係、tool calls、artifact refs、runtime metadata、部分/中斷 session、ordering 與 replay 一致性;安裝/設定/升級文件。
 - **原則**:Runtime 沒有的語義如實缺失,不強行映射成相同概念。
-- **基礎修正（Roy 12/01 排入）**:SQLite 讀路徑併發安全——讀取序列化或啟用 WAL。v0.0.3.1 最終審查實測：v0.0.3 起既存之非鎖定讀取 500（基準版重現），本版新增 `run_first_ts` 讀取使 8 併發觸發率約 4%→14%;多 Collector 匯入併發升高的 v0.0.4 必須先處理。
+- **基礎修正**:SQLite 讀路徑併發安全——**已於 v0.0.3.2 完成**(讀取全數入鎖 + busy 重試;BASE 8x200 併發 500 率 14.5%→0%,見 v0.0.3.2 節),v0.0.4 直接受益,不再是前置債。
 - **Acceptance**:三 Runtime 的 run 同 Dashboard 可濾看;provenance 可查;任一 Collector 的假設不洩入他方;中斷 session 呈現不虛構完成。
 
 ### v0.0.5 — Multi-Methodology Support(依賴 v0.0.4)

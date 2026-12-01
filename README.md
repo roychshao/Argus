@@ -134,6 +134,36 @@ version's work). CHANGELOG:
   loopback bind + checklist notes are config/review artifacts only — see
   `docker/CHECKLIST.md`
 
+## v0.0.3.2 — concurrency fix + masking corpus + Warm Gruvbox (2026-12-01, 實作完成待批)
+
+Contract churn: ZERO characters (`git diff 19b9a13..HEAD -- contracts/`
+empty — verified at tag time). Baseline now **299 pytest + 256 vitest**
+(286+80 before). CHANGELOG:
+
+- **SQLite concurrency fix**: every `_con` read path serialised under the
+  store lock + `busy_timeout` + rollback-before-retry on SQLITE_BUSY.
+  Reproduced on BASE at 8x200 concurrent load (14.5% HTTP / 4.6% raw 500
+  rate), measured 0%/0% after — plus a genuine two-process contention test
+  (CLI importer vs live server). v0.0.4's 基礎修正 debt: CLEARED.
+- **Masking regression corpus**: dual-direction (must-mask / must-not-
+  over-mask) corpus over `redact.ts`, plus a display-path audit that greps
+  every render sink; the audit allow-list now matches PER EXPRESSION, so a
+  raw sink sharing a block with an allow-listed one goes RED (T6 hardening).
+- **Warm Gruvbox design system**: full palette move (SOLE table in
+  `web/src/tokens.css`, `docs/design-system.md`), dark-sidebar shell, five-
+  column runs table with ≥1280px master-detail, detail/datasources pages
+  re-skinned; v0.0.3.1 transitional aliases fully retired (config diet in
+  T6: the seven dead entries are gone too). 768–1023px band flips to the
+  collapsed topnav so the content column never drops under 640px.
+- **Adapter 命名定案**: the methodology-interpretation component is the
+  **Methodology Adapter** — the authoritative naming section lives in
+  `docs/architecture.md` (12/01 Roy decision; interim "Interpreter" reverted).
+- Responsive/e2e: instruction §7 flows 1–12 scripted end-to-end against the
+  live app (`.superpowers/sdd-v0032/e2e_v0032.py`), five viewports
+  (1280/1024/768/420/360) measured zero horizontal overflow.
+- **Docker/GX10 實機 NOT RUN** (as instructed): `docker/CHECKLIST.md`
+  carries the v0.0.3.2 follow-up verification list — produced, not executed.
+
 ## Layout
 
 Mirrors what ships into `~/.hermes/plugins/argus/`:
@@ -274,7 +304,8 @@ Suite as of v0.0.3: **266 passed** (the 142 v0.0.2 contract/interface pins
 are all still here, untouched — plugin compatibility); plus `cd web &&
 npm test` → 19 vitest cases for the dashboard (registry, evidence paging,
 interpretation-state classifier). As of **v0.0.3.1**: **286 passed** +
-**80 vitest** (see the v0.0.3.1 CHANGELOG section for what grew).
+**80 vitest**; as of **v0.0.3.2**: **299 passed** + **256 vitest** (see the
+per-version CHANGELOG sections for what grew).
 
 The suite covers the trace model, probe, sources, superpowers adapter, API
 router (via TestClient), and live headless-chromium render checks

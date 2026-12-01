@@ -59,3 +59,27 @@ mkdir -p argus-data && docker compose -f docker/compose.yml up
 python -m argus.backend.importer ~/.hermes   # after `docker exec` OR via /ingest
 open http://localhost:8230/                  # dashboard served by build_app
 ```
+
+## v0.0.3.2 後續驗證清單（產出未執行 — Docker/GX10 NOT RUN by directive）
+
+本刀沙箱無 daemon：以下項目全部**準備好但沒跑**，於 Roy host（GX10）與
+R-D1/R-D3-bind 一併 close。構建檔與 v0.0.3 相同（Dockerfile 本版零改動），
+故第 1–3 項屬回歸性複核，非新配置驗證。
+
+1. `docker build -f docker/Dockerfile -t argus:0.0.3.2 .` — 全新
+   node:24-alpine `npm ci && npm run build`（vite 6/tailwind 3.4 config 已於
+   T6 瘦身：七筆死色移除——確認 dist 產物無 alias utility 殘影）。
+2. `docker compose -f docker/compose.yml up` → `ss -tlnp | grep 8230` 仍僅
+   127.0.0.1（S2 綁定於 v0.0.3.1 定案，本版未再動 compose）。
+3. 起容器後開 `http://localhost:8230/`：Warm Gruvbox 介面（深色 sidebar
+   ≥1024px、768–1023px topnav）、Runs 表五欄、詳情五區。
+4. **SQLite 併發修復實機確認（本版核心）**：同一 stack 下並發
+   `python -m argus.backend.importer ~/.hermes` × 2 + 瀏覽器常開（SSE +
+   列表輪詢）跑 5 分鐘——目標零 500、error log 無 "database is locked"。
+   沙箱等價已證：8x200 併發 BASE 14.5%/4.6% → HEAD 0%/0%（README v0.0.3.2
+   節 / task-1-report）。
+5. SSE：匯入進行中列表應自動追加不閃爍（沙箱 e2e 步驟 11 已證同型為）。
+6. 體積/啟動：`docker image ls argus` 層快取如常；`/api/v1/instance` 200。
+7. GX10 專屬：arm64 上 chromium 截圖比對（可選，非阻斷）——沙箱無 GX10。
+
+Status：**NOT RUN**（0/7）— 全項待 Roy host 執行；本清單即交付物之一。
