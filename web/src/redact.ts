@@ -52,14 +52,18 @@ const RULES: readonly Rule[] = [
   },
   {
     // AWS access key id: AKIA + exactly 16 upper/digits, not longer runs.
+    // (The trailing guard lists only RUN-CONTINUATION chars: quoting it out
+    // of JSON — a `"` after the key — must NOT disable masking; final-fix
+    // blade removed `"` here and below, found by the cut-mid-secret test:
+    // every token embedded in JSON args ends with a quote.)
     name: "aws-access-key",
-    re: /\bAKIA[0-9A-Z]{16}\b(?!["A-Z0-9])/g,
+    re: /\bAKIA[0-9A-Z]{16}(?![A-Z0-9])/g,
     repl: (m) => maskSecret(m),
   },
   {
     // GitHub classic PAT: ghp_ + exactly 36 alphanumerics.
     name: "github-pat",
-    re: /\bghp_[A-Za-z0-9]{36}\b(?!["A-Za-z0-9])/g,
+    re: /\bghp_[A-Za-z0-9]{36}(?![A-Za-z0-9])/g,
     repl: (m) => maskSecret(m),
   },
   {
@@ -76,4 +80,20 @@ export function redactString(s: string): Redaction {
     text = text.replace(rule.re, rule.repl);
   }
   return { text, masked: text !== s };
+}
+
+// Redact-BEFORE-slice excerpt (final review F1). Masking MUST run on the
+// FULL string first, then cut: slice-then-mask lets an excerpt boundary
+// land inside a credential, and the truncated remnant (`ghp_` + a few body
+// chars) can never match the whole-token regexes — it would render raw.
+// Length behaviour: maskSecret collapses secret middles to '***', so the
+// masked string is usually SHORTER than the input; a fixed char window can
+// therefore cover slightly MORE original prose than the same window on the
+// raw string — it can never expose more secret than the mask policy itself
+// (first4/*** / last4). `truncated` is measured on the ORIGINAL length so
+// excerpt banners stay honest even when masking shrank the text.
+export function redactedExcerpt(s: string, limit: number): Redaction & { truncated: boolean } {
+  const red = redactString(s);
+  const truncated = s.length > limit;
+  return { text: truncated ? red.text.slice(0, limit) : red.text, masked: red.masked, truncated };
 }

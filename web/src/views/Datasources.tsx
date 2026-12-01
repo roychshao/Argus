@@ -97,7 +97,13 @@ export default function Datasources() {
       <div className="bg-panel rounded-md p-3 border border-line flex flex-col gap-2">
         <p className="font-semibold text-sm text-ink">新增資料源</p>
         <input className={touch} placeholder="名稱" value={name} onChange={(ev) => setName(ev.target.value)} />
-        <input className={touch} placeholder="endpoint（留空=同來源；例：http://localhost:8230）"
+        {/* F2 (final review 3f): the old long placeholder measured 359.9px vs
+            a 336px input at the 420px viewport -> visibly clipped. Keep the
+            visible hint to the short 「https://…」 form; the full example +
+            留空 semantics live on title (hover) and aria-label (AT). */}
+        <input className={touch} placeholder="https://…"
+          title="endpoint（留空=同來源；例：http://localhost:8230）"
+          aria-label="endpoint（留空=同來源；例：http://localhost:8230）"
           value={endpoint} onChange={(ev) => setEndpoint(ev.target.value)} />
         <button onClick={onAdd} disabled={!name.trim()}
           className="self-start min-h-[40px] px-4 py-2 rounded-md bg-primary text-panel font-semibold hover:bg-primary-hover disabled:opacity-40">

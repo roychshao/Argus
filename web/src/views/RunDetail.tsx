@@ -25,7 +25,7 @@ import { loadEntries } from "../registry";
 import { deriveRunTiming, deriveRunStatus, timelineRows, type TimelineRow } from "../runModel";
 import { UNTITLED, methodologyState } from "../runRow";
 import { shortId } from "../evidence";
-import { redactString } from "../redact";
+import { redactedExcerpt } from "../redact";
 import InterpretationPanel from "./InterpretationPanel";
 import {
   StatusChip, MethodologyBadge, NoDevActivityChip, CopyButton, fmtTime, ErrorPanel,
@@ -43,8 +43,11 @@ function ActivityRow({ tool, index }: { tool: TimelineRow["activities"][number];
   const [full, setFull] = useState(false);
   const args = tool.args ?? "";
   const needsExcerpt = args.length > ARGS_EXCERPT_LEN;
-  const shown = full || !needsExcerpt ? args : args.slice(0, ARGS_EXCERPT_LEN);
-  const red = redactString(shown);
+  // F1 redact-before-slice: redactedExcerpt masks the FULL string first and
+  // only then applies the char window (see redact.ts for the length
+  // behaviour). The window is now over the MASKED rendering; the banner's
+  // char counts below stay anchored to the ORIGINAL args length.
+  const red = redactedExcerpt(args, full ? args.length : ARGS_EXCERPT_LEN);
   return (
     <li key={`${tool.name}:${tool.ts ?? "-"}:${index}`}
         className="text-xs bg-panel-alt rounded-md p-2 border border-line">

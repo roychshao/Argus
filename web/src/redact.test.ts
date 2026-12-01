@@ -4,7 +4,7 @@
 // (誤刪率 discipline, Review Focus 4).
 
 import { describe, it, expect } from "vitest";
-import { redactString } from "./redact";
+import { redactString, redactedExcerpt } from "./redact";
 
 describe("redactString positive corpus (must mask)", () => {
   it("masks Bearer tokens, keeping the scheme word", () => {
@@ -31,6 +31,19 @@ describe("redactString positive corpus (must mask)", () => {
     expect(r.masked).toBe(true);
     expect(r.text).not.toContain(s);
     expect(r.text).toMatch(/^ghp_\*\*\*q7R8$/);
+  });
+
+  it("masks a PAT/AWS key embedded in JSON args (quote-terminated)", () => {
+    // The old rules' trailing guard included `"`, which switched masking OFF
+    // for exactly the JSON-quoted form RunDetail args carry. Fixed in the
+    // final-fix blade; pinned here.
+    const pat = "ghp_" + "a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8";
+    const r = redactString(`{"token": "${pat}", "aws": "AKIAABCDEFGHIJKLMNOP"}`);
+    expect(r.masked).toBe(true);
+    expect(r.text).not.toContain(pat);
+    expect(r.text).not.toContain("AKIAABCDEFGHIJKLMNOP");
+    expect(r.text).toContain("ghp_***q7R8");
+    expect(r.text).toContain("AKIA***MNOP");
   });
 
   it("masks Slack tokens (xox[baprs]-...)", () => {
@@ -108,5 +121,54 @@ describe("redactString shape", () => {
     const r = redactString("all good");
     expect(typeof r.text).toBe("string");
     expect(r.masked).toBe(false);
+  });
+});
+
+// Final review F1: cut-mid-secret at the excerpt boundary. Slice-then-mask
+// (the BASE order) leaves a truncated credential remnant that the whole-
+// token regexes can never match — redactedExcerpt must mask the FULL string
+// BEFORE cutting. This test was confirmed RED at BASE cc3e2ec via a /tmp
+// copy replicating the old order-of-ops (leaked: token-body chars 'QZ7').
+describe("redactedExcerpt cut-mid-secret boundary (F1)", () => {
+  // ghp_ + EXACTLY 36 alphanumerics is what the PAT rule masks; the brief's
+  // "+30" shorthand cannot match \bghp_[A-Za-z0-9]{36}\b, so a REAL token
+  // (40 chars total) is used. Uppercase+digits alphabet only — no body char
+  // can collide with the JSON scaffolding or the padding below.
+  const BODY = "QZ7XK4VN9RB2TF5JCH8MD3PGW6YL0S1EAU4K"; // 36 chars
+  const INPUT = `{"api_key": "ghp_${BODY}", "notes": "` + "x".repeat(200);
+  const CUT = 20; // token body starts at index 17 -> a raw cut here leaks 3 body chars
+
+  it("shows ZERO credential-body chars in a 20-char excerpt", () => {
+    const r = redactedExcerpt(INPUT, CUT);
+    const bodySet = new Set(BODY);
+    const leaked = [...r.text].filter((c) => bodySet.has(c));
+    expect(leaked).toEqual([]);
+    expect(r.masked).toBe(true);
+    expect(r.truncated).toBe(true);
+  });
+
+  it("keeps a wider excerpt at most at the mask policy's first4/***/last4", () => {
+    // full redaction visible: 'ghp_' + '***' + last 4 body chars — the
+    // established policy, never a raw middle.
+    const r = redactedExcerpt(INPUT, Infinity);
+    expect(r.text).toContain(`ghp_***${BODY.slice(-4)}`);
+    expect(r.text).not.toContain(BODY.slice(0, 32));
+    expect(r.truncated).toBe(false);
+  });
+
+  it("slices clean text exactly like a plain slice would", () => {
+    const clean = "hello ".repeat(50);
+    const r = redactedExcerpt(clean, 20);
+    expect(r.text).toBe(clean.slice(0, 20));
+    expect(r.masked).toBe(false);
+    expect(r.truncated).toBe(true);
+  });
+
+  it("truncated is measured on the ORIGINAL length even when masking shrinks the text", () => {
+    // masked text (11 chars for the token) is shorter than the raw token;
+    // a string raw-longer but masked-shorter than the cut still says true.
+    const s = `{"api_key": "ghp_${BODY}"}`; // 55 raw / 26 masked chars
+    expect(redactedExcerpt(s, 30)).toMatchObject({ truncated: true, masked: true });
+    expect(redactedExcerpt(s, 100).truncated).toBe(false);
   });
 });

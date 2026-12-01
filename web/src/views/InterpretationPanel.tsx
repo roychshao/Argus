@@ -11,7 +11,8 @@
 //   evidence: grouped by source channel (fingerprint / declared); each
 //     fingerprint row drills into the canonical event via paged /events
 //     (capped-pages honesty from evidence.ts stays). Raw payloads display
-//     through redactString with a per-run in-memory 「顯示未遮罩原文」toggle,
+//     through payloadPreview's redact-before-slice masking (F1) with a
+//     per-run in-memory 「顯示未遮罩原文」toggle,
 //     and a banner states excerpt-vs-complete via payloadPreview.truncated —
 //     never silent truncation.
 //   history: records by created_at asc, supersedes arrows, with aria order
@@ -26,7 +27,6 @@ import {
   findEventByFingerprint, isDeclaredRef, shortId, payloadPreview,
   MAX_EVIDENCE_PAGES,
 } from "../evidence";
-import { redactString } from "../redact";
 import { classifyInterp } from "../interpState";
 import { methodologyState, UNRECOGNIZED as UNRECOGNIZED_FALLBACK } from "../runRow";
 import { MethodologyBadge, NoDevActivityChip, fmtTime } from "./shared";
@@ -104,8 +104,10 @@ function EvidenceDrill({ ds, runId, ev, showRaw }:
           )}
           {state.phase === "found" && (() => {
             // excerpt-vs-complete is DECIDED by payloadPreview, then stated.
+            // F1: payloadPreview.maskedText redacts the FULL payload before
+            // applying the 2000-char cap — the masked default view can never
+            // render a credential cut mid-token at the boundary.
             const prev = payloadPreview(state.event.payload);
-            const red = redactString(prev.text);
             return (
               <div className="bg-panel rounded-md p-2 border border-line text-xs flex flex-col gap-1">
                 <div className="flex flex-wrap gap-2 items-center">
@@ -121,12 +123,12 @@ function EvidenceDrill({ ds, runId, ev, showRaw }:
                 </p>
                 {/* masking banner + per-run in-memory raw toggle (state lives in the panel) */}
                 <p className="text-xs text-ink-soft">
-                  {red.masked ? "內容經顯示層遮罩（憑證格式）" : "未偵測到常見憑證格式——顯示原文"}
+                  {prev.masked ? "內容經顯示層遮罩（憑證格式）" : "未偵測到常見憑證格式——顯示原文"}
                   {" · "}
                   {showRaw ? "當前顯示：未遮罩原文" : "當前顯示：遮罩後"}
                 </p>
                 <pre className="whitespace-pre-wrap break-all bg-panel-alt rounded p-2 max-h-64 overflow-auto text-ink">
-                  {showRaw ? prev.text : red.text}
+                  {showRaw ? prev.text : prev.maskedText}
                 </pre>
               </div>
             );

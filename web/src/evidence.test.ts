@@ -3,7 +3,8 @@
 
 import { describe, it, expect, vi } from "vitest";
 import {
-  findEventByFingerprint, isDeclaredRef, shortId, MAX_EVIDENCE_PAGES,
+  findEventByFingerprint, isDeclaredRef, shortId, payloadPreview,
+  PAYLOAD_PREVIEW_LIMIT, MAX_EVIDENCE_PAGES,
   type EventPageFetcher,
 } from "./evidence";
 import type { CanonicalEvent, EventPage } from "./api";
@@ -85,5 +86,49 @@ describe("evidence ref classification", () => {
   it("shortId keeps head+tail", () => {
     expect(shortId("01a22dba-5e07-7002-b884-2778425a69c7")).toBe("01a22dba…69c7");
     expect(shortId("short")).toBe("short");
+  });
+});
+
+// Final review F1: the 2000-char payload preview boundary must not be able
+// to render a credential cut mid-token in the MASKED view. Confirmed RED at
+// BASE cc3e2ec (slice-then-mask leaked 24 raw body chars at the cap).
+describe("payloadPreview redact-before-slice (F1)", () => {
+  // uppercase+digits body alphabet -> never collides with the JSON scaffolding
+  const BODY = "QZ7XK4VN9RB2TF5JCH8MD3PGW6YL0S1EAU4K"; // 36 chars, ghp_ + 36 = real PAT
+  const BLOB = "x".repeat(1950); // positions the token so the cap cuts inside it
+
+  it("masked excerpt at the cap shows at most the mask policy's last-4 chars", () => {
+    const payload = { blob: BLOB, key: `ghp_${BODY}` };
+    const full = JSON.stringify(payload, null, 2);
+    const tokAt = full.indexOf("ghp_");
+    // setup guard: the 2000-char cap must genuinely land INSIDE the token
+    expect(tokAt + 4).toBeLessThan(PAYLOAD_PREVIEW_LIMIT);
+    expect(tokAt + 40).toBeGreaterThan(PAYLOAD_PREVIEW_LIMIT);
+
+    const p = payloadPreview(payload);
+    expect(p.truncated).toBe(true);
+    expect(p.masked).toBe(true);
+    const bodySet = new Set(BODY);
+    const leaked = [...p.maskedText].filter((c) => bodySet.has(c));
+    expect(leaked.length).toBeLessThanOrEqual(4); // only the policy last-4, never the cut middle
+    expect(p.maskedText).not.toContain(BODY.slice(0, 20));
+    expect(p.maskedText).toContain("***");
+    // the RAW excerpt (opt-in toggle only) stays raw — masking is display-layer
+    expect(p.text).toContain(BODY.slice(0, 10));
+  });
+
+  it("small payloads: maskedText is the full masked text, nothing truncated", () => {
+    const p = payloadPreview({ pw: "password", user: "admin", token: "ghp_" + BODY });
+    expect(p.truncated).toBe(false);
+    expect(p.masked).toBe(true);
+    expect(p.maskedText).toContain("ghp_***" + BODY.slice(-4));
+    expect(p.maskedText).not.toContain(BODY);
+    expect(p.text).toContain(BODY); // raw serialization kept for the opt-in view
+  });
+
+  it("clean payloads pass through untouched (both renderings identical)", () => {
+    const p = payloadPreview({ a: 1, b: "hello" });
+    expect(p).toMatchObject({ truncated: false, masked: false });
+    expect(p.text).toBe(p.maskedText);
   });
 });

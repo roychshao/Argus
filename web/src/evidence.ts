@@ -8,6 +8,7 @@
 // cap truncates the hunt ("...more pages") instead of pretending absence.
 
 import type { CanonicalEvent, EventPage } from "./api";
+import { redactString } from "./redact";
 
 export const MAX_EVIDENCE_PAGES = 10;
 export const EVIDENCE_PAGE_LIMIT = 500; // backend max page size
@@ -56,11 +57,22 @@ export const shortId = (id: string, head = 8, tail = 4): string =>
 // shows text and MUST surface `truncated` so the reader always knows whether
 // they are looking at a JSON excerpt or the complete payload (same honesty
 // contract as the capped-pages search above).
+//
+// F1 (final review): maskedText applies redact-BEFORE-slice — redactString
+// runs over the FULL serialization, then the cap cuts it. The old
+// slice-then-mask order let the cap land inside a credential, leaving a
+// truncated token remnant the whole-token regexes can never match.
+// `text` stays the RAW excerpt for the opt-in 「顯示未遮罩原文」toggle
+// (raw-by-user-request, never the default view); `truncated` is measured on
+// the ORIGINAL length, so the banner is honest even though masking usually
+// SHORTENS the text (maskSecret collapses middles to '***').
 export const PAYLOAD_PREVIEW_LIMIT = 2000;
 
 export interface PayloadPreview {
   text: string;
   truncated: boolean;
+  maskedText: string;
+  masked: boolean;
 }
 
 export function payloadPreview(
@@ -68,7 +80,12 @@ export function payloadPreview(
   limit: number = PAYLOAD_PREVIEW_LIMIT,
 ): PayloadPreview {
   const full = JSON.stringify(payload, null, 2) ?? String(payload);
-  return full.length > limit
-    ? { text: full.slice(0, limit), truncated: true }
-    : { text: full, truncated: false };
+  const red = redactString(full);
+  const truncated = full.length > limit;
+  return {
+    text: truncated ? full.slice(0, limit) : full,
+    truncated,
+    maskedText: truncated ? red.text.slice(0, limit) : red.text,
+    masked: red.masked,
+  };
 }
