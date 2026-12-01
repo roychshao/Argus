@@ -48,8 +48,10 @@
  *
  * Carried-over anchors (not in spec §3; kept so pre-migration pages render):
  *   warning #a07826       anomaly slot (see above)
- *   muted-purple #7f589a  category-palette anchor — RuntimeChip dot ONLY (T5
- *                         decides whether the gruvbox board keeps or recolors it)
+ *   muted-purple #7f589a  category-palette anchor — RuntimeChip dot ONLY;
+ *                         DECIDED in T6 (was 'T5 decides', stale since T5
+ *                         shipped): the gruvbox board KEEPS it unrecolored
+ *                         (docs/design-system.md §2 mapping table)
  *
  * Every color token ships twice:
  *   --color-X        full color (use in plain CSS / focus rings)

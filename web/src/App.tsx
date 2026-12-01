@@ -5,10 +5,11 @@
 // (invalidate), never a fake row insert.
 //
 // v0.0.3.2 T4 shell (design spec §4, binding): a fixed dark 240px SIDEBAR
-// at >=768px (logo + version, Runs/資料源 nav with the accent active state,
-// the SSE status dot+word parked at the bottom); below 768px it collapses
+// at >=1024px (logo + version, Runs/資料源 nav with the accent active state,
+// the SSE status dot+word parked at the bottom); below 1024px it collapses
 // to a single top nav ROW with an aria-expanded disclosure — no drawer, no
-// lost actions. Content is fluid (no max-w cap) so RunsList can do its own
+// lost actions (768-1023 flip added in T6 per CF-T6.1, see shellMode).
+// Content is fluid (no max-w cap) so RunsList can do its own
 // >=1280px master-detail split; route pages below that are unchanged.
 
 import { useEffect, useRef, useState } from "react";
@@ -28,10 +29,13 @@ export function parseRoute(hash: string): { view: string; param?: string } {
 }
 
 // --- shell topology pure maps (App.test.ts pins the boundaries) -----------
-/** >=768px keeps the fixed dark sidebar (240px from 1024px up — the CSS);
- *  <768px is the collapsed single-row top nav. */
+/** >=1024px keeps the fixed dark sidebar (240px). 768-1023px is the
+ *  collapsed single-row top nav — CF-T6.1 (task-4 review F-1): at 768px the
+ *  240px rail left a 496px content column (< the 640px floor the runs table
+ *  needs); narrowing the rail cannot reach 640 in this band, so the band
+ *  flips to topnav (content = viewport - 32px padding = 736px @768). */
 export function shellMode(width: number): "sidebar" | "topnav" {
-  return width >= 768 ? "sidebar" : "topnav";
+  return width >= 1024 ? "sidebar" : "topnav";
 }
 /** The disclosure control exists only in topnav mode (aria-expanded). */
 export function shellCollapseButton(width: number): boolean {
@@ -211,9 +215,9 @@ export default function App() {
     );
   }
 
-  // <768px: single-row dark top nav. Disclosure never hides a function:
-  // brand, SSE status and the toggle stay on the bar; links drop to a
-  // second row only when opened (no drawer mechanism).
+  // <1024px (CF-T6.1): single-row dark top nav. Disclosure never hides a
+  // function: brand, SSE status and the toggle stay on the bar; links drop
+  // to a second row only when opened (no drawer mechanism).
   return (
     <div className="min-h-screen">
       <header

@@ -537,6 +537,12 @@ describe("T3-7 display-path audit", () => {
     const viewsDir = new URL("./views/", import.meta.url);
     const SUSPECT = /payload|args|\bvalue|excerpt/i;
     const MASKED_INLINE = /redactString\(|redactedExcerpt\(|maskedText|payloadPreview\(/;
+    // CF-6.2 (task-5 review F-2): matching is PER EXPRESSION, against the
+    // covered-identifier rule only. The old `|| a.expr.test(block)` let one
+    // allow-listed expression in a block vouch for every OTHER suspect
+    // expression sharing it — an injected raw sink beside row.goalExcerpt
+    // sailed through. Every flagged expression must now mask inline or match
+    // an allow-list entry on its own text.
     const ALLOW_LIST: Array<{ file: string; expr: RegExp; why: string }> = [
       { file: "RunDetail.tsx", expr: /row\.goalExcerpt/,
         why: "masked at source: runModel timelineRows runs redactedExcerpt over the full goal (CF-T4.1, pinned in runModel.test.ts)" },
@@ -554,7 +560,7 @@ describe("T3-7 display-path audit", () => {
           // like 「完整 payload」 reads as a sink.
           const code = e[1].replace(/"[^"]*"/g, '""').replace(/'[^']*'/g, "''");
           if (!SUSPECT.test(code) || MASKED_INLINE.test(code)) continue;
-          const allowed = ALLOW_LIST.some((a) => a.file === f && (a.expr.test(code) || a.expr.test(block)));
+          const allowed = ALLOW_LIST.some((a) => a.file === f && a.expr.test(code));
           if (!allowed) offenders.push(`${f}: <${m[1]}>…{${e[1].trim().slice(0, 60)}}…</${m[1]}>`);
         }
       }

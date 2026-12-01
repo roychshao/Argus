@@ -14,25 +14,21 @@ export default {
   theme: {
     extend: {
       colors: {
-        // semantic names (Task 3-5 migrate components onto these)
-        bg: token("bg"),
-        panel: token("panel"),
-        "panel-alt": token("panel-alt"),
+        // semantic names in USE by the v0.0.3.2 views (grep-verified class
+        // usage: ink/ink-soft via text-*, hues via bg-*/border-*).
         ink: token("ink"),
         "ink-soft": token("ink-soft"),
-        line: token("line"),
-        primary: token("primary"),
-        "primary-hover": token("primary-hover"),
         success: token("success"),
         warning: token("warning"),
         error: token("error"),
         info: token("info"),
         neutral: token("neutral"),
         "muted-purple": token("muted-purple"),
-        "orange-accent": token("orange-accent"),
-        // legacy aliases accent/alert/warn REMOVED in Task 5 (plan: after
-        // the view migration every usage was re-pointed onto the semantic
-        // names; grep bg-accent|text-alert|bg-warn is zero in src/).
+        // CF-6.3 (T6 config diet): the seven dead v0.0.3.1-era entries
+        // (bg/panel/panel-alt/line/primary/primary-hover/orange-accent) are
+        // REMOVED — zero class references anywhere in content globs since
+        // the T5 alias retirement (viewsMigration.test.ts pins the ban),
+        // and their --color-*-rgb vars no longer even exist in tokens.css.
       },
     },
   },

@@ -54,10 +54,15 @@ export function Badge({
   tone: BadgeTone; pulse?: boolean; title?: string; className?: string; children: ReactNode;
 }) {
   return (
-    <span className={`chip ${className}`} title={title}>
+    // max-w-full (CF-6.1, task-5 review): .chip is inline-flex with
+    // white-space:nowrap — unconstrained it grew past narrow table columns
+    // and the flat box clipped at the td's right edge. Capping at 100% lets
+    // long VALUES (whitespace-normal + min-w-0 spans below) wrap INSIDE the
+    // chip box instead.
+    <span className={`chip max-w-full ${className}`} title={title}>
       <span
         aria-hidden
-        className={`w-2 h-2 rounded-full ${TONE_DOT[tone]}${pulse ? " animate-pulse" : ""}`}
+        className={`w-2 h-2 shrink-0 rounded-full ${TONE_DOT[tone]}${pulse ? " animate-pulse" : ""}`}
       />
       {children}
     </span>
@@ -88,7 +93,7 @@ export function MethodologyBadge({ methodology }: { methodology: string }) {
   const tone = methodologyTone(methodology);
   return (
     <Badge tone={tone} title={`methodology: ${methodology || UNRECOGNIZED}`}>
-      <span className="font-mono whitespace-normal break-words">{state === "recognized" ? methodology : "未識別"}</span>
+      <span className="font-mono min-w-0 whitespace-normal break-words">{state === "recognized" ? methodology : "未識別"}</span>
     </Badge>
   );
 }
@@ -99,7 +104,7 @@ export function NoDevActivityChip({ devActivity }: { devActivity?: boolean | nul
   if (devActivity !== false) return null;
   return (
     <Badge tone="warning" title="dev_activity: false" className="border-warning/50">
-      未觀察到開發活動
+      <span className="min-w-0 whitespace-normal">未觀察到開發活動</span>
     </Badge>
   );
 }
@@ -111,7 +116,7 @@ export function NoDevActivityChip({ devActivity }: { devActivity?: boolean | nul
 export function RuntimeChip({ ids }: { ids: string[] }) {
   return (
     <Badge tone="muted-purple" title={`runtime: ${ids.join(",")}`}>
-      <span className="font-mono whitespace-normal break-all">{ids.join(", ")}</span>
+      <span className="font-mono min-w-0 whitespace-normal break-all">{ids.join(", ")}</span>
     </Badge>
   );
 }

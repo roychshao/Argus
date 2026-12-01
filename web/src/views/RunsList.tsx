@@ -29,10 +29,12 @@ const PAGE_SIZE = 25;
 /** Columns are BINDING (task-4 brief Step 2): exactly these five. */
 export const RUN_TABLE_COLUMNS = ["Run", "Methodology", "Status", "Runtime", "Started"] as const;
 
-/** Fixed-layout column widths (%), one per column — sized for the narrowest
- *  list-full shell (768px minus 240px sidebar): Run gets the wrap budget,
- *  the rest share the chips/dates that must never overflow (theme.css). */
-export const RUN_COL_WIDTHS = [34, 16, 16, 16, 18] as const;
+/** Fixed-layout column widths (%), one per column — CF-6.1 (task-5 review):
+ *  sized so the Methodology chip's BOX fits at every shell width (narrowest
+ *  list-full now = 768px topnav, content 736px after the CF-T6.1 band flip);
+ *  Run keeps the wrap budget, the rest carry chips/dates with no clipping —
+ *  shared.tsx chips cap at max-w-full and long values wrap inside. */
+export const RUN_COL_WIDTHS = [32, 18, 16, 16, 18] as const;
 
 /** >=1280px: master-detail (list + RunDetail panel). Below: route pages. */
 export function runsLayout(width: number): "master-detail" | "list-full" {
