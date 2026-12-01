@@ -19,7 +19,9 @@ test_canonical_roundtrip_matches_dataclass.
 import ast
 import base64
 import inspect
+import itertools
 import json
+import re
 import sqlite3
 
 import pytest
@@ -32,7 +34,7 @@ from argus.backend.storage import Store, decode_bytes_marker
 
 def raw_record(event_id="0190a1b2-c3d4-7000-8000-000000000001",
                 dataset_id="live", native_id="n1", payload=None):
-    return {
+    rec = {
         "raw_id": f"raw://{dataset_id}/{event_id}",
         "received_at": "2026-11-30T00:00:00Z",
         "dataset_id": dataset_id,
@@ -40,6 +42,10 @@ def raw_record(event_id="0190a1b2-c3d4-7000-8000-000000000001",
         "native_id": native_id,
         "payload": payload if payload is not None else {"text": "hello"},
     }
+    # v0.0.4 T1 carry (review finding 2): the iter_raw keyset walk starts at
+    # the '' floor — pin the grammar/non-emptiness it relies on AT GENERATION.
+    assert re.fullmatch(r"raw://[^/]+/[^/]+", rec["raw_id"])
+    return rec
 
 
 def canonical_event(event_id, run_id="run-a", seq=1, occurred_at="2026-11-30T00:00:00Z",
@@ -584,13 +590,29 @@ def _t2_seed_corpus(store, rows):
     """Import-scale raw rows via the store's own write API (append-only,
     raw_id order = dataset then UUIDv7 — the real replay shape)."""
     for i in range(rows):
-        store.write_raw({
+        rec = {
             "raw_id": f"raw://t2seed/{new_event_id()}",
             "received_at": "2026-11-01T00:00:00+00:00",
             "dataset_id": "t2seed", "runtime": "hermes",
             "native_id": f"n-{i}",
             "payload": {"role": "user", "text": f"row {i} " + "x" * 64},
-        })
+        }
+        # v0.0.4 T1 carry (review finding 2): the keyset ''-floor relies on
+        # every raw_id being non-empty and sorting above it — pinned here.
+        assert re.fullmatch(r"raw://[^/]+/[^/]+", rec["raw_id"])
+        store.write_raw(rec)
+
+
+def _drain_raw_ids(gen, expect: int) -> list[str]:
+    """v0.0.4 T1 carry (review finding 1): consume a chunked iter_raw
+    generator under a HARD cap of 4*expect+1 yields — a cursor-never-
+    advances mutation then FAILS this assertion instead of hanging the
+    suite (pattern: /workspace/scratch/mutation_catch_probe.py)."""
+    out = [r["raw_id"] for r in itertools.islice(gen, expect * 4 + 1)]
+    assert len(out) <= expect, (
+        f"keyset walk yielded {len(out)} rows for {expect} stored — "
+        "cursor does not advance (livelock guard, not a content failure)")
+    return out
 
 
 def test_concurrent_list_runs_bounded_during_import_scale_raw_scan(store):
@@ -676,7 +698,7 @@ def test_concurrent_list_runs_bounded_during_import_scale_raw_scan(store):
 
     # correctness carry: nothing lost by paging — every committed row is in
     # the final quiescent snapshot, in raw_id order, no duplicates.
-    ids = [r["raw_id"] for r in store.iter_raw()]
+    ids = _drain_raw_ids(store.iter_raw(), T2_CORPUS + len(written))
     assert ids == sorted(ids) and len(ids) == len(set(ids))
     assert set(f"raw://t2imp/{e}" for e in written) <= set(ids)
     assert len(ids) >= T2_CORPUS + len(written)
@@ -696,11 +718,30 @@ def test_iter_raw_keyset_pages_equal_one_breath(store):
     assert one_breath == sorted(one_breath)
     assert len(one_breath) == 80
     for chunk in (1, 7, 2000):
-        assert [r["raw_id"] for r in store.iter_raw(chunk=chunk)] == one_breath
-        assert [r["raw_id"] for r in
-                store.iter_raw("b-ds", chunk=chunk)] == sorted(
+        # termination-guarded drains (v0.0.4 T1 carry, review finding 1)
+        assert _drain_raw_ids(store.iter_raw(chunk=chunk), 80) == one_breath
+        assert _drain_raw_ids(
+            store.iter_raw("b-ds", chunk=chunk), 40) == sorted(
             x for x in one_breath if x.startswith("raw://b-ds/"))
     assert list(store.iter_raw("missing-ds", chunk=3)) == []
     for bad in (0, -1):
         with pytest.raises(ValueError):
             list(store.iter_raw(chunk=bad))
+
+
+def test_raw_id_non_empty_grammar_underpins_keyset_floor(store):
+    """v0.0.4 T1 carry (review finding 2): iter_raw's page walk starts at
+    the empty-string floor — the pagination is correct only while every
+    stored raw_id is non-empty and sorts above ''. Pin the invariant on
+    real rows: grammar at generation (raw_record) + floor walk here."""
+    rows = [raw_record(event_id=new_event_id(), dataset_id=f"floor-{i}")
+            for i in range(3)]
+    assert all(r["raw_id"] and r["raw_id"] > "" for r in rows)
+    for r in rows:
+        store.write_raw(r)
+    got = _drain_raw_ids(store.iter_raw(chunk=1), 3)
+    assert got == sorted(r["raw_id"] for r in rows)
+    # and per-dataset: the first page of each dataset starts from "" too
+    for i, r in enumerate(rows):
+        assert _drain_raw_ids(store.iter_raw(f"floor-{i}", chunk=1), 1) \
+            == [r["raw_id"]]
