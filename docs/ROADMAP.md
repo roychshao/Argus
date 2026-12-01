@@ -123,18 +123,25 @@ Argus 是一個 **Standalone、Local-first、Agent-Agnostic 的 Observability Pl
 - **Acceptance**:e2e_v0032.py 12/12 PASS;offset 游標相容走查不回歸;contracts/ 對 v0.0.3.1 支線(`19b9a13`)零 diff。
 - **Exit Criteria**:Roy 核准本版交付(tag `v0.0.3.2`)。
 
-### v0.0.4 — Multi-Runtime Agent Integrations(依賴 v0.0.3)
+### v0.0.4 — Extensibility Hardening(依賴 v0.0.3)【OWNER 12/01 改道:原 Multi-Runtime 實作延後】
 
-- **Goals**:Agent-Agnostic 落地。優先序:Hermes → Claude Code → Codex。Collector System 的 Integration 側擴展(事件協議沿用 v0.0.2 定案,驗證各 Runtime 假設不侵入他方;術語對照 12/01:本節＝Adapter 擴充架構落地)。
-- **Scope**:每 Runtime 一個 Integration(按各自可用的 Plugin/Hook/Session Log 途徑)+ Normalizer;run/session identity、worker/subagent 關係、tool calls、artifact refs、runtime metadata、部分/中斷 session、ordering 與 replay 一致性;安裝/設定/升級文件。
-- **原則**:Runtime 沒有的語義如實缺失,不強行映射成相同概念。
+- **改道理由(OWNER 指令)**:先不加入 Claude Code／Codex／其他 agents;本版只**確保現有 code 易擴充**（接縫存在且經測試證明),真實多 runtime 對接往後另排。原 Scope 逐項保留於下方「延後」,未刪除。
+- **本版 Goals**:把「接新 runtime 不該動核心」從宣稱變成**可測試保證**;維持 Hermes runtime + superpowers／unrecognized 為唯一在運作的現況。
+- **本版 Scope**:
+  - Seam 盤點＋契約測試:證明新增 runtime 只需新增 (a) Integration/Collector 模組 (b) Normalizer (c) activity map + 指紋表條目,且**不改動 Core/storage/API**。以 throwaway「假第二 runtime」fixture 走完整條管線,驗證零 Core diff（驗後移除,不入產品)。
+  - 擴充文件:一份「如何新增一個 Runtime Integration」runbook(依現有 Hermes 路徑反推需實作哪些介面),文件化每個接縫與自然缺失語義的誠實呈現方式。
+  - 已欠帳收合:統計卡/聚合端點(決定做真資料才做)、`iter_raw` 鎖下快照分頁化(鎖持有有界化)。
+- **⏭ 延後(原 v0.0.4 Scope,OWNER 12/01 改道,未刪除)**:Claude Code／Codex 的真實 Integration、跨源 run/session identity 對映、worker/subagent 跨 runtime 關係、artifact refs 多源、各 Runtime 安裝/升級文件——待接縫驗證通過後依優先序 Hermes → Claude Code → Codex 啟動。
+- **原則**:Runtime 沒有的語義如實缺失,不強行映射成相同概念（本版以假 fixture 先驗證此原則可被接住)。
 - **基礎修正**:SQLite 讀路徑併發安全——**已於 v0.0.3.2 完成**(讀取全數入鎖 + busy 重試;BASE 8x200 併發 500 率 14.5%→0%,見 v0.0.3.2 節),v0.0.4 直接受益,不再是前置債。
-- **Acceptance**:三 Runtime 的 run 同 Dashboard 可濾看;provenance 可查;任一 Collector 的假設不洩入他方;中斷 session 呈現不虛構完成。
+- **本版 Acceptance**:假第二-runtime fixture 走完管線、零 Core diff 即通過（擴充接縫被測試證明）;「三 Runtime 同 Dashboard 可濾看」連同中斷 session 多源驗收移入延後項。
 
-### v0.0.5 — Multi-Methodology Support(依賴 v0.0.4)
+### v0.0.5 — Methodology Extensibility(依賴 v0.0.4)【OWNER 12/01 改道:不新增方法論,只固化現況＋擴充縫】
 
-- **Scope**:Methodology Adapters（12/01 定名＝與程式碼 MethodologyAdapter 協定統一）:Superpowers、Kanban-based、native/未結構化(自動呈現)；辨識只依決定性證據(fingerprint/declared),無命中一律 `unrecognized`——ADR-0002。Kanban 工作流語義在此版。各方法論可依 adapter 顯示剖面走不同前端呈現(剖面欄=ADR-0003 §5);非開發活動的 run 照常顯示＋「未觀察到開發活動」標註。
-- **Acceptance**:可識別者正確標註;不可識別者走一般 Run/Event 視圖且資料完整;新增方法論不改 Core。
+- **改道理由(OWNER 指令)**:到 v1.0.0 都以 **hermes runtime + superpowers／unrecognized** 為準,不實作 Kanban-based 等第二方法論;本版確保「加方法論不動 Core」的接縫成立即可。
+- **本版 Scope**:superpowers adapter 維持現況（唯一在運作的 Methodology Adapter）;無決定性證據一律 `unrecognized`（ADR-0002,已達）。以 throwaway「假第二方法論」adapter fixture 證明新增方法論只需新增 adapter＋指紋表條目、零 Core diff（驗後移除）。方法論各自的剖面呈現機制（剖面欄=ADR-0003 §5）保留在碼、不接新方法論即不啟用。
+- **⏭ 延後(原 v0.0.5 Scope,未刪除)**:Kanban-based 工作流語義、native/未結構化自動呈現——待 OWNER 決定納入第二方法論時啟動。
+- **Acceptance**:superpowers run 正確標註、其餘 unrecognized 走一般 Run/Event 視圖且資料完整;假 fixture 證明新增方法論不改 Core。
 - **Multi-Datasource / Multi-Instance（12/01 補記）**:跨 Argus Instance 聚合瀏覽規劃（Registry 已支援多條目註冊與切換——v0.0.3；聚合視圖本節才開始「實作」，現況如實標 Planned，不假設已存在）。
 
 ### v0.0.6 — Artifact Intelligence(依賴 v0.0.4)
@@ -144,13 +151,13 @@ Argus 是一個 **Standalone、Local-first、Agent-Agnostic 的 Observability Pl
 
 ### v0.0.7 — Advanced Observability(依賴 v0.0.6)
 
-- **Scope**:run duration、token usage(來源有提供時)、tool usage 統計、worker performance、failure analysis、瓶頸辨識、跨 runtime 比較、歷史趨勢。
+- **Scope**:run duration、token usage(來源有提供時)、tool usage 統計、worker performance、failure analysis、瓶頸辨識、歷史趨勢（跨 runtime 比較連同多 runtime 本體一併延後,見 v0.0.4 改道）。
 - **鐵律**:每項統計標示資料來源與可用性,缺失不虛構。
 - **Acceptance**:所有數字可展開到產生它的 raw/canonical events。
 
 ### v1.0.0 — Production-ready Agent Observability Platform
 
-- **Criteria**:穩定獨立部署、多 Runtime Integration、多 Methodology Adapter、完整 Trace/Replay、Raw/Canonical 管理、Artifact tracking、Datasource management、基本 Analytics、文件/測試/升級/備份、Integration/Normalizer/Adapter 介面凍結、**Agent→Backend authentication 與權限邊界**。
+- **Criteria**:穩定獨立部署、**Runtime/Methodology 擴充接縫經測試證明**（至 v1.0.0 現況＝Hermes + superpowers/unrecognized,多源為接縫驗證通過後的擴充,見 v0.0.4/0.0.5 改道）、完整 Trace/Replay、Raw/Canonical 管理、Artifact tracking、Datasource management、基本 Analytics、文件/測試/升級/備份、Integration/Normalizer/Adapter 介面凍結、**Agent→Backend authentication 與權限邊界**。
 
 ## 已定案 vs 待驗證
 
