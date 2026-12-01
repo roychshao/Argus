@@ -91,7 +91,11 @@ function EvidenceDrill({ ds, runId, ev, showRaw }:
         className="w-full justify-start min-h-[40px] px-2 py-1 flex-wrap"
       >
         <span className="chip font-mono">fingerprint</span>
-        <span className="break-words">{redactString(ev.value).text}</span>
+        {/* v0.0.4.1 T2 F-1 (Roy ruling): the truncate boundary is value-SHAPE,
+            not evidence-type — a whitespace-free identifier truncates in the
+            fingerprint channel too (mirror the declared value above; title
+            keeps the FULL masked value). Wrapping stays ONLY in the pre. */}
+        <span className="truncate-1" title={redactString(ev.value).text}>{redactString(ev.value).text}</span>
         <span className="font-mono text-xs text-ink-soft ml-auto truncate-1">{shortId(ev.ref)}</span>
         <span className="text-xs text-ink-soft">{open ? "收起 ▲" : "查看事件 ▼"}</span>
       </Button>
