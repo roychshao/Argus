@@ -141,6 +141,16 @@ Argus 是一個 **Standalone、Local-first、Agent-Agnostic 的 Observability Pl
 - **基礎修正**:SQLite 讀路徑併發安全——**已於 v0.0.3.2 完成**(讀取全數入鎖 + busy 重試;BASE 8x200 併發 500 率 14.5%→0%,見 v0.0.3.2 節),v0.0.4 直接受益,不再是前置債;T2 再將鎖持有時間有界化。
 - **Exit Criteria**:Roy 核准本版交付(tag `v0.0.4`,打在本地倉庫——無 remote)。
 
+### v0.0.4.1 — 文字換行排版修正(依賴 v0.0.4;2026-12-02)【Roy 12/02 裁定:識別詞被自動換行很醜,太長要截斷＋...】
+
+- **進度(12/02)**:T1–T2 完成——**實作完成待批**(tag `v0.0.4.1`;pytest **339+1 環境性 skip 不變——零 backend/contracts diff** 由 git diff 實證;283 vitest;tsc/build 綠)。只動 `web/src/**`＋收尾 docs。
+- **✅ 已交付**:
+  - **全站截斷系統(T1)**:`.truncate-1`/`.clamp-2` 工具類進 theme.css(食譜見 `docs/design-system.md` §2);runtime/methodology/declared 名稱、run_id、worker session、端點 URL、列內 chip、legend、卡片標題(clamp-2)一律**單行截斷＋省略號**,全值由 `title` 帶回(run_id 另保 CopyButton 40px 觸控目標);狀態 dot 永不縮。**盤點實證:識別詞斷行列 51→0**(live 探針逐視口);靜態掃描測雙向釘死「識別詞容器禁 break-words/all」(塞回 RED、刪除內容豁免也 RED);`e2e_v0041_t1.py` 六視口(360–1600)×四流程 PASS——零水平溢出錨點不滅、零多行識別詞、零缺 title;前後對照截圖經 vision 覆核。
+  - **邊界修正(T2,審核 F-1 Roy裁定)**:截斷/換行的邊界以**值形狀**(無空白 token→截斷;自由文字→換行)為準,**不再隨證據通道**——InterpretationPanel fingerprint 證據值改採與 declared 值同款 `.truncate-1`+title,換行僅保留於展開後 payload `pre`(allowlist 同步收緊);單行 ellipsis 經 DOM＋像素(右緣 14px 帶內 diffs、帶外 0)+vision 三重實證。
+- **❌ 未完成**:無(本刀無延後項)。
+- **⏭ Docker/GX10**:**NOT RUN**——純 web 排版刀,部署面零變動,驗證**沿用 `docker/CHECKLIST.md` v0.0.4 清單**,不重列。
+- **Exit Criteria**:Roy 核准本版交付(tag `v0.0.4.1`,打在本地倉庫——無 remote)。
+
 ### v0.0.5 — Methodology Extensibility(依賴 v0.0.4)【OWNER 12/01 改道:不新增方法論,只固化現況＋擴充縫】
 
 - **改道理由(OWNER 指令)**:到 v1.0.0 都以 **hermes runtime + superpowers／unrecognized** 為準,不實作 Kanban-based 等第二方法論;本版確保「加方法論不動 Core」的接縫成立即可。

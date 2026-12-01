@@ -234,6 +234,25 @@ list (produced, not executed). CHANGELOG:
   `.superpowers/sdd-v004/shots/` are demo-seeded per the 12/02 amendment
   plus one honest empty-db control.
 
+## v0.0.4.1 — Typography: identifier truncation system (2026-12-02, 實作完成待批)
+
+Roy ruling (12/02): identifiers never break mid-word — 「換行是內容的權利,
+不是識別詞的預設」; overflow = truncate + ellipsis with the full value kept
+reachable (`title`; run_id keeps its CopyButton). Web-only: zero backend/
+contracts diff — pytest stays **339 passed + 1 environmental skip**; vitest
+**283** (270 before). CHANGELOG:
+
+- **T1 site-wide truncation system**: `.truncate-1`/`.clamp-2` utilities
+  (recipe: `docs/design-system.md` §2) on chips, tables, legend, endpoints,
+  session ids, titles — probe inventory 51 wrapped identifier rows → 0;
+  bidirectional static-scan test pins break-* off identifier containers;
+  `e2e_v0041_t1.py` 6 viewports × 4 flows PASS; before/after shots vision-checked.
+- **T2 boundary fix (review F-1, Roy ruling)**: the truncate/wrap boundary is
+  value-SHAPE-based (whitespace-free token ⇒ truncate; free text ⇒ wrap), not
+  evidence-type — fingerprint evidence values now mirror the declared-value
+  treatment (`.truncate-1` + `title`); wrapping survives ONLY in the expanded
+  payload `pre` (content allowlist tightened; ellipsis DOM+pixel+vision proven).
+
 ## Layout
 
 Mirrors what ships into `~/.hermes/plugins/argus/`:
@@ -376,7 +395,8 @@ npm test` → 19 vitest cases for the dashboard (registry, evidence paging,
 interpretation-state classifier). As of **v0.0.3.1**: **286 passed** +
 **80 vitest**; as of **v0.0.3.2**: **299 passed** + **256 vitest**; as of
 **v0.0.4**: **339 passed + 1 environmental skip** (340 collected) +
-**270 vitest** (see the per-version CHANGELOG sections for what grew).
+**270 vitest**; as of **v0.0.4.1**: pytest unchanged (zero backend diff) +
+**283 vitest** (see the per-version CHANGELOG sections for what grew).
 
 The suite covers the trace model, probe, sources, superpowers adapter, API
 router (via TestClient), and live headless-chromium render checks
