@@ -39,7 +39,7 @@ Dashboard 的 Datasource ＝ 「面板要從哪個 Argus Instance 讀」——�
 | ④ | Activity Classification | 辨識**單一活動**（讀/改/測/commit） | ✅ 詞表入契約 | normalizers＋`contracts/activity-taxonomy.md` |
 | ⑤ | Workflow Detection | 辨識**多個活動組成的工作流程**（是開發活動嗎） | ✅ | `interpretation.py` scan |
 | ⑥ | Workflow Resolution | 可靠辨識失敗時的誠實出口（miss→`unrecognized`，只認指紋/宣告） | ✅ ADR-0002 | `interpretation.py` |
-| ⑦ | **Methodology Interpreter**（12/01 定名，取代「Methodology Adapter」） | 活動↔方法論階段/轉換/合規證據 | ✅ superpowers；⏳ 其他 v0.0.5 | `adapters/superpowers.py`＋ADR-0003（程式碼識別符 `MethodologyAdapter` 仍未改名——見 §6.5） |
+| ⑦ | Methodology Interpretation（元件名：**Methodology Adapter**，12/01 定案與程式碼統一） | 活動↔方法論階段/轉換/合規證據 | ✅ superpowers；⏳ 其他 v0.0.5 | `adapters/superpowers.py`＋ADR-0003 |
 
 ## 3. 儲存與查詢層
 
@@ -57,12 +57,12 @@ Implemented：端點註冊、ping、capability 比對、單 instance 瀏覽＋�
 
 ## 5. 與 ROADMAP 版本對應
 
-v0.0.3.2 🔄（UI/併發/遮罩，範圍以 Roy 指令為準）→ v0.0.4 ⏳ 共用 Event Protocol 對新 Runtime 的驗證＋Integration Adapter 擴充架構落地（Claude Code/Codex）→ v0.0.5 ⏳ Methodology Interpreter 強化＋Multi-Datasource/Multi-Instance 規劃 → v0.0.6+ ⏳ Artifact Tracking 等既有承諾不動。
+v0.0.3.2 🔄（UI/併發/遮罩，範圍以 Roy 指令為準）→ v0.0.4 ⏳ 共用 Event Protocol 對新 Runtime 的驗證＋Integration Adapter 擴充架構落地（Claude Code/Codex）→ v0.0.5 ⏳ Methodology Adapter 強化＋Multi-Datasource/Multi-Instance 規劃 → v0.0.6+ ⏳ Artifact Tracking 等既有承諾不動。
 
 ## 6. 文件與現況不一致清單（本輪盤點所獲）
 
 1. 舊術語「Integration ≠ Ingestion Collector」易誤讀成存在第三元件 Collector——已改寫為「Collector System＝兩者總稱」（本檔 §0）。
 2. `argus/sources.py` 檔名暗示「source 抽象層」，實際是 v0.0.2 搬移後的相容門面（檔頭已註明；README 不提它）。
 3. ROADMAP v0.0.4 段落原以「Runtime Integrations」為名，新術語叫「Adapter 擴充架構」——同義，已於 §5 對齊，承諾內容未變。
-4. 「Methodology Interpreter」（文件術語）↔ 程式碼中 `MethodologyAdapter` 類別名/檔名尚未對齊——改名屬代碼工作，另開版本處理，本輪僅文件定名。
+4. 術語 Methodology Adapter：12/01 曾短暫定名 Interpreter，Roy 同日裁決**統一回 Adapter**（與程式碼 `MethodologyAdapter` 協定名一致）——本輪即最終定名，無殘留不一致。
 5. Dashboard 的「Datasources」頁名在 UI 上容易被理解成「agent 資料源」，語意實為「Argus instance 清單」——v0.0.5 規劃文件將明確標註，本版 UI 文案已含隔離說明一行。
