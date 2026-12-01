@@ -19,11 +19,13 @@ export function parseRoute(hash: string): { view: string; param?: string } {
 }
 
 function LiveDot({ status }: { status: LiveStatus }) {
+  // Task 5 cleanup: semantic hues (legacy accent/warn aliases removed) —
+  // the dot is paired with a WORD label, so state is dual-coded (m2 rule).
   const [label, color] = status === "live"
-    ? ["直播中", "bg-accent"]
+    ? ["直播中", "bg-success"]
     : status === "connecting"
-      ? ["連線中", "bg-warn"]
-      : ["離線", "bg-ink/40"];
+      ? ["連線中", "bg-warning"]
+      : ["離線", "bg-neutral"];
   return (
     <span
       data-testid="live-indicator"
@@ -98,7 +100,7 @@ export default function App() {
   return (
     <div className="min-h-screen">
       <header className="bg-panel border-b border-ink/10 px-4 py-3 flex items-center gap-3">
-        <a href="#/" className="font-bold text-accent text-lg">Argus</a>
+        <a href="#/" className="font-bold text-primary text-lg">Argus</a>
         <LiveDot status={liveStatus} />
         <nav className="ml-auto flex gap-2 text-sm">
           <a href="#/" className="px-3 py-2 rounded hover:bg-bg">Runs</a>

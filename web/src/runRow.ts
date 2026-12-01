@@ -3,7 +3,7 @@
 // a function makes the row semantics testable without a DOM.
 //
 // Honesty rules baked in (Global Constraints / Review Focus 5):
-//  * No new API fields. Everything derives from the frozen RunSummary shape;
+//  * No new API fields beyond the ONE amendment (runtime, 2026-12-01 Roy).
 //    RunSummary carries no `ended`, so duration is never derivable from a
 //    list row -> durationText stays null -> the view renders NOTHING (a
 //    missing value, not a dash placeholder claiming unavailability; the
@@ -12,9 +12,10 @@
 //      superpowers -> success | declared-corroborated -> info | unrecognized -> neutral
 //    A recognized-but-not-superpowers value is a declared name, i.e. the
 //    declared-corroborated slot -> info.
-//  * The list row's only source-carrying word is `methodology` (the backend
-//    filters the internal `_runtime` tag out of RunSummary), so `source` is
-//    that word; the view must not invent a runtime string.
+//  * Line 2's source words: `methodology` is always available (it is the
+//    word the v0.0.3 row carried); the amendment adds MAYBE `runtime` ->
+//    runtimeIds renders as the FIRST chip when present (comma list shown
+//    verbatim). Absent/null -> methodology-only fallback, never a dash.
 
 import type { RunSummary, RunStatus } from "./api";
 
@@ -46,6 +47,10 @@ export interface RunRowModel {
   methodologyTone: MethodologyTone;
   /** trace.py 4-value projection, passed through for the status chip. */
   status: RunStatus;
+  /** Contract amendment 2026-12-01: RunSummary.runtime split VERBATIM on
+   *  commas (single id -> one element; 'alpha,zeta' -> both ids shown).
+   *  null/absent/empty -> null: no chip, no dash — the pre-amendment row. */
+  runtimeIds: string[] | null;
   progress: { done: number; total: number; text: string };
   timing: RunRowTiming;
   /** true ONLY for an explicit dev_activity === false (null/absent/true -> false). */
@@ -89,6 +94,7 @@ export function runRowModel(row: RunRowSource): RunRowModel {
     methodologyState: methodologyState(row.methodology),
     methodologyTone: methodologyTone(row.methodology),
     status: row.status,
+    runtimeIds: row.runtime ? row.runtime.split(",") : null,
     progress: {
       done: row.stages_done,
       total: row.stages_total,

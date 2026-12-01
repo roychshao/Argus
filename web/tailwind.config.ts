@@ -6,9 +6,6 @@ import type { Config } from "tailwindcss";
 // fields; #af5f2e is warning-adjacent accent only).
 // All hexes live in src/tokens.css; tailwind references the channel-triplet
 // vars via <alpha-value> so opacity modifiers (text-ink/60 etc.) keep working.
-// Legacy names (accent/alert/warn) alias onto the NEW palette values, so
-// un-migrated views follow the warm-white direction immediately; they are
-// removed in Task 5 after the view migration.
 const token = (name: string): string =>
   `rgb(var(--color-${name}-rgb) / <alpha-value>)`;
 
@@ -33,10 +30,9 @@ export default {
         neutral: token("neutral"),
         "muted-purple": token("muted-purple"),
         "orange-accent": token("orange-accent"),
-        // legacy aliases — dual naming until Task 5 (same values as above)
-        accent: token("primary"),
-        alert: token("error"),
-        warn: token("warning"),
+        // legacy aliases accent/alert/warn REMOVED in Task 5 (plan: after
+        // the view migration every usage was re-pointed onto the semantic
+        // names; grep bg-accent|text-alert|bg-warn is zero in src/).
       },
     },
   },

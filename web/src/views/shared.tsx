@@ -65,7 +65,28 @@ export function NoDevActivityChip({ devActivity }: { devActivity?: boolean | nul
 export function fmtTime(iso: string | null): string {
   if (!iso) return "—";
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? iso : d.toLocaleString();
+  if (Number.isNaN(d.getTime())) return iso;
+  // v0.0.3.1 Task 5 (Roy 12/01 steer): FOLLOW THE USER'S SYSTEM LOCALE —
+  // undefined locale = browser default; fixed dateStyle/timeStyle keep the
+  // shape stable everywhere. Replaces bare toLocaleString()'s implicit
+  // en-US-in-chromium behavior (blade-4 F6) without pinning zh-TW.
+  return new Intl.DateTimeFormat(undefined, {
+    dateStyle: "medium",
+    timeStyle: "medium",
+  }).format(d);
+}
+
+// RunSummary.runtime chip (contract amendment 2026-12-01): renders the
+// verbatim id list FIRST on line 2 — category hue (muted-purple) as a dot
+// only, ids in ink monospace (m2 contrast rule). Empty list never reaches
+// here: runRowModel maps absent/null/empty to null -> no chip at all.
+export function RuntimeChip({ ids }: { ids: string[] }) {
+  return (
+    <span className={CHIP} title={`runtime: ${ids.join(",")}`}>
+      <span aria-hidden className="w-2 h-2 rounded-full bg-muted-purple" />
+      <span className="font-mono">{ids.join(", ")}</span>
+    </span>
+  );
 }
 
 export function ErrorPanel({ message, onRetry }: { message: string; onRetry: () => void }) {

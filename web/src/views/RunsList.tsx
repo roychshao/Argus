@@ -10,7 +10,7 @@ import { useCallback, useEffect, useState } from "react";
 import { listRuns, type DataSourceEntry, type ListRunsParams, type RunSummary } from "../api";
 import { loadEntries } from "../registry";
 import { runRowModel } from "../runRow";
-import { StatusChip, MethodologyBadge, NoDevActivityChip, CopyButton, fmtTime, ErrorPanel } from "./shared";
+import { StatusChip, MethodologyBadge, NoDevActivityChip, CopyButton, fmtTime, ErrorPanel, RuntimeChip } from "./shared";
 
 const PAGE_SIZE = 25;
 
@@ -143,10 +143,9 @@ export default function RunsList({ invalidateSignal }: { invalidateSignal?: numb
 
       <ul className="flex flex-col gap-2" aria-busy={loading}>
         {runs.map((r) => {
-          // The run row's ONLY source-carrying word is `methodology` (the
-          // public RunSummary shape filters the internal _runtime tag out),
-          // so line 2's source|methodology slot renders one honest chip for
-          // it — no runtime string is invented. durationText is always null
+          // Line 2 (above): the runtime chip renders FIRST when the
+          // 2026-12-01 amendment field carries ids; otherwise the row is
+          // the methodology-only fallback. durationText is always null
           // here: RunSummary has no end field, and a list row never claims
           // or dashes what the data cannot support (detail page owns that).
           const m = runRowModel(r);
@@ -161,8 +160,12 @@ export default function RunsList({ invalidateSignal }: { invalidateSignal?: numb
                   title={m.hasTitle ? r.title ?? undefined : undefined}>
                   {m.objective}
                 </div>
-                {/* line 2 — source / methodology / status / progress */}
+                {/* line 2 — runtime / source / methodology / status / progress.
+                    The runtime chip renders FIRST when the amendment field
+                    carries ids; pre-amendment rows keep the methodology-only
+                    fallback (no dash, no invented runtime). */}
                 <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs">
+                  {m.runtimeIds && <RuntimeChip ids={m.runtimeIds} />}
                   <MethodologyBadge methodology={m.source} />
                   <StatusChip status={m.status} />
                   <NoDevActivityChip devActivity={r.dev_activity} />

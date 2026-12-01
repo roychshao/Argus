@@ -1,8 +1,22 @@
-// Datasource Registry UI: add/remove entries + honest ping state.
+// Datasource Registry page (v0.0.3.1 Task 5): add/remove/ping entries and
+// render each through the PURE datasourceView model (plan Step 1) — every
+// status is dot + text dual-coded, missing values say so honestly, and
+// non-http registry entries stay VISIBLE (audit E: the registry already
+// pins them offline with a reason; this page consumes that, never re-parses
+// storage). dataset ids ride the entry cached by the last successful ping.
 
 import { useState } from "react";
 import { loadEntries, saveEntries, addEntry, removeEntry, pingAndMark } from "../registry";
+import { datasourceView, ISOLATION_NOTE } from "../datasourceView";
 import type { DataSourceEntry } from "../api";
+import { fmtTime } from "./shared";
+
+// dot hue ONLY (m2 contrast rule); the word lives in v.statusLabel.
+const TONE_DOT: Record<"success" | "error" | "neutral", string> = {
+  success: "bg-success",
+  error: "bg-error",
+  neutral: "bg-neutral",
+};
 
 export default function Datasources() {
   const [entries, setEntries] = useState<DataSourceEntry[]>(() => loadEntries());
@@ -10,7 +24,7 @@ export default function Datasources() {
   const [endpoint, setEndpoint] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
 
-  const touch = "min-h-[40px] px-3 rounded border border-ink/20 bg-panel text-sm";
+  const touch = "min-h-[40px] px-3 rounded-md border border-line bg-panel text-sm text-ink placeholder:text-ink-soft";
 
   const update = (next: DataSourceEntry[]) => { setEntries(next); saveEntries(next); };
 
@@ -37,45 +51,56 @@ export default function Datasources() {
     }
   };
 
-  const dot = (s: DataSourceEntry["status"]) =>
-    s === "online" ? "bg-accent" : s === "offline" ? "bg-alert" : "bg-ink/30";
-
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-lg font-bold">資料源註冊表</h1>
-      <p className="text-sm text-ink/60">存在瀏覽器 localStorage（<code className="font-mono">argus.datasources</code>）——儀表板本地狀態。</p>
+      <h1 className="text-lg font-bold text-ink">資料源註冊表</h1>
+      <p className="text-sm text-ink-soft">存在瀏覽器 localStorage（<code className="font-mono">argus.datasources</code>）——儀表板本地狀態。</p>
+      <p className="text-sm text-ink-soft bg-panel-alt border border-line rounded-md px-3 py-2">{ISOLATION_NOTE}</p>
       <ul className="flex flex-col gap-2">
-        {entries.map((e) => (
-          <li key={e.name} className="bg-panel rounded-lg p-3 border border-ink/10">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className={`w-3 h-3 rounded-full ${dot(e.status)}`} aria-hidden />
-              <span className="font-semibold">{e.name}</span>
-              <span className="text-xs text-ink/60 font-mono break-all">{e.endpoint || "（同來源）"}</span>
-              <span className="ml-auto flex gap-1">
-                <button onClick={() => void onPing(e.name)} disabled={busy === e.name}
-                  className={`${touch} font-semibold`}>
-                  {busy === e.name ? "測試中…" : "測試連線"}
-                </button>
-                <button onClick={() => update(removeEntry(entries, e.name))}
-                  className={`${touch} text-alert`} aria-label={`移除 ${e.name}`}>移除</button>
-              </span>
-            </div>
-            {e.status === "offline" && e.last_error && (
-              <p className="text-xs text-alert mt-2 break-all">連線失敗：{e.last_error}</p>
-            )}
-            {e.last_checked && (
-              <p className="text-xs text-ink/50 mt-1">上次檢查：{new Date(e.last_checked).toLocaleString()}</p>
-            )}
-          </li>
-        ))}
+        {entries.map((e) => {
+          const v = datasourceView(e);
+          return (
+            <li key={v.name} className="bg-panel rounded-md p-3 border border-line">
+              <div className="flex flex-wrap items-center gap-2">
+                <span aria-hidden className={`w-3 h-3 rounded-full ${TONE_DOT[v.statusTone]}`} />
+                <span className="font-semibold text-ink">{v.name}</span>
+                {/* non-http kind badge keeps audit-E entries observable */}
+                {v.kindLabel && (
+                  <span className="inline-flex items-center rounded border border-line bg-panel-alt px-1.5 py-0.5 text-xs font-mono text-ink"
+                    title="connection_type（來源未提供進一步語義）">
+                    {v.kindLabel}
+                  </span>
+                )}
+                <span className="text-xs text-ink-soft font-mono break-all">{v.endpointLabel}</span>
+                <span className="text-xs text-ink">{v.statusLabel}</span>
+                <span className="ml-auto flex gap-1">
+                  <button onClick={() => void onPing(v.name)} disabled={busy === v.name}
+                    className={`${touch} font-semibold`}>
+                    {busy === v.name ? "測試中…" : "測試連線"}
+                  </button>
+                  <button onClick={() => update(removeEntry(entries, v.name))}
+                    className={`${touch} text-error`} aria-label={`移除 ${v.name}`}>移除</button>
+                </span>
+              </div>
+              <p className="text-xs text-ink-soft mt-2">本 instance datasets: {v.datasetsText}</p>
+              <p className="text-xs text-ink-soft mt-1">最近接收時間：{v.lastReceivedText}</p>
+              {v.lastError && (
+                <p className="text-xs text-error mt-1 break-all">連線失敗：{v.lastError}</p>
+              )}
+              <p className="text-xs text-ink-soft mt-1">
+                上次檢查：{v.lastChecked ? fmtTime(v.lastChecked) : "尚未檢查過（點「測試連線」）"}
+              </p>
+            </li>
+          );
+        })}
       </ul>
-      <div className="bg-panel rounded-lg p-3 border border-ink/10 flex flex-col gap-2">
-        <p className="font-semibold text-sm">新增資料源</p>
+      <div className="bg-panel rounded-md p-3 border border-line flex flex-col gap-2">
+        <p className="font-semibold text-sm text-ink">新增資料源</p>
         <input className={touch} placeholder="名稱" value={name} onChange={(ev) => setName(ev.target.value)} />
         <input className={touch} placeholder="endpoint（留空=同來源；例：http://localhost:8230）"
           value={endpoint} onChange={(ev) => setEndpoint(ev.target.value)} />
         <button onClick={onAdd} disabled={!name.trim()}
-          className="self-start min-h-[40px] px-4 py-2 rounded bg-accent text-panel font-semibold disabled:opacity-40">
+          className="self-start min-h-[40px] px-4 py-2 rounded-md bg-primary text-panel font-semibold hover:bg-primary-hover disabled:opacity-40">
           新增
         </button>
       </div>

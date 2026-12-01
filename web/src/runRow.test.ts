@@ -81,6 +81,20 @@ describe("runRowModel — status, progress, dev_activity", () => {
   });
 });
 
+describe("runRowModel — runtime chip (contract amendment 2026-12-01)", () => {
+  it("a single runtime id becomes a one-element verbatim list", () => {
+    expect(runRowModel(row({ runtime: "hermes" })).runtimeIds).toEqual(["hermes"]);
+  });
+
+  it("comma list splits verbatim; null/absent/empty -> no chip (current fallback)", () => {
+    expect(runRowModel(row({ runtime: "alpha,zeta" })).runtimeIds).toEqual(["alpha", "zeta"]);
+    expect(runRowModel(row({ runtime: null })).runtimeIds).toBeNull();
+    expect(runRowModel(row({ runtime: "" })).runtimeIds).toBeNull();
+    // absent == old v0.0.3 server: no chip, no dash — methodology-only line
+    expect(runRowModel(row()).runtimeIds).toBeNull();
+  });
+});
+
 describe("runRowModel — timing", () => {
   it("started passes through; a RunSummary row yields NO duration", () => {
     const m = runRowModel(row());

@@ -33,14 +33,9 @@ const store = (s?: StorageLike): StorageLike =>
 // Task-6 review fix: a hand-corrupted array ('[null]', '[42]') used to parse
 // fine and then crash render on e.target.name access. Guard every element;
 // if the array had members but NONE survive, storage is corrupt -> defaults.
-export function isEntry(v: unknown): v is DataSourceEntry {
-  return isHttpShape(v) && (v as Record<string, unknown>).connection_type === "http";
-}
-
-// Audit E: 'connection_type' is the ONLY thing that must not disqualify an
-// entry. Anything structurally sound (name+endpoint+connection_type strings)
-// survives the load; non-http ones are kept but pinned to an honest offline
-// state so the Datasources page can show them instead of swallowing data.
+// Audit E: 'connection_type' must NOT disqualify an entry — the structural
+// guard below replaced the old strict-http isEntry() (dead export removed in
+// the Task 5 cleanup, ledger m1); non-http survives loadEntries pinned offline.
 interface LooseEntry extends Omit<DataSourceEntry, "connection_type"> {
   connection_type: string;
 }
@@ -51,14 +46,6 @@ function isStructuralEntry(v: unknown): v is LooseEntry {
     typeof (v as Record<string, unknown>).name === "string" &&
     typeof (v as Record<string, unknown>).endpoint === "string" &&
     typeof (v as Record<string, unknown>).connection_type === "string"
-  );
-}
-
-function isHttpShape(v: unknown): v is object {
-  return (
-    typeof v === "object" && v !== null && !Array.isArray(v) &&
-    typeof (v as Record<string, unknown>).name === "string" &&
-    typeof (v as Record<string, unknown>).endpoint === "string"
   );
 }
 
@@ -185,6 +172,11 @@ export async function pingAndMark(
     status: result.ok ? "online" : "offline",
     last_checked: new Date().toISOString(),
     last_error: result.ok ? null : result.error ?? "unknown error",
+    // Task 5: cache the instance's dataset ids on the entry (dashboard-local
+    // state) so the Datasources page can show 「本 instance datasets」 without
+    // a second round-trip. Failure CLEARS the cache — stale ids of a dead
+    // connection are never presented as current.
+    dataset_ids: result.ok ? result.info?.dataset_ids : undefined,
   });
   saveEntries(next, s);
   return { entries: next, result };

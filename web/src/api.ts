@@ -5,11 +5,16 @@
 export interface DataSourceEntry {
   name: string;
   endpoint: string; // "" == same origin (dev proxy / backend serves dist)
-  connection_type: "http";
+  // Registry audit E: connection_type is a STRING at runtime — non-http
+  // entries survive the load (pinned offline) so the page can show them.
+  connection_type: string;
   auth: null;
   status: "unknown" | "online" | "offline";
   last_checked: string | null;
   last_error?: string | null;
+  /** Cached from the last SUCCESSFUL /api/v1/instance ping (dashboard-local
+   *  state only, never a contract object). Absent == never pinged OK. */
+  dataset_ids?: string[];
 }
 
 export interface InstanceInfo {
@@ -30,6 +35,11 @@ export interface RunSummary {
   stages_done: number;
   stages_total: number;
   status: RunStatus;
+  /** Contract amendment 2026-12-01 (Roy, additive/wire-compatible):
+   *  source runtime id(s) — single id when uniform, comma-joined sorted
+   *  ids when the run spans runtimes, null when no events (defensive).
+   *  Absent == pre-amendment server. */
+  runtime?: string | null;
   dev_activity?: boolean | null; // absent == not asserted — tolerate
 }
 
