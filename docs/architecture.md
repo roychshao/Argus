@@ -66,3 +66,12 @@ v0.0.3.2 🔄（UI/併發/遮罩，範圍以 Roy 指令為準）→ v0.0.4 ⏳ �
 3. ROADMAP v0.0.4 段落原以「Runtime Integrations」為名，新術語叫「Adapter 擴充架構」——同義，已於 §5 對齊，承諾內容未變。
 4. 術語 Methodology Adapter：12/01 曾短暫定名 Interpreter，Roy 同日裁決**統一回 Adapter**（與程式碼 `MethodologyAdapter` 協定名一致）——本輪即最終定名，無殘留不一致。
 5. Dashboard 的「Datasources」頁名在 UI 上容易被理解成「agent 資料源」，語意實為「Argus instance 清單」——v0.0.5 規劃文件將明確標註，本版 UI 文案已含隔離說明一行。
+
+## 7. 終局部署拓撲（12/02 OWNER 定調； Implemented/Planned 如實）
+```
+[各 Agent Framework 內]  Collector Plugin（push，帶離線 buffer）   ⏳ Hermes 版=v0.0.5；其餘 runtime 待接縫啟動
+        │ POST /ingest（同一份 Event Protocol——現況 Implemented 的是 CLI 拉式 import，push 為空缺）
+[container A] Argus Backend：Ingestion（留在 backend，單一寫者模型——不拉出）＋管線＋儲存＋API/SSE   ✅（compose 現況 A+B 同體伺服）
+[container B] Dashboard 靜態容器（nginx 反代 /api 或利用既有 Datasource endpoint 設定）              ⏳ deployment 層，無契約衝突
+```
+- **裁定記錄**：Ingestion 拆出 backend＝破壞 SQLite 單一寫者與冪等契約的兩半，**不做**；要拆的是 Agent 側 Collector（plugin 化）與面板（container 化），兩者與既有定案（Integration 裝 agent 側、Datasource=對 Backend）零衝突。

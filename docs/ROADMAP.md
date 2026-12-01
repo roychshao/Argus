@@ -144,7 +144,9 @@ Argus 是一個 **Standalone、Local-first、Agent-Agnostic 的 Observability Pl
 ### v0.0.5 — Methodology Extensibility(依賴 v0.0.4)【OWNER 12/01 改道:不新增方法論,只固化現況＋擴充縫】
 
 - **改道理由(OWNER 指令)**:到 v1.0.0 都以 **hermes runtime + superpowers／unrecognized** 為準,不實作 Kanban-based 等第二方法論;本版確保「加方法論不動 Core」的接縫成立即可。
-- **本版 Scope**:superpowers adapter 維持現況（唯一在運作的 Methodology Adapter）;無決定性證據一律 `unrecognized`（ADR-0002,已達）。以 throwaway「假第二方法論」adapter fixture 證明新增方法論只需新增 adapter＋指紋表條目、零 Core diff（驗後移除）。方法論各自的剖面呈現機制（剖面欄=ADR-0003 §5）保留在碼、不接新方法論即不啟用。
+- **本版 Scope（12/02 OWNER 加碼，主軸）**:
+  - **Hermes Collector Plugin（push）**：把現行排程式 importer 升級為裝在 Hermes environment 的常駐 plugin——事件產生即轉 Event Protocol、POST /ingest 推送，帶離線 buffer＋retry（reliability-spec 既有義務，第一次被真正兌現）；importer 保留為歷史回填路徑（雙門紀律不動）。
+  - 方法論擴充縫（原 12/01 改道內容）：superpowers adapter 維持現況（唯一在運作的 Methodology Adapter）;無決定性證據一律 `unrecognized`（ADR-0002,已達）。以 throwaway「假第二方法論」adapter fixture 證明新增方法論只需新增 adapter＋指紋表條目、零 Core diff（驗後移除）。方法論各自的剖面呈現機制（剖面欄=ADR-0003 §5）保留在碼、不接新方法論即不啟用。
 - **⏭ 延後(原 v0.0.5 Scope,未刪除)**:Kanban-based 工作流語義、native/未結構化自動呈現——待 OWNER 決定納入第二方法論時啟動。
 - **Acceptance**:superpowers run 正確標註、其餘 unrecognized 走一般 Run/Event 視圖且資料完整;假 fixture 證明新增方法論不改 Core。
 - **Multi-Datasource / Multi-Instance（12/01 補記）**:跨 Argus Instance 聚合瀏覽規劃（Registry 已支援多條目註冊與切換——v0.0.3；聚合視圖本節才開始「實作」，現況如實標 Planned，不假設已存在）。
