@@ -28,6 +28,7 @@ window: {since, until}                                        ← 全時段=当�
 synthetic_datasets: [dataset_id…]                             ← 本庫含合成來源的清單（誠實欄位，非必須欄：有就列）
 ```
 聚合純讀投影（經既有鎖路徑），不新增表——避免 schema 變動（本版本 NOT 動 storage schema）。
+> **§3 修正案（R-T3-1，覆核裁決 12/02）**：`by_status` 實際為**四桶** done/running/failed/**unknown**——trace 狀態投影本有第四值，三桶寫法是速記；四桶才守住 sum==runs 誠實律。openapi description 已自declare。
 Contract 變更分析：新端點＋新 schema = additive、舊客戶端無感；照 T6a 先例走「OWNER 已批准」註記。
 
 ## 4. 示範資料庫（T4）＋統計卡 UI
