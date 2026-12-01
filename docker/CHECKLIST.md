@@ -83,3 +83,34 @@ R-D1/R-D3-bind 一併 close。構建檔與 v0.0.3 相同（Dockerfile 本版零�
 7. GX10 專屬：arm64 上 chromium 截圖比對（可選，非阻斷）——沙箱無 GX10。
 
 Status：**NOT RUN**（0/7）— 全項待 Roy host 執行；本清單即交付物之一。
+
+## v0.0.4 後續驗證清單（產出未執行 — Docker/GX10 NOT RUN by directive）
+
+本版沙箱無 daemon：以下項目**準備好但沒跑**，於 Roy host（GX10）與
+v0.0.3.2 清單（含 R-D1/R-D3-bind）一併 close。Dockerfile/compose 本版
+零改動，第 1–2 項為回歸性複核。
+
+1. `docker build -f docker/Dockerfile -t argus:0.0.4 .` — 全新
+   node:24-alpine `npm ci && npm run build`（本版 web/src 僅動
+   theme.css 的 <768px td flex-wrap 一行——確認窄屏 runs 列換行
+   不截斷即可）＋ python 3.13-slim `pip install .`（argus.demo 模組
+   已入 package）。
+2. `docker compose -f docker/compose.yml up` → `ss -tlnp | grep 8230`
+   仍僅 127.0.0.1；`/api/v1/instance` 的 `version` 欄應為 **0.0.4**
+   （sidebar 顯示 v0.0.4），`capabilities.contract_version` 仍 **0.0.3**
+   ——這是 v0.0.4 的 release/contract 分流，不是漂移。
+3. **`/api/v1/stats` 端點**：`curl localhost:8230/api/v1/stats` →
+   200 JSON（totals/by_status 四桶且 sum==runs/duration 帶 count/
+   synthetic_datasets）；任何 query string → 400 invalid-request。
+4. **demo 產生器（本版核心新功能）**：容器內或 host 上
+   `python -m argus.demo seed ./argus-data`（正門入庫）→ 重新整理
+   dashboard：統計卡全為 API 數字、「示範資料（合成，經正常匯入管線）」
+   橫幅在場；`python -m argus.demo verify` 表格與 GET /api/v1/stats
+   逐欄一致。空庫時卡片顯示真實 0 / Not available、無橫幅——兩種
+   狀態都已在沙箱 e2e_v004 步驟 14/15 驗證。
+5. SSE/併發/匯入：同 v0.0.3.2 清單第 4–5 項（本版 iter_raw 改分塊，
+   併發讀更不會卡住 reader——順帶複核 500 率 0% 不回歸）。
+6. 體積/啟動：`docker image ls argus` 如常；啟動**不**自動 seed
+   （Ruling F1——seed 是 operator 手動指令）。
+
+Status：**NOT RUN**（0/6）— 全項待 Roy host 執行；本清單即交付物之一。

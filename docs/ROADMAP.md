@@ -125,18 +125,21 @@ Argus 是一個 **Standalone、Local-first、Agent-Agnostic 的 Observability Pl
 
 ### v0.0.4 — Extensibility Hardening(依賴 v0.0.3)【OWNER 12/01 改道:原 Multi-Runtime 實作延後】
 
-- **進度(12/02)**:T1 RuntimeRegistry 接縫(零核心 diff 證明)、T2 `iter_raw` 分塊、T3 `GET /api/v1/stats`、T4 demo 產生器＋統計卡 UI 已落地——demo 用法見 README「Demo dataset generator (v0.0.4 T4)」節。
-
-- **改道理由(OWNER 指令)**:先不加入 Claude Code／Codex／其他 agents;本版只**確保現有 code 易擴充**（接縫存在且經測試證明),真實多 runtime 對接往後另排。原 Scope 逐項保留於下方「延後」,未刪除。
+- **進度(12/02)**:T1–T5 全數完成——**實作完成待批**(tag `v0.0.4`;339 pytest + 1 環境性 skip(340 collected)+ 270 vitest;tsc/build 綠;**Docker/GX10 實機 NOT RUN**)。demo 用法見 README「Demo dataset generator (v0.0.4 T4)」節。
+- **改道理由(OWNER 指令)**:先不加入 Claude Code／Codex／其他 agents;本版只**確保現有 code 易擴充**(接縫存在且經測試證明),真實多 runtime 對接往後另排。原 Scope 逐項保留於下方「延後」,未刪除。
 - **本版 Goals**:把「接新 runtime 不該動核心」從宣稱變成**可測試保證**;維持 Hermes runtime + superpowers／unrecognized 為唯一在運作的現況。
-- **本版 Scope**:
-  - Seam 盤點＋契約測試:證明新增 runtime 只需新增 (a) Integration/Collector 模組 (b) Normalizer (c) activity map + 指紋表條目,且**不改動 Core/storage/API**。以 throwaway「假第二 runtime」fixture 走完整條管線,驗證零 Core diff（驗後移除,不入產品)。
-  - 擴充文件:一份「如何新增一個 Runtime Integration」runbook(依現有 Hermes 路徑反推需實作哪些介面),文件化每個接縫與自然缺失語義的誠實呈現方式。
-  - 已欠帳收合:統計卡/聚合端點(決定做真資料才做)、`iter_raw` 鎖下快照分頁化(鎖持有有界化)。
-- **⏭ 延後(原 v0.0.4 Scope,OWNER 12/01 改道,未刪除)**:Claude Code／Codex 的真實 Integration、跨源 run/session identity 對映、worker/subagent 跨 runtime 關係、artifact refs 多源、各 Runtime 安裝/升級文件——待接縫驗證通過後依優先序 Hermes → Claude Code → Codex 啟動。
-- **原則**:Runtime 沒有的語義如實缺失,不強行映射成相同概念（本版以假 fixture 先驗證此原則可被接住)。
-- **基礎修正**:SQLite 讀路徑併發安全——**已於 v0.0.3.2 完成**(讀取全數入鎖 + busy 重試;BASE 8x200 併發 500 率 14.5%→0%,見 v0.0.3.2 節),v0.0.4 直接受益,不再是前置債。
-- **本版 Acceptance**:假第二-runtime fixture 走完管線、零 Core diff 即通過（擴充接縫被測試證明）;「三 Runtime 同 Dashboard 可濾看」連同中斷 session 多源驗收移入延後項。
+- **✅ 已交付(T1–T5,12/02)**:
+  - **T1 RuntimeRegistry 收攏**:單一 dispatch 點＋import 方向 lint(AST 6 測,含 positive control);throwaway 假 runtime 走完整條管線,**零核心 diff 以 storage.py/app.py 的 BASE-hash pin 實證**(mutation 刀全 RED;pin 的後續合法更新依其評論由觸碰任務自行重釘——T3=/stats 路由、T5=release-label 敘述行)。CLI 無 `--runtime` 旗標(hermes-only)之實情已入文件。
+  - **T2 `iter_raw` 分塊**:鎖持有有界化——250k 基線單口氣讀 reader-wait 1.4–2.1s → 分塊 max 13.5ms;order-identity byte-proof + 40 組合 mutation。raw_id keyset(非 rowid)之 deviation 有量測正當化。
+  - **T3 `GET /api/v1/stats`**:additive 契約修正案(OWNER 12/01;contracts/ diff 僅 /stats 端點＋StatsResponse schema,required 欄位/Event Protocol/SSE 事件零變動);by_status 四桶 + **sum==runs 誠實律**(R-T3-1 已腳註);interpretation 鏈只取 latest。
+  - **T4 demo 產生器＋統計卡**:`python -m argus.demo seed` 經**正門**入庫(重放全 duplicate、零改寫);每事件 provenance 可查證到產生檔;橫幅由 `synthetic_datasets` 欄**單獨驅動**;UI 統計卡零寫死計數(anti-constant pin);產品從不自動 seed(F1 裁定 12/02;Roy-facing 截圖一律手動 seed + 空庫誠實對照)。
+  - **T5 release 標記(F4 收刀)**:sidebar 顯示**產品版本 `v0.0.4`**(Dashboard 讀 `InstanceInfo.version`——query.py 之 RELEASE/CONTRACT 常數已分流);`capabilities.contract_version` 維持**契約身分 `0.0.3`**——additive /stats 由客戶以 404 feature-probe 發現(ADR-0004 §Decision.4 + openapi /stats 節之 OWNER 裁定),不需也不該 bump 契約鍵。
+- **本版 Acceptance**:✅ 假第二-runtime fixture 走完管線、零 Core diff 即通過(已達成,見上);e2e_v004.py **16/16 PASS**(v0.0.3.2 流程 1–12 原樣保留 + 步驟 13 release 標記/14 stats 真相表(DOM==API,demo-seeded)/15 空庫真 0 對照/16 五視口重拍)。「三 Runtime 同 Dashboard 可濾看」連同中斷 session 多源驗收移入延後項。
+- **❌ Docker/GX10 實機 NOT RUN**:沙箱無 daemon——`docker/CHECKLIST.md` v0.0.4 清單**產出不執行**,於 Roy host 一併 close。
+- **⏭ 延後(原 v0.0.4 Scope,OWNER 12/01 改道,未刪除)**:Claude Code／Codex 的真實 Integration、跨源 run/session identity 對映、worker/subagent 跨 runtime 關係、artifact refs 多源、各 Runtime 安裝/升級文件——**啟動條件已備好**:接縫經 T1 假 runtime 實證存在,`docs/runtime-integration-guide.md` runbook 在檔,待對接的只是源本身;依優先序 Hermes → Claude Code → Codex。
+- **原則**:Runtime 沒有的語義如實缺失,不強行映射成相同概念(本版以假 fixture 先驗證此原則可被接住)。
+- **基礎修正**:SQLite 讀路徑併發安全——**已於 v0.0.3.2 完成**(讀取全數入鎖 + busy 重試;BASE 8x200 併發 500 率 14.5%→0%,見 v0.0.3.2 節),v0.0.4 直接受益,不再是前置債;T2 再將鎖持有時間有界化。
+- **Exit Criteria**:Roy 核准本版交付(tag `v0.0.4`,打在本地倉庫——無 remote)。
 
 ### v0.0.5 — Methodology Extensibility(依賴 v0.0.4)【OWNER 12/01 改道:不新增方法論,只固化現況＋擴充縫】
 

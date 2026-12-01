@@ -190,6 +190,50 @@ empty — verified at tag time). Baseline now **299 pytest + 256 vitest**
 - **Docker/GX10 實機 NOT RUN** (as instructed): `docker/CHECKLIST.md`
   carries the v0.0.3.2 follow-up verification list — produced, not executed.
 
+## v0.0.4 — Extensibility hardening + stats surface (2026-12-02, 實作完成待批)
+
+Contract churn: ONE additive amendment — `GET /api/v1/stats` +
+`StatsResponse` schema (OWNER approved 12/01; `git diff 19b9a13..HEAD --
+contracts/` is that only: required fields, existing schemas, the Event
+Protocol and SSE events untouched; storage SQL DDL zero change). Baseline
+now **339 passed + 1 environmental skip (340 collected)** + **270 vitest**
+(299+256 before; the skip is the T2 disk-capacity corpus gate on a <400 MB
+tmp box). **Docker/GX10 實機 NOT RUN** — see `docker/CHECKLIST.md` v0.0.4
+list (produced, not executed). CHANGELOG:
+
+- **RuntimeRegistry seam (T1)**: all runtime dispatch converges on one
+  registry + one crossing point, import-direction linted (AST, positive
+  control included). A throwaway fake second runtime walks the FULL
+  pipeline while `storage.py`/`app.py` stay BASE-hash pinned — the
+  "new runtime touches no core" claim is now machine-proven, not prose.
+  CLI remains hermes-only (no `--runtime` flag);
+  `docs/runtime-integration-guide.md` is the new-runtime runbook.
+- **Bounded store locks (T2)**: `iter_raw` reads chunked under the lock —
+  250k-row single-breath reader waits of 1.4–2.1 s (BASE) become max
+  13.5 ms; order identity byte-proved.
+- **`GET /api/v1/stats` (T3)**: honest aggregation (runs, four-bucket
+  `by_status` with the sum==runs law, latest-chain interpretation, duration
+  with asserted denominator, anchored `demo:` synthetic probe). Discovery
+  is by feature-probe (404) — `capabilities.contract_version` stays the
+  served-contract identity "0.0.3" (ADR-0004).
+- **Demo generator + stats cards (T4)**: `python -m argus.demo seed` (and
+  `verify`) synthesizes a real-format Hermes home and imports it through
+  the SAME door — provenance unfolds per event to the generated files.
+  The product NEVER auto-seeds (ruling F1); the four dashboard cards read
+  ONLY the API (zero hardcoded counts), and the 「示範資料」 banner is
+  driven solely by `synthetic_datasets`.
+- **Release label (T5, review F4)**: the dashboard sidebar now renders the
+  true product release **v0.0.4** (`InstanceInfo.version` / FastAPI
+  `app.version`); the contract key deliberately does not move. One narrow
+  CSS fix rode along: <768px stacked table cells may wrap (`flex-wrap`) —
+  the 360px demo sweep exposed a 5px overflow otherwise.
+- Regression: `.superpowers/sdd-v004/e2e_v004.py` — v0.0.3.2 flows 1–12
+  kept verbatim + steps 13–16 (release label, stats truth table on the
+  demo-seeded env, empty-db true-zeros control, five-viewport re-shots).
+  16/16 PASS, zero pageerrors. Roy-facing shots in
+  `.superpowers/sdd-v004/shots/` are demo-seeded per the 12/02 amendment
+  plus one honest empty-db control.
+
 ## Layout
 
 Mirrors what ships into `~/.hermes/plugins/argus/`:
@@ -330,8 +374,9 @@ Suite as of v0.0.3: **266 passed** (the 142 v0.0.2 contract/interface pins
 are all still here, untouched — plugin compatibility); plus `cd web &&
 npm test` → 19 vitest cases for the dashboard (registry, evidence paging,
 interpretation-state classifier). As of **v0.0.3.1**: **286 passed** +
-**80 vitest**; as of **v0.0.3.2**: **299 passed** + **256 vitest** (see the
-per-version CHANGELOG sections for what grew).
+**80 vitest**; as of **v0.0.3.2**: **299 passed** + **256 vitest**; as of
+**v0.0.4**: **339 passed + 1 environmental skip** (340 collected) +
+**270 vitest** (see the per-version CHANGELOG sections for what grew).
 
 The suite covers the trace model, probe, sources, superpowers adapter, API
 router (via TestClient), and live headless-chromium render checks
