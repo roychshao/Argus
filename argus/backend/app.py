@@ -1,4 +1,5 @@
-"""create_app — the v0.0.3 standalone HTTP surface (blade 4/8, Task 5).
+"""create_app — the v0.0.4 standalone HTTP surface (born in v0.0.3 blade
+4/8, Task 5; v0.0.4 adds the GET /api/v1/stats route — see query.stats_view).
 
 Routes == the pinned openapi roster (tests/test_contracts.py): POST /ingest,
 GET /api/v1/instance, GET /api/v1/runs, GET /api/v1/runs/{run_id}, GET
@@ -83,7 +84,7 @@ def create_app(store: Store, bus: EventBus | None = None) -> FastAPI:
         bus.bind_loop(asyncio.get_running_loop())
         yield
 
-    app = FastAPI(title="Argus backend", version="0.0.3", lifespan=lifespan,
+    app = FastAPI(title="Argus backend", version="0.0.4", lifespan=lifespan,
                   docs_url=None, redoc_url=None, openapi_url=None)
     app.state.store = store
     app.state.bus = bus

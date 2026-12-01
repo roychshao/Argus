@@ -309,6 +309,12 @@ def test_absent_event_id_mints_uuidv7_and_reports_it(client, store):
 def test_instance_info_shape(client):
     info = client.get("/api/v1/instance").json()
     validate("InstanceInfo", info)
+    # v0.0.4 T5 (F4): version == PRODUCT RELEASE label (dashboard sidebar
+    # reads this); capabilities.contract_version == contract SERVED. The
+    # additive /stats amendment does NOT bump the contract key (ADR-0004
+    # §Decision.4 — feature-probe, no breaking change). These two lines
+    # must never re-converge to one constant.
+    assert info["version"] == "0.0.4"
     assert info["capabilities"] == {"live_stream": True,
                                     "contract_version": "0.0.3"}
     post_ok(client, batch(mk_event("i1", 0)))

@@ -49,7 +49,19 @@ SYNTHETIC_DATASET_PREFIX = "demo:"
 _SYNTHETIC_ID_RE = re.compile("^" + re.escape(SYNTHETIC_DATASET_PREFIX))
 
 #: R-M / ADR-0004: what GET /api/v1/instance honestly reports.
+#: CONTRACT_VERSION names the CONTRACT SERVED (capabilities negotiation key
+#: — v0.0.4 T5 decision, ADR-0004 §Decision.4 + the /stats negotiation text):
+#: the additive GET /api/v1/stats amendment changes no required field, no
+#: schema and no event semantics, so the served contract identity STAYS
+#: "0.0.3"; clients discover /stats by feature-probe (404), per the owner
+#: ruling embedded in openapi — NOT by a contract_version bump.
 CONTRACT_VERSION = "0.0.3"
+
+#: v0.0.4 T5 (review F4 close): InstanceInfo.version is the PRODUCT RELEASE
+#: label — what the dashboard sidebar renders (web/src/App.tsx reads
+#: info.version). Bumping the release must move this, never the contract key
+#: above. FastAPI's app.version in app.py carries the same release label.
+RELEASE_VERSION = "0.0.4"
 
 #: raw_ref grammar, storage-policy §1/§2
 _RAWREF_PREFIX = "raw://"
@@ -80,7 +92,7 @@ def instance_info(store: Store) -> dict:
     datasets = sorted({raw["dataset_id"] for raw in store.iter_raw()})
     return {
         "name": "Argus",
-        "version": CONTRACT_VERSION,
+        "version": RELEASE_VERSION,
         "api_version": "v1",
         "dataset_ids": datasets,
         "capabilities": {
