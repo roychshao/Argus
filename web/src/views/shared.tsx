@@ -9,8 +9,9 @@
 //    longer the old warning slot; C-T4.3: the running dot carries a 1px
 //    darkened ring so the 3:1 non-text floor holds (see theme.css);
 //  * every state is color + text dual-coded; radii <=6px; colors ONLY via
-//    tokens.css through theme.css utilities or real-token tailwind classes
-//    (transitional alias classes bg-panel/line/primary... are NOT used here).
+//    tokens.css, referenced through theme.css utilities or real-token
+//    tailwind classes (the v0.0.3.1 transitional alias block was retired in
+//    T5 — an alias-class name here would render nothing).
 import {
   useEffect, useRef, useState,
   type ButtonHTMLAttributes, type InputHTMLAttributes,

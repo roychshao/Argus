@@ -4,9 +4,9 @@
 @tailwind components;
 @tailwind utilities;
 
-/* v0.0.3.2 T2 — Warm Gruvbox base. Body is the canvas field with ink text
-   (tailwind utility names on the page still go through the transitional
-   aliases at the bottom of this file until T5 re-points them). */
+/* v0.0.3.2 T2 — Warm Gruvbox base. Body is the canvas field with ink text.
+   T5 retired the transitional alias block: every page now consumes the
+   token names from tokens.css (directly or via the utilities below). */
 body {
   margin: 0;
   background-color: var(--color-canvas);
@@ -105,7 +105,7 @@ body {
     box-shadow: 0 0 0 var(--border-1) rgb(var(--color-ink-rgb) / 0.6);
   }
 
-  /* Card/band surfaces (replaces bg-panel/border-line alias usage in T4 files). */
+  /* Card/band surfaces (the token-backed fields T4/T5 pages consume). */
   .card {
     background-color: var(--color-surface);
     border: var(--border-1) solid var(--color-border);
@@ -312,28 +312,4 @@ body {
       font-weight: 600;
     }
   }
-}
-
-/* ---- transitional aliases (v0.0.3.1 -> v0.0.3.2) ------------------------ *
- * Old tailwind semantic names keep resolving, onto the NEW values, so pages
- * not yet migrated render correctly mid-chain. REMOVED IN T5 together with
- * the view migration (docs/design-system.md "Aliases" table). Tailwind
- * reads only the -rgb triplets; the hex vars are aliased for completeness. */
-:root {
-  --color-bg: var(--color-canvas);
-  --color-bg-rgb: var(--color-canvas-rgb);
-  --color-panel: var(--color-surface);            /* text-panel on accent = 4.6:1 ok */
-  --color-panel-rgb: var(--color-surface-rgb);
-  --color-panel-alt: var(--color-surface-muted);
-  --color-panel-alt-rgb: var(--color-surface-muted-rgb);
-  --color-line: var(--color-border);
-  --color-line-rgb: var(--color-border-rgb);
-  --color-primary: var(--color-accent);           /* graphite era over: accent is primary */
-  --color-primary-rgb: var(--color-accent-rgb);
-  --color-primary-hover: var(--color-accent-hover);
-  --color-primary-hover-rgb: var(--color-accent-hover-rgb);
-  --color-orange-accent: var(--color-accent);     /* banned-as-field; zero consumers now */
-  --color-orange-accent-rgb: var(--color-accent-rgb);
-  /* success/warning/error/info/neutral/muted-purple/ink/ink-soft: same NAMES
-     continue as real tokens in tokens.css (values updated / warning kept). */
 }

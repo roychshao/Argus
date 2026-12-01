@@ -65,6 +65,9 @@ const RULES: readonly Rule[] = [
   },
   {
     // GitHub classic PAT: ghp_ + exactly 36 alphanumerics.
+    // CF-T5.2 KNOWN LIMITATION (pinned, NOT fixed — contract rules): a glued
+    // prefix eats the \b and the token renders raw — see the pin test
+    // "glued-prefix ghp_" in redact.test.ts.
     name: "github-pat",
     re: /\bghp_[A-Za-z0-9]{36}(?![A-Za-z0-9])/g,
     repl: (m) => maskSecret(m),

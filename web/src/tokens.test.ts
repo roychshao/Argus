@@ -46,15 +46,6 @@ function parseTriplets(css: string): Map<string, string> {
   return map;
 }
 
-/** --color-<old>: var(--color-<new>) transitional aliases in theme.css. */
-function parseAliases(css: string): Map<string, string> {
-  const map = new Map<string, string>();
-  for (const m of css.matchAll(/--color-([a-z0-9-]+):\s*var\(--color-([a-z0-9-]+)\)\s*;/g)) {
-    map.set(m[1], m[2]);
-  }
-  return map;
-}
-
 const HEX = parseHexTokens(tokensCss);
 const RGB = parseTriplets(tokensCss);
 
@@ -141,7 +132,7 @@ describe("SOLE palette table (tokens.css == design spec §3)", () => {
     // token and table.
     expect(HEX.get("accent")).toBe("#a65e36");
     expect(contrastRatio(WHITE, HEX.get("accent")!)).toBeGreaterThanOrEqual(TEXT);
-    expect(contrastRatio(HEX.get("surface")!, HEX.get("accent")!)).toBeGreaterThanOrEqual(TEXT); // button text (text-panel alias)
+    expect(contrastRatio(HEX.get("surface")!, HEX.get("accent")!)).toBeGreaterThanOrEqual(TEXT); // primary-button text (.btn-primary carries surface ink)
     expect(contrastRatio(WHITE, HEX.get("accent-hover")!)).toBeGreaterThanOrEqual(TEXT);
   });
 });
@@ -214,22 +205,6 @@ describe("hex discipline: tokens.css is the only color source", () => {
     }
     expect(scanned, "guard must actually scan the source files").toBeGreaterThan(15);
     expect(offenders, `hard-coded colors bypass the SOLE table -> ${offenders.join(" | ")}`).toEqual([]);
-  });
-
-  it("theme.css transitional aliases point at NEW tokens, never at hex", () => {
-    const aliases = parseAliases(themeCss);
-    // Names tailwind.config.js consumes today; views are mid-chain on these.
-    for (const old of [
-      "bg", "panel", "panel-alt", "line", "primary", "primary-hover", "orange-accent",
-    ]) {
-      expect(aliases.has(old), `missing transitional alias --color-${old}`).toBe(true);
-      expect(HEX.has(aliases.get(old)!), `--color-${old} must alias onto a real token`).toBe(true);
-    }
-    // aliases must not redeclare hexes of their own:
-    const aliasHexBlock = themeCss.match(/:root\s*\{[^}]*\}/g) ?? [];
-    for (const block of aliasHexBlock) {
-      expect(block).not.toMatch(/#[0-9a-fA-F]{3,8}/);
-    }
   });
 
   it("prefers-reduced-motion zeroes transitions/animations globally", () => {

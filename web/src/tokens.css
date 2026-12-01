@@ -55,8 +55,8 @@
  *   --color-X        full color (use in plain CSS / focus rings)
  *   --color-X-rgb    "R G B" channel triplet (tailwind <alpha-value> maps,
  *                    so alpha utilities like text-ink/70 keep working).
- * Transitional aliases for OLD names (bg/panel/panel-alt/line/primary/
- * primary-hover/orange-accent) live in theme.css — T5 removes them.
+ * The transitional alias block for the v0.0.3.1-era names was REMOVED in
+ * v0.0.3.2 T5 — every consumer now uses the names above.
  */
 :root {
   /* ---- fields & lines ------------------------------------------------- */

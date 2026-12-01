@@ -1,0 +1,59 @@
+// viewsMigration.test.ts — v0.0.3.2 T5 alias retirement regression guard.
+// The transitional alias block is GONE from theme.css (design-system.md §5),
+// so any alias-class re-introduction would silently render transparent/
+// nothing. Two pins: (1) zero alias-class usages across all view/shell
+// sources, (2) zero alias CSS vars in theme.css. Plus the Datasources
+// four-state honesty labels (design spec §4 T6-3: 註冊/測試/連線/已收資料
+// stay distinguishable with dot+text, never fabricated).
+import { describe, expect, it } from "vitest";
+
+const fsSpec = "node:fs";
+const fs = (await import(fsSpec)) as unknown as {
+  readFileSync(path: URL, encoding: string): string;
+};
+const read = (rel: string) => fs.readFileSync(new URL(rel, import.meta.url), "utf8");
+
+// tailwind utility NAMES that only existed through the retired aliases.
+const ALIAS_CLASS =
+  /(?:hover:|focus:)?(?:bg|text|border|ring|from|to|via|divide|accent|outline|decoration)-(?:bg|panel-alt|panel|line|primary-hover|primary|orange-accent)\b(?![-\w])/;
+// (panel-alt before panel; negative lookahead keeps text-ink-soft etc. safe)
+
+const FILES = [
+  "views/RunDetail.tsx", "views/InterpretationPanel.tsx", "views/Datasources.tsx",
+  "views/RunsList.tsx", "views/shared.tsx", "App.tsx",
+];
+
+describe("alias retirement (v0.0.3.2 T5)", () => {
+  for (const f of FILES) {
+    it(`${f} uses zero alias classes`, () => {
+      // comments don't render; strip them before matching (same policy as
+      // the hex-zero guard in tokens.test.ts).
+      const code = read(f)
+        .replace(/\/\*[\s\S]*?\*\//g, "")
+        .replace(/(^|[^:])\/\/[^\n]*/g, "$1");
+      const m = code.match(new RegExp(ALIAS_CLASS.source, "g"));
+      expect(m ?? [], `${f} reintroduced alias classes: ${m?.join(", ")}`).toEqual([]);
+    });
+  }
+
+  it("theme.css no longer declares the transitional alias vars", () => {
+    const css = read("theme.css");
+    for (const n of ["bg", "panel", "panel-alt", "line", "primary", "primary-hover", "orange-accent"]) {
+      expect(css, `--color-${n} alias survived the retirement`).not.toMatch(
+        new RegExp(`--color-${n}(-rgb)?:`),
+      );
+    }
+  });
+
+  it("datasources page states the FOUR connection facts (dot+text badges)", () => {
+    const src = read("views/Datasources.tsx");
+    for (const label of ["已註冊", "已檢查", "尚未檢查", "已收資料", "測試連線"]) {
+      expect(src, `missing four-state label ${label}`).toContain(label);
+    }
+    // status words flow from the pure model (上線/離線/未測試), never reworded
+    expect(src).toMatch(/<Badge tone=\{v\.statusTone[^>]*>\{v\.statusLabel\}<\/Badge>/);
+    // honest last-received line survives verbatim from the model
+    expect(src).toContain("{v.lastReceivedText}");
+    expect(src).toContain("{v.datasetsText}");
+  });
+});

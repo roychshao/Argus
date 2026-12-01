@@ -93,10 +93,13 @@ Each token below lists what consumes it *today* (measured by grep over
 tailwind's `animate-pulse` on running/LIVE dots without any component opt-in.
 Tested by `tokens.test.ts`.
 
-## 5. Transitional aliases (theme.css — REMOVED IN T5)
+## 5. Transitional aliases (RETIRED in T5 — historical record)
 
-Pages migrate to new names in T4/T5; until then tailwind's existing semantic
-classes keep working because their CSS vars alias onto the new tokens:
+The theme.css alias block is **deleted as of v0.0.3.2 T5**; every view now
+consumes the token names directly or through the theme.css utilities. The
+final alias → token mapping, kept for archaeology (writing one of these
+class names now renders nothing — `viewsMigration.test.ts` fails the build
+before that can happen):
 
 | Old name (tailwind) | Alias → new token | Notes |
 |---|---|---|
@@ -105,15 +108,16 @@ classes keep working because their CSS vars alias onto the new tokens:
 | `panel-alt` | → `surface-muted` | chip fills |
 | `line` | → `border` | hairlines |
 | `primary`, `primary-hover` | → `accent`, `accent-hover` | graphite era over |
-| `orange-accent` | → `accent` | zero consumers today; kept for grep-safety only |
+| `orange-accent` | → `accent` | had zero consumers at removal |
 
-Not aliases (real tokens under the same names): `ink`, `ink-soft`, `success`,
-`warning`, `error`, `info`, `neutral`, `muted-purple` — values updated per §2,
-`warning` kept. `T5 removes the alias block` and re-points views; the alias
-existence is test-pinned in `tokens.test.ts` so an accidental early deletion
-goes red.
+Never aliases (real tokens under the same names, still live): `ink`,
+`ink-soft`, `success`, `warning`, `error`, `info`, `neutral`, `muted-purple`.
+Residue: `tailwind.config.ts` still declares the old color names pointing at
+the deleted `--color-*-rgb` vars — inert (no utility is generated once no
+source uses the class), deferred to T6's config pass (file outside T5 scope).
 
 ## 6. Honest-presentation carries (unchanged)
+## 6. Honest-presentation carries (unchanged) + masking-scan blind spots
 
 No statistics cards (F1 closed), no speculated timings, five-zone detail
 semantics and fixed honesty sentences stay as tested. This blade changes
@@ -121,11 +125,32 @@ semantics and fixed honesty sentences stay as tested. This blade changes
 screenshot shows the warm canvas/surface/border palette with the old top
 header still in place (by design).
 
+Display-masking enforcement (redact.test.ts T3-7 + CF-T5.3) is static
+source-grep over `web/src/views/*.tsx`. What it does NOT see, stated
+honestly (T5 scope decision from the T3 review):
+
+* sink kinds: only `<pre>`, `<p>` and `<td>` blocks are scanned; `{expr}`
+  inside `<span>`/`<li>`/`<div>`/JSX children props (Chip/Badge) is NOT
+  auto-scanned — the noise-to-signal was judged too high. The known
+  span/li-class sinks (both InterpretationPanel evidence values, CF-T5.1)
+  are pinned individually instead; any NEW sink in an unscanned element
+  relies on review discipline, not the scanner.
+* identifiers: the `<p>`/`<td>` heuristic fires on payload/args/value/
+  excerpt name fragments; a data string flowing through an identifier that
+  never mentions them (e.g. a renamed field) slips past — allow-list
+  entries carry the justification chain so drift goes red.
+* string literals are stripped before matching (honest banner copy like
+  「完整 payload」 is prose, not a data chain).
+* CF-T5.2: the `\b` whole-token rules cannot see a credential glued behind
+  word chars (`keyZghp_…` renders unchanged) — pinned as a known
+  limitation, not fixed, per the 誤刪率 discipline of Review Focus 4.
+
 ## 7. Evidence
 
-* `tokens.test.ts` — 44 tests: SOLE table lock (25: set + 22 values +
-  triplets + F2), contrast math (16), hex discipline + aliases +
-  reduced-motion (3).
+* `tokens.test.ts` — 43 tests: SOLE table lock (25: set + 22 values +
+  triplets + F2), contrast math (16), hex discipline + reduced-motion (2).
+  (The alias-existence pin was removed together with the alias block in T5;
+  `viewsMigration.test.ts` (8) is its retirement-time successor.)
 * `.superpowers/sdd-v0032/shots/v0032-t2-palette.png` — live app screenshot
   (uvicorn `build_app`, tmp home, seeded runs across all 4 statuses;
   1280×900 chromium headless).

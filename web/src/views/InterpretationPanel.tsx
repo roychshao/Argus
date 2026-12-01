@@ -10,6 +10,8 @@
 //     does not prove the methodology was followed in full.
 //   evidence: grouped by source channel (fingerprint / declared); each
 //     fingerprint row drills into the canonical event via paged /events
+//     (CF-T5.1: both evidence VALUE sinks render through redactString —
+//     values can carry credential shapes just like payloads/args)
 //     (capped-pages honesty from evidence.ts stays). Raw payloads display
 //     through payloadPreview's redact-before-slice masking (F1) with a
 //     per-run in-memory 「顯示未遮罩原文」toggle,
@@ -28,8 +30,9 @@ import {
   MAX_EVIDENCE_PAGES,
 } from "../evidence";
 import { classifyInterp } from "../interpState";
+import { redactString } from "../redact";
 import { methodologyState, UNRECOGNIZED as UNRECOGNIZED_FALLBACK } from "../runRow";
-import { MethodologyBadge, NoDevActivityChip, fmtTime } from "./shared";
+import { MethodologyBadge, NoDevActivityChip, fmtTime, Button } from "./shared";
 
 // Exported for the literal/glyph pin in runModel.test.ts (fix round F1+F3):
 // brief-verbatim copy, traditional 觀, NO trailing 。 — do not "correct".
@@ -68,29 +71,30 @@ function EvidenceDrill({ ds, runId, ev, showRaw }:
   if (declared) {
     // Static provenance line: the value came from declared config, not events.
     return (
-      <li className="text-sm bg-panel-alt rounded p-2 border border-line">
-        <span className="font-mono text-xs text-ink rounded border border-line bg-panel px-1.5 py-0.5">declared</span>{" "}
+      <li className="text-sm card band-muted p-2">
+        <span className="chip font-mono">declared</span>{" "}
         <code className="font-mono break-all text-ink">{ev.ref}</code>
         <span className="text-ink-soft"> → </span>
-        <span className="text-ink">{ev.value}</span>
+        <span className="text-ink break-all">{redactString(ev.value).text}</span>
       </li>
     );
   }
 
   return (
     <li className="text-sm">
-      <button
+      <Button
+        variant="secondary"
         onClick={() => void toggle()}
         aria-expanded={open}
-        className="w-full text-left min-h-[40px] px-2 py-1 rounded-md border border-line bg-panel-alt hover:border-primary/60 flex flex-wrap items-center gap-2 text-ink"
+        className="w-full justify-start min-h-[40px] px-2 py-1 flex-wrap"
       >
-        <span className="font-mono text-xs rounded border border-line bg-panel px-1.5 py-0.5">fingerprint</span>
-        <span>{ev.value}</span>
+        <span className="chip font-mono">fingerprint</span>
+        <span className="break-words">{redactString(ev.value).text}</span>
         <span className="font-mono text-xs text-ink-soft ml-auto break-all">{shortId(ev.ref)}</span>
         <span className="text-xs text-ink-soft">{open ? "收起 ▲" : "查看事件 ▼"}</span>
-      </button>
+      </Button>
       {open && (
-        <div className="mt-1 ml-2 pl-3 border-l-2 border-line">
+        <div className="mt-1 ml-2 pl-3" style={{ borderLeft: "2px solid var(--color-border)" }}>
           {state.phase === "loading" && <p className="text-xs text-ink-soft">查證中…</p>}
           {state.phase === "error" && (
             <p className="text-xs text-error" role="alert">查證失敗：{state.message}</p>
@@ -109,7 +113,7 @@ function EvidenceDrill({ ds, runId, ev, showRaw }:
             // render a credential cut mid-token at the boundary.
             const prev = payloadPreview(state.event.payload);
             return (
-              <div className="bg-panel rounded-md p-2 border border-line text-xs flex flex-col gap-1">
+              <div className="card p-2 text-xs flex flex-col gap-1">
                 <div className="flex flex-wrap gap-2 items-center">
                   <span className="font-semibold text-ink">{state.event.kind}</span>
                   <span className="font-mono text-ink-soft">seq {state.event.seq}</span>
@@ -118,7 +122,7 @@ function EvidenceDrill({ ds, runId, ev, showRaw }:
                 </div>
                 <div className="font-mono break-all text-ink-soft">{state.event.event_id}</div>
                 {/* truncation banner — never a silent cut */}
-                <p className="text-xs text-ink rounded border border-line bg-panel-alt px-2 py-1">
+                <p className="text-xs text-ink card band-muted px-2 py-1">
                   {prev.truncated ? "以下為截斷節錄（完整 payload 請由事件端點分頁取得）" : "以下為完整 payload"}
                 </p>
                 {/* masking banner + per-run in-memory raw toggle (state lives in the panel) */}
@@ -127,7 +131,7 @@ function EvidenceDrill({ ds, runId, ev, showRaw }:
                   {" · "}
                   {showRaw ? "當前顯示：未遮罩原文" : "當前顯示：遮罩後"}
                 </p>
-                <pre className="whitespace-pre-wrap break-all bg-panel-alt rounded p-2 max-h-64 overflow-auto text-ink">
+                <pre className="whitespace-pre-wrap break-all band-muted rounded p-2 max-h-64 overflow-auto text-ink">
                   {showRaw ? prev.text : prev.maskedText}
                 </pre>
               </div>
@@ -200,18 +204,15 @@ export default function InterpretationPanel({ ds, data, runId, error, onRetry }:
 
   if (kind === "error") {
     return (
-      <section aria-label="方法論分析" className="bg-panel rounded-md p-4 border border-line border-l-4 border-l-error">
+      <section aria-label="方法論分析" className="card rail-error p-4">
         <h2 className="font-semibold text-ink">方法論分析</h2>
         <p className="text-sm text-error mt-1" role="alert">
           解讀記錄載入失敗：{error}
         </p>
         {onRetry && (
-          <button
-            onClick={onRetry}
-            className="mt-2 min-h-[40px] px-4 py-2 rounded-md bg-primary text-panel text-sm font-semibold hover:bg-primary-hover"
-          >
+          <Button variant="primary" onClick={onRetry} className="mt-2 px-4">
             重試載入
-          </button>
+          </Button>
         )}
       </section>
     );
@@ -219,7 +220,7 @@ export default function InterpretationPanel({ ds, data, runId, error, onRetry }:
 
   if (kind === "absent") {
     return (
-      <section aria-label="方法論分析" className="bg-panel rounded-md p-4 border border-line">
+      <section aria-label="方法論分析" className="card p-4">
         <h2 className="font-semibold text-ink">方法論分析</h2>
         <p className="text-sm text-ink-soft mt-1">尚未辨識——此 run 尚無解讀記錄。</p>
         <p className="text-xs text-ink-soft mt-1">{HONESTY_SENTENCE}</p>
@@ -234,7 +235,7 @@ export default function InterpretationPanel({ ds, data, runId, error, onRetry }:
       : a.created_at < b.created_at ? -1 : 1) : [];
 
   return (
-    <section aria-label="方法論分析與證據" className="bg-panel rounded-md p-4 border border-line flex flex-col gap-3">
+    <section aria-label="方法論分析與證據" className="card p-4 flex flex-col gap-3">
       <h2 className="font-semibold text-ink">方法論分析</h2>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -244,7 +245,8 @@ export default function InterpretationPanel({ ds, data, runId, error, onRetry }:
             type="checkbox"
             checked={showRaw}
             onChange={(e) => setShowRaw(e.target.checked)}
-            className="w-4 h-4 accent-primary"
+            className="w-4 h-4"
+            style={{ accentColor: "var(--color-accent)" }}
           />
           顯示未遮罩原文
           <span aria-hidden className={`w-2 h-2 rounded-full ${showRaw ? "bg-warning" : "bg-success"}`} />
@@ -260,13 +262,14 @@ export default function InterpretationPanel({ ds, data, runId, error, onRetry }:
 
       {chain.length > 1 && (
         <div>
-          <button
+          <Button
+            variant="secondary"
             onClick={() => setShowHistory((v) => !v)}
             aria-expanded={showHistory}
-            className="min-h-[40px] px-3 rounded-md border border-line bg-panel text-sm text-ink hover:border-primary/60"
+            className="px-3"
           >
             改判歷史（{chain.length} 版）{showHistory ? " ▲" : " ▼"}
-          </button>
+          </Button>
           {showHistory && (
             <ol className="mt-2 flex flex-col" aria-label={`改判歷史：由舊到新（第 1 版最舊，共 ${chain.length} 版）`}>
               {chain.map((rec, i) => (
@@ -277,7 +280,7 @@ export default function InterpretationPanel({ ds, data, runId, error, onRetry }:
                       {rec.supersedes === null && "（此版未帶 supersedes 欄）"}
                     </div>
                   )}
-                  <div className={`rounded-md p-3 border ${i === chain.length - 1 ? "border-primary/60" : "border-line"}`}>
+                  <div className={`card p-3${i === chain.length - 1 ? " border-ink-soft" : ""}`}>
                     <p className="text-xs text-ink-soft mb-1" aria-live="off">
                       第 {i + 1}/{chain.length} 版（{fmtTime(rec.created_at)}）——由舊到新排序
                     </p>

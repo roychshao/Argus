@@ -14,6 +14,10 @@
 // Honesty rules carried from v0.0.3: 'Tools (N)' uses tools_total (never the
 // capped array length); stage kinds shown verbatim; null/absent fields render
 // the stated fallback, never a placeholder claiming data exists.
+// v0.0.3.2 T5: colors are token-backed utilities/names only (.card/.chip/
+// .band-muted + real-token tailwind classes; the transitional alias block is
+// retired). Narrow master-detail column reading is handled by flex-wrap +
+// break rules — the component itself has zero width-branching code.
 import { useCallback, useEffect, useState } from "react";
 import {
   getRunDetail as fetchRunDetail,
@@ -29,10 +33,8 @@ import { redactedExcerpt } from "../redact";
 import InterpretationPanel from "./InterpretationPanel";
 import {
   StatusChip, MethodologyBadge, NoDevActivityChip, CopyButton, fmtTime, ErrorPanel,
+  Button,
 } from "./shared";
-
-const CHIP =
-  "inline-flex items-center gap-1.5 rounded border border-line bg-panel-alt px-2 py-0.5 text-xs text-ink";
 
 // Long args render as an explicit excerpt with an expand-to-full control —
 // the full string is ALREADY in the RunDetail response, so expanding reads
@@ -50,7 +52,7 @@ function ActivityRow({ tool, index }: { tool: TimelineRow["activities"][number];
   const red = redactedExcerpt(args, full ? args.length : ARGS_EXCERPT_LEN);
   return (
     <li key={`${tool.name}:${tool.ts ?? "-"}:${index}`}
-        className="text-xs bg-panel-alt rounded-md p-2 border border-line">
+        className="text-xs card band-muted p-2">
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-mono text-ink">{tool.name}</span>
         {/* color + text dual-coded; hues as dot only */}
@@ -60,14 +62,14 @@ function ActivityRow({ tool, index }: { tool: TimelineRow["activities"][number];
         </span>
         <span className="text-ink-soft">{tool.ts ? fmtTime(tool.ts) : "時間未提供"}</span>
         {needsExcerpt && (
-          <button
-            type="button"
+          <Button
+            variant="secondary"
             onClick={() => setFull((v) => !v)}
             aria-expanded={full}
-            className="ml-auto min-h-[40px] px-2 rounded-md border border-line bg-panel text-ink hover:border-primary/60"
+            className="ml-auto px-2 text-xs"
           >
             {full ? "收起完整內容 ▲" : "展開完整內容 ▼"}
-          </button>
+          </Button>
         )}
       </div>
       {args && (
@@ -88,27 +90,25 @@ function ActivityRow({ tool, index }: { tool: TimelineRow["activities"][number];
 function TimelineRowView({ row }: { row: TimelineRow }) {
   const [open, setOpen] = useState(false);
   return (
-    <li className="bg-panel rounded-md border border-line">
+    <li className="card">
       <button
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         className="w-full text-left min-h-[44px] px-3 py-2 flex flex-wrap items-center gap-2"
       >
         <span className="font-semibold text-ink">{row.label}</span>
-        <span className="font-mono text-xs text-ink-soft rounded border border-line bg-panel-alt px-1.5 py-0.5">
-          {row.kind}
-        </span>
+        <span className="chip font-mono">{row.kind}</span>
         <StatusChip status={row.status} />
         {row.timeMissing && (
-          <span className={CHIP} title="stage.started 為 null 或無法解析">時間未提供</span>
+          <span className="chip" title="stage.started 為 null 或無法解析">時間未提供</span>
         )}
-        <span className="text-xs text-ink-soft">
+        <span className="text-xs text-ink-soft break-words min-w-0">
           開始 {row.started ? fmtTime(row.started) : "—"} ／ 結束 {row.ended ? fmtTime(row.ended) : "—"}
         </span>
         <span className="ml-auto text-xs text-ink-soft" aria-hidden>{open ? "▲" : "▼"}</span>
       </button>
       {open && (
-        <div className="px-3 pb-3 flex flex-col gap-2 border-t border-line pt-2">
+        <div className="px-3 pb-3 flex flex-col gap-2 pt-2" style={{ borderTop: "var(--border-1) solid var(--color-border)" }}>
           {(row.model || row.sessionId) && (
             <p className="text-xs text-ink-soft">
               {row.model && <>model：<code className="font-mono text-ink">{row.model}</code>{" · "}</>}
@@ -153,7 +153,7 @@ function Overview({ detail }: { detail: RunDetailData }) {
   const models = [...new Set(detail.stages.map((s) => s.worker?.model).filter((m): m is string => Boolean(m)))];
   const hasTitle = Boolean(detail.title?.trim());
   return (
-    <section aria-label="Run 總覽" className="bg-panel rounded-md p-4 border border-line flex flex-col gap-2">
+    <section aria-label="Run 總覽" className="card p-4 flex flex-col gap-2">
       <h1 className="text-lg font-bold text-ink break-words max-w-[70ch]"
           title={hasTitle ? detail.title ?? undefined : undefined}>
         {hasTitle ? detail.title : UNTITLED}
@@ -240,7 +240,7 @@ export default function RunDetail({ runId, invalidateSignal }:
 
   return (
     <div className="flex flex-col gap-4">
-      <a href="#/" className="text-sm text-primary min-h-[40px] inline-flex items-center">← 回到 Runs</a>
+      <a href="#/" className="btn btn-secondary self-start">← 回到 Runs</a>
 
       {/* zone 1 — Run Overview */}
       <Overview detail={detail} />
@@ -254,7 +254,7 @@ export default function RunDetail({ runId, invalidateSignal }:
         </p>
         <ol className="flex flex-col gap-2">
           {rows.length === 0 && (
-            <li className="bg-panel rounded-md border border-line p-3 text-sm text-ink-soft">
+            <li className="card p-3 text-sm text-ink-soft">
               目前來源未提供此類資料——此 run 沒有階段記錄。
             </li>
           )}
@@ -268,7 +268,7 @@ export default function RunDetail({ runId, invalidateSignal }:
                                      onRetry={() => void load()} />}
 
       {/* zone 5 — Outcome / Verification (static honesty card; nothing invented) */}
-      <section aria-label="結果與驗證" className="bg-panel rounded-md p-4 border border-line">
+      <section aria-label="結果與驗證" className="card p-4">
         <h2 className="font-semibold text-ink">結果與驗證（Outcome / Verification）</h2>
         <p className="text-sm text-ink mt-1">目前來源未提供此類資料</p>
         <p className="text-xs text-ink-soft mt-1">

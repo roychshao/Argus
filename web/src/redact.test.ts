@@ -490,16 +490,14 @@ const COVERED_SINKS: Array<[string, string, RegExp]> = [
   ["RunDetail activity <pre> renders the masked excerpt only", "views/RunDetail.tsx", /\{red\.text\}<\/pre>/],
   ["InterpretationPanel payload: maskedText default, raw only via showRaw", "views/InterpretationPanel.tsx", /\{showRaw \? prev\.text : prev\.maskedText\}/],
   ["InterpretationPanel states the raw/masked mode in the banner", "views/InterpretationPanel.tsx", /當前顯示：未遮罩原文/],
+  ["CF-T5.1: both evidence-value sinks call redactString inline", "views/InterpretationPanel.tsx", /\{redactString\(ev\.value\)\.text\}.*\{redactString\(ev\.value\)\.text\}/s],
 ];
 const LEDGER_CARRIED_GAPS: Array<[string, string, RegExp, string]> = [
-  // CF-T4.1 CLOSED by v0.0.3.2 T4: runModel.ts goalExcerpt now runs
-  // redactedExcerpt(goal, GOAL_EXCERPT_LEN) (redact-before-slice), so both
-  // goalExcerpt ledger entries were removed HERE — the self-destruct
-  // mechanism this list documents (see progress.md T3 line).
-  ["declared evidence value renders UNMASKED", "views/InterpretationPanel.tsx", /<span className="text-ink">\{ev\.value\}<\/span>/,
-    "BLOCKED-CARRY: web/src/views/InterpretationPanel.tsx:75 (view, T4/T5-owned)"],
-  ["fingerprint evidence value renders UNMASKED", "views/InterpretationPanel.tsx", /<span>\{ev\.value\}<\/span>/,
-    "BLOCKED-CARRY: web/src/views/InterpretationPanel.tsx:88 (view, T4/T5-owned)"],
+  // CF-T5.1 CLOSED by v0.0.3.2 T5: both evidence-value sinks in
+  // InterpretationPanel now render through redactString(ev.value).text
+  // inline, so the two UNMASKED ledger entries were removed HERE — the
+  // self-destruct mechanism this list documents (see progress.md T3 line).
+  // The masked call sites are now pinned as COVERED_SINKS above instead.
 ];
 
 describe("T3-7 display-path audit", () => {
@@ -525,5 +523,59 @@ describe("T3-7 display-path audit", () => {
       }
     }
     expect(offenders).toEqual([]);
+  });
+
+  // CF-T5.3 (T3 review F2): the <pre> scan above only covers <pre> sinks and
+  // a 220-char window. Extend to <p>/<td> blocks whose interpolations name a
+  // data-bearing identifier (payload / args / value / excerpt). <span>/<li>/
+  // <div>/<button> children are deliberately NOT scanned (too noisy — scope
+  // decision from the T3 review); that blind spot is documented in
+  // docs/design-system.md §6. Every flagged expression must either carry an
+  // inline masking call or appear in the allow-list BELOW with a reason —
+  // the "known list" the brief prescribes.
+  it("CF-T5.3: data-bearing <p>/<td> sinks in views mask inline or are allow-listed", () => {
+    const viewsDir = new URL("./views/", import.meta.url);
+    const SUSPECT = /payload|args|\bvalue|excerpt/i;
+    const MASKED_INLINE = /redactString\(|redactedExcerpt\(|maskedText|payloadPreview\(/;
+    const ALLOW_LIST: Array<{ file: string; expr: RegExp; why: string }> = [
+      { file: "RunDetail.tsx", expr: /row\.goalExcerpt/,
+        why: "masked at source: runModel timelineRows runs redactedExcerpt over the full goal (CF-T4.1, pinned in runModel.test.ts)" },
+      { file: "RunDetail.tsx", expr: /args\.length|ARGS_EXCERPT_LEN/,
+        why: "banner renders integer character counts, never args content" },
+    ];
+    const offenders: string[] = [];
+    for (const f of fs.readdirSync(viewsDir).filter((n) => n.endsWith(".tsx"))) {
+      const src = readSrc("views/" + f);
+      for (const m of src.matchAll(/<(p|td)(?:\s[^>]*)?>([\s\S]*?)<\/\1>/g)) {
+        const block = m[2];
+        for (const e of block.matchAll(/\{([^{}]+)\}/g)) {
+          // string-literal text is prose (banners), not a data chain -> strip
+          // quoted contents before matching identifiers, else honest copy
+          // like 「完整 payload」 reads as a sink.
+          const code = e[1].replace(/"[^"]*"/g, '""').replace(/'[^']*'/g, "''");
+          if (!SUSPECT.test(code) || MASKED_INLINE.test(code)) continue;
+          const allowed = ALLOW_LIST.some((a) => a.file === f && (a.expr.test(code) || a.expr.test(block)));
+          if (!allowed) offenders.push(`${f}: <${m[1]}>…{${e[1].trim().slice(0, 60)}}…</${m[1]}>`);
+        }
+      }
+    }
+    expect(offenders, `unmasked data sink (or allow-list drift) -> ${offenders.join(" | ")}`).toEqual([]);
+  });
+});
+
+// CF-T5.2 (T3 review): LEFT-BOUNDARY PIN, not a fix. The whole-token rules
+// anchor with \b, so a credential glued behind word chars ('keyZghp_…') has
+// no boundary before the prefix and renders UNCHANGED. Fixing it would mean
+// dropping \b and over-masking prose (violates the 誤刪率 discipline of
+// Review Focus 4) — pinned here so any relaxation of the rule is deliberate.
+describe("CF-T5.2 glued-prefix pin (known \\b limitation)", () => {
+  it("glued-prefix ghp_: 'keyZ' + full PAT -> renders UNCHANGED (no \\b before the token)", () => {
+    const s = "keyZ" + GH;
+    expect(redactString(s)).toEqual({ text: s, masked: false });
+  });
+  it("same token with a word boundary before it -> masked (boundary is what disables the rule)", () => {
+    const r = redactString("keyZ " + GH);
+    expect(r.masked).toBe(true);
+    expect(r.text).not.toContain(GH36);
   });
 });
