@@ -115,7 +115,7 @@ Argus 是一個 **Standalone、Local-first、Agent-Agnostic 的 Observability Pl
   - **命名定案**:方法論解讀元件＝**Methodology Adapter**(定案於 `docs/architecture.md`,12/01 Roy)。
 - **❌ 未完成(本版如實聲明)**:
   - **Docker/GX10 實機 NOT RUN**:沙箱無 daemon——`docker/CHECKLIST.md` v0.0.3.2 後續驗證清單僅**產出不執行**,於 Roy host 一併 close(延續 v0.0.3.1 R-D 系列)。
-  - 截圖之肉眼 vision 覆核於 T5/T6 端點降級(兩側皆掛),以 element-sweep + PIL 量測替代——交付報告與 ledger 皆有降級聲明。
+  - 截圖之肉眼 vision 覆核僅於 T5 輪端點降級(以 element-sweep + PIL 量測替代並如實聲明);T6 輪端點回復,7/7 截圖皆經真實 vision 覆核。
 - **⏭ 延後**:
   - 統計卡/聚合端點(Roy F1 拍定:v0.0.4 有真資料再做)。
   - `iter_raw` 鎖下快照的分頁化(鎖持有時間有界化)→ v0.0.4。

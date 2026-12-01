@@ -159,6 +159,6 @@ honestly (T5 scope decision from the T3 review):
 * T6 closeout evidence: `v0032-final-{1280,1024,768,420,360}.png` (five-
   viewport sweep from `e2e_v0032.py`, flows 1–12 of instruction §7, all
   assertions in-code) + `v0032-t6-chip-1440-{base,head}.png` (CF-6.1
-  before/after). Pixel-level human vision review of these shots was
-  DEGRADED to element-geometry sweeps + PIL diff this session (vision
-  endpoint down both sides — stated in the delivery ledger, not hidden).
+  before/after). T5-round pixel-level human vision review was
+  DEGRADED to element-geometry sweeps + PIL diff (endpoint down that round;
+  T6 round recovered — 7/7 shots real vision review — stated in the delivery ledger, not hidden).
