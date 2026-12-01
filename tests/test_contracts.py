@@ -138,6 +138,11 @@ PINNED_OPS = {
     "/api/v1/runs/{run_id}/events": "get",
     "/api/v1/stream": "get",
     "/api/v1/runs/{run_id}/interpretation": "get",
+    # v0.0.4 T3 ADDITIVE amendment (OWNER approved 2026-12-01 — the stats
+    # card and its carrier endpoint): the roster grows by exactly this one
+    # path, same tolerance as the T6a precedent added interpretation. Every
+    # OTHER path/method stays frozen; this diff must stay one line.
+    "/api/v1/stats": "get",
 }
 HTTP_METHODS = {"get", "put", "post", "delete", "patch", "head", "options", "trace"}
 
@@ -203,6 +208,7 @@ EXPECTED_OK_REFS = {
     ("/api/v1/runs", "get"): "RunListPage",
     ("/api/v1/runs/{run_id}", "get"): "RunDetail",
     ("/api/v1/runs/{run_id}/events", "get"): "EventPage",
+    ("/api/v1/stats", "get"): "StatsResponse",   # v0.0.4 additive amendment
 }
 
 

@@ -277,6 +277,42 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
+  /api/v1/stats:
+    get:
+      operationId: getStats
+      summary: Aggregated stats snapshot — v0.0.4 ADDITIVE contract amendment (OWNER approved 2026-12-01).
+      description: >-
+        Pure read-projection aggregation (runs + status + interpretation
+        latest-chain + duration + honest synthetic-dataset probe) riding the
+        locked store read paths; no new tables, storage schema untouched.
+        Approved by OWNER 2026-12-01/12-02 rulings as the stats-card
+        carrier; this amendment is ADDITIVE ONLY — zero changes to existing
+        schemas, required fields, the Event Protocol, or SSE events (T6a
+        precedent). NO query parameters are accepted this version (window
+        filters are future per design spec §3): any query string answers 400
+        invalid-request. Version negotiation: nothing in InstanceInfo/
+        capabilities changes — this endpoint's schema version rides the
+        contract_version mechanism of ADR-0004; an older backend answers 404
+        ErrorEnvelope on this path, and clients MUST tolerate its absence
+        (feature-probe; no new capability field, per the owner ruling).
+        Staleness: NOT event-driven — there is no SSE event for /stats and
+        a GET publishes nothing to /api/v1/stream. Clients MUST refetch on
+        the same invalidation cadence they use for the /runs list (any
+        refresh/invalidate of the list ⇒ refetch stats; no separate cadence
+        is defined or implied).
+      responses:
+        '200':
+          description: Aggregate snapshot at read time (full history window).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StatsResponse'
+        '400':
+          description: Query parameters were supplied; error.code "invalid-request".
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
 
 components:
   schemas:
@@ -902,3 +938,101 @@ components:
           items:
             $ref: '#/components/schemas/InterpretationRecord'
           description: All records ascending by created_at — every judgment and its basis stays queryable.
+
+    StatsResponse:
+      type: object
+      additionalProperties: false
+      description: >-
+        GET /api/v1/stats payload — design spec §3 pinned shape (v0.0.4
+        additive amendment, OWNER approved 2026-12-01). Honest aggregate:
+        nulls where nothing is computable, true 0 on an empty store, never
+        dressed (v0.0.3.1 missing-field -> "Not available" discipline).
+      required: [totals, by_methodology, duration, window, synthetic_datasets]
+      properties:
+        totals:
+          type: object
+          additionalProperties: false
+          required: [runs, by_status]
+          properties:
+            runs:
+              type: integer
+              minimum: 0
+            by_status:
+              type: object
+              additionalProperties: false
+              required: [done, running, failed, unknown]
+              description: >-
+                trace.py 4-value run-status projection (storage-policy §5);
+                the sum MUST equal totals.runs. §3 lists done|running|failed
+                — the explicit unknown bucket is honesty (runs whose status
+                was never terminated/known must not vanish), not scope.
+              properties:
+                done:
+                  type: integer
+                  minimum: 0
+                running:
+                  type: integer
+                  minimum: 0
+                failed:
+                  type: integer
+                  minimum: 0
+                unknown:
+                  type: integer
+                  minimum: 0
+        by_methodology:
+          type: object
+          additionalProperties:
+            type: integer
+            minimum: 0
+          description: >-
+            §3 key grammar: registered methodology adapter ids (e.g.
+            "superpowers"), "declared:<name>" for runs whose LATEST
+            interpretation record stays silent on methodology but carries
+            declared evidence, and "unrecognized". Counted from the latest
+            record of each run's supersedes chain only — a superseded record
+            never double-counts. The sum MUST equal totals.runs; keys appear
+            only with count >= 1.
+        duration:
+          type: object
+          additionalProperties: false
+          required: [avg_ms, p50_ms, count]
+          description: >-
+            Only runs with BOTH a start and a terminal end are measured;
+            count exposes the denominator against totals.runs (unterminated
+            runs are excluded, never estimated). p50_ms is NEAREST-RANK
+            (sorted values, 1-based rank ceil(0.5*n) — the lower-middle
+            element on even n), never interpolated. avg/p50 are null when
+            count == 0.
+          properties:
+            avg_ms:
+              type: ["number", "null"]
+              minimum: 0
+            p50_ms:
+              type: ["integer", "null"]
+              minimum: 0
+            count:
+              type: integer
+              minimum: 0
+        window:
+          type: object
+          additionalProperties: false
+          required: [since, until]
+          description: >-
+            The data's observed span — global MIN/MAX occurred_at across all
+            canonical events; null/null on an empty store. Full history is
+            the current snapshot; filter parameters are future (§3).
+          properties:
+            since:
+              type: ["string", "null"]
+            until:
+              type: ["string", "null"]
+        synthetic_datasets:
+          type: array
+          items:
+            type: string
+          description: >-
+            Honest field (design §4): dataset_ids present in this store
+            carrying the "demo:" prefix — synthetic sources that entered
+            through the real import door. Listed iff present; an empty list
+            means NO synthetic data. The UI demo banner keys off this list,
+            never off hardcoded state.

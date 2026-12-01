@@ -1,12 +1,13 @@
 """create_app — the v0.0.3 standalone HTTP surface (blade 4/8, Task 5).
 
 Routes == the pinned openapi roster (tests/test_contracts.py): POST /ingest,
-GET /api/v1/instance, GET /api/v1/runs, GET /api/v1/runs/{run_id},
-GET /api/v1/runs/{run_id}/events, GET /api/v1/stream, GET
-/api/v1/runs/{run_id}/interpretation — nothing else is added (the Datasource
-Registry is Dashboard-side state, integration-contract §3, hence no /import
-endpoint: home imports stay CLI/importer-side and enter through the same
-ingest door, ruling R-G).
+GET /api/v1/instance, GET /api/v1/runs, GET /api/v1/runs/{run_id}, GET
+/api/v1/runs/{run_id}/events, GET /api/v1/stream, GET
+/api/v1/runs/{run_id}/interpretation, GET /api/v1/stats (v0.0.4 T3 additive
+contract amendment, OWNER approved 12/01) — nothing else is added (the
+Datasource Registry is Dashboard-side state, integration-contract §3, hence
+no /import endpoint: home imports stay CLI/importer-side and enter through
+the same ingest door, ruling R-G).
 
 Error discipline: 4xx/5xx is always an ErrorEnvelope (kickoff knife-2 pin) —
 FastAPI's default 422 is re-mapped to 400 invalid-request, query params are
@@ -40,7 +41,8 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .ingest import MAX_BODY_BYTES, ingest_events
 from .query import (decode_cursor, interpretation_view, instance_info,
-                    list_runs_page, run_detail, run_events_page, run_exists)
+                    list_runs_page, run_detail, run_events_page, run_exists,
+                    stats_view)
 from .sse import RECONNECT_TOO_OLD, EventBus
 from .storage import Store, json_bytes_default
 
@@ -228,6 +230,22 @@ def create_app(store: Store, bus: EventBus | None = None) -> FastAPI:
             return JSONResponse(_envelope("run-not-found", run_id),
                                     status_code=404)
         return interpretation_view(store, run_id)
+
+    @app.get("/api/v1/stats")
+    def get_stats(request: Request):
+        # v0.0.4 T3 contract amendment (OWNER approved 12/01, additive-only).
+        # The endpoint accepts NO query parameters this version (design §3:
+        # window filters are future) — hand-validated like every other face,
+        # unknown params answer 400 invalid-request (names only on the wire,
+        # S1 discipline).
+        extra = sorted(set(request.query_params))
+        if extra:
+            return JSONResponse(
+                _envelope("invalid-request",
+                          "GET /api/v1/stats accepts no query parameters"
+                          " — got: " + ", ".join(repr(n) for n in extra)),
+                status_code=400)
+        return stats_view(store)
 
     # ----------------------------------------------------------- the stream
 

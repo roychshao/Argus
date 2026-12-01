@@ -40,10 +40,16 @@ from fixtures.fakeruntime import runtime as fake
 # /stats endpoint), THAT task updates this pin in its own commit, saying so
 # in its report — a silent edit here is exactly what this test exists to
 # catch (the plan's mutation knife: fake runtime touching storage.py -> RED).
+# UPDATE v0.0.4 T3 (this task, as the pin comment instructs): APP_BASE
+# re-pinned to the blob at HEAD of the /stats commit — the additive
+# GET /api/v1/stats route is the OWNER-approved legitimate edit the comment
+# above anticipated. STORAGE stays at the BASE value on purpose: T3 touches
+# the storage engine in zero lines; any drift there is the extension lie
+# this hash exists to catch.
 STORAGE_BASE_SHA256 = (
     "ded4b0ece2571843cce68a7b08302cdbf827bcfc5d41e14536109c7554aac5c3")
 APP_BASE_SHA256 = (
-    "4ad07638f52ac4770cd4c722d88ea5548879ef67766b3d3f4c43d378e9a4b623")
+    "f48ceefdaf87477dd87e1efcc430dd4e3f19a92b36e0daee06aea5c495983b18")
 
 
 @pytest.fixture

@@ -26,11 +26,19 @@ running -> running, else all done -> done, else unknown.
 """
 import base64
 import bisect
+from datetime import datetime
 
 from .storage import Store
 
 __all__ = ["instance_info", "list_runs_page", "run_detail",
-           "run_events_page", "interpretation_view", "RUN_EXISTS_SQL"]
+           "run_events_page", "interpretation_view", "stats_view",
+           "RUN_EXISTS_SQL", "SYNTHETIC_DATASET_PREFIX"]
+
+#: v0.0.4 T3 (design §4): a dataset id with this prefix is SYNTHETIC
+#: (demo-generator output, imported through the real door). Detection is a
+#: dataset-id probe — the id shape alone, no table, no flags. The generator
+#: lands in T4; this constant is the contract of the `demo:` grammar.
+SYNTHETIC_DATASET_PREFIX = "demo:"
 
 #: R-M / ADR-0004: what GET /api/v1/instance honestly reports.
 CONTRACT_VERSION = "0.0.3"
@@ -356,3 +364,90 @@ def interpretation_view(store: Store, run_id: str) -> dict:
     of the supersedes chain plus the full history, created_at ascending."""
     return {"current": store.latest_interpretation(run_id),
             "history": store.interpretation_history(run_id)}
+
+
+# --------------------------------------------------------------------- stats
+# v0.0.4 T3 — GET /api/v1/stats (contract amendment, OWNER approved 12/01;
+# additive-only hunk). Design spec §3 pinned the shape; the aggregation is
+# a PURE READ PROJECTION riding the locked Store faces only (run_ids,
+# run_first_ts, _facts -> canonical_by_run/latest_interpretation, iter_raw)
+# — no new tables, no storage.py edit, no unlocked store._con (the AST
+# invariant test in test_backend_storage.py keeps its teeth here).
+
+def _parse_ts(value: str) -> datetime:
+    """ISO-8601 occurred_at -> aware datetime for ORDERED comparison.
+    Lexicographic string order is NOT timestamp order across offsets."""
+    return datetime.fromisoformat(value)
+
+
+def _methodology_bucket(rec: dict | None) -> str:
+    """by_methodology key for one run, from the LATEST record of the
+    supersedes chain ONLY (latest_interpretation — a superseded record
+    never double-counts; mutation knife 4i). §3 key grammar:
+      registered/fingerprint methodology -> that adapter id (e.g.
+        'superpowers');
+      judgment silent (methodology None) but the latest record carries
+        declared evidence -> 'declared:<name>' (the declaration stays
+        visible honestly, §Resolution: data is never dropped);
+      anything else (no record, or None without declaration) ->
+        'unrecognized'.
+    Multiple declared values resolve by min() — deterministic, §R-C spirit."""
+    if rec is not None and rec["methodology"] is not None:
+        return str(rec["methodology"])
+    if rec is not None:
+        declared = sorted({str(ev["value"]) for ev in rec["evidence"]
+                           if ev.get("type") == "declared"})
+        if declared:
+            return "declared:" + declared[0]
+    return "unrecognized"
+
+
+def stats_view(store: Store) -> dict:
+    """The whole-corpus snapshot behind GET /api/v1/stats. Cost note: one
+    pass of per-run facts — identical read shape to walking /runs at
+    limit=+inf — plus the raw dataset probe (same scan /instance makes).
+    NOT event-driven: staleness rule for clients is in the openapi
+    description (refetch on the list-invalidate cadence)."""
+    by_status = {"done": 0, "running": 0, "failed": 0, "unknown": 0}
+    by_methodology: dict[str, int] = {}
+    durations_ms: list[int] = []
+    until: str | None = None
+    first_ts = store.run_first_ts()                 # locked SQL (MIN face)
+    for run_id in store.run_ids():                  # locked, deterministic
+        f = _facts(store, run_id)                   # locked reads only
+        by_status[f["status"]] = by_status.get(f["status"], 0) + 1
+        key = _methodology_bucket(f["rec"])
+        by_methodology[key] = by_methodology.get(key, 0) + 1
+        # duration: ONLY runs with a start AND a TERMINAL main-group end
+        # count (§3: 'count' exposes the denominator under totals.runs).
+        # started == the list rows' started (run_started ts, else first
+        # event); ended == main stage's terminal run_status ts (same value
+        # the detail face projects as stages[0].ended).
+        main = next((s for s in f["stages"] if s["name"] == "main"), None)
+        if f["started"] and main and main["ended"]:
+            span = _parse_ts(main["ended"]) - _parse_ts(f["started"])
+            durations_ms.append(int(round(span.total_seconds() * 1000)))
+        for ev in f["events"]:
+            ts = ev["occurred_at"]
+            if until is None or _parse_ts(ts) > _parse_ts(until):
+                until = ts
+    since = min(first_ts.values()) if first_ts else None
+    # p50 DEFINITION (pinned, Review Focus 4): NEAREST-RANK — sorted
+    # durations, 1-based rank ceil(0.5 * n) -> index (n - 1) // 2. For even
+    # n this is the LOWER middle (n=4 -> 2nd), never the upper-middle or an
+    # interpolated mean of the two middles. avg = arithmetic mean (float).
+    durations_ms.sort()
+    n = len(durations_ms)
+    return {
+        "totals": {"runs": len(store.run_ids()), "by_status": by_status},
+        "by_methodology": by_methodology,
+        "duration": {"avg_ms": (sum(durations_ms) / n) if n else None,
+                     "p50_ms": durations_ms[(n - 1) // 2] if n else None,
+                     "count": n},
+        "window": {"since": since, "until": until},
+        # honest synthetic probe (design §4): dataset ids in the raw store
+        # carrying the `demo:` prefix — listed iff present, never faked.
+        "synthetic_datasets": sorted(
+            {raw["dataset_id"] for raw in store.iter_raw()
+             if str(raw["dataset_id"]).startswith(SYNTHETIC_DATASET_PREFIX)}),
+    }
