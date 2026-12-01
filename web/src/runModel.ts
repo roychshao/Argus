@@ -17,6 +17,7 @@
 
 import type { RunDetail, RunStatus, ToolCall } from "./api";
 import { shortId } from "./evidence";
+import { redactedExcerpt } from "./redact";
 
 export const UNTITLED_STAGE = "（未命名階段）";
 
@@ -140,6 +141,11 @@ export function timelineRows(detail: RunDetail): TimelineRow[] {
     const label = s.name?.trim()
       || (w?.session_id ? `worker ${shortId(w.session_id)}` : UNTITLED_STAGE);
     const goal = w?.goal?.trim();
+    // CF-T4.1 (v0.0.3.2 T3 carry): redact-BEFORE-slice — the old raw
+    // `goal.slice(0, GOAL_EXCERPT_LEN)` let the 80-char cut land mid-token
+    // and render the credential remnant unmasked. Ellipsis semantics keep
+    // the ORIGINAL-length `truncated` flag (redact.ts rule).
+    const excerpt = goal ? redactedExcerpt(goal, GOAL_EXCERPT_LEN) : null;
     return {
       key: `${i}:${s.name}`,
       seq: i,
@@ -151,7 +157,7 @@ export function timelineRows(detail: RunDetail): TimelineRow[] {
       timeMissing: parseMs(s.started) === null,
       model: w?.model ?? null,
       sessionId: w?.session_id ?? null,
-      goalExcerpt: goal ? goal.slice(0, GOAL_EXCERPT_LEN) + (goal.length > GOAL_EXCERPT_LEN ? "…" : "") : null,
+      goalExcerpt: excerpt ? excerpt.text + (excerpt.truncated ? "…" : "") : null,
       activities: w?.tools ?? [],
       toolsTotal: w?.tools_total ?? 0,
       toolsTruncated: Boolean(w) && (w!.tools.length < w!.tools_total),

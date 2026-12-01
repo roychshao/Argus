@@ -492,10 +492,10 @@ const COVERED_SINKS: Array<[string, string, RegExp]> = [
   ["InterpretationPanel states the raw/masked mode in the banner", "views/InterpretationPanel.tsx", /當前顯示：未遮罩原文/],
 ];
 const LEDGER_CARRIED_GAPS: Array<[string, string, RegExp, string]> = [
-  ["goalExcerpt renders UNMASKED (no banner)", "views/RunDetail.tsx", /\{row\.goalExcerpt\}<\/p>/,
-    "BLOCKED-CARRY: rendered at web/src/views/RunDetail.tsx:121 (view file, T4/T5-owned)"],
-  ["runModel goalExcerpt is raw slice (source of that carry)", "./runModel.ts", /goal\.slice\(0, GOAL_EXCERPT_LEN\)/,
-    "BLOCKED-CARRY: web/src/runModel.ts:154 — outside T3 ownership; fix = redactedExcerpt(goal, GOAL_EXCERPT_LEN)"],
+  // CF-T4.1 CLOSED by v0.0.3.2 T4: runModel.ts goalExcerpt now runs
+  // redactedExcerpt(goal, GOAL_EXCERPT_LEN) (redact-before-slice), so both
+  // goalExcerpt ledger entries were removed HERE — the self-destruct
+  // mechanism this list documents (see progress.md T3 line).
   ["declared evidence value renders UNMASKED", "views/InterpretationPanel.tsx", /<span className="text-ink">\{ev\.value\}<\/span>/,
     "BLOCKED-CARRY: web/src/views/InterpretationPanel.tsx:75 (view, T4/T5-owned)"],
   ["fingerprint evidence value renders UNMASKED", "views/InterpretationPanel.tsx", /<span>\{ev\.value\}<\/span>/,

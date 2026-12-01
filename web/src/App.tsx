@@ -3,6 +3,13 @@
 // The SSE live client lives at App level: one connection per datasource
 // switch; each frame bumps `liveTick`, which the views turn into a refetch
 // (invalidate), never a fake row insert.
+//
+// v0.0.3.2 T4 shell (design spec §4, binding): a fixed dark 240px SIDEBAR
+// at >=768px (logo + version, Runs/資料源 nav with the accent active state,
+// the SSE status dot+word parked at the bottom); below 768px it collapses
+// to a single top nav ROW with an aria-expanded disclosure — no drawer, no
+// lost actions. Content is fluid (no max-w cap) so RunsList can do its own
+// >=1280px master-detail split; route pages below that are unchanged.
 
 import { useEffect, useRef, useState } from "react";
 import RunsList from "./views/RunsList";
@@ -10,6 +17,8 @@ import RunDetail from "./views/RunDetail";
 import Datasources from "./views/Datasources";
 import { connectLive, type LiveStatus } from "./live";
 import { loadEntries, REGISTRY_EVENT } from "./registry";
+import { getInstanceInfo, type DataSourceEntry } from "./api";
+import { useViewportWidth } from "./views/shared";
 
 export function parseRoute(hash: string): { view: string; param?: string } {
   const path = hash.replace(/^#/, "") || "/";
@@ -18,26 +27,64 @@ export function parseRoute(hash: string): { view: string; param?: string } {
   return { view: "runs" };
 }
 
+// --- shell topology pure maps (App.test.ts pins the boundaries) -----------
+/** >=768px keeps the fixed dark sidebar (240px from 1024px up — the CSS);
+ *  <768px is the collapsed single-row top nav. */
+export function shellMode(width: number): "sidebar" | "topnav" {
+  return width >= 768 ? "sidebar" : "topnav";
+}
+/** The disclosure control exists only in topnav mode (aria-expanded). */
+export function shellCollapseButton(width: number): boolean {
+  return shellMode(width) === "topnav";
+}
+/** Fixed sidebar column width (spec §4: 240px). */
+export const SIDEBAR_WIDTH_PX = 240;
+
+// The build serves web/dist from the SAME origin as the API (app.py
+// web_dist), so this synthetic entry only ever reads the real instance
+// version for the sidebar brand line. Registry/localStorage untouched.
+const SAME_ORIGIN: DataSourceEntry = {
+  name: "本機", endpoint: "", connection_type: "http",
+  auth: null, status: "unknown", last_checked: null,
+};
+
 function LiveDot({ status }: { status: LiveStatus }) {
   // Task 5 cleanup: semantic hues (legacy accent/warn aliases removed) —
   // the dot is paired with a WORD label, so state is dual-coded (m2 rule).
-  const [label, color] = status === "live"
+  // T4 C-T4.2: the connecting dot rides the RUNNING hue (.dot-running,
+  // contrast ring per C-T4.3), no longer the anomaly-warning slot. Text
+  // inherits from the dark shell (.sidebar-shell) — 13.4:1, never ink.
+  const [label, dot] = status === "live"
     ? ["直播中", "bg-success"]
     : status === "connecting"
-      ? ["連線中", "bg-warning"]
+      ? ["連線中", "dot-running"]
       : ["離線", "bg-neutral"];
   return (
     <span
       data-testid="live-indicator"
       title={`SSE ${status}`}
-      className="inline-flex items-center gap-1.5 text-xs text-ink/70 px-2"
+      className="inline-flex items-center gap-1.5 text-xs px-2"
     >
       <span
         aria-hidden
-        className={`w-2.5 h-2.5 rounded-full ${color} ${status === "live" ? "animate-pulse" : ""}`}
+        className={`w-2.5 h-2.5 rounded-full ${dot} ${status === "live" ? "animate-pulse" : ""}`}
       />
       {label}
     </span>
+  );
+}
+
+function NavLink({ href, active, children }: { href: string; active: boolean; children: string }) {
+  // keyboard-navigable by construction: plain anchors, focus ring is global
+  // (theme.css :focus-visible). Active = accent band (design-system §1.2).
+  return (
+    <a
+      href={href}
+      className={`sidebar-item min-h-[40px] px-3 py-2 text-sm inline-flex items-center${active ? " sidebar-item-active" : ""}`}
+      {...(active ? { "aria-current": "page" as const } : {})}
+    >
+      {children}
+    </a>
   );
 }
 
@@ -97,21 +144,103 @@ export default function App() {
     if (timerRef.current) clearTimeout(timerRef.current);
   }, []);
 
+  // Shell-only state (T4): viewport mode + collapsed-nav disclosure + the
+  // real instance version for the sidebar brand line (hidden until known —
+  // never a guessed constant).
+  const width = useViewportWidth();
+  const mode = shellMode(width);
+  const [navOpen, setNavOpen] = useState(false);
+  const [version, setVersion] = useState<string | null>(null);
+
+  useEffect(() => {
+    let dead = false;
+    getInstanceInfo(SAME_ORIGIN)
+      .then((info) => { if (!dead) setVersion(info.version); })
+      .catch(() => { /* honest absence: no version line, no fake string */ });
+    return () => { dead = true; };
+  }, []);
+
+  const brand = (
+    <a href="#/" className="sidebar-item px-2 py-1 font-bold inline-flex items-center"
+       style={{ fontSize: "var(--text-brand)" }}>
+      Argus
+    </a>
+  );
+  const brandVersion = version && (
+    <p className="sidebar-muted text-xs px-2 mt-1" style={{ fontFamily: "var(--font-mono)" }}>
+      v{version}
+    </p>
+  );
+  const navLinks = (
+    <>
+      <NavLink href="#/" active={route.view !== "datasources"}>Runs</NavLink>
+      <NavLink href="#/datasources" active={route.view === "datasources"}>資料源</NavLink>
+    </>
+  );
+  const view = (
+    <>
+      {route.view === "runs" && <RunsList invalidateSignal={liveTick} />}
+      {route.view === "run" && <RunDetail key={route.param!} runId={route.param!} invalidateSignal={liveTick} />}
+      {route.view === "datasources" && <Datasources />}
+    </>
+  );
+
+  if (mode === "sidebar") {
+    return (
+      <div className="min-h-screen">
+        <aside
+          className="sidebar-shell fixed top-0 bottom-0 left-0 flex flex-col py-3"
+          style={{ width: SIDEBAR_WIDTH_PX, zIndex: "var(--z-sidebar)" }}
+        >
+          <div className="px-2">
+            {brand}
+            {brandVersion}
+          </div>
+          <nav aria-label="主導覽" className="mt-4 flex flex-col gap-1 px-2">
+            {navLinks}
+          </nav>
+          <div className="mt-auto px-1 pt-3"
+               style={{ borderTop: "var(--border-1) solid var(--color-sidebar-surface)" }}>
+            <LiveDot status={liveStatus} />
+          </div>
+        </aside>
+        <main className="p-4" style={{ marginLeft: SIDEBAR_WIDTH_PX }}>
+          {view}
+        </main>
+      </div>
+    );
+  }
+
+  // <768px: single-row dark top nav. Disclosure never hides a function:
+  // brand, SSE status and the toggle stay on the bar; links drop to a
+  // second row only when opened (no drawer mechanism).
   return (
     <div className="min-h-screen">
-      <header className="bg-panel border-b border-ink/10 px-4 py-3 flex items-center gap-3">
-        <a href="#/" className="font-bold text-primary text-lg">Argus</a>
+      <header
+        className="sidebar-shell sticky top-0 flex flex-wrap items-center gap-1 px-2 py-2"
+        style={{ zIndex: "var(--z-sidebar)" }}
+      >
+        {brand}
+        {brandVersion}
         <LiveDot status={liveStatus} />
-        <nav className="ml-auto flex gap-2 text-sm">
-          <a href="#/" className="px-3 py-2 rounded hover:bg-bg">Runs</a>
-          <a href="#/datasources" className="px-3 py-2 rounded hover:bg-bg">資料源</a>
+        <button
+          type="button"
+          className="sidebar-item ml-auto min-h-[40px] px-3 py-2 text-sm"
+          aria-expanded={navOpen}
+          aria-controls="global-nav"
+          onClick={() => setNavOpen((v) => !v)}
+        >
+          {navOpen ? "收起導覽 ▲" : "導覽 ☰"}
+        </button>
+        <nav
+          id="global-nav"
+          aria-label="主導覽"
+          className={navOpen ? "order-last flex w-full flex-col gap-1 px-1 pt-2" : "hidden"}
+        >
+          {navLinks}
         </nav>
       </header>
-      <main className="mx-auto max-w-3xl p-4">
-        {route.view === "runs" && <RunsList invalidateSignal={liveTick} />}
-        {route.view === "run" && <RunDetail key={route.param!} runId={route.param!} invalidateSignal={liveTick} />}
-        {route.view === "datasources" && <Datasources />}
-      </main>
+      <main className="p-4">{view}</main>
     </div>
   );
 }

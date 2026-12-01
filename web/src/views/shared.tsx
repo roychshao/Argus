@@ -1,52 +1,94 @@
-// Shared presentational bits for the run views (v0.0.3.1 blade 3 palette).
+// Shared presentational + control bits for the run views (v0.0.3.2 T4).
 // Contrast rules (Global Constraints, Roy-revised):
-//  * body text = ink #262522, secondary = ink-soft #6f6e6a (both >=4.5:1);
-//  * status/methodology HUES appear only as dot / border / badge-background
-//    behind ink or panel text — never as bare text color — EXCEPT error/info
-//    which pass 4.5:1 and may be text;
-//  * every state is color + text dual-coded; radii <=6px; white panels with
-//    1px --color-line borders.
-import { useEffect, useRef, useState } from "react";
+//  * body text = ink, secondary = ink-soft (both >=4.5:1, tokens.css);
+//  * C-T4.1 chip recipe (docs/design-system.md §2): background = soft
+//    (surface-muted via .chip), text = INK, the hue lives in the 8px dot.
+//    A hue may carry TEXT only for the exempted success/error/info trio on
+//    canvas/surface — running/warning are dot/rail hues, never text;
+//  * C-T4.2: 進行中 / SSE-連線中 use the RUNNING hue (.dot-running), no
+//    longer the old warning slot; C-T4.3: the running dot carries a 1px
+//    darkened ring so the 3:1 non-text floor holds (see theme.css);
+//  * every state is color + text dual-coded; radii <=6px; colors ONLY via
+//    tokens.css through theme.css utilities or real-token tailwind classes
+//    (transitional alias classes bg-panel/line/primary... are NOT used here).
+import {
+  useEffect, useRef, useState,
+  type ButtonHTMLAttributes, type InputHTMLAttributes,
+  type ReactNode, type SelectHTMLAttributes,
+} from "react";
 import type { RunStatus } from "../api";
 import { methodologyState, methodologyTone, UNRECOGNIZED } from "../runRow";
 
-const STATUS_STYLE: Record<RunStatus, { dot: string; label: string }> = {
-  done: { dot: "bg-success", label: "完成" },
-  failed: { dot: "bg-error", label: "失敗" },
-  running: { dot: "bg-warning animate-pulse", label: "進行中" },
-  unknown: { dot: "bg-neutral", label: "未知" },
+// Viewport width (resize-tracked) — the pure breakpoint MAPS live in App
+// (shellMode) and RunsList (runsLayout); this is only the measurement.
+export function useViewportWidth(): number {
+  const [width, setWidth] = useState(() => window.innerWidth);
+  useEffect(() => {
+    const onResize = () => setWidth(window.innerWidth);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+  return width;
+}
+
+// ------------------------------------------------------------- Badge/chips
+export type BadgeTone =
+  | "success" | "error" | "running" | "neutral" | "info" | "warning" | "muted-purple";
+
+// running -> .dot-running (hue + contrast ring, C-T4.2/C-T4.3); every other
+// tone is a real-token tailwind class (never an alias).
+const TONE_DOT: Record<BadgeTone, string> = {
+  success: "bg-success",
+  error: "bg-error",
+  running: "dot-running",
+  neutral: "bg-neutral",
+  info: "bg-info",
+  warning: "bg-warning",
+  "muted-purple": "bg-muted-purple",
 };
 
-// chip shell: white-alt panel, 1px line border, ink text; hue lives in the dot.
-const CHIP =
-  "inline-flex items-center gap-1.5 rounded border border-line bg-panel-alt px-2 py-0.5 text-xs text-ink";
+export function Badge({
+  tone, pulse, title, className = "", children,
+}: {
+  tone: BadgeTone; pulse?: boolean; title?: string; className?: string; children: ReactNode;
+}) {
+  return (
+    <span className={`chip ${className}`} title={title}>
+      <span
+        aria-hidden
+        className={`w-2 h-2 rounded-full ${TONE_DOT[tone]}${pulse ? " animate-pulse" : ""}`}
+      />
+      {children}
+    </span>
+  );
+}
+
+// Status is never color-only: dot + label (v0.0.3.1 doctrine, unchanged).
+const STATUS_STYLE: Record<RunStatus, { tone: BadgeTone; label: string; pulse?: boolean }> = {
+  done: { tone: "success", label: "完成" },
+  failed: { tone: "error", label: "失敗" },
+  running: { tone: "running", label: "進行中", pulse: true }, // C-T4.2: running hue replaces warning
+  unknown: { tone: "neutral", label: "未知" },
+};
 
 export function StatusChip({ status }: { status: RunStatus }) {
   const s = STATUS_STYLE[status] ?? STATUS_STYLE.unknown;
   return (
-    <span className={CHIP} title={`status: ${status}`}>
-      <span aria-hidden className={`w-2 h-2 rounded-full ${s.dot}`} />
+    <Badge tone={s.tone} pulse={s.pulse} title={`status: ${status}`}>
       {s.label}
-    </span>
+    </Badge>
   );
 }
 
 // Tone comes from the SOLE mapping table (tokens.css header) via runRow.ts —
 // views must not hand-pick hues.
-const TONE_DOT: Record<"success" | "info" | "neutral", string> = {
-  success: "bg-success",
-  info: "bg-info",
-  neutral: "bg-neutral",
-};
-
 export function MethodologyBadge({ methodology }: { methodology: string }) {
   const state = methodologyState(methodology);
   const tone = methodologyTone(methodology);
   return (
-    <span className={CHIP} title={`methodology: ${methodology || UNRECOGNIZED}`}>
-      <span aria-hidden className={`w-2 h-2 rounded-full ${TONE_DOT[tone]}`} />
-      <span className="font-mono">{state === "recognized" ? methodology : "未識別"}</span>
-    </span>
+    <Badge tone={tone} title={`methodology: ${methodology || UNRECOGNIZED}`}>
+      <span className="font-mono whitespace-normal break-words">{state === "recognized" ? methodology : "未識別"}</span>
+    </Badge>
   );
 }
 
@@ -55,10 +97,21 @@ export function MethodologyBadge({ methodology }: { methodology: string }) {
 export function NoDevActivityChip({ devActivity }: { devActivity?: boolean | null }) {
   if (devActivity !== false) return null;
   return (
-    <span className={`${CHIP} border-warning/50`} title="dev_activity: false">
-      <span aria-hidden className="w-2 h-2 rounded-full bg-warning" />
+    <Badge tone="warning" title="dev_activity: false" className="border-warning/50">
       未觀察到開發活動
-    </span>
+    </Badge>
+  );
+}
+
+// RunSummary.runtime chip (contract amendment 2026-12-01): renders the
+// verbatim id list — category hue (muted-purple) as a dot only, ids in ink
+// monospace. Empty list never reaches here: runRowModel maps absent/null/
+// empty to null -> no chip at all.
+export function RuntimeChip({ ids }: { ids: string[] }) {
+  return (
+    <Badge tone="muted-purple" title={`runtime: ${ids.join(",")}`}>
+      <span className="font-mono whitespace-normal break-all">{ids.join(", ")}</span>
+    </Badge>
   );
 }
 
@@ -76,31 +129,60 @@ export function fmtTime(iso: string | null): string {
   }).format(d);
 }
 
-// RunSummary.runtime chip (contract amendment 2026-12-01): renders the
-// verbatim id list FIRST on line 2 — category hue (muted-purple) as a dot
-// only, ids in ink monospace (m2 contrast rule). Empty list never reaches
-// here: runRowModel maps absent/null/empty to null -> no chip at all.
-export function RuntimeChip({ ids }: { ids: string[] }) {
+// ------------------------------------------------------------- controls
+type ButtonVariant = "primary" | "secondary" | "destructive" | "ghost";
+
+export function Button({
+  variant = "secondary", className = "", type = "button", ...rest
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant }) {
+  return <button type={type} className={`btn btn-${variant} ${className}`} {...rest} />;
+}
+
+export function Input({ className = "", ...rest }: InputHTMLAttributes<HTMLInputElement>) {
+  return <input className={`field ${className}`} {...rest} />;
+}
+
+export function Select({ className = "", children, ...rest }: SelectHTMLAttributes<HTMLSelectElement>) {
+  return <select className={`field ${className}`} {...rest}>{children}</select>;
+}
+
+// Tabs — the datasource switcher (role=tablist; the controlled panel is the
+// runs table, linked via aria-controls by the caller when it has an id).
+export function Tabs({
+  items, active, onChange, ariaLabel, controlsId,
+}: {
+  items: string[]; active: number; onChange: (i: number) => void;
+  ariaLabel?: string; controlsId?: string;
+}) {
   return (
-    <span className={CHIP} title={`runtime: ${ids.join(",")}`}>
-      <span aria-hidden className="w-2 h-2 rounded-full bg-muted-purple" />
-      <span className="font-mono">{ids.join(", ")}</span>
-    </span>
+    <div role="tablist" aria-label={ariaLabel} className="flex flex-wrap gap-2">
+      {items.map((name, i) => (
+        <button
+          key={name}
+          type="button"
+          role="tab"
+          aria-selected={i === active}
+          aria-controls={controlsId}
+          onClick={() => onChange(i)}
+          className={`btn btn-secondary${i === active ? " tab-active" : ""}`}
+        >
+          {name}
+        </button>
+      ))}
+    </div>
   );
 }
 
+// ------------------------------------------------------------- panels
 export function ErrorPanel({ message, onRetry }: { message: string; onRetry: () => void }) {
   return (
-    <div className="bg-panel border border-line border-l-4 border-l-error rounded-md p-4" role="alert">
+    <div className="card rail-error p-4" role="alert">
       {/* error hue passes 4.5:1 — allowed as text */}
       <p className="font-semibold text-error">連線失敗</p>
       <p className="text-sm mt-1 text-ink break-all">{message}</p>
-      <button
-        onClick={onRetry}
-        className="mt-3 min-h-[40px] px-4 py-2 rounded-md bg-primary text-panel text-sm font-semibold hover:bg-primary-hover"
-      >
+      <Button variant="secondary" className="mt-3 px-4" onClick={onRetry}>
         重試
-      </button>
+      </Button>
     </div>
   );
 }
@@ -149,14 +231,14 @@ export function CopyButton({ text }: { text: string }) {
     state === "ok" ? "bg-success" : state === "fail" ? "bg-error" : "bg-neutral";
   const label = state === "ok" ? "已複製" : state === "fail" ? "複製失敗" : "複製";
   return (
-    <button
-      type="button"
+    <Button
+      variant="secondary"
       aria-label={`複製 run ID ${text}`}
       onClick={copy}
-      className="inline-flex min-h-[40px] min-w-[40px] items-center gap-1.5 rounded-md border border-line bg-panel px-2 text-xs text-ink hover:border-primary"
+      className="min-w-[40px] px-2 text-xs"
     >
       <span aria-hidden className={`w-2 h-2 rounded-full ${dot}`} />
       {label}
-    </button>
+    </Button>
   );
 }

@@ -223,3 +223,44 @@ describe("HONESTY_SENTENCE (pinned brief copy)", () => {
     expect(HONESTY_SENTENCE).not.toMatch(/[证观显来录]/);
   });
 });
+
+// CF-T4.1 (v0.0.3.2 T3 carry): goalExcerpt must be redact-BEFORE-slice
+// (redactedExcerpt(goal, GOAL_EXCERPT_LEN)) — the old raw slice let the
+// 80-char cut land mid-token and render the credential remnant unmasked.
+describe("CF-T4.1 timelineRows.goalExcerpt masks before slicing", () => {
+  const MID = "Kj3mZq8WrT5nBv7X"; // 16 chars of unmistakable token body
+  // EXACTLY ghp_ + 36 alphanumerics (the github-pat rule shape).
+  const TOKEN = "ghp_" + ("Ab1" + MID + "Cd9Ef2Gh3Ij4Kl5Mn6Op7Q").slice(0, 36);
+  if (TOKEN.length !== 40) throw new Error("test fixture must be ghp_+36");
+
+  it("token crossing the 80-char cut leaks ZERO body chars (red-first)", () => {
+    const goal = "x".repeat(56) + " " + TOKEN + " tail prose after the cut window";
+    const rows = timelineRows(detail({
+      stages: [stage({ worker: { session_id: "s1", model: null, goal, summary: null, tools: [], status: "done", tools_total: 0 } })],
+    }));
+    const excerpt = rows[0].goalExcerpt!;
+    expect(excerpt).not.toContain(MID);
+    // slice(0,80) of the RAW string exposes token body chars 4..19 —
+    // this exact assertion is RED before the redactedExcerpt fix:
+    expect(excerpt).not.toContain(TOKEN.slice(4, 14));
+    expect(excerpt).not.toContain(TOKEN.slice(9));
+  });
+
+  it("token starting at char 79: excerpt body shows zero of it", () => {
+    const goal = "y".repeat(78) + " " + TOKEN;
+    const rows = timelineRows(detail({
+      stages: [stage({ worker: { session_id: "s1", model: null, goal, summary: null, tools: [], status: "done", tools_total: 0 } })],
+    }));
+    const excerpt = rows[0].goalExcerpt!;
+    expect(excerpt).not.toContain(MID);
+    expect(excerpt).not.toContain(TOKEN.slice(4, 36));
+  });
+
+  it("plain prose goal is untouched apart from the window (no over-mask)", () => {
+    const goal = "重構支付模組，拆出金流服務層。".repeat(6); // 96 chars
+    const rows = timelineRows(detail({
+      stages: [stage({ worker: { session_id: "s1", model: null, goal, summary: null, tools: [], status: "done", tools_total: 0 } })],
+    }));
+    expect(rows[0].goalExcerpt).toBe(goal.slice(0, 80) + "…");
+  });
+});

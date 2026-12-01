@@ -1,29 +1,104 @@
-// Mobile-first runs list (v0.0.3.1 blade 3 information architecture):
-// line 1 = objective (title, or (未命名 run)), line 2 = source/methodology/
-// status/progress chips (hue as dot/badge bg, ink text), line 3 = started +
-// run_id as secondary monospace with a copy button. ≤420px single column;
-// cursor "更多"; runtime/methodology/status filters; offline -> ErrorPanel;
-// zero rows -> empty state; first load -> skeleton rows. The fetch/state
-// machine below is deliberately identical to v0.0.3 (no regressions).
+// Runs list (v0.0.3.2 T4 table redesign; information architecture from
+// v0.0.3.1 blade 3): a five-column table — Run / Methodology / Status /
+// Runtime / Started (columns binding per brief). Run cell = objective
+// (title, or the honest (未命名 run) fallback) with run_id as a secondary
+// monospace line + CopyButton (40px target kept). The objective never
+// truncates silently: long titles/ids wrap with break rules, no overflow.
+// >=1280px the list pairs with the SAME RunDetail component in a 40% detail
+// column (master-detail; click/Enter selects); below 1280px rows navigate
+// to the existing #/run/<id> route pages, deep links unchanged. <768px the
+// table collapses to labelled blocks via theme.css (data-label), so no
+// column information is hidden.
+// Offline -> ErrorPanel; zero rows -> empty state; first load -> skeleton
+// rows. The fetch/filter/cursor/SSE state machine below is deliberately
+// identical to v0.0.3.1 (no regressions).
 
 import { useCallback, useEffect, useState } from "react";
 import { listRuns, type DataSourceEntry, type ListRunsParams, type RunSummary } from "../api";
 import { loadEntries } from "../registry";
-import { runRowModel } from "../runRow";
-import { StatusChip, MethodologyBadge, NoDevActivityChip, CopyButton, fmtTime, ErrorPanel, RuntimeChip } from "./shared";
+import { runRowModel, type RunRowSource } from "../runRow";
+import RunDetail from "./RunDetail";
+import {
+  StatusChip, MethodologyBadge, NoDevActivityChip, CopyButton, fmtTime,
+  ErrorPanel, RuntimeChip, Button, Input, Select, Tabs, useViewportWidth,
+} from "./shared";
 
 const PAGE_SIZE = 25;
 
-function SkeletonRow() {
+// --- table topology pure maps (views/RunsList.test.ts pins) ---------------
+/** Columns are BINDING (task-4 brief Step 2): exactly these five. */
+export const RUN_TABLE_COLUMNS = ["Run", "Methodology", "Status", "Runtime", "Started"] as const;
+
+/** Fixed-layout column widths (%), one per column — sized for the narrowest
+ *  list-full shell (768px minus 240px sidebar): Run gets the wrap budget,
+ *  the rest share the chips/dates that must never overflow (theme.css). */
+export const RUN_COL_WIDTHS = [34, 16, 16, 16, 18] as const;
+
+/** >=1280px: master-detail (list + RunDetail panel). Below: route pages. */
+export function runsLayout(width: number): "master-detail" | "list-full" {
+  return width >= 1280 ? "master-detail" : "list-full";
+}
+
+/** Selected-row class: the .row-selected utility (accent-soft + rail)
+ *  applies ONLY in master-detail and ONLY to the matching row. */
+export function selectedRowClass(selectedId: string | null, runId: string, masterDetail: boolean): string {
+  return masterDetail && selectedId === runId ? " row-selected" : "";
+}
+
+/** Row activation (click/Enter): select in place, or navigate the existing
+ *  deep link (encodeURIComponent kept byte-compatible with the old hrefs). */
+export function openRunAction(masterDetail: boolean, runId: string):
+  { kind: "select" } | { kind: "navigate"; hash: string } {
+  return masterDetail ? { kind: "select" } : { kind: "navigate", hash: `#/run/${encodeURIComponent(runId)}` };
+}
+
+/** RunSummary -> the five columns via the SHARED runRow model (line model
+ *  unchanged: duration is never derived from a list row, runtime split
+ *  verbatim, untitled fallback honest). */
+export function runTableCells(row: RunRowSource) {
+  const m = runRowModel(row);
+  return {
+    runId: m.runId,
+    objective: m.objective,
+    hasTitle: m.hasTitle,
+    methodology: m.source,
+    status: m.status,
+    runtimeIds: m.runtimeIds,
+    started: m.timing.started, // raw ISO passthrough — fmtTime is the view's job
+    durationText: m.timing.durationText, // always null for list rows (pinned)
+    progressText: m.progress.text,
+    devActivity: row.dev_activity,
+  };
+}
+
+const TableHead = () => (
+  <>
+    <colgroup>
+      {RUN_COL_WIDTHS.map((w, i) => <col key={RUN_TABLE_COLUMNS[i]} style={{ width: `${w}%` }} />)}
+    </colgroup>
+    <thead>
+      <tr>{RUN_TABLE_COLUMNS.map((c) => <th key={c} scope="col">{c}</th>)}</tr>
+    </thead>
+  </>
+);
+
+// Skeleton keeps the table shape (restyled, not removed — brief).
+function SkeletonRows() {
   return (
-    <div aria-hidden className="bg-panel border border-line rounded-md p-3 min-h-[88px] animate-pulse">
-      <div className="h-4 w-2/3 rounded bg-panel-alt" />
-      <div className="mt-2 flex gap-2">
-        <div className="h-4 w-16 rounded bg-panel-alt" />
-        <div className="h-4 w-16 rounded bg-panel-alt" />
-      </div>
-      <div className="mt-2 h-3 w-1/2 rounded bg-panel-alt" />
-    </div>
+    <tbody aria-busy="true">
+      {[0, 1, 2].map((i) => (
+        <tr key={i} aria-hidden className="runs-row">
+          <td>
+            <div className="h-4 w-2/3 rounded band-muted animate-pulse" />
+            <div className="mt-2 h-3 w-1/2 rounded band-muted animate-pulse" />
+          </td>
+          <td><div className="h-4 w-16 rounded band-muted animate-pulse" /></td>
+          <td><div className="h-4 w-16 rounded band-muted animate-pulse" /></td>
+          <td><div className="h-4 w-12 rounded band-muted animate-pulse" /></td>
+          <td><div className="h-4 w-24 rounded band-muted animate-pulse" /></td>
+        </tr>
+      ))}
+    </tbody>
   );
 }
 
@@ -79,40 +154,39 @@ export default function RunsList({ invalidateSignal }: { invalidateSignal?: numb
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [invalidateSignal]);
 
-  const touch = "min-h-[40px] px-3 rounded-md border border-line bg-panel text-sm text-ink placeholder:text-ink-soft";
+  // --- T4 shell/selection state (view-only; the machine above untouched) --
+  const masterDetail = runsLayout(useViewportWidth()) === "master-detail";
+  const [selectedId, setSelectedId] = useState<string | null>(null);
 
-  return (
-    <div className="flex flex-col gap-4">
+  const onOpen = (runId: string) => {
+    const action = openRunAction(masterDetail, runId);
+    if (action.kind === "select") setSelectedId(runId);
+    else window.location.hash = action.hash;
+  };
+
+  const listColumn = (
+    <div className="flex flex-col gap-4 min-w-0">
       {datasources.length > 1 && (
-        <div className="flex flex-wrap gap-2 text-sm">
-          {datasources.map((d, i) => (
-            <button key={d.name} onClick={() => setActive(i)}
-              className={`${touch} ${i === active ? "border-primary font-semibold text-primary" : "text-ink"}`}>
-              {d.name}
-            </button>
-          ))}
-        </div>
+        <Tabs items={datasources.map((d) => d.name)} active={active} onChange={setActive}
+              ariaLabel="資料源" controlsId="runs-list" />
       )}
 
       <div className="grid grid-cols-1 gap-2">
-        <input
+        <Input
           aria-label="runtime 篩選"
           placeholder="runtime（例：hermes）"
-          className={touch}
           value={filters.runtime}
           onChange={(e) => setFilters((f) => ({ ...f, runtime: e.target.value }))}
         />
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          <input
+          <Input
             aria-label="methodology 篩選"
             placeholder="methodology（例：superpowers）"
-            className={touch}
             value={filters.methodology}
             onChange={(e) => setFilters((f) => ({ ...f, methodology: e.target.value }))}
           />
-          <select
+          <Select
             aria-label="status 篩選"
-            className={touch}
             value={filters.status}
             onChange={(e) => setFilters((f) => ({ ...f, status: e.target.value }))}
           >
@@ -121,81 +195,113 @@ export default function RunsList({ invalidateSignal }: { invalidateSignal?: numb
             <option value="failed">failed</option>
             <option value="running">running</option>
             <option value="unknown">unknown</option>
-          </select>
+          </Select>
         </div>
       </div>
 
       {error && <ErrorPanel message={error} onRetry={() => void fetchPage(false)} />}
 
       {!error && runs.length === 0 && loading && (
-        <div className="flex flex-col gap-2" aria-label="載入中" aria-busy="true">
-          <SkeletonRow />
-          <SkeletonRow />
-          <SkeletonRow />
+        <div aria-label="載入中" aria-busy="true">
+          <table className="runs-table">
+            <TableHead />
+            <SkeletonRows />
+          </table>
         </div>
       )}
 
       {!error && runs.length === 0 && !loading && (
-        <div className="bg-panel rounded-md border border-line p-6 text-center text-ink-soft">
+        <div className="card p-6 text-center text-ink-soft">
           尚無 run——資料源目前沒有任何執行紀錄。
         </div>
       )}
 
-      <ul className="flex flex-col gap-2" aria-busy={loading}>
-        {runs.map((r) => {
-          // Line 2 (above): the runtime chip renders FIRST when the
-          // 2026-12-01 amendment field carries ids; otherwise the row is
-          // the methodology-only fallback. durationText is always null
-          // here: RunSummary has no end field, and a list row never claims
-          // or dashes what the data cannot support (detail page owns that).
-          const m = runRowModel(r);
-          return (
-            <li key={m.runId} className="relative">
-              <a
-                href={`#/run/${encodeURIComponent(m.runId)}`}
-                className="block bg-panel rounded-md p-3 border border-line hover:border-primary/50 min-h-[40px]"
-              >
-                {/* line 1 — objective */}
-                <div className="font-semibold text-ink max-w-[60ch] truncate"
-                  title={m.hasTitle ? r.title ?? undefined : undefined}>
-                  {m.objective}
-                </div>
-                {/* line 2 — runtime / source / methodology / status / progress.
-                    The runtime chip renders FIRST when the amendment field
-                    carries ids; pre-amendment rows keep the methodology-only
-                    fallback (no dash, no invented runtime). */}
-                <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs">
-                  {m.runtimeIds && <RuntimeChip ids={m.runtimeIds} />}
-                  <MethodologyBadge methodology={m.source} />
-                  <StatusChip status={m.status} />
-                  <NoDevActivityChip devActivity={r.dev_activity} />
-                  {m.timing.durationText && (
-                    <span className="text-ink-soft">耗時 {m.timing.durationText}</span>
-                  )}
-                  <span className="text-ink-soft">階段 {m.progress.text}</span>
-                </div>
-                {/* line 3 — started + run_id (secondary monospace; copy sits right) */}
-                <div className="mt-1.5 flex flex-wrap items-center gap-x-3 pr-24 text-xs text-ink-soft">
-                  {m.timing.started && <span>開始 {fmtTime(m.timing.started)}</span>}
-                  <span className="font-mono">{m.runId}</span>
-                </div>
-              </a>
-              <div className="absolute bottom-2 right-2">
-                <CopyButton text={m.runId} />
-              </div>
-            </li>
-          );
-        })}
-      </ul>
+      {!error && runs.length > 0 && (
+        <table id="runs-list" className="runs-table">
+          <caption className="sr-only">
+            Argus 執行紀錄列表；{masterDetail ? "選取一列於右欄查看詳情" : "按 Enter 或點擊進入詳情"}。
+          </caption>
+          <TableHead />
+          <tbody aria-busy={loading}>
+            {runs.map((r) => {
+              // Cells come from the SHARED runRow model (honesty rules live
+              // there): durationText is always null in a list row — the
+              // detail page owns end/duration, never a dash here.
+              const m = runTableCells(r);
+              const selected = masterDetail && selectedId === m.runId;
+              return (
+                <tr
+                  key={m.runId}
+                  tabIndex={0}
+                  className={`runs-row${selectedRowClass(selectedId, m.runId, masterDetail)}`}
+                  onClick={() => onOpen(m.runId)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") { e.preventDefault(); onOpen(m.runId); }
+                  }}
+                >
+                  <td data-label="Run" className="max-w-[46ch]">
+                    <span className="font-semibold text-ink break-words"
+                          title={m.hasTitle ? r.title ?? undefined : undefined}>
+                      {m.objective}
+                    </span>
+                    {selected && <span className="sr-only">（已選取，詳情於右欄）</span>}
+                    <div className="mt-1.5 flex flex-wrap items-center gap-x-2 text-xs text-ink-soft min-w-0">
+                      <span className="font-mono break-all">{m.runId}</span>
+                      <CopyButton text={m.runId} />
+                    </div>
+                  </td>
+                  <td data-label="Methodology">
+                    <MethodologyBadge methodology={m.methodology} />
+                  </td>
+                  <td data-label="Status">
+                    <div className="flex flex-col gap-1 items-start">
+                      <StatusChip status={m.status} />
+                      <NoDevActivityChip devActivity={m.devActivity} />
+                      <span className="text-xs text-ink-soft">階段 {m.progressText}</span>
+                    </div>
+                  </td>
+                  <td data-label="Runtime">
+                    {m.runtimeIds && <RuntimeChip ids={m.runtimeIds} />}
+                  </td>
+                  <td data-label="Started">
+                    {m.started && <span className="text-sm text-ink-soft">{fmtTime(m.started)}</span>}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
 
       {loading && <p className="text-sm text-ink-soft text-center">載入中…</p>}
 
       {!loading && cursor && (
-        <button onClick={() => void fetchPage(true, cursor)}
-          className="self-center min-h-[40px] px-6 py-2 rounded-md bg-primary text-panel font-semibold hover:bg-primary-hover">
+        <Button variant="primary" className="self-center px-6"
+                onClick={() => void fetchPage(true, cursor)}>
           更多
-        </button>
+        </Button>
       )}
+    </div>
+  );
+
+  if (!masterDetail) return listColumn;
+
+  // >=1280px (spec §4): list 60% / RunDetail component 40% — the SAME
+  // RunDetail, no second implementation; deep-link route pages below 1280
+  // are untouched. Placeholder text claims nothing about data.
+  return (
+    <div className="flex items-start gap-4">
+      <div className="w-[60%]">{listColumn}</div>
+      <aside className="card card-raised detail-panel w-[40%] min-w-0 p-3"
+             aria-label="Run 詳情（選取列）">
+        {selectedId ? (
+          <RunDetail key={selectedId} runId={selectedId} invalidateSignal={invalidateSignal} />
+        ) : (
+          <p className="text-sm text-ink-soft p-2">
+            選取左列任一 run（點擊或 Enter）以在此查看詳情。
+          </p>
+        )}
+      </aside>
     </div>
   );
 }
