@@ -26,6 +26,7 @@ running -> running, else all done -> done, else unknown.
 """
 import base64
 import bisect
+import re
 from datetime import datetime
 
 from .storage import Store
@@ -39,6 +40,13 @@ __all__ = ["instance_info", "list_runs_page", "run_detail",
 #: dataset-id probe — the id shape alone, no table, no flags. The generator
 #: lands in T4; this constant is the contract of the `demo:` grammar.
 SYNTHETIC_DATASET_PREFIX = "demo:"
+
+#: v0.0.4 T4 (review carry F2, binding): the probe grammar is ANCHORED —
+#: ^demo: on the dataset id, NEVER a substring test. 'my-demo-2026' and
+#: 'xdemo:2' are real-data ids and must stay unlisted; 'demo:seed1' is the
+#: generator's shape. tests/test_backend_demo.py::test_prefix_grammar_trap
+#: pins both directions; substring/colon-drop mutations go RED there.
+_SYNTHETIC_ID_RE = re.compile("^" + re.escape(SYNTHETIC_DATASET_PREFIX))
 
 #: R-M / ADR-0004: what GET /api/v1/instance honestly reports.
 CONTRACT_VERSION = "0.0.3"
@@ -448,6 +456,6 @@ def stats_view(store: Store) -> dict:
         # honest synthetic probe (design §4): dataset ids in the raw store
         # carrying the `demo:` prefix — listed iff present, never faked.
         "synthetic_datasets": sorted(
-            {raw["dataset_id"] for raw in store.iter_raw()
-             if str(raw["dataset_id"]).startswith(SYNTHETIC_DATASET_PREFIX)}),
+            {str(raw["dataset_id"]) for raw in store.iter_raw()
+             if _SYNTHETIC_ID_RE.match(str(raw["dataset_id"]))}),
     }
