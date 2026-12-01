@@ -197,7 +197,8 @@ pin 死的 StatsResponse 沒有 runtime roster 欄，而往 InstanceInfo 加欄*
    路径）、`latest_interpretation` 的 methodology/evidence 指到
    **canonical event_id**（R-A）。
 3. **API 面**：`/api/v1/runs`（含 `runtime=` 过滤）、detail（tools 配对）、
-   `/events`、`/interpretation`、`/instance.dataset_ids`。
+   `/api/v1/runs/{run_id}/events`、`/interpretation`、`/instance.dataset_ids`。
+- canonical payload 欄位級形態（免走 400 迴圈）：`tool_call`=`ToolCallPayload{name, args_excerpt}`；`message`=MessagePayload{role, text…}；其餘九 kind 見 `contracts/argus-event-protocol.md` 欄位表（此處刻意不複製——單一事實源）。
 4. **replay 等式**：`derive_all(store, dataset_id=…)` 与库内 canonical 相
    等（RF3）——这逼你的 `context_from_raws` 真正只用 raw 表。
 5. **降级**：拿掉注册后重放 §3 表的行为（直接断言，别靠 log 目测）。
