@@ -20,7 +20,7 @@ const ALIAS_CLASS =
 
 const FILES = [
   "views/RunDetail.tsx", "views/InterpretationPanel.tsx", "views/Datasources.tsx",
-  "views/RunsList.tsx", "views/shared.tsx", "App.tsx",
+  "views/RunsList.tsx", "views/StatsCards.tsx", "views/shared.tsx", "App.tsx",
 ];
 
 describe("alias retirement (v0.0.3.2 T5)", () => {

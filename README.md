@@ -50,6 +50,32 @@ Env knobs the factory reads: `ARGUS_DB` (store path, default
 e.g. docker). `web/dist` missing degrades to an honest JSON placeholder — the
 API surface never depends on the build.
 
+### Demo dataset generator (v0.0.4 T4)
+
+`python -m argus.demo seed [--store PATH] [--count N] [--seed S]`
+(or `argus.demo seed <dir>` — `<dir>` is the store directory holding
+`argus.db`) synthesizes a realistic Hermes home and imports it through
+the SAME door the real importer uses (ruling R-G, no bypass): every demo
+event's provenance unfolds to the generated `state.db` rows under
+`<store-dir>/demo-homes/`, and the corpus covers every shape —
+superpowers full brainstorm→plan→implement→verify→review, declared-only,
+unrecognized, non-dev, failed, running (unterminated) and a transcript-
+pruned run (honest `unknown` — never defaulted to done). Timestamps
+spread over 30 days deterministically from `--seed` (default 42).
+Dataset ids carry the anchored `demo:` grammar the `/stats`
+`synthetic_datasets` probe matches — the dashboard's 「示範資料（合成，
+經正常匯入管線）」 banner is driven by that field ONLY.
+
+```sh
+python3 -m argus.demo seed ./argus-data --count 10   # seed a store
+python3 -m argus.demo verify                          # seed temp store, print stats table
+```
+
+**The product never seeds itself** (Ruling F1, 12/02): no boot-time
+import — seeding is a deliberate operator command. Re-running `seed`
+with the same `(--seed, --count)` over the same store replays
+all-duplicate through the import manifest (zero rewrite).
+
 **Docker (PARTIAL):** [`docker/compose.yml`](docker/compose.yml) +
 [`docker/Dockerfile`](docker/Dockerfile) are a multi-stage build (node 24
 dashboard build → python 3.13-slim `pip install .`, port 8230, `/data`

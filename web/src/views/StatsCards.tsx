@@ -1,0 +1,271 @@
+// v0.0.4 T4 — Runs 頁統計卡 (design spec §4; F1 unblocked by the OWNER
+// 12/01 amendment, /stats endpoint landed T3).
+//
+// ALL numbers flow from GET /api/v1/stats through the PURE model below —
+// the frontend never carries a constant count (plan iron law; pinned by
+// StatsCards.test.ts "anti-constant discipline"). Missing field -> the
+// v0.0.3.1 "Not available" word (an absent fact is not a zero and not a
+// skeleton forever); a present 0 renders as a true "0".
+//
+// Honesty surfaces the model MUST keep:
+//   * by_status is the FOUR-bucket projection (done/failed/running/
+//     unknown — R-T3-1 footnote); status is dual-coded (dot + word, never
+//     color-only); the unknown chip rides the NEUTRAL tone.
+//   * the duration card always footnotes its denominator ("<n> runs 計入")
+//     — unterminated runs are excluded by the server, never estimated.
+//   * the methodology mini-bar divides by totals.runs with a 0-division
+//     guard (share null -> the segment renders as a badge, never NaN%).
+//   * the demo banner keys off stats.synthetic_datasets ONLY (server-side
+//     `demo:` prefix probe) — click unfolds the honest origin sentence.
+//
+// Layout (spec §4): one row of FOUR cards at >=1280px (xl breakpoint),
+// two-column fold on narrow screens (grid-cols-2 @420px verified by the
+// T4 shots). Card chrome = the shared .card system.
+
+import { useState } from "react";
+import type { RunStatus, StatsResponse } from "../api";
+import { methodologyTone } from "../runRow";
+import { Badge, type BadgeTone } from "./shared";
+
+export const NOT_AVAILABLE = "Not available";
+
+export interface StatusCell {
+  status: RunStatus;
+  /** dual-coding half 1: the word label (never color-only). */
+  label: string;
+  /** null == field absent -> "Not available"; 0 is a REAL zero. */
+  count: number | null;
+  /** dual-coding half 2: the tokens.css tone (sole mapping table). */
+  tone: BadgeTone;
+}
+
+export interface MethodologyCell {
+  name: string;
+  count: number | null;
+  /** count / totals.runs, null when either side is missing or runs == 0
+   *  (0-division guard — the bar segment falls back to equal width). */
+  share: number | null;
+}
+
+export interface StatsCardModel {
+  kind: "total" | "status" | "duration" | "methodology";
+  label: string;
+  /** every rendered number arrives here as a string derived from the
+   *  payload; "Not available" is the ONLY filler. */
+  value: string;
+  hint?: string;
+  statuses?: StatusCell[];
+  segments?: MethodologyCell[];
+}
+
+export interface StatsViewModel {
+  cards: StatsCardModel[];
+  banner: { datasets: string[] } | null;
+}
+
+const STATUS_BUCKETS: Array<{ status: RunStatus; label: string; tone: BadgeTone }> = [
+  { status: "done", label: "完成", tone: "success" },
+  { status: "failed", label: "失敗", tone: "error" },
+  { status: "running", label: "進行中", tone: "running" },
+  // R-T3-1: the 4th bucket is real — neutral tone, never an alarm.
+  { status: "unknown", label: "未知", tone: "neutral" },
+];
+
+function isNum(v: unknown): v is number {
+  return typeof v === "number" && Number.isFinite(v);
+}
+
+/** avg ms -> readable span (same shape discipline as runRow.fmtDuration). */
+function fmtDuration(ms: number): string {
+  const s = ms / 1000;
+  if (s < 90) return `${Math.max(1, Math.round(s))} 秒`;
+  const m = s / 60;
+  if (m < 90) return `${m.toFixed(m < 10 ? 1 : 0)} 分`;
+  return `${(m / 60).toFixed(1)} 小時`;
+}
+
+/** THE pure card model — tests import this directly (StatsCards.test.ts).
+ *  data == null/undefined is the honest pre-flight/error state: four
+ *  cards, every value "Not available", no banner claim either way. */
+export function statsViewModel(
+  data?: StatsResponse | null,
+): StatsViewModel {
+  const totals = data?.totals;
+  const runs = isNum(totals?.runs) ? totals!.runs : null;
+
+  const total: StatsCardModel = {
+    kind: "total",
+    label: "執行總數",
+    value: runs === null ? NOT_AVAILABLE : String(runs),
+    hint: data?.window?.since && data?.window?.until
+      ? `視窗 ${data.window.since.slice(0, 10)} → ${data.window.until.slice(0, 10)}`
+      : undefined,
+  };
+
+  const byStatus = totals?.by_status as Record<string, unknown> | undefined;
+  const statuses: StatusCell[] = STATUS_BUCKETS.map((b) => {
+    const v = byStatus?.[b.status];
+    return { status: b.status, label: b.label, tone: b.tone,
+             count: isNum(v) ? v : null };
+  });
+  const statusSum = statuses.every((s) => s.count !== null)
+    ? String(statuses.reduce((a, s) => a + (s.count ?? 0), 0))
+    : NOT_AVAILABLE;
+
+  const dur = data?.duration;
+  const duration: StatsCardModel = {
+    kind: "duration",
+    label: "平均時長",
+    value: isNum(dur?.avg_ms) ? fmtDuration(dur!.avg_ms) : NOT_AVAILABLE,
+    // denominator footnote ONLY when the server asserted a count (missing
+    // object -> no fabricated number next to "runs 計入").
+    hint: isNum(dur?.count) ? `${dur!.count} runs 計入` : undefined,
+  };
+
+  let segments: MethodologyCell[] | undefined;
+  let methValue: string;
+  if (data?.by_methodology && typeof data.by_methodology === "object") {
+    const entries = Object.entries(data.by_methodology).filter(([, n]) => isNum(n));
+    segments = entries
+      .sort((a, b) => (b[1] as number) - (a[1] as number) || (a[0] < b[0] ? -1 : 1))
+      .map(([name, count]) => ({
+        name,
+        count: count as number,
+        share: runs !== null && runs > 0 ? (count as number) / runs : null,
+      }));
+    // card headline: the corpus size the distribution splits (data-derived
+    // fallback to the segment sum when totals is absent).
+    methValue = String(runs ?? segments.reduce((a, s) => a + (s.count ?? 0), 0));
+  } else {
+    methValue = NOT_AVAILABLE;
+  }
+  const methodology: StatsCardModel = {
+    kind: "methodology",
+    label: "方法論分布",
+    value: methValue,
+    segments,
+  };
+
+  const sd = data?.synthetic_datasets;
+  const banner = Array.isArray(sd) && sd.length > 0 ? { datasets: sd } : null;
+
+  return {
+    cards: [
+      total,
+      { kind: "status", label: "狀態", value: statusSum, statuses },
+      duration,
+      methodology,
+    ],
+    banner,
+  };
+}
+
+// ------------------------------------------------------------------ faces
+
+function SyntheticBanner({ datasets }: { datasets: string[] }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="card p-3 border-warning/50" data-testid="synthetic-banner">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className="flex items-center gap-2 text-sm text-ink w-full text-left"
+      >
+        <Badge tone="warning" title="synthetic data">
+          <span className="min-w-0 whitespace-normal">示範資料（合成，經正常匯入管線）</span>
+        </Badge>
+        <span className="text-ink-soft">
+          {datasets.length} 個示範資料集 — 點擊查看來源
+        </span>
+      </button>
+      {open && (
+        <div className="mt-2 text-xs text-ink-soft flex flex-col gap-1">
+          <p>
+            這個 store 的資料由 <code className="font-mono">python -m argus.demo seed</code>
+            {" "}產生：合成一個真實格式的 Hermes home，再經<b>正門匯入管線</b>
+            （與任何歷史匯入同一條 ingest door）入庫——產品啟動從不自動 seed。
+            每一筆事件的 provenance 都能展開到那個產生檔的原始列。
+          </p>
+          <ul className="font-mono break-all">
+            {datasets.map((d) => <li key={d}>{d}</li>)}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function StatsCards({
+  data, error,
+}: { data?: StatsResponse | null; error?: string | null }) {
+  // An error payload is the "field absent" case at the whole-request
+  // level: the model renders its honest all-Not-available face
+  // (data=null), the footnote states WHY — never a skeleton forever,
+  // never zeros.
+  const v = statsViewModel(error ? null : data);
+  return (
+    <div className="stats-cards flex flex-col gap-2" aria-label="統計卡">
+      {v.banner && <SyntheticBanner datasets={v.banner.datasets} />}
+      {error && (
+        <p className="text-xs text-ink-soft">
+          統計載入失敗（{error}）——以下卡片如實顯示 Not available。
+        </p>
+      )}
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-2">
+        {v.cards.map((c) => (
+          <div key={c.kind} className="card p-4 min-w-0" data-testid={`stats-card-${c.kind}`}>
+            <div className="text-xs text-ink-soft">{c.label}</div>
+            <div className="mt-1 text-xl font-semibold text-ink break-words">{c.value}</div>
+            {c.hint && <div className="mt-0.5 text-xs text-ink-soft">{c.hint}</div>}
+            {c.statuses && (
+              <div className="mt-2 flex flex-wrap gap-x-2 gap-y-1">
+                {c.statuses.map((s) => (
+                  <Badge key={s.status} tone={s.tone} title={`${s.status}: ${s.count ?? NOT_AVAILABLE}`}>
+                    <span className="min-w-0 whitespace-normal">
+                      {s.label} {s.count === null ? NOT_AVAILABLE : s.count}
+                    </span>
+                  </Badge>
+                ))}
+              </div>
+            )}
+            {c.segments && (
+              <div className="mt-2 flex flex-col gap-1">
+                {/* stacked mini-bar; equal-width fallback when share is
+                    null (no denominator -> no fake proportion) */}
+                {c.segments.length > 0 && (
+                  <div className="flex h-2 rounded overflow-hidden bg-surface-muted"
+                       aria-hidden>
+                    {c.segments.map((s) => (
+                      <div key={s.name}
+                           className={s.name === "superpowers" ? "bg-success"
+                                 : s.name.startsWith("declared:") ? "bg-info"
+                                 : "bg-neutral"}
+                           style={{ width: `${(s.share ?? 1 / (c.segments!.length || 1)) * 100}%` }} />
+                    ))}
+                  </div>
+                )}
+                {c.segments.map((s) => (
+                  <div key={s.name} className="flex items-center gap-1 text-xs min-w-0">
+                    <Badge tone={methodologyTone(s.name)} title={s.name}>
+                      <span className="font-mono min-w-0 whitespace-normal break-all">
+                        {s.name === "unrecognized" ? "未識別" : s.name}
+                      </span>
+                    </Badge>
+                    <span className="text-ink-soft">
+                      {s.count === null ? NOT_AVAILABLE : s.count}
+                      {s.share !== null && ` · ${Math.round(s.share * 100)}%`}
+                    </span>
+                  </div>
+                ))}
+                {c.segments.length === 0 && (
+                  <span className="text-xs text-ink-soft">尚無 run，無分布可顯示。</span>
+                )}
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

@@ -125,6 +125,8 @@ Argus 是一個 **Standalone、Local-first、Agent-Agnostic 的 Observability Pl
 
 ### v0.0.4 — Extensibility Hardening(依賴 v0.0.3)【OWNER 12/01 改道:原 Multi-Runtime 實作延後】
 
+- **進度(12/02)**:T1 RuntimeRegistry 接縫(零核心 diff 證明)、T2 `iter_raw` 分塊、T3 `GET /api/v1/stats`、T4 demo 產生器＋統計卡 UI 已落地——demo 用法見 README「Demo dataset generator (v0.0.4 T4)」節。
+
 - **改道理由(OWNER 指令)**:先不加入 Claude Code／Codex／其他 agents;本版只**確保現有 code 易擴充**（接縫存在且經測試證明),真實多 runtime 對接往後另排。原 Scope 逐項保留於下方「延後」,未刪除。
 - **本版 Goals**:把「接新 runtime 不該動核心」從宣稱變成**可測試保證**;維持 Hermes runtime + superpowers／unrecognized 為唯一在運作的現況。
 - **本版 Scope**:

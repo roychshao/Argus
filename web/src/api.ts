@@ -121,6 +121,26 @@ export interface InterpretationResponse {
   history: InterpretationRecord[];
 }
 
+// GET /api/v1/stats — v0.0.4 T3 contract amendment (OWNER approved 12/01),
+// openapi StatsResponse VERBATIM (additionalProperties:false on every
+// object). Note the pieces the card model depends on: by_status carries the
+// FOURTH 'unknown' bucket (R-T3-1 footnote — sum(by_status) == totals.runs
+// is the honesty law), duration.count is the denominator the avg card must
+// expose, and synthetic_datasets (the `demo:` probe) is the ONLY source
+// the UI demo banner may key off. Staleness (openapi description, binding
+// for clients): /stats is NOT event-driven — refetch on the SAME cadence
+// that invalidates the runs list (SSE frame -> refetch both).
+export interface StatsResponse {
+  totals: {
+    runs: number;
+    by_status: { done: number; running: number; failed: number; unknown: number };
+  };
+  by_methodology: Record<string, number>;
+  duration: { avg_ms: number | null; p50_ms: number | null; count: number };
+  window: { since: string | null; until: string | null };
+  synthetic_datasets: string[];
+}
+
 export interface ListRunsParams {
   runtime?: string;
   methodology?: string;
@@ -193,3 +213,6 @@ export const listRunEvents = (d: DataSourceEntry, runId: string, afterSeq?: numb
 
 export const getRunInterpretation = (d: DataSourceEntry, runId: string): Promise<InterpretationResponse> =>
   request(d, `/api/v1/runs/${encodeURIComponent(runId)}/interpretation`);
+
+export const getStats = (d: DataSourceEntry): Promise<StatsResponse> =>
+  request(d, "/api/v1/stats");

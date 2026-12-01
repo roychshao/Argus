@@ -14,10 +14,11 @@
 // identical to v0.0.3.1 (no regressions).
 
 import { useCallback, useEffect, useState } from "react";
-import { listRuns, type DataSourceEntry, type ListRunsParams, type RunSummary } from "../api";
+import { getStats, listRuns, type DataSourceEntry, type ListRunsParams, type RunSummary, type StatsResponse } from "../api";
 import { loadEntries } from "../registry";
 import { runRowModel, type RunRowSource } from "../runRow";
 import RunDetail from "./RunDetail";
+import StatsCards from "./StatsCards";
 import {
   StatusChip, MethodologyBadge, NoDevActivityChip, CopyButton, fmtTime,
   ErrorPanel, RuntimeChip, Button, Input, Select, Tabs, useViewportWidth,
@@ -111,6 +112,13 @@ export default function RunsList({ invalidateSignal }: { invalidateSignal?: numb
   const [cursor, setCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // v0.0.4 T4: the stats cards ride the SAME invalidation cadence as the
+  // list (openapi /stats staleness rule: the endpoint is not event-driven,
+  // so "refetch on the list-invalidate cadence" is THE client contract).
+  // Filter changes deliberately do NOT refetch stats — /stats ignores
+  // filters (whole-corpus snapshot, design §3).
+  const [stats, setStats] = useState<StatsResponse | null>(null);
+  const [statsError, setStatsError] = useState<string | null>(null);
   const [filters, setFilters] = useState<{ runtime: string; methodology: string; status: string }>({
     runtime: "", methodology: "", status: "",
   });
@@ -143,10 +151,27 @@ export default function RunsList({ invalidateSignal }: { invalidateSignal?: numb
     [ds, filters],
   );
 
+  const fetchStats = useCallback(async () => {
+    if (!ds) return;
+    try {
+      setStats(await getStats(ds));
+      setStatsError(null);
+    } catch (e) {
+      setStats(null);
+      setStatsError(e instanceof Error ? e.message : String(e));
+    }
+  }, [ds]);
+
   useEffect(() => {
     void fetchPage(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, filters.runtime, filters.methodology, filters.status]);
+
+  // stats refetch: mount / datasource switch + the SSE invalidation tick —
+  // the same cadence the list refetch uses (see the state comment above).
+  useEffect(() => {
+    void fetchStats();
+  }, [fetchStats, active, invalidateSignal]);
 
   // SSE frame -> invalidate the current page fetch (never a fake row insert).
   // App-level debounce keeps a burst to one refetch; appended "更多" pages
@@ -168,6 +193,10 @@ export default function RunsList({ invalidateSignal }: { invalidateSignal?: numb
 
   const listColumn = (
     <div className="flex flex-col gap-4 min-w-0">
+      {/* v0.0.4 T4 stats cards — the TOP slot of the list (design §4);
+          all values arrive from /stats via the pure model, never a
+          frontend constant. */}
+      <StatsCards data={stats} error={statsError} />
       {datasources.length > 1 && (
         <Tabs items={datasources.map((d) => d.name)} active={active} onChange={setActive}
               ariaLabel="資料源" controlsId="runs-list" />
