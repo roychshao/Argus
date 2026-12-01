@@ -113,7 +113,7 @@ Argus 是一個 **Standalone、Local-first、Agent-Agnostic 的 Observability Pl
 
 ### v0.0.5 — Multi-Methodology Support(依賴 v0.0.4)
 
-- **Scope**:Methodology Adapters:Superpowers、Kanban-based、native/未結構化(自動呈現);辨識只依決定性證據(fingerprint/declared),無命中一律 `unrecognized`——ADR-0002。Kanban 工作流語義在此版。各方法論可依 adapter 顯示剖面走不同前端呈現(剖面欄=ADR-0003 §5);非開發活動的 run 照常顯示＋「未觀察到開發活動」標註。
+- **Scope**:Methodology Interpreter（12/01 定名，原 Methodology Adapter）:Superpowers、Kanban-based、native/未結構化(自動呈現)；辨識只依決定性證據(fingerprint/declared),無命中一律 `unrecognized`——ADR-0002。Kanban 工作流語義在此版。各方法論可依 interpreter 顯示剖面走不同前端呈現(剖面欄=ADR-0003 §5);非開發活動的 run 照常顯示＋「未觀察到開發活動」標註。
 - **Acceptance**:可識別者正確標註;不可識別者走一般 Run/Event 視圖且資料完整;新增方法論不改 Core。
 - **Multi-Datasource / Multi-Instance（12/01 補記）**:跨 Argus Instance 聚合瀏覽規劃（Registry 已支援多條目註冊與切換——v0.0.3；聚合視圖本節才開始「實作」，現況如實標 Planned，不假設已存在）。
 
