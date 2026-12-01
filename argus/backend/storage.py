@@ -43,9 +43,12 @@ under an existing id raises ValueError("id-conflict"). This store never
 issues a mutate or a row-removal statement (append-only by construction —
 grep-verified by tests).
 
-Reads are replay-friendly: iter_raw is fully deterministic (raw_id order),
-canonical_by_run orders by seq, run_ids orders by MIN(occurred_at) with a
-run_id tiebreak, interpretation history by created_at ascending.
+Reads are replay-friendly: iter_raw is fully deterministic (raw_id order)
+and v0.0.4 T2-paged — a keyset walk of raw_id pages, each page one short
+lock hold, so no read can strand another store user behind a whole-corpus
+snapshot; canonical_by_run orders by seq, run_ids orders by
+MIN(occurred_at) with a run_id tiebreak, interpretation history by
+created_at ascending.
 
 Concurrency (v0.0.3.2 T1, design §1): ONE connection serves every thread
 (check_same_thread=False), so EVERY statement on it — reads included, not
@@ -183,6 +186,14 @@ _BUSY_TIMEOUT_MS = 2000  # PRAGMA busy_timeout at connect — see math below
 _BUSY_RETRIES = 3        # bounded: the 4th transient failure re-raises
 _BUSY_BACKOFF_S = 0.05   # linear 50ms steps, slept OUTSIDE the store lock
 
+#: v0.0.4 T2 (design §2): iter_raw keyset page size — the store lock is
+#: taken and released once per page, so an import-scale raw scan can never
+#: hold it longer than one page fetch (the bound test in
+#: tests/test_backend_storage.py measures both sides of that promise).
+#: Callers may override per call via iter_raw(chunk=...); 0/negative is a
+#: programming error and raises.
+RAW_ITER_CHUNK = 2000
+
 
 def _canonical_json(value: object) -> str:
     return json.dumps(value, default=json_bytes_default, **_DUMP)
@@ -319,22 +330,54 @@ class Store:
             "FROM raw WHERE event_id = ?", (event_id,))
         return self._raw_row(rows[0]) if rows else None
 
-    def iter_raw(self, dataset_id: str | None = None) -> Iterator[dict]:
+    def iter_raw(self, dataset_id: str | None = None, *,
+                 chunk: int | None = None) -> Iterator[dict]:
         """Replay order: raw_id (dataset first, then UUIDv7 event_id) —
-        deterministic, never insertion order. The rows are one materialized
-        snapshot taken under the lock (T1); the generator replays it, so a
-        caller may safely call back into the store while iterating."""
+        deterministic, never insertion order; callers may safely call back
+        into the store while iterating.
+
+        v0.0.4 T2 (design §2): the scan is KEYSET-PAGED — every page is one
+        short ``_read`` hold (SELECT ... WHERE raw_id > cursor ORDER BY
+        raw_id LIMIT chunk), then the lock is released and the page is
+        processed out of the critical section. The page key is the replay
+        order key itself (raw_id, the TEXT PRIMARY KEY — its auto-index
+        serves the range+order walk), not the rowid: rowid order is
+        insertion order, which this store promises never to expose
+        (module docstring; tests/test_backend_import.py blood-lineage).
+        Bounded lock hold is therefore the same guarantee at a strictly
+        better tail than the old one-breath whole-corpus snapshot, with
+        zero change to row content, ordering, dedup or manifest semantics.
+        Visibility honesty: rows COMMITTED while the walk is in flight may
+        appear (append-only keys march forward) where the old single
+        snapshot would have frozen them out — for an append-only store with
+        idempotent imports, the paged walk is the more current read, never
+        a stale or torn one; every row committed before the walk STARTED is
+        always present (raw_ids are UUIDv7-ordered, monotone in time).
+        Memory is also bounded now: one page is materialized at a time."""
+        if chunk is None:
+            chunk = RAW_ITER_CHUNK
+        if chunk < 1:
+            raise ValueError(f"chunk must be >= 1, got {chunk}")
         if dataset_id is None:
-            rows = self._read(
-                "SELECT raw_id, received_at, dataset_id, runtime, native_id, payload "
-                "FROM raw ORDER BY raw_id"
-            )
+            sql = ("SELECT raw_id, received_at, dataset_id, runtime, "
+                   "native_id, payload FROM raw "
+                   "WHERE raw_id > ? ORDER BY raw_id LIMIT ?")
+            prefix: tuple = ()
         else:
-            rows = self._read(
-                "SELECT raw_id, received_at, dataset_id, runtime, native_id, payload "
-                "FROM raw WHERE dataset_id = ? ORDER BY raw_id", (dataset_id,)
-            )
-        return (self._raw_row(row) for row in rows)
+            sql = ("SELECT raw_id, received_at, dataset_id, runtime, "
+                   "native_id, payload FROM raw "
+                   "WHERE dataset_id = ? AND raw_id > ? ORDER BY raw_id LIMIT ?")
+            prefix = (dataset_id,)
+
+        def paged():
+            after = ""  # every raw_id sorts above the empty-string floor
+            while True:
+                rows = self._read(sql, (*prefix, after, chunk))
+                if not rows:
+                    return
+                after = rows[-1][0]
+                yield from (self._raw_row(row) for row in rows)
+        return paged()
 
     @staticmethod
     def _raw_row(row) -> dict:

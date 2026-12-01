@@ -544,3 +544,163 @@ def test_write_ops_share_the_busy_retry(store, monkeypatch):
     finally:
         store._con = real
     assert conn.calls == 1 + storage._BUSY_RETRIES
+
+
+# ------------------------------------------------- v0.0.4 T2: bounded holds
+# Lock-hold bound during an import-scale raw scan (design spec §2).
+#
+# Baseline (measured at BASE f32024f with .superpowers/sdd-v004/baseline_t2.py
+# on this repo's SQLite 3.4x / this container; numbers go to task-2-report.md):
+#   50k-row corpus  : single-breath iter_raw lock hold  med 72ms (max 80ms)
+#                     concurrent reader max-wait      ~138ms
+#   250k-row corpus : single-breath lock hold         med 406ms (max 414ms)
+#                     concurrent reader max-wait      ~518ms
+# Derived bound (task ruling): target <= max(250ms, baseline_hold/8)
+#   = max(250ms, 72ms/8) = 250ms — the FLOOR wins (9ms < 250ms).
+# A 50k corpus cannot exceed a 250ms floor at BASE, so the bound test scales
+# the same seed shape to 250k rows where BASE breaches it (518ms > 250ms):
+# RED at BASE, GREEN with per-page keyset holds (measured max-wait ~13ms
+# for the raw_id-keyset implementation).
+# gc is disabled for the measured phase: gen2 pauses from materializing
+# 250k-row tuples measure 300ms+ and are NOISE this bound does not police
+# (the bound is about store-lock hold, not interpreter jitter).
+#
+# ARGUS_T2_ROWS overrides the corpus size for mutation forensics only.
+
+import gc
+import os
+import threading
+import time
+
+from argus.backend.query import list_runs_page
+from argus.events import new_event_id
+
+T2_CORPUS = int(os.environ.get("ARGUS_T2_ROWS", "250000"))
+T2_PHASE_S = 2.0          # hammered window
+T2_READ_BOUND_S = 0.250   # max(250ms, baseline_hold/8) — see derivation above
+
+
+def _t2_seed_corpus(store, rows):
+    """Import-scale raw rows via the store's own write API (append-only,
+    raw_id order = dataset then UUIDv7 — the real replay shape)."""
+    for i in range(rows):
+        store.write_raw({
+            "raw_id": f"raw://t2seed/{new_event_id()}",
+            "received_at": "2026-11-01T00:00:00+00:00",
+            "dataset_id": "t2seed", "runtime": "hermes",
+            "native_id": f"n-{i}",
+            "payload": {"role": "user", "text": f"row {i} " + "x" * 64},
+        })
+
+
+def test_concurrent_list_runs_bounded_during_import_scale_raw_scan(store):
+    """While threads keep the raw plane busy at import scale — a replay
+    scanner looping iter_raw (the /instance + derive_all read shape) and an
+    import-like writer appending rows — a list_runs read must complete
+    within the derived bound. BASE fails: the full-corpus snapshot is ONE
+    lock hold (med ~406ms at this scale), so reads queue behind it."""
+    import shutil
+    if shutil.disk_usage(os.path.dirname(store.path)).free < 400_000_000:
+        pytest.skip("import-scale corpus needs ~400 MB of scratch in tmp")
+    _t2_seed_corpus(store, T2_CORPUS)
+    # canonical runs so list_runs_page exercises the real multi-read path
+    for r in range(5):
+        for s in range(4):
+            ev = canonical_event(new_event_id(), run_id=f"t2-run-{r}", seq=s,
+                                 occurred_at=f"2026-11-0{r + 1}T00:00:0{s}Z")
+            store.put_canonical(ev)
+
+    stop = threading.Event()
+    errors, waits, written = [], [], []
+
+    def scanner():
+        try:
+            while not stop.is_set():
+                n = 0
+                for _ in store.iter_raw():
+                    n += 1
+        except Exception as exc:  # noqa: BLE001
+            errors.append(f"scanner: {exc!r}")
+
+    def importer():  # write shape of a live import (raw twin + canonical)
+        try:
+            k = 0
+            while not stop.is_set():
+                eid = new_event_id()
+                store.write_raw({
+                    "raw_id": f"raw://t2imp/{eid}",
+                    "received_at": "2026-11-01T00:00:00+00:00",
+                    "dataset_id": "t2imp", "runtime": "hermes",
+                    "native_id": f"i-{k}",
+                    "payload": {"role": "user", "text": f"imp {k}"},
+                })
+                store.put_canonical(canonical_event(
+                    eid, run_id="t2-imp-run", seq=k,
+                    occurred_at=f"2026-11-12T0{k % 10:02d}:00:00Z"))
+                written.append(eid)
+                k += 1
+        except Exception as exc:  # noqa: BLE001
+            errors.append(f"importer: {exc!r}")
+
+    def measured():  # the read the bound protects: GET /api/v1/runs page
+        try:
+            while not stop.is_set():
+                t0 = time.monotonic()
+                page = list_runs_page(store, limit=25)
+                waits.append(time.monotonic() - t0)
+                assert page["items"]
+        except Exception as exc:  # noqa: BLE001
+            errors.append(f"reader: {exc!r}")
+
+    gc.collect()
+    gc.disable()
+    try:
+        ths = [threading.Thread(target=f) for f in (scanner, importer, measured)]
+        for t in ths:
+            t.start()
+        time.sleep(T2_PHASE_S)
+        stop.set()
+        for t in ths:
+            t.join(timeout=30)
+    finally:
+        gc.enable()
+
+    assert not errors, errors[:5]
+    assert waits, "no measured reads"
+    worst = max(waits)
+    assert worst <= T2_READ_BOUND_S, (
+        f"list_runs waited {worst * 1000:.0f}ms > bound "
+        f"{T2_READ_BOUND_S * 1000:.0f}ms ({len(waits)} reads, "
+        f"p50={sorted(waits)[len(waits) // 2] * 1000:.1f}ms) — "
+        "raw scan holds the store lock for a whole snapshot")
+
+    # correctness carry: nothing lost by paging — every committed row is in
+    # the final quiescent snapshot, in raw_id order, no duplicates.
+    ids = [r["raw_id"] for r in store.iter_raw()]
+    assert ids == sorted(ids) and len(ids) == len(set(ids))
+    assert set(f"raw://t2imp/{e}" for e in written) <= set(ids)
+    assert len(ids) >= T2_CORPUS + len(written)
+
+
+def test_iter_raw_keyset_pages_equal_one_breath(store):
+    """The chunked read shape is a PURE refactor of the snapshot read: same
+    rows, same raw_id order, same dataset filter — page size must not show.
+    Pins the contract the blood-lineage tests ride (dedup/manifest untouched)."""
+    from argus.backend import storage as _st
+    assert _st.RAW_ITER_CHUNK == 2000
+    for ds in ("a-ds", "b-ds"):
+        for i in range(40):
+            store.write_raw(raw_record(
+                event_id=new_event_id(), dataset_id=ds))
+    one_breath = [r["raw_id"] for r in store.iter_raw()]
+    assert one_breath == sorted(one_breath)
+    assert len(one_breath) == 80
+    for chunk in (1, 7, 2000):
+        assert [r["raw_id"] for r in store.iter_raw(chunk=chunk)] == one_breath
+        assert [r["raw_id"] for r in
+                store.iter_raw("b-ds", chunk=chunk)] == sorted(
+            x for x in one_breath if x.startswith("raw://b-ds/"))
+    assert list(store.iter_raw("missing-ds", chunk=3)) == []
+    for bad in (0, -1):
+        with pytest.raises(ValueError):
+            list(store.iter_raw(chunk=bad))
