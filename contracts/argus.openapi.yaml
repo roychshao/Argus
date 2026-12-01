@@ -678,6 +678,13 @@ components:
         status:
           type: string
           enum: [done, failed, running, unknown]
+        runtime:
+          type: ["string", "null"]
+          description: >-
+            Source runtime id(s) of the run: single id when uniform;
+            comma-joined sorted ids when events span multiple runtimes;
+            null when no events (defensive). Contract amendment 2026-12-01
+            (Roy) — additive, wire-compatible.
         dev_activity:
           type: ["boolean", "null"]
           description: >-

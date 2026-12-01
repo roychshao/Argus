@@ -37,6 +37,7 @@ from fastapi.testclient import TestClient
 from argus.backend.app import create_app
 from argus.backend.importer import import_home
 from argus.backend.ingest import ingest_events
+from argus.backend.query import _summary_row
 from argus.backend.sse import RING_MAX, RECONNECT_TOO_OLD, EventBus
 from argus.backend.storage import Store
 from argus.events import new_event_id
@@ -395,6 +396,64 @@ def test_runs_methodology_and_status_filters(client, store, tmp_path):
                                    ts="2026-03-01T00:02:00+00:00",
                                    payload={"name": "read_file"})))
     assert client.get("/api/v1/runs/sp").json()["dev_activity"] is True
+
+
+# ------------------------------------------------- /runs runtime field
+# Contract amendment 2026-12-01 (Roy): RunSummary.runtime, additive and
+# optional in the schema; query.py projects it with the uniformity rule.
+
+def test_runs_runtime_uniform_single_id(client):
+    _three_runs(client)                       # every event runtime 'hermes'
+    rows = client.get("/api/v1/runs").json()["items"]
+    assert rows
+    for row in rows:
+        validate("RunSummary", row)
+        assert row["runtime"] == "hermes"
+
+
+def test_runs_runtime_mixed_comma_sorted(client):
+    # seeded OUT of sorted order (zeta first) — the wire value MUST be the
+    # sorted join. MUTATION CHECK: drop sorted() in _summary_row -> RED.
+    post_ok(client, batch(
+        mk_event("mix", 0, kind="run_started", payload={"title": "mixed"},
+                 runtime="zeta", ts="2026-04-01T00:00:00+00:00"),
+        mk_event("mix", 1, runtime="alpha", ts="2026-04-01T00:00:30+00:00"),
+        mk_event("mix", 2, kind="run_status", payload={"status": "done"},
+                 runtime="zeta", ts="2026-04-01T00:01:00+00:00")))
+    row = client.get("/api/v1/runs").json()["items"][0]
+    validate("RunSummary", row)
+    assert row["runtime"] == "alpha,zeta"
+
+
+def test_summary_row_runtime_null_defensive(store):
+    """A zero-event run CANNOT exist via the API (Store.run_ids() is event-
+    derived), so the null branch is pinned honestly at the _summary_row
+    unit level with a hand-built facts dict — not a fake HTTP scenario."""
+    f = {"events": [], "title": None, "started": None, "rec": None,
+         "methodology": "unrecognized", "stages": [], "status": "unknown"}
+    row = _summary_row(store, "ghost", f)
+    assert row["runtime"] is None
+    validate("RunSummary", row)               # null is wire-legal
+
+
+def test_runs_runtime_filter_semantics_unchanged(client):
+    # The filter stays SET MEMBERSHIP (`runtime in _runtime_of(f)`), not
+    # equality on the new joined field: 'alpha' matches the mixed run whose
+    # row value is 'alpha,zeta'. And for a uniform run the row's runtime
+    # equals exactly what the filter matched — the pinned relation.
+    post_ok(client, batch(
+        mk_event("mix", 0, kind="run_started", payload={"title": "mixed"},
+                 runtime="zeta", ts="2026-04-01T00:00:00+00:00"),
+        mk_event("mix", 1, runtime="alpha", ts="2026-04-01T00:00:30+00:00")))
+    post_ok(client, batch(
+        mk_event("uni", 0, kind="run_started", payload={"title": "u"},
+                 ts="2026-04-02T00:00:00+00:00")))
+    hits = {r["run_id"]: r for r in client.get(
+        "/api/v1/runs", params={"runtime": "alpha"}).json()["items"]}
+    assert set(hits) == {"mix"} and hits["mix"]["runtime"] == "alpha,zeta"
+    hits = {r["run_id"]: r for r in client.get(
+        "/api/v1/runs", params={"runtime": "hermes"}).json()["items"]}
+    assert set(hits) == {"uni"} and hits["uni"]["runtime"] == "hermes"
 
 
 # -------------------------------------------------------------- run detail

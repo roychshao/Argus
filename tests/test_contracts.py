@@ -274,9 +274,16 @@ def test_query_component_roster_exists():
 def test_run_summary_matches_summary_row_shape():
     row = Run("s").summary_row()
     props = set(Schemas["RunSummary"]["properties"])
-    assert props == (set(row) - {"session_id"}) | {"run_id", "dev_activity"}
-    # dev_activity is the v0.0.2.1 optional addition — everything else stays required
-    assert set(Schemas["RunSummary"]["required"]) == props - {"dev_activity"}
+    # ONE documented ADDITIVE difference (contract amendment 2026-12-01,
+    # Roy): backend-only RunSummary.runtime — trace.py summary_row (plugin
+    # path, frozen) never carries it. ANY other drift fails this exact-
+    # equality assert.
+    assert props == ((set(row) - {"session_id"})
+                     | {"run_id", "dev_activity", "runtime"})
+    # dev_activity and runtime are the two optional additions — everything
+    # else stays required (runtime is NOT in required, wire-compat additive)
+    assert set(Schemas["RunSummary"]["required"]) == props - {"dev_activity",
+                                                              "runtime"}
     status = Schemas["RunSummary"]["properties"]["status"]
     assert status["enum"] == ["done", "failed", "running", "unknown"]  # trace.py 4-value, not EventStatus
 

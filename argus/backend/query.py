@@ -207,9 +207,16 @@ def _facts(store: Store, run_id: str) -> dict:
 # -------------------------------------------------------------------- faces
 
 def _summary_row(store: Store, run_id: str, f: dict | None = None) -> dict:
+    """List-row projection; runtime field per contract amendment 2026-12-01
+    (Roy): the run's source runtime id(s) from _runtime_of(f) — a single id
+    when every event shares one runtime, else the DETERMINISTIC ORDER
+    ','.join(sorted(ids)) (set iteration order is never exposed), else None
+    (defensive: zero-event runs cannot exist via the API — run_ids() is
+    event-derived)."""
     if f is None:
         f = _facts(store, run_id)
     stages = f["stages"]
+    rts = _runtime_of(f)
     row = {
         "run_id": run_id,
         "title": f["title"],
@@ -218,6 +225,8 @@ def _summary_row(store: Store, run_id: str, f: dict | None = None) -> dict:
         "stages_done": sum(1 for s in stages if s["status"] == "done"),
         "stages_total": len(stages),
         "status": f["status"],
+        "runtime": (next(iter(rts)) if len(rts) == 1
+                    else ",".join(sorted(rts)) if rts else None),
     }
     if f["rec"] is not None:                     # optional field: absent ==
         row["dev_activity"] = f["rec"]["dev_activity"]   # never asserted
