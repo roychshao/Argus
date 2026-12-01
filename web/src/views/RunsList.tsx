@@ -3,7 +3,9 @@
 // Runtime / Started (columns binding per brief). Run cell = objective
 // (title, or the honest (未命名 run) fallback) with run_id as a secondary
 // monospace line + CopyButton (40px target kept). The objective never
-// truncates silently: long titles/ids wrap with break rules, no overflow.
+// truncates silently: titles clamp at two lines (.clamp-2), identifiers
+// (run_id/chips) sit on one line with ellipsis (.truncate-1) — the full
+// value always rides title/CopyButton. v0.0.4.1 T1, Roy typography ruling.
 // >=1280px the list pairs with the SAME RunDetail component in a 40% detail
 // column (master-detail; click/Enter selects); below 1280px rows navigate
 // to the existing #/run/<id> route pages, deep links unchanged. <768px the
@@ -17,6 +19,7 @@ import { useCallback, useEffect, useState } from "react";
 import { getStats, listRuns, type DataSourceEntry, type ListRunsParams, type RunSummary, type StatsResponse } from "../api";
 import { loadEntries } from "../registry";
 import { runRowModel, type RunRowSource } from "../runRow";
+import { fullValueTitle } from "../truncate";
 import RunDetail from "./RunDetail";
 import StatsCards from "./StatsCards";
 import {
@@ -260,6 +263,9 @@ export default function RunsList({ invalidateSignal }: { invalidateSignal?: numb
               // detail page owns end/duration, never a dash here.
               const m = runTableCells(r);
               const selected = masterDetail && selectedId === m.runId;
+              // v0.0.4.1 T1 (Roy ruling) row typography: Run 欄 title = .clamp-2
+              // (兩行上限，全值在 title), run_id / chips = .truncate-1 單行
+              // ellipsis（全值在 title + CopyButton）; td 由 theme.css 裁行。
               return (
                 <tr
                   key={m.runId}
@@ -271,13 +277,13 @@ export default function RunsList({ invalidateSignal }: { invalidateSignal?: numb
                   }}
                 >
                   <td data-label="Run" className="max-w-[46ch]">
-                    <span className="font-semibold text-ink break-words"
-                          title={m.hasTitle ? r.title ?? undefined : undefined}>
+                    <span className="font-semibold text-ink clamp-2"
+                          title={fullValueTitle(m.hasTitle ? r.title : null)}>
                       {m.objective}
                     </span>
                     {selected && <span className="sr-only">（已選取，詳情於右欄）</span>}
-                    <div className="mt-1.5 flex flex-wrap items-center gap-x-2 text-xs text-ink-soft min-w-0">
-                      <span className="font-mono break-all">{m.runId}</span>
+                    <div className="mt-1.5 flex items-center gap-x-2 text-xs text-ink-soft min-w-0">
+                      <span className="font-mono truncate-1" title={m.runId}>{m.runId}</span>
                       <CopyButton text={m.runId} />
                     </div>
                   </td>

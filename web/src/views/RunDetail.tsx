@@ -30,6 +30,7 @@ import { deriveRunTiming, deriveRunStatus, timelineRows, type TimelineRow } from
 import { UNTITLED, methodologyState } from "../runRow";
 import { shortId } from "../evidence";
 import { redactedExcerpt } from "../redact";
+import { fullValueTitle } from "../truncate";
 import InterpretationPanel from "./InterpretationPanel";
 import {
   StatusChip, MethodologyBadge, NoDevActivityChip, CopyButton, fmtTime, ErrorPanel,
@@ -54,7 +55,7 @@ function ActivityRow({ tool, index }: { tool: TimelineRow["activities"][number];
     <li key={`${tool.name}:${tool.ts ?? "-"}:${index}`}
         className="text-xs card band-muted p-2">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="font-mono text-ink">{tool.name}</span>
+        <span className="font-mono text-ink truncate-1" title={tool.name}>{tool.name}</span>
         {/* color + text dual-coded; hues as dot only */}
         <span className="inline-flex items-center gap-1 text-ink">
           <span aria-hidden className={`w-2 h-2 rounded-full ${tool.ok ? "bg-success" : "bg-error"}`} />
@@ -97,7 +98,7 @@ function TimelineRowView({ row }: { row: TimelineRow }) {
         className="w-full text-left min-h-[44px] px-3 py-2 flex flex-wrap items-center gap-2"
       >
         <span className="font-semibold text-ink">{row.label}</span>
-        <span className="chip font-mono">{row.kind}</span>
+        <span className="chip font-mono max-w-full" title={row.kind}>{row.kind}</span>
         <StatusChip status={row.status} />
         {row.timeMissing && (
           <span className="chip" title="stage.started 為 null 或無法解析">時間未提供</span>
@@ -112,7 +113,8 @@ function TimelineRowView({ row }: { row: TimelineRow }) {
           {(row.model || row.sessionId) && (
             <p className="text-xs text-ink-soft">
               {row.model && <>model：<code className="font-mono text-ink">{row.model}</code>{" · "}</>}
-              {row.sessionId && <>worker session：<code className="font-mono text-ink">{shortId(row.sessionId)}</code></>}
+              {row.sessionId && <>worker session：<code className="font-mono text-ink truncate-1 inline-block align-bottom"
+                            title={row.sessionId}>{shortId(row.sessionId)}</code></>}
             </p>
           )}
           {row.goalExcerpt && (
@@ -154,8 +156,8 @@ function Overview({ detail }: { detail: RunDetailData }) {
   const hasTitle = Boolean(detail.title?.trim());
   return (
     <section aria-label="Run 總覽" className="card p-4 flex flex-col gap-2">
-      <h1 className="text-lg font-bold text-ink break-words max-w-[70ch]"
-          title={hasTitle ? detail.title ?? undefined : undefined}>
+      <h1 className="text-lg font-bold text-ink clamp-2 max-w-[70ch]"
+          title={fullValueTitle(hasTitle ? detail.title : null)}>
         {hasTitle ? detail.title : UNTITLED}
       </h1>
       <div className="flex flex-wrap gap-2 items-center">
@@ -183,8 +185,10 @@ function Overview({ detail }: { detail: RunDetailData }) {
               {" · "}worker session {detail.stages.filter((s) => s.worker?.session_id).length}/{detail.stages.length} 個階段有記錄</>
           : " 來源未提供"}
       </p>
-      <div className="flex flex-wrap items-center gap-2">
-        <p className="text-xs text-ink-soft font-mono break-all">{detail.run_id}</p>
+      <div className="flex items-center gap-2 min-w-0">
+        {/* run_id = identifier: one line + ellipsis; the FULL value rides
+            title AND the CopyButton (v0.0.4.1 T1). */}
+        <p className="text-xs text-ink-soft font-mono truncate-1" title={detail.run_id}>{detail.run_id}</p>
         <CopyButton text={detail.run_id} />
       </div>
     </section>

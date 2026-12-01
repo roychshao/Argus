@@ -62,14 +62,15 @@ export default function Datasources() {
           return (
             <li key={v.name} className="card p-3 flex flex-col gap-2 min-w-0">
               <div className="flex flex-wrap items-center gap-2 min-w-0">
-                <span className="font-semibold text-ink">{v.name}</span>
+                <span className="font-semibold text-ink truncate-1" title={v.name}>{v.name}</span>
                 {/* non-http kind badge keeps audit-E entries observable */}
                 {v.kindLabel && (
                   <span className="chip font-mono" title="connection_type（來源未提供進一步語義）">
-                    <span className="whitespace-normal break-all">{v.kindLabel}</span>
+                    <span className="truncate-1" title={v.kindLabel}>{v.kindLabel}</span>
                   </span>
                 )}
-                <span className="text-xs text-ink-soft font-mono break-all min-w-0">{v.endpointLabel}</span>
+                {/* endpoint = identifier: one line + ellipsis, full URL on title (T1) */}
+                <span className="text-xs text-ink-soft font-mono truncate-1" title={v.endpointLabel}>{v.endpointLabel}</span>
                 <span className="ml-auto flex gap-1">
                   <Button variant="secondary" onClick={() => void onPing(v.name)} disabled={busy === v.name}>
                     {busy === v.name ? "測試中…" : "測試連線"}
@@ -90,11 +91,13 @@ export default function Datasources() {
                 <Badge tone={v.statusTone} title={`connection status: ${e.status}`}>{v.statusLabel}</Badge>
                 <Badge tone={hasDatasets ? "success" : "neutral"}
                   title="本 instance datasets——由上次成功 ping 快取">
-                  <span className="whitespace-normal break-all">已收資料：{v.datasetsText}</span>
+                  <span className="truncate-1" title={`已收資料：${v.datasetsText}`}>已收資料：{v.datasetsText}</span>
                 </Badge>
               </div>
               <p className="text-xs text-ink-soft">最近接收時間：{v.lastReceivedText}</p>
               {v.lastError && (
+                /* content-wrap: error messages are CONTENT (multi-line ok),
+                   never identifiers — break rules stay (v0.0.4.1 T1 rule). */
                 <p className="text-xs text-error break-all">連線失敗：{v.lastError}</p>
               )}
             </li>

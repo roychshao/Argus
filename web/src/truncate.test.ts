@@ -1,0 +1,135 @@
+// v0.0.4.1 T1 — truncate system guards (Roy typography ruling).
+//  * MODEL cases: the full-value title contract (empty/short/long).
+//    RTL-safe: N/A by design — identifiers are ASCII ids and the ellipsis
+//    side is browser-resolved under unicode-bidi; nothing here to pin.
+//  * STATIC SCAN: identifier containers must never carry break-words/all;
+//    every surviving break-* occurrence is a CONTENT site on the explicit
+//    allowlist below (a reintroduced break on a chip/title/endpoint span
+//    matches nothing -> RED; deleting a content site leaves its pattern
+//    unused -> RED, so the classification itself is pinned).
+//  * THEME: .truncate-1 / .clamp-2 exist in theme.css with the required
+//    declarations (nowrap+ellipsis; line-clamp:2).
+// No jsdom in this workspace (vitest env=node) — same dynamic-import grep
+// style as the redact.test.ts T3-7 audit.
+import { describe, expect, it } from "vitest";
+import { CLAMP_CLASS, TRUNCATE_CLASS, fullValueTitle } from "./truncate";
+
+const fsSpec = "node:fs";
+const fs = (await import(fsSpec)) as unknown as {
+  readFileSync(path: URL, encoding: string): string;
+  readdirSync(dir: URL): string[];
+  statSync(path: URL): { isDirectory(): boolean };
+};
+const readSrc = (rel: string) => fs.readFileSync(new URL(rel, import.meta.url), "utf8");
+function listTsx(dirRel: string): string[] {
+  const dirUrl = new URL(dirRel, import.meta.url);
+  const out: string[] = [];
+  for (const name of fs.readdirSync(dirUrl)) {
+    const rel = `${dirRel}${name}`;
+    if (fs.statSync(new URL(rel, import.meta.url)).isDirectory()) {
+      out.push(...listTsx(`${rel}/`));
+    } else if (name.endsWith(".tsx")) {
+      out.push(rel);
+    }
+  }
+  return out;
+}
+
+// ------------------------------------------------------------- model cases
+describe("fullValueTitle — clipped renders keep the full value", () => {
+  const LONG = "superpowers:subagent-driven-development-plus-annotation";
+  const cases: Array<{ name: string; input: string | null | undefined; out: string | undefined }> = [
+    { name: "empty", input: "", out: undefined },
+    { name: "whitespace-only claims nothing", input: "   ", out: undefined },
+    { name: "null", input: null, out: undefined },
+    { name: "undefined", input: undefined, out: undefined },
+    { name: "short", input: "hermes", out: "hermes" },
+    { name: "long verbatim (length irrelevant — the WHOLE value rides title)", input: LONG, out: LONG },
+    { name: "padded stays verbatim (never trimmed away from the real value)", input: ` ${LONG} `, out: ` ${LONG} ` },
+  ];
+  for (const c of cases) {
+    it(c.name, () => {
+      expect(fullValueTitle(c.input)).toBe(c.out);
+    });
+  }
+});
+
+it("class literals match the theme utilities", () => {
+  expect(TRUNCATE_CLASS).toBe("truncate-1");
+  expect(CLAMP_CLASS).toBe("clamp-2");
+});
+
+// ------------------------------------------------------------- theme pins
+const themeCss = readSrc("./theme.css");
+
+it(".truncate-1 = nowrap + ellipsis + overflow hidden + min-width 0", () => {
+  const block = themeCss.match(/\.truncate-1\s*{([^}]*)}/);
+  expect(block, ".truncate-1 missing from theme.css").toBeTruthy();
+  const body = block![1];
+  expect(body).toMatch(/white-space:\s*nowrap/);
+  expect(body).toMatch(/text-overflow:\s*ellipsis/);
+  expect(body).toMatch(/overflow:\s*hidden/);
+  expect(body).toMatch(/min-width:\s*0/);
+});
+
+it(".clamp-2 = two-line line-clamp + overflow hidden", () => {
+  const block = themeCss.match(/\.clamp-2\s*{([^}]*)}/);
+  expect(block, ".clamp-2 missing from theme.css").toBeTruthy();
+  const body = block![1];
+  expect(body).toMatch(/(webkit-)?line-clamp:\s*2/);
+  expect(body).toMatch(/overflow:\s*hidden/);
+});
+
+// ------------------------------------------------------------- static scan
+// CONTENT sites: the ONLY places break-words/break-all may survive
+// (payload/evidence blocks, error text, goal excerpts, card numbers —
+// v0.0.4.1 rule: wrapping is a content privilege, never an identifier
+// default). Keys are paths relative to src/.
+const CONTENT_ALLOWLIST: Array<{ file: string; re: RegExp; why: string }> = [
+  { file: "views/RunDetail.tsx", re: /whitespace-pre-wrap break-all[^"]*">\{red\.text\}/, why: "args pre block" },
+  { file: "views/RunDetail.tsx", re: /text-xs text-ink-soft break-words min-w-0/, why: "stage 開始/結束 fixed-label line" },
+  { file: "views/InterpretationPanel.tsx", re: /className="break-words">\{redactString\(ev\.value\)/, why: "fingerprint evidence value (payload block)" },
+  { file: "views/InterpretationPanel.tsx", re: /whitespace-pre-wrap break-all band-muted/, why: "payload pre block" },
+  { file: "views/Datasources.tsx", re: /text-xs text-error break-all">連線失敗/, why: "connection error message" },
+  { file: "views/StatsCards.tsx", re: /className="font-mono break-all">/, why: "synthetic banner dataset list (expanded content)" },
+  { file: "views/StatsCards.tsx", re: /text-xl font-semibold text-ink break-words/, why: "card numeric value" },
+  { file: "views/shared.tsx", re: /text-sm mt-1 text-ink break-all">\{message\}/, why: "ErrorPanel message text" },
+];
+
+it("zero break-* outside the CONTENT allowlist (identifier containers clean)", () => {
+  const offenders: string[] = [];
+  const used = new Map<number, number>();
+  for (const rel of [...listTsx("./"), ...listTsx("./views/")]) {
+    const clean = rel.replace(/^\.\//, "");
+    readSrc(rel).split("\n").forEach((line: string, i: number) => {
+      if (!/break-(words|all)/.test(line)) return;
+      const hit = CONTENT_ALLOWLIST.findIndex((a) => a.file === clean && a.re.test(line));
+      if (hit === -1) offenders.push(`${clean}:${i + 1}: ${line.trim().slice(0, 90)}`);
+      else used.set(hit, (used.get(hit) ?? 0) + 1);
+    });
+  }
+  expect(offenders, `break-* on non-allowlisted lines: ${offenders.join(" | ")}`).toEqual([]);
+  for (const [idx, a] of CONTENT_ALLOWLIST.entries()) {
+    expect(used.get(idx) ?? 0, `allowlist entry (${a.why}) matches nothing — stale?`).toBeGreaterThan(0);
+  }
+});
+
+it("identifier chip spans in shared.tsx carry truncate-1 and no break rule", () => {
+  const shared = readSrc("./views/shared.tsx");
+  for (const [name, re] of [
+    ["MethodologyBadge", /MethodologyBadge[\s\S]*?className="font-mono truncate-1"[^>]*>/],
+    ["RuntimeChip", /RuntimeChip[\s\S]*?className="font-mono truncate-1"[^>]*>/],
+  ] as const) {
+    const m = shared.match(re);
+    expect(m, `${name} span must render through .truncate-1`).toBeTruthy();
+    expect(m![0]).not.toMatch(/break-(words|all)/);
+  }
+});
+
+it("run titles render through .clamp-2 (two lines max, title keeps full)", () => {
+  const list = readSrc("./views/RunsList.tsx");
+  const detail = readSrc("./views/RunDetail.tsx");
+  expect(list).toMatch(/className="font-semibold text-ink clamp-2"/);
+  expect(list).toMatch(/fullValueTitle\(m\.hasTitle \? r\.title : null\)/);
+  expect(detail).toMatch(/clamp-2 max-w-\[70ch\]/);
+});

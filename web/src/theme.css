@@ -81,9 +81,11 @@ body {
     font-size: var(--text-label);
     padding: 2px var(--space-2);
     /* T4: labels stay on one line (narrow table columns stacked them
-       one-glyph-per-line in the 1440 vision pass); long VALUES opt back in
-       to wrapping via whitespace-normal on their span. */
+       one-glyph-per-line in the 1440 vision pass). v0.0.4.1 T1: the chip
+       also CLIPS — long values are single-line .truncate-1 spans inside
+       (ellipsis + full value on Badge title), never break-* wraps. */
     white-space: nowrap;
+    overflow: hidden;
   }
 
   /* ---- T4 (v0.0.3.2) additions ------------------------------------------- *
@@ -252,6 +254,9 @@ body {
     padding: var(--space-3);
     vertical-align: top;
     border-bottom: var(--border-1) solid var(--color-border);
+    /* v0.0.4.1 T1 (Roy typography ruling): cells clip their own content so
+       a .truncate-1 child never bleeds into the next column. */
+    overflow: hidden;
   }
   .runs-row {
     cursor: pointer;
@@ -312,5 +317,32 @@ body {
       font-size: var(--text-label);
       font-weight: 600;
     }
+  }
+}
+
+/* ---- v0.0.4.1 T1: wrap→truncate utilities (Roy typography ruling) ------- *
+ * 識別詞（runtime id / methodology / session id / endpoint / chip 值）永不
+ * mid-word 斷行：單行 + ellipsis，完整值由 title attr（run_id 另有
+ * CopyButton）取得。狀態 dot 是截斷 span 的【外面】的兄弟，永遠不縮。
+ * word-break / break-* 在識別詞容器上禁用；多行【內容】(payload/args/
+ * goal excerpt/錯誤訊息) 仍照 v0.0.4 規則換行。min-width:0 內建，
+ * 落進 flex/grid 鏈即可縮。用法見 docs/design-system.md §2。 */
+@layer utilities {
+  .truncate-1 {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+  }
+  /* run titles: 兩行上限 + ellipsis；必須配 title attr（完整值仍可取得）。
+     -webkit-box 給舊引擎、標準 line-clamp 給新 Chromium（探針實測
+     clamp 後 clientHeight = 2 行高）。 */
+  .clamp-2 {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+    min-width: 0;
   }
 }

@@ -247,8 +247,10 @@ export default function StatsCards({
                 )}
                 {c.segments.map((s) => (
                   <div key={s.name} className="flex items-center gap-1 text-xs min-w-0">
+                    {/* legend label = identifier: single-line truncate-1;
+                        full methodology name rides the Badge title (T1). */}
                     <Badge tone={methodologyTone(s.name)} title={s.name}>
-                      <span className="font-mono min-w-0 whitespace-normal break-all">
+                      <span className="font-mono truncate-1">
                         {s.name === "unrecognized" ? "未識別" : s.name}
                       </span>
                     </Badge>

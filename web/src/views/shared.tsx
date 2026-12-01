@@ -55,10 +55,11 @@ export function Badge({
 }) {
   return (
     // max-w-full (CF-6.1, task-5 review): .chip is inline-flex with
-    // white-space:nowrap — unconstrained it grew past narrow table columns
-    // and the flat box clipped at the td's right edge. Capping at 100% lets
-    // long VALUES (whitespace-normal + min-w-0 spans below) wrap INSIDE the
-    // chip box instead.
+    // white-space:nowrap — unconstrained it grew past narrow table columns.
+    // v0.0.4.1 T1 (Roy typography ruling): long identifier VALUES no longer
+    // opt into wrapping — their span carries .truncate-1 (nowrap + ellipsis,
+    // min-width:0), the dot stays OUTSIDE the truncating span and never
+    // shrinks, and Badge.title carries the full value.
     <span className={`chip max-w-full ${className}`} title={title}>
       <span
         aria-hidden
@@ -93,7 +94,7 @@ export function MethodologyBadge({ methodology }: { methodology: string }) {
   const tone = methodologyTone(methodology);
   return (
     <Badge tone={tone} title={`methodology: ${methodology || UNRECOGNIZED}`}>
-      <span className="font-mono min-w-0 whitespace-normal break-words">{state === "recognized" ? methodology : "未識別"}</span>
+      <span className="font-mono truncate-1">{state === "recognized" ? methodology : "未識別"}</span>
     </Badge>
   );
 }
@@ -116,7 +117,7 @@ export function NoDevActivityChip({ devActivity }: { devActivity?: boolean | nul
 export function RuntimeChip({ ids }: { ids: string[] }) {
   return (
     <Badge tone="muted-purple" title={`runtime: ${ids.join(",")}`}>
-      <span className="font-mono min-w-0 whitespace-normal break-all">{ids.join(", ")}</span>
+      <span className="font-mono truncate-1">{ids.join(", ")}</span>
     </Badge>
   );
 }
@@ -169,10 +170,13 @@ export function Tabs({
           role="tab"
           aria-selected={i === active}
           aria-controls={controlsId}
+          title={name}
           onClick={() => onChange(i)}
-          className={`btn btn-secondary${i === active ? " tab-active" : ""}`}
+          className={`btn btn-secondary max-w-full${i === active ? " tab-active" : ""}`}
         >
-          {name}
+          {/* v0.0.4.1 T1: datasource names are identifiers — one line,
+              ellipsis, full value on title (above). */}
+          <span className="truncate-1">{name}</span>
         </button>
       ))}
     </div>
@@ -241,7 +245,9 @@ export function CopyButton({ text }: { text: string }) {
       variant="secondary"
       aria-label={`複製 run ID ${text}`}
       onClick={copy}
-      className="min-w-[40px] px-2 text-xs"
+      // shrink-0 (v0.0.4.1 T1): beside a .truncate-1 run_id the button must
+      // never squeeze — it is the 40px touch target, not the flex victim.
+      className="min-w-[40px] shrink-0 px-2 text-xs whitespace-nowrap"
     >
       <span aria-hidden className={`w-2 h-2 rounded-full ${dot}`} />
       {label}

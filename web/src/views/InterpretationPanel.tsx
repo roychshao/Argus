@@ -70,12 +70,14 @@ function EvidenceDrill({ ds, runId, ev, showRaw }:
 
   if (declared) {
     // Static provenance line: the value came from declared config, not events.
+    // v0.0.4.1 T1: ref + value are identifiers -> single-line truncate-1,
+    // full values on title (value stays MASKED — title never de-redacts).
     return (
-      <li className="text-sm card band-muted p-2">
-        <span className="chip font-mono">declared</span>{" "}
-        <code className="font-mono break-all text-ink">{ev.ref}</code>
-        <span className="text-ink-soft"> → </span>
-        <span className="text-ink break-all">{redactString(ev.value).text}</span>
+      <li className="text-sm card band-muted p-2 flex flex-wrap items-center gap-1 min-w-0">
+        <span className="chip font-mono shrink-0">declared</span>
+        <code className="font-mono truncate-1 text-ink" title={ev.ref}>{ev.ref}</code>
+        <span className="text-ink-soft shrink-0"> → </span>
+        <span className="text-ink truncate-1" title={redactString(ev.value).text}>{redactString(ev.value).text}</span>
       </li>
     );
   }
@@ -90,7 +92,7 @@ function EvidenceDrill({ ds, runId, ev, showRaw }:
       >
         <span className="chip font-mono">fingerprint</span>
         <span className="break-words">{redactString(ev.value).text}</span>
-        <span className="font-mono text-xs text-ink-soft ml-auto break-all">{shortId(ev.ref)}</span>
+        <span className="font-mono text-xs text-ink-soft ml-auto truncate-1">{shortId(ev.ref)}</span>
         <span className="text-xs text-ink-soft">{open ? "收起 ▲" : "查看事件 ▼"}</span>
       </Button>
       {open && (
@@ -118,9 +120,10 @@ function EvidenceDrill({ ds, runId, ev, showRaw }:
                   <span className="font-semibold text-ink">{state.event.kind}</span>
                   <span className="font-mono text-ink-soft">seq {state.event.seq}</span>
                   <span className="text-ink-soft">{fmtTime(state.event.occurred_at)}</span>
-                  <span className="text-ink-soft">runtime: {state.event.source.runtime}</span>
+                  <span className="text-ink-soft truncate-1" title={`runtime: ${state.event.source.runtime}`}>runtime: {state.event.source.runtime}</span>
                 </div>
-                <div className="font-mono break-all text-ink-soft">{state.event.event_id}</div>
+                <div className="font-mono truncate-1 text-ink-soft"
+                     title={state.event.event_id}>{state.event.event_id}</div>
                 {/* truncation banner — never a silent cut */}
                 <p className="text-xs text-ink card band-muted px-2 py-1">
                   {prev.truncated ? "以下為截斷節錄（完整 payload 請由事件端點分頁取得）" : "以下為完整 payload"}

@@ -67,6 +67,23 @@ be used as *text* only on `canvas`/`surface` and only for `success`, `error`,
 `info` — the test table pins exactly these. `running`/`warning` never carry
 text (they fail 4.5; they are dot/rail hues).
 
+### Identifier truncation recipe (v0.0.4.1 T1 — Roy typography ruling)
+
+識別詞 (runtime id / methodology / declared name / run_id / worker session /
+endpoint URL / chip 值) **永不 mid-word 換行**（`break-words`/`break-all`/
+`word-break` 在識別詞容器上禁用，static scan test 釘死）。溢出策略＝截斷：
+
+- `.truncate-1` (theme.css @layer utilities) = `nowrap + text-overflow:
+  ellipsis + overflow:hidden + min-width:0` — 單行截斷，**必須**配
+  `title`（全值；run_id 另配 CopyButton）。落在 flex/grid 鏈中即可縮，
+  父鏈缺 `min-w-0` 時工具類自補。
+- `.clamp-2` = `line-clamp:2`（+-webkit 前綴）— 給 run title 這類**內容**
+  標題：最多兩行 + ellipsis，**必須**配 `title` 全值。
+- 狀態雙編碼的 dot 永遠在截斷 span 的**外面**（Badge 結構），`shrink-0`
+  不縮；CopyButton 為 40px 觸控目標，`shrink-0 + nowrap`。
+- 多行**內容**（payload/args pre、goalExcerpt、錯誤訊息、數據集清單展開）
+  照 v0.0.4 規則可換行——換行是內容的權利，不是識別詞的預設。
+
 ## 3. Component tokens (measured consumers, not invented scales)
 
 Each token below lists what consumes it *today* (measured by grep over
