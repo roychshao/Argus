@@ -714,7 +714,9 @@ def test_iter_raw_keyset_pages_equal_one_breath(store):
         for i in range(40):
             store.write_raw(raw_record(
                 event_id=new_event_id(), dataset_id=ds))
-    one_breath = [r["raw_id"] for r in store.iter_raw()]
+    one_breath = _drain_raw_ids(store.iter_raw(), 80)  # default chunk 2000:
+    # a stuck cursor re-yields the same page forever (chunk 2000 > 80 rows),
+    # so the BASELINE read needs the islice cap too, not just the chunked loops
     assert one_breath == sorted(one_breath)
     assert len(one_breath) == 80
     for chunk in (1, 7, 2000):
