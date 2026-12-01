@@ -16,7 +16,9 @@ Covers the plan's Task 2 Step 1 key cases:
 Dict-plane round-trip against argus.events.CanonicalEvent is exercised in
 test_canonical_roundtrip_matches_dataclass.
 """
+import ast
 import base64
+import inspect
 import json
 import sqlite3
 
@@ -380,3 +382,161 @@ def test_non_json_type_other_than_bytes_still_raises(store):
     (no silent coercion of the uncoercible)."""
     with pytest.raises(TypeError):
         store.write_raw(raw_record(payload={"weird": {1, 2}}))
+
+
+# ---------------------- v0.0.3.2 T1: store-lock semantics pins -------------
+
+def _with_lock_regions(tree, name, attr):
+    """(first-body-line, last-line) of every `with <name>.<attr>:` block."""
+    regions = []
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.With, ast.AsyncWith)):
+            for item in node.items:
+                ce = item.context_expr
+                if (isinstance(ce, ast.Attribute) and ce.attr == attr
+                        and isinstance(ce.value, ast.Name)
+                        and ce.value.id == name):
+                    end = node.lineno
+                    for sub in ast.walk(node):
+                        end = max(end, getattr(sub, "lineno", node.lineno),
+                                  getattr(sub, "end_lineno", node.lineno))
+                    regions.append((node.body[0].lineno, end))
+    return regions
+
+
+def _unlocked_connection_lines(source, owner, lock_attr):
+    """Line numbers touching <owner>._con outside a <owner>._lock region."""
+    tree = ast.parse(source)
+    regions = _with_lock_regions(tree, owner, lock_attr)
+    exempt = set()       # __init__ runs before the Store is shared — exempt
+    for node in ast.walk(tree):
+        if isinstance(node, ast.FunctionDef) and node.name == "__init__":
+            exempt.update(range(node.lineno, node.end_lineno + 1))
+    bad = []
+    for node in ast.walk(tree):
+        if (isinstance(node, ast.Attribute) and node.attr == "_con"
+                and isinstance(node.value, ast.Name)
+                and node.value.id == owner):
+            if node.lineno not in exempt and not any(
+                    lo <= node.lineno <= hi for lo, hi in regions):
+                bad.append(node.lineno)
+    return bad
+
+
+def test_storage_module_has_zero_unlocked_connection_uses():
+    """Review Focus 2 (grep 比對，不留旁路): every self._con statement in
+    storage.py sits inside a `with self._lock:` block — reads included.
+    Only __init__ (connect + PRAGMAs, single-threaded construction) is
+    exempt. Structural mutation guard for the T1 fix."""
+    from argus.backend import storage
+    bad = _unlocked_connection_lines(
+        inspect.getsource(storage), "self", "_lock")
+    assert not bad, f"unlocked self._con uses at lines {bad}"
+
+
+def test_query_module_has_zero_unlocked_connection_uses():
+    """The one read query.py makes straight off the connection
+    (run_exists, T1 audit) must hold the store lock too."""
+    from argus.backend import query
+    bad = _unlocked_connection_lines(inspect.getsource(query),
+                                     "store", "_lock")
+    assert not bad, f"unlocked store._con uses at lines {bad}"
+
+
+class _FlakyConn:
+    """Connection stand-in raising OperationalError <message> on the first
+    `fail_first` execute() calls, then delegating to the real connection."""
+
+    def __init__(self, real, fail_first, message="database is locked"):
+        self.real = real
+        self.fail_first = fail_first
+        self.message = message
+        self.calls = 0
+
+    def execute(self, *args, **kwargs):
+        self.calls += 1
+        if self.calls <= self.fail_first:
+            raise sqlite3.OperationalError(self.message)
+        return self.real.execute(*args, **kwargs)
+
+    def commit(self):
+        return self.real.commit()
+
+    def rollback(self):
+        return self.real.rollback()
+
+    def close(self):
+        return self.real.close()
+
+
+def test_busy_timeout_pragma_is_set(store):
+    """Design §1.2: PRAGMA busy_timeout=5000 at connect (multi-process guard)."""
+    assert store._con.execute("PRAGMA busy_timeout").fetchone()[0] == 5000
+
+
+def test_busy_error_gets_bounded_retry_then_raises(store, monkeypatch):
+    """Still-busy after _BUSY_RETRIES re-raises UNCHANGED — the app's error
+    boundary owns the 500; the store never swallows into 200/empty."""
+    from argus.backend import storage
+    sleeps = []
+    monkeypatch.setattr(storage.time, "sleep", sleeps.append)
+    real = store._con
+    store._con = _FlakyConn(real, fail_first=10**6)
+    try:
+        with pytest.raises(sqlite3.OperationalError):
+            store.run_ids()
+    finally:
+        store._con = real
+    assert store._con is real and real is not None  # connection restored
+    assert storage._BUSY_RETRIES == 3
+    assert len(sleeps) == 3 and set(sleeps) == {storage._BUSY_BACKOFF_S}
+
+
+def test_busy_error_recovers_within_retry_budget(store, monkeypatch):
+    """A transient lock held only 2 attempts deep yields a correct read."""
+    from argus.backend import storage
+    monkeypatch.setattr(storage.time, "sleep", lambda s: None)
+    store.write_raw(raw_record(event_id=(
+        "01916000-0000-7000-8000-0000000000aa")))
+    real = store._con
+    store._con = _FlakyConn(real, fail_first=2)
+    try:
+        got = store.get_raw("01916000-0000-7000-8000-0000000000aa")
+    finally:
+        store._con = real
+    assert got is not None and got["raw_id"] == (
+        "raw://live/01916000-0000-7000-8000-0000000000aa")
+
+
+def test_non_busy_operational_error_is_never_retried(store, monkeypatch):
+    """Only 'locked/busy' messages retry — real SQL errors surface on the
+    first attempt, no silent latency, no error swallowing."""
+    from argus.backend import storage
+    sleeps = []
+    monkeypatch.setattr(storage.time, "sleep", sleeps.append)
+    real = store._con
+    store._con = _FlakyConn(real, fail_first=10**6,
+                            message="no such table: nope")
+    try:
+        with pytest.raises(sqlite3.OperationalError):
+            store.run_ids()
+    finally:
+        store._con = real
+    assert sleeps == []
+
+
+def test_write_ops_share_the_busy_retry(store, monkeypatch):
+    """Write bodies re-check state under the lock, so a locked failure
+    retries the whole (re-runnable) operation, then raises honestly."""
+    from argus.backend import storage
+    monkeypatch.setattr(storage.time, "sleep", lambda s: None)
+    real = store._con
+    conn = _FlakyConn(real, fail_first=10**6)
+    store._con = conn
+    try:
+        with pytest.raises(sqlite3.OperationalError):
+            store.write_raw(raw_record(event_id=(
+                "01916000-0000-7000-8000-0000000000bb")))
+    finally:
+        store._con = real
+    assert conn.calls == 1 + storage._BUSY_RETRIES

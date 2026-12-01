@@ -47,16 +47,25 @@ Reads are replay-friendly: iter_raw is fully deterministic (raw_id order),
 canonical_by_run orders by seq, run_ids orders by MIN(occurred_at) with a
 run_id tiebreak, interpretation history by created_at ascending.
 
+Concurrency (v0.0.3.2 T1, design §1): ONE connection serves every thread
+(check_same_thread=False), so EVERY statement on it — reads included, not
+just writes — runs under ``self._lock``; WAL alone does not make concurrent
+use of a single connection safe. A second defense covers OTHER processes:
+PRAGMA busy_timeout=5000 at connect, plus a bounded retry (3 x 50ms) on the
+transient OperationalError "locked/busy" — a still-failing operation raises
+unchanged and the app's error boundary keeps sanitizing it to 500
+internal-error; nothing is ever swallowed into a 200 or an empty list.
+
 Store is a DUMB, HONEST persistence layer: stdlib sqlite3 only, no FastAPI,
 no validation of event dicts — CanonicalEvent law enforcement is the
-caller's job (argus.events, Tasks 3/5). The connection is opened with
-check_same_thread=False plus an internal lock so the v0.0.3 FastAPI server
-(threadpool route handlers) can share one Store safely.
+caller's job (argus.events, Tasks 3/5).
 """
 import base64
 import json
+import re
 import sqlite3
 import threading
+import time
 from pathlib import Path
 from typing import Iterator
 
@@ -167,6 +176,11 @@ _DDL = (
 )
 
 
+_BUSY_RE = re.compile(r"locked|busy", re.IGNORECASE)
+_BUSY_RETRIES = 3        # bounded: the 4th transient failure re-raises
+_BUSY_BACKOFF_S = 0.05   # linear 50ms steps, slept OUTSIDE the store lock
+
+
 def _canonical_json(value: object) -> str:
     return json.dumps(value, default=json_bytes_default, **_DUMP)
 
@@ -181,10 +195,49 @@ class Store:
         self._con = sqlite3.connect(str(self.path), check_same_thread=False)
         self._con.execute("PRAGMA journal_mode=WAL")
         self._con.execute("PRAGMA foreign_keys=ON")
+        # v0.0.3.2 T1 (design §1.2): explicit busy_timeout against OTHER
+        # processes touching the file; same-process safety is the lock's job.
+        self._con.execute("PRAGMA busy_timeout=5000")
         with self._lock:
             for stmt in _DDL:
                 self._con.execute(stmt)
             self._con.commit()
+
+    # ------------------------------------------- locking primitives (T1)
+
+    def _retry_on_busy(self, operation):
+        """Run ``operation`` with a bounded retry on transient lock pain.
+
+        Only sqlite3.OperationalError whose message says locked/busy
+        retries — _BUSY_RETRIES times, linear _BUSY_BACKOFF_S sleeps
+        (outside the lock, which operation has already released). Anything
+        else, and a still-busy 4th attempt, re-raises unchanged: the app's
+        error boundary sanitizes to 500 internal-error (existing semantics,
+        zero error swallowing). Every operation passed here must be
+        re-runnable: it re-checks state under the lock on each attempt, and
+        an OperationalError never leaves a partial write (statement-level
+        auto-rollback).
+        """
+        for attempt in range(_BUSY_RETRIES + 1):
+            try:
+                return operation()
+            except sqlite3.OperationalError as exc:
+                if attempt == _BUSY_RETRIES or not _BUSY_RE.search(str(exc)):
+                    raise
+                time.sleep(_BUSY_BACKOFF_S)
+
+    def _read(self, sql, params=()):
+        """The one read face (v0.0.3.2 T1): SELECT under the store lock,
+        rows materialized before the lock is released, bounded busy retry.
+
+        Materializing (fetchall) instead of returning a live cursor is what
+        makes reads safe to interleave with writes on the shared connection
+        — a cursor stepped outside the lock IS the old race.
+        """
+        def op():
+            with self._lock:
+                return self._con.execute(sql, params).fetchall()
+        return self._retry_on_busy(op)
 
     # ------------------------------------------------------------ raw store
 
@@ -213,45 +266,48 @@ class Store:
             raw["native_id"],
             _canonical_json(raw["payload"]),
         )
-        with self._lock:
-            row = self._con.execute(
-                "SELECT payload FROM raw WHERE raw_id = ?", (key,)
-            ).fetchone()
-            if row is None:
-                self._con.execute(
-                    "INSERT INTO raw (raw_id, event_id, received_at, dataset_id,"
-                    " runtime, native_id, payload) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                    params,
-                )
-                self._con.commit()
-                return ("accepted", None)
-            if row[0] == params[-1]:
-                return ("duplicate", None)
-            return ("rejected", "id-conflict")
+        def op():
+            with self._lock:
+                row = self._con.execute(
+                    "SELECT payload FROM raw WHERE raw_id = ?", (key,)
+                ).fetchone()
+                if row is None:
+                    self._con.execute(
+                        "INSERT INTO raw (raw_id, event_id, received_at, "
+                        "dataset_id, runtime, native_id, payload) "
+                        "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                        params,
+                    )
+                    self._con.commit()
+                    return ("accepted", None)
+                if row[0] == params[-1]:
+                    return ("duplicate", None)
+                return ("rejected", "id-conflict")
+        return self._retry_on_busy(op)
 
     def get_raw(self, event_id: str) -> dict | None:
         """Fetch a raw row by its paired canonical event_id."""
-        row = self._con.execute(
+        rows = self._read(
             "SELECT raw_id, received_at, dataset_id, runtime, native_id, payload "
-            "FROM raw WHERE event_id = ?", (event_id,)
-        ).fetchone()
-        return self._raw_row(row) if row else None
+            "FROM raw WHERE event_id = ?", (event_id,))
+        return self._raw_row(rows[0]) if rows else None
 
     def iter_raw(self, dataset_id: str | None = None) -> Iterator[dict]:
         """Replay order: raw_id (dataset first, then UUIDv7 event_id) —
-        deterministic, never insertion order."""
+        deterministic, never insertion order. The rows are one materialized
+        snapshot taken under the lock (T1); the generator replays it, so a
+        caller may safely call back into the store while iterating."""
         if dataset_id is None:
-            cur = self._con.execute(
+            rows = self._read(
                 "SELECT raw_id, received_at, dataset_id, runtime, native_id, payload "
                 "FROM raw ORDER BY raw_id"
             )
         else:
-            cur = self._con.execute(
+            rows = self._read(
                 "SELECT raw_id, received_at, dataset_id, runtime, native_id, payload "
                 "FROM raw WHERE dataset_id = ? ORDER BY raw_id", (dataset_id,)
             )
-        for row in cur:
-            yield self._raw_row(row)
+        return (self._raw_row(row) for row in rows)
 
     @staticmethod
     def _raw_row(row) -> dict:
@@ -290,67 +346,67 @@ class Store:
             ev["kind"],
             _canonical_json(ev),
         )
-        with self._lock:
-            row = self._con.execute(
-                "SELECT event FROM canonical WHERE event_id = ?", (key,)
-            ).fetchone()
-            if row is None:
-                try:
-                    self._con.execute(
-                        "INSERT INTO canonical (event_id, run_id, seq, occurred_at,"
-                        " kind, event) VALUES (?, ?, ?, ?, ?, ?)",
-                        params,
-                    )
-                except sqlite3.IntegrityError:
-                    # UNIQUE(run_id, seq) slot taken — honest refusal, zero
-                    # mutation of the stored row (see docstring).
-                    self._con.rollback()
-                    return ("rejected", "seq-conflict")
-                self._con.commit()
-                return ("accepted", None)
-            if row[0] == _canonical_json(ev):
-                return ("duplicate", None)
-            return ("rejected", "id-conflict")
+        def op():
+            with self._lock:
+                row = self._con.execute(
+                    "SELECT event FROM canonical WHERE event_id = ?", (key,)
+                ).fetchone()
+                if row is None:
+                    try:
+                        self._con.execute(
+                            "INSERT INTO canonical (event_id, run_id, seq, "
+                            "occurred_at, kind, event) VALUES (?, ?, ?, ?, ?, ?)",
+                            params,
+                        )
+                    except sqlite3.IntegrityError:
+                        # UNIQUE(run_id, seq) slot taken — honest refusal,
+                        # zero mutation of the stored row (see docstring).
+                        self._con.rollback()
+                        return ("rejected", "seq-conflict")
+                    self._con.commit()
+                    return ("accepted", None)
+                if row[0] == _canonical_json(ev):
+                    return ("duplicate", None)
+                return ("rejected", "id-conflict")
+        return self._retry_on_busy(op)
 
     def get_canonical(self, event_id: str) -> dict | None:
-        row = self._con.execute(
-            "SELECT event FROM canonical WHERE event_id = ?", (event_id,)
-        ).fetchone()
-        return json.loads(row[0]) if row else None
+        rows = self._read(
+            "SELECT event FROM canonical WHERE event_id = ?", (event_id,))
+        return json.loads(rows[0][0]) if rows else None
 
     def canonical_by_run(self, run_id: str, after_seq: int | None = None,
                          limit: int = 500) -> list[dict]:
         """Events of one run, ascending by seq; after_seq is a resume cursor
         (seq > after_seq), matching the SSE replay contract."""
         if after_seq is None:
-            cur = self._con.execute(
+            rows = self._read(
                 "SELECT event FROM canonical WHERE run_id = ?"
                 " ORDER BY seq ASC LIMIT ?", (run_id, limit)
             )
         else:
-            cur = self._con.execute(
+            rows = self._read(
                 "SELECT event FROM canonical WHERE run_id = ? AND seq > ?"
                 " ORDER BY seq ASC LIMIT ?", (run_id, after_seq, limit)
             )
-        return [json.loads(r[0]) for r in cur]
+        return [json.loads(r[0]) for r in rows]
 
     def run_ids(self) -> list[str]:
         """Distinct runs, ordered by when each run's earliest canonical event
         happened (MIN(occurred_at)), run_id as tiebreak — deterministic."""
-        cur = self._con.execute(
+        rows = self._read(
             "SELECT run_id FROM canonical GROUP BY run_id"
-            " ORDER BY MIN(occurred_at) ASC, run_id ASC"
-        )
-        return [r[0] for r in cur]
+            " ORDER BY MIN(occurred_at) ASC, run_id ASC")
+        return [r[0] for r in rows]
 
     def run_first_ts(self) -> dict[str, str]:
         """run_id -> MIN(occurred_at) over that run's canonical events.
         Read-only SQL face of the run_ids() ordering key: the stable ordering
         key (first_occurred_at, run_id) is the keyset cursor basis (query.py
         list_runs_page, v0.0.3.1 audit A)."""
-        cur = self._con.execute(
+        rows = self._read(
             "SELECT run_id, MIN(occurred_at) FROM canonical GROUP BY run_id")
-        return {row[0]: row[1] for row in cur}
+        return {row[0]: row[1] for row in rows}
 
     # --------------------------------------------------- interpretation store
 
@@ -374,22 +430,24 @@ class Store:
         )
         cols = ("interpretation_id", "run_id", "methodology", "dev_activity",
                 "evidence", "supersedes", "produced_by", "created_at")
-        with self._lock:
-            row = self._con.execute(
-                "SELECT %s FROM interpretation WHERE interpretation_id = ?"
-                % ", ".join(cols), (params[0],)
-            ).fetchone()
-            if row is None:
-                self._con.execute(
-                    "INSERT INTO interpretation (%s) VALUES (%s)"
-                    % (", ".join(cols), ", ".join("?" * len(cols))),
-                    params,
-                )
-                self._con.commit()
-                return
-            if tuple(row) == params:
-                return  # identical replay: duplicate, zero rewrite
-            raise ValueError("id-conflict")
+        def op():
+            with self._lock:
+                row = self._con.execute(
+                    "SELECT %s FROM interpretation WHERE interpretation_id = ?"
+                    % ", ".join(cols), (params[0],)
+                ).fetchone()
+                if row is None:
+                    self._con.execute(
+                        "INSERT INTO interpretation (%s) VALUES (%s)"
+                        % (", ".join(cols), ", ".join("?" * len(cols))),
+                        params,
+                    )
+                    self._con.commit()
+                    return
+                if tuple(row) == params:
+                    return  # identical replay: duplicate, zero rewrite
+                raise ValueError("id-conflict")
+        self._retry_on_busy(op)
 
     def _interp_row(self, row) -> dict:
         dev = row[3]
@@ -410,22 +468,20 @@ class Store:
     def latest_interpretation(self, run_id: str) -> dict | None:
         """The chain's end for this run — exactly one row: max created_at,
         interpretation_id (UUIDv7, monotonic) as deterministic tiebreak."""
-        row = self._con.execute(
+        rows = self._read(
             "SELECT %s FROM interpretation WHERE run_id = ?"
             " ORDER BY created_at DESC, interpretation_id DESC LIMIT 1"
-            % self._INTERP_COLS, (run_id,)
-        ).fetchone()
-        return self._interp_row(row) if row else None
+            % self._INTERP_COLS, (run_id,))
+        return self._interp_row(rows[0]) if rows else None
 
     def interpretation_history(self, run_id: str) -> list[dict]:
         """Every version, ascending by created_at (openapi
         InterpretationResponse.history)."""
-        cur = self._con.execute(
+        rows = self._read(
             "SELECT %s FROM interpretation WHERE run_id = ?"
             " ORDER BY created_at ASC, interpretation_id ASC"
-            % self._INTERP_COLS, (run_id,)
-        )
-        return [self._interp_row(r) for r in cur]
+            % self._INTERP_COLS, (run_id,))
+        return [self._interp_row(r) for r in rows]
 
     # ------------------------------------------------------- activity index
 
@@ -435,26 +491,29 @@ class Store:
         Same-id same-content is a no-op; different content is refused —
         a re-mapping rebuilds via a fresh replay, never in place."""
         params = (event_id, category, activity, mapping_version)
-        with self._lock:
-            row = self._con.execute(
-                "SELECT category, activity, mapping_version FROM activity_index"
-                " WHERE event_id = ?", (event_id,)
-            ).fetchone()
-            if row is None:
-                self._con.execute(
-                    "INSERT INTO activity_index (event_id, category, activity,"
-                    " mapping_version) VALUES (?, ?, ?, ?)",
-                    params,
-                )
-                self._con.commit()
-                return
-            if tuple(row) == params[1:]:
-                return
-            raise ValueError("id-conflict")
+
+        def op():
+            with self._lock:
+                row = self._con.execute(
+                    "SELECT category, activity, mapping_version FROM"
+                    " activity_index WHERE event_id = ?", (event_id,)
+                ).fetchone()
+                if row is None:
+                    self._con.execute(
+                        "INSERT INTO activity_index (event_id, category,"
+                        " activity, mapping_version) VALUES (?, ?, ?, ?)",
+                        params,
+                    )
+                    self._con.commit()
+                    return
+                if tuple(row) == params[1:]:
+                    return
+                raise ValueError("id-conflict")
+        self._retry_on_busy(op)
 
     def activities_for_run(self, run_id: str) -> list[dict]:
         """Index rows of one run's events, in canonical seq order."""
-        cur = self._con.execute(
+        rows = self._read(
             "SELECT a.event_id, a.category, a.activity, a.mapping_version"
             " FROM activity_index a JOIN canonical c ON c.event_id = a.event_id"
             " WHERE c.run_id = ? ORDER BY c.seq ASC", (run_id,)
@@ -462,7 +521,7 @@ class Store:
         return [
             {"event_id": r[0], "category": r[1], "activity": r[2],
              "mapping_version": r[3]}
-            for r in cur
+            for r in rows
         ]
 
     # ------------------------------------------------------- import manifest
@@ -474,30 +533,32 @@ class Store:
         existing key extends the ordered list (fan-out rows own several ids).
         Append-only by construction — the manifest never mutates or drops a
         row; it is the id ledger and nothing else."""
-        with self._lock:
-            row = self._con.execute(
-                "SELECT 1 FROM import_manifest WHERE dataset_id = ?"
-                " AND native_key = ? AND event_id = ?",
-                (dataset_id, native_key, event_id),
-            ).fetchone()
-            if row is None:
-                self._con.execute(
-                    "INSERT INTO import_manifest (dataset_id, native_key,"
-                    " event_id) VALUES (?, ?, ?)",
+        def op():
+            with self._lock:
+                row = self._con.execute(
+                    "SELECT 1 FROM import_manifest WHERE dataset_id = ?"
+                    " AND native_key = ? AND event_id = ?",
                     (dataset_id, native_key, event_id),
-                )
-                self._con.commit()
+                ).fetchone()
+                if row is None:
+                    self._con.execute(
+                        "INSERT INTO import_manifest (dataset_id, native_key,"
+                        " event_id) VALUES (?, ?, ?)",
+                        (dataset_id, native_key, event_id),
+                    )
+                    self._con.commit()
+        self._retry_on_busy(op)
 
     def manifest_get(self, dataset_id: str, native_key: str) -> list[str]:
         """Recorded ids in insertion (rowid) order — the order the importer
         assigned them to the row's canonicalize() outputs, which is itself
         deterministic given the same source rows (R1/R4 replay contract)."""
-        cur = self._con.execute(
+        rows = self._read(
             "SELECT event_id FROM import_manifest WHERE dataset_id = ?"
             " AND native_key = ? ORDER BY rowid ASC",
             (dataset_id, native_key),
         )
-        return [r[0] for r in cur]
+        return [r[0] for r in rows]
 
     # -------------------------------------------------------------- plumbing
 

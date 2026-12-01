@@ -47,7 +47,10 @@ RUN_EXISTS_SQL = "SELECT 1 FROM canonical WHERE run_id = ? LIMIT 1"
 
 
 def run_exists(store: Store, run_id: str) -> bool:
-    row = store._con.execute(RUN_EXISTS_SQL, (run_id,)).fetchone()
+    # v0.0.3.2 T1: this bypassing read was the last unlocked connection use
+    # outside storage.py — same shared conn, same rule: take the store lock.
+    with store._lock:
+        row = store._con.execute(RUN_EXISTS_SQL, (run_id,)).fetchone()
     return row is not None
 
 
