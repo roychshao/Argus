@@ -108,6 +108,7 @@ Argus 是一個 **Standalone、Local-first、Agent-Agnostic 的 Observability Pl
 - **Goals**:Agent-Agnostic 落地。優先序:Hermes → Claude Code → Codex。
 - **Scope**:每 Runtime 一個 Integration(按各自可用的 Plugin/Hook/Session Log 途徑)+ Normalizer;run/session identity、worker/subagent 關係、tool calls、artifact refs、runtime metadata、部分/中斷 session、ordering 與 replay 一致性;安裝/設定/升級文件。
 - **原則**:Runtime 沒有的語義如實缺失,不強行映射成相同概念。
+- **基礎修正（Roy 12/01 排入）**:SQLite 讀路徑併發安全——讀取序列化或啟用 WAL。v0.0.3.1 最終審查實測：v0.0.3 起既存之非鎖定讀取 500（基準版重現），本版新增 `run_first_ts` 讀取使 8 併發觸發率約 4%→14%;多 Collector 匯入併發升高的 v0.0.4 必須先處理。
 - **Acceptance**:三 Runtime 的 run 同 Dashboard 可濾看;provenance 可查;任一 Collector 的假設不洩入他方;中斷 session 呈現不虛構完成。
 
 ### v0.0.5 — Multi-Methodology Support(依賴 v0.0.4)
