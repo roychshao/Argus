@@ -6,6 +6,7 @@
 
 import { describe, it, expect } from "vitest";
 import { deriveRunTiming, deriveRunStatus, timelineRows } from "./runModel";
+import { HONESTY_SENTENCE } from "./views/InterpretationPanel";
 import { shortId } from "./evidence";
 import type { RunDetail, RunStage, ToolCall } from "./api";
 
@@ -208,5 +209,17 @@ describe("timelineRows — ordering, missing-time bucket, stage/activity layers"
       stages: [stage({ started: null }), stage({ started: "2026-12-01T01:00:00Z" })],
     });
     expect(timelineRows(d)).toHaveLength(2);
+  });
+});
+
+// Fix round (task-4-review F1+F3): the pinned honesty sentence is customer-fixed
+// brief-verbatim copy. Pin the literal AND its script so a reintroduced
+// simplified glyph (证/观/显/来/录) fails loudly, not in review. The class lists
+// ONLY simplified-only chars — 察/源 are shared with traditional (觀察/來源)
+// and would false-positive.
+describe("HONESTY_SENTENCE (pinned brief copy)", () => {
+  it("matches the brief verbatim and carries no simplified glyphs", () => {
+    expect(HONESTY_SENTENCE).toBe("觀察到某個 Skill 或事件，不代表已證明完整遵循該方法論");
+    expect(HONESTY_SENTENCE).not.toMatch(/[证观显来录]/);
   });
 });

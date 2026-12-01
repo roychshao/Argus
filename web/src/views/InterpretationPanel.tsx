@@ -31,7 +31,9 @@ import { classifyInterp } from "../interpState";
 import { methodologyState, UNRECOGNIZED as UNRECOGNIZED_FALLBACK } from "../runRow";
 import { MethodologyBadge, NoDevActivityChip, fmtTime } from "./shared";
 
-const HONESTY_SENTENCE = "观察到某個 Skill 或事件，不代表已證明完整遵循該方法論。";
+// Exported for the literal/glyph pin in runModel.test.ts (fix round F1+F3):
+// brief-verbatim copy, traditional 觀, NO trailing 。 — do not "correct".
+export const HONESTY_SENTENCE = "觀察到某個 Skill 或事件，不代表已證明完整遵循該方法論";
 
 function EvidenceDrill({ ds, runId, ev, showRaw }:
   { ds: DataSourceEntry; runId: string; ev: Evidence; showRaw: boolean }) {

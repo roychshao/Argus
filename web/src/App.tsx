@@ -107,7 +107,7 @@ export default function App() {
       </header>
       <main className="mx-auto max-w-3xl p-4">
         {route.view === "runs" && <RunsList invalidateSignal={liveTick} />}
-        {route.view === "run" && <RunDetail runId={route.param!} invalidateSignal={liveTick} />}
+        {route.view === "run" && <RunDetail key={route.param!} runId={route.param!} invalidateSignal={liveTick} />}
         {route.view === "datasources" && <Datasources />}
       </main>
     </div>
