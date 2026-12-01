@@ -13,7 +13,7 @@ Argus 是一個 **Standalone、Local-first、Agent-Agnostic 的 Observability Pl
 
 | 元件 | 責任 | 明確不做 |
 |---|---|---|
-| **1. Agent Integrations** | 裝在 Agent 環境的 Plugin/Hook/Adapter:擷取事件→轉成 Argus Event Protocol→送到 Ingestion Endpoint;必要時 Offline Buffer+Retry | 不是完整 Collector;不做儲存與正規化 |
+| **1. Agent Integrations** | 裝在 Agent 環境的 Plugin/Hook/Adapter:擷取事件→轉成 Argus Event Protocol→送到 Ingestion Endpoint;必要時 Offline Buffer+Retry | Collector System 的一半(與 2 合稱,見原則 1);不做儲存與正規化 |
 | **2. Ingestion Layer**(Backend 內) | 接收/驗證事件、Event ID 與 Idempotency、緩衝與可靠寫入、ordering metadata、**保存 Raw Events** | 不解釋方法論 |
 | **3. Processing & Semantic Layer** | Runtime Normalization(Hermes/Claude Code/Codex 原生語義→Canonical)+ Methodology Interpretation(Superpowers/Kanban/…→Stage 語義;解釋產物入 Interpretation Store,不進事實流——ADR-0001) | 不虛構來源沒有的語義 |
 | **4. Argus Core** | Canonical Trace Model(Run→Stage→Worker→Event/Activity→Artifact)、Storage、Query API;保留 source_runtime/native_id/native_type/timestamp/raw_reference/metadata/provenance | 不抹除 runtime-specific metadata |
@@ -23,7 +23,7 @@ Argus 是一個 **Standalone、Local-first、Agent-Agnostic 的 Observability Pl
 
 ## 架構原則
 
-1. Agent Integration ≠ Ingestion Collector:前者擷取與傳送,後者接收與處理。
+1. **Collector System = Integration + Ingestion 的總稱**(12/01 術語定案,不新增第三元件):兩者職責仍分明——Integration 擷取與傳送(裝在 Agent 側),Ingestion 接收與處理(HTTP `POST /ingest`＝**Argus Server 提供的接收端點**,或 CLI 批次,同入庫模型)。
 2. Runtime 與 Methodology 兩軸分離(Normalizer ≠ Adapter);語義缺失不強行映射。
 3. **Raw Events 與 Canonical Data 分開保存**:Parser 升級可重解析歷史、debug、replay、遷移相容。
 4. **Historical Import 與 Live Ingestion 共存**,兩路徑匯入同一 Canonical Trace Model 與 Query API。
@@ -105,7 +105,7 @@ Argus 是一個 **Standalone、Local-first、Agent-Agnostic 的 Observability Pl
 
 ### v0.0.4 — Multi-Runtime Agent Integrations(依賴 v0.0.3)
 
-- **Goals**:Agent-Agnostic 落地。優先序:Hermes → Claude Code → Codex。
+- **Goals**:Agent-Agnostic 落地。優先序:Hermes → Claude Code → Codex。Collector System 的 Integration 側擴展(事件協議沿用 v0.0.2 定案,驗證各 Runtime 假設不侵入他方;術語對照 12/01:本節＝Adapter 擴充架構落地)。
 - **Scope**:每 Runtime 一個 Integration(按各自可用的 Plugin/Hook/Session Log 途徑)+ Normalizer;run/session identity、worker/subagent 關係、tool calls、artifact refs、runtime metadata、部分/中斷 session、ordering 與 replay 一致性;安裝/設定/升級文件。
 - **原則**:Runtime 沒有的語義如實缺失,不強行映射成相同概念。
 - **基礎修正（Roy 12/01 排入）**:SQLite 讀路徑併發安全——讀取序列化或啟用 WAL。v0.0.3.1 最終審查實測：v0.0.3 起既存之非鎖定讀取 500（基準版重現），本版新增 `run_first_ts` 讀取使 8 併發觸發率約 4%→14%;多 Collector 匯入併發升高的 v0.0.4 必須先處理。
@@ -115,6 +115,7 @@ Argus 是一個 **Standalone、Local-first、Agent-Agnostic 的 Observability Pl
 
 - **Scope**:Methodology Adapters:Superpowers、Kanban-based、native/未結構化(自動呈現);辨識只依決定性證據(fingerprint/declared),無命中一律 `unrecognized`——ADR-0002。Kanban 工作流語義在此版。各方法論可依 adapter 顯示剖面走不同前端呈現(剖面欄=ADR-0003 §5);非開發活動的 run 照常顯示＋「未觀察到開發活動」標註。
 - **Acceptance**:可識別者正確標註;不可識別者走一般 Run/Event 視圖且資料完整;新增方法論不改 Core。
+- **Multi-Datasource / Multi-Instance（12/01 補記）**:跨 Argus Instance 聚合瀏覽規劃（Registry 已支援多條目註冊與切換——v0.0.3；聚合視圖本節才開始「實作」，現況如實標 Planned，不假設已存在）。
 
 ### v0.0.6 — Artifact Intelligence(依賴 v0.0.4)
 
@@ -133,7 +134,7 @@ Argus 是一個 **Standalone、Local-first、Agent-Agnostic 的 Observability Pl
 
 ## 已定案 vs 待驗證
 
-**已定案(本文件)**:六段管線職責分工;Integration≠Collector;Datasource=對 Backend 不是對 Runtime;Raw/Canonical 分離;雙匯入路徑同模型;read-only;OTLP 暫不實作。
+**已定案(本文件)**:六段管線職責分工;Collector System=Integration+Ingestion 總稱(12/01 改名,職責劃分同前);Datasource=對 Backend 不是對 Runtime;Raw/Canonical 分離;雙匯入路徑同模型;read-only;OTLP 暫不實作。
 **已定案(11/30 補記)**:API contract 格式=OpenAPI;事件採**扁平 CanonicalEvent+tree-reference**,不採 OTel 三層包覆(設計=docs/superpowers/specs/2026-11-30-argus-v002-kickoff.md)。
 **已定案(11/30 補記 2,架構校準;Roy 裁決)**:解釋層與事實流分離、改判走 revision 鏈不覆蓋(ADR-0001);方法論辨識只用決定性證據 fingerprint/declared、無命中一律 unrecognized、不做 confidence 分數與行為推論(ADR-0002);methodology 欄開放化與 stage_marker 退場的方向(ADR-0003);契約版本走 capabilities 協商(ADR-0004);hephaestus 自路線圖除名;非開發 run 照常顯示＋標註。
 **已定案(v0.0.2 收口)**:Event Protocol 欄位級細節(9 kind 定稿)、Idempotency/ordering 機制(reliability-spec 刀4)、Ingestion API 形態(HTTP POST 批)。

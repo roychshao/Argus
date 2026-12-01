@@ -18,6 +18,10 @@ That is the **current shipped shape (v0.0.1/v0.0.1.1)**. The product direction
 is a standalone, local-first, agent-agnostic observability platform — see
 [`docs/ROADMAP.md`](docs/ROADMAP.md) (v3) for the six-stage pipeline and the
 version plan; the Hermes plugin remains a compatibility entry point.
+For the component-level map (Collector System = Integration + Ingestion;
+Datasource = "which Argus Instance to read from" — the two paths are
+independent), see [`docs/architecture.md`](docs/architecture.md) and the
+diagram [`docs/architecture.html`](docs/architecture.html).
 
 ## Standalone backend + dashboard (v0.0.3)
 
