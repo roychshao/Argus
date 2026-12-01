@@ -51,7 +51,9 @@ Concurrency (v0.0.3.2 T1, design §1): ONE connection serves every thread
 (check_same_thread=False), so EVERY statement on it — reads included, not
 just writes — runs under ``self._lock``; WAL alone does not make concurrent
 use of a single connection safe. A second defense covers OTHER processes:
-PRAGMA busy_timeout=5000 at connect, plus a bounded retry (3 x 50ms) on the
+PRAGMA busy_timeout=2000 at connect, plus a bounded retry (3 x 50ms, with
+a transaction ROLLBACK between busy attempts — fix round 1, F-1; worst-case
+write stall is 4 x 2.0s + 0.15s = 8.15s, see the connect-site math) on the
 transient OperationalError "locked/busy" — a still-failing operation raises
 unchanged and the app's error boundary keeps sanitizing it to 500
 internal-error; nothing is ever swallowed into a 200 or an empty list.
@@ -177,6 +179,7 @@ _DDL = (
 
 
 _BUSY_RE = re.compile(r"locked|busy", re.IGNORECASE)
+_BUSY_TIMEOUT_MS = 2000  # PRAGMA busy_timeout at connect — see math below
 _BUSY_RETRIES = 3        # bounded: the 4th transient failure re-raises
 _BUSY_BACKOFF_S = 0.05   # linear 50ms steps, slept OUTSIDE the store lock
 
@@ -195,9 +198,20 @@ class Store:
         self._con = sqlite3.connect(str(self.path), check_same_thread=False)
         self._con.execute("PRAGMA journal_mode=WAL")
         self._con.execute("PRAGMA foreign_keys=ON")
-        # v0.0.3.2 T1 (design §1.2): explicit busy_timeout against OTHER
-        # processes touching the file; same-process safety is the lock's job.
-        self._con.execute("PRAGMA busy_timeout=5000")
+        # v0.0.3.2 T1 (design §1.2, fix round 1 / review F-2): explicit
+        # busy_timeout against OTHER processes touching the file;
+        # same-process safety is the lock's job. 2000ms, NOT the old 5000:
+        # every retry attempt can burn the FULL internal timeout waiting,
+        # so the true worst-case write stall is
+        #     (_BUSY_RETRIES + 1) x _BUSY_TIMEOUT_MS
+        #       + _BUSY_RETRIES x _BUSY_BACKOFF_S
+        #     = 4 x 2.0s + 3 x 0.05s = 8.15s   (at 5000ms it was 20.15s).
+        # Recovery from a contention that ends inside that window lands
+        # within ~busy_timeout + one backoff after the holder releases —
+        # proven cross-process (no mocks) by
+        # tests/test_backend_concurrency.py::
+        # test_contention_longer_than_busy_timeout_recovers_via_retry.
+        self._con.execute(f"PRAGMA busy_timeout={_BUSY_TIMEOUT_MS}")
         with self._lock:
             for stmt in _DDL:
                 self._con.execute(stmt)
@@ -214,15 +228,28 @@ class Store:
         else, and a still-busy 4th attempt, re-raises unchanged: the app's
         error boundary sanitizes to 500 internal-error (existing semantics,
         zero error swallowing). Every operation passed here must be
-        re-runnable: it re-checks state under the lock on each attempt, and
-        an OperationalError never leaves a partial write (statement-level
-        auto-rollback).
+        re-runnable: it re-checks state under the lock on each attempt.
+
+        Fix round 1 (review F-1): a busy failure under CROSS-PROCESS
+        contention can leave this connection inside a half-aborted
+        transaction — its WAL read snapshot pinned, so retries fail
+        INSTANTLY (SQLite never runs the busy handler for a read->write
+        upgrade) and, far worse, later reads answer from the stale snapshot
+        forever (an honest-looking 200 with "no new runs"). The
+        re-runnability premise therefore needs an actuator: on every busy
+        OperationalError — before the retry sleep AND before the final
+        raise — roll the connection back under the lock, so each attempt
+        starts from a fresh snapshot and no poison survives the raise.
         """
         for attempt in range(_BUSY_RETRIES + 1):
             try:
                 return operation()
             except sqlite3.OperationalError as exc:
-                if attempt == _BUSY_RETRIES or not _BUSY_RE.search(str(exc)):
+                if not _BUSY_RE.search(str(exc)):
+                    raise
+                with self._lock:
+                    self._con.rollback()
+                if attempt == _BUSY_RETRIES:
                     raise
                 time.sleep(_BUSY_BACKOFF_S)
 

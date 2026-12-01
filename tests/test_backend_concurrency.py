@@ -15,9 +15,18 @@ BASE measured ~14% failure per request at 8 threads, so a red run is
 essentially certain and the fixed run is deterministic-green). Deep full
 repro: ``ARGUS_T1_OPS=200 pytest tests/test_backend_concurrency.py``
 (standalone script: .superpowers/sdd-v0032/stress_t1.py).
+
+Fix round 1 (review F-1): three GENUINE cross-process contention tests —
+no mocks, no _FlakyConn: a real second OS process holds ``BEGIN IMMEDIATE``
+on the same database file while this process hammers Store reads/writes.
 """
+import json
 import os
+import select
+import subprocess
+import sys
 import threading
+import time
 
 import pytest
 from fastapi.testclient import TestClient
@@ -226,3 +235,215 @@ def test_raw_store_read_threads_zero_errors(store):
     errors = _barriered(THREADS, op)
     assert not errors, f"{len(errors)} concurrent failures:\n" + "\n".join(
         errors[:10])
+
+
+# ------------------------------------------------- cross-process contention
+# Review F-1 (fix round 1): the mock-based recovery tests cannot see
+# transaction-state poisoning, so these tests use a REAL second process:
+# python -c opens the same SQLite file, takes BEGIN IMMEDIATE, inserts a
+# canonical row, prints READY, sleeps hold_ms, COMMITs. The Store in this
+# process hammers reads and writes across that window. Zero mocks.
+
+_HOLDER_SCRIPT = """
+import sqlite3, sys, time
+db, hold_ms, ev_id, ev_json = sys.argv[1], int(sys.argv[2]), sys.argv[3], sys.argv[4]
+con = sqlite3.connect(db)
+con.execute("PRAGMA busy_timeout=15000")
+while True:  # wait out our own side's brief write ops before grabbing the lock
+    try:
+        con.execute("BEGIN IMMEDIATE")
+        break
+    except sqlite3.OperationalError:
+        time.sleep(0.02)
+con.execute(
+    "INSERT INTO canonical (event_id, run_id, seq, occurred_at, kind, event)"
+    " VALUES (?, 'holder-run', 0, '2026-11-01T00:00:00+00:00', 'message', ?)",
+    (ev_id, ev_json))
+print("READY", flush=True)
+time.sleep(hold_ms / 1000.0)
+con.commit()
+con.close()
+"""
+
+HOLDER_EVENT_JSON = json.dumps({
+    "event_id": "019f-holder-0000-0000-000000000000",
+    "occurred_at": "2026-11-01T00:00:00+00:00",
+    "source": {"runtime": "hermes", "native_id": "holder",
+               "native_type": "message",
+               "raw_ref": "raw://live/019f-holder-0000-0000-000000000000"},
+    "trace": {"run_id": "holder-run"}, "seq": 0, "kind": "message",
+    "payload": {"role": "user", "text": "written-by-external-process"},
+})
+
+
+def _start_holder(db_path, hold_ms):
+    """Spawn the contender; block until it confirms the write lock is HELD."""
+    proc = subprocess.Popen(
+        [sys.executable, "-c", _HOLDER_SCRIPT, str(db_path), str(int(hold_ms)),
+         json.loads(HOLDER_EVENT_JSON)["event_id"], HOLDER_EVENT_JSON],
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+        env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
+    ready, _, _ = select.select([proc.stdout], [], [], 15)
+    line = proc.stdout.readline() if ready else ""
+    if line.strip() != "READY":
+        try:
+            rest = proc.communicate(timeout=5)[0] or ""
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            rest = ""
+        pytest.fail(f"holder never took the lock: {line!r} {rest[:2000]!r}")
+    return proc
+
+
+def _finish_holder(proc):
+    proc.stdout.read()
+    proc.wait(timeout=15)
+    assert proc.returncode == 0, "holder process died mid-contention"
+
+
+BASE_TS_A = "2026-11-01T00:00:00+00:00"
+
+
+def test_contention_shorter_than_busy_timeout_stalls_bounded(tmp_path):
+    """F-2 stall budget: a ~300ms external hold must cost ~300ms, not the
+    old ~20s worst case — the write succeeds through sqlite's INTERNAL wait,
+    and the held commit is visible with zero retries burned."""
+    path = tmp_path / "a.db"
+    store = Store(path)
+    try:
+        holder = _start_holder(path, 300)
+        t0 = time.monotonic()
+        ev = mk_event("stall-run", 0)
+        assert store.write_raw({
+            "raw_id": ev["source"]["raw_ref"], "received_at": BASE_TS_A,
+            "dataset_id": "live", "runtime": "hermes",
+            "native_id": ev["source"]["native_id"], "payload": ev}) == \
+            ("accepted", None)
+        assert store.put_canonical(ev) == ("accepted", None)
+        elapsed = time.monotonic() - t0
+        _finish_holder(holder)
+        assert elapsed < 2.0, \
+            f"300ms contention cost {elapsed:.2f}s — stall budget broken"
+        # the holder's commit is visible immediately: no stale snapshot
+        assert store.run_ids() == ["holder-run", "stall-run"] or \
+            "holder-run" in store.run_ids()
+    finally:
+        store.close()
+
+
+def test_contention_longer_than_busy_timeout_recovers_via_retry(tmp_path):
+    """F-1 core: contention EXCEEDS busy_timeout, so a real
+    OperationalError('database is locked') fires. Without rollback-on-busy
+    the retry re-executes inside the failed open transaction: every attempt
+    after the first fails instantly, the op raises, and the shared conn is
+    POISONED — later reads answer from the stale WAL snapshot (the holder's
+    committed run invisible => a dashboard 200 with 'no new runs') and
+    later writes fail in milliseconds forever. With the fix, attempt 2
+    starts from a fresh snapshot and recovers within the retry budget."""
+    from argus.backend import storage
+    path = tmp_path / "b.db"
+    store = Store(path)
+    try:
+        timeout_ms = store._con.execute("PRAGMA busy_timeout").fetchone()[0]
+        budget_s = ((storage._BUSY_RETRIES + 1) * timeout_ms
+                    + storage._BUSY_RETRIES * storage._BUSY_BACKOFF_S * 1000) / 1000
+        holder = _start_holder(path, timeout_ms + 250)
+
+        # hammer READS through the Store during the whole hold
+        stop = threading.Event()
+        hammer_errors = []
+
+        def reader(tid):
+            while not stop.is_set():
+                try:
+                    store.run_ids()
+                    store.canonical_by_run("holder-run", limit=5)
+                except Exception as exc:  # noqa: BLE001
+                    hammer_errors.append(f"t{tid}: {exc!r}")
+                time.sleep(0.005)
+        readers = [threading.Thread(target=reader, args=(t,), daemon=True)
+                   for t in range(2)]
+        # hammer WRITEs too (fire-and-record; final asserts own the timing)
+        writers_done = []
+
+        def writer(tid):
+            try:
+                store.put_canonical(mk_event(f"bwrite-run-{tid}", 0))
+                writers_done.append(tid)
+            except Exception as exc:  # noqa: BLE001
+                hammer_errors.append(f"w{tid}: {exc!r}")
+        writers = [threading.Thread(target=writer, args=(t,)) for t in range(2)]
+
+        for t in readers + writers:
+            t.start()
+        t0 = time.monotonic()
+        probe = mk_event("bprobe-run", 0)
+        verdict = store.put_canonical(probe)  # poisoned build: RAISES (RED)
+        recovered = time.monotonic() - t0
+        for t in writers:
+            t.join(timeout=budget_s + 5)
+        stop.set()
+        for t in readers:
+            t.join(timeout=5)
+        _finish_holder(holder)
+
+        assert not hammer_errors, hammer_errors[:5]
+        assert verdict == ("accepted", None)
+        assert len(writers_done) == 2, "contended writes never recovered"
+        assert recovered < budget_s, \
+            f"recovery took {recovered:.2f}s >= retry budget {budget_s:.2f}s"
+
+        # post-contention: reads are FRESH and writes are INSTANT — the
+        # single most damning F-1 signature is the stale 200 read.
+        seen = store.run_ids()
+        assert "holder-run" in seen, "stale-snapshot read: holder invisible"
+        assert store.get_canonical(
+            probe["event_id"]) is not None, "probe write not visible"
+        for k in range(2):
+            t1 = time.monotonic()
+            assert store.put_canonical(mk_event(f"heal-run-{k}", 0)) == \
+                ("accepted", None)
+            assert time.monotonic() - t1 < 0.5, \
+                "post-contention write still poisoned (slow or failing)"
+    finally:
+        store.close()
+
+
+def test_eventual_busy_failure_sanitized_500_and_no_poison_left(tmp_path):
+    """The budget-exhausted path, over the REAL wire: a hold LONGER than
+    the full retry budget (busy_timeout sped up on this Store's conn to
+    keep the test fast — mechanism, not shipped number) must answer
+    POST /ingest with the sanitized 500 internal-error — never 200, never
+    an empty success — and must leave the shared conn ROLLBACK-CLEAN so
+    the next read sees the holder's freshly committed run (not a stale
+    snapshot)."""
+    from argus.backend import storage
+    path = tmp_path / "c.db"
+    store = Store(path)
+    try:
+        FAST_MS = 150
+        store._con.execute(f"PRAGMA busy_timeout={FAST_MS}")  # per-conn
+        budget_ms = ((storage._BUSY_RETRIES + 1) * FAST_MS
+                     + storage._BUSY_RETRIES * storage._BUSY_BACKOFF_S * 1000)
+        holder = _start_holder(path, budget_ms + 400)
+        with TestClient(create_app(store, EventBus()),
+                        raise_server_exceptions=False) as client:
+            r = client.post("/ingest", json={
+                "events": [mk_event("c-http-run", 0)], "origin": "live"})
+            _finish_holder(holder)
+            assert r.status_code == 500, r.text[:200]
+            body = r.json()
+            assert body["error"]["code"] == "internal-error"
+            assert "locked" not in r.text and "database" not in r.text.lower(), \
+                "raw sqlite detail leaked to the wire"
+            # contention is OVER and the write legitimately failed — but the
+            # conn must NOT be poisoned: this read must be fresh (poisoned
+            # build answers 200 with the holder's run missing => RED)
+            g = client.get("/api/v1/runs")
+            assert g.status_code == 200, g.text[:200]
+            ids = [it["run_id"] for it in g.json()["items"]]
+            assert "holder-run" in ids, \
+                "stale-snapshot 200 after failed txn — conn poisoned"
+            assert "c-http-run" not in ids, "failed write must not persist"
+    finally:
+        store.close()

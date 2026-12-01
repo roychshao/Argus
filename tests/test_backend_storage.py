@@ -470,8 +470,12 @@ class _FlakyConn:
 
 
 def test_busy_timeout_pragma_is_set(store):
-    """Design §1.2: PRAGMA busy_timeout=5000 at connect (multi-process guard)."""
-    assert store._con.execute("PRAGMA busy_timeout").fetchone()[0] == 5000
+    """Design §1.2 (fix round 1, F-2: 2000ms, not 5000 — the true worst
+    stall is attempts x timeout, so the smaller honest budget ships; see
+    the connect-site comment in storage.py for the math)."""
+    from argus.backend import storage
+    assert storage._BUSY_TIMEOUT_MS == 2000
+    assert store._con.execute("PRAGMA busy_timeout").fetchone()[0] == 2000
 
 
 def test_busy_error_gets_bounded_retry_then_raises(store, monkeypatch):
