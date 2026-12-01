@@ -56,6 +56,28 @@ PASS/UNVERIFIED ledger is tracked at [`docker/CHECKLIST.md`](docker/CHECKLIST.md
 artifact, contents verbatim). Run `docker compose -f docker/compose.yml up
 --build` on a host with a daemon to close its R-D1.
 
+### 部署信任邊界 (deployment trust boundary)
+
+- **Bind = the boundary.** Local serving binds loopback (`--host 127.0.0.1`
+  above), and since v0.0.3.1 the compose file publishes
+  `127.0.0.1:8230:8230` (audit S2). The uvicorn `0.0.0.0` INSIDE the
+  container is not the trust boundary — the host-side port mapping is. A
+  laptop on LAN/hotel wifi exposes nothing until you deliberately edit that
+  line.
+- **Display redaction is not transport security.** The dashboard masks
+  common credential formats (Bearer/AKIA/ghp_/xox…/PEM headers/`password":`)
+  at RENDER time only (RunDetail evidence payloads, with an honest
+  per-run 「顯示未遮罩原文」 toggle). The HTTP transport itself is plain,
+  unauthenticated loopback — anyone on the machine who can reach the
+  endpoint sees the raw store. That is the local-first trust model: the
+  endpoint is reached only by parties you already trust. TLS/auth is the
+  v1.0.0 authentication-boundary item (ROADMAP), not this version's claim.
+- **SSE token honesty.** `GET /api/v1/stream` carries NO token and no
+  credential of any kind. The UI 「直播中」 state means exactly
+  "subscription to this datasource's endpoint succeeded" — never
+  "authenticated secure channel". Whoever can reach the endpoint can
+  subscribe to the full event stream.
+
 **Re-import policy** (canonical text: `argus/backend/ingest.py` +
 `argus/backend/importer.py` §Re-import): re-importing the **same
 `--dataset-id`** replays duplicate-clean — every event resolves to its
@@ -79,6 +101,34 @@ What you get in the **Argus** tab:
 - Honest degradation: a corrupt/missing `state.db` or unreadable transcript
   never 500s — you get summary-only rows plus a warning line, or
   `unknown session` for an id that truly can't be resolved.
+
+## v0.0.3.1 — audit fixes + UI information redesign (2026-12-01, 實作完成待批)
+
+Contract/schema churn: ONE owner-approved additive amendment
+(`RunSummary.runtime`); the other contract files: zero characters.
+Baseline now **286 pytest + 80 vitest** (v0.0.3's 266+19 plus this
+version's work). CHANGELOG:
+
+- legacy o: offset cursors now index the keyed spine; with filters their
+  page contents may differ from v0.0.3 (deprecated path, docstring'd)
+- RunSummary gains optional runtime field (additive, Roy-approved 12/01)
+  — list rows show a runtime chip FIRST (comma lists verbatim; absent
+  field -> pre-amendment fallback, never a dash)
+- keyset (k:) cursors no longer skip/duplicate rows under same
+  `occurred_at` runs + mid-walk inserts (page windowing fixed on the
+  keyed spine)
+- 405 answers with a proper envelope, no longer internal-error; sanitized
+  4xx/5xx messages never echo input fragments (sentinel-string tests)
+- display-time credential redaction lands in the evidence drill-down
+  (per-run unmasked-raw toggle is in-memory only, never persisted)
+- three-page UI rebuild on design tokens: runs list, run detail (honest
+  evidence channels, no scores), NEW Datasources page (status
+  color+text dual-coded, 「本 instance datasets」, isolation note);
+  nav label 「資料源」; time formatting follows the user's system locale
+  (international users — Roy 12/01)
+- **Docker 實機 NOT RUN** for this version (daemon-free sandbox): the S2
+  loopback bind + checklist notes are config/review artifacts only — see
+  `docker/CHECKLIST.md`
 
 ## Layout
 
@@ -219,7 +269,8 @@ python3 -m pytest -q          # from the repo root (pytest 9.x)
 Suite as of v0.0.3: **266 passed** (the 142 v0.0.2 contract/interface pins
 are all still here, untouched — plugin compatibility); plus `cd web &&
 npm test` → 19 vitest cases for the dashboard (registry, evidence paging,
-interpretation-state classifier).
+interpretation-state classifier). As of **v0.0.3.1**: **286 passed** +
+**80 vitest** (see the v0.0.3.1 CHANGELOG section for what grew).
 
 The suite covers the trace model, probe, sources, superpowers adapter, API
 router (via TestClient), and live headless-chromium render checks

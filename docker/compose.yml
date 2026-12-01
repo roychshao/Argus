@@ -7,7 +7,14 @@ services:
       context: ..
       dockerfile: docker/Dockerfile
     ports:
-      - "8230:8230"
+      # S2 (v0.0.3.1): bind the host publish to loopback only — a laptop on
+      # LAN/hotel wifi must NOT expose the (unauthenticated) API + dashboard.
+      # The container still listens on 0.0.0.0:8230 (docker/Dockerfile CMD);
+      # this mapping is the exposure boundary. To serve a LAN host, change
+      # this line deliberately — the data may contain redactable secrets.
+      # NOTE: landed as a config change only — Docker 實機 NOT RUN for this
+      # version (no daemon in the build sandbox); see docker/CHECKLIST.md.
+      - "127.0.0.1:8230:8230"
     volumes:
       - ./argus-data:/data
     restart: unless-stopped

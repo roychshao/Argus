@@ -35,7 +35,7 @@ Argus 是一個 **Standalone、Local-first、Agent-Agnostic 的 Observability Pl
 
 ## 目前階段
 
-**v0.0.1 ✅、v0.0.1.1 ✅、v0.0.2 ✅**(tag `v0.0.2`,142 tests 綠;Roy 2026-11-30 親批 Event Protocol＋Ingestion API 兩份契約)。純契約版:contracts/ 四檔+examples、events.py 物化、interfaces 三 Protocol、sources 歸位 runtimes/(零行為變更)。**下一步 = v0.0.2.1(Semantic-Pipeline Contracts Addendum,spec-only;2026-11-30 架構校準插入,見版本路線)→ v0.0.3(Standalone Backend + Dashboard,技術選型仍 proposed)**。v0.0.2.1 契約增補交付待批、v0.0.3 實作完成待批(tag `v0.0.3`,測試基線 266 綠 + web vitest 19 綠;docker 驗證 PARTIAL——沙箱無 daemon,清單見 `.superpowers/sdd/docker-checklist.md`)。
+**v0.0.1 ✅、v0.0.1.1 ✅、v0.0.2 ✅**(tag `v0.0.2`,142 tests 綠;Roy 2026-11-30 親批 Event Protocol＋Ingestion API 兩份契約)。純契約版:contracts/ 四檔+examples、events.py 物化、interfaces 三 Protocol、sources 歸位 runtimes/(零行為變更)。**下一步 = v0.0.2.1(Semantic-Pipeline Contracts Addendum,spec-only;2026-11-30 架構校準插入,見版本路線)→ v0.0.3(Standalone Backend + Dashboard,技術選型仍 proposed)**。v0.0.2.1 契約增補交付待批、v0.0.3 實作完成待批(tag `v0.0.3`,測試基線 266 綠 + web vitest 19 綠;docker 驗證 PARTIAL——沙箱無 daemon,清單見 `.superpowers/sdd/docker-checklist.md`)。**v0.0.3.1 實作完成待批**(tag `v0.0.3.1`,2026-12-01;audit 修正＋三頁 UI 升級＋`RunSummary.runtime` 唯一 additive 契約修正案;286 pytest + 80 vitest;**Docker 實機 NOT RUN**)。
 
 ## 版本路線
 
@@ -93,6 +93,15 @@ Argus 是一個 **Standalone、Local-first、Agent-Agnostic 的 Observability Pl
 - **Deployment**:Local-first;Docker Compose;Backend 無 Dashboard 亦獨立收集;Hermes Plugin 降為 optional 相容入口。
 - **Proposed 技術選型(未定案)**:FastAPI / React+TS / Tailwind+shadcn-ui / SQLite / SSE。
 - **Acceptance**:未裝 Hermes 的機器 `docker compose up` → 透過 Hermes Historical Import 匯入的 run 可完整回放;透過 Ingestion API 收的事件可即時看(SSE);Datasource 断線時 UI 誠實降級;**先判 unrecognized 的 run 其後取得明確證據時,可重放且辨識歷程可見(revision 鏈,ADR-0001)**。
+
+### v0.0.3.1 — Audit 修正 + UI 資訊架構升級(依賴 v0.0.3 ✅;2026-12-01)
+
+- **Goals**:修掉 v0.0.3 audit 的 confirmed 項(分頁游標正確性、405 錯誤語意、error message 不回貼輸入、display redaction),以 design tokens 為基座完成三頁 UI 資訊架構改版(Runs list / Run detail / **Datasources 頁**),並落地 Docker 綁定預設收斂(S2)。
+- **範圍修正案(OWNER-approved 之契約觸碰,唯一一處)**:`RunSummary` 新增**可選** `runtime` 欄位(additive、wire-compatible,Roy 12/01「加」→ T6a `f81879f`);其餘契約四檔+semantic-pipeline+activity-taxonomy+openapi 其他部分零字元改動。
+- **UI**:三頁皆走「色＋文字雙編碼／無大面積藍或奶油黃／缺資料如實 Not available」紀律;時間格式跟隨使用者系統 locale(Roy 12/01 steer,國際使用者);導覽列 「資料源」;runtime chip 置於 list 第二行最前(逗號清單逐字顯示)。
+- **Docker 實機 NOT RUN**:本版沙箱無 daemon——S2(`127.0.0.1:8230:8230` 綁定)與 CHECKLIST 加註皆為 config/人工審閱產物,**未做 GX10 實機驗證**;連同 R-D1 於 Roy host 一併 close。
+- **Acceptance**:286 pytest + 80 vitest 綠;舊 `o:` offset 游標 HTTP 走查相容(解得開、會終止、不重不漏);未觸及 contract/plugin 血統測試(零波瀾);截圖 vision 檢查(1280/420)通過。
+- **Exit Criteria**:Roy 核准本版交付(tag `v0.0.3.1`)。
 
 ### v0.0.4 — Multi-Runtime Agent Integrations(依賴 v0.0.3)
 

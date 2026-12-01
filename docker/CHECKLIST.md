@@ -44,6 +44,12 @@ needs one `docker build` on Roy's host to confirm.
 - **R-D3:** declared.toml is read from /data — dropping a file into
   ./argus-data at runtime reaches scan_run without rebuild (by design,
   §Declared).
+- **R-D3-bind (v0.0.3.1, audit S2):** compose.yml `ports` default was
+  tightened from `8230:8230` to `127.0.0.1:8230:8230` (loopback-only host
+  publish; see README §部署信任邊界). The bind-default change LANDED but is
+  NOT 實機驗證 — `docker compose config` / `ss -tlnp` checks require a
+  daemon; **this version explicitly NOT RUN** any Docker runtime validation
+  (GX10 or otherwise). Close on Roy's host together with R-D1.
 
 ## Host verification commands (for the approval round)
 
