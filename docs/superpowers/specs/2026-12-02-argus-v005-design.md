@@ -3,7 +3,8 @@
 日期 2026-12-02｜BASE `1773769`（v0.0.4.1）｜前哨：`docs/superpowers/specs/2026-12-02-v005-collector-recon.md`（選項矩陣＋實測引用）
 
 ## 0. 主軸（OWNER 12/02 指令）
-把 Argus 的 Hermes 接法從「排程拉」升級為「事件推」：裝在 Hermes 環境的 collector plugin，經**官方 observer hooks**（fail-open、零核心改動）即時轉 Event Protocol、`POST /ingest` 推送；離線 buffer＋retry 兌現 reliability-spec §5 的 integrator 義務。importer 原樣保留＝歷史回填門（雙門紀律）。多資料源聚合**不在本版**（縮小範圍，planning-only 留 ROADMAP ⏭）。
+把 Argus 的 Hermes 接法從「排程拉」升級為「事件推」：裝在 Hermes 環境的 collector plugin，經**官方 observer hooks**（fail-open、零核心改動）即時轉 Event Protocol、`POST /ingest` 推送；離線 buffer＋retry 兌現 reliability-spec §5 的 integrator 義務。importer 原樣保留＝**一次性 onboarding 回填**（雙門紀律不動）。
+- **cron 排程匯入退場（Roy 12/02）**：plugin 對帳臂比排程拉「更準也更即時」——對帳臂以事件級游標補 gap，cron 排程只是同一資料的粗糙重複掃描。v0.0.5 上線後：排程匯入器停用（保留手動指令與既有 cron 檔的停用步驟），歷史回填靠安裝時跑一次 importer。多資料源聚合**不在本版**（縮小範圍，planning-only 留 ROADMAP ⏭）。
 
 ## 1. 拓撲與元件
 ```
@@ -38,4 +39,4 @@ contracts/、openapi、storage schema 零 diff（/ingest 現況就夠用）；ba
 ## 5. Open flags（Roy 過目）
 F1 預設全走 recon 建議（同機、full 檔次、全 profile、CLI 收、cron 不動）——任一不服請點名。
 F2 `origin:'live'` 屬 metadata 值域新增（非 schema 變更）——若你視其為契約觸碰，T1 改用既有欄位承載。
-F3 GX10 部署動作（裝 plugin、確認 wal）需要你在家執行一輪——沙箱只能證機制不能證你的活檔。
+F3 **驗證場域改沙箱（Roy 12/02 指令）**：本沙箱即執行中的 Hermes（`/root/replay-home/state.db`，真格式，journal=delete；會話為 local-* 轉錄形态——reader 現況回 0 runs，T3 需先盤「live 沙箱 Hermes 的落盤形態 vs reader 假設」再定對帳 target，如實記錄差異）。GX10 部署轉為**選用**（checklist 保留，不再是驗收門檻）。
