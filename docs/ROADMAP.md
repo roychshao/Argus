@@ -169,7 +169,7 @@ Argus 是一個 **Standalone、Local-first、Agent-Agnostic 的 Observability Pl
 - **Multi-Datasource / Multi-Instance（12/01 補記）**:跨 Argus Instance 聚合瀏覽規劃（Registry 已支援多條目註冊與切換——v0.0.3；聚合視圖本節才開始「實作」，現況如實標 Planned，不假設已存在）。
 - **Exit Criteria**:Roy 核准本版交付（tag `v0.0.5`，打在本地倉庫——無 remote；GX10 清單於 host close 與否不阻斷本 tag，依 12/02「GX10 轉選用」裁定）。
 
-### v0.0.6 — Methodology Observability Deepening(依賴 v0.0.5)【實作完成待批 — tag `v0.0.6` 俟 Roy 核准】
+### v0.0.6 — Methodology Observability Deepening(依賴 v0.0.5)【✅ 已完成 — Roy 12/03 親批，tag `v0.0.6`】
 
 - **版本編序(Roy 12/02 修正 3)**:本版＝「方法論可觀察度深化」;原 v0.0.6 **Artifact Intelligence 原樣平移為 v0.0.7**(內容零變動,僅動節標題與引用編號);**Advanced Observability 因被擠一洞順延 v0.0.8**(同只動標題)——Roadmap 其餘章節零重排。
 - **本版 Scope(Roy 書面指令四重點,design §2)**:①superpowers **step-level 觀察**——15 skills 工作流描述子、phases 狀態/時間/實例/證據、跳過＝**未觀察到**(observed-absence)、重試＝**第 N 次觀察**、返工＝**順序回收**、Subagent Delegation 歸屬;**階段完成宣稱只由 run/worker 狀態事件支撐,skill 名稱永不構成完成證據**;②**三態誠實區分** unrecognized／insufficient-evidence／unknown(全部出自事實流可查事件,不猜測、無 confidence——ADR-0002);③**方法論專屬 UI 分流**——superpowers run 走 cockpit-rail 工作流圖(R6:「畫出來,不是列出來」),其餘走通用 Trace/Events/artifact 誠實空態——**結構級差異**,e2e DOM 斷言;④**Outcome/Verification 線索**——raw 全文確定性正則(test-observed/vcs-observed)歸屬 phase span,成敗只引用事件 `ok` 原值,不解析 exit-code。

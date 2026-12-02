@@ -60,3 +60,5 @@
 - 驗收報告 PDF 重製（8 頁，含畫面記錄 4 張＋側欄修復註記），簡繁 sweep clean。
 
 - Controller metadata 修正：child 修復刀 author email/trailer 形制錯誤（roy@argus.local＋Co-Authored-By: Hermes <agent@>）→ commit-tree 重寫為 c34bc2c（fix）＋042191b（docs），author/committer＝Roy/roych.shao@gmail.com、trailer 正字；舊 hash 0989a8f/bf41d06/41e747d 成 dangling 屬預期非篡改。重寫後 pytest 545+1／vitest 332 複綠、樹 clean。
+
+- **RELEASE 12/03：Roy 親批「批准」→ ROADMAP v0.0.6 翻 ✅、tag v0.0.6 打於本 commit（本地倉庫無 remote）。** 遺留（非本版缺陷）：Docker/GX10 CHECKLIST v0.0.5 0/8＋v0.0.6 0/5 待 Roy host 執行；ROADMAP「目前階段」段為 v0.0.3.x 時期舊摘要（早於本版的歷史不齊，本版按零重排紀律未動，登记待未來整併）。工作區 .superpowers/sdd-v006/ 依先例留盤不刪。
