@@ -1,14 +1,20 @@
 """v0.0.6 Task 1 — argus/steps.py pure-derivation tests (design §5.1-§5.4).
 
-Table-driven, zero I/O: every case feeds plain canonical-event dicts (the
-shape storage.canonical_by_run yields: event_id/occurred_at/kind/payload/seq/
-trace{run_id,worker_id?,parent_worker_id?}/source) plus markers_by_event and
-a workflow descriptor dict.
+Table-driven, zero I/O: every case feeds plain canonical-event dicts in the
+FULL canonical shape storage.canonical_by_run yields — event_id/occurred_at/
+kind/payload/seq/trace{run_id,worker_id?}/source{runtime,native_id,
+native_type,raw_ref} (the source four-piece set from_dict enforces; pinned by
+test_fixture_events_are_canonical_valid) — plus markers_by_event and a
+workflow descriptor dict.
 
-Roy amendment 1 (§5.2 完成判定): phase status comes ONLY from
-run_status/worker_status events — markers never establish status. The status
-cases below pin exactly that: a phase with instances in a run that has no
-terminal evidence is `unknown`, never `done`.
+Roy amendment 1 + F-T1-R1 amendment (§5.2 完成判定): phase status comes ONLY
+from run_status/worker_status events — markers never establish status — and
+the fold is: every owner's latest == done ∧ run latest ∈ {done,failed} ->
+`done`; any failed -> `failed`; any running -> `running`; interrupted/
+timed_out/缺失/含糊 -> `unknown` (interrupted is NOT completion). Phase
+status vocabulary is done|failed|running|unknown, plus the zero-instance
+DISPLAY state `unobserved`. A phase with instances but no terminal evidence
+is `unknown`, never `done`.
 
 Import discipline (ADR-0003 core-neutral + brief Interfaces): argus/steps.py
 imports nothing from argus.* — pinned here by source scan since
@@ -49,7 +55,9 @@ WF = {
 
 def _e(seq, kind="message", *, run="r1", worker=None, ts="2026-12-02T09:00:00",
        payload=None, eid=None):
-    """One canonical event dict (keys per brief Interfaces / binding #6)."""
+    """One canonical event dict (keys per brief Interfaces / binding #6),
+    riding the FULL canonical source four-piece set (F-T1-R5) so fixtures
+    survive CanonicalEvent.from_dict unchanged — pinned below."""
     trace = {"run_id": run}
     if worker is not None:
         trace["worker_id"] = worker
@@ -59,7 +67,12 @@ def _e(seq, kind="message", *, run="r1", worker=None, ts="2026-12-02T09:00:00",
         "kind": kind,
         "payload": payload or {},
         "trace": trace,
-        "source": {"runtime": "hermes"},
+        "source": {
+            "runtime": "hermes",
+            "native_id": f"n{seq}",
+            "native_type": "message",
+            "raw_ref": f"raw://hermes/n{seq}",
+        },
     }
     if ts is not _NO_TS:
         ev["occurred_at"] = ts
@@ -72,6 +85,25 @@ _NO_TS = object()
 def _mk(seq, marker=None, **kw):
     """tool_call event slot; its markers arrive via markers_by_event."""
     return _e(seq, "tool_call", payload={"name": "skill_view"}, **kw)
+
+
+def test_fixture_events_are_canonical_valid():
+    # F-T1-R5: the fixtures ride the REAL canonical shape — every kind of
+    # event the file builds must survive CanonicalEvent.from_dict (strict)
+    # unchanged, so "the shape storage.canonical_by_run yields" is a
+    # verifiable claim, not an overclaim.
+    from argus.events import CanonicalEvent
+    evs = [_mk(1),
+           _e(2, "run_status", payload={"status": "done"}),
+           _e(3, "worker_status", worker="w1", payload={"status": "failed"}),
+           _e(4, "tool_call", payload={"name": "terminal",
+                                       "args_excerpt": '{"command": "pytest -q"}'}),
+           _e(5, "tool_result", payload={"name": "terminal", "ok": True})]
+    for ev in evs:
+        rt = CanonicalEvent.from_dict(dict(ev)).to_dict()
+        assert rt["source"]["raw_ref"].startswith("raw://")
+        assert set(rt["source"]) == {"runtime", "native_id", "native_type",
+                                     "raw_ref"}
 
 
 # ------------------------------------------------------------ import hygiene
@@ -265,7 +297,7 @@ def test_child_worker_membership_and_union_status():
 
 def test_multi_worker_union_phase_waits_for_slowest_owner():
     # multi-worker phase = union over owning workers: done only when EVERY
-    # owning worker is terminal and none failed.
+    # owning worker's LATEST status is `done` (F-T1-R1 fold).
     events = [
         _mk(1, ts="2026-12-02T09:00:01"),
         _mk(2, worker="w-a", ts="2026-12-02T09:00:02"),
@@ -282,10 +314,12 @@ def test_multi_worker_union_phase_waits_for_slowest_owner():
 
 
 def test_failed_run_status_never_yields_done_for_root_owned_phase():
-    # Roy amendment 1: terminal WITH a failed among owners -> not done.
+    # F-T1-R1 amendment fold: root owner's latest read IS the run's latest
+    # run_status, so a failed run folds its root-owned phases to `failed`
+    # (the new failed arm) — never `done`, and no longer `unknown`.
     events = [_mk(1), _e(2, "run_status", payload={"status": "failed"})]
     out = derive_steps(events, {"e1": ["wf:brainstorm"]}, WF)
-    assert _phase_rows(out)["design"]["status"] == "unknown"
+    assert _phase_rows(out)["design"]["status"] == "failed"
 
 
 def test_failed_worker_status_sinks_its_phase_only():
@@ -298,7 +332,97 @@ def test_failed_worker_status_sinks_its_phase_only():
     mbe = {"e1": ["wf:brainstorm"], "e2": ["wf:execute"]}
     out = derive_steps(events, mbe, WF)
     assert _phase_rows(out)["design"]["status"] == "done"
+    # any failed owner -> `failed` (F-T1-R1 amendment: failed joins the
+    # phase vocabulary; it used to collapse into unknown)
+    assert _phase_rows(out)["implement"]["status"] == "failed"
+
+
+def test_worker_interrupted_on_done_run_is_unknown_not_done():
+    # F-T1-R1 (the CONFIRMED defect): `interrupted` is terminal in the
+    # six-value worker plane but NOT completion — the done gate is
+    # all(s == "done"). Clean done run does not launder it into done.
+    events = [
+        _mk(1, worker="w-child", ts="2026-12-02T09:00:02"),
+        _e(2, "worker_status", worker="w-child",
+           payload={"status": "interrupted"}),
+        _e(3, "run_status", payload={"status": "done"}),
+    ]
+    out = derive_steps(events, {"e1": ["wf:execute"]}, WF)
     assert _phase_rows(out)["implement"]["status"] == "unknown"
+
+
+def test_worker_timed_out_on_done_run_is_unknown_not_done():
+    # Same arm for timed_out (F-T1-R1): never-guesses — unknown.
+    events = [
+        _mk(1, worker="w-child", ts="2026-12-02T09:00:02"),
+        _e(2, "worker_status", worker="w-child",
+           payload={"status": "timed_out"}),
+        _e(3, "run_status", payload={"status": "done"}),
+    ]
+    out = derive_steps(events, {"e1": ["wf:execute"]}, WF)
+    assert _phase_rows(out)["implement"]["status"] == "unknown"
+
+
+def test_mixed_done_and_interrupted_owners_folds_to_unknown():
+    # union rule (reviewer-recommended pin): owners {root done, child
+    # interrupted} -> not ALL latest are done -> unknown, not done.
+    events = [
+        _mk(1, ts="2026-12-02T09:00:01"),
+        _mk(2, worker="w-child", ts="2026-12-02T09:00:02"),
+        _e(3, "worker_status", worker="w-child",
+           payload={"status": "interrupted"}),
+        _e(4, "run_status", payload={"status": "done"}),
+    ]
+    mbe = {"e1": ["wf:execute"], "e2": ["wf:tdd"]}
+    out = derive_steps(events, mbe, WF)
+    assert _phase_rows(out)["implement"]["status"] == "unknown"
+
+
+def test_run_terminal_non_end_never_yields_done_for_clean_child():
+    # F-T1-R1: even with every owner latest == done, the run gate stands —
+    # an interrupted/timed_out run end is NOT {done,failed}, so no phase
+    # claims completion (synthetic run-level arms, both statuses).
+    for st in ("interrupted", "timed_out"):
+        events = [
+            _mk(1, worker="w-child", ts="2026-12-02T09:00:01"),
+            _e(2, "worker_status", worker="w-child",
+               payload={"status": "done"}),
+            _e(3, "run_status", payload={"status": st}),
+        ]
+        out = derive_steps(events, {"e1": ["wf:execute"]}, WF)
+        assert _phase_rows(out)["implement"]["status"] == "unknown", st
+
+
+def test_failed_outranks_running_in_fold_order():
+    # design §5.2 fold ORDER is binding: 「any failed」 is evaluated before
+    # 「any running」 — a phase with one failed and one running owner is
+    # failed, not running.
+    events = [
+        _mk(1, worker="w-a", ts="2026-12-02T09:00:01"),
+        _mk(2, worker="w-b", ts="2026-12-02T09:00:02"),
+        _e(3, "worker_status", worker="w-a", payload={"status": "failed"}),
+        _e(4, "worker_status", worker="w-b", payload={"status": "running"}),
+        _e(5, "run_status", payload={"status": "running"}),
+    ]
+    mbe = {"e1": ["wf:execute"], "e2": ["wf:tdd"]}
+    out = derive_steps(events, mbe, WF)
+    assert _phase_rows(out)["implement"]["status"] == "failed"
+
+
+def test_worker_done_on_failed_run_yields_done_f_t1_r6():
+    # F-T1-R6 explicit pin (was an accident of the old gate): phase status
+    # rides the OWNING worker's own latest event (amendment 1), and the
+    # done rule's run gate accepts run latest failed — a child that
+    # finished cleanly before the run failed elsewhere is done; run failure
+    # sinks only phases whose owner read IS the run (see
+    # test_failed_run_status_never_yields_done_for_root_owned_phase).
+    events = [
+        _mk(1, worker="w-child", ts="2026-12-02T09:00:01"),
+        _e(2, "worker_status", worker="w-child", payload={"status": "done"}),
+        _e(3, "run_status", payload={"status": "failed"}),
+    ]
+    out = derive_steps(events, {"e1": ["wf:execute"]}, WF)
+    assert _phase_rows(out)["implement"]["status"] == "done"
 
 
 def test_no_run_status_instances_are_unknown_not_done():
@@ -512,6 +636,36 @@ def test_verification_result_event_hit_uses_own_ok():
                                 VERIFICATION_PATTERNS)
     assert hints == [{"hint": "test-observed", "event_id": "e2",
                       "ts": "2026-12-02T09:00:05", "ok": True}]
+
+
+def test_verification_ok_semantics_unified_both_paths():
+    # F-T1-R8: ONE rule for both carriers — ok = the tool_result payload's
+    # ok when a result exists; None when there is nothing to reference
+    # (unanswered call, or a result whose source never said ok). The old
+    # asymmetry (missing ok -> False on the call-pair path but None on the
+    # own-hit path) is a guess; absence is absence (ADR-0002).
+    call = _e(1, "tool_call", payload={"name": "terminal",
+               "args_excerpt": "pytest x"})
+    silent = _e(2, "tool_result", payload={"name": "terminal"})  # no ok key
+    paired = derive_verification([call, silent], {"e1": "pytest x"},
+                                 VERIFICATION_PATTERNS)
+    assert paired == [{"hint": "test-observed", "event_id": "e1",
+                       "ts": "2026-12-02T09:00:00", "ok": None}]
+    own = derive_verification([_e(3, "tool_result",
+                                  payload={"name": "terminal"})],
+                              {"e3": "pytest y"}, VERIFICATION_PATTERNS)
+    assert own[0]["ok"] is None            # same answer on the own-hit path
+    # a result that DOES say ok=False keeps False on both paths:
+    said_false = _e(2, "tool_result", payload={"name": "terminal",
+                                               "ok": False})
+    p2 = derive_verification([_e(1, "tool_call", payload={
+                                  "name": "terminal",
+                                  "args_excerpt": "pytest x"}), said_false],
+                              {"e1": "pytest x"}, VERIFICATION_PATTERNS)
+    assert p2[0]["ok"] is False
+    o2 = derive_verification([said_false], {"e2": "pytest z"},
+                             VERIFICATION_PATTERNS)
+    assert o2[0]["ok"] is False
 
 
 def test_verification_no_match_and_missing_raw_is_empty():

@@ -45,9 +45,11 @@ VERIFICATION_PATTERNS = {
 _BOOTSTRAP = "bootstrap"
 _META = "meta"
 
-# canonical six-value status vocabulary (storage-policy §5 plane): the
-# terminal arms for the Roy-amendment-1 done test.
-_TERMINAL_WORKER = frozenset({"done", "failed", "interrupted", "timed_out"})
+# canonical status vocabulary (storage-policy §5 plane) used by the §5.2
+# done gate (F-T1-R1 amendment fold): the run-end statuses a clean phase
+# may ride. Worker terminal statuses are NOT consumed as a set anymore —
+# `interrupted`/`timed_out` are terminal but not completion, and the done
+# test is strictly "every owner's latest == done".
 _RUN_END = frozenset({"done", "failed"})   # run 結束事件之終態
 
 
@@ -150,14 +152,20 @@ def derive_steps(events, markers_by_event, workflow):
         if insts:
             owners = {i["worker_id"] for i in insts}
             sts = [_latest(w) for w in owners]
+            # §5.2 完成判定 (F-T1-R1 amendment), fold ORDER is binding:
+            # done only when every owner's latest == done AND the run
+            # itself ended {done,failed}; any failed -> failed; any
+            # running -> running; interrupted/timed_out/missing/ambiguous
+            # -> unknown (interrupted is NOT completion).
             if (run_latest in _RUN_END
-                    and all(s in _TERMINAL_WORKER for s in sts)
-                    and "failed" not in sts):
+                    and all(s == "done" for s in sts)):
                 status = "done"
+            elif "failed" in sts:
+                status = "failed"
             elif "running" in sts:
                 status = "running"
             else:
-                status = "unknown"   # 有實例但終態不可判 — never guesses
+                status = "unknown"   # 有實例但完成不可判 — never guesses
             stamps = [i["ts"] for i in insts if i["ts"] is not None]
             span = ({"start": min(stamps), "end": max(stamps)}
                     if stamps else None)
@@ -214,6 +222,15 @@ def classify_recognition(events, methodology_resolved):
 
 # --------------------------------------------------- derive_verification
 
+def _ok_of(payload):
+    """ok semantics, ONE rule for every carrier (F-T1-R8): the tool_result
+    payload's `ok` when the source said one; None when there is nothing to
+    reference (unanswered call, or a result that never carried ok). A
+    missing ok is absence, never a guessed False (ADR-0002)."""
+    value = payload.get("ok")
+    return None if value is None else bool(value)
+
+
 def derive_verification(events, raw_text_by_event, regexes):
     """Verification hints for one run (§5.3), in seq order.
 
@@ -222,9 +239,11 @@ def derive_verification(events, raw_text_by_event, regexes):
     every (event, pattern) hit yields {"hint","event_id","ts","ok"}.
     ``ok`` references the event's boolean fact verbatim: a tool_call hit
     rides its paired tool_result's ok (name-FIFO pairing identical to
-    query._tool_rows — unanswered -> None), a tool_result hit rides its own
-    ok, any other kind has no outcome carrier -> None. No exit-code parsing,
-    no pass claims — activity observed, nothing more."""
+    query._tool_rows), a tool_result hit rides its own ok — SAME rule on
+    both paths: a result that exists answers with its payload's ok, and
+    None whenever there is nothing to reference (unanswered call, result
+    without ok). Any other kind has no outcome carrier -> None. No
+    exit-code parsing, no pass claims — activity observed, nothing more."""
     evs = _seq_sorted(events)
 
     # name-FIFO call->result pairing (mirrors query._tool_rows discipline)
@@ -241,7 +260,7 @@ def derive_verification(events, raw_text_by_event, regexes):
             open_rows = [r for r in by_name.get(name, ()) if not r["answered"]]
             if open_rows:
                 open_rows[0]["answered"] = True
-                open_rows[0]["ok"] = bool(ev["payload"].get("ok", False))
+                open_rows[0]["ok"] = _ok_of(ev["payload"])
 
     hints = []
     for ev in evs:
@@ -255,8 +274,7 @@ def derive_verification(events, raw_text_by_event, regexes):
                 row = rows[ev["event_id"]]
                 ok = row["ok"] if row["answered"] else None
             elif ev["kind"] == "tool_result":
-                own = ev["payload"].get("ok")
-                ok = bool(own) if own is not None else None
+                ok = _ok_of(ev["payload"])
             else:
                 ok = None
             hints.append({"hint": hint, "event_id": ev["event_id"],
