@@ -74,12 +74,58 @@ export interface RunStage {
   worker: RunWorker | null;
 }
 
+// v0.0.6 AMENDMENT 2026-12-02 (contracts/argus.openapi.yaml RunDetail schema,
+// OWNER-approved additive; ledger-R5 frozen shape). ALL keys optional —
+// consumers MUST tolerate absence (old servers) and null (legacy
+// recognition). `steps`/`verification_hints` are co-present/co-absent and
+// appear ONLY when the methodology resolves to a registered workflow
+// descriptor (semantic-pipeline §Derivation) — there is NO steps:null case;
+// absence IS the generic-view signal (stepsModel.railRows keys on it).
+export type Recognition =
+  | "recognized" | "insufficient-evidence" | "unrecognized" | "unknown";
+
+export interface StepInstance {
+  marker: string;   // verbatim fingerprint hit
+  skill: string;    // descriptor key (marker suffix)
+  event_id: string; // canonical event carrying the observation
+  seq: number;
+  ts: string | null; // null == clock not provided (never invented)
+  worker_id: string; // owning worker; root worker == run_id
+  ordinal: number;   // 1-based per-skill occurrence counter
+}
+
+export interface StepPhase {
+  phase: string;
+  // `unobserved` is a DISPLAY state (observed-absence), not a failure.
+  status: "done" | "failed" | "running" | "unknown" | "unobserved";
+  // null when no instance carries a ts (no invented clocks).
+  span: { start: string | null; end: string | null } | null;
+  instances: StepInstance[];
+}
+
+export interface WorkflowSteps {
+  phases: StepPhase[];             // declaration order — never re-sorted here
+  order_notes: { from_phase: string; to_phase: string }[]; // rework = recovery
+}
+
+export interface VerificationHint {
+  hint: string;           // open value space (test-observed / vcs-observed today)
+  event_id: string;
+  ts: string | null;
+  ok: boolean | null;     // paired tool_result verbatim; null == no result seen
+}
+
 export interface RunDetail {
   run_id: string;
   title: string | null;
   started: string | null;
   methodology: string;
   dev_activity?: boolean | null;
+  /** v0.0.6 additive (§Recognition): always present on new servers; absent
+   *  == old server, null == legacy record (read face derives live). */
+  recognition?: Recognition | null;
+  steps?: WorkflowSteps;
+  verification_hints?: VerificationHint[];
   stages: RunStage[];
 }
 
@@ -110,6 +156,10 @@ export interface InterpretationRecord {
   run_id: string;
   methodology: string | null;
   dev_activity: boolean | null;
+  /** v0.0.6 additive (openapi InterpretationRecord.recognition): append-time
+   *  observational-completeness judgment. Absent == pre-v0.0.6 record;
+   *  null == legacy NULL column (read face derives — never rewrites). */
+  recognition?: Recognition | null;
   evidence: Evidence[];
   supersedes: string | null;
   produced_by: string;

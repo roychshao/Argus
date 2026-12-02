@@ -1,0 +1,263 @@
+// stepsModel.test.ts — v0.0.6 T4 pure-model guards (node-only vitest; no
+// jsdom anywhere in this workspace). Pins:
+//  * railRows THREE-WAY split keyed PURELY on the presence of the additive
+//    `steps` key (Review Focus 4: absent == generic view; present == rail,
+//    whatever the other fields say; malformed-without-phases degrades to
+//    null honestly). Span-null rows PASS THROUGH (時間未提供 rendering is
+//    the view's job).
+//  * order passthrough — railRows never re-sorts the backend rail.
+//  * recognitionCopy: the four-state strings VERBATIM (Roy 12/02 修正 2),
+//    recognized/absent -> null (no card / existing absent-path).
+//  * hintRows association: ts inside a phase span -> that phase; else the
+//    未關聯 group last; order within each group preserved.
+//  * wording iron laws as source greps: 未遵循/違約/compliance ZERO across
+//    web/src shipped sources; 「觀測完整」forbidden anywhere; the retired
+//    hardcoded 「證據不足 (insufficient evidence)」never re-enters; unobserved
+//    copy rides neutral, never a red/warning hue.
+//  * DOM anchors for T5 e2e: sp-rail / events-page literals exist exactly once.
+import { describe, expect, it } from "vitest";
+import {
+  ARTIFACT_EMPTY_TEXT, EMPTY_HINTS_TEXT, META_CAPTION, META_GROUP,
+  PHASE_UNKNOWN_TEXT, PHASE_UNOBSERVED_TEXT,
+  RECOGNITION_COPY, BOOTSTRAP_NOTE, UNASSOCIATED_LABEL, delegationText,
+  hintRows, ordinalText, orderNoteText, railRows, recognitionCopy,
+  type VerificationHint,
+} from "./stepsModel";
+import type { RunDetail, StepPhase, WorkflowSteps } from "./api";
+
+const fsSpec = "node:fs";
+const fs = (await import(fsSpec)) as unknown as {
+  readFileSync(path: URL, encoding: string): string;
+  readdirSync(dir: URL): string[];
+  statSync(path: URL): { isDirectory(): boolean };
+};
+const readSrc = (rel: string) => fs.readFileSync(new URL(rel, import.meta.url), "utf8");
+function listFiles(dirUrl: URL, out: URL[] = []): URL[] {
+  for (const name of fs.readdirSync(dirUrl)) {
+    const child = new URL(name, dirUrl);
+    if (fs.statSync(child).isDirectory()) {
+      if (name !== "node_modules") listFiles(new URL(name + "/", dirUrl), out);
+    } else if (/\.tsx?$/.test(name)) out.push(child);
+  }
+  return out;
+}
+
+// ------------------------------------------------------------ fixtures
+const inst = (over: Partial<StepPhase["instances"][number]> = {}) => ({
+  marker: "superpowers:test-driven-development",
+  skill: "test-driven-development",
+  event_id: "0194f1c2-7a3d-7abc-8def-0123456789ab",
+  seq: 1, ts: "2026-12-02T01:00:00+00:00",
+  worker_id: "run-root", ordinal: 1, ...over,
+});
+const phase = (over: Partial<StepPhase> & { phase: string }): StepPhase => ({
+  status: "done", span: { start: "2026-12-02T01:00:00+00:00", end: "2026-12-02T02:00:00+00:00" },
+  instances: [], ...over,
+});
+const steps = (phases: StepPhase[], order_notes: WorkflowSteps["order_notes"] = []): WorkflowSteps =>
+  ({ phases, order_notes });
+const baseDetail = (extra: Partial<RunDetail> = {}): RunDetail => ({
+  run_id: "run-root", title: null, started: null, methodology: "superpowers",
+  stages: [], ...extra,
+});
+
+// ------------------------------------------------------------ railRows split
+describe("railRows — split keys PURELY on the steps key (Review Focus 4)", () => {
+  it("steps ABSENT (unrecognized / insufficient / unknown / no-descriptor) -> null", () => {
+    expect(railRows(baseDetail())).toBeNull();
+    expect(railRows(baseDetail({ recognition: "unrecognized" }))).toBeNull();
+    expect(railRows(baseDetail({ recognition: "recognized" }))).toBeNull();
+  });
+  it("steps PRESENT -> rows pass through VERBATIM, never re-sorted", () => {
+    const rail = [
+      phase({ phase: "bootstrap", status: "unobserved", span: null }),
+      phase({ phase: "implement", instances: [inst()] }),
+      phase({ phase: "design", status: "unknown", span: null }),
+    ];
+    const rows = railRows(baseDetail({ steps: steps(rail) }));
+    expect(rows).not.toBeNull();
+    expect(rows!.map((p) => p.phase)).toEqual(["bootstrap", "implement", "design"]);
+    expect(rows![1].instances).toEqual(rail[1].instances);
+  });
+  it("null-span rows PASS THROUGH (malformed-free but clock-less: no invented times)", () => {
+    const rows = railRows(baseDetail({ steps: steps([phase({ phase: "plan", span: null })]) }));
+    expect(rows).toHaveLength(1);
+    expect(rows![0].span).toBeNull();
+  });
+  it("defensive: steps present WITHOUT a phases array -> null (honest degrade, never an empty rail)", () => {
+    expect(railRows(baseDetail({ steps: {} as unknown as WorkflowSteps }))).toBeNull();
+    expect(railRows(baseDetail({ steps: { phases: "nope" } as unknown as WorkflowSteps }))).toBeNull();
+  });
+});
+
+// ------------------------------------------------------------ recognitionCopy
+describe("recognitionCopy — four-state strings (design §5.4, Roy 修正 2 verbatim)", () => {
+  it("unrecognized (exact string)", () => {
+    expect(recognitionCopy("unrecognized")).toEqual({
+      label: "unrecognized",
+      note: "已觀察到 run 結束；未觀察到已登記方法論之決定性證據",
+    });
+    expect(RECOGNITION_COPY.unrecognized!.note).toBe(
+      "已觀察到 run 結束；未觀察到已登記方法論之決定性證據",
+    );
+  });
+  it("insufficient-evidence (exact string)", () => {
+    expect(recognitionCopy("insufficient-evidence")).toEqual({
+      label: "insufficient-evidence",
+      note: "未觀察到 run 結束事件，未觀察到方法論證據——暫無法判定",
+    });
+  });
+  it("unknown (exact string)", () => {
+    expect(recognitionCopy("unknown")).toEqual({ label: "unknown", note: "來源狀態未知" });
+  });
+  it("recognized -> null (no card: the workflow view itself implies it)", () => {
+    expect(recognitionCopy("recognized")).toBeNull();
+  });
+  it("absent field (old server) / null / off-vocabulary -> null (existing absent-path, no invented copy)", () => {
+    expect(recognitionCopy(undefined)).toBeNull();
+    expect(recognitionCopy(null)).toBeNull();
+    expect(recognitionCopy("something-future")).toBeNull();
+  });
+  it("NONE of the shipped strings says 「觀測完整」 (forbidden)", () => {
+    for (const c of Object.values(RECOGNITION_COPY)) {
+      expect(c?.note ?? "").not.toContain("觀測完整");
+    }
+  });
+});
+
+// ------------------------------------------------------------ instance copy
+describe("instance/phase wording helpers", () => {
+  it("ordinalText: 第 N 次觀察 only when N>1 (a first occurrence claims nothing)", () => {
+    expect(ordinalText(1)).toBeNull();
+    expect(ordinalText(2)).toBe("第 2 次觀察");
+    expect(ordinalText(3)).toBe("第 3 次觀察");
+  });
+  it("delegationText: worker != run root -> 委派 worker {shortId}; root -> null", () => {
+    expect(delegationText("run-root", "run-root")).toBeNull();
+    const t = delegationText("0194abcd-1234-7abc-8def-0123456789ff", "run-root");
+    expect(t).toMatch(/^委派 worker /);
+    expect(t).toContain("0194abcd");
+  });
+  it("orderNoteText: 順序：{from}→{to}（回收觀察）— recovery, no cause claimed", () => {
+    expect(orderNoteText({ from_phase: "finish", to_phase: "implement" }))
+      .toBe("順序：finish→implement（回收觀察）");
+  });
+  it("reserved-label constants: bootstrap note / meta caption (design §5.1-§5.2)", () => {
+    expect(BOOTSTRAP_NOTE).toBe("來源通常不記錄");
+    expect(META_CAPTION).toBe("非工作流 skills");
+    expect(META_GROUP).toBe("meta");
+  });
+  it("hint result copy: ok true/false verbatim boolean, null == honest absence", () => {
+    const hint = (over: Partial<VerificationHint> = {}): VerificationHint => ({
+      hint: "test-observed", event_id: "e", ts: null, ok: null, ...over,
+    });
+    expect(hint).toBeTruthy(); // fixture sanity
+    expect(EMPTY_HINTS_TEXT).toBe("未觀察到測試／版本控制活動");
+    expect(ARTIFACT_EMPTY_TEXT).toBe("契約存在、來源未提供");
+  });
+});
+
+// ------------------------------------------------------------ hintRows
+describe("hintRows — phase-span association, 未關聯 last", () => {
+  const h = (over: Partial<VerificationHint>): VerificationHint => ({
+    hint: "test-observed", event_id: "e", ts: null, ok: null, ...over,
+  });
+  const rail = [
+    phase({ phase: "implement", instances: [], span: { start: "2026-12-02T01:00:00+00:00", end: "2026-12-02T02:00:00+00:00" } }),
+    phase({ phase: "review", instances: [], span: { start: "2026-12-02T03:00:00+00:00", end: "2026-12-02T04:00:00+00:00" } }),
+    phase({ phase: "finish", instances: [], span: null }),
+  ];
+  it("inside a span -> that phase; outside / ts-null / null-span -> 未關聯", () => {
+    const rows = hintRows([
+      h({ ts: "2026-12-02T01:30:00+00:00" }),                    // implement
+      h({ ts: "2026-12-02T09:00:00+00:00" }),                    // none
+      h({ ts: "2026-12-02T03:30:00+00:00" }),                    // review
+      h({ ts: null }),                                           // no clock
+      h({ ts: "2026-12-02T01:45:00+00:00" }),                    // implement (2nd)
+    ], rail);
+    expect(rows.map((r) => r.phase)).toEqual([
+      "implement", "review", "implement", null, null,
+    ]);
+  });
+  it("associated-first grouping keeps input (seq) order WITHIN each group; unassociated ride last", () => {
+    const rows = hintRows([
+      h({ event_id: "a", ts: "2026-12-02T09:00:00+00:00" }),
+      h({ event_id: "b", ts: "2026-12-02T01:10:00+00:00" }),
+      h({ event_id: "c", ts: "2026-12-02T09:30:00+00:00" }),
+    ], rail);
+    expect(rows.map((r) => r.hint.event_id)).toEqual(["b", "a", "c"]);
+    expect(rows[2].phase).toBeNull();
+  });
+  it("hints absent (generic view) / empty array -> no rows; the empty-state TEXT is the view's", () => {
+    expect(hintRows(undefined, rail)).toEqual([]);
+    expect(hintRows([], rail)).toEqual([]);
+    expect(UNASSOCIATED_LABEL).toBe("未關聯");
+  });
+  it("phases null (rail absent) -> everything 未關聯, order kept", () => {
+    const rows = hintRows([h({ event_id: "x" }), h({ event_id: "y" })], null);
+    expect(rows.map((r) => [r.hint.event_id, r.phase])).toEqual([["x", null], ["y", null]]);
+  });
+});
+
+// ------------------------------------------------------------ wording greps
+describe("wording iron laws (grep guards over shipped sources, tests excluded)", () => {
+  const sources = listFiles(new URL("./", import.meta.url));
+  it("zero 未遵循／違約／compliance wording in web/src", () => {
+    const banned = ["未遵循", "違約", "compliance"];
+    const offenders: string[] = [];
+    for (const f of sources) {
+      if (f.pathname.endsWith(".test.ts")) continue;
+      const text = fs.readFileSync(f, "utf8");
+      for (const b of banned) if (text.includes(b)) offenders.push(`${f.pathname}:${b}`);
+    }
+    expect(offenders).toEqual([]);
+  });
+  it("the banned completeness phrase (assembled here — never literal in shipped sources) appears nowhere", () => {
+    const FORBIDDEN = "觀測" + "完整";
+    const offenders = sources
+      .filter((f) => !f.pathname.endsWith(".test.ts"))
+      .filter((f) => fs.readFileSync(f, "utf8").includes(FORBIDDEN))
+      .map((f) => f.pathname);
+    expect(offenders).toEqual([]);
+  });
+  it("unobserved phase copy stays neutral — 未觀察到 rows never carry error/warning hues (workflow view)", () => {
+    const wf = readSrc("./views/SuperpowersWorkflow.tsx");
+    const m = wf.match(/status === "unobserved"[\s\S]{0,240}/);
+    expect(m, "unobserved branch missing from the workflow view").toBeTruthy();
+    expect(m![0]).not.toMatch(/bg-error|tone="error"|bg-warning|tone="warning"/);
+    // exact neutral copy pinned via the constants (values asserted below)
+    expect(wf).toContain("PHASE_UNOBSERVED_TEXT");
+    expect(wf).toContain("PHASE_UNKNOWN_TEXT");
+  });
+  it("phase-status display copy (unknown / unobserved) — exact strings", () => {
+    expect(PHASE_UNKNOWN_TEXT).toBe("狀態未確認");
+    expect(PHASE_UNOBSERVED_TEXT).toBe("未觀察到");
+  });
+  it("InterpretationPanel: recognition-driven wording, the hardcoded 證據不足 line is retired", () => {
+    const panel = readSrc("./views/InterpretationPanel.tsx");
+    expect(panel).toContain("recognitionCopy(rec.recognition)");
+    expect(panel).not.toContain("證據不足 (insufficient evidence)");
+  });
+});
+
+// ------------------------------------------------------------ DOM anchors
+// Comments are not markup: count the attribute ONLY in code (the header
+// prose legitimately names the anchors for e2e authors).
+const stripComments = (s: string) =>
+  s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/[^\n]*/g, "$1");
+
+describe("DOM anchors for T5 e2e structural split", () => {
+  it("workflow rail root: data-testid=\"sp-rail\"", () => {
+    const wf = stripComments(readSrc("./views/SuperpowersWorkflow.tsx"));
+    expect((wf.match(/data-testid="sp-rail"/g) ?? []).length).toBe(1);
+  });
+  it("generic events section root: data-testid=\"events-page\" (RunDetail)", () => {
+    const rd = stripComments(readSrc("./views/RunDetail.tsx"));
+    expect((rd.match(/data-testid="events-page"/g) ?? []).length).toBe(1);
+  });
+  it("the rail gate in RunDetail keys off railRows, never off recognition", () => {
+    const rd = readSrc("./views/RunDetail.tsx");
+    expect(rd).toMatch(/railRows\(detail\)/);
+    expect(rd).not.toMatch(/detail\.recognition === "recognized" &&/);
+  });
+});

@@ -18,21 +18,33 @@
 // .band-muted + real-token tailwind classes; the transitional alias block is
 // retired). Narrow master-detail column reading is handled by flex-wrap +
 // break rules — the component itself has zero width-branching code.
+// v0.0.6 T4 (design §5.5) — methodology-specific split, keyed PURELY on the
+// presence of the additive `steps` key (railRows() == null otherwise;
+// Review Focus 4): recognized+descriptor runs render the SuperpowersWorkflow
+// rail as PRIMARY with the old timeline folded into a 「事實流」 section
+// (structure preserved; delegation rows anchor-jump here); every other run —
+// unrecognized / insufficient-evidence / unknown / recognized-without-
+// descriptor / old server — keeps the generic view and gains a paged 「事件
+// 流」 section (data-testid="events-page"), the recognition wording card,
+// and the artifact honest empty state（契約存在、來源未提供）. Absent
+// additive fields == degrade to the CURRENT view, never a blank page.
 import { useCallback, useEffect, useState } from "react";
 import {
   getRunDetail as fetchRunDetail,
   getRunInterpretation,
   listRunEvents,
-  type DataSourceEntry, type InterpretationResponse,
+  type CanonicalEvent, type DataSourceEntry, type InterpretationResponse,
   type RunDetail as RunDetailData,
 } from "../api";
 import { loadEntries } from "../registry";
 import { deriveRunTiming, deriveRunStatus, timelineRows, type TimelineRow } from "../runModel";
 import { UNTITLED, methodologyState } from "../runRow";
-import { shortId, findSkeletonTier } from "../evidence";
+import { shortId, findSkeletonTier, payloadPreview } from "../evidence";
 import { redactedExcerpt } from "../redact";
 import { fullValueTitle } from "../truncate";
+import { ARTIFACT_EMPTY_TEXT, recognitionCopy, railRows } from "../stepsModel";
 import InterpretationPanel from "./InterpretationPanel";
+import SuperpowersWorkflow from "./SuperpowersWorkflow";
 import {
   StatusChip, MethodologyBadge, NoDevActivityChip, CopyButton, fmtTime, ErrorPanel,
   Button,
@@ -149,6 +161,117 @@ function TimelineRowView({ row }: { row: TimelineRow }) {
   );
 }
 
+// The timeline <ol> — shared by BOTH views: the generic zone-2 section and
+// the workflow view's collapsed 「事實流」 details (structure preserved).
+function TimelineList({ detail }: { detail: RunDetailData }) {
+  const rows = timelineRows(detail);
+  return (
+    <ol className="flex flex-col gap-2">
+      {rows.length === 0 && (
+        <li className="card p-3 text-sm text-ink-soft">
+          目前來源未提供此類資料——此 run 沒有階段記錄。
+        </li>
+      )}
+      {rows.map((r) => <TimelineRowView key={r.key} row={r} />)}
+    </ol>
+  );
+}
+
+// ------------------------------------------------- v0.0.6 generic events page
+// Paged GET /runs/{id}/events walk (existing api.ts listRunEvents), loaded
+// on demand with a 「載入下一頁」 cursor — no fabricated windowing. kind /
+// 狀態 columns show the CANONICAL values verbatim; the row expands to the
+// event payload through the same payloadPreview masking discipline as the
+// evidence drill (masked by default; raw ride the panel's toggle, not here).
+const EVENTS_PAGE_SIZE = 50;
+
+function eventStatusText(e: CanonicalEvent): string {
+  const s = e.payload.status;
+  return typeof s === "string" && s !== "" ? s : "—";
+}
+
+function EventRow({ event }: { event: CanonicalEvent }) {
+  const [open, setOpen] = useState(false);
+  const prev = payloadPreview(event.payload);
+  return (
+    <li className="card">
+      <button
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="w-full text-left min-h-[44px] px-3 py-2 flex flex-wrap items-center gap-2"
+      >
+        <span className="chip font-mono max-w-full" title={event.kind}>{event.kind}</span>
+        <span className="font-mono text-xs text-ink-soft">seq {event.seq}</span>
+        <span className="text-xs text-ink-soft">{fmtTime(event.occurred_at)}</span>
+        <span className="text-xs text-ink">{eventStatusText(event)}</span>
+        <span className="ml-auto font-mono text-xs text-ink-soft truncate-1 max-w-[45%]"
+              title={event.source.raw_ref}>{event.source.raw_ref}</span>
+        <span className="text-xs text-ink-soft" aria-hidden>{open ? "▲" : "▼"}</span>
+      </button>
+      {open && (
+        <div className="px-3 pb-3 pt-2 flex flex-col gap-1"
+             style={{ borderTop: "var(--border-1) solid var(--color-border)" }}>
+          <p className="text-xs text-ink card band-muted px-2 py-1">
+            {prev.truncated ? "以下為截斷節錄（完整 payload 請由事件端點分頁取得）" : "以下為完整 payload"}
+          </p>
+          <p className="text-xs text-ink-soft">
+            {prev.masked ? "內容經顯示層遮罩（憑證格式）" : "未偵測到常見憑證格式——顯示原文"}
+          </p>
+          <pre className="whitespace-pre-wrap break-all band-muted rounded p-2 max-h-64 overflow-auto text-ink">{prev.maskedText}</pre>
+        </div>
+      )}
+    </li>
+  );
+}
+
+function EventsSection({ ds, runId }: { ds: DataSourceEntry; runId: string }) {
+  const [items, setItems] = useState<CanonicalEvent[]>([]);
+  const [nextAfterSeq, setNextAfterSeq] = useState<number | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const fetchPage = useCallback(async (after: number | undefined) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const p = await listRunEvents(ds, runId, after, EVENTS_PAGE_SIZE);
+      setItems((acc) => (after === undefined ? p.items : [...acc, ...p.items]));
+      setNextAfterSeq(p.next_after_seq);
+      setLoaded(true);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setLoading(false);
+    }
+  }, [ds, runId]);
+
+  useEffect(() => { void fetchPage(undefined); }, [fetchPage]);
+
+  return (
+    <section aria-label="事件流" data-testid="events-page" className="card p-4 flex flex-col gap-2">
+      <h2 className="font-semibold text-ink">事件流（Events）</h2>
+      <p className="text-xs text-ink-soft">
+        事實流分頁檢視——kind／狀態為 canonical 原值；展開列＝該事件 payload（顯示層遮罩後）。右側為 raw_ref 來源指標。
+      </p>
+      {error && <p className="text-sm text-error" role="alert">事件載入失敗：{error}</p>}
+      {loading && !loaded && <p className="text-sm text-ink-soft">載入中…</p>}
+      {loaded && items.length === 0 && (
+        <p className="text-sm text-ink-soft">此 run 尚無 canonical 事件可列。</p>
+      )}
+      <ul className="flex flex-col gap-2">
+        {items.map((e) => <EventRow key={e.event_id} event={e} />)}
+      </ul>
+      {nextAfterSeq !== null && (
+        <Button variant="secondary" className="self-start px-3"
+                disabled={loading} onClick={() => void fetchPage(nextAfterSeq)}>
+          {loading ? "載入中…" : "載入下一頁 ▼"}
+        </Button>
+      )}
+    </section>
+  );
+}
+
 function Overview({ detail }: { detail: RunDetailData }) {
   const timing = deriveRunTiming(detail);
   const status = deriveRunStatus(detail);
@@ -253,7 +376,13 @@ export default function RunDetail({ runId, invalidateSignal }:
   if (loading && !detail) return <p className="text-sm text-ink-soft">載入中…</p>;
   if (!detail) return null;
 
-  const rows = timelineRows(detail);
+  // THE split (Review Focus 4): keyed PURELY on the presence of the additive
+  // steps key — recognition is never consulted for the branch (server-side,
+  // steps rides the recognized+descriptor gate; the UI trusts the key).
+  const rail = railRows(detail);
+  // Generic view only: the §5.4 wording card (recognized/absent/null render
+  // nothing — the existing view already states what it observed).
+  const recCard = rail ? null : recognitionCopy(detail.recognition);
 
   return (
     <div className="flex flex-col gap-4">
@@ -262,38 +391,80 @@ export default function RunDetail({ runId, invalidateSignal }:
       {/* zone 1 — Run Overview */}
       <Overview detail={detail} />
 
-      {/* zone 2 — Execution Timeline (stage rows; activities nest inside each) */}
-      <section aria-label="執行時間軸" className="flex flex-col gap-2">
-        <h2 className="font-semibold text-ink">執行時間軸</h2>
-        <p className="text-xs text-ink-soft">
-          節點＝階段（依開始時間排序；無法解析時間者排尾並標「時間未提供」，不造假時間戳）；展開＝該 worker 的活動列。
-          {methodologyState(detail.methodology) === "unrecognized" && "（methodology 未識別——時間軸僅陳列事實）"}
-        </p>
-        <ol className="flex flex-col gap-2">
-          {rows.length === 0 && (
-            <li className="card p-3 text-sm text-ink-soft">
-              目前來源未提供此類資料——此 run 沒有階段記錄。
-            </li>
-          )}
-          {rows.map((r) => <TimelineRowView key={r.key} row={r} />)}
-        </ol>
-      </section>
+      {rail ? (
+        <>
+          {/* methodology-specific PRIMARY view (design §5.5) */}
+          {ds[0] && <SuperpowersWorkflow ds={ds[0]} detail={detail} />}
 
-      {/* zones 3+4 — Methodology Analysis + Evidence Drill-down */}
+          {/* the generic timeline, demoted to a collapsible fact stream —
+              structure preserved, honesty intact; delegation rows anchor here
+              (browsers auto-expand a targeted <details>). */}
+          <details id="fact-stream" className="card p-3">
+            <summary className="min-h-[40px] font-semibold text-ink cursor-pointer">
+              事實流（執行時間軸）
+            </summary>
+            <p className="text-xs text-ink-soft mt-1 mb-2">
+              節點＝階段（依開始時間排序；無法解析時間者排尾並標「時間未提供」，不造假時間戳）；展開＝該 worker 的活動列。
+            </p>
+            <TimelineList detail={detail} />
+          </details>
+        </>
+      ) : (
+        <>
+          {recCard && (
+            <section aria-label="辨識狀態" className="card p-3 flex flex-wrap items-center gap-2">
+              <span aria-hidden className="w-2 h-2 rounded-full bg-neutral" />
+              <span className="chip font-mono">{recCard.label}</span>
+              <span className="text-sm text-ink">{recCard.note}</span>
+            </section>
+          )}
+
+          {/* zone 2 — Execution Timeline (stage rows; activities nest inside each) */}
+          <section aria-label="執行時間軸" className="flex flex-col gap-2">
+            <h2 className="font-semibold text-ink">執行時間軸</h2>
+            <p className="text-xs text-ink-soft">
+              節點＝階段（依開始時間排序；無法解析時間者排尾並標「時間未提供」，不造假時間戳）；展開＝該 worker 的活動列。
+              {methodologyState(detail.methodology) === "unrecognized" && "（methodology 未識別——時間軸僅陳列事實）"}
+            </p>
+            <TimelineList detail={detail} />
+          </section>
+
+          {/* v0.0.6 generic-view additions: paged fact-stream page + the
+              artifact honest empty state (schema exists, no producer yet). */}
+          {ds[0] && <EventsSection ds={ds[0]} runId={runId} />}
+          <section aria-label="Artifacts（產物）" className="card p-4">
+            <h2 className="font-semibold text-ink">Artifacts（產物）</h2>
+            <p className="text-sm text-ink mt-1">
+              <span aria-hidden className="inline-block w-2 h-2 rounded-full bg-neutral mr-1.5" />
+              {ARTIFACT_EMPTY_TEXT}
+            </p>
+            <p className="text-xs text-ink-soft mt-1">
+              artifact 於契約（Event Protocol kind 列舉）存在；本版尚無產出端——schema 不刪，空缺如實陳列。
+            </p>
+          </section>
+        </>
+      )}
+
+      {/* zones 3+4 — Methodology Analysis + Evidence Drill-down (both views) */}
       {ds[0] && <InterpretationPanel ds={ds[0]} runId={runId} data={interp}
                                      error={interpError}
                                      skeletonRun={skeletonRun}
                                      onRetry={() => void load()} />}
 
-      {/* zone 5 — Outcome / Verification (static honesty card; nothing invented) */}
-      <section aria-label="結果與驗證" className="card p-4">
-        <h2 className="font-semibold text-ink">結果與驗證（Outcome / Verification）</h2>
-        <p className="text-sm text-ink mt-1">目前來源未提供此類資料</p>
-        <p className="text-xs text-ink-soft mt-1">
-          <span aria-hidden className="inline-block w-2 h-2 rounded-full bg-neutral mr-1.5" />
-          test／build／commit 結果需 v0.0.4+ 的 collector 資料面——本頁不顯示推測值。
-        </p>
-      </section>
+      {/* zone 5 — Outcome / Verification. Workflow view: the verification
+          hints table lives at the bottom of the rail (SuperpowersWorkflow).
+          Generic view: the static honesty card stands until its v0.0.6 T5
+          rework — nothing invented here. */}
+      {!rail && (
+        <section aria-label="結果與驗證" className="card p-4">
+          <h2 className="font-semibold text-ink">結果與驗證（Outcome / Verification）</h2>
+          <p className="text-sm text-ink mt-1">目前來源未提供此類資料</p>
+          <p className="text-xs text-ink-soft mt-1">
+            <span aria-hidden className="inline-block w-2 h-2 rounded-full bg-neutral mr-1.5" />
+            test／build／commit 結果需 v0.0.4+ 的 collector 資料面——本頁不顯示推測值。
+          </p>
+        </section>
+      )}
     </div>
   );
 }

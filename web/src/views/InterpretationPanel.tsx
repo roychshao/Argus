@@ -4,8 +4,10 @@
 //     (interpState.ts): error -> 解讀記錄載入失敗+retry | absent -> 尚未辨識 |
 //     history-only / current -> the record body. A failed fetch is never
 //     collapsed into '尚未辨識' (CT2).
-//   methodology: recognized values render their word; unrecognized shows
-//     「證據不足 (insufficient evidence)」— never a fabricated reason.
+//   methodology: recognized values render their word; the observational-
+//     completeness line is recognition-DRIVEN (v0.0.6 §5.4 — the previously
+//     hardcoded evidence-lacking line mislabelled every unrecognized run;
+//     absent/null recognition renders NO line at all).
 //   honesty sentence (fixed copy, brief Step 2): observing a Skill or event
 //     does not prove the methodology was followed in full.
 //   evidence: grouped by source channel (fingerprint / declared); each
@@ -30,8 +32,9 @@ import {
   MAX_EVIDENCE_PAGES,
 } from "../evidence";
 import { classifyInterp } from "../interpState";
+import { recognitionCopy } from "../stepsModel";
 import { redactString } from "../redact";
-import { methodologyState, UNRECOGNIZED as UNRECOGNIZED_FALLBACK } from "../runRow";
+import { UNRECOGNIZED as UNRECOGNIZED_FALLBACK } from "../runRow";
 import { MethodologyBadge, NoDevActivityChip, fmtTime, Button, Badge } from "./shared";
 
 // Exported for the literal/glyph pin in runModel.test.ts (fix round F1+F3):
@@ -56,7 +59,11 @@ function TierHonestyChip({ skeleton }: { skeleton?: boolean }) {
   );
 }
 
-function EvidenceDrill({ ds, runId, ev, showRaw }:
+// Exported for the v0.0.6 T4 workflow rail: an instance's event_id is the
+// same canonical-event lookup a fingerprint ref is, so SuperpowersWorkflow
+// reuses this drill verbatim (single-event fetch via paged /events, redact
+// respected). Declared refs keep their static provenance line.
+export function EvidenceDrill({ ds, runId, ev, showRaw }:
   { ds: DataSourceEntry; runId: string; ev: Evidence; showRaw: boolean }) {
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<
@@ -170,9 +177,13 @@ function EvidenceDrill({ ds, runId, ev, showRaw }:
 
 function RecordBody({ ds, runId, rec, showRaw }:
   { ds: DataSourceEntry; runId: string; rec: InterpretationRecord; showRaw: boolean }) {
-  const unrecognized = methodologyState(rec.methodology ?? UNRECOGNIZED_FALLBACK) === "unrecognized";
   const fingerprints = rec.evidence.filter((e) => !isDeclaredRef(e));
   const declareds = rec.evidence.filter((e) => isDeclaredRef(e));
+  // v0.0.6 §5.4: the completeness line rides the record's recognition field
+  // (exact table strings). Absent/null (pre-v0.0.6 server or legacy NULL row)
+  // -> NO line — the methodology badge above already states 未識別 honestly;
+  // recognized -> NO line (the workflow view implies it).
+  const recCopy = recognitionCopy(rec.recognition);
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
@@ -185,10 +196,11 @@ function RecordBody({ ds, runId, rec, showRaw }:
       {rec.methodology === null && (
         <p className="text-xs text-ink-soft">methodology 欄為 null——後端未指認，以 unrecognized 顯示。</p>
       )}
-      {unrecognized && (
+      {recCopy && (
         <p className="text-sm text-ink">
           <span aria-hidden className="inline-block w-2 h-2 rounded-full bg-neutral mr-1.5" />
-          證據不足 (insufficient evidence)
+          <span className="chip font-mono mr-1.5">{recCopy.label}</span>
+          {recCopy.note}
         </p>
       )}
       <p className="text-xs text-ink-soft">produced_by: {rec.produced_by}</p>

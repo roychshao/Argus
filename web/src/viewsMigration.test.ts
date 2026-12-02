@@ -21,6 +21,8 @@ const ALIAS_CLASS =
 const FILES = [
   "views/RunDetail.tsx", "views/InterpretationPanel.tsx", "views/Datasources.tsx",
   "views/RunsList.tsx", "views/StatsCards.tsx", "views/shared.tsx", "App.tsx",
+  // v0.0.6 T4: the list-based scan must cover the new workflow view too.
+  "views/SuperpowersWorkflow.tsx",
 ];
 
 describe("alias retirement (v0.0.3.2 T5)", () => {

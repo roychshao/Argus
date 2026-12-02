@@ -1,0 +1,180 @@
+// stepsModel — v0.0.6 T4 pure read-model for the methodology-specific UI
+// split (design §5.5). The view renders exactly what these functions return;
+// keeping it a module makes the split, wording and grouping testable node-
+// only (no jsdom in this workspace).
+//
+// Split law (Review Focus 4): the rail view is keyed PURELY on the PRESENCE
+// of the additive `steps` key — steps appear together with the descriptor
+// gate on the server, so there is no steps:null case and recognition is
+// NEVER consulted for the branch. Absent/malformed -> null -> generic view
+// with the events page (additive-field degradation, never a blank page).
+//
+// Wording iron laws (design §5.2/§5.4, Roy 12/02 修正 2 — Global Constraints):
+//  * skipped phases read 「未觀察到」 (observed-absence; neutral by law — the
+//    absence of an observation is not a violation claim); repeats -> 「第 N
+//    次觀察」; rework -> 「順序回收」 lines only, cause never named.
+//  * stepsModel.test.ts greps every shipped source for the banned negative-
+//    judgement phrases and the banned completeness phrase (the ladder is a
+//    PARTIAL view — steps/hints never prove observation was complete), so do
+//    NOT name those phrases in any comment below.
+//  * recognition copy is the EXACT four-state table below; recognized and
+//    absent/null render NO card (the existing view path already says it).
+import type {
+  Recognition, RunDetail, StepPhase, VerificationHint, WorkflowSteps,
+} from "./api";
+import { shortId } from "./evidence";
+
+export type { Recognition, StepInstance, StepPhase, VerificationHint, WorkflowSteps } from "./api";
+
+/** Rail row == the contract StepPhase verbatim (order/span/ordinal passthrough). */
+export type RailPhase = StepPhase;
+
+// Reserved DESCRIPTOR GROUP LABELS (semantic-pipeline §Derivation / design
+// §5.1): bootstrap rides the fixed first rail row with its「來源通常不記錄」
+// suffix note; meta is NOT a workflow phase — it renders under its own
+// caption, excluded from rail order semantics. steps.py declares the same
+// two names reserved; they arrive here as plain phase strings.
+export const BOOTSTRAP_GROUP = "bootstrap";
+export const META_GROUP = "meta";
+export const BOOTSTRAP_NOTE = "來源通常不記錄";
+export const META_CAPTION = "非工作流 skills";
+
+// Honest empty-states / group labels (exact copy, design §5.3/§5.5).
+export const UNASSOCIATED_LABEL = "未關聯";
+export const EMPTY_HINTS_TEXT = "未觀察到測試／版本控制活動";
+export const ARTIFACT_EMPTY_TEXT = "契約存在、來源未提供";
+export const TIME_MISSING_TEXT = "時間未提供"; // existing runModel discipline
+
+// Phase status copy: done/failed/running ride StatusChip unchanged; the two
+// v0.0.6 additions are neutral by law (unknown == completion not judgeable,
+// unobserved == observed-absence — neither is a failure claim).
+export const PHASE_UNKNOWN_TEXT = "狀態未確認";
+export const PHASE_UNOBSERVED_TEXT = "未觀察到";
+
+// Hint result copy — the `ok` boolean VERBATIM, null is honest absence.
+export const HINT_OK_TEXT = "回傳成功";
+export const HINT_FAILED_TEXT = "回傳失敗";
+export const HINT_NO_RESULT_TEXT = "結果未觀察到";
+
+export function hintResultText(ok: boolean | null): string {
+  if (ok === true) return HINT_OK_TEXT;
+  if (ok === false) return HINT_FAILED_TEXT;
+  return HINT_NO_RESULT_TEXT;
+}
+
+// ------------------------------------------------------------- recognition
+// The §5.4 UI copy table (Roy 修正 2 verbatim; label carries the verbatim
+// enum word, note the exact zh-TW sentence — no invented synonyms).
+// recognized -> null: the workflow view itself implies it, no card.
+// absent/null/off-vocabulary -> null: NO card, NO claim (old servers keep
+// the current view; InterpretationPanel's absent-path already states it).
+export const RECOGNITION_COPY: Record<Recognition, { label: string; note: string } | null> = {
+  recognized: null,
+  unrecognized: {
+    label: "unrecognized",
+    note: "已觀察到 run 結束；未觀察到已登記方法論之決定性證據",
+  },
+  "insufficient-evidence": {
+    label: "insufficient-evidence",
+    note: "未觀察到 run 結束事件，未觀察到方法論證據——暫無法判定",
+  },
+  unknown: { label: "unknown", note: "來源狀態未知" },
+};
+
+export function recognitionCopy(
+  rec: string | null | undefined,
+): { label: string; note: string } | null {
+  if (rec === undefined || rec === null) return null;
+  const c = (RECOGNITION_COPY as Record<string, { label: string; note: string } | null>)[rec];
+  return c ?? null; // off-vocabulary value: render nothing, never guess
+}
+
+// ---------------------------------------------------------------- railRows
+/** View over the RunDetail read model — steps-shaped input only needs the
+ *  phases/order_notes keys, so the gate below is the whole contract check. */
+export function railRows(
+  detail: Pick<RunDetail, "steps"> | { steps?: WorkflowSteps },
+): RailPhase[] | null {
+  const steps = detail.steps as WorkflowSteps | undefined;
+  // PRESENCE of the key is the split signal. Defensive shape check: a
+  // steps object without a phases array would be a contract violation —
+  // degrade honestly to the generic view instead of crashing or rendering
+  // an empty rail (an empty rail would claim a rail exists).
+  if (!steps || !Array.isArray(steps.phases)) return null;
+  // Passthrough: NO re-sorting (steps.py's first-appearance order is the
+  // rail grammar: bootstrap first, workflow phases in declaration order,
+  // meta last), NO span/instance rewriting, NO status invention.
+  return steps.phases;
+}
+
+/** Split the passed-through rows into the workflow rail and the reserved
+ *  meta group (rendered under META_CAPTION, outside order semantics).
+ *  Order is preserved in both halves. */
+export function splitRail(rows: RailPhase[]): { workflow: RailPhase[]; meta: RailPhase[] } {
+  return {
+    workflow: rows.filter((p) => p.phase !== META_GROUP),
+    meta: rows.filter((p) => p.phase === META_GROUP),
+  };
+}
+
+// ------------------------------------------------------------- instance copy
+/** 「第 N 次觀察」 only for N>1 — a first occurrence claims nothing. */
+export function ordinalText(ordinal: number): string | null {
+  return ordinal > 1 ? `第 ${ordinal} 次觀察` : null;
+}
+
+/** Delegation attribution: an owning worker != the run root (openapi:
+ *  root worker == run_id) -> 「委派 worker {shortId}」; root -> null. */
+export function delegationText(workerId: string, runRootId: string): string | null {
+  return workerId !== runRootId ? `委派 worker ${shortId(workerId)}` : null;
+}
+
+/** Rework as sequence recovery ONLY (§5.2): both instances stay listed, no
+ *  cause is claimed — the note names the phases, nothing else. */
+export function orderNoteText(note: { from_phase: string; to_phase: string }): string {
+  return `順序：${note.from_phase}→${note.to_phase}（回收觀察）`;
+}
+
+// ----------------------------------------------------------------- hintRows
+export interface HintRow {
+  hint: VerificationHint;
+  /** owning phase when the ts lands inside that phase's span; null == 未關聯 */
+  phase: string | null;
+}
+
+function ms(iso: string | null | undefined): number | null {
+  if (!iso) return null;
+  const v = Date.parse(iso);
+  return Number.isNaN(v) ? null : v;
+}
+
+/** Group verification hints by phase-span containment (design §5.3): a hint
+ *  whose ts falls in [start,end] of a phase (first match in RAIL order —
+ *  overlapping spans are the backend's fact, we do not arbitrate) rides that
+ *  phase's group; ts-null / null-span / outside-every-span -> 未關聯, listed
+ *  LAST. Order is preserved WITHIN each group (backend seq order passes
+ *  through untouched). */
+export function hintRows(
+  hints: VerificationHint[] | undefined,
+  phases: RailPhase[] | null,
+): HintRow[] {
+  if (!hints || hints.length === 0) return [];
+  const associated: HintRow[] = [];
+  const unassociated: HintRow[] = [];
+  for (const hint of hints) {
+    const t = ms(hint.ts);
+    let phase: string | null = null;
+    if (t !== null && phases) {
+      for (const p of phases) {
+        const s = ms(p.span?.start);
+        const e = ms(p.span?.end);
+        if (s !== null && e !== null && t >= s && t <= e) {
+          phase = p.phase;
+          break;
+        }
+      }
+    }
+    (phase !== null ? associated : unassociated).push({ hint, phase });
+  }
+  return [...associated, ...unassociated];
+}
