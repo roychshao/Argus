@@ -38,12 +38,16 @@ dev_activity (R-D): no activity_index rows -> ``None`` (absence is not
 false); any non-UNKNOWN category -> ``True``; rows but all UNKNOWN ->
 ``False`` (§Dev-Activity ladder — population of the index is Task 5's wire).
 
-Revision (R-B): compare the fresh result against ``latest`` on
-``(methodology, dev_activity)`` ONLY — evidence-only drift is recalculation,
-not re-judgment, and appends nothing (replay stability). A change appends a
+Revision (R-B, extended v0.0.6 T2): compare the fresh result against
+``latest`` on ``(methodology, dev_activity, recognition)`` ONLY —
+evidence-only drift is recalculation, not re-judgment, and appends nothing
+(replay stability); steps/verification-hints are query-time derivations and
+deliberately NOT in the tuple (§5.2 builder-check #6). A change appends a
 new record with ``supersedes`` pointing at the previous end of the chain
 (§Revision: never mutate in place). ``scan_run`` returns the appended record
-dict, or ``None`` when nothing changed.
+dict, or ``None`` when nothing changed. Old (pre-ALTER) records carry
+recognition NULL: the next append-time judgment writes the value alongside
+(§5.4 NULL backfill — reads never rewrite).
 
 Pure read/append against the Task-2 Store; no HTTP surface in this blade.
 """
@@ -53,6 +57,7 @@ import tomllib
 from datetime import datetime, timezone
 from pathlib import Path
 
+from .. import steps
 from ..events import new_event_id
 from . import runtimes_registry as _registry
 from .storage import Store, json_bytes_default
@@ -69,7 +74,7 @@ __all__ = ["FINGERPRINTS", "PRODUCED_BY", "DECLARED_REF",
 #: a test-time third-party registration appears here without import.
 FINGERPRINTS: dict[str, re.Pattern] = _registry.fingerprints()
 
-PRODUCED_BY = "argus-backend/interpretation@0.0.3"
+PRODUCED_BY = "argus-backend/interpretation@0.0.6"
 DECLARED_REF = "config://declared"
 
 _PAGE = 500  # canonical_by_run page size — scans page until exhausted
@@ -184,8 +189,8 @@ def scan_run(store: Store, run_id: str,
              declared: dict[str, str] | None = None) -> dict | None:
     """Re-judge one run from deterministic evidence; append iff the judgment
     changed. Returns the appended §Record dict, or None (identical
-    (methodology, dev_activity) to latest — recognition recomputed is not a
-    revision, §Revision idempotency / ruling R-B)."""
+    (methodology, dev_activity, recognition) to latest — steps recomputed is
+    not a revision, §Revision idempotency / ruling R-B as extended v0.0.6)."""
     events = _run_events(store, run_id)
     evidence, fp_adapters = _fingerprint_hits(store, events)
 
@@ -204,10 +209,18 @@ def scan_run(store: Store, run_id: str,
         methodology = None  # unrecognized projection; evidence keeps the rest
 
     dev = _dev_activity(store, run_id)
+    # v0.0.6 §5.4: the orthogonal observation-completeness judgment.
+    # methodology_resolved is exactly the R-C conclusion being non-None
+    # (fingerprint OR registered-declared); the ladder itself lives in
+    # argus/steps.py (pure, I/O-free).
+    recognition = steps.classify_recognition(
+        events, methodology_resolved=(methodology is not None))
 
     latest = store.latest_interpretation(run_id)
-    if latest is not None and (latest["methodology"],
-                               latest["dev_activity"]) == (methodology, dev):
+    if (latest is not None
+            and (latest["methodology"], latest["dev_activity"],
+                 latest.get("recognition")) == (methodology, dev,
+                                                recognition)):
         return None
 
     rec = {
@@ -215,6 +228,7 @@ def scan_run(store: Store, run_id: str,
         "run_id": run_id,
         "methodology": methodology,
         "dev_activity": dev,
+        "recognition": recognition,
         "evidence": evidence,
         "supersedes": latest["interpretation_id"] if latest else None,
         "produced_by": PRODUCED_BY,

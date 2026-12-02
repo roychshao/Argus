@@ -23,13 +23,23 @@ done/failed/running/unknown, interrupted+timed_out -> failed, anything
 outside the vocabulary -> unknown, never defaulted to done) folded per
 trace.py Run.summary_row precedence: any failed stage -> failed, else any
 running -> running, else all done -> done, else unknown.
+
+v0.0.6 T2 (design §5.2-§5.4) adds ONE convergence point: _steps_projection,
+called by run_detail only (list/stats rows stay lean). Steps and
+verification hints are NEVER stored and NEVER ride the record — the builder-
+check #6 ruling makes them query-time derivations over the SAME single raw-
+twin sweep (markers and hint texts share one get_raw pass per request);
+the record contributes only its methodology/recognition JUDGMENTS.
 """
 import base64
 import bisect
+import json
 import re
 from datetime import datetime
 
-from .storage import Store
+from .. import steps
+from . import runtimes_registry as _registry
+from .storage import Store, json_bytes_default
 
 __all__ = ["instance_info", "list_runs_page", "run_detail",
            "run_events_page", "interpretation_view", "stats_view",
@@ -230,8 +240,19 @@ def _facts(store: Store, run_id: str) -> dict:
         status = "done"
     else:
         status = "unknown"
+    # v0.0.6 §5.4: the record's recognition JUDGMENT rides the wire when
+    # present; a pre-v0.0.6 (NULL) record or a recordless run falls back to
+    # deriving the ladder live from the events + the R-C conclusion — read
+    # -time presentation, never a rewrite (test_run_detail_null_recognition
+    # _old_record_falls_back pins the no-write half).
+    if rec is not None and rec.get("recognition") is not None:
+        recognition = rec["recognition"]
+    else:
+        recognition = steps.classify_recognition(
+            events, methodology_resolved=methodology is not None)
     return {"events": events, "title": title, "started": started,
             "rec": rec, "methodology": methodology or "unrecognized",
+            "recognition": recognition,
             "stages": stages, "status": status}
 
 
@@ -353,20 +374,78 @@ def decode_cursor(cursor: str) -> dict:
     raise ValueError("malformed cursor payload")
 
 
+def _steps_projection(store: Store, run_id: str,
+                      events: list[dict]) -> tuple[dict | None,
+                                                   list[dict] | None]:
+    """v0.0.6 §5.2/§5.3: the blade's ONLY new I/O convergence point —
+    (steps, verification_hints) for one run, or (None, None) when the
+    degradation holds (no record, methodology unresolved, or a methodology
+    without a registered workflow descriptor).
+
+    Single raw sweep, one get_raw pass per event feeding BOTH channels:
+    ``json.dumps(store.get_raw(eid).payload)`` is the verbatim raw twin —
+    the same text the interpretation fingerprint scan uses (§Full-Text:
+    canonical excerpts are lossy by contract and never consulted); orphan
+    canonicals (no twin) are skipped exactly like _fingerprint_hits does.
+    Marker extraction applies every registered fingerprint regex (the
+    registry's LIVE aggregate, sorted-adapter order mirroring
+    interpretation's discipline) via the pure steps.extract_markers;
+    hints apply steps.VERIFICATION_PATTERNS to the same texts.
+
+    Cost honesty (design §4-A): this repeats, per RunDetail request, the
+    bounded per-run scan ingest already pays — local SQLite, hundreds of
+    events per run, never the whole corpus (list/stats rows carry nothing
+    derived).
+    """
+    rec = store.latest_interpretation(run_id)
+    methodology = rec["methodology"] if rec else None
+    if methodology is None:
+        return None, None            # unrecognized: generic view, no rail
+    workflow = _registry.workflows().get(methodology)
+    if not workflow:
+        return None, None            # no descriptor: keys stay ABSENT (§5.1)
+    patterns = _registry.fingerprints()
+    markers_by_event: dict[str, list[str]] = {}
+    raw_text_by_event: dict[str, str] = {}
+    for ev in events:
+        raw = store.get_raw(ev["event_id"])
+        if raw is None:
+            continue  # honest absence — an orphan canonical is no evidence
+        text = json.dumps(raw["payload"], default=json_bytes_default)
+        raw_text_by_event[ev["event_id"]] = text
+        hits: list[str] = []
+        for adapter in sorted(patterns):
+            hits.extend(steps.extract_markers(text, patterns[adapter]))
+        markers_by_event[ev["event_id"]] = hits
+    return (steps.derive_steps(events, markers_by_event, workflow),
+            steps.derive_verification(events, raw_text_by_event,
+                                      steps.VERIFICATION_PATTERNS))
+
+
 def run_detail(store: Store, run_id: str) -> dict:
     """GET /api/v1/runs/{run_id} — RunDetail == openapi shape (R-L); stages
-    expose the public fields only (the internal _runtime tag is filtered)."""
+    expose the public fields only (the internal _runtime tag is filtered).
+    v0.0.6 additive: recognition always rides (string, §5.4); steps and
+    verification_hints appear TOGETHER and only when the run's methodology
+    resolves to a registered descriptor (_steps_projection gate) — absent
+    keys, never null/empty degradation (§5.1, review focus 4)."""
     f = _facts(store, run_id)
     detail = {
         "run_id": run_id,
         "title": f["title"],
         "started": f["started"],
         "methodology": f["methodology"],
+        "recognition": f["recognition"],
         "stages": [{k: v for k, v in s.items() if not k.startswith("_")}
                    for s in f["stages"]],
     }
-    if f["rec"] is not None:
-        detail["dev_activity"] = f["rec"]["dev_activity"]
+    if f["rec"] is not None:                     # optional field: absent ==
+        detail["dev_activity"] = f["rec"]["dev_activity"]   # never asserted
+    steps_view, hints = _steps_projection(store, run_id, f["events"])
+    if steps_view is not None:
+        detail["steps"] = steps_view
+    if hints is not None:
+        detail["verification_hints"] = hints
     return detail
 
 

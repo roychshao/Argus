@@ -6,7 +6,9 @@ Five append-friendly stores in one WAL database (design spec §架構):
     canonical      Canonical Store — derived, rebuildable from raw (§3)
     interpretation Interpretation Store — revision chain, one row per judgment
                    version; the column table is contracts/semantic-pipeline.md
-                   §Record, field-for-field (8 columns)
+                   §Record, field-for-field (8 columns) — v0.0.6 T2 adds ONE
+                   additive nullable column, recognition (§5.4; old DBs pick
+                   it up via the idempotent PRAGMA-then-ALTER in __init__)
     activity_index activity taxonomy index — derived; the row shape is
                    contracts/activity-taxonomy.md §Index, field-for-field
     import_manifest (dataset_id, native_key) -> event_id, append-only — the
@@ -156,7 +158,8 @@ _DDL = (
         evidence          TEXT NOT NULL,
         supersedes        TEXT,
         produced_by       TEXT NOT NULL,
-        created_at        TEXT NOT NULL
+        created_at        TEXT NOT NULL,
+        recognition       TEXT
     )
     """,
     "CREATE INDEX IF NOT EXISTS interpretation_run "
@@ -226,6 +229,19 @@ class Store:
         with self._lock:
             for stmt in _DDL:
                 self._con.execute(stmt)
+            # v0.0.6 T2 (design §5.4/§6): the interpretation plane gains
+            # ONE additive nullable column. Fresh DBs get it from the
+            # CREATE above; pre-v0.0.6 DBs skip the IF NOT EXISTS and are
+            # migrated here — PRAGMA-then-ALTER, executed ONLY when the
+            # column is missing, so repeated opens are idempotent and the
+            # null-then-value history of old records is honest (§NULL
+            # backfill). Fact-stream tables (raw/canonical/activity_index/
+            # import_manifest): ZERO statements touched — red line.
+            _icols = [r[1] for r in self._con.execute(
+                "PRAGMA table_info(interpretation)")]
+            if "recognition" not in _icols:
+                self._con.execute("ALTER TABLE interpretation"
+                                  " ADD COLUMN recognition TEXT")
             self._con.commit()
 
     # ------------------------------------------- locking primitives (T1)
@@ -497,9 +513,13 @@ class Store:
             rec["supersedes"],
             rec["produced_by"],
             rec["created_at"],
+            # v0.0.6 T2: additive column; a caller that predates recognition
+            # (any storage-level writer) stores NULL, reads back None.
+            rec.get("recognition"),
         )
         cols = ("interpretation_id", "run_id", "methodology", "dev_activity",
-                "evidence", "supersedes", "produced_by", "created_at")
+                "evidence", "supersedes", "produced_by", "created_at",
+                "recognition")
         def op():
             with self._lock:
                 row = self._con.execute(
@@ -530,10 +550,12 @@ class Store:
             "supersedes": row[5],
             "produced_by": row[6],
             "created_at": row[7],
+            "recognition": row[8],   # NULL == pre-v0.0.6 row (§5.4 backfill)
         }
 
     _INTERP_COLS = ("interpretation_id, run_id, methodology, dev_activity,"
-                    " evidence, supersedes, produced_by, created_at")
+                    " evidence, supersedes, produced_by, created_at,"
+                    " recognition")
 
     def latest_interpretation(self, run_id: str) -> dict | None:
         """The chain's end for this run — exactly one row: max created_at,

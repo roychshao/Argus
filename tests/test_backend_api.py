@@ -26,6 +26,7 @@ separator (verified mechanics).
 import asyncio
 import json
 import re
+import sqlite3
 import threading
 from pathlib import Path
 
@@ -57,6 +58,37 @@ def validate(name, payload):
     schema = {"$ref": f"#/components/schemas/{name}",
               "components": DOC["components"]}
     jsonschema.Draft202012Validator(schema).validate(payload)
+
+
+#: v0.0.6 T2 accommodation (openapi finalisation is T3, design §6 — and
+#: contracts/ is this blade's red line, pinned in test_storage_migration_
+#: v006). The additive READ keys ride the wire NOW: RunDetail gains
+#: recognition/steps/verification_hints, interpretation records gain
+#: recognition. validate_v006 keeps the OLD contract fully strict — the
+#: payload is validated after removing EXACTLY these declared-optional keys
+#: (a drift in any pre-existing field still REDs), and the extra-set
+#: assertion makes any UNDECLARED additive key fail here. R-B wire
+#: discipline: the new keys never appear in the schema's required lists
+#: (contracts frozen -> they cannot be required -> absence-safe, review
+#: focus 5's server-side half is T3's contract test).
+V006_RUNDETAIL_ADDITIVE = {"recognition", "steps", "verification_hints"}
+V006_RECORD_ADDITIVE = {"recognition"}
+
+
+def _strip_additive(obj, keys):
+    if isinstance(obj, dict):
+        return {k: _strip_additive(v, keys) for k, v in obj.items()
+                if k not in keys}
+    if isinstance(obj, list):
+        return [_strip_additive(v, keys) for v in obj]
+    return obj
+
+
+def validate_v006(name, payload, additive):
+    extra = set(payload) - set(Schemas[name]["properties"])
+    assert extra <= additive, (
+        f"undeclared additive keys on {name}: {extra - additive}")
+    validate(name, _strip_additive(payload, additive))
 
 
 def load_example(fname):
@@ -490,7 +522,8 @@ def _detail_run(client):
 def test_run_detail_contract_shape_and_worker_grouping(client):
     out = post_ok(client, _detail_run(client))
     detail = client.get("/api/v1/runs/det").json()
-    validate("RunDetail", detail)
+    # v0.0.6 T2: additive read keys ride the wire; schema lands in T3
+    validate_v006("RunDetail", detail, V006_RUNDETAIL_ADDITIVE)
     stages = detail["stages"]
     assert [s["name"] for s in stages] == ["main", ""]      # R-L labels
     assert all(s["kind"] == "other" for s in stages)        # known v0.0.3
@@ -587,8 +620,11 @@ def test_interpretation_current_none_then_declared_revision(client, store,
     assert hist[0]["supersedes"] is None
     assert hist[1]["supersedes"] == hist[0]["interpretation_id"]
     for rec in hist:
-        validate("InterpretationRecord", rec)
-        assert set(rec) == set(Schemas["InterpretationRecord"]["properties"])
+        # v0.0.6 T2: record gains the additive recognition key (schema in
+        # T3); the pre-existing field set must stay EXACT (drift pin).
+        validate_v006("InterpretationRecord", rec, V006_RECORD_ADDITIVE)
+        assert set(rec) - V006_RECORD_ADDITIVE == set(
+            Schemas["InterpretationRecord"]["properties"])
 
 
 def test_interpretation_fingerprint_via_live_ingest(client):
@@ -1210,3 +1246,217 @@ def test_both_caps_agree_equal_passes_over_refuses():
     """Boundary semantics cross-check: MAX_BODY_BYTES is inclusive
     (openapi 'over either limit ... refused') on both planes."""
     assert MAX_BODY_BYTES == 4 * 1024 * 1024
+
+
+# ==================================================== v0.0.6 T2: RunDetail
+# additive derivation face (§5.2-§5.4). steps/hints are QUERY-TIME (builder-
+# check #6): they ride the same-pass raw sweep, never the record — so live
+# freshness, descriptor absence and the NULL-recognition fallback all surface
+# HERE. SYNTHETIC events marked per §5.4 fixture discipline.
+
+from fixtures.fakemethodology import MARKER as FAKEFLOW_MARKER
+from fixtures.fakemethodology import register as ff_register
+from fixtures.fakemethodology import unregister as ff_unregister
+
+
+def _rail_batch(run="spw", tail=None):
+    """A full superpowers rail through the REAL ingest door (review focus
+    1's substrate): design -> plan -> implement -> (pytest, git commit) ->
+    finish, then the terminal run_status. SYNTHETIC (composed for the
+    derivation matrix, not a captured home)."""
+    ts = "2026-05-01T00:00:%02d+00:00"
+
+    def sk(seq, skill):
+        return mk_event(run, seq, kind="tool_call", payload={
+            "name": "skill_view",
+            "args_excerpt": '{"skill": "superpowers:%s"}' % skill},
+            ts=ts % seq)
+
+    evs = [
+        mk_event(run, 0, kind="run_started", payload={"title": "rail"},
+                 ts=ts % 0),
+        sk(1, "brainstorming"),                       # design
+        sk(2, "writing-plans"),                       # plan
+        sk(3, "executing-plans"),                     # implement
+        mk_event(run, 4, kind="tool_call", payload={
+            "name": "terminal",
+            "args_excerpt": '{"command": "pytest -q"}'}, ts=ts % 4),
+        mk_event(run, 5, kind="tool_result", payload={
+            "name": "terminal", "ok": True,
+            "text_excerpt": "502 passed"}, ts=ts % 5),
+        mk_event(run, 6, kind="tool_call", payload={
+            "name": "terminal",
+            "args_excerpt": '{"command": "git commit -m rail"}'}, ts=ts % 6),
+        mk_event(run, 7, kind="tool_result", payload={
+            "name": "terminal", "ok": False,
+            "text_excerpt": "nothing to commit"}, ts=ts % 7),
+        sk(8, "verification-before-completion"),      # finish
+        mk_event(run, 9, kind="run_status", payload={"status": "done"},
+                 ts=ts % 9),
+    ]
+    return batch(*evs)
+
+
+def test_run_detail_superpowers_carries_steps(client, store):
+    post_ok(client, _rail_batch())
+    detail = client.get("/api/v1/runs/spw").json()
+    validate_v006("RunDetail", detail, V006_RUNDETAIL_ADDITIVE)
+    assert detail["recognition"] == "recognized"
+    assert detail["methodology"] == "superpowers"
+    steps = detail["steps"]                      # descriptor present -> keys
+    assert [p["phase"] for p in steps["phases"]] == [
+        "bootstrap", "design", "plan", "setup", "implement", "review",
+        "finish", "meta"]                        # §5.1 declaration order
+    by_phase = {p["phase"]: p for p in steps["phases"]}
+    # Roy amendment 1: status from run_status events only — every observed
+    # phase rides root(done) ∧ run done -> done (F-T1-R1 fold)
+    for phase in ("design", "plan", "implement", "finish"):
+        assert by_phase[phase]["status"] == "done", phase
+        assert len(by_phase[phase]["instances"]) == 1
+    for phase in ("bootstrap", "setup", "review", "meta"):
+        row = by_phase[phase]
+        assert row["status"] == "unobserved" and row["instances"] == [] \
+            and row["span"] is None, phase       # observed-absence, not fail
+    assert steps["order_notes"] == []            # monotone rail, no rework
+    inst = by_phase["design"]["instances"][0]
+    assert inst["marker"] == "superpowers:brainstorming"
+    assert inst["skill"] == "brainstorming" and inst["ordinal"] == 1
+    assert inst["event_id"] and inst["ts"] == "2026-05-01T00:00:01+00:00"
+    # verification hints: raw-text sweep of the SAME pass (§5.3)
+    hints = detail["verification_hints"]
+    assert [(h["hint"], h["ok"]) for h in hints] == [
+        ("test-observed", True), ("vcs-observed", False)]
+    # seq order, ts = the CALL events' stamps (§5.3); ok rides the paired
+    # tool_result's boolean verbatim — no exit-code semantics invented
+    assert [h["ts"] for h in hints] == ["2026-05-01T00:00:04+00:00",
+                                        "2026-05-01T00:00:06+00:00"]
+    # steps never touch storage or the record chain (§5.2): one record,
+    # no steps/hints columns or keys
+    assert len(store.interpretation_history("spw")) == 1
+    assert "steps" not in store.latest_interpretation("spw")
+    # list rows stay lean (perf honesty): no derivation fields there
+    row = client.get("/api/v1/runs", params={"limit": 50}).json()["items"][0]
+    assert "steps" not in row and "recognition" not in row
+
+
+def test_run_detail_plain_run_derivation_keys_absent(client):
+    """Review focus 4/5 + mutation knife (iii): no methodology -> the
+    steps/verification_hints keys are ABSENT (never null, never []);
+    recognition is always the string projection."""
+    ts = "2026-05-02T00:00:0%d+00:00"
+    post_ok(client, batch(
+        mk_event("pln", 0, kind="run_started", payload={"title": "plain"},
+                 ts=ts % 0),
+        mk_event("pln", 1, payload={"role": "user", "text": "chat only"},
+                 ts=ts % 1),
+        mk_event("pln", 2, kind="run_status", payload={"status": "done"},
+                 ts=ts % 2)))
+    detail = client.get("/api/v1/runs/pln").json()
+    validate_v006("RunDetail", detail, V006_RUNDETAIL_ADDITIVE)
+    assert detail["recognition"] == "unrecognized"
+    assert "steps" not in detail
+    assert "verification_hints" not in detail
+
+
+def test_run_detail_registered_without_descriptor_keys_absent(client):
+    """fakeflow (v0.0.5 T4 fixture): recognized methodology, NO workflow
+    descriptor -> degradation to the generic view: steps/hints keys
+    absent even though recognition == 'recognized'."""
+    ff_register()
+    try:
+        ts = "2026-05-03T00:00:0%d+00:00"
+        post_ok(client, batch(
+            mk_event("ffl", 0, kind="run_started", payload={"title": "ff"},
+                     ts=ts % 0),
+            mk_event("ffl", 1, payload={
+                "role": "user", "text": f"under {FAKEFLOW_MARKER} regime"},
+                ts=ts % 1),
+            mk_event("ffl", 2, kind="run_status",
+                     payload={"status": "done"}, ts=ts % 2)))
+        detail = client.get("/api/v1/runs/ffl").json()
+        assert detail["methodology"] == "fakeflow"
+        assert detail["recognition"] == "recognized"
+        assert "steps" not in detail
+        assert "verification_hints" not in detail
+    finally:
+        ff_unregister()
+
+
+def test_run_detail_null_recognition_old_record_falls_back(client, store):
+    """§5.4 NULL backfill (#12) + mutation knife (ii): old records (or
+    post-ALTER NULLs) are NEVER rewritten by the read — query derives the
+    presentation value live from the fact stream."""
+    post_ok(client, _rail_batch(run="old"))
+    assert store.latest_interpretation("old")["recognition"] == "recognized"
+    con = sqlite3.connect(store.path)
+    con.execute("UPDATE interpretation SET recognition = NULL")
+    con.commit()
+    con.close()
+    assert store.latest_interpretation("old")["recognition"] is None
+    detail = client.get("/api/v1/runs/old").json()
+    assert detail["recognition"] == "recognized"   # methodology resolved
+    assert "steps" in detail                      # gate rides methodology,
+    assert "verification_hints" in detail         #   not the stored value
+    assert store.latest_interpretation("old")["recognition"] is None  # read
+    # never rewrites: the NULL survives every number of reads
+    ts = "2026-05-04T00:00:0%d+00:00"
+    post_ok(client, batch(
+        mk_event("oldp", 0, kind="run_started", payload={}, ts=ts % 0),
+        mk_event("oldp", 1, kind="run_status", payload={"status": "failed"},
+                 ts=ts % 1)))
+    con = sqlite3.connect(store.path)
+    con.execute("UPDATE interpretation SET recognition = NULL"
+                " WHERE run_id = 'oldp'")
+    con.commit()
+    con.close()
+    # no record value + no methodology -> the LADDER rides the events
+    assert client.get("/api/v1/runs/oldp").json()["recognition"] == \
+        "unrecognized"
+
+
+def test_run_detail_interrupted_arms_read_differently(client):
+    """Review focus 3, API twin: live-shaped interrupted SYNTHETIC run ->
+    insufficient-evidence; the same interruption in historical folded form
+    (run_status failed, what the import path emits) -> unrecognized. The
+    asymmetry is the fact stream's, presented as-is."""
+    ts = "2026-05-05T00:00:0%d+00:00"
+    post_ok(client, batch(                              # SYNTHETIC arms
+        mk_event("arm-l", 0, kind="run_started", payload={}, ts=ts % 0),
+        mk_event("arm-l", 1, payload={"role": "user", "text": "halted"},
+                 ts=ts % 1),
+        mk_event("arm-l", 2, kind="run_status",
+                 payload={"status": "interrupted"}, ts=ts % 2)))
+    post_ok(client, batch(
+        mk_event("arm-h", 0, kind="run_started", payload={}, ts=ts % 0),
+        mk_event("arm-h", 1, payload={"role": "user", "text": "halted"},
+                 ts=ts % 1),
+        mk_event("arm-h", 2, kind="run_status",
+                 payload={"status": "failed"}, ts=ts % 2)))
+    assert client.get("/api/v1/runs/arm-l").json()["recognition"] == \
+        "insufficient-evidence"
+    assert client.get("/api/v1/runs/arm-h").json()["recognition"] == \
+        "unrecognized"
+
+
+def test_run_detail_steps_see_markers_landed_after_the_record(client, store):
+    """Review focus 1 (#6漏洞的刀): a marker batch arriving AFTER the last
+    record append must still ride the rail — a record-reading shortcut goes
+    RED here. Same-run chronology: record chain stays at 1 (R-B: evidence-
+    only drift never appends), yet the review phase lights up."""
+    post_ok(client, _rail_batch(run="live"))
+    first = store.latest_interpretation("live")
+    by_phase = {p["phase"]: p
+                for p in client.get("/api/v1/runs/live").json()
+                ["steps"]["phases"]}
+    assert by_phase["review"]["instances"] == []
+    post_ok(client, batch(mk_event(
+        "live", 10, kind="tool_call", payload={
+            "name": "skill_view",
+            "args_excerpt": '{"skill": "superpowers:requesting-code-review"}'},
+        ts="2026-05-06T00:00:10+00:00")))
+    detail = client.get("/api/v1/runs/live").json()
+    by_phase = {p["phase"]: p for p in detail["steps"]["phases"]}
+    assert len(by_phase["review"]["instances"]) == 1
+    assert by_phase["review"]["status"] == "done"   # owner root, run done
+    assert store.latest_interpretation("live")["interpretation_id"] == \
+        first["interpretation_id"]                  # no re-judgment

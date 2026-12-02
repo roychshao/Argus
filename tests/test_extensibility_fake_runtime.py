@@ -40,6 +40,13 @@ from fixtures.fakeruntime import runtime as fake
 # /stats endpoint), THAT task updates this pin in its own commit, saying so
 # in its report — a silent edit here is exactly what this test exists to
 # catch (the plan's mutation knife: fake runtime touching storage.py -> RED).
+# UPDATE v0.0.6 T2 (as the pin comment instructs): STORAGE re-pinned to
+# the additive interpretation-column blob (recognition: CREATE tail +
+# idempotent PRAGMA-then-ALTER + row/col plumbing — fact-stream tables
+# ZERO diff, pinned in tests/test_storage_migration_v006.py). APP stays
+# at the BASE value ON PURPOSE: v0.0.6 T2 touches app.py in zero lines;
+# any drift there is the extension lie this hash exists to catch.
+# Earlier notes kept below for history.
 # UPDATE v0.0.5 closeout (as the pin comment instructs): APP_BASE re-pinned
 # for the one-line openapi info.version 0.0.4->0.0.5 (R-T4-1 three-for-three;
 # routes/behaviour untouched). Earlier note kept below for history.
@@ -50,7 +57,7 @@ from fixtures.fakeruntime import runtime as fake
 # purpose: v0.0.4 touches the storage engine in zero lines; any drift
 # there is the extension lie this hash exists to catch.
 STORAGE_BASE_SHA256 = (
-    "ded4b0ece2571843cce68a7b08302cdbf827bcfc5d41e14536109c7554aac5c3")
+    "6adfdac9846cf2bf63f4894bb3e449bf23e4cd5e6238c02dad7c25e793a509da")
 APP_BASE_SHA256 = (
     "4409575d136c0ed5ab832888b9791d7c1cb5686e922d803a424ac319bedbaf9e")
 

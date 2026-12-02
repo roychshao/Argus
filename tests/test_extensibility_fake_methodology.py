@@ -37,10 +37,18 @@ REPO = Path(__file__).resolve().parent.parent
 #: update owner is any future blade that LEGITIMATELY edits these files —
 #: it re-pins inside its own commit and says so in its report (v0.0.4
 #: convention, test_extensibility_fake_runtime header).
+#: UPDATE v0.0.6 T2 (as the pin comment instructs): both blobs re-pinned
+#: for the F-DECLARED-CARRIED-RULINGS Core touch — interpretation.py gains
+#: the §5.4 recognition judgment (steps import + ladder call + comparison
+#: tuple third member + PRODUCED_BY@0.0.6 + record key) and storage.py the
+#: additive recognition column (CREATE tail + idempotent PRAGMA-then-ALTER
+#: + _INTERP_COLS/put/row→dict). Event-output rows: zero diff, reviewer-
+#: verified. The 'second methodology touches no Core' claim moves to this
+#: pair of blobs; the diff SCOPE itself is pinned below.
 INTERPRETATION_BASE_SHA256 = (
-    "1cdd45c487ddb527b9112f30902a3d16c4f8c10ff73ff56aa8dbabe9a3e73330")
+    "c763eb768b907b560b25ac073996fdfc217240fe1d40ee192023907ae3687899")
 STORAGE_BASE_SHA256 = (
-    "ded4b0ece2571843cce68a7b08302cdbf827bcfc5d41e14536109c7554aac5c3")
+    "6adfdac9846cf2bf63f4894bb3e449bf23e4cd5e6238c02dad7c25e793a509da")
 
 
 @pytest.fixture

@@ -319,11 +319,13 @@ def test_record_field_table_and_ids(store, monkeypatch):
                         lambda: "2026-11-30T00:00:00+00:00")
     put_pair(store, "shape", dataset_id="dsh", text="hi")
     rec = scan_run(store, "shape")
+    # §Record 8 columns + v0.0.6 additive recognition (contracts amendment
+    # lands in T3; the record dict carries it from here on)
     assert set(rec) == {"interpretation_id", "run_id", "methodology",
                         "dev_activity", "evidence", "supersedes",
-                        "produced_by", "created_at"}  # §Record, exactly 8
+                        "produced_by", "created_at", "recognition"}
     assert UUIDV7.match(rec["interpretation_id"])
-    assert rec["produced_by"] == "argus-backend/interpretation@0.0.3"
+    assert rec["produced_by"] == "argus-backend/interpretation@0.0.6"
     assert rec["created_at"] == "2026-11-30T00:00:00+00:00"
     assert rec["run_id"] == "shape"
 
@@ -384,3 +386,138 @@ def test_marker_only_in_canonical_never_hits(store):
     rec = scan_run(store, "canonly")
     assert rec["methodology"] is None
     assert rec["evidence"] == []
+
+
+# ============================================================ v0.0.6 T2
+# recognition enters the record (§5.4): the ladder rides scan_run's fresh
+# judgment, the revision comparison tuple grows its third member (R-B
+# extension), and PRODUCED_BY moves to @0.0.6. Arm cells for
+# interrupted/timed_out are SYNTHETIC store-level inserts (real data never
+# carries them — reliability-spec:96; §5.4 裁決).
+
+def put_status(store, run_id, status,
+               occurred_at="2026-01-02T00:00:00+00:00"):
+    """One SYNTHETIC run_status canonical event + raw twin (design §5.4:
+    the ladder's inputs are canonical run_status events; the interrupted/
+    timed_out arms are unreachable through the hermes normalizer (the
+    historical import folds them to failed, runtimes/hermes.py:94-95) —
+    pinned at store level on purpose, never by 'fixing' the normalizer."""
+    event_id = events.new_event_id()
+    raw_id = f"raw://dstat/{event_id}"
+    seq = len(store.canonical_by_run(run_id, limit=1000))
+    store.write_raw({"raw_id": raw_id, "received_at": occurred_at,
+                     "dataset_id": "dstat", "runtime": "hermes",
+                     "native_id": event_id,
+                     "payload": {"status": status}})
+    ev = {"event_id": event_id, "occurred_at": occurred_at,
+          "source": {"runtime": "hermes", "native_id": str(seq),
+                     "native_type": "status", "raw_ref": raw_id},
+          "trace": {"run_id": run_id}, "seq": seq, "kind": "run_status",
+          "payload": {"status": status}}
+    assert store.put_canonical(ev) == ("accepted", None)
+    return ev
+
+
+def test_recognition_recognized_from_fingerprint(store):
+    put_pair(store, "rg1", text=f"use {MARKER}")
+    rec = scan_run(store, "rg1")
+    assert rec["recognition"] == "recognized"
+
+
+def test_recognition_declared_corroboration_is_recognized(store):
+    """§5.4 row 1 includes the registered-declared path: methodology
+    resolved by declaration -> recognized (methodology_resolved, not
+    fingerprint-only)."""
+    put_pair(store, "rg2", dataset_id="ddec", text="plain prose")
+    rec = scan_run(store, "rg2", declared={"ddec": "superpowers"})
+    assert rec["methodology"] == "superpowers"
+    assert rec["recognition"] == "recognized"
+
+
+@pytest.mark.parametrize("status,want", [
+    (None, "insufficient-evidence"),        # events but never a run_status
+    ("running", "insufficient-evidence"),
+    ("interrupted", "insufficient-evidence"),   # SYNTHETIC live-arm shape
+    ("timed_out", "insufficient-evidence"),     # SYNTHETIC live-arm shape
+    ("done", "unrecognized"),
+    ("failed", "unrecognized"),
+])
+def test_recognition_ladder_matrix(store, status, want):
+    """§5.4 ladder on a marker-free run (methodology never resolves):
+    evidence present never silently degrades to unrecognized — the ladder
+    terminal only fires on an OBSERVED run end (review focus 2)."""
+    put_pair(store, "lad", text="plain prose, nothing registered")
+    if status is not None:
+        put_status(store, "lad", status)
+    rec = scan_run(store, "lad")
+    assert rec["methodology"] is None
+    assert rec["recognition"] == want
+
+
+def test_recognition_arm_asymmetry_is_factual(store):
+    """Builder-check #7, pinned as-is: the SAME interruption reads
+    differently on the two arms because the FACT STREAM differs — the
+    historical import folds interrupted->failed (runtimes/hermes.py:94-95)
+    -> terminal -> unrecognized; the live arm keeps interrupted
+    -> insufficient-evidence. Not a bug to 'fix' (that would mean touching
+    the normalizer — outside this blade's allowed Core diff)."""
+    put_pair(store, "arm-live", text="interrupted work")
+    put_status(store, "arm-live", "interrupted")        # SYNTHETIC shapes
+    put_pair(store, "arm-hist", text="interrupted work")
+    put_status(store, "arm-hist", "failed")             # folded form
+    assert scan_run(store, "arm-live")["recognition"] == "insufficient-evidence"
+    assert scan_run(store, "arm-hist")["recognition"] == "unrecognized"
+
+
+def test_recognition_unknown_is_the_zero_event_defensive_cell(store):
+    """§5.4 last row: reachable only at store level (API listing is
+    canonical-derived, such a run never surfaces)."""
+    rec = scan_run(store, "ghost-run")
+    assert rec is not None
+    assert rec["methodology"] is None
+    assert rec["recognition"] == "unknown"
+
+
+def test_recognition_flip_appends_new_record(store):
+    """R-B extension, the append knife: (methodology, dev_activity) hold
+    while recognition moves insufficient->terminal -> a NEW record rides
+    the chain (dropping recognition from the comparison tuple goes RED
+    here — mutation knife (i))."""
+    put_pair(store, "flip", text="nothing registered here")
+    put_status(store, "flip", "running")
+    r1 = scan_run(store, "flip")
+    assert r1["recognition"] == "insufficient-evidence"
+    assert scan_run(store, "flip") is None          # nothing moved
+    put_status(store, "flip", "done")               # terminal, same judgment
+    r2 = scan_run(store, "flip")
+    assert r2 is not None, "recognition flip must append"
+    assert r2["recognition"] == "unrecognized"
+    assert r2["supersedes"] == r1["interpretation_id"]
+    assert len(store.interpretation_history("flip")) == 2
+
+
+def test_marker_drift_without_judgment_change_still_never_appends(store):
+    """R-B extended to the recognition era: a NEW fingerprint marker batch
+    (evidence grows, methodology/dev_activity/recognition identical) is
+    recalculation, not re-judgment — zero append (steps freshness is
+    query-time's job, §5.2; the API-side twin lives in test_backend_api's
+    live-freshness test)."""
+    put_pair(store, "drift", text=f"use {MARKER}")
+    r1 = scan_run(store, "drift")
+    assert r1["recognition"] == "recognized"
+    put_pair(store, "drift", text="now also superpowers:writing-plans")
+    assert scan_run(store, "drift") is None
+    hist = store.interpretation_history("drift")
+    assert len(hist) == 1
+    assert hist[0]["evidence"] == r1["evidence"]    # record NOT rewritten
+
+
+def test_scan_run_never_persists_steps_or_hints(store):
+    """Steps/hints are derived views (§5.2 builder-check #6): the record
+    dict carries EXACTLY the 9 §Record columns — no steps, no hints, and
+    none of them rides the revision comparison."""
+    put_pair(store, "pure", text=f"use {MARKER} then run pytest and git commit")
+    rec = scan_run(store, "pure")
+    assert set(rec) == {"interpretation_id", "run_id", "methodology",
+                        "dev_activity", "evidence", "supersedes",
+                        "produced_by", "created_at", "recognition"}

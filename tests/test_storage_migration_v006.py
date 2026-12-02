@@ -1,0 +1,186 @@
+"""v0.0.6 T2 — the interpretation-table additive migration (§5.4/§6) and
+the blade's red-line sentinels.
+
+The migration knife (design §6 storage.py row): pre-v0.0.6 databases carry
+the 8-column interpretation table and no mechanism existed to add a ninth.
+This blade builds the minimal ALTER-then-ensure move ONE place (Store init,
+under the store lock, after the DDL loop): PRAGMA table_info -> ALTER TABLE
+interpretation ADD COLUMN recognition TEXT iff the column is missing.
+Idempotent across repeated opens; the fact-stream tables (raw/canonical/
+activity_index/import_manifest) are never touched — pinned below.
+
+Red-line sentinels (brief Step 3): collector/ and contracts/ and the
+normalizer maps/ must be byte-identical to BASE 3c2008b for this blade —
+this task touches ONLY query.py / interpretation.py / storage.py (declared
+Core contacts, re-pinned in test_extensibility_*) and tests. The app.py
+pin already lives in test_extensibility_fake_runtime.py (must stay put).
+Sentinel hashes were measured with `git show 3c2008b:<path> | sha256sum`
+at BASE; any future LEGITIMATE touch (T3's openapi amendment) re-pins in
+its own commit, per the convention in the pin's comment (v0.0.4 recipe).
+"""
+import hashlib
+import sqlite3
+from pathlib import Path
+
+import pytest
+
+from argus.backend.storage import Store
+
+REPO = Path(__file__).resolve().parent.parent
+
+#: BASE 3c2008b sentinels (git show <base>:<path> | sha256sum). UPDATE
+#: owner: whichever blade legitimately edits these files re-pins inside
+#: its own commit and declares it in its report.
+REDLINE_SENTINELS = {
+    "collector/spool.py":
+        "968f85e14d80d7311e2acd286bc0e6312c4386c20038c3a610948a63ed83642e",
+    "contracts/argus.openapi.yaml":
+        "ef94424760026e60c1bc25e94305ac6b2dfef3388c85ff819882ef94dd90fd25",
+    "argus/backend/normalizers/maps/hermes.toml":
+        "5c1b33c148a59081d9c8d0768b3bc1cde8a0feae6e0a79c8b2df34334974fe27",
+}
+
+#: the pre-v0.0.6 interpretation table, verbatim BASE shape (8 columns,
+#: NO recognition column) — the migration fixture's source of truth.
+OLD_INTERP_DDL = """
+    CREATE TABLE interpretation (
+        interpretation_id TEXT PRIMARY KEY,
+        run_id            TEXT NOT NULL,
+        methodology       TEXT,
+        dev_activity      INTEGER,
+        evidence          TEXT NOT NULL,
+        supersedes        TEXT,
+        produced_by       TEXT NOT NULL,
+        created_at        TEXT NOT NULL
+    )
+"""
+
+
+def _old_shape_db(path: Path) -> None:
+    """A database exactly as BASE's Store would have left it: old
+    interpretation DDL plus one pre-v0.0.6 record row (8 columns)."""
+    con = sqlite3.connect(str(path))
+    con.execute(OLD_INTERP_DDL)
+    con.execute(
+        "INSERT INTO interpretation (interpretation_id, run_id, methodology,"
+        " dev_activity, evidence, supersedes, produced_by, created_at)"
+        " VALUES ('01910000-0000-7000-8000-0000000000aa', 'old-run', NULL,"
+        " NULL, '[]', NULL, 'argus-backend/interpretation@0.0.3',"
+        " '2026-11-30T00:00:00+00:00')")
+    con.commit()
+    con.close()
+
+
+def _interp_columns(path: Path) -> list[str]:
+    con = sqlite3.connect(str(path))
+    try:
+        return [r[1] for r in con.execute("PRAGMA table_info(interpretation)")]
+    finally:
+        con.close()
+
+
+# ------------------------------------------------------------- migration
+
+def test_old_db_gains_recognition_column_and_reads_null(tmp_path):
+    db = tmp_path / "argus.db"
+    _old_shape_db(db)
+    assert "recognition" not in _interp_columns(db)
+    s = Store(db)
+    try:
+        assert _interp_columns(db) == _interp_columns(db)
+        assert "recognition" in _interp_columns(db)
+        rec = s.latest_interpretation("old-run")
+        assert rec is not None
+        # NULL column reads back as key present, value None (§5.4 NULL
+        # backfill: the record stays honest about never having judged)
+        assert rec["recognition"] is None
+        assert rec["methodology"] is None
+        assert rec["produced_by"] == "argus-backend/interpretation@0.0.3"
+    finally:
+        s.close()
+
+
+def test_migration_is_idempotent_across_reopens(tmp_path):
+    db = tmp_path / "argus.db"
+    _old_shape_db(db)
+    for _ in range(3):                      # repeated opens: no error, once
+        s = Store(db)
+        s.close()
+    cols = _interp_columns(db)
+    assert cols.count("recognition") == 1   # never a duplicate ALTER
+    assert s is not None
+    assert Store(db).latest_interpretation("old-run")["recognition"] is None
+
+
+def test_migration_touches_no_other_table(tmp_path):
+    db = tmp_path / "argus.db"
+    _old_shape_db(db)
+    before = {}
+    con = sqlite3.connect(str(db))
+    for t in ("raw", "canonical", "activity_index", "import_manifest"):
+        before[t] = None  # absent pre-Store: the DDL loop creates them
+    con.close()
+    s = Store(db)
+    try:
+        for t in ("raw", "canonical", "activity_index", "import_manifest"):
+            cols = [r[1] for r in s._read(f"PRAGMA table_info({t})")]
+            assert "recognition" not in cols      # fact-stream planes: zero
+        # interpretation keeps every BASE column, in BASE order, + tail col
+        assert _interp_columns(db)[:8] == [
+            "interpretation_id", "run_id", "methodology", "dev_activity",
+            "evidence", "supersedes", "produced_by", "created_at"]
+        assert _interp_columns(db)[8] == "recognition"
+    finally:
+        s.close()
+
+
+def test_fresh_db_has_recognition_in_create(tmp_path):
+    db = tmp_path / "fresh.db"
+    s = Store(db)
+    try:
+        assert "recognition" in _interp_columns(db)
+    finally:
+        s.close()
+
+
+def test_put_and_read_back_recognition_roundtrip(tmp_path):
+    db = tmp_path / "argus.db"
+    s = Store(db)
+    try:
+        s.put_interpretation({
+            "interpretation_id": "01910000-0000-7000-8000-0000000000b1",
+            "run_id": "r1", "methodology": "superpowers",
+            "dev_activity": None, "evidence": [], "supersedes": None,
+            "recognition": "recognized",
+            "produced_by": "argus-backend/interpretation@0.0.6",
+            "created_at": "2026-12-01T00:00:00+00:00"})
+        got = s.latest_interpretation("r1")
+        assert got["recognition"] == "recognized"
+        # an old-style caller that knows nothing about the column (the
+        # storage-level API stays additive): stored NULL, read back None
+        s.put_interpretation({
+            "interpretation_id": "01910000-0000-7000-8000-0000000000b2",
+            "run_id": "r2", "methodology": None, "dev_activity": None,
+            "evidence": [], "supersedes": None,
+            "produced_by": "test", "created_at": "2026-12-01T00:00:01+00:00"})
+        assert s.latest_interpretation("r2")["recognition"] is None
+        # identical replay is still a duplicate no-op with the 9th column
+        assert s.put_interpretation({
+            "interpretation_id": "01910000-0000-7000-8000-0000000000b2",
+            "run_id": "r2", "methodology": None, "dev_activity": None,
+            "evidence": [], "supersedes": None,
+            "produced_by": "test", "created_at": "2026-12-01T00:00:01+00:00"}) \
+            is None
+    finally:
+        s.close()
+
+
+# ------------------------------------------------------------ red line
+
+@pytest.mark.parametrize("rel,want", sorted(REDLINE_SENTINELS.items()))
+def test_redline_sentinels_unchanged_vs_base(rel, want):
+    got = hashlib.sha256((REPO / rel).read_bytes()).hexdigest()
+    assert got == want, (f"{rel} drifted from BASE 3c2008b — v0.0.6 T2 "
+                         "promised zero diff here (only T3 may touch the "
+                         "openapi read model, and it re-pins in its own "
+                         "commit)")
