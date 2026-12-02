@@ -2,7 +2,7 @@
 
 - 日期：2026-12-02（Roy 書面指令，四重點原文見 §2）
 - 基準：v0.0.5（tag `v0.0.5`，HEAD `fcd4199`；437 pytest（+1 環境 skip）/ 289 vitest 實測綠）
-- 狀態：**設計待 Roy 核准**；核准前不動任何產品程式碼。
+- 狀態：**設計已核准（Roy 12/02：編序准＋契約觸點准，限定向後相容）**；實作依 plan `2026-12-02-argus-v006.md`。
 - 本檔取代 ROADMAP 原 v0.0.6「Artifact Intelligence」之排序——該版內容整段往後挪（見 §10 開放項 1），內容未刪除。
 
 ## 1. Intent and the why
@@ -173,8 +173,8 @@ e2e（`.superpowers/sdd-v006/e2e_v006.py`，沿用 v0.0.5 live uvicorn+vite prev
 
 ## 10. 開放項（Roy 裁決，其餘都已就地裁決）
 
-1. **版本編序**：原 ROADMAP v0.0.6「Artifact Intelligence」建議更名為 **v0.0.7**（Advanced Observability 順延 v0.0.8）；本版佔 v0.0.6。內容不刪，只挪。
-2. **契約觸點**：§3-約束 3 之 (a)(b) 兩處 additive（semantic-pipeline 節、openapi 讀取模型欄）是否核准。若否，T3 走降級路徑。
+1. **版本編序**：✅ Roy 12/02 准——本版佔 v0.0.6，Artifact Intelligence 順延 v0.0.7（內容保留）。
+2. **契約觸點**：✅ Roy 12/02 准——additive 為限，不得破壞既有 Consumer、Event Protocol 與 Collector 契約（此限定已入 plan Global Constraints 紅線）。
 
 ## 11. 已裁決事項（本設計內，不再問；含 builder-check 修正裁決）
 
