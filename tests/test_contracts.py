@@ -684,6 +684,99 @@ def test_run_detail_rejects_garbage_steps_content(t3_wire):
         "; ".join(map(error_text, errors))
 
 
+# ---- CF1 (F-T3-R3, carried mandatory) — behavioural nested-strictness -----
+#
+# The structural pins above read the YAML dicts; this knife PROVES the
+# validator path the wire tests actually use REJECTS undeclared keys at
+# every nested level of the additive surface. Four injection sites, one
+# per nested object the amendment froze (ledger-R5): steps.phases items,
+# steps.phases[].instances items, steps.order_notes items and
+# verification_hints items. Mutation check (review's acceptance rule):
+# opening ONE `additionalProperties: false` in the nested chain (in a
+# scratch copy of the contract) turns exactly that site's assert RED.
+
+def _t3_reject(detail, path_desc, mutate):
+    """Run `mutate` on a deep copy of the REAL wire payload and demand a
+    schema error attributable to the injected key, via the same
+    validator("RunDetail") path as test_real_wire_*."""
+    bad = json.loads(json.dumps(detail))
+    mutate(bad)
+    errors = list(validator("RunDetail").iter_errors(bad))
+    assert errors, (
+        f"F-T3-R3: undeclared key accepted at {path_desc} — nested "
+        "additionalProperties:false is NOT biting on the real validator "
+        "path (structural YAML pins alone are not proof)")
+    assert any("ghost_key" in error_text(e)
+               or "Additional properties" in error_text(e) for e in errors), \
+        "; ".join(map(error_text, errors))
+
+
+def _first(bad, *keys):
+    """Walk to a real nested item or fail loudly (fixture-shape guard)."""
+    node = bad
+    for k in keys:
+        try:
+            node = node[k]
+        except (IndexError, KeyError):
+            raise AssertionError(
+                "fixture must carry a real item at "
+                + "/".join(map(str, keys)) + f" (stopped at {k!r})") from None
+    assert node, "fixture must carry a real item at " + "/".join(map(str, keys))
+    return node
+
+
+def _phase_with_instances(bad):
+    """First phases item that actually carries an instance (declaration
+    order may put zero-instance/unobserved phases first — the site to
+    inject is any item that EXISTS; pick one with instances for the
+    nested-instances knife)."""
+    for ph in bad["steps"]["phases"]:
+        if ph["instances"]:
+            return ph
+    raise AssertionError("fixture must carry a phase with >=1 instance")
+
+
+def test_nested_strictness_phases_item_rejects_undeclared_key(t3_wire):
+    detail, _ = t3_wire
+    _t3_reject(detail, "steps.phases[i]",
+               lambda bad: _first(bad, "steps", "phases", 0)
+               .__setitem__("ghost_key", 1))
+
+
+def test_nested_strictness_instances_item_rejects_undeclared_key(t3_wire):
+    detail, _ = t3_wire
+    def mutate(bad):
+        ph = _phase_with_instances(bad)
+        ph["instances"][0]["ghost_key"] = 1
+    _t3_reject(detail, "steps.phases[i].instances[j]", mutate)
+
+
+def test_nested_strictness_order_notes_item_rejects_undeclared_key(t3_wire):
+    detail, _ = t3_wire
+    # The t3 fixture run has no rework (markers strictly forward) so
+    # order_notes is [] on the wire — inject a shape-complete item WITH
+    # the ghost key: same REJECT demand, still the real validator path.
+    def mutate(bad):
+        notes = bad["steps"]["order_notes"]
+        item = notes[0] if notes else {"from_phase": "finish",
+                                       "to_phase": "implement"}
+        item["ghost_key"] = 1
+        if not notes:
+            notes.append(item)
+    _t3_reject(detail, "steps.order_notes[i]", mutate)
+
+
+def test_nested_strictness_verification_hints_item_rejects_undeclared_key(t3_wire):
+    detail, _ = t3_wire
+    # The fixture run carries a real pytest -q command -> ≥1 hint; guard
+    # the shape loudly so an emptied fixture can't silently skip the site.
+    assert detail["verification_hints"], \
+        "t3_wire fixture must carry a real hint for this site"
+    _t3_reject(detail, "verification_hints[i]",
+               lambda bad: bad["verification_hints"][0]
+               .__setitem__("ghost_key", 1))
+
+
 def test_t2_jsonschema_accommodation_is_gone():
     """F-T2-R1 (binding entry condition): the T2 jsonschema accommodation
     is DELETED in this commit — strict validation rides the real schema.
