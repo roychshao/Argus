@@ -469,6 +469,24 @@ body {
   .sp-node-wrap:hover .sp-skills,
   .sp-node:focus-visible .sp-skills,
   .sp-node[aria-current="true"] .sp-skills { opacity: 1; }
+  /* T5 e2e FINDING (F-T5-R1): the 210px chip popover centred under an
+     EDGE node spills past the viewport (last node: body.scrollWidth
+     1298 > 1280 at every desktop width — an opacity-0 element still
+     extends the scroll box). Clamp the rail's two ends to their own
+     node edges — pure CSS, zero JS width-branching. */
+  .sp-node-wrap:first-child .sp-skills {
+    left: 0;
+    transform: none;
+    justify-content: flex-start;
+    text-align: left;
+  }
+  .sp-node-wrap:last-child .sp-skills {
+    left: auto;
+    right: 0;
+    transform: none;
+    justify-content: flex-end;
+    text-align: right;
+  }
   .sp-order-note { margin: var(--space-3) 0 0; font-size: var(--text-label); color: var(--color-ink-soft); }
   .sp-rail-foot {
     display: flex;

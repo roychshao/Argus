@@ -350,6 +350,15 @@ describe("cockpit rail (R6) structural pins — C1–C5", () => {
     expect(theme).toMatch(/\.sp-node-wrap-spine/);
     expect(wf).not.toMatch(/innerWidth|matchMedia|useViewportWidth/);
   });
+  it("F-T5-R1 (T5 e2e finding): EDGE-node chip popovers clamped to node edges", () => {
+    // the centered 210px .sp-skills popover once pushed
+    // document.body.scrollWidth past the viewport at all desktop widths;
+    // the fix is the two clamp rules — pinned here so a redesign cannot
+    // silently reintroduce the h-overflow.
+    const theme = readSrc("./theme.css");
+    expect(theme).toMatch(/\.sp-node-wrap:first-child \.sp-skills\s*{/);
+    expect(theme).toMatch(/\.sp-node-wrap:last-child \.sp-skills\s*{/);
+  });
 });
 
 // zone-5 generic card — T5 carried fix CF2 (review F-T4-R2 mandatory).
