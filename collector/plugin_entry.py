@@ -75,19 +75,45 @@ class Collector:
     """Queue + fail-open wrapper + push pump (skeleton)."""
 
     def __init__(self, config: CollectorConfig | None = None, *,
-                 mapper=None, spool=None):
+                 mapper=None, spool=None, reconciler=None):
         self.config = config or CollectorConfig()
         self.base_url = self.config.base_url
         self.mapper = mapper or CollectorMapper(self.config)
         self.spool = spool or Spool(self.config.spool_path,
                                     dead_letter_path=self.config.dead_letter_path,
                                     max_bytes=self.config.spool_max_bytes)
+        if not self.spool.path.parent.is_dir():
+            # T3 hardening: the reconciler side now shares the plugin-data
+            # dir (state + ledger); first-run hosts where Hermes has not
+            # created it yet would make EVERY pump fail with ENOENT. The
+            # host normally owns this dir (docs 'Store durable state',
+            # #UNVERIFIED U4) — this only removes the silent-wheel-spin.
+            try:
+                self.spool.path.parent.mkdir(parents=True, exist_ok=True)
+            except OSError:
+                pass                            # pump stays fail-open
         self._pending: list[dict] = []
         self._lock = threading.Lock()
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
         self._fail_streak = 0           # consecutive drain failures -> §Retry backoff
         self._restore_seq_from_spool()  # restart-resume: §Ordering slots continue, not restart
+        # T3: the 對帳臂. Built lazily-cheap (no I/O in __init__ beyond the
+        # spool it borrows); the db high-water reseed closes task-2's
+        # post-drain-crash window (task-2-report concerns).
+        self._last_reconcile = {"at": 0.0}
+        self._reconcile_time = 0.0
+        if reconciler is not None:
+            self.reconciler = reconciler
+        elif self.config.reconcile_enabled:
+            from .reconciler import Reconciler
+            self.reconciler = Reconciler(self.config, spool=self.spool)
+        else:
+            self.reconciler = None       # importer-only == v0.0.4.x, untouched
+        if self.reconciler is not None:
+            self._seed_seq_from_db()     # db high-water closes task-2's
+            # post-drain-crash window for BOTH construction paths (injected
+            # reconciler in tests == production path: same reseed contract).
 
     # ------------------------------------------------------ host surface
 
@@ -227,6 +253,15 @@ class Collector:
             _logger.warning("argus-collector: spool settle-write failed; "
                             "already-posted events replay as duplicates (§5 "
                             "at-least-once x idempotency)")
+        # T3 wiring: the delivery ledger — one line per SETTLED door
+        # outcome, the cross-arm slot signal the reconciler reads (never
+        # raises; fail-open).
+        try:
+            from .reconciler import append_ledger
+            append_ledger(self.config.ledger_path, batch, results, "live")
+        except Exception as exc:
+            _logger.warning("argus-collector: ledger write skipped (%s)",
+                            type(exc).__name__)
         if failed:
             self._fail_streak += 1
             _logger.warning("argus-collector: push failed, spool retained; "
@@ -271,8 +306,9 @@ class Collector:
 
     def status(self) -> dict:
         """Simple status getter (F-1): dead-letter count + drop counter
-        surface here for the T3 reconciler's honest-gap arithmetic. Never
-        raises."""
+        surface here for the T3 reconciler's honest-gap arithmetic; the
+        reconcile arm adds its ledger/cursor summary (T3 status wiring).
+        Never raises."""
         try:
             spooled = len(self.spool.events())
         except Exception:
@@ -281,9 +317,17 @@ class Collector:
             dl = self.spool.dead_letter_count()
         except Exception:
             dl = -1
-        return {"spooled": spooled, "pending": len(self.peek()),
-                "dead_letter": dl, "dropped": self.spool.dropped_count,
-                "fail_streak": self._fail_streak}
+        out = {"spooled": spooled, "pending": len(self.peek()),
+               "dead_letter": dl, "dropped": self.spool.dropped_count,
+               "fail_streak": self._fail_streak}
+        if self.reconciler is not None:
+            try:
+                out["reconcile"] = self.reconciler.status()
+            except Exception as exc:
+                out["reconcile"] = {"error": type(exc).__name__}
+        else:
+            out["reconcile"] = {"enabled": False}
+        return out
 
     def _restore_seq_from_spool(self) -> None:
         """Restart-resume (Task 2 BUILD: ordering preserved): a fresh
@@ -318,6 +362,34 @@ class Collector:
                             type(exc).__name__)
             return 0, None
 
+    # ----------------------------------------------------- reconcile arm
+
+    def _seed_seq_from_db(self) -> None:
+        """Startup reseed (task-2-report concern closure): the mapper's
+        per-run counters continue PAST the db-side R4 high-water, so
+        post-restart events never re-occupy stored slots. Fail-open."""
+        try:
+            self.reconciler.seed_mapper_seq(self.mapper)
+        except Exception as exc:
+            _logger.warning("argus-collector: db seq seed skipped (%s)",
+                            type(exc).__name__)
+
+    def reconcile_tick(self) -> dict:
+        """Drive one reconciler pass (the background loop calls this on
+        config.reconcile_interval_s; tests call it directly). Fail-open:
+        any reconciler surprise is logged by class name, never raised
+        into the host or the pump loop."""
+        if self.reconciler is None:
+            return {"disabled": True, "pushed": 0}
+        import time as _t
+        try:
+            stats = self.reconciler.tick()
+        except Exception as exc:               # tick() is already fail-open
+            stats = {"error": type(exc).__name__}
+        self._last_reconcile = stats
+        self._reconcile_time = _t.time()
+        return stats
+
     # ----------------------------------------------------- background
 
     def start(self) -> None:
@@ -328,6 +400,7 @@ class Collector:
         self._thread.start()
 
     def _loop(self) -> None:
+        import time as _t
         while not self._stop.is_set():
             failed = False
             try:
@@ -337,6 +410,16 @@ class Collector:
                 _logger.warning("argus-collector pump iteration failed (%s)",
                                 type(exc).__name__)
                 failed = True
+            # T3: the 對帳臂 ticks on its own period — a raising/slow db
+            # never starves the push loop (reconcile_tick is fail-open).
+            if (self.reconciler is not None
+                    and _t.time() - self._reconcile_time
+                    >= self.config.reconcile_interval_s):
+                try:
+                    self.reconcile_tick()
+                except Exception as exc:
+                    _logger.warning("argus-collector: reconcile tick failed "
+                                    "fail-open (%s)", type(exc).__name__)
             # §Retry bullet 1: after a failure the poll interval is replaced
             # by the exponential schedule (mutation gate iii: strip this and
             # the retry-count test goes RED). No spin on disk-full either.

@@ -16,6 +16,10 @@ Hermes (GX10, per-profile)
      ├─ spool         → 本地 append-only buffer（JSONL，含 backoff queue）
      └─ reconciler    → state.db messages.id 游標補漏（WAL read-your-commits 實測於沙箱成立；
                         GX10 活檔 wal 確認＝CHECKLIST 首項）
+                        【T3 錨定修正 12/02：沙箱自證目標 /root/replay-home/state.db 實測
+                        journal=delete 非 wal——單寫者 append-only + AUTOINCREMENT 單調 id +
+                        連續 frontier 推进規則仍給游標同價的「不漏」保證（read-your-commits
+                        in-process 雙連接實證，task-3-report）；wal 假設僅 GX10 待確認。】
                         ＋ sessions 表列舉臂（12/02 F-4 補）：每輪掃 sessions 表找「游標之後新出現
                         的 session id」——zero-message 子 session（無訊息列、messages.id 游標看不見）
                         由此臂兜住；兩臂合稱完整補漏。
@@ -43,3 +47,4 @@ contracts/、openapi、storage schema 零 diff（/ingest 現況就夠用）；ba
 F1 預設全走 recon 建議（同機、full 檔次、全 profile、CLI 收、cron 不動）——任一不服請點名。
 F2 `origin:'live'` 屬 metadata 值域新增（非 schema 變更）——若你視其為契約觸碰，T1 改用既有欄位承載。
 F3 **驗證場域改沙箱（Roy 12/02 指令）**：本沙箱即執行中的 Hermes（`/root/replay-home/state.db`，真格式，journal=delete；會話為 local-* 轉錄形态——reader 現況回 0 runs，T3 需先盤「live 沙箱 Hermes 的落盤形態 vs reader 假設」再定對帳 target，如實記錄差異）。GX10 部署轉為**選用**（checklist 保留，不再是驗收門檻）。
+   【T3 錨定實測 12/02：該 0-runs 前提**過期**——現況 reader 對同一檔回 5 runs（local-* 頂層 session 符合 parent NULL 規則）；「轉錄形态」實為 state.db 兩表（sessions/ 目錄僅 gateway mirror，符合 reader 退役註記）。對帳 target 據此定為 state.db 行級游標，沙箱快照上 e2e 收斂已證（task-3-report 錨定表）。】

@@ -29,6 +29,14 @@ def _default_spool_path() -> Path:
     return Path.home() / ".hermes" / "plugin-data" / "argus-collector" / "spool.jsonl"
 
 
+def _default_hermes_home() -> Path:
+    # T3 reconcile target: the SAME default the reader uses
+    # (argus/probe.py:26-28 — $HERMES_HOME else ~/.hermes). Roy 12/02
+    # ruling: the sandbox's own Hermes is the validation target.
+    import os
+    return Path(os.environ.get("HERMES_HOME") or "~/.hermes").expanduser()
+
+
 @dataclass
 class CollectorConfig:
     base_url: str = "http://127.0.0.1:8230"   # Argus backend default port (docker/Dockerfile CMD)
@@ -55,6 +63,17 @@ class CollectorConfig:
     # honest gap marking (task-2-report documents the ruling; global
     # constraint "不可靜默丟棄" holds because the payload is preserved).
     spool_max_bytes: int = 64 * 1024 * 1024
+    # ---- T3: reconciler (對帳臂) knobs --------------------------------------
+    hermes_home: Path = field(default_factory=_default_hermes_home)
+    # the state.db the cursor legs read (Roy 12/02: the sandbox's OWN
+    # Hermes is the validation target; $HERMES_HOME is the same default
+    # the reader uses — argus/probe.py:26-28).
+    reconcile_enabled: bool = True      # False == importer-only (v0.0.4.x)
+    reconcile_interval_s: float = 30.0  # tick period on the push thread
+    reconcile_state_path: Path | None = None   # None -> beside the spool
+    # delivered-ledger: one line per SETTLED door outcome, written by
+    # pump(); the cross-arm dedup signal (slots, not event_ids — review Q4).
+    ledger_path: Path | None = None            # None -> beside the spool
 
     def __post_init__(self):
         self.base_url = str(self.base_url).rstrip("/")
@@ -66,6 +85,15 @@ class CollectorConfig:
         self.dead_letter_path = (Path(self.dead_letter_path)
                                  if self.dead_letter_path is not None
                                  else self.spool_path.with_name("dead_letter.jsonl"))
+        # T3: reconcile state + delivery ledger follow the spool dir when
+        # not set explicitly (same plugin-data convention).
+        self.hermes_home = Path(self.hermes_home).expanduser()
+        if self.reconcile_state_path is None:
+            self.reconcile_state_path = self.spool_path.with_name("reconcile_state.json")
+        self.reconcile_state_path = Path(self.reconcile_state_path)
+        if self.ledger_path is None:
+            self.ledger_path = self.spool_path.with_name("delivered_ledger.jsonl")
+        self.ledger_path = Path(self.ledger_path)
 
     @classmethod
     def from_env(cls, environ=None) -> "CollectorConfig":
@@ -80,4 +108,8 @@ class CollectorConfig:
             kw["tier"] = env["ARGUS_COLLECTOR_TIER"]
         if env.get("ARGUS_COLLECTOR_SPOOL"):
             kw["spool_path"] = Path(env["ARGUS_COLLECTOR_SPOOL"])
+        if env.get("ARGUS_COLLECTOR_HOME"):        # T3: reconcile target
+            kw["hermes_home"] = Path(env["ARGUS_COLLECTOR_HOME"])
+        if env.get("ARGUS_COLLECTOR_RECONCILE", "").lower() in ("0", "off", "false"):
+            kw["reconcile_enabled"] = False        # importer-only fallback
         return cls(**kw)
