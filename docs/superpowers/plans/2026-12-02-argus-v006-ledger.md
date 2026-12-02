@@ -58,3 +58,5 @@
 
 - Owner 視覺直令（Roy 12/03）：側欄深色帶未及頁底→修復 commit `0989a8f`（flex 全高＋sticky brand；直播指示移至帶底）；e2e 步驟 7a 加幾何斷言（修復前 RED：gap 975px 實證）。vision 覆核三項全過；「19/20 列」疑問經 DOM 探針駁回（fingerprint chips=20，截圖視錯）。e2e 斷言與腳本依 v0.0.5 先例留在 .superpowers（gitignored，closeout 歸檔）。
 - 驗收報告 PDF 重製（8 頁，含畫面記錄 4 張＋側欄修復註記），簡繁 sweep clean。
+
+- Controller metadata 修正：child 修復刀 author email/trailer 形制錯誤（roy@argus.local＋Co-Authored-By: Hermes <agent@>）→ commit-tree 重寫為 c34bc2c（fix）＋042191b（docs），author/committer＝Roy/roych.shao@gmail.com、trailer 正字；舊 hash 0989a8f/bf41d06/41e747d 成 dangling 屬預期非篡改。重寫後 pytest 545+1／vitest 332 複綠、樹 clean。
