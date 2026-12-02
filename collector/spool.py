@@ -69,13 +69,20 @@ class Spool:
         self.max_bytes = int(max_bytes)
         self.dropped_count = 0        # overflow discards (counter for T3 gap marking)
         self._tail_checked = False    # repair-on-open runs at most once per instance
+        self.last_batch_buffered = 0  # F-T2-3: records durably fsynced by the
+        #                               last append_many (read on its OSError exit)
 
     # --------------------------------------------------- repair-on-open (F-2)
 
     def _repair_tail(self) -> None:
         """Truncate an unterminated final fragment (no trailing newline) at
         the last newline. Runs on the FIRST physical open of the buffer in
-        this process — that IS 'on open' for restart semantics."""
+        this process — that IS 'on open' for restart semantics.
+        Limits (review F-T2-4, inside the single-writer crash model): a final
+        record that lost only its newline byte truncates too (indistinguish-
+        able, warned + gap-counted); a fragment introduced AFTER this
+        instance's first touch is not healed — impossible in the shipped
+        single-Collector deployment."""
         if self._tail_checked:
             return
         self._tail_checked = True
@@ -142,12 +149,17 @@ class Spool:
     def append_many(self, records) -> int:
         """Append all records; returns the count actually buffered (the
         newest ones past the cap are dead-lettered + counted, never
-        silently gone)."""
-        buffered = 0
+        silently gone). Review F-T2-3: on a disk failure MID-BATCH the
+        per-record counter ``last_batch_buffered`` says exactly how many
+        records are ALREADY durably fsynced; the error propagates and the
+        caller re-queues records[last_batch_buffered:] — never the whole
+        batch, which would re-append the already-durable head (the
+        double-append window: 31 submissions for 30 events)."""
+        self.last_batch_buffered = 0
         for rec in records:
             if self.append(rec):
-                buffered += 1
-        return buffered
+                self.last_batch_buffered += 1
+        return self.last_batch_buffered
 
     def rewrite(self, records) -> None:
         tmp = self.path.with_suffix(self.path.suffix + ".tmp")

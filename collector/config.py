@@ -43,10 +43,12 @@ class CollectorConfig:
     # ---- T2: reliability-spec §5/§Retry knobs -----------------------------
     retry_base_s: float = 1.0                 # §Retry bullet 1: base 1s
     retry_cap_s: float = 60.0                 # §Retry bullet 1: cap 60s
-    # §Retry names full jitter; the T2 brief pins a jitter-free schedule for
-    # deterministic retry-count tests, so jitter is an opt-in knob (T4 may
-    # flip the production default per the contract's stated rationale).
-    retry_full_jitter: bool = False
+    # §Retry bullet 1 (reliability-spec.md:46-47): exponential backoff with
+    # FULL JITTER is a contract MUST (RULING R-T2-1, review F-T2-1) — the
+    # production default is therefore True. The knob exists ONLY as a test
+    # seam: deterministic retry-schedule tests construct with
+    # retry_full_jitter=False explicitly; nothing else may rely on it.
+    retry_full_jitter: bool = True
     dead_letter_path: Path | None = None      # None -> sibling of spool_path
     # Buffer size cap: reliability-spec §5 is SILENT on overflow strategy,
     # so T2 chose fail-fast-on-newest + counter + dead-letter 'spool-cap'

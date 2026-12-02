@@ -245,11 +245,13 @@ def test_f1_counts_reconcile_across_dispositions(server_store, tmp_path):
 
 def test_retry_backoff_sequence_and_reset(tmp_path):
     """§Retry bullet 1: exponential 1s -> x2 -> 60s cap. Failure injected
-    through _post (503). Jitter is OFF for test determinism (see report:
-    §Retry names full jitter; the deterministic schedule is configurable).
+    through _post (503). FULL JITTER is the production default (contract
+    MUST, review F-T2-1); this test pins the deterministic schedule via the
+    explicit retry_full_jitter=False SEAM ARGUMENT at the call site.
     Mutation gate (iii): strip the growth -> the increasing-delay
     assertions go RED."""
-    col, ctx = make_col(tmp_path, "bo", "http://127.0.0.1:1")
+    col, ctx = make_col(tmp_path, "bo", "http://127.0.0.1:1",
+                        retry_full_jitter=False)
     ctx.hooks["on_session_start"](session_id="bo")
     col._post = lambda events: (503, None)
     delays = []
@@ -394,7 +396,7 @@ def test_drain_order_occurred_at_event_id(tmp_path):
     assert [e["event_id"] for e in s.events()] == ["0184-a", "0184-b", "0184-c"]
 
 
-def test_restart_resume_ordering_chaos(server_store, tmp_path):
+def test_restart_resume_ordering_chaos(server_store, tmp_path, monkeypatch):
     """Task 2 BUILD chaos spec: produce -> (backend down: buffer) -> crash
     (close, no stop-drain) -> restart -> produce -> drain. The DB receives
     each event exactly once, in production order; §Ordering (seq monotone
@@ -415,6 +417,9 @@ def test_restart_resume_ordering_chaos(server_store, tmp_path):
     del colA                                          # crash: close, no drain
 
     colB = mk(server.base_url)                        # restart on same spool
+    submitted = []                                    # F-T2-3: submission meter
+    _real_post = colB._post
+    colB._post = lambda evs: (submitted.append(len(evs)) or _real_post(evs))
     assert colB.mapper._seq.get(sid) == 4             # reseeded from buffer
     _hooks(colB)["post_tool_call"](session_id=sid, tool_name="terminal",
                                    result="hi", status="ok",
@@ -437,6 +442,35 @@ def test_restart_resume_ordering_chaos(server_store, tmp_path):
     status, after = _get(f"{server.base_url}/api/v1/runs/{sid}/events")
     assert len(after["items"]) == 6                   # each event, once
     assert 6 + 6 + 0 == 6 + 6                         # accepted+dup+rej == posts
+
+    # ---- fix-round segment (review F-T2-3): disk-full MID-BATCH must
+    # re-queue ONLY the not-yet-durable tail. Re-queueing the WHOLE batch
+    # (the BASE behavior — reviewer measured 31 submissions for 30 events)
+    # re-appends the already-fsynced head and re-POSTs it; this segment is
+    # the mutation gate: submissions == produced, EXACTLY.
+    _hooks(colB)["post_llm_call"](session_id=sid, user_message="once more",
+                                 assistant_response="again")   # 2 events, seq 6,7
+    assert colB.mapper._seq.get(sid) == 8
+    import os as _os
+    import collector.spool as spool_mod
+    real_fsync, fs = _os.fsync, {"n": 0}
+    def flaky(fd):                                   # ENOSPC on 2nd batch write
+        fs["n"] += 1
+        if fs["n"] == 2:
+            raise OSError(28, "No space left on device")
+        return real_fsync(fd)
+    monkeypatch.setattr(spool_mod.os, "fsync", flaky)
+    stats = colB.pump()
+    monkeypatch.undo()
+    assert stats["failed"] is True and stats["spooled"] == 1
+    assert len(colB.peek()) == 1                     # events[buffered:] ONLY
+    seg = colB.pump()                                # disk free: tail joins head
+    assert seg["posted"] == 2 and all(
+        r["disposition"] == "accepted" for r in seg["results"])
+    status, body = _get(f"{server.base_url}/api/v1/runs/{sid}/events")
+    assert [e["seq"] for e in body["items"]] == list(range(8))   # §Ordering intact
+    assert sum(submitted) == 8 == len(body["items"])  # submissions == produced
+    # (requeue-all reintroduced: 9 submissions, one duplicate -> this RED)
 
 
 def _hooks(col):
@@ -505,7 +539,12 @@ def test_disk_full_hook_path_fail_open(tmp_path, caplog, monkeypatch):
 def test_disk_full_pump_retains_and_backs_off(server_store, tmp_path, monkeypatch):
     """Disk-full on the drain path: pump reports failure honestly, the
     queued events are NOT lost (re-queued, no silent drop), and the retry
-    schedule applies (no spin)."""
+    schedule applies (no spin). Runs WITH the production full-jitter
+    default (review F-T2-1): the assert is the §Retry b1 BOUND — every
+    draw lives in [0, exponential-delay] — not a fixed schedule; the
+    deterministic schedule is pinned in test_retry_backoff_sequence_and_reset.
+    Mutation gate (fix round): reintroducing jitter-OFF as the default
+    makes this test RED (draws freeze at exactly 1.0)."""
     server, store = server_store
     col, ctx = make_col(tmp_path, "full2", server.base_url)
     _produce_start_turn_tool(ctx.hooks, "d")
@@ -516,7 +555,10 @@ def test_disk_full_pump_retains_and_backs_off(server_store, tmp_path, monkeypatc
     stats = col.pump()
     assert stats["failed"] is True
     assert len(col.peek()) == 4                      # facts still held
-    assert col.next_retry_delay() >= 1               # backed off, no spin
+    delays = [col.next_retry_delay() for _ in range(400)]   # streak 1, jitter ON
+    assert all(0.0 <= d <= col.config.retry_base_s for d in delays)  # [0, cap]
+    assert any(d < 0.5 * col.config.retry_base_s for d in delays)    # jittered
+    assert len(set(delays)) > 1                      # not a frozen schedule
     monkeypatch.undo()
     assert col.pump()["posted"] == 4                 # once disk "frees", drains
 

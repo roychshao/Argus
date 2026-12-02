@@ -136,14 +136,18 @@ class Collector:
         if events:
             try:
                 self.spool.append_many(events)
-            except OSError:                     # disk full: nothing is lost,
-                with self._lock:                # the queue keeps the facts
-                    self._pending = events + self._pending
+            except OSError:                     # disk full MID-BATCH (F-T2-3):
+                buffered = self.spool.last_batch_buffered
+                with self._lock:                # records[buffered:] only re-queue —
+                    self._pending = events[buffered:] + self._pending
+                # the durably-fsynced head STAYS on disk (re-queueing it would
+                # re-append and re-POST a duplicate: the 31-for-30 window).
                 _logger.warning("argus-collector: spool write failed "
-                                "(%d event(s) re-queued in memory); retry "
-                                "backoff armed", len(events))     # body-free
+                                "(%d event(s) durably buffered, %d re-queued "
+                                "in memory); retry backoff armed",
+                                buffered, len(events) - buffered)   # body-free
                 self._fail_streak += 1
-                return {"posted": 0, "spooled": 0, "results": [],
+                return {"posted": 0, "spooled": buffered, "results": [],
                         "events": events, "failed": True,
                         "rejected": 0, "dead_lettered": 0}
         try:
@@ -255,9 +259,9 @@ class Collector:
 
     def next_retry_delay(self) -> float:
         """§Retry bullet 1: base 1s, x2 per consecutive failure, cap 60s,
-        reset on the next success. Jitter-free by default for deterministic
-        tests (config.retry_full_jitter opt-in — see task-2-report on the
-        contract's full-jitter clause)."""
+        reset on the next success — with FULL JITTER by default (contract
+        MUST, reliability-spec.md:46-47; config.retry_full_jitter=False is
+        the deterministic-test seam only, see task-2-report fix round)."""
         import random
         delay = min(self.config.retry_base_s * (2 ** max(self._fail_streak - 1, 0)),
                     self.config.retry_cap_s)
