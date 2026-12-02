@@ -35,7 +35,7 @@ Argus 是一個 **Standalone、Local-first、Agent-Agnostic 的 Observability Pl
 
 ## 目前階段
 
-**v0.0.1 ✅、v0.0.1.1 ✅、v0.0.2 ✅**(tag `v0.0.2`,142 tests 綠;Roy 2026-11-30 親批 Event Protocol＋Ingestion API 兩份契約)。純契約版:contracts/ 四檔+examples、events.py 物化、interfaces 三 Protocol、sources 歸位 runtimes/(零行為變更)。**下一步 = v0.0.2.1(Semantic-Pipeline Contracts Addendum,spec-only;2026-11-30 架構校準插入,見版本路線)→ v0.0.3(Standalone Backend + Dashboard,技術選型仍 proposed)**。v0.0.2.1 契約增補交付待批、v0.0.3 實作完成待批(tag `v0.0.3`,測試基線 266 綠 + web vitest 19 綠;docker 驗證 PARTIAL——沙箱無 daemon,清單見 `.superpowers/sdd/docker-checklist.md`)。**v0.0.3.1 實作完成待批**(tag `v0.0.3.1`,2026-12-01;audit 修正＋三頁 UI 升級＋`RunSummary.runtime` 唯一 additive 契約修正案;286 pytest + 80 vitest;**Docker 實機 NOT RUN**)。
+**目前＝v0.0.6 ✅**（Roy 12/03 親批，tag `v0.0.6`；545 pytest＋332 vitest、e2e_v006 全綠——方法論可觀察度深化：step-level／三態／cockpit-rail／驗證線索）。歷版細目見下方版本路線各節（v0.0.1→v0.0.6 全部 ✅）。進行中：**v0.0.6.1（datasource 快捷切換，Roy 12/03 定義範圍）**；下一主軸 v0.0.7 Artifact Intelligence。**未結（非沙箱）**：`docker/CHECKLIST.md` v0.0.3.2／v0.0.4／v0.0.5／v0.0.6 四段全部 NOT RUN＝Roy host 動作。
 
 ## 版本路線
 
@@ -211,6 +211,7 @@ Argus 是一個 **Standalone、Local-first、Agent-Agnostic 的 Observability Pl
 ## 開發管理要求
 
 - 每版必須有 Goals / Scope / Deliverables / Dependencies / Acceptance Criteria / Exit Criteria;依賴如各節標記,前置未完成不實作後續。
-- 插版位(Roy 12/02 修正 3 定案):日後若需在 v0.0.5 線上插入修訂版,使用 **v0.0.5.1** 位;v0.0.6 起編序已定案(本版＝方法論可觀察度深化、v0.0.7＝Artifact Intelligence、v0.0.8＝Advanced Observability),現不需要插版。
+- 插版位慣例（Roy 12/02 修正 3＋12/03 啟用）：兩條主軸版本之間需修訂時用 **.1 位**（v0.0.5.1、v0.0.6.1…）；v0.0.6.1＝datasource 快捷切換（進行中）。
+- 版本字串紅線例外（v0.0.5 R-T4-1／v0.0.6 FB-02 成文化）：release label 三層（query.py RELEASE_VERSION、app.py FastAPI version、釘選測試）隨版 bump 屬**允許觸碰**，受 hash-pin 之檔在當刀 commit 內按其 UPDATE 慣例重釘；除該三行外紅線仍零 diff。
 - 不得跳過前版驗收;未實作的功能不得標示為已完成。
 - 本版(ROADMAP v3)僅更新規劃,未動任何功能程式碼。
