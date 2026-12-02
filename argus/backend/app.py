@@ -84,7 +84,7 @@ def create_app(store: Store, bus: EventBus | None = None) -> FastAPI:
         bus.bind_loop(asyncio.get_running_loop())
         yield
 
-    app = FastAPI(title="Argus backend", version="0.0.5", lifespan=lifespan,
+    app = FastAPI(title="Argus backend", version="0.0.6", lifespan=lifespan,
                   docs_url=None, redoc_url=None, openapi_url=None)
     app.state.store = store
     app.state.bus = bus

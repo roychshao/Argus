@@ -71,7 +71,10 @@ CONTRACT_VERSION = "0.0.3"
 #: label — what the dashboard sidebar renders (web/src/App.tsx reads
 #: info.version). Bumping the release must move this, never the contract key
 #: above. FastAPI's app.version in app.py carries the same release label.
-RELEASE_VERSION = "0.0.5"
+#: v0.0.6 T5 (CF3, same convention): release label moved 0.0.5 -> 0.0.6;
+#: contract key STAYS (the v0.0.6 read-model amendment is additive-only,
+#: zero required-field change — ADR-0004 feature-probe discipline).
+RELEASE_VERSION = "0.0.6"
 
 #: raw_ref grammar, storage-policy §1/§2
 _RAWREF_PREFIX = "raw://"

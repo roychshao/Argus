@@ -40,6 +40,11 @@ from fixtures.fakeruntime import runtime as fake
 # /stats endpoint), THAT task updates this pin in its own commit, saying so
 # in its report — a silent edit here is exactly what this test exists to
 # catch (the plan's mutation knife: fake runtime touching storage.py -> RED).
+# UPDATE v0.0.6 T5 (CF3 release-label close, as the pin comment instructs):
+# APP_BASE re-pinned for the one-line FastAPI version bump 0.0.5->0.0.6
+# (same convention as v0.0.4 T5 / v0.0.5 closeout — the release label rides
+# app.version + query.RELEASE_VERSION + the instance-info test pin; routes/
+# behaviour untouched). STORAGE stays at the v0.0.6-T2 value on purpose.
 # UPDATE v0.0.6 T2 (as the pin comment instructs): STORAGE re-pinned to
 # the additive interpretation-column blob (recognition: CREATE tail +
 # idempotent PRAGMA-then-ALTER + row/col plumbing — fact-stream tables
@@ -59,7 +64,7 @@ from fixtures.fakeruntime import runtime as fake
 STORAGE_BASE_SHA256 = (
     "6adfdac9846cf2bf63f4894bb3e449bf23e4cd5e6238c02dad7c25e793a509da")
 APP_BASE_SHA256 = (
-    "4409575d136c0ed5ab832888b9791d7c1cb5686e922d803a424ac319bedbaf9e")
+    "dc0321f3bf4ae1fbb852245ee2f81ac65b04587b007bf9dec12dddeba423478e")
 
 
 @pytest.fixture
