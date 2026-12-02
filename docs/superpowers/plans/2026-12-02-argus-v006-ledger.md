@@ -55,3 +55,6 @@
 - Controller 版本論證考古結案：R-T4-1「三層」= query RELEASE／FastAPI-openapi(app.py)／test pin；contracts 靜態 yaml info.version 0.0.2＝契約身分非 release 層（git show fcd4199 證其改動面為 app.py+pin）——Seat B 反駁成立，無缺陷。
 - 驗收報告 PDF 落 docs/evidence/argus-v006-acceptance-report.pdf（簡繁 sweep 修正 1 處「構態」）。
 - **v0.0.6 RELEASE-PENDING-OWNER：全部刀結算、終審 clean；待 Roy 親批 → tag v0.0.6。**
+
+- Owner 視覺直令（Roy 12/03）：側欄深色帶未及頁底→修復 commit `0989a8f`（flex 全高＋sticky brand；直播指示移至帶底）；e2e 步驟 7a 加幾何斷言（修復前 RED：gap 975px 實證）。vision 覆核三項全過；「19/20 列」疑問經 DOM 探針駁回（fingerprint chips=20，截圖視錯）。e2e 斷言與腳本依 v0.0.5 先例留在 .superpowers（gitignored，closeout 歸檔）。
+- 驗收報告 PDF 重製（8 頁，含畫面記錄 4 張＋側欄修復註記），簡繁 sweep clean。
