@@ -49,3 +49,9 @@
 - Gates：pytest **545+1**（541+1 基線＋4 CF1，零流失）、vitest **332**、tsc/build 綠、e2e ×2 綠、簡繁 sweep 零、commit metadata Roy+trailer ×5。
 - Concerns（供 review）：①步驟 5(b) `rid_b != rid_a` 是把 recognition 在比較元組內的契約行為釘——未來裁決改元組需同步重讀該釘；②「隱形但渲染」溢出族（本類 F-T5-R1）CSS 名釘會隨重命名失效，持久防線＝五視口 scrollWidth 腿，後續刀不得裁；③若未來版讓 unrecognized run 也帶 hints，ZONE5_GENERIC_TEXT 即成新過時文案（同款失效模式已如實註冊）。
 - T5 DONE，待 review。tag `v0.0.6` 俟 Roy 核准後由 controller 打。
+
+- T5 implementer（deleg_ecfb7769）：DONE 5 commits `4f6d2af fc2fa7b 956c637 6f88ef7 9c2be9f`（pytest 545+1、vitest 332、e2e 8 步×2 連綠＋dead-gate loud、F-T5-R1 邊緣節點溢出實裝修復）。
+- Final review（deleg_64957f79 雙席）：**Seat A APPROVE（零修項）／Seat B APPROVE**。FB-02 Minor（app.py 一行 version bump 在 plan 字面 allowlist 外——v0.0.4/0.0.5 先例正當，下版 plan 明列）。
+- Controller 版本論證考古結案：R-T4-1「三層」= query RELEASE／FastAPI-openapi(app.py)／test pin；contracts 靜態 yaml info.version 0.0.2＝契約身分非 release 層（git show fcd4199 證其改動面為 app.py+pin）——Seat B 反駁成立，無缺陷。
+- 驗收報告 PDF 落 docs/evidence/argus-v006-acceptance-report.pdf（簡繁 sweep 修正 1 處「構態」）。
+- **v0.0.6 RELEASE-PENDING-OWNER：全部刀結算、終審 clean；待 Roy 親批 → tag v0.0.6。**
