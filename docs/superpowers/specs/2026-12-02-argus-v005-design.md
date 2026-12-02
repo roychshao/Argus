@@ -16,6 +16,9 @@ Hermes (GX10, per-profile)
      ├─ spool         → 本地 append-only buffer（JSONL，含 backoff queue）
      └─ reconciler    → state.db messages.id 游標補漏（WAL read-your-commits 實測於沙箱成立；
                         GX10 活檔 wal 確認＝CHECKLIST 首項）
+                        ＋ sessions 表列舉臂（12/02 F-4 補）：每輪掃 sessions 表找「游標之後新出現
+                        的 session id」——zero-message 子 session（無訊息列、messages.id 游標看不見）
+                        由此臂兜住；兩臂合稱完整補漏。
           │ POST /ingest (origin:'live') 失敗→spool 滯留、指數退避、重啟續傳
           ▼
 Argus Backend（現況，不改契約）
