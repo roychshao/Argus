@@ -10,4 +10,9 @@
 
 ## Task log
 
-- T1 implementer dispatched 12/02（deleg_ab10fbdb；branch HEAD 38fbc2d→ledger commit ef5c841）。Briefs 全數含 Global Constraints＋Review Focus（task-N-brief.md）。Pin 盤點確認：T1 不觸四 Core pin 檔（storage/app/interpretation）；re-pin 責任歸 T2（兩測試檔頭已載明 update-owner 慣例）。
+- T1 implementer dispatched→DONE commit `d0fa8a4`（494 綠、3 mutations RED）。
+- T1 review（deleg_a2289481）：REQUEST_CHANGES—F-T1-R1 **CONFIRMED**（controller dispatch 規則本身缺陷：interrupted 被折成 done；reviewer /tmp fix-probe 證 honest gate 全綠無需改枚舉）＋R4(報告計數誤)/R5(fixture 形)/R6(折疊序釘)/R8(ok 語義)。
+- R4: controller 裁決→amendment commit `b33bebc`（design §5.2 折疊序＋failed 入 phase 值域；plan T1 介面行同步），未派工刀 brief 全重抽。
+- T1 fix round 1（deleg_ba14255c）：DONE commit `1e20264`（502+1 綠；M4 mutation 殺 3 pins；報告計數已訂正 M2=18/M3=7）。
+- T1 結算（controller bounded close，依 reviewer 已 fix-probe 例外條款）：red-line diff=零（contracts/collector/storage/app/interpretation/query/web）✓；pin hashes==常數 ✓；全 pytest 502 passed+1 skip ✓；獨立 mutation 重跑（done-gate 退化）殺 interrupted 三釘 ✓；commit metadata Roy+trailer ✓。
+- T1 CLOSED。R2/R3/R7 記錄為後續刀驗證項（R7：steps.py 不在 import-lint 掃描面→T2 紅線測試補 coverage）。
