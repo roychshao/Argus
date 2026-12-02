@@ -40,6 +40,9 @@ from fixtures.fakeruntime import runtime as fake
 # /stats endpoint), THAT task updates this pin in its own commit, saying so
 # in its report — a silent edit here is exactly what this test exists to
 # catch (the plan's mutation knife: fake runtime touching storage.py -> RED).
+# UPDATE v0.0.5 closeout (as the pin comment instructs): APP_BASE re-pinned
+# for the one-line openapi info.version 0.0.4->0.0.5 (R-T4-1 three-for-three;
+# routes/behaviour untouched). Earlier note kept below for history.
 # UPDATE v0.0.4 T5 (this task, as the pin comment instructs): APP_BASE
 # re-pinned to the blob carrying the release-label edit (app.version /
 # docstring "v0.0.4 standalone" — review F4 close); route roster and all
@@ -49,7 +52,7 @@ from fixtures.fakeruntime import runtime as fake
 STORAGE_BASE_SHA256 = (
     "ded4b0ece2571843cce68a7b08302cdbf827bcfc5d41e14536109c7554aac5c3")
 APP_BASE_SHA256 = (
-    "5da7312e64981b7b5ea3bf2153c898e8e0911f9e93ee1a10cc549c03b9b19fae")
+    "4409575d136c0ed5ab832888b9791d7c1cb5686e922d803a424ac319bedbaf9e")
 
 
 @pytest.fixture
