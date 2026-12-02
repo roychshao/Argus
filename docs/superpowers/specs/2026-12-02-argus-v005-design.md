@@ -1,0 +1,41 @@
+# Argus v0.0.5 設計 — Hermes Collector Plugin（push）＋對帳臂
+
+日期 2026-12-02｜BASE `1773769`（v0.0.4.1）｜前哨：`docs/superpowers/specs/2026-12-02-v005-collector-recon.md`（選項矩陣＋實測引用）
+
+## 0. 主軸（OWNER 12/02 指令）
+把 Argus 的 Hermes 接法從「排程拉」升級為「事件推」：裝在 Hermes 環境的 collector plugin，經**官方 observer hooks**（fail-open、零核心改動）即時轉 Event Protocol、`POST /ingest` 推送；離線 buffer＋retry 兌現 reliability-spec §5 的 integrator 義務。importer 原樣保留＝歷史回填門（雙門紀律）。多資料源聚合**不在本版**（縮小範圍，planning-only 留 ROADMAP ⏭）。
+
+## 1. 拓撲與元件
+```
+Hermes (GX10, per-profile)
+ └─ ~/.hermes/plugins/argus-collector/          # 分發目錄（install runbook）
+     ├─ plugin entry  → register observer hooks: on_session_*, pre/post_tool_call,
+     │                  post_llm_call, subagent_*, api_request
+     ├─ mapper        → Argus Event Protocol events（event_id 於源頭 mint，UUIDv7）
+     ├─ spool         → 本地 append-only buffer（JSONL，含 backoff queue）
+     └─ reconciler    → state.db messages.id 游標補漏（WAL read-your-commits 實測於沙箱成立；
+                        GX10 活檔 wal 確認＝CHECKLIST 首項）
+          │ POST /ingest (origin:'live') 失敗→spool 滯留、指數退避、重啟續傳
+          ▼
+Argus Backend（現況，不改契約）
+```
+- **run/session identity**：hook correlation IDs + Hermes session id → run_id 決定性 derivation（同 importer 語意；兩臂對同一 run 產出 must 冪等合流）。
+- **雙臂合流**：plugin 即時流＋reconciler 補漏流都經正門 → backend 去重（既有 idempotency）收斂；「plugin 掛掉期間的 session」由 reconciler 下一輪補齊，gap 由 manifest 誠實標（§Ordering）。
+
+## 2. R-COL-1：隱私檔次裁定（設計裁決，Roy 可否決）
+recon 的 Q3「summary 檔次」與 v0.0.2.1「偵測禁截斷」有**真實衝突**：指紋掃描讀 raw 全文，摘要化=重新引入假陰性。定案：
+- **full（預設）**：內容原樣推送（args/result/text 不摘要）。適用 Q2 預設＝同機部署（GX10→GX10 localhost，無網路出口）——隱私風險等於零，管線保真。
+- **skeleton（opt-in）**：只推結構欄（kind/ids/狀態/时长）＋指紋白名單欄（tool name＋args 內 `skill_view` 標記抽取），message/result 本體省略。代價如實標：該 run 的文字可搜尋性與部分 evidence 消失；指紋通道仍成立。供未來跨網路部署。
+- 設定於 plugin config（per-profile），backend 端由 provenance metadata 顯示该 run 來源檔次（誠實，不假裝 full）。
+
+## 3. 刀序
+T1 plugin 骨架＋hooks→protocol 對映＋同機 push 整合測試（真後端）→ T2 spool/buffer/retry 可靠性面（故障注入：後端宕機中續推、重啟補傳、背壓）→ T3 reconciler 對帳臂＋雙臂合流冪等 → T4 分發/設定 runbook＋檔次開關＋live e2e（SSE 延遲量測）＋收尾 tag v0.0.5。
+方法論軸（原 v0.0.5 標題）：superpowers adapter 不動；「加方法論不動 Core」的假 fixture 證明測試 **T4 內順帶補一條**（小）。
+
+## 4. 紅線
+contracts/、openapi、storage schema 零 diff（/ingest 現況就夠用）；backend 程式碼預期零 diff（除 prove 需要之測試）；Hermes 核心零改動（僅官方 plugin API）；dashboard 零改動（live 感由既有 SSE 天然呈現）。
+
+## 5. Open flags（Roy 過目）
+F1 預設全走 recon 建議（同機、full 檔次、全 profile、CLI 收、cron 不動）——任一不服請點名。
+F2 `origin:'live'` 屬 metadata 值域新增（非 schema 變更）——若你視其為契約觸碰，T1 改用既有欄位承載。
+F3 GX10 部署動作（裝 plugin、確認 wal）需要你在家執行一輪——沙箱只能證機制不能證你的活檔。
