@@ -18,7 +18,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ARTIFACT_EMPTY_TEXT, EMPTY_HINTS_TEXT, META_CAPTION, META_GROUP,
-  PHASE_UNKNOWN_TEXT, PHASE_UNOBSERVED_TEXT,
+  PHASE_UNKNOWN_TEXT, PHASE_UNOBSERVED_TEXT, ZONE5_GENERIC_TEXT,
   RECOGNITION_COPY, BOOTSTRAP_NOTE, UNASSOCIATED_LABEL, delegationText,
   hintRows, ordinalText, orderNoteText, railRows, recognitionCopy,
   type VerificationHint,
@@ -351,3 +351,34 @@ describe("cockpit rail (R6) structural pins — C1–C5", () => {
     expect(wf).not.toMatch(/innerWidth|matchMedia|useViewportWidth/);
   });
 });
+
+// zone-5 generic card — T5 carried fix CF2 (review F-T4-R2 mandatory).
+// The pre-v0.0.6 static card blamed the SOURCE for hint absence; the wire
+// truth (R5 descriptor gate) is a PRODUCT GATING decision of this version.
+// Copy is the reviewer-proposed minimal truthful sentence, single-sourced
+// as an exported literal; the stale collector-data-surface sentence must
+// never re-enter web/src.
+describe("zone-5 generic arm — CF2 carried fix (F-T4-R2)", () => {
+  it("ZONE5_GENERIC_TEXT is the reviewer-mandated exact string", () => {
+    expect(ZONE5_GENERIC_TEXT).toBe(
+      "未識別方法論 run：本版驗證線索僅對已識別方法論 run 產出（源資料照常陳列於事件流）");
+  });
+  it("the stale 「需 v0.0.4+ 的 collector 資料面」 sentence is gone from web/src", () => {
+    const retired = "需 v0.0.4+ 的 collector 資料面";
+    const hits = listFiles(new URL("./", import.meta.url))
+      .filter((f) => !f.pathname.endsWith(".test.ts"))
+      .filter((f) => fs.readFileSync(f, "utf8").includes(retired))
+      .map((f) => f.pathname.split("/").slice(-2).join("/"));
+    expect(hits).toEqual([]);
+  });
+  it("the zone-5 sentence keeps ONE literal source; RunDetail imports, never restates", () => {
+    const holders = listFiles(new URL("./", import.meta.url))
+      .filter((f) => !f.pathname.endsWith(".test.ts"))
+      .filter((f) => fs.readFileSync(f, "utf8").includes(ZONE5_GENERIC_TEXT))
+      .map((f) => f.pathname.split("/").slice(-2).join("/"));
+    expect(holders).toEqual(["src/stepsModel.ts"]);
+    const rd = stripComments(readSrc("./views/RunDetail.tsx"));
+    expect(rd).toContain("ZONE5_GENERIC_TEXT"); // rendered via the import
+  });
+});
+

@@ -44,7 +44,7 @@ import { UNTITLED, methodologyState } from "../runRow";
 import { shortId, findSkeletonTier, payloadPreview } from "../evidence";
 import { redactedExcerpt } from "../redact";
 import { fullValueTitle } from "../truncate";
-import { ARTIFACT_EMPTY_TEXT, recognitionCopy, railRows } from "../stepsModel";
+import { ARTIFACT_EMPTY_TEXT, ZONE5_GENERIC_TEXT, recognitionCopy, railRows } from "../stepsModel";
 import InterpretationPanel from "./InterpretationPanel";
 import SuperpowersWorkflow from "./SuperpowersWorkflow";
 import {
@@ -458,15 +458,15 @@ export default function RunDetail({ runId, invalidateSignal }:
 
       {/* zone 5 — Outcome / Verification. Workflow view: the verification
           hints table lives at the bottom of the rail (SuperpowersWorkflow).
-          Generic view: the static honesty card stands until its v0.0.6 T5
-          rework — nothing invented here. */}
+          Generic view: v0.0.6 T5 carried fix (F-T4-R2) — the pre-v0.0.6
+          static card is REPLACED by the honest product-gating statement;
+          absence is never blamed on the source, nothing invented here. */}
       {!rail && (
         <section aria-label="結果與驗證" className="card p-4">
           <h2 className="font-semibold text-ink">結果與驗證（Outcome / Verification）</h2>
-          <p className="text-sm text-ink mt-1">目前來源未提供此類資料</p>
-          <p className="text-xs text-ink-soft mt-1">
+          <p className="text-sm text-ink mt-1">
             <span aria-hidden className="inline-block w-2 h-2 rounded-full bg-neutral mr-1.5" />
-            test／build／commit 結果需 v0.0.4+ 的 collector 資料面——本頁不顯示推測值。
+            {ZONE5_GENERIC_TEXT}
           </p>
         </section>
       )}

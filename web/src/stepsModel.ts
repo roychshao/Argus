@@ -45,6 +45,13 @@ export const EMPTY_HINTS_TEXT = "未觀察到測試／版本控制活動";
 export const ARTIFACT_EMPTY_TEXT = "契約存在、來源未提供";
 export const TIME_MISSING_TEXT = "時間未提供"; // existing runModel discipline
 
+// v0.0.6 T5 (carried fix CF2 / review F-T4-R2): the generic arm's zone-5
+// card must state the PRODUCT GATING truth, not blame the source — hints
+// are only produced for recognized methodology runs this version; the raw
+// material rides the 事件流 on the same page. (Design §5.3 honesty rule.)
+export const ZONE5_GENERIC_TEXT =
+  "未識別方法論 run：本版驗證線索僅對已識別方法論 run 產出（源資料照常陳列於事件流）";
+
 // Phase status copy: done/failed/running ride StatusChip unchanged; the two
 // v0.0.6 additions are neutral by law (unknown == completion not judgeable,
 // unobserved == observed-absence — neither is a failure claim).
