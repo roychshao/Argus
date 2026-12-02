@@ -67,6 +67,34 @@ delivered-ledger trim policy and the GX10 checklist:
 lives at `collector/` in this repo; zero backend, contract, or dashboard
 changes were needed to ship it.
 
+### Workflow view — methodology-specific RunDetail (v0.0.6)
+
+A `superpowers` run now opens as a **drawn workflow**, not a list: one
+horizontal cockpit rail with the seven declared phases (bootstrap rides
+as a dimmed pre-node — 「來源通常不記錄」), each node shape+word dual-coded
+(✓ done / ✕ failed / pulsing ring running / dashed − unobserved / ?
+狀態未確認). Rework appears as a dotted recovery arc
+「順序：finish→review（回收）」 — cause never claimed. Click (or Enter /
+arrow-key) a node to open the right-side drawer: the phase's instance
+timeline (repeats tagged 「第 N 次觀察」; delegated instances carry a
+worker chip that jumps you to that worker's rows in the 事實流 without
+leaving the page), the phase's verification hints (`test-observed` /
+`vcs-observed` with the tool events' verbatim `ok` outcome — never a
+guessed pass/fail), and an evidence drill-down to the raw lines.
+Phases with no observed instances read 「未觀察到」 — observed-absence,
+not a violation.
+
+Anything the recognition ladder cannot identify keeps the **generic
+view** — run overview, execution timeline, a paged 事件流, artifacts'
+honest empty-state — with a wording card stating WHICH kind of unknown
+it is: `unrecognized` (run ended, no registered-methodology evidence),
+`insufficient-evidence` (no run-end event seen yet — a live half-session
+flips to the former as soon as its terminal event arrives), or `unknown`
+(no events at all). The two views are structurally different DOM
+(sp-rail vs events-page), e2e-asserted; added contract fields are all
+optional, so an old server or an unrecognized methodology degrades to
+the generic view, never a blank page.
+
 ### Demo dataset generator (v0.0.4 T4)
 
 `python -m argus.demo seed [--store PATH] [--count N] [--seed S]`
@@ -413,7 +441,10 @@ interpretation-state classifier). As of **v0.0.3.1**: **286 passed** +
 **80 vitest**; as of **v0.0.3.2**: **299 passed** + **256 vitest**; as of
 **v0.0.4**: **339 passed + 1 environmental skip** (340 collected) +
 **270 vitest**; as of **v0.0.4.1**: pytest unchanged (zero backend diff) +
-**283 vitest** (see the per-version CHANGELOG sections for what grew).
+**283 vitest**; as of **v0.0.5**: **437 passed + 1 environmental skip**
+(438 collected) + 289 vitest; as of **v0.0.6**: **545 passed + 1
+environmental skip** + **332 vitest** (see the per-version CHANGELOG
+sections for what grew).
 
 The suite covers the trace model, probe, sources, superpowers adapter, API
 router (via TestClient), and live headless-chromium render checks

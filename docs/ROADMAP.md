@@ -169,12 +169,27 @@ Argus 是一個 **Standalone、Local-first、Agent-Agnostic 的 Observability Pl
 - **Multi-Datasource / Multi-Instance（12/01 補記）**:跨 Argus Instance 聚合瀏覽規劃（Registry 已支援多條目註冊與切換——v0.0.3；聚合視圖本節才開始「實作」，現況如實標 Planned，不假設已存在）。
 - **Exit Criteria**:Roy 核准本版交付（tag `v0.0.5`，打在本地倉庫——無 remote；GX10 清單於 host close 與否不阻斷本 tag，依 12/02「GX10 轉選用」裁定）。
 
-### v0.0.6 — Artifact Intelligence(依賴 v0.0.4)
+### v0.0.6 — Methodology Observability Deepening(依賴 v0.0.5)【實作完成待批 — tag `v0.0.6` 俟 Roy 核准】
+
+- **版本編序(Roy 12/02 修正 3)**:本版＝「方法論可觀察度深化」;原 v0.0.6 **Artifact Intelligence 原樣平移為 v0.0.7**(內容零變動,僅動節標題與引用編號);**Advanced Observability 因被擠一洞順延 v0.0.8**(同只動標題)——Roadmap 其餘章節零重排。
+- **本版 Scope(Roy 書面指令四重點,design §2)**:①superpowers **step-level 觀察**——15 skills 工作流描述子、phases 狀態/時間/實例/證據、跳過＝**未觀察到**(observed-absence)、重試＝**第 N 次觀察**、返工＝**順序回收**、Subagent Delegation 歸屬;**階段完成宣稱只由 run/worker 狀態事件支撐,skill 名稱永不構成完成證據**;②**三態誠實區分** unrecognized／insufficient-evidence／unknown(全部出自事實流可查事件,不猜測、無 confidence——ADR-0002);③**方法論專屬 UI 分流**——superpowers run 走 cockpit-rail 工作流圖(R6:「畫出來,不是列出來」),其餘走通用 Trace/Events/artifact 誠實空態——**結構級差異**,e2e DOM 斷言;④**Outcome/Verification 線索**——raw 全文確定性正則(test-observed/vcs-observed)歸屬 phase span,成敗只引用事件 `ok` 原值,不解析 exit-code。
+- **進度(12/02–12/03)— T1–T5 全數完成**:基線 437 → **545 pytest + 1 環境 skip**;vitest 289 → **332**;tsc/build 綠;**collector/、Event Protocol、Ingestion、Raw/Canonical DDL、 contracts 四檔＋reliability＋storage-policy＋activity-taxonomy 全程零 diff**(紅線測試釘選)——契約觸點僅 semantic-pipeline §10–§13 增補節＋openapi 讀取模型 additive 欄(全 optional、既有 required 零變動,Roy 12/02 已批)。✅ 明細:
+  - **T1** `adapters/superpowers.py` WORKFLOW descriptor(15 skills↔phases 表釘)＋`argus/steps.py` 純推導(steps/recognition/hints query-time)＋F-T1-R1 amendment:折疊序 **interrupted/timed_out/含糊→unknown——interrupted 不是完成**(設計 §5.2 鐵律)。
+  - **T2** interpretation 表 ＋`recognition` 欄(最小 ALTER 遷移,冪等釘)＋scan_run 判別＋RunDetail additive 接線;E 門＝`/ingest` 正門 → wire steps 實例全部回溯 raw 孿生(非循環 fixture);Core pin 重釘宣告於 commit body。
+  - **T3** 契約增補定稿(語義往返零改判;frozen 表面 aggregate+per-component hash 釘);F-T2-R1 讓步退役——wire 改走真 schema 驗證。
+  - **T4＋R6** web 雙視圖分流→**cockpit rail 重設計**(Roy 12/02 看 t4 截圖直令;mock 核准→§5.5 amendment):橫向軌道 hero(6 phase 節點＋bootstrap 虛線前節點)、狀態雙重編碼、點弧回收線、右側節點抽屜、hairline 摺疊;**F-T4-R1 MAJOR**(href-hash 撞 router 整頁跳走)playwright 實證後以 button＋details.open＋scrollIntoView 根除,站內 href-hash 跳轉零枚(正則釘死)。
+  - **T5** e2e_v006 全套(本刀,連續兩輪全綠)：結構分流(sp-rail 1/0 vs events-page 0/1)、glyph 與 wire 狀態逐節點對照、抽屜時間戳單行(幾何釘)、**F-T4-R1 worker 歸因點擊回歸**(hash 不變＋軌道仍掛＋事實流展開)、**live 時效釘(#6)：同 run 內 insufficient→unrecognized→recognized 時序對照＋record 最後追加之後 marker 入庫 instances 1→3 而 interpretation_id 恆等——證 query-time 派生非讀 record**、空庫對照、五視口×兩視圖零 h-overflow;carried fixes 全落:**CF1**(F-T3-R3 巢狀 strictness 行為級釘 4 站點,逐站 additionalProperties mutation 1:1 RED 實證)、**CF2**(zone-5 通用視圖換文案——「本版驗證線索僅對已識別方法論 run 產出」,退役句「需 v0.0.4+ 的 collector 資料面」grep 釘除)、**CF3**(release label 0.0.6 三處齊動＋APP hash pin 依慣例同 commit 重釘;contract_version 不動——ADR-0004);e2e 新發現 **F-T5-R1**:edge 節點 skill-chip popover 於所有桌面視口溢出視窗(1298>1280),theme.css 兩端 clamp 修＋CSS 釘。延遲:RunDetail-with-steps GET **p50 2.8ms / p95 3.6ms**(N=20,seeded store,`latency-v006.json`;v0.0.5 基線為 hook→SSE 不同量——如實標,無 >10× 觸發)。
+- **❌ 未完成(誠實清單)**:**GX10／Docker 全部 NOT RUN**——`docker/CHECKLIST.md` v0.0.6 清單 **0/5**(舊庫就地 ALTER 於 host 複核為頭號項);v0.0.5 清單 0/8 照實未結,本版不宣稱解掉;TEST/VCS **詞彙映射進 dev_activity 仍如實空缺**(§5.3 裁決:命令文本解析不得進 runtime 詞表——契約形狀所限,線索只活在讀取路徑,故 dev_activity 推導路徑零變動);Artifact **producer** 未做(owner 平移 v0.0.7);arm 不對稱(同一中斷 run 歷史匯入讀 unrecognized、live 讀 insufficient——STATUS_MAP 折疊語義僅適 run/worker 層)**登記為觀察事實非 bug**,normalizer 零動;stage_marker 事實流事件不產生(steps/hints 皆派生視圖,重放恆等——ADR-0001 兌現)。
+- **⏭ 平移**:原 v0.0.6 Artifact Intelligence → **v0.0.7**(原樣);Advanced Observability → **v0.0.8**(僅動節標題與依賴編號,Roy 修正 3)。
+- **Acceptance**:design §9 五條逐條可測已實證(節點/實例 drill 至 raw、負例不落格、三類措辭 grep 釘、recognition 四態矩陣＋「預設改 unrecognized 必須 RED」mutation、兩視圖 DOM 結構差 e2e 斷言)——**已達**;實證細節 `.superpowers/sdd-v006/task-1..5-report.md`＋ledger。
+- **Exit Criteria**:Roy 核准本版交付(tag `v0.0.6`,打在本地倉庫——無 remote)。
+
+### v0.0.7 — Artifact Intelligence(依賴 v0.0.6)
 
 - **Scope**:code changes、files created/modified、plans、reports、test results、build outputs、artifact 關係與 provenance。
 - **Acceptance**:任一 run 可回答「這檔案是哪個 worker 在哪個 stage 產的」;來源無此資訊時如實標示。
 
-### v0.0.7 — Advanced Observability(依賴 v0.0.6)
+### v0.0.8 — Advanced Observability(依賴 v0.0.7)
 
 - **Scope**:run duration、token usage(來源有提供時)、tool usage 統計、worker performance、failure analysis、瓶頸辨識、歷史趨勢（跨 runtime 比較連同多 runtime 本體一併延後,見 v0.0.4 改道）。
 - **鐵律**:每項統計標示資料來源與可用性,缺失不虛構。
@@ -196,5 +211,6 @@ Argus 是一個 **Standalone、Local-first、Agent-Agnostic 的 Observability Pl
 ## 開發管理要求
 
 - 每版必須有 Goals / Scope / Deliverables / Dependencies / Acceptance Criteria / Exit Criteria;依賴如各節標記,前置未完成不實作後續。
+- 插版位(Roy 12/02 修正 3 定案):日後若需在 v0.0.5 線上插入修訂版,使用 **v0.0.5.1** 位;v0.0.6 起編序已定案(本版＝方法論可觀察度深化、v0.0.7＝Artifact Intelligence、v0.0.8＝Advanced Observability),現不需要插版。
 - 不得跳過前版驗收;未實作的功能不得標示為已完成。
 - 本版(ROADMAP v3)僅更新規劃,未動任何功能程式碼。

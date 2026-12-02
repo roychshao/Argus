@@ -148,3 +148,30 @@ GX10 待確認）。
 
 Status：**NOT RUN**（0/8）— 全項待 Roy host 執行；GX10 依 12/02 裁定轉
 **選用**（驗證主場＝沙箱自有 Hermes，已於 task-3-report 錨定表結算）。
+
+## v0.0.6 後續驗證清單（產出未執行 — Docker/GX10 NOT RUN by directive）
+
+本版改動全部在讀取路徑＋解釋層＋web；`docker/` 部署檔零 diff、
+collector／Event Protocol／事實流零 diff。本節收「只有真機（有 daemon／
+有真實舊庫）才能關掉的項」：
+
+1. **舊庫就地 ALTER（頭號項）**：拿一個 **v0.0.5 时代的 argus.db** 直接
+   啟動 v0.0.6 映像 → 啟動日誌無錯、`PRAGMA table_info(interpretation)`
+   見 `recognition` 欄、舊 run 詳情頁照常渲染（NULL→讀取期推導，不回填）。
+   冪等性：同庫重複重啟 N 次仍綠（遷移測試已釘語意，host 上複核一次即可）。
+2. **啟動＋版號**：`docker compose -f docker/compose.yml up --build` →
+   側欄 InstanceInfo 顯示 **0.0.6**、`capabilities.contract_version`
+   仍為 **0.0.3**（additive 不升約——ADR-0004）；啟動不自動 seed（R-F1）。
+3. **seed 正門＋workflow 視圖**：容器內 `python -m argus.demo seed` 後開
+   superpowers run → cockpit rail 渲染（節點/圖例/回收弧/抽屜），與沙箱
+   e2e_v006 截圖對照零結構差異；plain run → 通用視圖＋事件流分頁。
+4. **live 推→時效（跨版連動）**：host Hermes＋collector plugin 推一個
+   進行中 superpowers 會話 → 中途開頁讀「未觀察到 run 結束事件…」，
+   run 結束後**不重啟不回填**直接刷新即轉態；record 追加後才入庫的
+   marker 仍看得到（#6 時效釘的 host 複核，沙箱已由 e2e 步驟 5 證過）。
+5. **降譜雙向**：新 web dist 對舊 server（無 steps/recognition 欄）＝
+   通用視圖零 JS 錯；舊 web dist 對新 server＝多餘欄位被忽略不 crash
+   （向後相容鐵律的 host 面複核；沙箱由 vitest/e2e 釘）。
+
+Status：**NOT RUN**（0/5）— 全項待 Roy host 執行；v0.0.5 清單（0/8）
+未閉項照實掛賬，本版不宣稱解掉。
