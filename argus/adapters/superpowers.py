@@ -111,3 +111,39 @@ def classify(run, children=None):
         for stage in run.stages
     ]
     return dataclasses.replace(run, methodology="superpowers", stages=stages)
+
+
+# ------------------------------------------------- workflow descriptor (v0.0.6)
+# THE product-content inventory (design §5.1): skill -> phase for the 15
+# superpowers skills as they exist today.  Single source of truth in the same
+# discipline as _MARKER_RE — tests/test_superpowers_adapter.py pins the full
+# table, and no other module may hold a copy (argus/steps.py stays
+# methodology-neutral per ADR-0003; it consumes this dict as plain data).
+#
+# Enumeration order transports the rail grammar: bootstrap rides the fixed
+# FIRST row (its marker is harness-injected and usually never lands in a
+# tool-call event — §5.2 註), the six workflow phases follow in PHASE_ORDER,
+# and meta is the single group that is NOT a workflow phase (§5.1 表).
+WORKFLOW = {
+    "using-superpowers": "bootstrap",
+    "brainstorming": "design",
+    "writing-plans": "plan",
+    "using-git-worktrees": "setup",
+    "executing-plans": "implement",
+    "subagent-driven-development": "implement",
+    "dispatching-parallel-agents": "implement",
+    "test-driven-development": "implement",
+    "systematic-debugging": "implement",
+    "requesting-code-review": "review",
+    "receiving-code-review": "review",
+    "finishing-a-development-branch": "finish",
+    "verification-before-completion": "finish",
+    "writing-skills": "meta",
+    "diagnosing-superpowers": "meta",
+}
+
+#: The workflow phases proper (design §5.1 minus bootstrap/meta): fixed
+#: sequence for the phase rail.  ``bootstrap`` rides its own fixed first row
+#: and ``meta`` is surfaced separately — neither is a workflow phase, so
+#: neither participates in the rework (order_notes) comparison.
+PHASE_ORDER = ("design", "plan", "setup", "implement", "review", "finish")

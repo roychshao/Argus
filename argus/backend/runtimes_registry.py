@@ -17,7 +17,11 @@ callable):
    registry, because they are contract rules, not runtime code),
 4. a FINGERPRINT slice — adapter-id -> marker regex, contributed to
    ``interpretation.FINGERPRINTS`` (§Evidence of semantic-pipeline.md; the
-   patterns ride the runtime that hosts the methodology markers).
+   patterns ride the runtime that hosts the methodology markers),
+5. a WORKFLOW slice — adapter-id -> methodology workflow descriptor
+   (skill -> phase dict), contributed to ``workflows()`` (v0.0.6 §5.1;
+   the descriptor rides the runtime that hosts the methodology, exactly
+   like the fingerprint, and query-time derivation reads it there).
 
 Plus the deterministic helpers the import door needs to stay runtime-agnostic
 (``native_type_of``, ``context_from_raws``, ``row_order``, ``warn``).
@@ -43,9 +47,11 @@ This file is the ONLY module under ``argus/backend/`` allowed to import
 ``argus.runtimes.*`` / ``argus.adapters.*`` (the two crossing imports below).
 Core pipeline modules (ingest, importer, interpretation, query, app) route
 every runtime-specific question through ``lookup()`` / ``tool_map_for()`` /
-``fingerprints()``; per-runtime bridge modules (normalizers/<runtime>.py)
+``fingerprints()`` / ``workflows()``; per-runtime bridge modules
+(normalizers/<runtime>.py)
 reach runtime internals only through the accessor bridges below
-(``runtime_module``, ``adapter_marker``) so the crossing stays in one file.
+(``runtime_module``, ``adapter_marker``, ``adapter_workflow``) so the
+crossing stays in one file.
 
 Honest degradation: an unregistered runtime id never crashes the pipeline.
 Ingest stores canonical facts as received (raw_ref/dataset planes are
@@ -64,14 +70,14 @@ from typing import Callable, Iterable
 # ---------------------------------------------- THE single crossing point ---
 # tests/test_import_direction.py: no other module under argus/backend/ may
 # import these packages; everything below this line is bridge or mechanism.
-from ..adapters.superpowers import _MARKER_RE
+from ..adapters.superpowers import WORKFLOW, _MARKER_RE
 from ..runtimes import hermes as _hermes_runtime_module
 # --------------------------------------------------------------------------
 
 __all__ = ["RuntimeSpec", "RUNTIMES", "register", "unregister", "lookup",
-           "spec_ids", "fingerprints", "tool_map_for", "read_map_file",
-           "runtime_module", "adapter_marker", "TOOL_ACTIVITY_KINDS",
-           "CATEGORIES"]
+           "spec_ids", "fingerprints", "workflows", "tool_map_for",
+           "read_map_file", "runtime_module", "adapter_marker",
+           "adapter_workflow", "TOOL_ACTIVITY_KINDS", "CATEGORIES"]
 
 #: canonical kinds whose payload.name indexes into activity_index (ruling R-J;
 #: vocabulary-wide, not runtime-specific — any runtime's tool events index).
@@ -91,6 +97,12 @@ CATEGORIES = frozenset({
 #: by tests/test_backend_interpretation.py (single source of truth).
 _ADAPTER_MARKERS = {"superpowers": _MARKER_RE}
 
+#: adapter id -> workflow descriptor (skill -> phase dict), from the same
+#: adapter crossing import. Object identity of WORKFLOW is pinned by
+#: tests/test_superpowers_adapter.py + test_steps_pure.py (single source of
+#: truth, v0.0.6 §5.1) — the registry never re-states the table.
+_ADAPTER_WORKFLOWS = {"superpowers": WORKFLOW}
+
 #: runtime id -> the bridge module object (reader hint). Third-party
 #: runtimes have no entry here — the bridge exists only so the core's
 #: crossing (Hermes's verified state.db probe internals) stays in this file.
@@ -107,6 +119,13 @@ def runtime_module(runtime_id: str):
 def adapter_marker(adapter_id: str):
     """Bridge accessor: the methodology adapter's marker regex object."""
     return _ADAPTER_MARKERS[adapter_id]
+
+
+def adapter_workflow(adapter_id: str):
+    """Bridge accessor: the methodology adapter's workflow descriptor
+    (skill -> phase dict). v0.0.6 §5.1: mirrors adapter_marker — the table
+    lives in the adapter seam and is crossed exactly once, here."""
+    return _ADAPTER_WORKFLOWS[adapter_id]
 
 
 @dataclass(frozen=True)
@@ -159,6 +178,11 @@ class RuntimeSpec:
         -> compiled regex (dict-slice). Registering an adapter id that
         already exists with a DIFFERENT pattern is refused (silently
         shadowing a fingerprint is how attribution bugs get born).
+    workflows
+        this runtime's slice of the methodology WORKFLOW namespace, adapter
+        id -> descriptor dict (skill -> phase; v0.0.6 §5.1, additive). Same
+        conflict rule as fingerprints, object-identity on the dict: an
+        adapter id already owned by a DIFFERENT dict object is refused.
     reader_hint
         provenance/debug string only — never used for dispatch (the runtime
         id is the single dispatch key; there is no second axis).
@@ -173,6 +197,7 @@ class RuntimeSpec:
     maps_dir: Path | None = None
     mapping_version: str = "v0"
     fingerprints: dict = field(default_factory=dict)
+    workflows: dict = field(default_factory=dict)
     reader_hint: str | None = None   # provenance string ONLY — never dispatch
 
 
@@ -181,6 +206,11 @@ RUNTIMES: dict[str, RuntimeSpec] = {}
 #: aggregate of every registered spec's fingerprints slice — THE live object
 #: interpretation.FINGERPRINTS is bound to (identity pinned by tests).
 _FINGERPRINTS: dict[str, re.Pattern] = {}
+
+#: aggregate of every registered spec's workflows slice (adapter id -> the
+#: LIVE descriptor dict), same binding mechanics as _FINGERPRINTS: query-time
+#: derivation reads it through workflows() and never re-imports adapters.
+_WORKFLOWS: dict[str, dict] = {}
 
 #: maps/<runtime>.toml are pure data; one process-wide read per runtime
 #: (the v0.0.3 cache, moved with the behavior).
@@ -203,12 +233,24 @@ def register(spec: RuntimeSpec) -> None:
                 f"fingerprint adapter id {adapter_id!r} is already registered "
                 f"to a different pattern by runtime "
                 f"{_owner_of(adapter_id)!r} — pick a distinct adapter id")
+    for adapter_id, wf in spec.workflows.items():
+        existing = _WORKFLOWS.get(adapter_id)
+        if (existing is not None and existing is not wf
+                and (prior is None or adapter_id not in prior.workflows)):
+            raise ValueError(
+                f"workflow adapter id {adapter_id!r} is already registered "
+                f"to a different descriptor by runtime "
+                f"{_owner_of_workflow(adapter_id)!r} — pick a distinct "
+                f"adapter id")
     if prior is not None:
         _withdraw_fingerprints(prior)
+        _withdraw_workflows(prior)
         _TOOL_MAP_CACHE.pop(spec.runtime_id, None)
     RUNTIMES[spec.runtime_id] = spec
     for adapter_id, pattern in spec.fingerprints.items():
         _FINGERPRINTS[adapter_id] = pattern
+    for adapter_id, wf in spec.workflows.items():
+        _WORKFLOWS[adapter_id] = wf
 
 
 def unregister(runtime_id: str) -> RuntimeSpec | None:
@@ -220,6 +262,7 @@ def unregister(runtime_id: str) -> RuntimeSpec | None:
     if spec is None:
         return None
     _withdraw_fingerprints(spec)
+    _withdraw_workflows(spec)
     _TOOL_MAP_CACHE.pop(runtime_id, None)
     return spec
 
@@ -229,9 +272,21 @@ def _withdraw_fingerprints(spec: RuntimeSpec) -> None:
         _FINGERPRINTS.pop(adapter_id, None)
 
 
+def _withdraw_workflows(spec: RuntimeSpec) -> None:
+    for adapter_id in spec.workflows:
+        _WORKFLOWS.pop(adapter_id, None)
+
+
 def _owner_of(adapter_id: str) -> str | None:
     for spec in RUNTIMES.values():
         if adapter_id in spec.fingerprints:
+            return spec.runtime_id
+    return None
+
+
+def _owner_of_workflow(adapter_id: str) -> str | None:
+    for spec in RUNTIMES.values():
+        if adapter_id in spec.workflows:
             return spec.runtime_id
     return None
 
@@ -251,6 +306,15 @@ def fingerprints() -> dict[str, re.Pattern]:
     registrations are visible without re-import). interpretation.py binds
     FINGERPRINTS to this object."""
     return _FINGERPRINTS
+
+
+def workflows() -> dict[str, dict]:
+    """The LIVE aggregate workflow-descriptor table (adapter id -> the
+    descriptor dict; same object across calls — registrations are visible
+    without re-import). v0.0.6 §5.1: query-time derivation (argus/steps.py
+    via query.py) reads descriptors through this accessor, mirroring
+    fingerprints()."""
+    return _WORKFLOWS
 
 
 # --------------------------------------------------------------- activity map

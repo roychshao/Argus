@@ -269,3 +269,41 @@ def test_marker_regex_is_single_source_of_truth():
     foreign = [h for h in hits if not h.startswith("argus/adapters/superpowers.py:")]
     assert not [h for h in foreign if "re.compile" in h], foreign
 
+
+# ---------------------------------------------------- workflow descriptor pin
+
+def test_workflow_descriptor_is_pinned():
+    # v0.0.6 §5.1: the 15-skill phase table is the adapter's single source of
+    # truth (same discipline as _MARKER_RE); this pin guards against drift in
+    # either direction — the derivation layer holds no copy of this data.
+    from argus.adapters.superpowers import WORKFLOW, PHASE_ORDER
+
+    assert WORKFLOW == {
+        "using-superpowers": "bootstrap",
+        "brainstorming": "design",
+        "writing-plans": "plan",
+        "using-git-worktrees": "setup",
+        "executing-plans": "implement",
+        "subagent-driven-development": "implement",
+        "dispatching-parallel-agents": "implement",
+        "test-driven-development": "implement",
+        "systematic-debugging": "implement",
+        "requesting-code-review": "review",
+        "receiving-code-review": "review",
+        "finishing-a-development-branch": "finish",
+        "verification-before-completion": "finish",
+        "writing-skills": "meta",
+        "diagnosing-superpowers": "meta",
+    }
+    assert len(WORKFLOW) == 15
+    assert PHASE_ORDER == ("design", "plan", "setup", "implement",
+                           "review", "finish")
+    # table enumeration order transports the rail grammar to the pure layer:
+    # bootstrap fixed first, the workflow phases in PHASE_ORDER, meta single
+    # last (derive_steps reads first-appearance order; zero copies anywhere).
+    seen = list(dict.fromkeys(WORKFLOW.values()))
+    assert seen == ["bootstrap", *PHASE_ORDER, "meta"]
+    # every descriptor skill is a marker the regex can match
+    from argus.adapters.superpowers import _MARKER_RE
+    assert all(_MARKER_RE.fullmatch(f"superpowers:{s}") for s in WORKFLOW)
+

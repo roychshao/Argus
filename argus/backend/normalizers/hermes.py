@@ -503,5 +503,6 @@ _registry.register(_registry.RuntimeSpec(
     maps_dir=MAPS_DIR,
     mapping_version=MAPPING_VERSION,
     fingerprints={"superpowers": _registry.adapter_marker("superpowers")},
+    workflows={"superpowers": _registry.adapter_workflow("superpowers")},
     reader_hint="argus.runtimes.hermes (state.db)",
 ))
