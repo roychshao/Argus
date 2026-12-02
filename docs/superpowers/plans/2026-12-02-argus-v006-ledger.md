@@ -16,3 +16,8 @@
 - T1 fix round 1（deleg_ba14255c）：DONE commit `1e20264`（502+1 綠；M4 mutation 殺 3 pins；報告計數已訂正 M2=18/M3=7）。
 - T1 結算（controller bounded close，依 reviewer 已 fix-probe 例外條款）：red-line diff=零（contracts/collector/storage/app/interpretation/query/web）✓；pin hashes==常數 ✓；全 pytest 502 passed+1 skip ✓；獨立 mutation 重跑（done-gate 退化）殺 interrupted 三釘 ✓；commit metadata Roy+trailer ✓。
 - T1 CLOSED。R2/R3/R7 記錄為後續刀驗證項（R7：steps.py 不在 import-lint 掃描面→T2 紅線測試補 coverage）。
+
+- T2 implementer（deleg_0fdb0796）：DONE commit `0c9ec76`（529+1 綠；三 mutations RED；pins re-釘 declaration 在 commit body；紅線 sentinel 新測試）。Deviations：(1) jsonschema 讓步（→見 review R1）(2)(3) 合法 (4) 基線數實為 502。
+- T2 review（deleg_a31efaa3）：**APPROVE_WITH_MINORS**。F-T2-R1 Important：`_strip_additive` 讓步「T3 後自動失效」宣稱**為假**——T3 必須以真 openapi properties 取代並還原嚴格驗證（**T3 進場條件**）；undeclared nested-key 吞沒漏洞連帶修。R2(bytes marker 雙通道皆不可見，一致性可接受)/R3(報告措辭訂正)為 Minor。E 門證真實管線（/ingest 正門→RunDetail steps 實例 refs 全部回到 raw 孿生）——非循環 fixture。
+- R5 裁定（T2 開放項結算，供 T3/T4）：RunDetail `recognition` schema 型別＝optional、enum 四值+null（wire 上新 server 恆有；欄缺席必須對新 client 合法以維持向後相容）；steps/hints 欄同 optional；instance 形 freeze＝{marker,skill,event_id,seq,ts,worker_id,ordinal}；T4 分流以 steps 鍵缺席為準（無 steps:null 案例）。
+- T2 CLOSED。
