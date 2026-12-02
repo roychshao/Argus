@@ -84,7 +84,7 @@ v0.0.5 已證明「加方法論不動 Core」的擴充縫成立，但可觀察�
 - **跳過（observed-absence）**＝descriptor 中該 phase 零實例 → phase 列顯示「未觀察到」。注意：`using-superpowers` bootstrap 由 harness 注入、常不落 tool_call 事件——零實例≠未執行，措辭需按 phase 分級（bootstrap 預設「來源通常不記錄」）。
 - **delegation**：API 路徑用 `trace.parent_worker_id` 分組（`query.py:119-129`，後端權威關聯；plugin  replay 路的 FK+goal 匹配屬另一視圖，不混用）＋live `subagent_start/stop` hooks（`collector/mapper.py:235-257`）→ child worker 掛到含 delegation 證據的 instance 下；child 事件與 parent 同 `run_id`（`normalizers/hermes.py:358-359`），sweep 天然涵蓋，child 內 marker 歸 child。
 - 時間：instance 用事件 `occurred_at`；phase 的 span＝其實例 ts 的 min/max；無 ts → `時間未提供`（既有紀律，不造時計）。
-- **完成判定（Roy 12/02 修正 1）**：phase 狀態**只由事件判**，marker 只定位不出證據：參與該 phase 的 workers 之 `worker_status`/`run_status` 事件全為終態 ∧ 無 failed → `done`；任一在 running → `running`；否則 `unknown`。零實例 → `unobserved`。multi-worker phase＝實例所屬 worker 集合的聯集判定；重複 phase 與 rework 各自獨立實例列，狀態照事件不照敘事。
+- **完成判定（Roy 12/02 修正 1＋T1 review F-T1-R1 amendment）**：phase 狀態**只由事件判**，marker 只定位不出證據。令 owners＝phase 實例所屬 worker 的最新 `worker_status`（root worker 讀最新 `run_status`），折疊序：全等 done ∧ run 最新 `run_status` ∈ {done,failed} → `done`；任一 failed → `failed`；任一 running → `running`；interrupted／timed_out／狀態缺失／含糊 → `unknown`——**interrupted 不是完成**（unknown-never-done 紀律延伸；本倉庫 STATUS_MAP 把 interrupted/timed_out 折疊為 failed 的既有語義僅適用 worker/run 投影層，phase 折疊採本條四值形）。零實例 → `unobserved`（顯示態，非狀態態）。multi-worker phase＝owners 聯集按上序折疊；重複 phase 與 rework 各實例獨立列。
 
 ### 5.3 驗證線索（Outcome/Verification 本版刀）
 
