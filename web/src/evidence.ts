@@ -75,6 +75,61 @@ export interface PayloadPreview {
   masked: boolean;
 }
 
+// ---------------------------------------------------------------- tier probe
+// v0.0.5 fix round (review F-T4-R1): skeleton-tier honesty must be VISIBLE on
+// the evidence panel, not only machine-readable. Wire facts (collector/mapper
+// .py `_event()`): the live arm stamps `metadata.tier` on EVERY event it
+// pushes ("full" or "skeleton"); the importer arm's events carry no `tier`
+// key at all. So `tier === "skeleton"` anywhere in the run's events proves
+// the run was collected in skeleton mode, and its ABSENCE means full — the
+// rule the RunDetail chip follows: no chip == full tier, stated in the view.
+export const TIER_METADATA_KEY = "tier";
+export const SKELETON_TIER = "skeleton";
+
+export const carriesSkeletonTier = (
+  items: Pick<CanonicalEvent, "metadata">[],
+): boolean =>
+  items.some((e) => e.metadata?.[TIER_METADATA_KEY] === SKELETON_TIER);
+
+export interface TierScan {
+  skeleton: boolean;
+  pagesScanned: number;
+}
+
+// Walk the run's event pages until a skeleton marker appears (short circuit)
+// or the stream ends — same paged /events contract as the fingerprint hunt
+// above. Page 1 is already decisive in practice (the marker rides every
+// event of a uniform-tier deployment, runbook §4 single-knob guarantee), but
+// the walk keeps the claim literally true for any pasted-in event mix.
+export async function findSkeletonTier(
+  fetchPage: EventPageFetcher,
+  maxPages: number = MAX_EVIDENCE_PAGES,
+): Promise<TierScan> {
+  let afterSeq: number | undefined = undefined;
+  let pages = 0;
+  for (let i = 0; i < maxPages; i++) {
+    const page = await fetchPage(afterSeq, EVIDENCE_PAGE_LIMIT);
+    pages++;
+    if (carriesSkeletonTier(page.items)) return { skeleton: true, pagesScanned: pages };
+    if (page.next_after_seq === null || page.next_after_seq === undefined) {
+      return { skeleton: false, pagesScanned: pages };
+    }
+    afterSeq = page.next_after_seq;
+  }
+  return { skeleton: false, pagesScanned: pages };
+}
+
+// The chip's visibility condition is a pure map so the iff gets vitest
+// coverage (this repo's vitest is node-env — no jsdom): the panel renders
+// exactly what tierChip returns, null -> no DOM at all. Copy conventions per
+// docs/design-system.md (C-T4.1 chip recipe; warning hue rides the dot only).
+export const TIER_CHIP_LABEL = "來源檔次：skeleton（文字證據未擷取）";
+export const TIER_CHIP_TITLE =
+  "此 run 以 skeleton 檔次蒐集：只推結構欄與指紋標記，message/result/goal 文字證據未擷取（檔次設定，非缺漏）；args 面指紋仍成立——每事件 metadata.tier 可查證。";
+
+export const tierChip = (skeleton: boolean): { label: string; title: string } | null =>
+  skeleton ? { label: TIER_CHIP_LABEL, title: TIER_CHIP_TITLE } : null;
+
 export function payloadPreview(
   payload: unknown,
   limit: number = PAYLOAD_PREVIEW_LIMIT,

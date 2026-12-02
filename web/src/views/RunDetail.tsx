@@ -22,13 +22,14 @@ import { useCallback, useEffect, useState } from "react";
 import {
   getRunDetail as fetchRunDetail,
   getRunInterpretation,
+  listRunEvents,
   type DataSourceEntry, type InterpretationResponse,
   type RunDetail as RunDetailData,
 } from "../api";
 import { loadEntries } from "../registry";
 import { deriveRunTiming, deriveRunStatus, timelineRows, type TimelineRow } from "../runModel";
 import { UNTITLED, methodologyState } from "../runRow";
-import { shortId } from "../evidence";
+import { shortId, findSkeletonTier } from "../evidence";
 import { redactedExcerpt } from "../redact";
 import { fullValueTitle } from "../truncate";
 import InterpretationPanel from "./InterpretationPanel";
@@ -202,6 +203,9 @@ export default function RunDetail({ runId, invalidateSignal }:
   const [interp, setInterp] = useState<InterpretationResponse | null>(null);
   const [interpError, setInterpError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // F-T4-R1: skeleton-tier honesty chip state — true only when the events
+  // probe POSITIVELY saw metadata.tier == "skeleton" (see load below).
+  const [skeletonRun, setSkeletonRun] = useState(false);
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
@@ -212,14 +216,23 @@ export default function RunDetail({ runId, invalidateSignal }:
       // CT2: the interpretation fetch failure is KEPT, not swallowed —
       // the panel shows '解讀記錄載入失敗' + retry instead of pretending
       // the run has no records. The run detail itself still renders.
-      const [d, i] = await Promise.all([
+      // F-T4-R1 tier probe: no chip == full tier is the STATED rule — the
+      // live collector stamps metadata.tier ("full"|"skeleton") on every
+      // event and the importer arm omits the key, so an unmarked run is
+      // full. A failed events probe likewise renders no chip: the label
+      // rides positive evidence only, never an inference from a broken
+      // fetch (and never claims skeleton without seeing the marker).
+      const [d, i, skeleton] = await Promise.all([
         fetchRunDetail(ds[0], runId),
         getRunInterpretation(ds[0], runId).then(
           (r) => ({ ok: true as const, r }),
           (e: unknown) => ({ ok: false as const,
                              message: e instanceof Error ? e.message : String(e) })),
+        findSkeletonTier((afterSeq, limit) => listRunEvents(ds[0], runId, afterSeq, limit))
+          .then((r) => r.skeleton, () => false),
       ]);
       setDetail(d);
+      setSkeletonRun(skeleton);
       if (i.ok) { setInterp(i.r); setInterpError(null); }
       else { setInterp(null); setInterpError(i.message); }
     } catch (e) {
@@ -269,6 +282,7 @@ export default function RunDetail({ runId, invalidateSignal }:
       {/* zones 3+4 — Methodology Analysis + Evidence Drill-down */}
       {ds[0] && <InterpretationPanel ds={ds[0]} runId={runId} data={interp}
                                      error={interpError}
+                                     skeletonRun={skeletonRun}
                                      onRetry={() => void load()} />}
 
       {/* zone 5 — Outcome / Verification (static honesty card; nothing invented) */}

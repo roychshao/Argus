@@ -49,7 +49,7 @@ T1 plugin 骨架＋hooks→protocol 對映＋同機 push 整合測試（真後�
 contracts/、openapi、storage schema 零 diff（/ingest 現況就夠用）；backend 程式碼預期零 diff（除 prove 需要之測試）；Hermes 核心零改動（僅官方 plugin API）；dashboard 零改動（live 感由既有 SSE 天然呈現）。
 
 ## 5. Open flags（Roy 過目）
-F1 預設全走 recon 建議（同機、full 檔次、全 profile、CLI 收、cron 不動）——任一不服請點名。
+F1 預設全走 recon 建議（同機、full 檔次、全 profile、CLI 收、cron 不動）——任一不服請點名。（superseded 12/02 by §0 cron retirement）
 F2 `origin:'live'` 屬 metadata 值域新增（非 schema 變更）——若你視其為契約觸碰，T1 改用既有欄位承載。
 F3 **驗證場域改沙箱（Roy 12/02 指令）**：本沙箱即執行中的 Hermes（`/root/replay-home/state.db`，真格式，journal=delete；會話為 local-* 轉錄形态——reader 現況回 0 runs，T3 需先盤「live 沙箱 Hermes 的落盤形態 vs reader 假設」再定對帳 target，如實記錄差異）。GX10 部署轉為**選用**（checklist 保留，不再是驗收門檻）。
    【T3 錨定實測 12/02：該 0-runs 前提**過期**——現況 reader 對同一檔回 5 runs（local-* 頂層 session 符合 parent NULL 規則）；「轉錄形态」實為 state.db 兩表（sessions/ 目錄僅 gateway mirror，符合 reader 退役註記）。對帳 target 據此定為 state.db 行級游標，沙箱快照上 e2e 收斂已證（task-3-report 錨定表）。】

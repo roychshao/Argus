@@ -26,17 +26,35 @@ import {
   type InterpretationResponse, type CanonicalEvent,
 } from "../api";
 import {
-  findEventByFingerprint, isDeclaredRef, shortId, payloadPreview,
+  findEventByFingerprint, isDeclaredRef, shortId, payloadPreview, tierChip,
   MAX_EVIDENCE_PAGES,
 } from "../evidence";
 import { classifyInterp } from "../interpState";
 import { redactString } from "../redact";
 import { methodologyState, UNRECOGNIZED as UNRECOGNIZED_FALLBACK } from "../runRow";
-import { MethodologyBadge, NoDevActivityChip, fmtTime, Button } from "./shared";
+import { MethodologyBadge, NoDevActivityChip, fmtTime, Button, Badge } from "./shared";
 
 // Exported for the literal/glyph pin in runModel.test.ts (fix round F1+F3):
 // brief-verbatim copy, traditional 觀, NO trailing 。 — do not "correct".
 export const HONESTY_SENTENCE = "觀察到某個 Skill 或事件，不代表已證明完整遵循該方法論";
+
+// F-T4-R1 tier honesty chip (v0.0.5 fix round): a small persistent label in
+// the evidence area, shown IFF some event of the viewed run carries
+// metadata.tier == "skeleton" (condition + copy ride the pure tierChip map
+// in evidence.ts — vitest-pinned both directions). Absence of the chip ==
+// full tier: the live collector stamps metadata.tier on EVERY event it
+// pushes, so no marker anywhere is proof of full, not silence.
+// C-T4.1 recipe: .chip fill + ink text, the warning hue lives in the 8px
+// dot (anomaly-notice slot, same as the dev_activity chip).
+function TierHonestyChip({ skeleton }: { skeleton?: boolean }) {
+  const chip = tierChip(skeleton === true);
+  if (!chip) return null;
+  return (
+    <Badge tone="warning" title={chip.title} className="border-warning/50">
+      <span className="min-w-0 whitespace-normal">{chip.label}</span>
+    </Badge>
+  );
+}
 
 function EvidenceDrill({ ds, runId, ev, showRaw }:
   { ds: DataSourceEntry; runId: string; ev: Evidence; showRaw: boolean }) {
@@ -200,9 +218,10 @@ function RecordBody({ ds, runId, rec, showRaw }:
   );
 }
 
-export default function InterpretationPanel({ ds, data, runId, error, onRetry }:
+export default function InterpretationPanel({ ds, data, runId, error, onRetry,
+  skeletonRun }:
   { ds: DataSourceEntry; data: InterpretationResponse | null; runId: string;
-    error?: string | null; onRetry?: () => void }) {
+    error?: string | null; onRetry?: () => void; skeletonRun?: boolean }) {
   const [showHistory, setShowHistory] = useState(false);
   // per-run, in-memory only (component instance is run-scoped): NEVER persisted.
   const [showRaw, setShowRaw] = useState(false);
@@ -212,7 +231,10 @@ export default function InterpretationPanel({ ds, data, runId, error, onRetry }:
   if (kind === "error") {
     return (
       <section aria-label="方法論分析" className="card rail-error p-4">
-        <h2 className="font-semibold text-ink">方法論分析</h2>
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="font-semibold text-ink">方法論分析</h2>
+          <TierHonestyChip skeleton={skeletonRun} />
+        </div>
         <p className="text-sm text-error mt-1" role="alert">
           解讀記錄載入失敗：{error}
         </p>
@@ -228,7 +250,10 @@ export default function InterpretationPanel({ ds, data, runId, error, onRetry }:
   if (kind === "absent") {
     return (
       <section aria-label="方法論分析" className="card p-4">
-        <h2 className="font-semibold text-ink">方法論分析</h2>
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="font-semibold text-ink">方法論分析</h2>
+          <TierHonestyChip skeleton={skeletonRun} />
+        </div>
         <p className="text-sm text-ink-soft mt-1">尚未辨識——此 run 尚無解讀記錄。</p>
         <p className="text-xs text-ink-soft mt-1">{HONESTY_SENTENCE}</p>
       </section>
@@ -243,7 +268,12 @@ export default function InterpretationPanel({ ds, data, runId, error, onRetry }:
 
   return (
     <section aria-label="方法論分析與證據" className="card p-4 flex flex-col gap-3">
-      <h2 className="font-semibold text-ink">方法論分析</h2>
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="font-semibold text-ink">方法論分析</h2>
+        {/* the tier chip stays visible in EVERY panel state — a skeleton run
+            with thin (or absent) evidence is exactly where it matters */}
+        <TierHonestyChip skeleton={skeletonRun} />
+      </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         {/* evidence raw-display toggle: text + dot dual-coded, in-memory only */}

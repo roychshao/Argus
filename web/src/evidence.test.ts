@@ -5,6 +5,8 @@ import { describe, it, expect, vi } from "vitest";
 import {
   findEventByFingerprint, isDeclaredRef, shortId, payloadPreview,
   PAYLOAD_PREVIEW_LIMIT, MAX_EVIDENCE_PAGES,
+  carriesSkeletonTier, findSkeletonTier, tierChip,
+  TIER_CHIP_LABEL, TIER_CHIP_TITLE,
   type EventPageFetcher,
 } from "./evidence";
 import type { CanonicalEvent, EventPage } from "./api";
@@ -130,5 +132,79 @@ describe("payloadPreview redact-before-slice (F1)", () => {
     const p = payloadPreview({ a: 1, b: "hello" });
     expect(p).toMatchObject({ truncated: false, masked: false });
     expect(p.text).toBe(p.maskedText);
+  });
+});
+
+// v0.0.5 fix round F-T4-R1: the evidence panel's skeleton-tier chip must
+// appear IFF some event of the run carries metadata.tier == "skeleton"
+// (chip condition is the pure tierChip/carriesSkeletonTier map the panel
+// renders — node-env vitest, no jsdom, same pattern as shellMode/HONESTY).
+// Event shapes below are the REAL wire shape from collector/mapper._event:
+// metadata {origin, tier, profile, hook} on every live-arm event; skeleton
+// tool_call keeps name + args_excerpt (fingerprint channel) and drops text.
+describe("skeleton tier marker + honesty chip (F-T4-R1)", () => {
+  const liveMeta = (tier: string) => ({
+    origin: "live", tier, profile: "default", hook: "post_tool_call",
+  });
+  // A canonical event exactly as GET /runs/{id}/events serves a live push.
+  const liveEvt = (id: string, seq: number, meta: Record<string, unknown> | undefined): CanonicalEvent => ({
+    event_id: id,
+    occurred_at: "2026-12-02T04:00:00+00:00",
+    source: { runtime: "hermes", native_id: "v005-skeleton-demo",
+              native_type: "pre_tool_call", raw_ref: `raw://live/${id}` },
+    trace: { run_id: "v005-skeleton-demo" },
+    seq,
+    kind: "tool_call",
+    payload: { name: "skill_view", ok: true, ts: "2026-12-02T04:00:00+00:00",
+               args_excerpt: "superpowers:systematic-debugging" },
+    ...(meta ? { metadata: meta } : {}),
+  });
+
+  it("marker present on ANY event -> skeleton detected (positive direction)", () => {
+    expect(carriesSkeletonTier([liveEvt("a", 0, liveMeta("skeleton"))])).toBe(true);
+    // mix of full + skeleton events still proves the marker is present
+    expect(carriesSkeletonTier([
+      liveEvt("a", 0, liveMeta("full")),
+      liveEvt("b", 1, liveMeta("skeleton")),
+    ])).toBe(true);
+  });
+
+  it("no marker -> NOT skeleton (negative direction, all wire states)", () => {
+    expect(carriesSkeletonTier([])).toBe(false);
+    // live-arm full tier: key present with value "full" -> never matches
+    expect(carriesSkeletonTier([liveEvt("a", 0, liveMeta("full"))])).toBe(false);
+    // importer-era events: metadata without a tier key at all
+    expect(carriesSkeletonTier([liveEvt("a", 0, { origin: "import", profile: "default" })])).toBe(false);
+    expect(carriesSkeletonTier([liveEvt("a", 0, undefined)])).toBe(false);
+  });
+
+  it("findSkeletonTier short-circuits on the hit page and walks clean pages", async () => {
+    const p1: EventPage = { items: [liveEvt("a", 0, liveMeta("full"))], next_after_seq: 0 };
+    const p2: EventPage = { items: [liveEvt("b", 1, liveMeta("skeleton"))], next_after_seq: null };
+    const hit = pageFetcher([p1, p2]);
+    expect(await findSkeletonTier(hit)).toEqual({ skeleton: true, pagesScanned: 2 });
+    const clean = pageFetcher([p1, { items: [liveEvt("c", 2, liveMeta("full"))], next_after_seq: null }]);
+    expect(await findSkeletonTier(clean)).toEqual({ skeleton: false, pagesScanned: 2 });
+    // a hit on page 1 must not fetch page 2
+    let calls = 0;
+    const first: EventPageFetcher = async () => { calls++; return p2; };
+    expect(await findSkeletonTier(first)).toEqual({ skeleton: true, pagesScanned: 1 });
+    expect(calls).toBe(1);
+  });
+
+  it("the chip map is iff: props exactly when skeleton, null otherwise", () => {
+    expect(tierChip(true)).toEqual({ label: TIER_CHIP_LABEL, title: TIER_CHIP_TITLE });
+    expect(tierChip(false)).toBeNull();
+  });
+
+  it("chip copy pinned (zh-TW label + fixed honesty sentence, do not 'correct')", () => {
+    expect(TIER_CHIP_LABEL).toBe("來源檔次：skeleton（文字證據未擷取）");
+    expect(TIER_CHIP_TITLE).toBe(
+      "此 run 以 skeleton 檔次蒐集：只推結構欄與指紋標記，message/result/goal 文字證據未擷取（檔次設定，非缺漏）；args 面指紋仍成立——每事件 metadata.tier 可查證。");
+  });
+
+  it("surfaced fetch errors propagate to the caller (view degrades to no-chip)", async () => {
+    const f = vi.fn<EventPageFetcher>(async () => { throw new Error("offline"); });
+    await expect(findSkeletonTier(f)).rejects.toThrow("offline");
   });
 });

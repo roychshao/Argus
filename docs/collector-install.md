@@ -90,7 +90,14 @@ collector 的任何例外**永不**讓宿主可見（`Collector.handle()` 全包
   dashboard 照常出現（`tests/test_collector_skeleton.py` +
   `.superpowers/sdd-v005/e2e_v005.py`）。
 - 判別來源：每個事件 `metadata.tier`（既有自由欄承載——F2 裁定），
-  skeleton run 的 evidence 面板走的是既有文字路徑，後端零改動。
+  skeleton run 的 evidence 面板走既有文字路徑＋**檔次標籤**
+  「來源檔次：skeleton（文字證據未擷取）」（T4 fix round 落地；
+  無標籤＝full——live 臂每事件都打 tier 標記、importer 臂無此鍵），
+  後端契約零改動。
+- **單一檔次旋鈕**：一個安裝（一 `CollectorConfig`）只有一個 `tier`
+  值、同時餵 live 與對帳兩臂——config 面上混檔次不可達；若改碼強迫
+  混用，衝突有界且可見（結構事實照常合流、帶散文的事實以
+  seq-conflict dead-letter 落地、tick2 歸靜——task-4 review Q2(b) 實證）。
 - **兩臂一致**：skeleton profile 的 reconciler 對 db 侧事件做同一轉換
   （否則雙臂 fact-sig 永不相遇、conflict 風暴）；跨臂收斂由
   `test_skeleton_cross_arm_sig_convergence` 釘住。
@@ -143,6 +150,10 @@ grace-poison 視窗——mutation gate ii 釘死），**已結束的 run 只留�
   修復，同 spool 政策）。兩個 knob 在 `collector/config.py`：
  `ledger_compact_trigger_lines`、`ledger_closed_tail_lines`。
  若你把 `reconcile_enabled` 關掉，ledger 仍會寫但無消費方——照舊留空即可。
+ 邊界如實講（review F-T4-R2 實測）：觸發線 5,000 行意味正常 churn（~2.4 KB/run）
+ 在跨過觸發線前**不會**觸發壓縮——「每 closed run ≤8 行」的上限要等第一次
+ 重寫才生效（在此之前檔案線性增長）、而永不結束的 open run 按設計線性
+ 增長（F-R1 讓位證據的代價，非缺陷）。
 
 ## 8. 退路矩陣
 
