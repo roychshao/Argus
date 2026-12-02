@@ -1,42 +1,117 @@
-// SuperpowersWorkflow — v0.0.6 T4 methodology-specific rail view
-// (design §5.5). Rendered by RunDetail IFF the RunDetail response carries
-// the additive `steps` key (railRows() non-null — the ONLY gate; Review
-// Focus 4). Structure-level different from the generic trace view: phase
-// rail + instance rows + verification-hint table, asserted in e2e via the
-// stable anchor data-testid="sp-rail".
+// SuperpowersWorkflow — v0.0.6 T4f2 COCKPIT-RAIL view (design §5.5 R6
+// amendment; owner-approved mock .superpowers/sdd-v006/mock-sp-v2.html plus
+// the five controller vision-audit corrections C1–C5). Rendered by RunDetail
+// IFF the RunDetail response carries the additive `steps` key (railRows()
+// non-null — the ONLY gate; Review Focus 4). Replaces the v1 stacked-list
+// layout (2e4a95c) — the pure layer (stepsModel.ts) and its tests are
+// UNCHANGED; only the visual structure moved here.
 //
-// Presentation laws (wording iron law — Global Constraints):
-//  * phase order passes through VERBATIM (steps.py first-appearance order:
-//    bootstrap first, workflow phases in declaration order, meta last);
-//  * unobserved == observed-absence -> neutral text+dot, NEVER a
-//    red/warning hue; unknown -> 「狀態未確認」 neutral chip;
-//  * repeats -> 「第 N 次觀察」 (observation, no cause); rework ->
-//    「順序：a→b（回收觀察）」 lines; no timestamp -> 「時間未提供」;
-//  * delegation is the trace fact worker_id != run root (openapi: root
-//    worker == run_id) -> 「委派 worker {shortId}」 linking to the 事實流
-//    anchor (the timeline rows are the worker table — no second tree).
-//  * Evidence: every instance/hint row drills through the SAME
-//    InterpretationPanel event lookup (single-event fetch over paged
-//    /events, redact-before-slice respected — masked-only here).
-// Colors: tokens via utilities/classes only; StatusChip keeps the SOLE tone
-// table for done/failed/running (design-system §1-2).
-import { useState } from "react";
+// R6 structure laws:
+//  * hero = ONE horizontal workflow rail (<=40% of the first screen): the
+//    dimmed dashed bootstrap PRE-node + the declared phases in passthrough
+//    order; meta is a footnote SENTENCE under the rail, never a row;
+//  * each node = ONE status glyph — the SHAPE encodes the state (check-disc
+//    done / dashed-minus unobserved / pulse-ring running / cross failed)
+//    plus label + status WORD under the node (C4 — no stacked extra dots);
+//    a legend row under the rail covers the four glyphs AND the connector
+//    grammar (C2: solid done→done, dashed else, dotted arc = 回收觀察);
+//  * click / Enter / arrow-key on a node opens the RIGHT sticky drawer
+//    (>=1280px) or the below-rail drawer: header glyph + phase + status chip
+//    + close, span + 實例觀察 N 次, fixed-width mono timestamp instance rows
+//    (C3), the verification strip (EMPTY_HINTS_TEXT reused), evidence count
+//    + 查看全部證據;
+//  * C5 / F-T4-R1: in-app jumps are NEVER href hashes (the hash router
+//    unmounts this view on one) — every jump is a <button> driving
+//    details.open + scrollIntoView. No `href="#x"` exists in this file.
+//  * C1: whitespace + hairline partitions, NOT nested rounded cards — the
+//    drawer is the one floated bordered surface; the rail band rides
+//    border-block hairlines only.
+//  * <640px the rail becomes a vertical spine (CSS media query, same
+//    glyphs, zero JS width-branching).
+// Presentation laws (wording iron law — Global Constraints), carried:
+//  * phase order passes through VERBATIM (steps.py first-appearance order);
+//  * unobserved == observed-absence -> neutral, NEVER a red/warning hue;
+//    unknown -> 「狀態未確認」; repeats -> 「第 N 次觀察」; rework ->
+//    「順序：a→b（回收觀察）」 only, cause never named; no timestamp ->
+//    「時間未提供」; delegation == worker_id != run root (openapi).
+// Colors: var(--color-*) / token-backed utilities only; StatusChip keeps the
+// SOLE tone table for done/failed/running chips (design-system §1-2).
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import type { DataSourceEntry, RunDetail as RunDetailData } from "../api";
 import type { RunStatus } from "../api";
 import {
-  BOOTSTRAP_GROUP, BOOTSTRAP_NOTE, EMPTY_HINTS_TEXT, META_CAPTION,
+  BOOTSTRAP_GROUP, BOOTSTRAP_NOTE, EMPTY_HINTS_TEXT, META_CAPTION, META_GROUP,
   PHASE_UNKNOWN_TEXT, PHASE_UNOBSERVED_TEXT, TIME_MISSING_TEXT,
   UNASSOCIATED_LABEL,
   delegationText, hintResultText, hintRows, orderNoteText, ordinalText,
   railRows, splitRail, type HintRow, type RailPhase,
 } from "../stepsModel";
+import { shortId } from "../evidence";
 import { EvidenceDrill } from "./InterpretationPanel";
 import { StatusChip, fmtTime } from "./shared";
 
+// Node/legend status WORDS (the dual-coding half of C4). done/failed/running
+// mirror the STATUS_STYLE labels inside shared.tsx's StatusChip (the sole
+// tone table stays there — this map is words-only, no hues); unknown /
+// unobserved ride the stepsModel constants verbatim.
+function statusWord(status: RailPhase["status"]): string {
+  if (status === "unobserved") return PHASE_UNOBSERVED_TEXT;
+  if (status === "unknown") return PHASE_UNKNOWN_TEXT;
+  const w: Record<string, string> = { done: "完成", failed: "失敗", running: "進行中" };
+  return w[status] ?? PHASE_UNKNOWN_TEXT; // off-vocabulary: honest unknown, never a guess
+}
+
+// C4 — one glyph per state, the SHAPE is the primary code (color secondary,
+// the status word below completes the dual coding). The running ring pulses
+// via .sp-pulse (theme.css ringpulse; prefers-reduced-motion is zeroed
+// globally), so a color-only substitution would fail the status-glyph pin.
+function StatusGlyph({ status }: { status: RailPhase["status"] }) {
+  if (status === "done") {
+    return (
+      <svg className="sp-glyph sp-glyph-done" viewBox="0 0 30 30" aria-hidden="true">
+        <circle cx="15" cy="15" r="13" fill="var(--color-success)" />
+        <path d="M9.5 15.5l4 4 7-8.5" stroke="var(--color-surface)" strokeWidth="2.6" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    );
+  }
+  if (status === "failed") {
+    return (
+      <svg className="sp-glyph sp-glyph-failed" viewBox="0 0 30 30" aria-hidden="true">
+        <circle cx="15" cy="15" r="13" fill="var(--color-error)" />
+        <path d="M10 10l10 10M20 10l-10 10" stroke="var(--color-surface)" strokeWidth="2.6" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  if (status === "running") {
+    return (
+      <svg className="sp-glyph sp-glyph-running" viewBox="0 0 30 30" aria-hidden="true">
+        <circle className="sp-pulse" cx="15" cy="15" r="10.5" fill="var(--color-running-soft)" stroke="var(--color-running)" strokeWidth="3" />
+        <circle cx="15" cy="15" r="3.4" fill="var(--color-running)" />
+      </svg>
+    );
+  }
+  if (status === "unobserved") {
+    // observed-absence: dashed circle + minus. Neutral BY LAW — neither a
+    // red nor a warning hue may enter this branch (wording iron law pin).
+    return (
+      <svg className="sp-glyph sp-glyph-unobserved" viewBox="0 0 30 30" aria-hidden="true">
+        <circle cx="15" cy="15" r="12" fill="var(--color-canvas)" stroke="var(--color-neutral)" strokeWidth="1.6" strokeDasharray="3.6 3.2" />
+        <path d="M10 15h10" stroke="var(--color-ink-soft)" strokeWidth="2" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  return (
+    <svg className="sp-glyph sp-glyph-unknown" viewBox="0 0 30 30" aria-hidden="true">
+      <circle cx="15" cy="15" r="13" fill="var(--color-surface-muted)" stroke="var(--color-neutral)" strokeWidth="1.6" />
+      <text x="15" y="20" textAnchor="middle" fontSize="13" fill="var(--color-ink-soft)">?</text>
+    </svg>
+  );
+}
+
+// Drawer header chip: done/failed/running ride StatusChip unchanged (same
+// sole tone table); the two v0.0.6 display states stay neutral BY LAW.
 function PhaseStatusChip({ status }: { status: RailPhase["status"] }) {
-  // done/failed/running ride the existing StatusChip unchanged (same
-  // STATUS_STYLE table, same hues); the two v0.0.6 display states are
-  // neutral BY LAW — neither is a failure claim.
   if (status === "done" || status === "failed" || status === "running") {
     return <StatusChip status={status as RunStatus} />;
   }
@@ -49,7 +124,7 @@ function PhaseStatusChip({ status }: { status: RailPhase["status"] }) {
     );
   }
   if (status === "unobserved") {
-    // observed-absence renders as NEUTRAL text + dot: the absence of an
+    // observed-absence renders as neutral text + dot: the absence of an
     // observation is not a failure claim (wording iron law).
     return (
       <span className="inline-flex items-center gap-1 text-xs text-ink-soft"
@@ -68,188 +143,378 @@ function PhaseStatusChip({ status }: { status: RailPhase["status"] }) {
   );
 }
 
-function InstanceRow({ ds, detail, inst }:
-  { ds: DataSourceEntry; detail: RunDetailData; inst: RailPhase["instances"][number] }) {
-  const ordinal = ordinalText(inst.ordinal);
-  const delegation = delegationText(inst.worker_id, detail.run_id);
-  return (
-    <div className="flex flex-wrap items-center gap-2 text-xs card band-muted p-2 min-w-0">
-      <span className="chip font-mono max-w-full" title={inst.skill}>{inst.skill}</span>
-      {ordinal && <span className="chip" title="重複出現為觀察事實（第 N 次觀察），不判成因">{ordinal}</span>}
-      <span className="text-ink-soft">{inst.ts ? fmtTime(inst.ts) : TIME_MISSING_TEXT}</span>
-      {delegation && (
-        // worker attribution -> the fact-stream anchor (the timeline carries
-        // the worker rows; one page, no second tree component).
-        <a href="#fact-stream" className="chip font-mono max-w-full min-h-[40px] inline-flex items-center"
-           title={`${delegation}——到事實流檢視該 worker 的事件`}>{delegation}</a>
-      )}
-      <span className="ml-auto font-mono text-ink-soft truncate-1" title={`seq ${inst.seq}`}>seq {inst.seq}</span>
-      <ul className="w-full list-none">
-        <EvidenceDrill ds={ds} runId={detail.run_id} showRaw={false}
-                       ev={{ type: "fingerprint", ref: inst.event_id, value: inst.marker }} />
-      </ul>
-    </div>
-  );
+function spanMs(span: RailPhase["span"]): number | null {
+  if (!span || !span.start || !span.end) return null;
+  const a = Date.parse(span.start);
+  const b = Date.parse(span.end);
+  return Number.isNaN(a) || Number.isNaN(b) ? null : b - a;
 }
 
-function PhaseRow({ ds, detail, row }: { ds: DataSourceEntry; detail: RunDetailData; row: RailPhase }) {
-  const [open, setOpen] = useState(false);
-  const spanText = row.span
-    ? `起 ${row.span.start ? fmtTime(row.span.start) : TIME_MISSING_TEXT} ／ 迄 ${row.span.end ? fmtTime(row.span.end) : TIME_MISSING_TEXT}`
-    : `期間：${TIME_MISSING_TEXT}`;
-  return (
-    <li className="card">
-      <button onClick={() => setOpen((v) => !v)} aria-expanded={open}
-              className="w-full text-left min-h-[44px] px-3 py-2 flex flex-wrap items-center gap-2">
-        <span className="font-semibold text-ink">{row.phase}</span>
-        {row.phase === BOOTSTRAP_GROUP && (
-          <span className="chip text-ink-soft" title="using-superpowers 由 harness 注入，常不落 tool_call 事件（design §5.2）">
-            {BOOTSTRAP_NOTE}
-          </span>
-        )}
-        <PhaseStatusChip status={row.status} />
-        <span className="text-xs text-ink-soft">{spanText}</span>
-        <span className="text-xs text-ink-soft">{row.instances.length} 個實例</span>
-        <span className="ml-auto text-xs text-ink-soft" aria-hidden>{open ? "▲" : "▼"}</span>
-      </button>
-      {open && (
-        <div className="px-3 pb-3 pt-2 flex flex-col gap-1.5"
-             style={{ borderTop: "var(--border-1) solid var(--color-border)" }}>
-          {row.instances.length === 0 ? (
-            <p className="text-xs text-ink-soft">{PHASE_UNOBSERVED_TEXT}——此階段零事件實例（observed-absence，非失敗宣稱）。</p>
-          ) : (
-            row.instances.map((inst, i) => <InstanceRow key={`${inst.event_id}:${i}`} ds={ds} detail={detail} inst={inst} />)
-          )}
-        </div>
-      )}
-    </li>
-  );
+function fmtDur(ms: number | null): string {
+  if (ms === null) return TIME_MISSING_TEXT;
+  const s = Math.round(ms / 1000);
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return m >= 60
+    ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}:${String(r).padStart(2, "0")}`
+    : `${m}:${String(r).padStart(2, "0")}`;
 }
 
-// Verification hints live in a REAL table (design-system §2 masking scan
-// covers table cells and pre blocks). Rows are grouped: associated phases
-// first (hintRows order = backend seq order preserved), the 未關聯 block
-// rides last.
-function HintGroup({ title, rows, ds, detail }:
-  { title: string; rows: HintRow[]; ds: DataSourceEntry; detail: RunDetailData }) {
-  // The drill renders (masked) inside EvidenceDrill; building the ev object
-  // OUTSIDE the table cell keeps the CF-T5.3 sink scan honest (the props
-  // object never interpolates raw data at a scanned cell site).
-  const evOf = (h: HintRow["hint"]) =>
-    ({ type: "fingerprint" as const, ref: h.event_id, value: h.hint });
-  return (
-    <>
-      <tr>
-        <td colSpan={4} className="text-xs font-semibold text-ink-soft pt-2">{title}</td>
-      </tr>
-      {rows.map((r, i) => (
-        <tr key={`${r.hint.event_id}:${i}`} className="align-top">
-          <td className="py-1">
-            <span className="chip font-mono max-w-full" title={r.hint.hint}>{r.hint.hint}</span>
-          </td>
-          <td className="text-xs text-ink-soft py-1">
-            {r.hint.ts ? fmtTime(r.hint.ts) : TIME_MISSING_TEXT}
-          </td>
-          {/* ok is the paired tool_result boolean VERBATIM — no exit-code
-              reading, no pass claims; null is honest absence (neutral). */}
-          <td className="text-xs text-ink py-1">
-            <span className="inline-flex items-center gap-1">
-              <span aria-hidden
-                    className={`w-2 h-2 rounded-full ${r.hint.ok === true ? "bg-success" : r.hint.ok === false ? "bg-error" : "bg-neutral"}`} />
-              {hintResultText(r.hint.ok)}
-            </span>
-          </td>
-          <td className="py-1">
-            <ul className="list-none">
-              <EvidenceDrill ds={ds} runId={detail.run_id} showRaw={false} ev={evOf(r.hint)} />
-            </ul>
-          </td>
-        </tr>
+// Connector grammar (C2 legend below rail): ONLY done→done rides the solid
+// success line; every other junction (unobserved/unknown/failed sides,
+// incl. bootstrap→first) is dashed == no claim. Same grammar drives the
+// <640px spine segments.
+function linkClass(prev: RailPhase | null, cur: RailPhase): "sp-link-solid" | "sp-link-dashed" {
+  return prev && prev.status === "done" && cur.status === "done" ? "sp-link-solid" : "sp-link-dashed";
+}
+
+interface ArcGeom { key: string; d: string; labelX: number; labelY: number; text: string }
+
+function drawArcs(shell: HTMLDivElement, notes: { from_phase: string; to_phase: string }[], apexShift: number): ArcGeom[] {
+  const sb = shell.getBoundingClientRect();
+  const out: ArcGeom[] = [];
+  notes.forEach((n, i) => {
+    const from = shell.querySelector(`.sp-node[data-phase="${CSS.escape(n.from_phase)}"] .sp-glyph`);
+    const to = shell.querySelector(`.sp-node[data-phase="${CSS.escape(n.to_phase)}"] .sp-glyph`);
+    if (!from || !to) return;
+    const f = from.getBoundingClientRect();
+    const t = to.getBoundingClientRect();
+    const x1 = f.left + f.width / 2 - sb.left;
+    const y1 = f.top + f.height / 2 - sb.top;
+    const x2 = t.left + t.width / 2 - sb.left;
+    const y2 = t.top + t.height / 2 - sb.top;
+    const apex = Math.min(y1, y2) - 54 - i * apexShift;
+    const cx1 = x1 + (x2 - x1) * 0.25;
+    const cx2 = x1 + (x2 - x1) * 0.75;
+    out.push({
+      key: `${n.from_phase}->${n.to_phase}:${i}`,
+      // C2: the curve rides the reserved band ABOVE the rail (never crosses
+      // the connectors) and the arrowhead LANDS ON THE NODE CENTER.
+      d: `M ${x1} ${y1 - 14} C ${cx1} ${apex} ${cx2} ${apex} ${x2} ${y2 - 2}`,
+      labelX: (x1 + x2) / 2,
+      labelY: Math.max(apex + 14, 12),
+      text: `回收觀察 ${n.from_phase}→${n.to_phase}`,
+    });
+  });
+  return out;
+}
+
+// One rail node (C4: glyph + label + word; NO stacked extra status dot).
+function RailNode({ p, active, onSelect, rootId, isPre }:
+  { p: RailPhase; active: boolean; onSelect: (phase: string) => void; rootId: string; isPre: boolean }) {
+  const n = p.instances.length;
+  const workers = [...new Set(p.instances.map((i) => i.worker_id))];
+  const skills = [...new Set(p.instances.map((i) => i.skill))];
+  const maxOrd = p.instances.reduce((a, i) => Math.max(a, i.ordinal), 0);
+  const badges = (
+    <span className="sp-badges">
+      {n > 1 && (
+        <span className="sp-retry" title={`此階段共 ${n} 次觀察（第 ${maxOrd} 次）——重複為觀察事實，不判成因`}>×{n}</span>
+      )}
+      {workers.length > 1 && (
+        <span className="sp-wdots"
+              title={`委派 worker：${workers.filter((w) => w !== rootId).map((w) => shortId(w)).join("、")}（點抽屜內節點列看完整 id）`}>
+          {workers.slice(0, 4).map((w) => (
+            <span key={w} aria-hidden className={w === rootId ? "sp-wdot sp-wdot-root" : "sp-wdot"} />
+          ))}
+          {workers.length > 4 && <span className="sp-pdur">+{workers.length - 4}</span>}
+        </span>
+      )}
+    </span>
+  );
+  const glyph = (
+    <span className="sp-glyphbox">
+      <StatusGlyph status={p.status} />
+      {badges}
+    </span>
+  );
+  const skillChips = (
+    <span className="sp-skills">
+      {skills.map((s) => (
+        <span key={s} className="chip font-mono max-w-full" title={s}>
+          <span className="truncate-1">{s}</span>
+        </span>
       ))}
-    </>
+    </span>
+  );
+  if (isPre) {
+    // bootstrap = pre-node, dimmed + dashed: the methodology's launch
+    // source, not a judgeable phase (design §5.1/§5.2) -> role=note, never
+    // a drawer target.
+    return (
+      <span className="sp-node sp-node-pre" role="note" data-phase={p.phase}
+            title="bootstrap：方法論啟動來源，非可判定階段">
+        {glyph}
+        <span className="sp-col">
+          <span className="sp-pname">{p.phase}</span>
+          <span className="sp-pnote">{BOOTSTRAP_NOTE}</span>
+        </span>
+        {skillChips}
+      </span>
+    );
+  }
+  return (
+    <button type="button" className="sp-node" data-phase={p.phase}
+            aria-current={active ? "true" : "false"} aria-expanded={active ? "true" : "false"}
+            title={`${p.phase}｜${statusWord(p.status)}${n ? `｜${n} 次觀察` : ""}`}
+            onClick={() => onSelect(p.phase)}>
+      {glyph}
+      <span className="sp-col">
+        <span className="sp-pname" title={p.phase}>{p.phase}</span>
+        <span className="sp-pdur">{p.phase === BOOTSTRAP_GROUP ? "" : fmtDur(spanMs(p.span))}</span>
+        <span className="sp-pword">{statusWord(p.status)}</span>
+      </span>
+      {skillChips}
+    </button>
   );
 }
 
-export default function SuperpowersWorkflow({ ds, detail }: { ds: DataSourceEntry; detail: RunDetailData }) {
-  const rows = railRows(detail);
-  if (!rows) return null; // gate lives in RunDetail; defensive double-check
-  const { workflow, meta } = splitRail(rows);
+export default function SuperpowersWorkflow({ ds, detail, evidenceTotal }:
+  { ds: DataSourceEntry; detail: RunDetailData; evidenceTotal?: number }) {
+  const rows = useMemo(() => railRows(detail), [detail]);
+  const [openPhase, setOpenPhase] = useState<string | null>(null);
+  const shellRef = useRef<HTMLDivElement | null>(null);
+  const [arcs, setArcs] = useState<ArcGeom[]>([]);
+
+  const workflow = rows ? splitRail(rows).workflow : [];
+  const meta = rows ? splitRail(rows).meta : [];
   const notes = detail.steps?.order_notes ?? [];
-  const hints = hintRows(detail.verification_hints, rows);
-  const associated = hints.filter((h) => h.phase !== null);
-  const unassociated = hints.filter((h) => h.phase === null);
-  const phasesWith = [...new Set(associated.map((h) => h.phase as string))];
+  const hints: HintRow[] = useMemo(() => hintRows(detail.verification_hints, rows), [detail, rows]);
+  const openRow = workflow.find((p) => p.phase === openPhase) ?? null;
+
+  const close = useCallback((returnFocus: boolean) => {
+    setOpenPhase(null);
+    if (returnFocus) {
+      const first = shellRef.current?.querySelector("button.sp-node");
+      (first as HTMLElement | null)?.focus();
+    }
+  }, []);
+
+  const select = useCallback((phase: string) => {
+    setOpenPhase((cur) => (cur === phase ? null : phase));
+  }, []);
+
+  // rework arcs (C2): geometry is MEASURED from the DOM (the rail is a
+  // flex layout — no hard-coded x positions); redraw on layout-affecting
+  // changes (drawer open/close, resize) — never on a JS width branch.
+  const measure = useCallback(() => {
+    const shell = shellRef.current;
+    if (!shell || notes.length === 0 || typeof window === "undefined") { setArcs([]); return; }
+    setArcs(drawArcs(shell, notes, 18));
+  }, [notes]);
+  useEffect(() => {
+    measure();
+    const onResize = () => measure();
+    window.addEventListener("resize", onResize);
+    // late font metrics shift node positions — redraw once fonts settle
+    if (document.fonts?.ready) void document.fonts.ready.then(() => measure());
+    return () => window.removeEventListener("resize", onResize);
+  }, [measure, openPhase]);
+
+  // Escape closes the drawer from anywhere (the rail itself also routes
+  // ArrowLeft/ArrowRight between nodes).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") close(true); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [close]);
+
+  // C5 / F-T4-R1: NEVER an href hash — this app routes on location.hash and
+  // an in-page fragment jump unmounts the view. Both jumps below are
+  // buttons: details.open + scrollIntoView against the stable ids.
+  const jumpToFactStream = useCallback(() => {
+    const d = document.getElementById("fact-stream");
+    if (d) {
+      (d as HTMLDetailsElement).open = true;
+      d.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }, []);
+  const jumpToEvidence = useCallback(() => {
+    const s = document.getElementById("methodology-analysis");
+    s?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, []);
+
+  if (!rows) return null; // gate lives in RunDetail; defensive double-check
+
+  const onRailKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    const nodes = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>("button.sp-node"));
+    const i = nodes.indexOf(document.activeElement as HTMLButtonElement); // null -> -1 (no match)
+    if (i < 0) return;
+    if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+      e.preventDefault();
+      nodes[(i + (e.key === "ArrowRight" ? 1 : nodes.length - 1)) % nodes.length].focus();
+    }
+  };
 
   return (
-    <section aria-label="方法論工作流程" data-testid="sp-rail" className="flex flex-col gap-3">
-      <div>
-        <h2 className="font-semibold text-ink">工作流程（phase rail）</h2>
-        <p className="text-xs text-ink-soft mt-1">
-          階段順序照方法論描述子宣告序透傳；實例＝事件級觀察（marker 定位階段，不構成完成證據——完成態只由 run／worker 狀態事件判）。
+    <section aria-label="方法論工作流程" data-testid="sp-rail">
+      <div className="sp-hero">
+        <p className="sp-cap">
+          工作流軌道 — {workflow.filter((p) => p.phase !== BOOTSTRAP_GROUP).length} 個宣告階段（描述子宣告序透傳）；節點＝一階段，點一下開細節。實例＝事件級觀察（marker 定位階段，不構成完成證據——完成態只由 run／worker 狀態事件判）。進行中的 run 節點以脈動環顯示。
         </p>
-      </div>
-      <ol className="flex flex-col gap-2">
-        {workflow.map((p, i) => <PhaseRow key={`${p.phase}:${i}`} ds={ds} detail={detail} row={p} />)}
-      </ol>
-
-      {notes.length > 0 && (
-        <div className="card p-3">
-          <h3 className="text-sm font-semibold text-ink">順序回收觀察</h3>
-          <ul className="text-xs text-ink-soft mt-1 flex flex-col gap-0.5 list-none">
-            {notes.map((n, i) => <li key={i}>{orderNoteText(n)}</li>)}
-          </ul>
-        </div>
-      )}
-
-      {meta.length > 0 && (
-        <div className="card p-3">
-          <h3 className="text-sm font-semibold text-ink">{META_CAPTION}</h3>
-          <p className="text-xs text-ink-soft mt-1">
-            此群為描述子保留群組標籤，不入工作流 phase 序、不参与順序回收比較（design §5.1）。
-          </p>
-          <ul className="mt-1.5 flex flex-col gap-1.5 list-none">
-            {meta.map((p, i) => (
-              <li key={`${p.phase}:${i}`} className="flex flex-wrap items-center gap-2 text-xs">
-                <span className="font-mono text-ink truncate-1" title={p.phase}>{p.phase}</span>
-                <PhaseStatusChip status={p.status} />
-                <span className="text-ink-soft">{p.instances.length} 個實例</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      <div className="card p-3">
-        <h3 className="text-sm font-semibold text-ink">驗證線索（Verification hints）</h3>
-        <p className="text-xs text-ink-soft mt-1">
-          活動觀察，非成果宣稱——結果欄只引用配對 tool_result 的 ok 原值，不解析 exit code。
-        </p>
-        {hints.length === 0 ? (
-          <p className="text-sm text-ink mt-2">
-            <span aria-hidden className="inline-block w-2 h-2 rounded-full bg-neutral mr-1.5" />
-            {EMPTY_HINTS_TEXT}
-          </p>
-        ) : (
-          <table className="w-full text-sm mt-2">
-            <thead>
-              <tr className="text-left text-xs text-ink-soft">
-                <th className="font-medium">活動</th>
-                <th className="font-medium">時間</th>
-                <th className="font-medium">結果</th>
-                <th className="font-medium">證據</th>
-              </tr>
-            </thead>
-            <tbody>
-              {phasesWith.map((ph) => (
-                <HintGroup key={ph} title={`階段：${ph}`} rows={associated.filter((h) => h.phase === ph)} ds={ds} detail={detail} />
-              ))}
-              {unassociated.length > 0 && (
-                <HintGroup title={UNASSOCIATED_LABEL} rows={unassociated} ds={ds} detail={detail} />
+        <div className={openRow ? "sp-cols sp-cols-open" : "sp-cols"}>
+          <div className="min-w-0">
+            <div className="sp-rail-shell" ref={shellRef}>
+              <svg className="sp-arcs" aria-hidden="true">
+                <defs>
+                  <marker id="sp-arc-arrow" viewBox="0 0 8 8" refX="6.5" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+                    <path d="M0 0L8 4L0 8Z" fill="var(--color-ink-soft)" />
+                  </marker>
+                </defs>
+                {arcs.map((a) => (
+                  <g key={a.key}>
+                    <path className="sp-arc" markerEnd="url(#sp-arc-arrow)" d={a.d} />
+                    <text className="sp-arc-label" x={a.labelX} y={a.labelY} textAnchor="middle">{a.text}</text>
+                  </g>
+                ))}
+              </svg>
+              <div className="sp-rail" role="group" aria-label="階段軌道" onKeyDown={onRailKeyDown}>
+                {workflow.map((p, i) => (
+                  <Fragment key={`${p.phase}:${i}`}>
+                    {i > 0 && <span className={`sp-link ${linkClass(workflow[i - 1], p)}`} aria-hidden="true" />}
+                    <div className={`sp-node-wrap${i < workflow.length - 1 ? (p.status === "done" && workflow[i + 1].status === "done" ? " sp-node-wrap-spine" : " sp-node-wrap-spine sp-node-wrap-spine-dashed") : ""}`}>
+                      <RailNode p={p} active={openPhase === p.phase} onSelect={select}
+                                rootId={detail.run_id} isPre={p.phase === BOOTSTRAP_GROUP} />
+                    </div>
+                  </Fragment>
+                ))}
+              </div>
+            </div>
+            {notes.length > 0 && (
+              <p className="sp-order-note">
+                {notes.map((n, i) => (
+                  <span key={i}>
+                    {i > 0 && "；"}
+                    <span className="font-mono text-ink">{n.from_phase}→{n.to_phase}</span>
+                    {" 由上方回收弧線標示——"}
+                    {orderNoteText(n)}
+                    {"；關聯實例列於對應階段細節。"}
+                  </span>
+                ))}
+              </p>
+            )}
+            <div className="sp-rail-foot">
+              <span className="sp-legend" aria-label="狀態圖例">
+                {(["done", "running", "unobserved", "failed"] as const).map((s) => (
+                  <span key={s} className="sp-legend-item"><StatusGlyph status={s} />{statusWord(s)}</span>
+                ))}
+                <span className="sp-legend-item"><span aria-hidden className="sp-link sp-link-solid sp-legend-line" />完成→完成（實線）</span>
+                <span className="sp-legend-item"><span aria-hidden className="sp-link sp-link-dashed sp-legend-line" />其餘接續＝虛線（不宣稱）</span>
+                <span className="sp-legend-item"><span aria-hidden className="sp-arc-dot" />點弧＝回收觀察</span>
+              </span>
+              {meta.length > 0 && (
+                <span className="sp-metafoot">
+                  <span className="font-mono">{META_GROUP}</span>（{META_CAPTION}）：
+                  {meta.map((p) => statusWord(p.status)).join("；")}——不參與軌道順序語意。
+                </span>
               )}
-            </tbody>
-          </table>
-        )}
+            </div>
+          </div>
+
+          <aside className="sp-drawer" aria-label="階段細節" hidden={openRow === null} key={openPhase ?? "closed"}>
+            {openRow && <PhaseDrawer ds={ds} detail={detail} row={openRow} hints={hints}
+                                      evidenceTotal={evidenceTotal}
+                                      onClose={() => close(true)}
+                                      onJumpEvidence={jumpToEvidence}
+                                      onJumpFactStream={jumpToFactStream} />}
+          </aside>
+        </div>
       </div>
     </section>
+  );
+}
+
+// ------------------------------------------------------------------ drawer
+function PhaseDrawer({ ds, detail, row, hints, evidenceTotal, onClose, onJumpEvidence, onJumpFactStream }:
+  { ds: DataSourceEntry; detail: RunDetailData; row: RailPhase; hints: HintRow[];
+    evidenceTotal?: number; onClose: () => void; onJumpEvidence: () => void; onJumpFactStream: () => void }) {
+  const n = row.instances.length;
+  const evCount = row.instances.filter((i) => Boolean(i.event_id)).length;
+  const ms = spanMs(row.span);
+  return (
+    <>
+      <div className="sp-dhead">
+        <StatusGlyph status={row.status} />
+        <span className="sp-pname text-sm font-bold">{row.phase}</span>
+        <PhaseStatusChip status={row.status} />
+        <button type="button" className="sp-x" aria-label="關閉階段細節" onClick={onClose}>✕</button>
+      </div>
+      <p className="sp-dsub">
+        {ms !== null
+          ? <>起迄：{row.span?.start ? fmtTime(row.span.start) : TIME_MISSING_TEXT} → {row.span?.end ? fmtTime(row.span.end) : TIME_MISSING_TEXT}｜歷時 {fmtDur(ms)}</>
+          : <>期間：{TIME_MISSING_TEXT}</>}
+        {n > 0 && `｜實例觀察 ${n} 次`}
+      </p>
+      <h3 className="sp-h3">實例時間軸</h3>
+      {n === 0 ? (
+        <p className="sp-hintline">{statusWord(row.status)}（無實例觀察）</p>
+      ) : (
+        row.instances.map((inst, i) => {
+          const ordinal = ordinalText(inst.ordinal);
+          const delegation = delegationText(inst.worker_id, detail.run_id);
+          return (
+            <div className="sp-irow" key={`${inst.event_id}:${i}`}>
+              {/* C3: fixed-width mono timestamp column, nowrap-truncated, the
+                  FULL value rides the title — never a mid-word break. */}
+              <span className="sp-it font-mono truncate-1" title={inst.ts ?? TIME_MISSING_TEXT}>
+                {inst.ts ? fmtTime(inst.ts) : TIME_MISSING_TEXT}
+              </span>
+              <span className="sp-iv">
+                <span className="sp-marker chip font-mono max-w-full" title={inst.marker}>{inst.marker}</span>
+                <span className="sp-ord">seq {inst.seq}</span>
+                {ordinal && <span className="sp-ord" title="重複出現為觀察事實，不判成因">· {ordinal}</span>}
+                {delegation && (
+                  /* C3+C5: worker id chip — full value in the title, click
+                     jumps to the fact stream via a button (details.open +
+                     scrollIntoView), NEVER an href hash (F-T4-R1). */
+                  <button type="button" className="sp-wbtn"
+                          title={`${delegation}（完整 id：${inst.worker_id}）——到事實流檢視該 worker 的事件`}
+                          onClick={onJumpFactStream}>
+                    <span className="truncate-1">{delegation}</span>
+                  </button>
+                )}
+                <ul className="w-full list-none mt-1">
+                  <EvidenceDrill ds={ds} runId={detail.run_id} showRaw={false}
+                                 ev={{ type: "fingerprint", ref: inst.event_id, value: inst.marker }} />
+                </ul>
+              </span>
+            </div>
+          );
+        })
+      )}
+      <h3 className="sp-h3">驗證線索</h3>
+      {hints.length === 0 ? (
+        <p className="sp-hintline">{EMPTY_HINTS_TEXT}</p>
+      ) : (
+        hints.map((h, i) => (
+          <div className="sp-irow" key={`${h.hint.event_id}:${i}`}>
+            <span className="sp-it font-mono truncate-1" title={h.hint.ts ?? TIME_MISSING_TEXT}>
+              {h.hint.ts ? fmtTime(h.hint.ts) : TIME_MISSING_TEXT}
+            </span>
+            <span className="sp-iv">
+              <span className="sp-marker chip font-mono max-w-full" title={h.hint.hint}>{h.hint.hint}</span>
+              <span className="sp-ord">· {h.phase ?? UNASSOCIATED_LABEL}</span>
+              <span className="inline-flex items-center gap-1">
+                <span aria-hidden
+                      className={`w-2 h-2 rounded-full ${h.hint.ok === true ? "bg-success" : h.hint.ok === false ? "bg-error" : "bg-neutral"}`} />
+                {hintResultText(h.hint.ok)}
+              </span>
+              <ul className="w-full list-none mt-1">
+                <EvidenceDrill ds={ds} runId={detail.run_id} showRaw={false}
+                               ev={{ type: "fingerprint", ref: h.hint.event_id, value: h.hint.hint }} />
+              </ul>
+            </span>
+          </div>
+        ))
+      )}
+      <h3 className="sp-h3">證據</h3>
+      <p className="sp-dsub">
+        此階段 {evCount} 筆事件級證據（marker→canonical event 可回溯）。
+        {" "}
+        <button type="button" className="sp-linkbtn" onClick={onJumpEvidence}>
+          查看全部證據{typeof evidenceTotal === "number" ? `（${evidenceTotal} 筆）` : ""}
+        </button>
+      </p>
+    </>
   );
 }

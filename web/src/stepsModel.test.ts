@@ -261,3 +261,93 @@ describe("DOM anchors for T5 e2e structural split", () => {
     expect(rd).not.toMatch(/detail\.recognition === "recognized" &&/);
   });
 });
+
+// ------------------------------------------- v0.0.6 T4f2 cockpit-rail pins
+// Design §5.5 R6 (owner-approved mock + corrections C1–C5) as source greps
+// (node-only discipline: structure is pinned on the SOURCE, live shape is
+// proven by the T4f2 smoke shots + the T5 e2e).
+describe("cockpit rail (R6) structural pins — C1–C5", () => {
+  const wf = stripComments(readSrc("./views/SuperpowersWorkflow.tsx"));
+  it("C5 / F-T4-R1: zero in-app href-hash jumps anywhere in web/src", () => {
+    // href="#..." (string, template or expression start) EXCEPT real
+    // routes href="#/...". Reintroducing the v1 `<a href="#fact-stream">`
+    // matches here and goes RED.
+    const offenders: string[] = [];
+    for (const f of listFiles(new URL("./", import.meta.url))) {
+      if (f.pathname.endsWith(".test.ts")) continue;
+      const code = stripComments(fs.readFileSync(f, "utf8"));
+      const m = code.match(/href=\{?\s*["'`]#(?!\/)/g);
+      if (m) offenders.push(`${f.pathname.split("/").slice(-2).join("/")}: ${m.join(",")}`);
+    }
+    expect(offenders).toEqual([]);
+  });
+  it("hero rail: sp-rail anchor, legend row and the dimmed bootstrap pre-node all present", () => {
+    expect((wf.match(/data-testid="sp-rail"/g) ?? []).length).toBe(1);
+    expect(wf).toContain('aria-label="狀態圖例"');
+    expect(wf).toContain('role="note"'); // bootstrap = note, never a drawer target
+    expect(wf).toContain("BOOTSTRAP_NOTE");
+  });
+  it("C4: each status state renders its OWN shape glyph + a status word (never color-only)", () => {
+    for (const cls of ["sp-glyph-done", "sp-glyph-failed", "sp-glyph-running", "sp-glyph-unobserved"]) {
+      expect(wf, `glyph class ${cls} missing`).toContain(cls);
+    }
+    expect(wf).toContain("sp-pword"); // the WORD under every node
+    expect(wf).not.toContain("sp-pstatus"); // v1's stacked dot+word chip is gone
+  });
+  it("C4 mutation bite: the running state carries a pulse RING (class + keyframes), not a hue", () => {
+    expect(wf).toContain('className="sp-pulse"');
+    const theme = readSrc("./theme.css");
+    expect(theme).toMatch(/@keyframes\s+ringpulse/);
+    expect(theme).toMatch(/\.sp-glyph-running\s+\.sp-pulse\s*{[^}]*ringpulse/);
+  });
+  it("C2: rework arc = dotted stroke + arrowhead marker; connector grammar solid/dashed both legend-listed", () => {
+    expect(wf).toContain("sp-arc");
+    expect(wf).toContain("sp-arc-arrow"); // arrowhead marker id (lands on node center)
+    const theme = readSrc("./theme.css");
+    // the arc's line grammar is DISTINCT from the dashed no-claim links
+    expect(theme).toMatch(/\.sp-arc\s*{[^}]*stroke-dasharray:\s*1\.5\s+5/);
+    expect(theme).toMatch(/\.sp-link-solid/);
+    expect(theme).toMatch(/\.sp-link-dashed/);
+    expect(wf).toContain("sp-link-solid");
+    expect(wf).toContain("sp-link-dashed");
+  });
+  it("C3: drawer timestamp column is fixed-width mono, nowrap, full value on title (>=2 rows)", () => {
+    const m = wf.match(/className="sp-it font-mono truncate-1" title=/g) ?? [];
+    expect(m.length).toBeGreaterThanOrEqual(2); // instance rows + hint rows
+    const theme = readSrc("./theme.css");
+    expect(theme).toMatch(/\.sp-irow\s*{[^}]*grid-template-columns:\s*92px/); // the fixed column
+  });
+  it("C3+C5: worker attribution = BUTTON with the full id in title, driving details#fact-stream open", () => {
+    expect(wf).toContain('getElementById("fact-stream")');
+    expect(wf).toContain(".open = true");
+    expect(wf).toContain("scrollIntoView");
+    expect(wf).toContain('className="sp-wbtn"');
+    expect(wf).toContain("inst.worker_id"); // the FULL id rides the title
+    expect(wf).not.toMatch(/location\.hash/); // this view never mutates the route
+  });
+  it("查看全部證據 jumps to 方法論分析 via the id anchor (every InterpretationPanel arm carries it)", () => {
+    expect(wf).toContain('getElementById("methodology-analysis")');
+    const panel = readSrc("./views/InterpretationPanel.tsx");
+    expect((panel.match(/id="methodology-analysis"/g) ?? []).length).toBeGreaterThanOrEqual(3);
+  });
+  it("C1: EMPTY_HINTS_TEXT keeps ONE literal source (stepsModel.ts) — views import, never restate", () => {
+    const holders = listFiles(new URL("./", import.meta.url))
+      .filter((f) => !f.pathname.endsWith(".test.ts"))
+      .filter((f) => fs.readFileSync(f, "utf8").includes("未觀察到測試／版本控制活動"))
+      .map((f) => f.pathname.split("/").slice(-2).join("/"));
+    expect(holders).toEqual(["src/stepsModel.ts"]);
+    expect(wf).toContain("EMPTY_HINTS_TEXT");
+  });
+  it("recognitionCopy §5.4 table untouched by the redesign (exact strings)", () => {
+    expect(RECOGNITION_COPY.unrecognized!.note).toBe("已觀察到 run 結束；未觀察到已登記方法論之決定性證據");
+    expect(RECOGNITION_COPY["insufficient-evidence"]!.note).toBe("未觀察到 run 結束事件，未觀察到方法論證據——暫無法判定");
+    expect(RECOGNITION_COPY.unknown!.note).toBe("來源狀態未知");
+    expect(RECOGNITION_COPY.recognized).toBeNull();
+  });
+  it("mobile = CSS vertical spine (media query) — the view has ZERO JS width branching", () => {
+    const theme = readSrc("./theme.css");
+    expect(theme).toMatch(/@media \(max-width: 639px\)/);
+    expect(theme).toMatch(/\.sp-node-wrap-spine/);
+    expect(wf).not.toMatch(/innerWidth|matchMedia|useViewportWidth/);
+  });
+});

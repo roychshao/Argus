@@ -22,7 +22,9 @@
 // presence of the additive `steps` key (railRows() == null otherwise;
 // Review Focus 4): recognized+descriptor runs render the SuperpowersWorkflow
 // rail as PRIMARY with the old timeline folded into a 「事實流」 section
-// (structure preserved; delegation rows anchor-jump here); every other run —
+// (structure preserved; the drawer's delegation buttons open it via
+// details.open + scrollIntoView — never an href hash, F-T4-R1); every
+// other run —
 // unrecognized / insufficient-evidence / unknown / recognized-without-
 // descriptor / old server — keeps the generic view and gains a paged 「事件
 // 流」 section (data-testid="events-page"), the recognition wording card,
@@ -393,12 +395,15 @@ export default function RunDetail({ runId, invalidateSignal }:
 
       {rail ? (
         <>
-          {/* methodology-specific PRIMARY view (design §5.5) */}
-          {ds[0] && <SuperpowersWorkflow ds={ds[0]} detail={detail} />}
+          {/* methodology-specific PRIMARY view (design §5.5 R6 cockpit rail) */}
+          {ds[0] && <SuperpowersWorkflow ds={ds[0]} detail={detail}
+                                         evidenceTotal={interp?.current?.evidence.length} />}
 
           {/* the generic timeline, demoted to a collapsible fact stream —
-              structure preserved, honesty intact; delegation rows anchor here
-              (browsers auto-expand a targeted <details>). */}
+              structure preserved, honesty intact; the drawer's delegation
+              rows are BUTTONS that set details.open + scrollIntoView on
+              this id (F-T4-R1: NEVER an href hash — this app routes on
+              location.hash and a fragment jump unmounts the view). */}
           <details id="fact-stream" className="card p-3">
             <summary className="min-h-[40px] font-semibold text-ink cursor-pointer">
               事實流（執行時間軸）

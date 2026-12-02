@@ -490,7 +490,7 @@ const COVERED_SINKS: Array<[string, string, RegExp]> = [
   ["RunDetail activity <pre> renders the masked excerpt only", "views/RunDetail.tsx", /\{red\.text\}<\/pre>/],
   ["InterpretationPanel payload: maskedText default, raw only via showRaw", "views/InterpretationPanel.tsx", /\{showRaw \? prev\.text : prev\.maskedText\}/],
   ["InterpretationPanel states the raw/masked mode in the banner", "views/InterpretationPanel.tsx", /當前顯示：未遮罩原文/],
-  ["CF-T5.1: both evidence-value sinks call redactString inline", "views/InterpretationPanel.tsx", /\{redactString\(ev\.value\)\.text\}.*\{redactString\(ev\.value\)\.text\}/s],
+  ["CF-T5.1 (F-T4-R3 upgrade: position-bound PAIRS, not occurrence counts): both evidence-value sinks render title AND child through redactString inline", "views/InterpretationPanel.tsx", /title=\{redactString\(ev\.value\)\.text\}>\{redactString\(ev\.value\)\.text\}<\/span>/g],
 ];
 const LEDGER_CARRIED_GAPS: Array<[string, string, RegExp, string]> = [
   // CF-T5.1 CLOSED by v0.0.3.2 T5: both evidence-value sinks in
@@ -503,7 +503,16 @@ const LEDGER_CARRIED_GAPS: Array<[string, string, RegExp, string]> = [
 describe("T3-7 display-path audit", () => {
   for (const [name, file, re] of COVERED_SINKS) {
     it(`covered: ${name}`, () => {
-      expect(readSrc(file)).toMatch(re);
+      const src = readSrc(file);
+      if (re.global) {
+        // F-T4-R3: a position-bound /g pin must match EVERY sink site —
+        // the old occurrence-count regex stayed green on a leak where the
+        // visible child interpolation went raw while only the title
+        // stayed masked.
+        expect((src.match(re) ?? []).length).toBeGreaterThanOrEqual(2);
+      } else {
+        expect(src).toMatch(re);
+      }
     });
   }
   for (const [name, file, re, carry] of LEDGER_CARRIED_GAPS) {

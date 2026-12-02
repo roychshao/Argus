@@ -242,7 +242,7 @@ export default function InterpretationPanel({ ds, data, runId, error, onRetry,
 
   if (kind === "error") {
     return (
-      <section aria-label="方法論分析" className="card rail-error p-4">
+      <section id="methodology-analysis" aria-label="方法論分析" className="card rail-error p-4">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="font-semibold text-ink">方法論分析</h2>
           <TierHonestyChip skeleton={skeletonRun} />
@@ -261,7 +261,7 @@ export default function InterpretationPanel({ ds, data, runId, error, onRetry,
 
   if (kind === "absent") {
     return (
-      <section aria-label="方法論分析" className="card p-4">
+      <section id="methodology-analysis" aria-label="方法論分析" className="card p-4">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="font-semibold text-ink">方法論分析</h2>
           <TierHonestyChip skeleton={skeletonRun} />
@@ -279,7 +279,7 @@ export default function InterpretationPanel({ ds, data, runId, error, onRetry,
       : a.created_at < b.created_at ? -1 : 1) : [];
 
   return (
-    <section aria-label="方法論分析與證據" className="card p-4 flex flex-col gap-3">
+    <section id="methodology-analysis" aria-label="方法論分析與證據" className="card p-4 flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="font-semibold text-ink">方法論分析</h2>
         {/* the tier chip stays visible in EVERY panel state — a skeleton run
