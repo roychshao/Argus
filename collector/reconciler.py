@@ -44,7 +44,11 @@ Arm shapes and honest terminals (task-1-review Q4 is the baseline):
   (rejected minimization); a slot taken by something the ledger never
   saw (a historical import of the same home, a dead-lettered overlap)
   lands ``rejected``/seq-conflict and dead-letters — the honest terminal,
-  documented with counts in task-3-report.
+  documented with counts in task-3-report. And a run the hooks arm is
+  STILL streaming never gets its unended db snapshot pushed at all: the
+  ledger's live-origin lines defer it for as long as the row is unended
+  (F-R1 fix round — grace expiry must not steal the live arm's next
+  tail slot).
 - Wire provenance: batches POST ``origin="historical_import"`` under
   dataset ``reconcile`` (existing enum + R-H dataset grammar — zero
   contract change; these ARE replays of durable state, and ``live``
@@ -99,7 +103,16 @@ RECONCILE_DATASET = "reconcile"
 
 #: running (ended_at NULL, no end_reason) session rows are deferred this
 #: many ticks before their snapshot is pushed as-is — the hooks arm owns
-#: normal live runs; the grace only decides when the db copy speaks up.
+#: normal live runs; the grace only decides when the db copy STARTS
+#: speaking up. It never authorises stealing the live arm's next slot:
+#: past grace, an unended snapshot is STILL deferred for as long as the
+#: delivered ledger shows ANY live-origin entry for the run its events
+#: land in (F-R1 fix round — the tail rank of an unended status event
+#: equals the live mapper's next seq, so pushing it while the hooks arm
+#: streams dead-letters the next hook event). The rule is deterministic
+#: and needs no clock: "recent live activity" == any live-origin ledger
+#: line for the run, because the branch is only reachable while the
+#: session is absent from the ended evidence (unfinalized row).
 RUNNING_GRACE_TICKS = 2
 
 #: the fields canonicalize actually consumes — the content snapshot hashes
@@ -126,10 +139,13 @@ def fact_sig(ev: dict) -> str:
     deliberately TIME-FREE (the arms stamp different occurred_at values for
     one fact: hook wall-clock vs row timestamp). This is the dual-arm dedup
     key — event_id equality MUST NOT be used (the arms mint independently,
-    task-1-review Q4), and (run_id, seq) slot equality is only a tiebreak
-    for facts the sig cannot see (payload drift). Built ONLY from values
-    both arms derive through the SAME excerpt helpers, so a live event and
-    the db canonicalization of its row share a sig."""
+    task-1-review Q4). Slot equality is NOT a tiebreak this layer applies:
+    a fact the sig cannot bridge (payload drift) lands on the same
+    (run_id, seq) slot and is rejected DOOR-SIDE as seq-conflict, which
+    dead-letters as the visible terminal (reviewer boundary table,
+    probes-t3/q4_*). Built ONLY from values both arms derive through the
+    SAME excerpt helpers, so a live event and the db canonicalization of
+    its row share a sig."""
     payload = ev.get("payload") or {}
     trace = ev.get("trace") or {}
     picked = {"kind": ev.get("kind"),
@@ -241,22 +257,26 @@ class Reconciler:
         return out
 
     def _covered(self) -> tuple:
-        """(sig Counter, slot set) from the delivered ledger. sig = the
-        primary cross-arm dedup key (fact-identical, time-free); the slot
-        set is a secondary signal for events whose sig can legitimately
-        differ (payload formatting drift) — a reconcile push onto an
-        occupied slot then dead-letters as the honest terminal (Q4)."""
+        """(sig Counter, live-arm run evidence) from the delivered ledger.
+        sig = the primary cross-arm dedup key (fact-identical, time-free).
+        The second value REPLACES the former covered-slot set, which was
+        dead code (F-R4: computed, never consumed — the sig path fully
+        subsumes slot-based skipping): now the set of run_ids the HOOKS
+        arm has delivered to the door (any disposition — a live-origin
+        line proves the arm streams or streamed that run), read by the
+        F-R1 unended-snapshot defer rule below."""
         sigs: dict[str, int] = {}
-        slots = set()
+        live_runs: set[str] = set()
         for r in self._ledger_records():
-            if r.get("disposition") not in ("accepted", "duplicate"):
+            disp = r.get("disposition")
+            if disp not in ("accepted", "duplicate", "rejected"):
                 continue
             s = r.get("sig")
-            if s:
+            if s and disp in ("accepted", "duplicate"):
                 sigs[s] = sigs.get(s, 0) + 1
-            if r.get("run_id") is not None and isinstance(r.get("seq"), int):
-                slots.add((r["run_id"], r["seq"]))
-        return sigs, slots
+            if r.get("origin") == "live" and r.get("run_id") is not None:
+                live_runs.add(str(r["run_id"]))
+        return sigs, live_runs
 
     def _inflight(self) -> tuple:
         """(sig Counter, slot set) for canonical events physically in the
@@ -465,7 +485,7 @@ class Reconciler:
             return
         stats["rows_seen"] = len(plan)
 
-        covered_sigs, covered_slots = self._covered()
+        covered_sigs, live_runs = self._covered()
         inflight_sigs, inflight_slots = self._inflight()
         deferred_msgs = set(st["deferred"].get("messages", []))
 
@@ -496,6 +516,27 @@ class Reconciler:
                     since = st["running_since"].setdefault(sid, self._ticks)
                     if self._ticks - since < RUNNING_GRACE_TICKS:
                         deferred_count += 1   # still running: hooks arm owns it
+                        continue
+                    # F-R1 (grace-expiry slot poisoning): past grace, the
+                    # unended snapshot is STILL deferred while the ledger
+                    # shows ANY live-origin entry for the run these events
+                    # land in. WHY this is the whole rule: this branch is
+                    # only reachable while the session is absent from the
+                    # ended evidence, so "live entries for the run" IS
+                    # "the hooks arm streams this run" — and an unended
+                    # status event's tail rank (_rank_key) equals exactly
+                    # the live mapper's next seq slot: pushing it steals
+                    # that slot and the next hook event dead-letters.
+                    # Deferring loses nothing the arms cannot say better:
+                    # the run's messages are already ledger-sig-covered,
+                    # and the status fact arrives with the live arm's own
+                    # on_session_end — or, if the row finalizes first, via
+                    # this leg's finalize path (content-hash re-push).
+                    # Only runs the hooks arm NEVER touched (the F-4
+                    # gap-fill shape) still take the snapshot past grace.
+                    if any((e.get("trace") or {}).get("run_id") in live_runs
+                           for e in events):
+                        deferred_count += 1
                         continue
                 ref = ("s", sid)
 

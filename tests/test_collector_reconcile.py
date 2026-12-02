@@ -460,6 +460,64 @@ def test_live_first_reconcile_skips_covered_zero_rejected(tmp_path, server_store
     assert s2["pushed"] == 0
 
 
+def test_f_r1_grace_expiry_under_live_stream_poisons_nothing(tmp_path,
+                                                             server_store):
+    """F-R1 regression — RED at BASE e90e5d0 (proven in /tmp with the
+    reviewer's control hash), GREEN with the ledger-live defer rule.
+    The run OUTLIVES RUNNING_GRACE_TICKS reconcile ticks while the hooks
+    arm keeps delivering it. At BASE the grace-expired unended snapshot's
+    tail rank == the live mapper's next seq slot, so the next hook event
+    answers rejected (seq-conflict), dead-letters, and the fact is lost
+    from canonical until a full importer re-run — the design §1「讓位
+    hooks arm」guarantee, violated structurally. Now: zero seq-conflict
+    dead-letters, and the final canonical table is importer-slot-exact."""
+    server, store, db_path = server_store
+    home = blank_home(tmp_path, sessions=[])
+    cfg = CollectorConfig(spool_path=tmp_path / "p" / "spool.jsonl",
+                          base_url=server.base_url, background=False,
+                          hermes_home=home)
+    col = Collector(cfg, mapper=CollectorMapper(cfg),
+                    reconciler=Reconciler(cfg, home=home))
+    col.handle("on_session_start", session_id="w", model="m")
+    new_session(home, "w", 1767261600.0)
+    for i, (role, text) in enumerate([("user", "pre-1"),
+                                       ("assistant", "pre-2")]):
+        append_msg(home, "w", role, text, 1767261601.0 + i)
+        post_llm(col, "w", role, text)
+    stats = col.pump()
+    assert stats["failed"] is False and stats["rejected"] == 0
+    # the run stays OPEN past the grace line — no on_session_end yet
+    for _ in range(RUNNING_GRACE_TICKS + 1):
+        col.reconcile_tick()
+    assert not any(e["kind"] == "run_status"
+                   and "running" in json.dumps(e["payload"])
+                   for e in store_events(db_path)), \
+        "grace expiry with a live arm must NOT snapshot-push the unended status"
+    # hooks arm keeps streaming the SAME open run
+    append_msg(home, "w", "assistant", "during-open", 1767261650.0)
+    post_llm(col, "w", "assistant", "during-open")
+    stats = col.pump()
+    assert stats["rejected"] == 0, "F-R1: the grace-expired snapshot " \
+        "poisoned the live arm's next slot"
+    # close the run normally: db finalizes AND the live arm fires end
+    finalize_session(home, "w", 1767261700.0)
+    col.handle("on_session_end", session_id="w", completed=True,
+               reason="cli_close")
+    stats = col.pump()
+    assert stats["rejected"] == 0
+    for _ in range(3):
+        col.reconcile_tick()
+    dl = Path(cfg.dead_letter_path)
+    assert not dl.exists() or not dl.read_text().strip(), \
+        "zero dead-letters across the whole grace-crossing shape"
+    ref = tmp_path / "ref.db"
+    import_home(Store(ref), home)
+    assert slot_set(db_path) == slot_set(ref), \
+        "dual-arm terminal canonical == importer, slot for slot"
+    texts = {e["payload"].get("text") for e in store_events(db_path)}
+    assert {"pre-1", "pre-2", "during-open"} <= texts, "no live fact lost"
+
+
 def test_plugin_down_gap_filled_by_reconcile(tmp_path):
     """The design §1 promise: sessions that happened while the plugin
     arm was down are completed by the reconciler — db-native content,
@@ -696,7 +754,9 @@ def test_40_event_dual_arm_chaos_with_sigkill_converges(tmp_path):
             time.sleep(0.02)
         assert (tmp_path / "tick1done").exists(), "kill window never opened"
         d1.kill()                           # SIGKILL mid-reconcile-push
-        assert d1.wait(timeout=10) != 0 or True
+        d1.wait(timeout=10)                 # (F-R4b: the old
+        # `!= 0 or True` was tautological — the kill's FACT is proven by
+        # every assert below riding on the crashed-mid-push state file.)
 
         d2 = subprocess.Popen(
             [sys.executable, str(driver), str(home), str(tally),
@@ -725,7 +785,11 @@ def test_40_event_dual_arm_chaos_with_sigkill_converges(tmp_path):
         assert (submitted["accepted"] + submitted["duplicate"]
                 + submitted["rejected"] == submitted["produced"]), \
             f"every produced event lands a terminal door disposition: {submitted}"
-        assert submitted["duplicate"] > 0, "the SIGKILL window actually replayed"
+        assert (submitted["produced"], submitted["accepted"],
+                submitted["duplicate"], submitted["rejected"]) == (48, 42, 6, 0), \
+            (f"F-R2: this kill window is marker-gated and was measured "
+             f"5/5 deterministic at this tally; a move means the "
+             f"reconcile/live interplay changed: {submitted}")
 
         # ---- no row lost: every event text exists in the store
         texts = {e["payload"].get("text") for e in store_events(tmp_path / "argus.db")}

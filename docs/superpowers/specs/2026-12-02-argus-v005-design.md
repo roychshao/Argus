@@ -23,6 +23,11 @@ Hermes (GX10, per-profile)
                         ＋ sessions 表列舉臂（12/02 F-4 補）：每輪掃 sessions 表找「游標之後新出現
                         的 session id」——zero-message 子 session（無訊息列、messages.id 游標看不見）
                         由此臂兜住；兩臂合稱完整補漏。
+                        【T3 fix-round F-R1 12/02：「讓位 hooks arm」自此是機制保證而非 Grace 註解——
+                        running（未 finalize）列的快照，只要 delivered-ledger 有該 run 任一 live-origin
+                        紀錄就無限期遞延（不推 tail-rank status 事件，杜絕 grace 到期搶走 live 臂下一
+                        seq 槽的 slot poisoning）；僅 hooks 臂從未觸及的 run 到期後才推快照，finalize
+                        走 content-hash 路徑補齊。】
           │ POST /ingest (origin:'live') 失敗→spool 滯留、指數退避、重啟續傳
           ▼
 Argus Backend（現況，不改契約）
