@@ -750,6 +750,10 @@ components:
         One run == argus/trace.py Run.to_dict() shape with session_id renamed
         to run_id; nested Stage/Worker/ToolCall objects mirror their to_dict()
         field sets exactly (additionalProperties false everywhere).
+        Amendment 2026-12-02 (v0.0.6), OWNER-approved additive: three
+        OPTIONAL READ keys — recognition (§Recognition), steps and
+        verification_hints (§Derivation) — join the pre-existing field set;
+        required list unchanged, pre-existing fields zero-diff.
       required: [run_id, title, started, methodology, stages]
       properties:
         run_id:
@@ -766,6 +770,150 @@ components:
             Optional since v0.0.2.1 (semantic-pipeline §Dev-Activity):
             development activity observed for this run; absent == not
             asserted, consumers MUST tolerate absence.
+        recognition:
+          type: ["string", "null"]
+          enum: [recognized, insufficient-evidence, unrecognized, unknown, null]
+          description: >-
+            AMENDMENT 2026-12-02 (v0.0.6), OWNER-approved additive
+            (semantic-pipeline §Recognition): observational completeness of
+            the methodology judgment, orthogonal to `methodology` (whose
+            identification semantics are unchanged, ADR-0002). Query-time
+            projection; null surfaces a legacy pre-v0.0.6 record whose stored
+            column is NULL. OPTIONAL field — NOT in `required`; consumers
+            MUST tolerate both absence (old servers) and null.
+        steps:
+          type: object
+          additionalProperties: false
+          description: >-
+            AMENDMENT 2026-12-02 (v0.0.6), OWNER-approved additive
+            (semantic-pipeline §Derivation; design §5.2): query-time
+            derivation of the methodology workflow rail from the canonical
+            fact stream plus the fingerprint sweep — NOT stored, never part
+            of the revision tuple, replay-deterministic. Appears ONLY when
+            the run's methodology resolves to a registered workflow
+            descriptor; otherwise the key is ABSENT (never null, never an
+            empty rail) — consumers MUST tolerate absence and fall back to
+            the generic view. Shape frozen per ledger-R5 (verbatim below).
+          required: [phases, order_notes]
+          properties:
+            phases:
+              type: array
+              description: >-
+                Descriptor phases in declaration order; zero-instance
+                phases ride status `unobserved` (display state, observed-
+                absence — NOT a failure claim; wording rules: §Derivation).
+              items:
+                type: object
+                additionalProperties: false
+                required: [phase, status, span, instances]
+                properties:
+                  phase:
+                    type: string
+                  status:
+                    type: string
+                    enum: [done, failed, running, unknown, unobserved]
+                    description: >-
+                      Event-derived ONLY (F-T1-R1 fold): done == every
+                      owning worker's latest status is done AND the run
+                      itself ended (run_status done|failed); any failed ->
+                      failed; any running -> running; interrupted/timed_out/
+                      missing/ambiguous -> unknown (interrupted is NOT
+                      completion); zero instances -> unobserved. Markers
+                      locate phases, they never establish status.
+                  span:
+                    type: ["object", "null"]
+                    additionalProperties: false
+                    required: [start, end]
+                    description: >-
+                      min/max of instance timestamps; null when no
+                      instance carries a ts (no invented clocks).
+                    properties:
+                      start:
+                        type: ["string", "null"]
+                      end:
+                        type: ["string", "null"]
+                  instances:
+                    type: array
+                    description: >-
+                      Every marker observation in seq order; repeats are
+                      the OBSERVED FACT "Nth occurrence" (retry/rework
+                      wording lives in the UI layer, §Derivation).
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [marker, skill, event_id, seq, ts, worker_id, ordinal]
+                      properties:
+                        marker:
+                          type: string
+                          description: Verbatim fingerprint hit (semantic-pipeline §Evidence).
+                        skill:
+                          type: string
+                          description: Marker suffix (descriptor key).
+                        event_id:
+                          type: string
+                          pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+                          description: Canonical event carrying the observation.
+                        seq:
+                          type: integer
+                          minimum: 0
+                        ts:
+                          type: ["string", "null"]
+                          description: Event occurred_at; null == clock not provided.
+                        worker_id:
+                          type: string
+                          description: Owning worker; root worker == run_id.
+                        ordinal:
+                          type: integer
+                          minimum: 1
+                          description: 1-based per-skill occurrence counter.
+            order_notes:
+              type: array
+              description: >-
+                Rework as sequence recovery only (§Derivation): phase-rank
+                decrease against the running max in seq order; both
+                instances stay listed; NO cause is claimed.
+              items:
+                type: object
+                additionalProperties: false
+                required: [from_phase, to_phase]
+                properties:
+                  from_phase:
+                    type: string
+                  to_phase:
+                    type: string
+        verification_hints:
+          type: array
+          description: >-
+            AMENDMENT 2026-12-02 (v0.0.6), OWNER-approved additive
+            (semantic-pipeline §Derivation; design §5.3): query-time
+            verification clues from the SAME raw-full-text sweep as `steps`
+            (never excerpts) — test/VCS activity observed, NOT an outcome
+            claim (no exit-code parsing, no pass assertions; `ok` is the
+            paired tool_result boolean verbatim). Appears together with
+            `steps` (descriptor gate), never null; absent == generic view.
+          items:
+            type: object
+            additionalProperties: false
+            required: [hint, event_id, ts, ok]
+            properties:
+              hint:
+                type: string
+                description: >-
+                  Deterministic pattern name (current vocabulary:
+                  test-observed, vcs-observed — open string value space,
+                  deliberately NOT an enum: future patterns are additive).
+              event_id:
+                type: string
+                pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+                description: The canonical event whose raw text matched.
+              ts:
+                type: ["string", "null"]
+                description: Event occurred_at; null == clock not provided.
+              ok:
+                type: ["boolean", "null"]
+                description: >-
+                  Paired tool_result `ok` verbatim when answered; null ==
+                  no result event observed (honest absence).
         stages:
           type: array
           items:
@@ -892,6 +1040,17 @@ components:
         dev_activity:
           type: ["boolean", "null"]
           description: Whether development activity was observed (semantic-pipeline §Dev-Activity).
+        recognition:
+          type: ["string", "null"]
+          enum: [recognized, insufficient-evidence, unrecognized, unknown, null]
+          description: >-
+            AMENDMENT 2026-12-02 (v0.0.6), OWNER-approved additive
+            (semantic-pipeline §Recognition; stored column added by the
+            v0.0.6 migration): the append-time observational-completeness
+            judgment. null == pre-v0.0.6 row (legacy NULL; the read face
+            derives the ladder live for presentation and never rewrites —
+            §Recognition backfill rule). OPTIONAL field: NOT in `required`,
+            old records without the key stay valid.
         evidence:
           type: array
           description: Deterministic evidence entries — the only two kinds, no confidence scores (ADR-0002).

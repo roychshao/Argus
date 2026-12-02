@@ -138,3 +138,127 @@ Interpretation Store 的每條記錄 **MUST** 恰好帶下列欄位（ADR-0001 �
 | openapi `GET /api/v1/runs/{run_id}/interpretation` | §Record、§Revision |
 | `contracts/activity-taxonomy.md` | §Dev-Activity（UNKNOWN 判定輸入） |
 | `argus/backend/interpretation.py`（v0.0.3 實作） | 本檔全文為驗收基準 |
+
+---
+
+# 增補（amendment）— 2026-12-02，v0.0.6 契約元組扩張
+
+> **amendment 2026-12-02（v0.0.6），OWNER-approved additive**（Roy 12/02 批准
+> 契約觸點：additive 為限，向後相容——既有 required 欄零變動、本節新欄全
+> optional，Event Protocol 與 Collector 契約零 diff，由 `tests/test_contracts.py`
+> hash-pin 釘選）。上方 §1–§9 原文**逐字保留**；以下三節為追加條文，編號
+> §10–§12。先碼後約紀律：本節文字照 Task 2 已交付的 wire 形狀追認
+> （`argus/backend/query.py` / `argus/steps.py` / openapi），非新設計。
+
+## 10. §Recognition — 觀測完整性欄（正交於 methodology）
+
+- `methodology` 欄值語義**不變**（§Resolution／ADR-0002：識別只出自
+  fingerprint／declared 證據）；本節新增一個正交的「觀測完整性」判別
+  `recognition`，值域四態，判據一律引用**事實流可查事件**，不按 status
+  值猜測子狀態（ADR-0002 不猜測鐵律的延伸）：
+
+| recognition | 條件（全部為 canonical 事件級事實，依序判，先命中先得） |
+|---|---|
+| `recognized` | 指紋命中或 registered-declared 命中（現況 §Evidence 路徑） |
+| `insufficient-evidence` | 零命中 ∧（無任何 `run_status` 事件 ∨ 最新 `run_status` ∈ {running, interrupted, timed_out}） |
+| `unrecognized` | 零命中 ∧ 最新 `run_status` ∈ {done, failed} |
+| `unknown` | 該 run 零 canonical 事件（僅 store 級可達的防守格——API 列舉出自 canonical，正常路徑不存在此 run） |
+
+- **UI 措辭非契約**（Roy 修正 2）：本表只釘「條件 → 欄值」；前端展示文案
+  （含「未觀察到 run 結束事件，未觀察到方法論證據——暫無法判定」／
+  「已觀察到 run 結束；未觀察到已登記方法論之決定性證據」等）屬呈現層，
+  **不構成契約條款**，改措辭不需動本檔。`unrecognized` 的措辭不得暗示
+  「觀測完整／資料齊全」。
+- **Arm 不對稱登記為事實**（builder-check #7）：歷史匯入路徑把
+  interrupted/timed_out 折疊為 failed（`argus/runtimes/hermes.py` STATUS_MAP），
+  live collector 臂保留 interrupted（`collector/mapper.py`）→ 同一「中斷」的
+  run 走歷史匯入讀作 `unrecognized`、走 live 讀作 `insufficient-evidence`。
+  這是事實流本身的差異，**不是 bug**：本契約**不**要求兩臂對稱，實作者
+  **MUST NOT** 以「修正」normalizer 的方式抹平它（穩定約束）；UI 對 import
+  來源加註。
+- **承載**：record 欄 `recognition`（storage 增欄，NULL＝pre-v0.0.6 舊列）＋
+  RunDetail 欄 `recognition`。舊列 **MUST NOT** 批次回填／re-ingest：query
+  讀到 NULL → 按本表從事實流**就地推導呈現**，**MUST NOT** 回寫記錄
+  （衍生不落盤，§Derivation 同則）；任何後續 scan_run 追加新記錄時一併
+  寫入欄值。
+- **有事件但無 run_status 事件 → `insufficient-evidence`**，永不默默歸
+  `unrecognized`（不猜測落格，review focus 2）。
+
+## 11. §Derivation — steps / verification_hints 為 query-time 衍生視圖
+
+**定位**：`steps` 與 `verification_hints`（RunDetail optional 欄，openapi
+AMENDED 面）是**讀取期衍生**——**不入 storage、不入 revision 比較元組、
+重放不變**（builder-check #6：steps 的輸入**不是** record 的 evidence[]；
+record 只承判定，live run 的後續階段實例永遠讀 record 必失真）。執行拓撲
+歸 `argus/steps.py` 純函數＋`query.py` 單點餵料（canonical events＋同趟
+raw 全文 sweep 命中集＋descriptor）。
+
+**規範形狀（normative derivation-output shape，ledger-R5 freeze，openapi
+`RunDetail.steps` 逐字鏡像）**：
+
+```json
+{"phases":[{"phase":"<string>","status":"done|failed|running|unknown|unobserved",
+            "span":{"start":"<ISO|null>","end":"<ISO>"} | null,
+            "instances":[{"marker":"<string>","skill":"<string>",
+                          "event_id":"<uuid7>","seq":<int>,
+                          "ts":"<ISO|null>","worker_id":"<string>",
+                          "ordinal":<int>}]}],
+ "order_notes":[{"from_phase":"<string>","to_phase":"<string>"}]}
+```
+
+`verification_hints` 為 `{"hint": string, "event_id": uuid7, "ts": ISO|null,
+"ok": boolean|null}` 陣列；線索按 ts 落入 phase span 者歸屬該 phase，無歸屬
+者列「未關聯」（歸屬為呈現層，非欄位契約）。
+
+**推導規則**：
+
+- **declared 型證據不構成 step**：推導只取 `type=="fingerprint"` 命中；
+  `ref=="config://declared"` 的宣告只決定方法論歸屬，不产生實例。
+- **marker 只定位、不出證據**：phase `status` **只由事件判**（F-T1-R1 折疊，
+  順序束縛）：全等 done ∧ run 最新 `run_status` ∈ {done,failed} → `done`；
+  任一 failed → `failed`；任一 running → `running`；interrupted／timed_out／
+  狀態缺失／含糊 → `unknown`——**interrupted 不是完成**；零實例 →
+  `unobserved`。
+- **`unobserved` 是顯示態不是狀態態**：觀測缺席（observed-absence），
+  **MUST NOT** 渲染為失敗或任何負面判定；措辭「未觀察到」（bootstrap 類 phase 按
+  phase 分級預設「來源通常不記錄」）。
+- **orphan-canonical 跳過**：canonical 列在 raw 側無配對雙生 → 該事件對兩條
+  衍生通道（markers／hints）**如實缺席**，與 interpretation §Full-Text 的
+  孤兒跳過紀律同則；字節型 raw payload 對衍生通道不可見（F-T2-R2 登記為
+  已知 false-negative 面，與指紋通道同款紀律，不另立法）。
+- **重複＝第 N 次觀察**（`ordinal` 1 起算）；**返工＝順序回收**
+  （`order_notes`：phase-rank 對 seq 序出現下降；兩實例照列，**不宣稱原因**）。
+- **驗證線索只到「觀察到測試/版本控制活動」**：成敗僅引用事件 `ok` 布林
+  原值，不解析 exit-code、不宣稱通過；掃描对象是 raw 全文非 excerpt。
+- **descriptor 缺席＝欄整個缺席**：run 的 methodology 無對應 workflow
+  descriptor 時 `steps`/`verification_hints` 兩欄**不出現**（非 null、非空
+  陣列），消費者降級到通用視圖；兩欄**MUST** 同進同出。
+- 措辭鐵律沿用 plan Global Constraints：跳過=「未觀察到」、重試=「第 N 次
+  觀察」、返工=「順序回收」；本增補章節（§10–§13）不含任何對 run 的服從性
+  判定字樣（衍生只陳述觀測，不評行為）。
+
+## 12. §Revision — 比較元組 amendment（追加，原文不動）
+
+§6 原文（v0.0.2.1）照留；**amendment 2026-12-02（v0.0.6），OWNER-approved
+additive**：R-B「latest 翻轉才追加」之比較元組由 `(methodology, dev_activity)`
+扩為：
+
+```
+(methodology, dev_activity, recognition)
+```
+
+- `steps`／`verification_hints` **不在**比較元組內——讀取期衍生，revision 鏈
+  零污染（§Derivation；builder-check #6 同則延伸）。
+- 冪等條款照舊：相同輸入重跑，三元組全同 → **MUST NOT** append。
+- 本節為 §Revision 條文之一部分；§6 原文與本追加衝突時，以本追加為準
+  （比較元組條目數）。
+
+## 13. 交叉引用點（增補）
+
+| 文件 / 位置 | 引用本增補章節 |
+|---|---|
+| openapi `RunDetail.recognition` / `InterpretationRecord.recognition` | §10（§Recognition） |
+| openapi `RunDetail.steps` / `RunDetail.verification_hints` | §11（§Derivation） |
+| `argus/steps.py`（derive_steps / derive_verification / classify_recognition） | §10、§11 為驗收基準 |
+| `argus/backend/query.py`（`_steps_projection` / `run_detail`） | §11（query-time 定位） |
+| `argus/backend/interpretation.py`（R-B 三元組） | §12（amendment 後之 §Revision） |

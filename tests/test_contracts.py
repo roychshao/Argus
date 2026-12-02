@@ -17,6 +17,7 @@ code, not against hardcoded dicts, so schema<->code drift fails here too.
 
 Dev-only deps (PyYAML + jsonschema) — tests/ only, never argus/**.
 """
+import hashlib
 import json
 import re
 from pathlib import Path
@@ -24,6 +25,10 @@ from pathlib import Path
 import jsonschema
 import pytest
 import yaml
+from argus.backend.ingest import ingest_events
+from argus.backend.query import run_detail
+from argus.backend.storage import Store
+from argus.events import new_event_id
 from argus.trace import Run, Stage, ToolCall, Worker
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -296,7 +301,13 @@ def test_run_summary_matches_summary_row_shape():
 
 def test_run_detail_matches_run_to_dict_shape():
     props = Schemas["RunDetail"]["properties"]
-    assert set(props) == (set(Run("s").to_dict()) - {"session_id"}) | {"run_id", "dev_activity"}
+    # ONE documented ADDITIVE difference (AMENDMENT 2026-12-02, v0.0.6,
+    # OWNER-approved; semantic-pipeline §10-§11): the three optional READ
+    # keys recognition/steps/verification_hints join the trace.py mirror.
+    # ANY other drift still fails this exact-equality assert.
+    assert set(props) == ((set(Run("s").to_dict()) - {"session_id"})
+                          | {"run_id", "dev_activity", "recognition",
+                             "steps", "verification_hints"})
     stage = props["stages"]["items"]
     assert set(stage["properties"]) == set(Stage().to_dict())
     worker = stage["properties"]["worker"]
@@ -352,11 +363,14 @@ def test_interpretation_endpoint_pins_current_history_wrapper():
 def test_interpretation_record_field_table_matches_semantic_pipeline():
     """semantic-pipeline.md §Record is the field table — the schema mirrors it exactly."""
     rec = Schemas["InterpretationRecord"]
+    # §Record table + AMENDMENT 2026-12-02 (§10 Recognition): recognition
+    # joins as the ONE optional key -- required stays the 8-field roster.
     assert set(rec["properties"]) == {
         "interpretation_id", "run_id", "methodology", "dev_activity",
         "evidence", "supersedes", "produced_by", "created_at",
+        "recognition",
     }
-    assert set(rec["required"]) == set(rec["properties"])  # stored record: all fields present
+    assert set(rec["required"]) == set(rec["properties"]) - {"recognition"}
     ev = rec["properties"]["evidence"]["items"]
     assert ev["properties"]["type"]["enum"] == ["fingerprint", "declared"]  # ADR-0002, no third kind
 
@@ -423,3 +437,278 @@ def test_integration_contract_exists_with_pinned_sections():
         "MUST",
     ):
         assert token in text, f"integration-contract.md missing required mention: {token!r}"
+
+
+# ============================================================================
+# v0.0.6 Task 3 — contract amendment 2026-12-02 (ledger-R5, OWNER-approved
+# additive). Two faces pinned here:
+#   (i)  the UNTOUCHED surface (Event Protocol + ingest + everything except
+#        RunDetail/InterpretationRecord) is hash-pinned against BASE
+#        7a91152 — canonical-JSON sha256;
+#   (ii) the two amended schemas accept the REAL Task-2 wire outputs
+#        (built in-process through the genuine ingest -> query path),
+#   (iii) reject: any undeclared extra key (additionalProperties:false is
+#        still ON), garbage steps content, and any drift in the required
+#        lists (byte-identical vs BASE);
+#   (iv) the T2 jsonschema accommodation (F-T2-R1) is GONE — source scan
+#        for its two helper names anywhere in argus/ or tests/ (assembled
+#        tokens below, so this banner cannot self-match).
+# Dev-only deps; product code untouched by this section (conftest isolation
+# applies via the module-level fixture below).
+# ----------------------------------------------------------------------------
+
+BASE = "7a91152"  # v0.0.6 T1+T2 merged; amendment text pins its hashes
+
+AMENDED = {"RunDetail", "InterpretationRecord"}
+EDITABLE_EXCUSE = ("ledger-R5 amendment 2026-12-02: only these two schemas "
+                   "may carry additive READ keys")
+
+
+def _canon(obj) -> str:
+    return json.dumps(obj, sort_keys=True, separators=(",", ":"))
+
+
+#: sha256 over canonical-JSON of EVERY component except the two amended
+#: ones (aggregate — a single byte of drift anywhere on the Event
+#: Protocol/ingest/other-read surface changes this digest).
+FROZEN_AGGREGATE_SHA256_BASE = (
+    "47e9179fb1c408514773a46b7212b62d266bd3c088d0c5272eea6878f82960de")
+#: per-component pins for the load-bearing trio pair (protocol + ingest
+#: request/response), broken out so a failure names the culprit component.
+FROZEN_COMPONENT_SHA256_BASE = {
+    "CanonicalEvent": "08c5ecf7f8d0f515085cc027ee570ab9a6c2628e28437ec9ee04c580b1d669f0",
+    "EventSource": "6934101973930276f033b97b7c35cce99948d344debef20cbaea5b44b0f485a7",
+    "EventKind": "5e997a50f2772b3c1d6d54c3a7a4f88dd43b4737db784641198d7e40f79c2af8",
+    "IngestRequest": "48dcf732b0f4ecfa625dfecdd1b8a41e28d6e12580a38b11e3a3b71b9a4bbdf1",
+    "IngestResponse": "ea16889dbf6b53c09e2932e7b1e4efd42f042efa39057d75acbd440414978ba1",
+}
+#: required lists, verbatim from BASE (order included — "byte-identical").
+BASE_RUN_DETAIL_REQUIRED = ["run_id", "title", "started", "methodology",
+                            "stages"]
+BASE_RECORD_REQUIRED = ["interpretation_id", "run_id", "methodology",
+                        "dev_activity", "evidence", "supersedes",
+                        "produced_by", "created_at"]
+#: the FULL frozen steps shape (ledger-R5 freeze — check against the
+#: schema, not a wire sample, so the shape itself is contractual here).
+FROZEN_STEPS_SHAPE = {
+    "phases": [{
+        "phase": "design",
+        "status": "done",
+        "span": {"start": "2026-05-01T00:00:01+00:00",
+                 "end": "2026-05-01T00:00:01+00:00"},
+        "instances": [{
+            "marker": "superpowers:brainstorming",
+            "skill": "brainstorming",
+            "event_id": "01960000-0000-7000-8000-000000000001",
+            "seq": 1,
+            "ts": "2026-05-01T00:00:01+00:00",
+            "worker_id": "t3rail",
+            "ordinal": 1,
+        }],
+    }],
+    "order_notes": [{"from_phase": "finish", "to_phase": "implement"}],
+}
+
+
+def test_event_protocol_and_ingest_components_hash_pinned_to_base():
+    frozen = {n: s for n, s in Schemas.items() if n not in AMENDED}
+    assert not set(frozen) ^ set(Schemas) - AMENDED  # roster sanity
+    agg = hashlib.sha256(_canon(frozen).encode()).hexdigest()
+    assert agg == FROZEN_AGGREGATE_SHA256_BASE, (
+        "AMENDED-schema-EXCLUSIVE touch detected on the frozen surface — "
+        f"{EDITABLE_EXCUSE}; every OTHER component is zero-diff vs BASE "
+        f"{BASE}")
+    for name, want in FROZEN_COMPONENT_SHA256_BASE.items():
+        got = hashlib.sha256(_canon(Schemas[name]).encode()).hexdigest()
+        assert got == want, f"{name} drifted vs BASE {BASE}"
+
+
+def test_amendment_required_lists_byte_identical_vs_base():
+    assert Schemas["RunDetail"]["required"] == BASE_RUN_DETAIL_REQUIRED
+    assert Schemas["InterpretationRecord"]["required"] == BASE_RECORD_REQUIRED
+
+
+def test_amendment_adds_optional_keys_only():
+    for name in AMENDED:
+        sch = Schemas[name]
+        assert sch["additionalProperties"] is False, (
+            f"{name}: additionalProperties:false must STAY on")
+        assert "recognition" in sch["properties"], f"{name}: recognition key"
+        assert "recognition" not in sch["required"], EDITABLE_EXCUSE
+    rd = Schemas["RunDetail"]
+    for key in ("steps", "verification_hints"):
+        assert key in rd["properties"], f"RunDetail missing {key}"
+        assert key not in rd["required"], EDITABLE_EXCUSE
+    rec = rd["properties"]["recognition"]
+    assert rec["type"] == ["string", "null"]      # null = legacy surfacing
+    assert rec["enum"] == ["recognized", "insufficient-evidence",
+                           "unrecognized", "unknown", None]
+    ir = Schemas["InterpretationRecord"]["properties"]["recognition"]
+    assert ir["type"] == ["string", "null"]
+    assert ir["enum"] == rec["enum"]
+
+
+def test_steps_object_shape_frozen_verbatim():
+    steps = Schemas["RunDetail"]["properties"]["steps"]
+    assert steps["type"] == "object" and steps["additionalProperties"] is False
+    assert set(steps["properties"]) == {"phases", "order_notes"}
+    assert set(steps["required"]) == {"phases", "order_notes"}
+    ph = steps["properties"]["phases"]["items"]
+    assert set(ph["properties"]) == {"phase", "status", "span", "instances"}
+    assert set(ph["required"]) == {"phase", "status", "span", "instances"}
+    assert ph["properties"]["status"]["enum"] == [
+        "done", "failed", "running", "unknown", "unobserved"]  # §5.2 F-T1-R1
+    span = ph["properties"]["span"]
+    assert span["type"] == ["object", "null"]
+    assert set(span["properties"]) == {"start", "end"}
+    assert span["properties"]["start"]["type"] == ["string", "null"]
+    inst = ph["properties"]["instances"]["items"]
+    assert set(inst["properties"]) == {"marker", "skill", "event_id", "seq",
+                                       "ts", "worker_id", "ordinal"}
+    assert set(inst["required"]) == set(inst["properties"])
+    notes = steps["properties"]["order_notes"]["items"]
+    assert set(notes["properties"]) == {"from_phase", "to_phase"}
+    hints = Schemas["RunDetail"]["properties"]["verification_hints"]
+    assert hints["type"] == "array"
+    item = hints["items"]
+    assert set(item["properties"]) == {"hint", "event_id", "ts", "ok"}
+    assert set(item["required"]) == {"hint", "event_id", "ts", "ok"}
+    assert item["additionalProperties"] is False
+    assert item["properties"]["ok"]["type"] == ["boolean", "null"]
+
+
+def test_frozen_steps_shape_example_validates():
+    payload = {"run_id": "t3rail", "title": None, "started": None,
+               "methodology": "superpowers", "stages": [],
+               "steps": FROZEN_STEPS_SHAPE}
+    errors = list(validator("RunDetail").iter_errors(payload))
+    assert not errors, "; ".join(map(error_text, errors))
+
+
+# ---- (ii) real Task-2 wire outputs, built in-process -----------------------
+
+def _t3_mk_event(run, seq, kind, payload, ts, worker=None):
+    eid = new_event_id()
+    trace = {"run_id": run}
+    if worker is not None:
+        trace["worker_id"] = worker
+    return {"event_id": eid, "occurred_at": ts,
+            "source": {"runtime": "hermes", "native_id": f"n-{eid[:8]}",
+                       "native_type": "message",
+                       "raw_ref": f"raw://live/{eid}"},
+            "trace": trace, "seq": seq, "kind": kind, "payload": payload}
+
+
+def _t3_batch(*events):
+    return {"events": list(events), "origin": "live"}
+
+
+@pytest.fixture(autouse=True)
+def _t3_isolated_argus_data(tmp_path, monkeypatch):
+    monkeypatch.setenv("ARGUS_DATA", str(tmp_path / "data"))
+
+
+@pytest.fixture
+def t3_wire(tmp_path):
+    """A REAL superpowers rail through the genuine doors: ingest_events ->
+    Store -> run_detail/latest_interpretation (Task 2 code, no fixtures
+    from test_backend_api to keep this file standalone). SYNTHETIC."""
+    ts = "2026-05-01T00:00:%02d+00:00"
+
+    def sk(seq, skill):
+        return _t3_mk_event("t3rail", seq, "tool_call", {
+            "name": "skill_view",
+            "args_excerpt": '{"skill": "superpowers:%s"}' % skill}, ts % seq)
+
+    store = Store(tmp_path / "argus.db")
+    ingest_events(store, _t3_batch(
+        _t3_mk_event("t3rail", 0, "run_started",
+                     {"title": "rail", "model": "m"}, ts % 0),
+        sk(1, "brainstorming"),
+        sk(2, "executing-plans"),
+        _t3_mk_event("t3rail", 3, "tool_call", {
+            "name": "terminal", "args_excerpt": '{"command": "pytest -q"}'},
+            ts % 3),
+        _t3_mk_event("t3rail", 4, "tool_result", {
+            "name": "terminal", "ok": True, "text_excerpt": "1 passed"},
+            ts % 4),
+        sk(5, "verification-before-completion"),
+        _t3_mk_event("t3rail", 6, "run_status", {"status": "done"}, ts % 6),
+    ))
+    detail = run_detail(store, "t3rail")
+    record = store.latest_interpretation("t3rail")
+    store.close()
+    return detail, record
+
+
+def test_real_wire_run_detail_validates_strict(t3_wire):
+    detail, _ = t3_wire
+    assert detail["recognition"] == "recognized"
+    assert "steps" in detail and "verification_hints" in detail  # gate open
+    errors = list(validator("RunDetail").iter_errors(detail))
+    assert not errors, "; ".join(map(error_text, errors))
+
+
+def test_real_wire_record_validates_strict_both_generation_paths(t3_wire):
+    _, record = t3_wire
+    assert record["recognition"] == "recognized"
+    errors = list(validator("InterpretationRecord").iter_errors(record))
+    assert not errors, "; ".join(map(error_text, errors))
+    # old-generation record (pre-ALTER): the key is simply ABSENT — still
+    # legal (additive-only; absence == not asserted).
+    legacy = {k: v for k, v in record.items() if k != "recognition"}
+    errors = list(validator("InterpretationRecord").iter_errors(legacy))
+    assert not errors, "; ".join(map(error_text, errors))
+    # null surfacing of a legacy-NULL column is ALSO legal (§Recognition).
+    assert validator("InterpretationRecord").is_valid(record | {"recognition": None})
+
+
+def test_run_detail_rejects_undeclared_extra_key(t3_wire):
+    detail, _ = t3_wire
+    assert validator("RunDetail").is_valid(detail)
+    assert not validator("RunDetail").is_valid(detail | {"garbage": 1})
+
+
+def test_run_detail_rejects_garbage_steps_content(t3_wire):
+    """R1 escape-hatch pin: steps content must ACTUALLY be schema-checked.
+    Re-adding the T2 strip shim makes this RED (a stripped payload can no
+    longer be rejected on the status enum)."""
+    detail, _ = t3_wire
+    bad = json.loads(json.dumps(detail))
+    assert bad["steps"]["phases"], "fixture must carry a real phase row"
+    bad["steps"]["phases"][0]["status"] = "banana"
+    errors = list(validator("RunDetail").iter_errors(bad))
+    assert errors, "garbage steps status validated clean — schema blind"
+    assert any(e.validator == "enum" and "banana" in str(e.message)
+               or "banana" in error_text(e) for e in errors), \
+        "; ".join(map(error_text, errors))
+
+
+def test_t2_jsonschema_accommodation_is_gone():
+    """F-T2-R1 (binding entry condition): the T2 jsonschema accommodation
+    is DELETED in this commit — strict validation rides the real schema.
+    Source scan over every tracked .py in argus/ and tests/ (tokens
+    assembled below so this pin's own source never self-matches)."""
+    tokens = ("_strip_" + "additive", "validate_" + "v006")
+    hits = []
+    for root in (ROOT / "argus", ROOT / "tests"):
+        for py in sorted(root.rglob("*.py")):
+            text = py.read_text(encoding="utf-8")
+            for token in tokens:
+                if token in text:
+                    hits.append(f"{py.relative_to(ROOT)}: {token}")
+    assert not hits, f"T2 accommodation still wired in: {hits}"
+
+
+def test_semantic_pipeline_amendment_sections_landed():
+    text = (ROOT / "contracts" / "semantic-pipeline.md").read_text(
+        encoding="utf-8")
+    for token in ("§Recognition", "§Derivation", "§Revision",
+                  "amendment", "2026-12-02", "OWNER-approved",
+                  "insufficient-evidence", "unobserved",
+                  "verification_hints", "order_notes"):
+        assert token in text, f"semantic-pipeline.md missing {token!r}"
+    # original §§1-9 stay verbatim (additive-only): the v0.0.2.1 header line
+    assert "## 1. §Record" in text and "## 8. §Store" in text
+    # UI wording is presentation, NOT contract (Roy 修正 2 registered)
+    assert "非契約" in text or "not contractual" in text.lower()

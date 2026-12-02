@@ -35,7 +35,7 @@ REDLINE_SENTINELS = {
     "collector/spool.py":
         "968f85e14d80d7311e2acd286bc0e6312c4386c20038c3a610948a63ed83642e",
     "contracts/argus.openapi.yaml":
-        "ef94424760026e60c1bc25e94305ac6b2dfef3388c85ff819882ef94dd90fd25",
+        "17c779bdebd2702375198feaf057a40066cadaf46078db76991b13c6729fce59",
     "argus/backend/normalizers/maps/hermes.toml":
         "5c1b33c148a59081d9c8d0768b3bc1cde8a0feae6e0a79c8b2df34334974fe27",
 }

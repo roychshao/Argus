@@ -4,6 +4,35 @@ All versions ship as local annotated tags on branch history (no remote);
 detail per blade lives in `docs/ROADMAP.md` and
 `docs/superpowers/plans/*-ledger.md`.
 
+## Unreleased — v0.0.6 Task 3: contract amendment (2026-12-02)
+
+**AMENDMENT 2026-12-02 (v0.0.6), OWNER-approved additive** (Roy 12/02:
+contract touch limited to additive; no existing consumer, Event Protocol,
+or collector contract may break — pinned). Code-before-contract: this
+blade ratifies the wire shapes Task 2 already ships; product code zero
+diff (the T2 jsonschema test accommodation F-T2-R1 is retired: responses
+now validate against the REAL schema, nested `steps`/`hints` content
+included).
+
+- `contracts/semantic-pipeline.md` — append-only addendum: §10
+  §Recognition (four-state ladder table; UI wording explicitly non-
+  contractual per Roy amendment 2; import/live arm asymmetry registered
+  as observed fact, not a bug to fix; legacy-NULL read-time fallback,
+  never a rewrite), §11 §Derivation (`steps`/`verification_hints` are
+  query-time views — not stored, not revision-compared; the ledger-R5
+  output shape frozen verbatim; declared evidence never a step; markers
+  locate but never establish status; orphan canonicals skipped;
+  `unobserved` is a display state), §12 §Revision amendment (comparison
+  tuple now `(methodology, dev_activity, recognition)`; original §§1–9
+  untouched).
+- `contracts/argus.openapi.yaml` — `RunDetail` gains OPTIONAL
+  `recognition` (string|null, four-state enum), `steps` (frozen
+  derivation-output object), `verification_hints` (array);
+  `InterpretationRecord` gains OPTIONAL `recognition`; both `required`
+  lists and every other component byte-identical vs BASE — hash-pinned
+  in `tests/test_contracts.py` (aggregate digest over all unamended
+  components + per-component pins for the protocol/ingest trio).
+
 ## v0.0.5 — Hermes Collector Plugin (push) — 2026-12-02
 
 Real-time event push replaces scheduled pulling as the primary Hermes

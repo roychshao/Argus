@@ -60,35 +60,13 @@ def validate(name, payload):
     jsonschema.Draft202012Validator(schema).validate(payload)
 
 
-#: v0.0.6 T2 accommodation (openapi finalisation is T3, design §6 — and
-#: contracts/ is this blade's red line, pinned in test_storage_migration_
-#: v006). The additive READ keys ride the wire NOW: RunDetail gains
-#: recognition/steps/verification_hints, interpretation records gain
-#: recognition. validate_v006 keeps the OLD contract fully strict — the
-#: payload is validated after removing EXACTLY these declared-optional keys
-#: (a drift in any pre-existing field still REDs), and the extra-set
-#: assertion makes any UNDECLARED additive key fail here. R-B wire
-#: discipline: the new keys never appear in the schema's required lists
-#: (contracts frozen -> they cannot be required -> absence-safe, review
-#: focus 5's server-side half is T3's contract test).
-V006_RUNDETAIL_ADDITIVE = {"recognition", "steps", "verification_hints"}
-V006_RECORD_ADDITIVE = {"recognition"}
-
-
-def _strip_additive(obj, keys):
-    if isinstance(obj, dict):
-        return {k: _strip_additive(v, keys) for k, v in obj.items()
-                if k not in keys}
-    if isinstance(obj, list):
-        return [_strip_additive(v, keys) for v in obj]
-    return obj
-
-
-def validate_v006(name, payload, additive):
-    extra = set(payload) - set(Schemas[name]["properties"])
-    assert extra <= additive, (
-        f"undeclared additive keys on {name}: {extra - additive}")
-    validate(name, _strip_additive(payload, additive))
+#: v0.0.6 T3 (F-T2-R1 carried fix): the T2 jsonschema accommodation is
+#: DELETED here — the amendment is now in contracts/argus.openapi.yaml
+#: (AMENDMENT 2026-12-02, OWNER-approved additive), so every response on
+#: the wire validates against the REAL schema, steps/hints content
+#: included (the recursive-strip blind spot over nested undeclared keys
+#: is closed: additionalProperties:false permits ONLY the declared keys,
+#: and those are now schema-checked, not stripped).
 
 
 def load_example(fname):
@@ -522,8 +500,9 @@ def _detail_run(client):
 def test_run_detail_contract_shape_and_worker_grouping(client):
     out = post_ok(client, _detail_run(client))
     detail = client.get("/api/v1/runs/det").json()
-    # v0.0.6 T2: additive read keys ride the wire; schema lands in T3
-    validate_v006("RunDetail", detail, V006_RUNDETAIL_ADDITIVE)
+    # T3 amendment landed: the real schema validates the real wire (T2
+    # accommodation F-T2-R1 retired -- see header note above).
+    validate("RunDetail", detail)
     stages = detail["stages"]
     assert [s["name"] for s in stages] == ["main", ""]      # R-L labels
     assert all(s["kind"] == "other" for s in stages)        # known v0.0.3
@@ -620,11 +599,11 @@ def test_interpretation_current_none_then_declared_revision(client, store,
     assert hist[0]["supersedes"] is None
     assert hist[1]["supersedes"] == hist[0]["interpretation_id"]
     for rec in hist:
-        # v0.0.6 T2: record gains the additive recognition key (schema in
-        # T3); the pre-existing field set must stay EXACT (drift pin).
-        validate_v006("InterpretationRecord", rec, V006_RECORD_ADDITIVE)
-        assert set(rec) - V006_RECORD_ADDITIVE == set(
-            Schemas["InterpretationRecord"]["properties"])
+        # T3 amendment: strict real-schema validation + exact field-set
+        # drift pin (recognition is now a DECLARED optional property).
+        validate("InterpretationRecord", rec)
+        assert set(rec) <= set(Schemas["InterpretationRecord"]["properties"])
+        assert set(Schemas["InterpretationRecord"]["properties"]) - {"recognition"} <= set(rec)
 
 
 def test_interpretation_fingerprint_via_live_ingest(client):
@@ -1300,7 +1279,7 @@ def _rail_batch(run="spw", tail=None):
 def test_run_detail_superpowers_carries_steps(client, store):
     post_ok(client, _rail_batch())
     detail = client.get("/api/v1/runs/spw").json()
-    validate_v006("RunDetail", detail, V006_RUNDETAIL_ADDITIVE)
+    validate("RunDetail", detail)
     assert detail["recognition"] == "recognized"
     assert detail["methodology"] == "superpowers"
     steps = detail["steps"]                      # descriptor present -> keys
@@ -1339,6 +1318,30 @@ def test_run_detail_superpowers_carries_steps(client, store):
     assert "steps" not in row and "recognition" not in row
 
 
+def test_run_detail_wire_steps_content_is_schema_checked(client, store,
+                                                         monkeypatch):
+    """F-T2-R1 escape-hatch pin (T3): steps rides the REAL schema on the
+    REAL wire -- a run whose derivation emits phases[0].status='banana'
+    MUST be contract-rejected end-to-end. Re-adding the T2 strip shim
+    makes this RED (a stripped payload can never be rejected on the
+    status enum). SYNTHETIC mutation of the query-time derivation only;
+    stored facts and the record are untouched."""
+    post_ok(client, _rail_batch())
+    import argus.steps as _steps
+    real = _steps.derive_steps
+
+    def banana(events, markers_by_event, workflow):
+        out = real(events, markers_by_event, workflow)
+        out["phases"][0]["status"] = "banana"
+        return out
+
+    monkeypatch.setattr(_steps, "derive_steps", banana)
+    detail = client.get("/api/v1/runs/spw").json()
+    assert detail["steps"]["phases"][0]["status"] == "banana"  # wire carries it
+    with pytest.raises(jsonschema.ValidationError):
+        validate("RunDetail", detail)
+
+
 def test_run_detail_plain_run_derivation_keys_absent(client):
     """Review focus 4/5 + mutation knife (iii): no methodology -> the
     steps/verification_hints keys are ABSENT (never null, never []);
@@ -1352,7 +1355,7 @@ def test_run_detail_plain_run_derivation_keys_absent(client):
         mk_event("pln", 2, kind="run_status", payload={"status": "done"},
                  ts=ts % 2)))
     detail = client.get("/api/v1/runs/pln").json()
-    validate_v006("RunDetail", detail, V006_RUNDETAIL_ADDITIVE)
+    validate("RunDetail", detail)
     assert detail["recognition"] == "unrecognized"
     assert "steps" not in detail
     assert "verification_hints" not in detail
