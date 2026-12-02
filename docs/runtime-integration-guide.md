@@ -208,3 +208,51 @@ pin 死的 StatsResponse 沒有 runtime roster 欄，而往 InstanceInfo 加欄*
 registry 介面缺了你要的一个槽位：开 issue 补 spec，而不是在核心塞
 `if runtime_id == …` 分支（方向 lint 与 hash proof 会把这种写法当场打红，
 两案都已在 CI 演过 mutation）。
+
+## 附錄：Collector plugin 面（v0.0.5 T1，`collector/`）
+
+Argus 自帶的第一方 push 集成：裝進 Hermes 的 plugin（`~/.hermes/plugins/argus-collector/`，
+分發 runbook 於 T4），經**官方 observer hooks** 收事件 → `collector/mapper.py` 轉
+Event Protocol → `POST /ingest`（`origin:"live"`，正門，契約零改動）；失敗落
+`collector/spool.py`（本機 append-only JSONL，§5 發送端義務，T2 硬化）。
+
+對映表（单一事實源＝`collector/mapper.py` 模組 docstring；鉤子欄位出處
+[developer-guide/observer-hooks](https://hermes-agent.nousresearch.com/docs/developer-guide/observer-hooks)，2026-12-02 抓取查證）：
+
+| hook | 產出 |
+|---|---|
+| `on_session_start` | `run_started`（child 身份改由 `subagent_start` 承擔——與 importer 臂 `_session_events` 同規則） |
+| `pre_tool_call` / `post_tool_call` | `tool_call` / `tool_result` 成對（同 `tool_call_id`，承載於 metadata——payload 欄位集契約凍結）；`status∈ok\|error\|blocked\|cancelled` → `ok:bool` + metadata 鏡像 |
+| `post_llm_call` | `message`×2（user/assistant；空側省略）——契約 kind 正好忠實，無需 UNKNOWN 規則 |
+| `subagent_start` / `subagent_stop` | `worker_spawned` / `worker_status`（child_status 走 importer 同款 `status_map`，語義跨臂一致） |
+| `on_session_end` | `run_status`（status 永在：completed→done、interrupted→interrupted、fail marker→failed、無證據→**unknown**，絕不默認 done） |
+| `on_session_reset` | T1 不產事件，只記 FK 連結供 run_id 根走（對帳由 T3 接管） |
+
+身份決定性：`run_id` ＝ root session id（`derive_run_id` ＝ importer 臂
+`_root_of` 的同規則雙生；交叉驗證測試
+`tests/test_collector_live_loop.py::test_same_session_same_run_id_across_arms`，
+mutation 紅線：改成每事件隨機 uuid 該測試即紅）。`event_id` 源頭 mint
+（`argus.events.new_event_id`，§ID/§Assignment Matrix live 列）；`raw_ref`
+＝ `raw://live/<event_id>`。
+
+F2 裁定（ledger 12/02）：`origin:"live"` 與隱私檔次 `tier` 放進既有
+`CanonicalEvent.metadata`——openapi 該欄 `type: object,
+additionalProperties: {}` 為**既有自由欄**，非 schema 凍結面；批次層
+`origin` 欄（IngestRequest required）不變。contracts/ 零 diff。
+
+fail-open 紀律：`plugin_entry.Collector.handle()` 包全部鉤子回呼——任何
+collector 內部異常：宿主零傳播（測試注入八鉤子各炸一次）、事件落 spool
+（`_undelivered_hook` 記錄，不靜默丟棄）、log 只名 hook＋exception 類別，
+**絕不帶 payload 內容**。
+
+### UNVERIFIED（GX10／沙箱 Hermes 首跑待核對——皆收斂於 `plugin_entry.py` 適配層）
+
+- **U1** `register(ctx)` 是否傳設定面（plugin.yaml `config_schema` → ctx）；現行以 env/顯式 config 注入。
+- **U2** child session 是否亦觸發 `on_session_start/end` 及其與 `subagent_*` 的順序（mapper 規則：已註冊為 child 者不產 run 事件）。
+- **U3** `on_session_*`/`subagent_*` 欄位在不同 host build 的可得性（docs 措辭 "where available"／"role/status fields"）。
+- **U4** `plugin_data_dir()`/`ctx.state` 持久面——spool 路徑現預設 `~/.hermes/plugin-data/argus-collector/spool.jsonl`。
+- **U5** `on_session_reset` 後 state.db 是否以 parent FK 連結新舊 id（影響 run_id 根走與 importer 臂收斂點；T3 對帳定案）。
+
+背景執行緒＝官方預期的 offload 模式（observer-hooks §Performance）；測試以
+`background=False` ＋顯式 `pump()` 取決定性。延遲量測（hook→SSE 可見 p50/p95）
+屬 T4 的 live e2e 步驟。
