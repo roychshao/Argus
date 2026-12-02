@@ -157,10 +157,10 @@ Interpretation Store 的每條記錄 **MUST** 恰好帶下列欄位（ADR-0001 �
   `recognition`，值域四態，判據一律引用**事實流可查事件**，不按 status
   值猜測子狀態（ADR-0002 不猜測鐵律的延伸）：
 
-| recognition | 條件（全部為 canonical 事件級事實，依序判，先命中先得） |
+| recognition | 條件（全部為 canonical 事件級事實）；求值順序：零 canonical 事件之防守格（`unknown`）**先於**其餘各判——無事件即無 `run_status` 可言，不得落入 insufficient 格——其餘依表列順序先命中先得 |
 |---|---|
 | `recognized` | 指紋命中或 registered-declared 命中（現況 §Evidence 路徑） |
-| `insufficient-evidence` | 零命中 ∧（無任何 `run_status` 事件 ∨ 最新 `run_status` ∈ {running, interrupted, timed_out}） |
+| `insufficient-evidence` | 零命中 ∧（無任何 `run_status` 事件 ∨ 最新 `run_status` ∈ {running, interrupted, timed_out, unknown}） |
 | `unrecognized` | 零命中 ∧ 最新 `run_status` ∈ {done, failed} |
 | `unknown` | 該 run 零 canonical 事件（僅 store 級可達的防守格——API 列舉出自 canonical，正常路徑不存在此 run） |
 
