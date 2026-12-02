@@ -203,9 +203,18 @@ class CollectorMapper:
 
     def _pre_tool_call(self, kw):
         sid = self._sid(kw)
+        name = _str_or_none(kw.get("tool_name"))
+        if name is None:
+            # F-3 (task-1-review): ToolCallPayload.required == [name]
+            # (openapi:493-497). A payload without tool_name cannot root a
+            # contract-valid tool_call — refuse at the mapper edge (ValueError,
+            # à la _sid); the fail-open wrapper spools it as an _undelivered_hook
+            # trace, the door never sees a schema-invalid event.
+            raise ValueError("pre_tool_call without tool_name (contract-required "
+                             "payload 'name' is never fabricated — iron law 2)")
         args = _json_args(kw.get("args"))
         return [self._event("tool_call", "pre_tool_call", sid, kw,
-                            payload={"name": _str_or_none(kw.get("tool_name")),
+                            payload={"name": name,
                                      "args_excerpt": _excerpt(args, _mapping["args_excerpt_len"])
                                      if args else None})]
 

@@ -38,13 +38,32 @@ class CollectorConfig:
     background: bool = True                   # dedicated push thread (observer-hooks docs endorse offloading)
     poll_interval_s: float = 0.2
     timeout_s: float = 10.0
-    batch_max_events: int = 500               # openapi IngestRequest maxItems (door cap, §Retry split is T2)
+    batch_max_events: int = 500               # openapi IngestRequest maxItems (door cap; §Retry split)
+    batch_max_bytes: int = 3_500_000          # §Retry bullet 3 / integration-contract §2: 4 MB batch cap with envelope headroom
+    # ---- T2: reliability-spec §5/§Retry knobs -----------------------------
+    retry_base_s: float = 1.0                 # §Retry bullet 1: base 1s
+    retry_cap_s: float = 60.0                 # §Retry bullet 1: cap 60s
+    # §Retry names full jitter; the T2 brief pins a jitter-free schedule for
+    # deterministic retry-count tests, so jitter is an opt-in knob (T4 may
+    # flip the production default per the contract's stated rationale).
+    retry_full_jitter: bool = False
+    dead_letter_path: Path | None = None      # None -> sibling of spool_path
+    # Buffer size cap: reliability-spec §5 is SILENT on overflow strategy,
+    # so T2 chose fail-fast-on-newest + counter + dead-letter 'spool-cap'
+    # honest gap marking (task-2-report documents the ruling; global
+    # constraint "不可靜默丟棄" holds because the payload is preserved).
+    spool_max_bytes: int = 64 * 1024 * 1024
 
     def __post_init__(self):
         self.base_url = str(self.base_url).rstrip("/")
         if self.tier not in TIERS:
             raise ValueError(f"tier {self.tier!r} not in {TIERS}")
         self.spool_path = Path(self.spool_path)
+        # T2: dead-letter lives beside the spool, in collector-controlled
+        # space only (§5: the backend MUST NOT know the buffer exists).
+        self.dead_letter_path = (Path(self.dead_letter_path)
+                                 if self.dead_letter_path is not None
+                                 else self.spool_path.with_name("dead_letter.jsonl"))
 
     @classmethod
     def from_env(cls, environ=None) -> "CollectorConfig":
