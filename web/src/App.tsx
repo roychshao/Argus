@@ -4,9 +4,9 @@
 // switch; each frame bumps `liveTick`, which the views turn into a refetch
 // (invalidate), never a fake row insert.
 //
-// v0.0.3.2 T4 shell (design spec §4, binding): a fixed dark 240px SIDEBAR
-// at >=1024px (logo + version, Runs/資料源 nav with the accent active state,
-// the SSE status dot+word parked at the bottom); below 1024px it collapses
+// v0.0.3.2 T4 shell (design spec §4, binding): a dark 240px SIDEBAR band at
+// >=1024px (logo + version, Runs/資料源 nav with the accent active state,
+// the SSE status dot+word at the band foot); below 1024px it collapses
 // to a single top nav ROW with an aria-expanded disclosure — no drawer, no
 // lost actions (768-1023 flip added in T6 per CF-T6.1, see shellMode).
 // Content is fluid (no max-w cap) so RunsList can do its own
@@ -29,8 +29,9 @@ export function parseRoute(hash: string): { view: string; param?: string } {
 }
 
 // --- shell topology pure maps (App.test.ts pins the boundaries) -----------
-/** >=1024px keeps the fixed dark sidebar (240px). 768-1023px is the
- *  collapsed single-row top nav — CF-T6.1 (task-4 review F-1): at 768px the
+/** >=1024px keeps the dark sidebar band (240px, full document height).
+ *  768-1023px is the collapsed single-row top nav — CF-T6.1 (task-4 review
+ *  F-1): at 768px the
  *  240px rail left a 496px content column (< the 640px floor the runs table
  *  needs); narrowing the rail cannot reach 640 in this band, so the band
  *  flips to topnav (content = viewport - 32px padding = 736px @768). */
@@ -190,25 +191,35 @@ export default function App() {
   );
 
   if (mode === "sidebar") {
+    // Owner visual fix: the band is a NORMAL-FLOW flex column so it
+    // stretches to the FULL DOCUMENT height (a `fixed` aside was pinned to
+    // viewport height and left a cream gap under it on tall pages). The
+    // brand+nav block is `sticky top-0` so navigation stays reachable at
+    // every scroll position; the live indicator sits at the band FOOT
+    // (mt-auto) — on long pages that is the document bottom, the accepted
+    // trade-off of a continuous band (see task-5 report).
     return (
-      <div className="min-h-screen">
+      <div className="flex min-h-screen">
         <aside
-          className="sidebar-shell fixed top-0 bottom-0 left-0 flex flex-col py-3"
-          style={{ width: SIDEBAR_WIDTH_PX, zIndex: "var(--z-sidebar)" }}
+          className="sidebar-shell flex flex-col py-3"
+          style={{ flex: `0 0 ${SIDEBAR_WIDTH_PX}px`, width: SIDEBAR_WIDTH_PX,
+                   zIndex: "var(--z-sidebar)" }}
         >
-          <div className="px-2">
-            {brand}
-            {brandVersion}
+          <div className="sticky top-0">
+            <div className="px-2">
+              {brand}
+              {brandVersion}
+            </div>
+            <nav aria-label="主導覽" className="mt-4 flex flex-col gap-1 px-2">
+              {navLinks}
+            </nav>
           </div>
-          <nav aria-label="主導覽" className="mt-4 flex flex-col gap-1 px-2">
-            {navLinks}
-          </nav>
           <div className="mt-auto px-1 pt-3"
                style={{ borderTop: "var(--border-1) solid var(--color-sidebar-surface)" }}>
             <LiveDot status={liveStatus} />
           </div>
         </aside>
-        <main className="p-4" style={{ marginLeft: SIDEBAR_WIDTH_PX }}>
+        <main className="min-w-0 flex-1 p-4">
           {view}
         </main>
       </div>
