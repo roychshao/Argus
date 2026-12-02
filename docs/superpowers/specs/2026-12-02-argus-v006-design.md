@@ -3,7 +3,7 @@
 - 日期：2026-12-02（Roy 書面指令，四重點原文見 §2）
 - 基準：v0.0.5（tag `v0.0.5`，HEAD `fcd4199`；437 pytest（+1 環境 skip）/ 289 vitest 實測綠）
 - 狀態：**設計已核准（Roy 12/02：編序准＋契約觸點准，限定向後相容）**；實作依 plan `2026-12-02-argus-v006.md`。
-- 本檔取代 ROADMAP 原 v0.0.6「Artifact Intelligence」之排序——該版內容整段往後挪（見 §10 開放項 1），內容未刪除。
+- 版本編序（Roy 12/02 修正 3 定案）：本版＝v0.0.6；**v0.0.7 維持 Artifact Intelligence 原樣**（自原 v0.0.6 平移，內容不動）；Advanced Observability 因被擠一個洞而順延 v0.0.8——除這三節外 Roadmap 零重排。未來若需插版用 v0.0.5.1 位，現不需要。
 
 ## 1. Intent and the why
 
@@ -84,7 +84,7 @@ v0.0.5 已證明「加方法論不動 Core」的擴充縫成立，但可觀察�
 - **跳過（observed-absence）**＝descriptor 中該 phase 零實例 → phase 列顯示「未觀察到」。注意：`using-superpowers` bootstrap 由 harness 注入、常不落 tool_call 事件——零實例≠未執行，措辭需按 phase 分級（bootstrap 預設「來源通常不記錄」）。
 - **delegation**：API 路徑用 `trace.parent_worker_id` 分組（`query.py:119-129`，後端權威關聯；plugin  replay 路的 FK+goal 匹配屬另一視圖，不混用）＋live `subagent_start/stop` hooks（`collector/mapper.py:235-257`）→ child worker 掛到含 delegation 證據的 instance 下；child 事件與 parent 同 `run_id`（`normalizers/hermes.py:358-359`），sweep 天然涵蓋，child 內 marker 歸 child。
 - 時間：instance 用事件 `occurred_at`；phase 的 span＝其實例 ts 的 min/max；無 ts → `時間未提供`（既有紀律，不造時計）。
-- **完成判定**：phase「done」僅當其實例事件可展開到 raw 證據且 run 觀測完整（§5.4 事實判據）；marker 存在＋事件終態缺失 → 只列事實不定態。
+- **完成判定（Roy 12/02 修正 1）**：phase 狀態**只由事件判**，marker 只定位不出證據：參與該 phase 的 workers 之 `worker_status`/`run_status` 事件全為終態 ∧ 無 failed → `done`；任一在 running → `running`；否則 `unknown`。零實例 → `unobserved`。multi-worker phase＝實例所屬 worker 集合的聯集判定；重複 phase 與 rework 各自獨立實例列，狀態照事件不照敘事。
 
 ### 5.3 驗證線索（Outcome/Verification 本版刀）
 
@@ -101,8 +101,8 @@ v0.0.5 已證明「加方法論不動 Core」的擴充縫成立，但可觀察�
 | recognition | 條件（全部為 canonical 事件級事實，依序判） | UI 措辭 |
 |---|---|---|
 | `recognized` | 指紋命中或 registered-declared 命中（現況路徑） | 照方法論流程 |
-| `insufficient-evidence` | 零命中 ∧（無任何 `run_status` 事件 ∨ 最新 `run_status` ∈ {running, interrupted, timed_out}） | 「觀測未完整，暫無法判定」 |
-| `unrecognized` | 零命中 ∧ 最新 `run_status` ∈ {done, failed}（完整觀測後的否定結論） | 「觀測完整，未見已登記方法論之決定性證據」 |
+| `insufficient-evidence` | 零命中 ∧（無任何 `run_status` 事件 ∨ 最新 `run_status` ∈ {running, interrupted, timed_out}） | 「未觀察到 run 結束事件，未觀察到方法論證據——暫無法判定」 |
+| `unrecognized` | 零命中 ∧ 最新 `run_status` ∈ {done, failed} | 「已觀察到 run 結束；未觀察到已登記方法論之決定性證據」（Roy 修正 2：不寫「觀測完整」，不暗示資料齊全） |
 | `unknown` | 該 run 零 canonical 事件（僅 store 級可達——API 列舉出自 canonical，正常路徑不存在此 run；保留為防守格） | 「來源狀態未知」 |
 
 - **Arm 對稱性如實標**（builder-check #7）：歷史匯入路徑把 interrupted/timed_out **折疊為 failed**（`runtimes/hermes.py:94-95`），live 臂才保留 interrupted（`mapper.py:272-273`）→ 同一「中斷」的 run 走歷史匯入讀作 `unrecognized`、走 live 讀作 `insufficient-evidence`。這是事實流本身的差異，**不是 bug 要修**（修=動 normalizer=違穩定約束）；UI 在 record 標註 import 來源，判別表文件同步登記此 asymmetry。real data 從未出現 interrupted/timed_out（reliability-spec:96）→ 測試一律合成事件 store 級直插，fixture 標 synthetic。
@@ -173,7 +173,7 @@ e2e（`.superpowers/sdd-v006/e2e_v006.py`，沿用 v0.0.5 live uvicorn+vite prev
 
 ## 10. 開放項（Roy 裁決，其餘都已就地裁決）
 
-1. **版本編序**：✅ Roy 12/02 准——本版佔 v0.0.6，Artifact Intelligence 順延 v0.0.7（內容保留）。
+1. **版本編序**：Roy 12/02 准＋修正定案——本版佔 v0.0.6；v0.0.7＝Artifact Intelligence（內容保留，僅平移）；Advanced Observability 順延 v0.0.8（被迫的最小挪動，其餘不動）；插版預留 v0.0.5.1 位。
 2. **契約觸點**：✅ Roy 12/02 准——additive 為限，不得破壞既有 Consumer、Event Protocol 與 Collector 契約（此限定已入 plan Global Constraints 紅線）。
 
 ## 11. 已裁決事項（本設計內，不再問；含 builder-check 修正裁決）
