@@ -157,9 +157,17 @@ Argus 是一個 **Standalone、Local-first、Agent-Agnostic 的 Observability Pl
 - **本版 Scope（12/02 OWNER 加碼，主軸）**:
   - **Hermes Collector Plugin（push）**：把現行排程式 importer 升級為裝在 Hermes environment 的常駐 plugin——事件產生即轉 Event Protocol、POST /ingest 推送，帶離線 buffer＋retry（reliability-spec 既有義務，第一次被真正兌現）；importer 保留為歷史回填路徑（雙門紀律不動）。
   - 方法論擴充縫（原 12/01 改道內容）：superpowers adapter 維持現況（唯一在運作的 Methodology Adapter）;無決定性證據一律 `unrecognized`（ADR-0002,已達）。以 throwaway「假第二方法論」adapter fixture 證明新增方法論只需新增 adapter＋指紋表條目、零 Core diff（驗後移除）。方法論各自的剖面呈現機制（剖面欄=ADR-0003 §5）保留在碼、不接新方法論即不啟用。
+- **進度（12/02）— T1–T4 全數完成，實作完成待批**（tag `v0.0.5`；437 pytest + 1 環境性 skip（438 collected）+ 283 vitest；tsc/build 綠；**contracts/、backend 產品碼、web/、dashboard/ 全程零 diff**）。✅ 明細：
+  - **T1** plugin 骨架＋8 hooks→Event Protocol 對映＋同機 push 迴路（真後端）＋fail-open 八鉤子注入——`collector/`（新目錄，repo 頂層）。
+  - **T2** spool 硬化：reliability-spec §5 逐條兌現——dead-letter、repair-on-open、指數退避 1s→60s＋**full jitter 契約 MUST 為產品預設**（R-T2-1）、重啟續傳、413/count/bytes 三元切批、磁碟滿回滾。
+  - **T3** reconciler 對帳臂：messages.id 游標＋sessions content-hash 列舉雙腿（F-4 零訊息子 session 補漏）、fact-sig 跨臂去重（不用 event_id 相等——Q4）、SIGKILL 崩潰收斂恆等式（48=42+6+0，slot-exact == importer 終態）、F-R1 讓位規則（ledger live-origin 證據無限期遞延未結束快照）。驗證主場＝沙箱自有 Hermes（錨定表於 task-3-report；design「0 runs」前提已被盤上實測推翻）。
+  - **T4** 分發 runbook（`docs/collector-install.md`：wal 掛 CHECKLIST 第一項、day-1 conflict 浪潮＋邊界表、F-R3 寫序、cron 排程匯入 **DEPRECATED**＋一次性 onboarding 保留）、隱私檔次開關（`collector/skeleton.py`，full 預設 per-profile；**指紋通道存活 e2e 已證**——skeleton run 的 superpowers 標章與 fingerprint evidence 照常入面板，文字誠實缺席，後端零改動）、delivered-ledger 有界化（C2：未結束 run 全留／已結束留尾 8）、live e2e 延遲量測（同機環路 hook→SSE **p50≈13–28ms / p95≈18–38ms**，兩輪實測；`latency.json` 落盤）、方法論對稱補測（`tests/test_extensibility_fake_methodology.py`＋`fixtures/fakemethodology/`——「加方法論不動 Core」的 v0.0.4 T-symmetry 對照項，Core 檔 hash 釘選實證）。
+- **❌ 未完成（誠實清單）**：**GX10／Docker 全部 NOT RUN**——`docker/CHECKLIST.md` v0.0.5 清單 **0/8**（wal 第一項、F-R3 寫序、活檔併發 U6、sessions UPDATE 形態 U7…）待 Roy host 執行；**U6 沙箱 live 併發未證**（本機無正在寫 state.db 的 Hermes，以凍結快照＋合成同格式 home＋in-process 雙連接覆蓋語意）；U1–U4/U5 插件面 on-host 對照未結；多資料源聚合未啟動（下條）。
 - **⏭ 延後(原 v0.0.5 Scope,未刪除)**:Kanban-based 工作流語義、native/未結構化自動呈現——待 OWNER 決定納入第二方法論時啟動。
-- **Acceptance**:superpowers run 正確標註、其餘 unrecognized 走一般 Run/Event 視圖且資料完整;假 fixture 證明新增方法論不改 Core。
+- **⏭ 仍規劃（未刪除）**：Multi-Datasource / Multi-Instance 聚合——見下條，v0.0.5 範圍已明確不含它（12/02 OWNER 加碼主軸為 collector plugin）。
+- **Acceptance**:superpowers run 正確標註、其餘 unrecognized 走一般 Run/Event 視圖且資料完整;假 fixture 證明新增方法論不改 Core——**已達**（`test_extensibility_fake_methodology.py`）；collector 端 Acceptance（buffer 誠實鏈、雙臂冪等合流、fail-open 宿主無感、skeleton 指紋存活、延遲有數）以故障注入＋chaos＋live e2e 逐條實證（reports T1–T4）。
 - **Multi-Datasource / Multi-Instance（12/01 補記）**:跨 Argus Instance 聚合瀏覽規劃（Registry 已支援多條目註冊與切換——v0.0.3；聚合視圖本節才開始「實作」，現況如實標 Planned，不假設已存在）。
+- **Exit Criteria**:Roy 核准本版交付（tag `v0.0.5`，打在本地倉庫——無 remote；GX10 清單於 host close 與否不阻斷本 tag，依 12/02「GX10 轉選用」裁定）。
 
 ### v0.0.6 — Artifact Intelligence(依賴 v0.0.4)
 

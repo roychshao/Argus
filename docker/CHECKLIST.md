@@ -114,3 +114,37 @@ v0.0.3.2 清單（含 R-D1/R-D3-bind）一併 close。Dockerfile/compose 本版
    （Ruling F1——seed 是 operator 手動指令）。
 
 Status：**NOT RUN**（0/6）— 全項待 Roy host 執行；本清單即交付物之一。
+
+## v0.0.5 後續驗證清單（產出未執行 — Docker/GX10 NOT RUN by directive）
+
+collector plugin 為 Hermes 側安裝物（repo 內 `collector/`）；後端本體
+Dockerfile/compose 本版**零改動**。完整安裝步驟見 `docs/collector-install.md`；
+本節是 GX10／沙箱 Hermes 首跑的核對面。**wal 確認掛第一項**（design §1
+12/02 錨定修正：沙箱自證目標 journal=delete 已證游標等價，wal 假設僅
+GX10 待確認）。
+
+1. **state.db WAL 確認（第一項）**：GX10 上
+   `sqlite3 ~/.hermes/state.db 'PRAGMA journal_mode;'` → 記錄實際值。
+   wal → read-your-commits 假設如設計成立；delete → 沙箱等價論證適用
+   （單寫者 append-only＋AUTOINCREMENT 游標，task-3-report 錨定表）。
+2. **F-R3 寫序驗證**：Hermes 是否先 commit sessions 列、再寫該 session
+   的 message 列（跑一組含 subagent 的會話，比對雙臂終態）。反序會造成
+   子 session 事實永久錯根（run 分區發散）——沙箱寫序實測正確，真機待核。
+3. **活檔併發節奏（U6）**：collector 常駐 + 真實 Hermes 持續寫 state.db
+   ≥30 分鐘 → reconcile tick 無 error、dead-letter 無異常增長、游標單調。
+4. **sessions 列 UPDATE 形態（R2/U7）**：ended_at/end_reason 落地時機
+   （content-hash 列舉臂設計免疫，看一眼 grace/finalize 時序即可）。
+5. **cron 排程匯入退場**：確認主機上 importer 的 cron/systemd timer 條目
+   已移除（DEPRECATED，Roy 12/02 裁定）；一次性 onboarding 回填
+   （`python -m argus.backend.importer ~/.hermes`）照跑於安裝步驟 0。
+6. **day-1 conflict 浪潮判讀**：對舊家首啟 reconcile 時 dead-letter 出現
+   一批 seq-conflict 屬預期（runbook §3/§5 邊界表），tick2 起歸靜；
+   若第二個 tick 仍有新增 dead-letter＝非預期，回報。
+7. **安裝驗證**：plugin 進 `~/.hermes/plugins/argus-collector/` 後跑一會話
+   → `/api/v1/runs` 可見、`status()['spooled']` 回落 0。
+8. **skeleton 檔次（選用）**：某 profile 設 `ARGUS_COLLECTOR_TIER=skeleton`
+   → 該 run 的 dashboard 詳情：superpowers 標章與 fingerprint evidence
+   仍在（args 通道存活）、訊息本文誠實缺席。
+
+Status：**NOT RUN**（0/8）— 全項待 Roy host 執行；GX10 依 12/02 裁定轉
+**選用**（驗證主場＝沙箱自有 Hermes，已於 task-3-report 錨定表結算）。

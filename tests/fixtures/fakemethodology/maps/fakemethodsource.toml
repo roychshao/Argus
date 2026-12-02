@@ -1,0 +1,14 @@
+# Argus activity map for the `fakeflow` proof METHODOLOGY's carrier
+# runtime (v0.0.5 T4 — the map-file half of the 'a methodology =
+# registration data, not Core code' claim). Same grammar as every
+# runtime map (contracts/activity-taxonomy.md §Mapping): key = tool name
+# verbatim, value = closed §Vocabulary category — fakeflow_trace is
+# DELIBERATELY left unlisted to show a real map's UNKNOWN path survives
+# registration (values outside the closed set are filtered, never
+# invented).
+
+mapping_version = "fakeflow-v1"
+
+[tool]
+fakeflow_review = "REVIEW"
+fakeflow_run = "EXECUTE"

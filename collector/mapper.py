@@ -58,6 +58,8 @@ from datetime import datetime, timezone
 from argus.backend import runtimes_registry
 from argus.events import new_event_id
 
+from .skeleton import apply_tier
+
 # Verified-format helpers come through the sanctioned bridge (same objects
 # the normalizer uses — excerpts and status vocabularies stay arm-identical).
 _RT = runtimes_registry.runtime_module("hermes")
@@ -301,7 +303,7 @@ class CollectorMapper:
             parent_worker = str(self._parents[str(session_id)])
         if parent_worker is not None:
             trace["parent_worker_id"] = parent_worker
-        return {
+        event = {
             "event_id": event_id,
             "occurred_at": _now_iso(),
             "source": {"runtime": "hermes", "native_id": str(session_id),
@@ -312,6 +314,12 @@ class CollectorMapper:
             "payload": {k: v for k, v in payload.items() if v is not None},
             "metadata": meta,
         }
+        # R-COL-1 tier seam (design §2, T4): full == identity; skeleton
+        # strips the prose bodies but KEEPS the fingerprint whitelist
+        # channel (tool name + skill_view markers extracted from args).
+        # The metadata.tier marker is set above BEFORE the transform, so
+        # a skeleton run is honestly labelled regardless of its payload.
+        return apply_tier(event, self.config.tier)
 
 
 def _safe(hook: str) -> str:

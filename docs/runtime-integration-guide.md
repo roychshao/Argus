@@ -254,5 +254,29 @@ collector 內部異常：宿主零傳播（測試注入八鉤子各炸一次）�
 - **U5** `on_session_reset` 後 state.db 是否以 parent FK 連結新舊 id（影響 run_id 根走與 importer 臂收斂點；T3 對帳定案）。
 
 背景執行緒＝官方預期的 offload 模式（observer-hooks §Performance）；測試以
-`background=False` ＋顯式 `pump()` 取決定性。延遲量測（hook→SSE 可見 p50/p95）
-屬 T4 的 live e2e 步驟。
+`background=False` ＋顯式 `pump()` 取決定性。
+
+### T4 收尾追加（12/02）：分發、檔次、對帳面與實測延遲
+
+- **分發 runbook 已在檔**：`docs/collector-install.md`（安裝步驟、env 設定面、
+  GX10 驗證清單、cron 排程匯入 **DEPRECATED** 宣告＋一次性 onboarding
+  回填保留、day-1 conflict 浪潮與 fact-sig 邊界表）。
+- **隱私檔次 seam**：`collector/skeleton.py`。`CollectorConfig.tier`
+  （env `ARGUS_COLLECTOR_TIER`，per-profile）＝ `full`（預設）|
+  `skeleton`；mapper 與 reconciler **兩臂同一轉換**（否則跨臂 fact-sig
+  永不相遇）。skeleton 只留結構欄＋指紋白名單（tool name、args 內
+  marker 經 registry 即時指紋表抽取——未來方法論註冊即自動存活，本
+  模組零改動）。誠實鏈：`metadata.tier` 標記＋既有 evidence 文字路徑，
+  **後端/UI 零 diff**（`tests/test_collector_skeleton.py` 經真實門與真實
+  掃描器驗證）。
+- **對帳臂的 wire 形態**（消費方需知）：reconcile 推送走
+  `origin="historical_import"`＋dataset `reconcile`（既有 enum＋dataset
+  語法，零契約改動），事件層 `metadata.origin="reconcile"` 承載 provenance；
+  `metadata.tier`/`profile` 兩臂同規。
+- **delivered-ledger 有界化（C2）**：`delivered_ledger.jsonl`（spool 同目錄）
+  未結束 run 全留（F-R1 讓位證據）、已結束 run 留尾 8 行、>5000 行觸發
+  原子重寫——knob 在 `collector/config.py`；收斂真相由游標/清單/哈希腿
+  守護，trim 永不丟失既有事實（`tests/test_collector_ledger_trim.py`）。
+- **live e2e 延遲（同機環路，全速 hook 流＋真 uvicorn）**：
+  hook→SSE 可見 **p50 13–28ms / p95 18–38ms**（120 事件×兩輪；
+  `.superpowers/sdd-v005/latency.json`＋`e2e_v005.py` 可重跑）。

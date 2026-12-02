@@ -258,7 +258,9 @@ class Collector:
         # raises; fail-open).
         try:
             from .reconciler import append_ledger
-            append_ledger(self.config.ledger_path, batch, results, "live")
+            append_ledger(self.config.ledger_path, batch, results, "live",
+                          trigger=self.config.ledger_compact_trigger_lines,
+                          closed_tail=self.config.ledger_closed_tail_lines)
         except Exception as exc:
             _logger.warning("argus-collector: ledger write skipped (%s)",
                             type(exc).__name__)

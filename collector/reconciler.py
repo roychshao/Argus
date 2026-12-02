@@ -91,6 +91,7 @@ from argus.backend import runtimes_registry
 from argus.events import new_event_id
 
 from .config import CollectorConfig
+from .skeleton import apply_tier
 from .spool import Spool
 
 _logger = logging.getLogger("argus.collector.reconciler")
@@ -329,6 +330,13 @@ class Reconciler:
                     "reconcile_key": key,
                 })
                 ev["metadata"] = meta
+            # R-COL-1 tier seam on BOTH arms (T4): a skeleton-profile
+            # reconciler MUST NOT smuggle db-side prose through the same
+            # door the hooks arm skeletonized — and the fact-sig dedup
+            # needs the two arms' payloads to agree (a full-tier db
+            # message vs a skeleton-tier live message would never bridge).
+            # full == identity here (mapper/skeleton.apply_tier).
+            events = [apply_tier(e, self.config.tier) for e in events]
             raw["_key"] = key
             plan.append((raw, events))
             all_events.extend((raw, ev) for ev in events)
@@ -636,9 +644,13 @@ class Reconciler:
 # and the seq-conflict dead-letter path keeps that outcome visible.
 # --------------------------------------------------------------------------
 
-def append_ledger(path: Path | str, events, results, origin: str) -> int:
+def append_ledger(path: Path | str, events, results, origin: str, *,
+                  trigger: int | None = None,
+                  closed_tail: int | None = None) -> int:
     """Record pump/door outcomes; returns the number of lines written
-    (0 + a warning on any failure)."""
+    (0 + a warning on any failure). The line carries ``kind`` so the
+    C2 compaction can classify runs closed/OPEN without re-reading any
+    db (an accepted live run_status line IS the end-of-run fact)."""
     by_id = {e.get("event_id"): e for e in events if isinstance(e, dict)}
     n = 0
     try:
@@ -655,6 +667,7 @@ def append_ledger(path: Path | str, events, results, origin: str) -> int:
                     "event_id": res.get("event_id"),
                     "run_id": trace.get("run_id"),
                     "seq": ev.get("seq"),
+                    "kind": ev.get("kind"),
                     "disposition": res.get("disposition"),
                     "sig": fact_sig(ev),           # T3 cross-arm dedup key
                     "origin": origin,
@@ -667,7 +680,110 @@ def append_ledger(path: Path | str, events, results, origin: str) -> int:
         _logger.warning("argus-collector: delivery-ledger write failed (%s) — "
                         "reconcile falls back to cursor+manifest replay",
                         type(exc).__name__)
+        return n
+    # C2 (task-3-report concerns): bounded growth. Cheap line count first;
+    # the rewrite only happens past the trigger. Fail-open: a compaction
+    # surprise leaves the file EXACTLY as the append left it (growth is a
+    # cost ceiling, never a correctness path).
+    try:
+        compact_ledger(p, trigger=trigger, closed_tail=closed_tail)
+    except Exception as exc:
+        _logger.warning("argus-collector: ledger compaction skipped (%s)",
+                        type(exc).__name__)
     return n
+
+
+def _run_closed(rec: dict) -> bool:
+    """The run-CLOSED fact on a single ledger line: the hooks arm's own
+    END-OF-RUN event settled ACCEPTED (origin live — a reconcile-side
+    run_status mirrors the db row, it does not prove an arm that
+    STREAMED then ENDED; only live-origin lines ever feed the F-R1
+    defer, so only they may close a run)."""
+    return (rec.get("origin") == "live"
+            and rec.get("kind") == "run_status"
+            and rec.get("disposition") == "accepted")
+
+
+def trim_ledger(records, *, closed_tail: int = 8) -> list[dict]:
+    """The C2 bounded rule, deterministic and order-preserving (pure over
+    the record list; ``compact_ledger`` is the file face):
+
+    * a run is CLOSED once its lines contain an accepted live run_status
+      (_run_closed); its LAST ``closed_tail`` lines survive, older ones
+      drop;
+    * an OPEN run — still streaming, or never ended — keeps EVERY line.
+      This is the no-lost-truth half: the F-R1 defer reads only
+      live-origin evidence for the run, and trimming an open run's line
+      would silently re-open the grace-poison window (mutation gate ii).
+
+    Why closing on run_status is SOUND for coverage the ledger also
+    serves (cross-arm sig skipping): after a run ends, its db rows are
+    settled by the CURSOR + manifest + session-hash legs regardless of
+    what the ledger keeps — the ledger is the minimize-rejected
+    accelerator (task-3-report C2's own analysis), and a closed run's
+    tail still holds the run_status sig itself (the line is by
+    construction in the tail — the classification is a fixed point).
+    """
+    if closed_tail < 1:
+        closed_tail = 1
+    by_run: dict = {}
+    for i, r in enumerate(records):
+        by_run.setdefault(r.get("run_id"), []).append(i)
+    drop: set[int] = set()
+    for idxs in by_run.values():
+        if any(_run_closed(records[i]) for i in idxs):
+            drop.update(idxs[:-closed_tail])
+    return [r for i, r in enumerate(records) if i not in drop]
+
+
+def compact_ledger(path: Path | str, *, trigger: int | None = None,
+                   closed_tail: int | None = None) -> int:
+    """File face of trim_ledger: read, decide, atomically rewrite ONLY
+    when the file exceeds ``trigger`` settled lines. Torn lines are
+    dropped by the rewrite (same repair-on-open policy as the spool — a
+    lost line only re-opens one sig skip, cursor+manifest replay still
+    guards convergence). Returns the number of lines dropped (0 == no
+    rewrite); raises nothing that matters (callers fail-open)."""
+    trig = LEDGER_COMPACT_TRIGGER_LINES if trigger is None else int(trigger)
+    tail = LEDGER_CLOSED_TAIL_LINES if closed_tail is None else int(closed_tail)
+    p = Path(path)
+    try:
+        with open(p, "r", encoding="utf-8") as fh:
+            raw_lines = fh.read().splitlines()
+    except OSError:
+        return 0
+    if len(raw_lines) <= trig:
+        return 0
+    records = []
+    for ln in raw_lines:
+        ln = ln.strip()
+        if not ln:
+            continue
+        try:
+            rec = json.loads(ln)
+        except ValueError:
+            continue
+        if isinstance(rec, dict):
+            records.append(rec)
+    kept = trim_ledger(records, closed_tail=tail)
+    tmp = p.with_name(p.name + ".tmp")
+    with open(tmp, "w", encoding="utf-8") as fh:
+        for rec in kept:
+            fh.write(json.dumps(rec, sort_keys=True) + "\n")
+        fh.flush()
+        os.fsync(fh.fileno())
+    os.replace(tmp, p)
+    dropped = len(raw_lines) - len(kept)
+    if dropped > 0:
+        _logger.info("argus-collector: delivered ledger compacted — %d line(s) "
+                     "dropped (closed-run tails, %d kept; open runs untouched)",
+                     dropped, tail)
+    return dropped
+
+
+#: module defaults mirror config defaults (config owns the knob).
+LEDGER_COMPACT_TRIGGER_LINES = 5000
+LEDGER_CLOSED_TAIL_LINES = 8
 
 
 def _now() -> str:

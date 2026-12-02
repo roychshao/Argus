@@ -74,6 +74,18 @@ class CollectorConfig:
     # delivered-ledger: one line per SETTLED door outcome, written by
     # pump(); the cross-arm dedup signal (slots, not event_ids — review Q4).
     ledger_path: Path | None = None            # None -> beside the spool
+    # C2 (task-3-report concerns): the ledger's UNBOUNDED growth gets a
+    # bounded trim. Deterministic rule, no lost truth: a run is CLOSED
+    # once the ledger holds an ACCEPTED live-origin run_status line for it
+    # (the hooks arm's own end-of-run fact; the line is by construction in
+    # that run's tail, so the classification is a stable fixed point).
+    # Closed runs keep only their last `ledger_closed_tail_lines` lines;
+    # OPEN (still-streaming or never-ended) runs keep EVERY line — that is
+    # the F-R1 defer evidence (an unended snapshot may only be deferred
+    # while a live-origin line proves the hooks arm streams that run, so
+    # trimming one would re-open the grace-poison window).
+    ledger_compact_trigger_lines: int = 5000   # lines before a rewrite
+    ledger_closed_tail_lines: int = 8          # kept per closed run
 
     def __post_init__(self):
         self.base_url = str(self.base_url).rstrip("/")

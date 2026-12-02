@@ -36,6 +36,9 @@ pip install -e .[dev]                        # packaging added in blade 8
 
 # 1) import your Hermes history through the SAME door POST /ingest runs
 #    (ruling R-G — one implementation, no bypass):
+#    ONE-SHOT onboarding backfill only — scheduled/cron re-imports are
+#    DEPRECATED as of v0.0.5 (the collector's reconciler arm replaced them;
+#    keep this single command, drop your cron entry — docs/collector-install.md §3):
 python3 -m argus.backend.importer ~/.hermes            # [--dataset-id X] [--store PATH]
 # 2) build the dashboard once:
 cd web && npm ci && npm run build && cd ..             # -> web/dist
@@ -49,6 +52,20 @@ Env knobs the factory reads: `ARGUS_DB` (store path, default
 §Declared), `ARGUS_WEB_DIST` (dashboard dir override for non-repo layouts,
 e.g. docker). `web/dist` missing degrades to an honest JSON placeholder — the
 API surface never depends on the build.
+
+### Hermes Collector Plugin — push integration (v0.0.5)
+
+Real-time ingestion from inside the Hermes environment: an official
+observer-hooks plugin maps every session/tool/subagent event to the
+Event Protocol and pushes it through `POST /ingest` (origin `live`),
+with an offline spool + retry honoring reliability-spec §5, plus a
+reconciler arm that fills any gap the hooks may have missed (dual-arm
+idempotent merge). Install steps, privacy tiers (`full` default,
+`skeleton` opt-in — fingerprint channel survives by design), the
+delivered-ledger trim policy and the GX10 checklist:
+**[`docs/collector-install.md`](docs/collector-install.md)**. The plugin
+lives at `collector/` in this repo; zero backend, contract, or dashboard
+changes were needed to ship it.
 
 ### Demo dataset generator (v0.0.4 T4)
 
