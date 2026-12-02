@@ -109,10 +109,15 @@ v0.0.5 已證明「加方法論不動 Core」的擴充縫成立，但可觀察�
 - **NULL backfill**（#12）：舊 record 無 recognition 欄（ALTER 後 NULL）且不再觸發掃描。規則：query 讀到 NULL → 按本表從事實流**就地推導呈現**（衍生不落盤）；任何後續 scan_run 追加新 record 時一併寫入欄值。零 re-ingest、零批次回填。
 - revision 比較元組扩為 `(methodology, dev_activity, recognition)`（steps/hints 為讀取期衍生，**不在**比較內——R-B 同則延伸）。前端現在寫死的「證據不足 (insufficient evidence)」字串改由本欄驅動（現況是把 unrecognized 誤唸成證據不足，本版順帶修掉這個不誠實標）。
 
-### 5.5 UI 資訊架構分流
+### 5.5 UI 資訊架構分流（R6 amendment，Roy 12/02 核 mock：「workflow 要畫出來，不是列出來」）
 
-- **Superpowers Workflow 視圖**（recognition=recognized ∧ descriptor 存在）：左 phase 軌（7 phases 固定序＋meta 單列）→ phase 展開＝instances 列表（ts、第 N 次、delegation 子樹、證據 chip→drill 到 event/raw）→ 底部 verification 表。結構元件全新（`web/src/views/SuperpowersWorkflow.tsx`），資料走新增純函數 `stepsModel.ts`（node-vitest 覆蓋）。
-- **通用 Trace 視圖**（其餘三態）：既有 worker 時間軸保留＋新增「Events」分頁（分頁拉 `/events`，含 kind/status/raw_ref 展開）＋ artifacts 誠實空態。三態措辭卡放頂部。
+**視覺方向＝cockpit instrument，不是卡片拼貼**（approved mock：`.superpowers/sdd-v006/mock-sp-v2.html`）：
+- Hero＝單條橫向 workflow 軌道（7 節點：dimmed dashed bootstrap 前節點＋6 phases，mono 標籤），節點狀態**雙重編碼**（圖形：✓實心/虛線−/脈動環/✕ ＋ 狀態文字；不做三重疊加），節點間連線語法入圖例（done→done 實線、其餘虛線＝不宣稱）；×N 重試 badge 與委派 worker 點在節點上，語義在軌道底部一行圖例說清；**回收弧線用獨有線型（點弧）且避開連線交叉**，落點＝節點圓心。
+- 點節點（mouse/keyboard Enter，可 focus）開**右側抽屜**（<1280px 轉軌道下方）：實例時間列（欄寬固定不換行；委派 worker 完整可展開非死截斷）、驗證線索列（空＝誠實一句）、證據計數＋一個「查看全部證據」跳轉。站內跳轉**不得用 href hash**（hash router 教訓 F-T4-R1）——一律 button＋scrollIntoView/details.open。
+- 其餘全部降為**留白分區的單行 hairline 摺疊列**（指紋 N 筆／事件 N 筆／產出 N 筆），meta＝軌道下一句 footnote。禁止：整頁同質圓角卡、大寫 eyebrow、漸層裝飾。手機 <640px＝直立脊線時間軸，圖形不變。
+- DOM 錨點不变（`sp-rail`/`events-page`）；stepsModel 純層與其測試保留，僅視覺重組。design-system 紀律（截斷/圓點+文字/tokens 單源）全部沿用。
+
+- **通用 Trace 視圖**（其餘三態，v1 形保留）：既有 worker 時間軸＋「事件流」列表（分頁拉 `/events`，kind/status/raw_ref 展開）＋ artifacts 誠實空態＋三態措辭卡置頂。
 - 兩視圖 DOM 結構不同（workflow rail 有無為斷言錨），e2e 各跑一個 superpowers run 與一個 plain run 證分流。
 - 全部遵 §3.6 design-system 紀律；新方法論值若未來進 registry，`methodologyTone` 表是唯一擴充點。
 

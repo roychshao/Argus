@@ -24,4 +24,12 @@
 - 訂正（T3 review gate C 裁決）：F-T2-R1 之「讓步」自始只存在 tests/test_backend_api.py（T2 報告原文即如此）；生產碼 argus/ 任何 commit 都無 jsonschema 依賴，server 無 runtime 驗證器——生產驗證從未被放寬。T2 dispatch 文「query.py 兩處」為 controller 引用誤導，結算照 reviewer 裁決定案。
 - T3 implementer（deleg_3767ef54）：DONE commit `97f3392`（541+1 綠；契約 diff=僅兩檔；products zero-diff；sentinel re-pin 依檔頭慣例）。
 - T3 review（deleg_30eb1b5b）：**APPROVE_WITH_MINORS**；additive-only 以獨立 YAML 深比對證明；steps schema 巢狀全 strict（additionalProperties:false+required 全套）。F-T3-R1/R2（§10 兩處文字）由 controller 直修（docs 微修條款，見下 commit）；F-T3-R3（巢狀 strictness 缺行為級釘，4 asserts 可關）→ **MANDATORY CARRIED FIX 進 T5**；F-T3-R4/R5 Info 記錄。RELEASE_VERSION 仍 0.0.5（mid-branch 側欄屬預期，T5 收刀配對處理）。
-- T3 CLOSED。
+- T3 CLOSED（wording 微修 commit `a881eea`；541+1 續綠）。
+- CARRIED FIX → T5（MANDATORY）：F-T3-R3 補 openapi 巢狀 strictness 行為級釘（4 asserts：instance/phase/hint/recognition 各塞未宣告鍵→REJECT）。
+- T4 implementer（deleg_6a026dcc）：DONE commit `2e4a95c`（vitest 289→317、tsc/build 綠、argus/contracts/collector 零 diff、兩 mutation RED）。
+- T4 controller live smoke PASS（seed 正門 11 runs；superpowers run：steps 20 實例、phase 態含 unobserved、finish→review 回收釘；plain：steps 缺席；DOM 錨 sp-rail 1/0 vs events-page 0/1；截圖 vision 覆核 t4-smoke-{sp-run,plain-run}.png 乾淨）。
+- SUSPECT 交 reviewer：plain-run zone-5 仍是舊靜態卡文案（「來源未提供」語義未錯但脈絡過時——§5.3 要求換 hints 表＋空態）。
+- T4 review dispatched（deleg_d3d5b40f）。
+- R6（OWNER 直令 12/02，經 controller 注入）：Roy 看 t4-smoke-sp-run 截圖判「一條一條列出來沒人想看」→ workflow 必須**畫出來**：橫向 pipeline rail hero（節點圖形編碼狀態、回收弧線、節點抽屜），列表降為次要摺疊。處置：throwaway mock（deleg_350041f6）給 Roy 核方向→核准後 design §5.5 amendment＋T4 fix round 2 重寫 SuperpowersWorkflow 視覺層（stepsModel 純層與測試保留）；T4 review 照常跑完（機械面發現仍有效）。
+- T4 review（deleg_d3d5b40f）：**APPROVE_WITH_MANDATORY_FIXES**。gate2/3/5/6/7 全 PASS（copy 逐字元比對、防禦性降級、遮罩鏈、守衛覆蓋、舊 server 容忍）；**F-T4-R1 MAJOR**：委派 anchor 用 href="#fact-stream" 撞上 hash router→整頁跳回 Runs 列表（playwright 實證；報告宣稱「瀏覽器自動展開」為假）。修復歸屬：併入 T4 fix round 2＝R6 redesign 重寫刀（節點抽屜取代錨跳，規則：任何站內跳轉不得用 href hash）；probe 腳本 /tmp/t4_anchor_probe.py 轉 T5 e2e 斷言素材。F-T4-R3 Minor（去遮罩計數正則）→fix round 2 順帶。Zone-5 舊文案 **T5-carry（mandatory）**＋glyph 漂移 F-T4-R4 Info。T4 機械層結算保留；視覺層待 R6 mock→Roy 核→amendment→fix round 2。
+- R6 定案：Roy 12/02 回「對」核准 mock 方向→design §5.5 amendment 落地（cockpit rail＋右抽屜＋hairline 摺疊列＋五點執行修正清單：減框、弧線型獨占、抽屜欄寬、雙重編碼、跳轉禁 href）。T4 fix round 2 派工中；藍圖＝mock-sp-v2.html。
