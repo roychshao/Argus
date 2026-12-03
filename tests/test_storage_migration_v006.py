@@ -60,8 +60,17 @@ REDLINE_SENTINELS = {
     # per-component frozen aggregate in
     # tests/test_contracts.py::test_event_protocol_and_ingest_components_hash_pinned_to_base
     # still proves every pre-existing component byte-identical vs BASE.
+    # RE-PIN v0.0.7.1 T3 (this blade, per the protocol above): the ONLY
+    # legitimate openapi edits here are the OWNER-approved additive T3
+    # touch (design C3/R11 + C9, rulings R14'/R15): RunDetail +`relations`
+    # (optional READ key, component RelationEdge), the steps phase rows'
+    # optional nested `steps` list (component StepLayer) and
+    # VerificationRecord +`basis` (optional) — required lists unchanged
+    # everywhere (R7 discipline). Pure-additive proof: git diff vs
+    # refs/tags/v0.0.7^{commit} on this file shows ZERO '-' content lines
+    # (re-pin hash = sha256sum of the working file at this commit).
     "contracts/argus.openapi.yaml":
-        "264dd6bfcbefd35e992bdeb9d07dd36236bd5bf9c02c1a1cf1eddd105f546e14",
+        "10b1be28bd5e889ae021e4c1e9eaedf6f9812d2dd5a6a90b83dec0b33e5a8ba1",
     "argus/backend/normalizers/maps/hermes.toml":
         "5c1b33c148a59081d9c8d0768b3bc1cde8a0feae6e0a79c8b2df34334974fe27",
 }

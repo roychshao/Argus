@@ -763,6 +763,13 @@ components:
         (component VerificationRecord) joins the field set; required
         list STILL unchanged; `verification_hints` DEPRECATED (coexists
         exactly one version — CHANGELOG note).
+        Amendment 2026-12-03c (v0.0.7.1 T3, OWNER-approved additive;
+        design C3/R11 + C9, rulings R14'/R15): OPTIONAL READ key
+        `relations` (component RelationEdge) joins the field set and the
+        `steps` phase rows gain the OPTIONAL nested `steps` list
+        (component StepLayer) — stage rows keep the v0.0.6 four-key
+        shape byte-identical, order_notes untouched; required lists
+        STILL unchanged everywhere (R7 discipline).
       required: [run_id, title, started, methodology, stages]
       properties:
         run_id:
@@ -822,6 +829,24 @@ components:
                 properties:
                   phase:
                     type: string
+                  steps:
+                    type: array
+                    description: >-
+                      AMENDMENT 2026-12-03c (v0.0.7.1 T3, additive key —
+                      the frozen four keys above keep their exact
+                      shapes): the run's Step-level projection (brief §1
+                      Stage→Step→Activity): the SKILL_STEPS descriptor
+                      rows of the phase's invoked skills rendered as
+                      evidence-graded steps. Empty == the phase's skills
+                      carry no explicit numbered steps (stage-direct,
+                      design C9 — never invented); absent == a run from
+                      before this amendment. Step STATUS is event-
+                      derived ONLY — done requires the step's cited
+                      evidence classes to have >=1 observed event (a
+                      skill invocation marker is not a step completion;
+                      措辭法 ride §Derivation).
+                    items:
+                      $ref: '#/components/schemas/StepLayer'
                   status:
                     type: string
                     enum: [done, failed, running, unknown, unobserved]
@@ -965,6 +990,22 @@ components:
             default (design §2 Anti-goals: 呼叫了寫入工具 ≠ 檔案建立成功).
           items:
             $ref: '#/components/schemas/ArtifactEntry'
+        relations:
+          type: array
+          description: >-
+            AMENDMENT 2026-12-03c (v0.0.7.1 T3, OWNER-approved additive;
+            design C3/R11; owner brief §4): graded relations over the
+            keys the run ALREADY ships — pure query-time derivation,
+            zero new SQL, zero new entities (C3: no Task/Project
+            entities; no new ids — edge ends are event ids, worker ids
+            and derivation record ids). Appears ONLY when at least one
+            edge was derived — absent == nothing observed, an empty
+            list never ships (iron law 2). Strength law (R11): 明確 ID／
+            parent-child session／來源事件載體 == confirmed; 同 path／
+            時間接近／名稱相似 == inferred ONLY, and every edge's
+            `basis` states the carrier or the heuristic verbatim.
+          items:
+            $ref: '#/components/schemas/RelationEdge'
         stages:
           type: array
           items:
@@ -1152,6 +1193,18 @@ components:
             (args_excerpt JSON or the raw twin's tool_calls arguments —
             json.loads, NEVER a regex over prose). null == no structured
             command observed.
+        basis:
+          type: ["string", "null"]
+          description: >-
+            AMENDMENT 2026-12-03c (v0.0.7.1 T3, ruling R14'; optional):
+            WHY the status reads not_observed although the command's
+            EXECUTION completed (exit 0 / hook ok) — the registered
+            check-grammar table (argus/check_grammars.py, R15) found no
+            result summary to cite: 「命令正常結束，結果未觀察到」.
+            null == every other state of the law answered directly
+            (passed on evidence, failed on a nonzero exit/error status,
+            or a plain no-result absence). Optional key — a
+            pre-amendment server simply omits it.
         evidence:
           type: array
           minItems: 1
@@ -1166,13 +1219,19 @@ components:
           additionalProperties: false
           required: [step, artifacts]
           description: >-
-            Relation links (§4 grading): step attribution lands with the
-            T3 relations knife (null here); `artifacts` carries the
-            CHANGE EVIDENCE of an observed red->green chain — positional
-            (between the pair), hence always strength inferred.
+            Relation links (§4 grading): `step` — T3 LANDED: the step_id
+            whose evidence span contains a verification evidence
+            timestamp (RunDetail steps projection, span membership only,
+            never a proximity guess); null == no step span observed
+            around any evidence ts (未觀察到 — unrecognized runs, runs
+            without a descriptor, or evidence outside every span).
+            `artifacts` carries the CHANGE EVIDENCE of an observed
+            red->green chain — positional (between the pair), hence
+            always strength inferred.
           properties:
             step:
               type: ["string", "null"]
+              pattern: '^[^:]+:\d+$'
             artifacts:
               type: array
               items:
@@ -1236,11 +1295,17 @@ components:
           description: Canonical event carrying the observed fact.
         source:
           type: string
-          enum: [ok, exit_code, status, prose]
+          enum: [ok, exit_code, status, prose, summary]
           description: >-
             Which plane answered — status (live event metadata, collector
             mapper mirror) / exit_code (structured raw-twin JSON) / ok
-            (payload plane) / prose (command observation or self-report).
+            (payload plane) / prose (command observation or self-report) /
+            summary (AMENDMENT 2026-12-03c, v0.0.7.1 T3 rulings R14'+R15
+            additive enum append: a registered check-grammar hit on the
+            result's FULL twin text — the evidence that carries a
+            tier-3 `passed` verdict; execution completed alone never
+            establishes it — owner brief §3 「執行 test 命令不代表測試
+            通過」).
         exit_code:
           type: ["integer", "null"]
           description: >-
@@ -1256,6 +1321,96 @@ components:
         ts:
           type: ["string", "null"]
           description: Event occurred_at verbatim; null == clock not provided.
+
+    RelationEdge:
+      type: object
+      additionalProperties: false
+      description: >-
+        NEW COMPONENT v0.0.7.1 T3 (AMENDMENT 2026-12-03c, OWNER-approved
+        additive; design C3/R11; owner brief §4): ONE graded relation
+        between two identified things the run already ships — ends are
+        typed ids (run / worker / tool_call / activity / artifact /
+        verification), NEVER a new entity or a fabricated uuid. The
+        grading law is the whole point: `strength` confirmed == an
+        explicit id, parent/child session, source event or verifiable
+        reference carries the edge; inferred == same path, temporal
+        proximity, or name similarity — candidate-grade ONLY. `basis`
+        states the carrier or names the heuristic VERBATIM — it is the
+        audit trail, never filler. Ordering is derivation-deterministic
+        (kind rank, then a-end seq, then b-end seq).
+      required: [kind, a_type, a_id, b_type, b_id, strength, basis]
+      properties:
+        kind:
+          type: string
+          enum: [delegation, produced, verified-by, candidate]
+          description: >-
+            delegation == run/worker/spawn attribution; produced == an
+            artifact occurrence and its declaring tool_call; verified-by
+            == a verification record and chain-observed artifacts;
+            candidate == similarity/proximity-only pair worth showing,
+            asserting nothing.
+        a_type:
+          type: string
+          enum: [run, worker, tool_call, activity, artifact, verification]
+        a_id:
+          type: string
+          description: >-
+            Identity of the a-end: run_id / worker session id / canonical
+            event_id / derivation record id — the same identifiers the
+            other RunDetail faces already ship (R11: no new ids).
+        b_type:
+          type: string
+          enum: [run, worker, tool_call, activity, artifact, verification]
+        b_id:
+          type: string
+        strength:
+          type: string
+          enum: [confirmed, inferred]
+        basis:
+          type: string
+          minLength: 1
+          description: The carrier or the heuristic, in words (R11).
+
+    StepLayer:
+      type: object
+      additionalProperties: false
+      description: >-
+        NEW COMPONENT v0.0.7.1 T3 (AMENDMENT 2026-12-03c, OWNER-approved
+        additive; brief §1 Stage→Step→Activity, design C9): one rendered
+        descriptor step inside a phase row. `step_id`/`title` are the
+        SKILL_STEPS descriptor's OWN row identity (frozen adapter table —
+        provenance-marked, never invented at read time); `status` is
+        EVENT-derived ONLY: done == run ended + every owning worker done
+        + >=1 evidence event for EVERY cited evidence class of the step
+        (marker 數量 != 完成數); unobserved == nothing observable was
+        observed for the row (or the step is internal by descriptor
+        definition, observable:False — a display state, never a claim);
+        unknown == partial evidence or an unfinished/ambiguous owner
+        fold — never guessed, never defaulted to done. `evidence` lists
+        the canonical event ids observed for the row's classes inside
+        the instance window(s) — the Activity layer of the step, and
+        the raw hops a UI drawer reaches through.
+      required: [step_id, title, status, evidence]
+      properties:
+        step_id:
+          type: string
+          pattern: '^[^:]+:\d+$'
+          description: Descriptor row identity (skill:N, table-frozen).
+        title:
+          type: string
+          description: Descriptor row title verbatim (SKILL.md wording).
+        status:
+          type: string
+          enum: [done, failed, running, unknown, unobserved]
+        evidence:
+          type: array
+          description: >-
+            Observed evidence events (seq order); EMPTY == nothing
+            observed for this row — never an inference of success from
+            an empty list, never invented ids.
+          items:
+            type: string
+            pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
 
     EventPage:
       type: object

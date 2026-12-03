@@ -308,11 +308,13 @@ def test_run_detail_matches_run_to_dict_shape():
     # the optional READ key `artifacts` joins them.
     # v0.0.7.1 T2 (AMENDMENT 2026-12-03b, OWNER-approved, design C1/C7,
     # ruling R9): the optional READ key `verifications` joins them.
+    # v0.0.7.1 T3 (AMENDMENT 2026-12-03c, OWNER-approved, design C3/R11,
+    # rulings R14'/R15): the optional READ key `relations` joins them.
     # ANY other drift still fails this exact-equality assert.
     assert set(props) == ((set(Run("s").to_dict()) - {"session_id"})
                           | {"run_id", "dev_activity", "recognition",
                              "steps", "verification_hints", "artifacts",
-                             "verifications"})
+                             "verifications", "relations"})
     stage = props["stages"]["items"]
     assert set(stage["properties"]) == set(Stage().to_dict())
     worker = stage["properties"]["worker"]
@@ -478,6 +480,10 @@ V007_NEW_COMPONENTS = {"ArtifactEntry", "ArtifactOccurrence"}
 #: the AMENDED exclusion from the frozen aggregate digest WITHOUT
 #: re-pinning it (pre-existing components stay byte-identical vs BASE).
 V0071_NEW_COMPONENTS = {"VerificationRecord", "VerificationEvidence"}
+#: v0.0.7.1 T3 (design C3/R11 + C9, rulings R14'/R15, OWNER-approved
+#: additive): the relations/step-layer projection names TWO MORE new
+#: components — same R7 discipline, same zero-re-pin aggregate.
+V0071_T3_NEW_COMPONENTS = {"RelationEdge", "StepLayer"}
 EDITABLE_EXCUSE = ("ledger-R5 amendment 2026-12-02: only these two schemas "
                    "may carry additive READ keys")
 
@@ -531,9 +537,11 @@ FROZEN_STEPS_SHAPE = {
 def test_event_protocol_and_ingest_components_hash_pinned_to_base():
     frozen = {n: s for n, s in Schemas.items()
               if n not in AMENDED and n not in V007_NEW_COMPONENTS
-              and n not in V0071_NEW_COMPONENTS}
+              and n not in V0071_NEW_COMPONENTS
+              and n not in V0071_T3_NEW_COMPONENTS}
     assert not set(frozen) ^ (set(Schemas) - AMENDED - V007_NEW_COMPONENTS
-                              - V0071_NEW_COMPONENTS)  # roster sanity
+                              - V0071_NEW_COMPONENTS
+                              - V0071_T3_NEW_COMPONENTS)  # roster sanity
     agg = hashlib.sha256(_canon(frozen).encode()).hexdigest()
     assert agg == FROZEN_AGGREGATE_SHA256_BASE, (
         "AMENDED-schema-EXCLUSIVE touch detected on the frozen surface — "
@@ -579,8 +587,23 @@ def test_steps_object_shape_frozen_verbatim():
     assert set(steps["properties"]) == {"phases", "order_notes"}
     assert set(steps["required"]) == {"phases", "order_notes"}
     ph = steps["properties"]["phases"]["items"]
-    assert set(ph["properties"]) == {"phase", "status", "span", "instances"}
+    # v0.0.7.1 T3 AMENDED: `steps` joins the phase row as an OPTIONAL
+    # fifth key — required STAYS the frozen four (additive-only; the
+    # v0.0.6 four-key payloads validate unchanged, see
+    # test_frozen_steps_shape_example_validates).
+    assert set(ph["properties"]) == {"phase", "status", "span", "instances",
+                                     "steps"}
     assert set(ph["required"]) == {"phase", "status", "span", "instances"}
+    sl_ref = ph["properties"]["steps"]
+    assert sl_ref["type"] == "array"
+    assert sl_ref["items"] == {"$ref": "#/components/schemas/StepLayer"}
+    sl = Schemas["StepLayer"]
+    assert sl["additionalProperties"] is False
+    assert set(sl["properties"]) == {"step_id", "title", "status",
+                                     "evidence"}
+    assert set(sl["required"]) == set(sl["properties"])
+    assert sl["properties"]["status"]["enum"] == [
+        "done", "failed", "running", "unknown", "unobserved"]  # §5.2 law
     assert ph["properties"]["status"]["enum"] == [
         "done", "failed", "running", "unknown", "unobserved"]  # §5.2 F-T1-R1
     span = ph["properties"]["span"]
@@ -960,3 +983,90 @@ def test_artifact_ok_null_surfaces_and_garbage_rejected(t7_wire):
     errors = list(validator("RunDetail").iter_errors(bad))
     assert errors and any("banana" in error_text(e) for e in errors), \
         "; ".join(map(error_text, errors))
+
+
+# ============================================================================
+# v0.0.7.1 Task 3 — contract amendment 2026-12-03c (OWNER-approved additive;
+# design C3/R11 + C9, rulings R14'/R15): RunDetail +`relations` (component
+# RelationEdge) and the OPTIONAL nested `steps` key inside steps.phases rows
+# (component StepLayer) — stage rows byte-identical otherwise; Verification-
+# Evidence.source enum appends `summary`; VerificationRecord gains the
+# optional `basis` key; required lists STILL untouched everywhere. Same
+# roster discipline: new components join the exclusion, the frozen aggregate
+# digest is NOT re-pinned.
+# ----------------------------------------------------------------------------
+
+
+def test_v0071_t3_components_registered_and_edge_shape_frozen():
+    rd = Schemas["RunDetail"]
+    assert "relations" in rd["properties"]
+    assert "relations" not in rd["required"], EDITABLE_EXCUSE
+    rel = rd["properties"]["relations"]
+    assert rel["type"] == "array"
+    assert rel["items"] == {"$ref": "#/components/schemas/RelationEdge"}
+    for name in V0071_T3_NEW_COMPONENTS:
+        assert name in Schemas, name
+        assert Schemas[name]["additionalProperties"] is False
+    edge = Schemas["RelationEdge"]
+    fields = {"kind", "a_type", "a_id", "b_type", "b_id", "strength",
+              "basis"}
+    assert set(edge["properties"]) == fields
+    assert set(edge["required"]) == fields           # null-valued never —
+    #  every edge carries its grading in words (R11)
+    props = edge["properties"]
+    assert props["kind"]["enum"] == ["delegation", "produced",
+                                     "verified-by", "candidate"]
+    assert props["strength"]["enum"] == ["confirmed", "inferred"]
+    assert props["basis"]["minLength"] == 1
+    assert props["a_type"]["type"] == props["b_type"]["type"] == "string"
+
+
+def test_verifications_law_amendment_additive_pins():
+    """R14'/R15 surface: enum APPEND at the tail (zero reorder — old wire
+    values byte-stable), optional `basis`, RunDetail required untouched."""
+    src = Schemas["VerificationEvidence"]["properties"]["source"]
+    assert src["enum"] == ["ok", "exit_code", "status", "prose", "summary"]
+    rec = Schemas["VerificationRecord"]
+    assert "basis" in rec["properties"]
+    assert "basis" not in rec["required"], EDITABLE_EXCUSE
+    assert rec["properties"]["basis"]["type"] == ["string", "null"]
+    assert Schemas["RunDetail"]["required"] == BASE_RUN_DETAIL_REQUIRED
+
+
+def test_nested_strictness_step_layer_item_rejects_undeclared_key(t3_wire):
+    """CF1 discipline extended (F-T3-R3 acceptance rule): a ghost key at
+    the NEW nested level is rejected on the real validator path."""
+    detail, _ = t3_wire
+    def mutate(bad):
+        for ph in bad["steps"]["phases"]:
+            if ph.get("steps"):
+                ph["steps"][0]["ghost_key"] = 1
+                return
+        raise AssertionError("t3_wire must carry >=1 step-layer row "
+                             "(superpowers markers ride the rail)")
+    _t3_reject(detail, "steps.phases[i].steps[j]", mutate)
+
+
+def test_nested_strictness_relations_item_rejects_undeclared_key(t7_wire):
+    detail = t7_wire
+    assert detail.get("relations"), \
+        "t7_wire carries artifacts -> >=1 produced edge must ship"
+    _t3_reject(detail, "relations[i]",
+               lambda bad: bad["relations"][0].__setitem__("ghost_key", 1))
+
+
+def test_t3_step_layer_surfaces_and_legacy_shape_still_valid(t3_wire):
+    detail, _ = t3_wire
+    rows = [st for ph in detail["steps"]["phases"] for st in ph["steps"]]
+    assert rows, "the rail's skills carry descriptor steps — rendered"
+    for st in rows:
+        assert set(st) == {"step_id", "title", "status", "evidence"}
+        assert st["status"] in ("done", "failed", "running", "unknown",
+                                "unobserved")
+        assert isinstance(st["evidence"], list)
+    # v0.0.6 four-key phase payloads validate UNCHANGED (additive proof):
+    legacy = json.loads(json.dumps(detail))
+    for ph in legacy["steps"]["phases"]:
+        ph.pop("steps", None)
+    errors = list(validator("RunDetail").iter_errors(legacy))
+    assert not errors, "; ".join(map(error_text, errors))

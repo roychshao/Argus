@@ -104,6 +104,42 @@ export interface StepPhase {
   // null when no instance carries a ts (no invented clocks).
   span: { start: string | null; end: string | null } | null;
   instances: StepInstance[];
+  /** v0.0.7.1 T3 additive (openapi StepLayer; design C9): the phase's
+   *  SKILL_STEPS descriptor rows rendered — the Step layer between Stage
+   *  and Activity. ABSENT == a run from before this amendment; EMPTY ==
+   *  the phase's skills carry no explicit numbered steps (stage-direct,
+   *  never invented). */
+  steps?: StepLayer[];
+}
+
+// v0.0.7.1 T3 additive read model (openapi StepLayer; brief §1, design
+// C9): step STATUS is event-derived ONLY — done requires >=1 evidence
+// event for EVERY cited evidence class (marker 數量 != 完成數); unknown
+// == partial evidence, never guessed to done.
+export interface StepLayer {
+  step_id: string;               // descriptor row identity (skill:N)
+  title: string;                 // SKILL.md wording, verbatim
+  status: "done" | "failed" | "running" | "unknown" | "unobserved";
+  evidence: string[];            // canonical event ids (seq order); EMPTY
+  //   == nothing observed — never an inference of success from emptiness
+}
+
+// v0.0.7.1 T3 additive read model (openapi RelationEdge; design C3/R11,
+// owner brief §4): graded relations over ids the run ALREADY ships — no
+// new entities, no fabricated uuids (R11). strength law (R11): explicit
+// id / parent-child session / source-event carrier == confirmed; same
+// path / temporal proximity / name similarity == inferred ONLY. `basis`
+// states the carrier or names the heuristic verbatim.
+export interface RelationEdge {
+  kind: "delegation" | "produced" | "verified-by" | "candidate";
+  a_type: "run" | "worker" | "tool_call" | "activity" | "artifact"
+  | "verification";
+  a_id: string;
+  b_type: "run" | "worker" | "tool_call" | "activity" | "artifact"
+  | "verification";
+  b_id: string;
+  strength: "confirmed" | "inferred";
+  basis: string;
 }
 
 export interface WorkflowSteps {
@@ -155,12 +191,21 @@ export interface VerificationRecord {
   id: string;                // deterministic derivation key (not stored)
   check: "test" | "build" | "lint" | "review";
   status: "passed" | "failed" | "partial" | "not_observed" | "not_applicable";
+  /** v0.0.7.1 T3 additive (openapi, ruling R14'): WHY the run reads
+   *  not_observed although execution completed — the registered check-
+   *  grammar table (argus/check_grammars.py, R15) found no result
+   *  summary to cite: 「命令正常結束，結果未觀察到」. null/absent ==
+   *  every other state of the law answered directly. */
+  basis?: string | null;
   self_reported: boolean;    // 自述 != verified — never promoted (§3)
   tool: string | null;
   command: string | null;
   evidence: VerificationEvidence[];
   links: {
-    step: string | null;     // T3 relations knife lands this; null today
+    step: string | null;     // T3 lands it (span-membership, query.py
+    //   _land_verification_steps): first containing step span by START
+    //   order claims the verification; null == no span contains any
+    //   evidence ts (未觀察到, never a guessed attribution)
     artifacts: { event_id: string; path: string;
                  strength: "confirmed" | "inferred" }[];
   };
@@ -192,6 +237,11 @@ export interface RunDetail {
    *  when the run carries zero artifact events (iron law 2 — an empty
    *  list never ships); occurrence `stage` is per-occurrence (D3). */
   artifacts?: ArtifactEntry[];
+  /** v0.0.7.1 T3 additive (design C3/R11, owner brief §4): graded
+   *  relations, pure query-time derivation. Appears ONLY when at least
+   *  one edge was derived — ABSENT == nothing observed (iron law 2: an
+   *  empty list never ships). */
+  relations?: RelationEdge[];
 }
 
 export interface CanonicalEvent {

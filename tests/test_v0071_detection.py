@@ -261,13 +261,24 @@ def test_strong_rules_are_the_ladder_inputs_only():
 
 
 def test_rules_are_data_not_control_flow():
-    """No shipped argus/ module imports RULES/SKILL_STEPS — the descriptor
-    is product content for the read faces, never a detection input."""
+    """No shipped argus/ module imports RULES/SKILL_STEPS as DETECTION
+    input — the descriptor is product content for the read faces.
+
+    (v0.0.7.1 T3 AMENDED — the adapter's own table comment always said
+    "Task 3 renders it"; the T3 step-layer crossing follows the SAME
+    bridge discipline as WORKFLOW: the uppercase tables may be NAMED
+    only by their owner (the adapter) and by runtimes_registry.py, the
+    single crossing point; every consumer receives them as plain DATA
+    through registry faces. RULES stays fully inert everywhere: no
+    shipped module names it outside the adapter.)"""
+    CROSSING = "runtimes_registry.py"
     for path in (REPO / "argus").rglob("*.py"):
         if "adapters" in path.parts:
             continue          # the owner file itself
         text = path.read_text(encoding="utf-8")
         assert "RULES" not in text, path
+        if path.name == CROSSING:
+            continue          # THE single crossing point (C9/T3)
         assert "SKILL_STEPS" not in text, path
 
 

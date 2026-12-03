@@ -70,14 +70,15 @@ from typing import Callable, Iterable
 # ---------------------------------------------- THE single crossing point ---
 # tests/test_import_direction.py: no other module under argus/backend/ may
 # import these packages; everything below this line is bridge or mechanism.
-from ..adapters.superpowers import WORKFLOW, _MARKER_RE
+from ..adapters.superpowers import SKILL_STEPS, WORKFLOW, _MARKER_RE
 from ..runtimes import hermes as _hermes_runtime_module
 # --------------------------------------------------------------------------
 
 __all__ = ["RuntimeSpec", "RUNTIMES", "register", "unregister", "lookup",
            "spec_ids", "fingerprints", "workflows", "tool_map_for",
            "read_map_file", "runtime_module", "adapter_marker",
-           "adapter_workflow", "TOOL_ACTIVITY_KINDS", "CATEGORIES"]
+           "adapter_workflow", "skill_steps", "TOOL_ACTIVITY_KINDS",
+           "CATEGORIES"]
 
 #: canonical kinds whose payload.name indexes into activity_index (ruling R-J;
 #: vocabulary-wide, not runtime-specific — any runtime's tool events index).
@@ -102,6 +103,13 @@ _ADAPTER_MARKERS = {"superpowers": _MARKER_RE}
 #: tests/test_superpowers_adapter.py + test_steps_pure.py (single source of
 #: truth, v0.0.6 §5.1) — the registry never re-states the table.
 _ADAPTER_WORKFLOWS = {"superpowers": WORKFLOW}
+
+#: adapter id -> the SKILL_STEPS step table (v0.0.7.1 T3, design C9): the
+#: SAME crossing discipline as _ADAPTER_WORKFLOWS — the table lives in the
+#: adapter seam and is crossed exactly once, here; the read faces receive
+#: the rows as plain data (test_v0071_detection's inertness scan is scoped
+#: to this crossing: no OTHER non-adapter module names the table).
+_ADAPTER_SKILL_STEPS = {"superpowers": SKILL_STEPS}
 
 #: runtime id -> the bridge module object (reader hint). Third-party
 #: runtimes have no entry here — the bridge exists only so the core's
@@ -306,6 +314,13 @@ def fingerprints() -> dict[str, re.Pattern]:
     registrations are visible without re-import). interpretation.py binds
     FINGERPRINTS to this object."""
     return _FINGERPRINTS
+
+
+def skill_steps() -> dict:
+    """adapter id -> its SKILL_STEPS step table (methodology-neutral read
+    face: a methodology WITHOUT a step table simply has no entry — the
+    steps projection degrades to stage-direct, never invents steps)."""
+    return _ADAPTER_SKILL_STEPS
 
 
 def workflows() -> dict[str, dict]:

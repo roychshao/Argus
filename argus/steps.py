@@ -2,11 +2,14 @@
 and verification hints (§5.3), plus the recognition decision ladder (§5.4).
 
 v0.0.6 Task 1 (design 2026-12-02-argus-v006-design.md). This module lives
-OUTSIDE argus/backend/ and imports NOTHING from argus.* or any I/O — every
-input (canonical event dicts, per-event marker lists, raw full texts, the
-workflow descriptor) arrives as plain data from the caller (query.py feeds
-it at RunDetail assembly time; steps/hints are never stored, never part of
-a revision — replay-stable derived views, builder-check #6 ruling).
+OUTSIDE argus/backend/ and imports no I/O. v0.0.7.1 T3 (ruling R15) adds ONE
+pure-data crossing: argus/check_grammars.py — the registered check-summary
+grammar table. Tool names live THERE, never here: every input (canonical
+event dicts, per-event marker lists, raw full texts, the workflow and
+skill-step descriptor tables) still arrives as plain data from the caller
+(query.py feeds it at RunDetail assembly time; steps/hints/verifications/
+relations inputs are never stored, never part of a revision — replay-stable
+derived views, builder-check #6 ruling).
 
 Methodology neutrality (ADR-0003): no skill names, no marker patterns, no
 UI copy lives here. The phase vocabulary bootstrap/design/plan/setup/
@@ -30,9 +33,13 @@ import hashlib
 import json
 import re
 
+from .check_grammars import (CHECK_SUMMARY_GRAMMARS, FAILURE_SUMMARY_RE,
+                             GIT_COMMIT_PROBE, NOT_OBSERVED_BASIS)
+
 __all__ = ["VERIFICATION_PATTERNS", "extract_markers", "skill_of",
            "derive_steps", "classify_recognition", "derive_verification",
-           "derive_verifications", "CHECK_PATTERNS", "SELF_REPORT_RE"]
+           "derive_verifications", "derive_step_layers", "CHECK_PATTERNS",
+           "SELF_REPORT_RE"]
 
 # design §5.3, verbatim — the verification-hint regexes (single source of
 # truth; tests pin the pattern strings). Scanned against RAW FULL TEXT
@@ -223,7 +230,10 @@ def classify_recognition(events, methodology_resolved, *, conflicts=None):
     the ladder arms untouched.
     """
     if methodology_resolved:
-        if conflicts is not None and len(conflicts) > 1:
+        # F-T1-R1 carry (ledger: caller-side sets make this unreachable
+        # today, dedup is the one-line honesty nail): duplicates are the
+        # SAME adapter observed twice, never a conflict.
+        if conflicts is not None and len(set(conflicts)) > 1:
             return "ambiguous"    # 多種方法論強證據並存 — no single attribution
         return "recognized"
     if not events:
@@ -312,10 +322,23 @@ def derive_verification(events, raw_text_by_event, regexes):
 # LAYER ONLY — the exit_code/status values are parsed here, never written:
 # payload/contracts/ingest are zero-diff (review focus 2).
 #
-# SOURCE PRIORITY (design C1, binding): status (live metadata, collector
-# mapper _MIRROR_KEYS) > exit_code (raw twin) > ok (payload plane) > prose.
-# EVERY carrier observed on an occurrence ships as its own evidence entry,
-# so a priority contradiction stays VISIBLE instead of being silenced.
+# SOURCE LAW (RULING R14' — controller 12/03 supersedes the R14/R9
+# precedence sentence; owner brief §3 「執行 test 命令不代表測試通過」):
+# THREE tiers, in order —
+#   (1) a structured exit_code != 0 on the SAME result twin -> failed
+#       (single-direction; pytest exit 5 「no tests collected」 included);
+#   (2) live hook status == "error" (or an explicit ok=False) -> failed;
+#       top priority UNCHANGED (no contradiction against tier 1 exists);
+#   (3) exit_code == 0 and/or status "ok" establish EXECUTION COMPLETED
+#       only: `passed` additionally requires a registered check-grammar
+#       summary hit (R15 — argus/check_grammars.py rows; the derivation
+#       iterates the table, zero tool names here), else the record is
+#       not_observed with basis 「命令正常結束，結果未觀察到」.
+# EVERY carrier observed on an occurrence still ships as its own evidence
+# entry (plus a "summary" entry when a grammar row answered), so a tier
+# contradiction stays VISIBLE instead of being silenced. Structured result
+# fields (exit_code / success / status keys ANYWHERE in the twin JSON) are
+# read by the schema probe below — not by tool-name regex (R15(1)).
 #
 # STRENGTH (R11/C6 — no new ids): pairing by tool_call_id (live metadata,
 # or the historical twin row's call-id match) == confirmed; name-FIFO ==
@@ -324,10 +347,13 @@ def derive_verification(events, raw_text_by_event, regexes):
 # chain broken (red-green-incomplete). Message self-reports NEVER promote:
 # self_reported rides its own record, status not_observed (brief §3).
 CHECK_PATTERNS = {
-    # "test" REUSES the design §5.3 pattern verbatim (one truth for the
-    # test vocabulary; the hints plane stays byte-pinned by
-    # test_verification_patterns_are_design_verbatim).
-    "test": VERIFICATION_PATTERNS["test-observed"],
+    # "test" SUPERSETS the design §5.3 pattern (the hints plane stays
+    # byte-pinned by test_verification_patterns_are_design_verbatim;
+    # v0.0.7.1 T3 adds the `go test` alternative so the registered go
+    # grammar row is REACHABLE — classification breadth, not the hints
+    # layer, which is untouched).
+    "test": re.compile(
+        VERIFICATION_PATTERNS["test-observed"].pattern + r"|go test"),
     "build": re.compile(
         r"npm (run )?build|pnpm build|yarn build|cargo build|\bmake\b"
         r"|\bgradlew?\b|\bmsbuild\b|swift build|\btsc\b"),
@@ -471,26 +497,59 @@ def _call_twin_ids(twin):
     return ids
 
 
+def _twin_facts(twin, _depth=0):
+    """R15(1) SCHEMA PROBE: the structured result facts the SOURCE itself
+    provides anywhere inside the raw twin JSON — the first int `exit_code`
+    (int-typed ONLY: null/str is absence, bool never an exit code), the
+    first boolean `success`, the first in-vocabulary string `status` —
+    recursing through dict values and JSON-string payloads (the twin's
+    content field verbatim). No tool names: this reads KEYS, not products
+    (R14' carrier law, design C1). Depth-capped (hostile nesting guard)."""
+    facts = {"exit_code": None, "success": None, "status": None}
+    if _depth > 6:
+        return facts
+
+    def walk(obj, depth=0):
+        if depth > 6:
+            return
+        if isinstance(obj, str) and obj[:1] in "{[":
+            obj = _parse_jsonish(obj) or _load_any(obj)
+        if isinstance(obj, dict):
+            if facts["exit_code"] is None:
+                ec = obj.get("exit_code")
+                if isinstance(ec, int) and not isinstance(ec, bool):
+                    facts["exit_code"] = ec
+            if facts["success"] is None:
+                s = obj.get("success")
+                if isinstance(s, bool):
+                    facts["success"] = s
+            if facts["status"] is None:
+                st = obj.get("status")
+                if isinstance(st, str) and st.lower() in _STATUS_VERDICT:
+                    facts["status"] = st.lower()
+            for v in obj.values():
+                walk(v, depth + 1)
+        elif isinstance(obj, list):
+            for v in obj:
+                walk(v, depth + 1)
+
+    walk(twin)
+    return facts
+
+
+def _load_any(text):
+    """json.loads for list-shaped nested strings too (_parse_jsonish is
+    dict-only by design; the probe must see arrays)."""
+    try:
+        return json.loads(text)
+    except (ValueError, TypeError, RecursionError):
+        return None
+
+
 def _result_exit_code(twin):
     """The structured exit code of a tool_result twin (R9 carrier), or
-    None when the twin carries none. int-typed ONLY (a null/str is absence;
-    bool is never an exit code)."""
-    if twin is None:
-        return None
-    dicts = [twin]
-    if "payload" in twin and isinstance(twin["payload"], dict):
-        dicts.append(twin["payload"])
-    for d in dicts:
-        ec = d.get("exit_code")
-        if isinstance(ec, int) and not isinstance(ec, bool):
-            return ec
-        for key in ("content", "result"):
-            inner = _parse_jsonish(d.get(key))
-            if inner is not None:
-                ec = inner.get("exit_code")
-                if isinstance(ec, int) and not isinstance(ec, bool):
-                    return ec
-    return None
+    None when the twin carries none — the schema probe, ONE read face."""
+    return _twin_facts(twin)["exit_code"]
 
 
 def _result_twin_id(twin):
@@ -503,23 +562,125 @@ def _result_twin_id(twin):
 
 
 def _occurrence_carriers(ev, twin, meta):
-    """Every outcome carrier of ONE paired tool_result, priority-ordered
-    (status > exit_code > ok). Each carrier: (source, verdict, exit_code).
-    An answered result with NO usable carrier yields [] -> the occurrence
-    keeps status not_observed (缺資料 != pass AND != fail)."""
+    """Every outcome carrier of ONE paired tool_result. Enumeration only
+    — the R14' VERDICT law lives in _outcome_verdict, not in list order.
+    Carriers come from three planes: the live metadata status, the twin's
+    SCHEMA-PROBED structured facts (exit_code/success/status keys
+    anywhere, R15(1)), and the canonical payload's ok. Each carrier:
+    (source, verdict, exit_code). An answered result with NO usable
+    carrier yields [] -> the occurrence keeps status not_observed
+    (缺資料 != pass AND != fail)."""
     carriers = []
+    seen = set()
+
+    def push(source, verdict, exit_code):
+        if source in seen:
+            return          # one entry per plane: twin+payload echoes dedup
+        seen.add(source)
+        carriers.append((source, verdict, exit_code))
+
     s = meta.get("status")
     if isinstance(s, str) and s.lower() in _STATUS_VERDICT:
-        carriers.append(("status", _STATUS_VERDICT[s.lower()], None))
-    ec = _result_exit_code(twin)
-    if ec is not None:
-        carriers.append(("exit_code", "passed" if ec == 0 else "failed",
-                         ec))
+        push("status", _STATUS_VERDICT[s.lower()], None)
+    facts = _twin_facts(twin)
+    if facts["status"] is not None:
+        push("status", _STATUS_VERDICT[facts["status"]], None)
+    if facts["exit_code"] is not None:
+        ec = facts["exit_code"]
+        push("exit_code", "passed" if ec == 0 else "failed", ec)
     payload = ev.get("payload") or {}
     if payload.get("ok") is not None:
-        carriers.append(("ok", "passed" if bool(payload["ok"]) else
-                         "failed", None))
+        push("ok", "passed" if bool(payload["ok"]) else "failed", None)
+    elif facts["success"] is not None:
+        push("ok", "passed" if facts["success"] else "failed", None)
     return carriers
+
+
+def _outcome_verdict(carriers, check, command, twin_text, twin=None):
+    """R14' THREE-TIER status law (owner brief §3 「執行 test 命令不代表
+    測試通過」; the R14 precedence clause as STEERED 12/03, grammars per
+    R15). Returns (verdict | None, basis | None, summary_observed):
+
+      tier 1: a structured exit_code != 0 -> failed (single-direction;
+              exit 5 「no tests collected」 included);
+      tier 2: status "error" / ok False -> failed (top priority kept);
+      tier 3: exit_code == 0 and/or status "ok" == execution COMPLETED —
+              passed ONLY on a registered check-grammar summary hit over
+              the observation corpus (command + FULL twin text; the
+              derivation iterates the table, zero tool names here),
+              else not_observed + the honest basis string.
+
+    A blocked/cancelled status answers "the run did not complete":
+    not_observed, NO basis (that tier-3 wording would misattribute it).
+    No carrier at all -> (None, None, False): unanswered occurrence."""
+    for src, verdict, ec in carriers:
+        if src == "exit_code" and ec != 0:
+            return "failed", None, False                # tier 1
+    blocked = any(s == "status" and v == "not_observed"
+                  for s, v, _e in carriers)
+    if blocked and not any(v == "failed" and s != "ok"
+                           for s, v, _e in carriers):
+        # blocked/cancelled answers the TOOL run (the mapper derives the
+        # payload ok=False FROM the same status) — one fact, never two
+        # verdicts: non-completion, no tier-3 basis claim.
+        return "not_observed", None, False
+    for src, verdict, _ec in carriers:
+        if verdict == "failed":
+            return "failed", None, False                # tier 2
+    completed = any(v == "passed" for _s, v, _e in carriers)
+    if not completed:
+        return (None, None, False)
+    if _grammar_promotes(check, command, twin_text, twin):   # tier 3, R15
+        return "passed", None, True
+    return "not_observed", NOT_OBSERVED_BASIS, False
+
+
+def _twin_strings(twin, _depth=0, _out=None):
+    """Every STRING value inside the twin JSON (nested JSON strings are
+    parsed and recursed — the go/cargo summaries live one plane deeper
+    than the twin text). Pure schema walk; corpus fuel only."""
+    if _out is None:
+        _out = []
+    if _depth > 6:
+        return _out
+    if isinstance(twin, str) and twin[:1] in "{[":
+        twin = _parse_jsonish(twin) or _load_any(twin)
+    if isinstance(twin, dict):
+        for v in twin.values():
+            _twin_strings(v, _depth + 1, _out)
+    elif isinstance(twin, list):
+        for v in twin:
+            _twin_strings(v, _depth + 1, _out)
+    elif isinstance(twin, str):
+        _out.append(twin)
+    return _out
+
+
+def _grammar_promotes(check, command, twin_text, twin=None):
+    """Registered-grammar upgrade (R15): iterate CHECK_SUMMARY_GRAMMARS
+    rows for this check class over the OBSERVATION CORPUS — structured
+    command + the FULL raw-twin text + every string value the twin JSON
+    carries one plane deeper (the same single sweep, no new read;
+    escaping ladders tolerated by construction). A
+    requires_zero_failure row only counts while the generic NONZERO
+    failure vocabulary stays silent. Zero tool names by construction:
+    the knowledge lives in the table."""
+    corpus = ((command or "") + "\n" + (twin_text or "")
+              + "\n" + "\n".join(_twin_strings(twin)))
+    for row in CHECK_SUMMARY_GRAMMARS:
+        if row["check"] != check:
+            continue
+        try:
+            hit = re.search(row["pattern"], corpus)
+        except re.error:          # an invalid registered row: honest miss
+            continue
+        if not hit:
+            continue
+        if row["requires_zero_failure"] and FAILURE_SUMMARY_RE.search(
+                corpus):
+            continue
+        return True
+    return False
 
 
 def _pair_stream(sevs, twin_of, meta_of, tool_name):
@@ -601,6 +762,182 @@ def _ver_id(run, check, command):
     return "ver-" + hashlib.sha1(key.encode("utf-8")).hexdigest()[:12]
 
 
+# ------------------------------------------------ derive_step_layers (T3)
+
+#: Canonical-kind vocabulary behind the descriptor evidence CLASSES
+#: (adapter EVIDENCE_CLASSES): a class names WHAT KIND of event could
+#: evidence a step — never that it was observed. `declared` (config
+#: evidence, never a step cites it today) and the command-probe classes
+#: are handled beside this table.
+_STEP_CLASS_KINDS = {
+    "tool-call": frozenset({"tool_call"}),
+    "tool-result": frozenset({"tool_result"}),
+    "artifact": frozenset({"artifact"}),
+    "message": frozenset({"message"}),
+    "status": frozenset({"run_status", "worker_status"}),
+    "delegation": frozenset({"worker_spawned"}),
+    "declared": frozenset(),          # config channel: no event proves it
+}
+
+
+def derive_step_layers(events, steps_view, skill_steps, markers_by_event,
+                       command_probes=None, raw_sweep=None):
+    """Step-level projection (v0.0.7.1 T3, brief §1 Stage→Step→Activity;
+    design C9): render each phase row's skills' DESCRIPTOR step rows
+    (`skill_steps`: the adapter's step table arriving as plain data
+    via the registry crossing — this function holds no methodology
+    knowledge, ADR-0003) into a
+    nested `steps` list inside each phase row. Stage rows keep their
+    v0.0.6 shape untouched — `steps` is the ONE additive key (byte-compat
+    discipline: existing four keys identical, order_notes identical).
+
+    Step status law mirrors §5.2 (F-T1-R1 fold) with the T3 evidence gate
+    on top — statuses are EVENT-derived ONLY:
+      * `observable: False`  -> unobserved, evidence [] (a step that is
+        internal by definition NEVER gets an invented status);
+      * zero evidence events -> unobserved (marker/fingerprint 數量 !=
+        完成數: a skill invoked is not every step of it observed);
+      * done  == run ended (run_status ∈ {done,failed}) AND every owning
+        worker's latest status done AND EVERY cited evidence class of the
+        step has >=1 observed event — never done without evidence events;
+      * any owner failed -> failed; any running -> running;
+      * everything else (partial classes, interrupted, no end) -> unknown.
+
+    Evidence windows: an instance's own worker stream, from the instance
+    seq to the next instance seq in that stream (the marker locates the
+    span; repeats of a skill union their windows — retry/rework stays
+    listed, never merged). `command_probes` maps the two command-side
+    classes (test-run, git-commit) to regexes matched against the call's
+    STRUCTURED command (twin-first, same carriers as the verification
+    derivation) — data in, zero tool names here.
+    """
+    if steps_view is None or not isinstance(skill_steps, dict):
+        return steps_view
+    evs = _seq_sorted(events)
+    root = str(evs[0]["trace"]["run_id"]) if evs else ""
+
+    def twin_of(ev):
+        return _twin_of((raw_sweep or {}).get(ev["event_id"]))
+
+    probes = dict(command_probes or {})
+    if probes.get("test-run") is None:
+        probes["test-run"] = VERIFICATION_PATTERNS["test-observed"]
+    if probes.get("git-commit") is None:
+        probes["git-commit"] = GIT_COMMIT_PROBE
+
+    def wid_of(ev):
+        return str(ev["trace"].get("worker_id") or root)
+
+    # next instance seq per worker stream (window end, exclusive)
+    inst_seqs: dict[str, list[int]] = {}
+    for phase in steps_view.get("phases", ()):
+        for inst in phase.get("instances", ()):
+            inst_seqs.setdefault(inst["worker_id"], []).append(inst["seq"])
+    for seqs in inst_seqs.values():
+        seqs.sort()
+
+    def window_events(worker, start):
+        # STRICTLY after the marker event: the invocation LOCATES the
+        # window (marker 只定位), the activity evidence is what follows
+        # — the skill_view call itself never self-evidences its steps.
+        nxt = [s for s in inst_seqs.get(worker, ()) if s > start]
+        end = nxt[0] if nxt else None
+        return [ev for ev in evs if wid_of(ev) == worker
+                and ev["seq"] > start
+                and (end is None or ev["seq"] < end)]
+
+    def latest_status(worker):
+        kind = "run_status" if worker == root else "worker_status"
+        last = None
+        for ev in evs:
+            if ev["kind"] == kind and wid_of(ev) == worker:
+                last = _project_status_local(ev["payload"].get("status"))
+        return last
+
+    run_latest = None
+    for ev in evs:
+        if ev["kind"] == "run_status":
+            run_latest = _project_status_local(ev["payload"].get("status"))
+
+    def class_hits(cls, stream_events, skill):
+        if cls == "skill-marker":
+            # An invoke-another-skill step is evidenced by a DIFFERENT
+            # skill's marker landing in the window — the step's OWN
+            # invocation marker never self-evidences it (marker 數量 !=
+            # 完成數, brief §1).
+            return [ev for ev in stream_events
+                    if any(skill_of(m) != skill
+                           for m in markers_by_event.get(ev["event_id"], ()))]
+        kinds = _STEP_CLASS_KINDS.get(cls)
+        if kinds is not None:
+            return [ev for ev in stream_events if ev["kind"] in kinds]
+        probe = probes.get(cls)
+        if probe is None:
+            return []            # unknown class name: observable-absence
+        return [ev for ev in stream_events
+                if ev["kind"] == "tool_call" and probe.search(
+                    _call_command(ev, twin_of(ev)) or "")]
+
+    out_phases = []
+    for phase in steps_view.get("phases", ()):
+        rows = []
+        seen_skills = []
+        for inst in phase.get("instances", ()):
+            if inst["skill"] not in seen_skills:
+                seen_skills.append(inst["skill"])
+        for skill in seen_skills:
+            table = skill_steps.get(skill)
+            if not table:
+                continue     # stage-direct (no descriptor rows): never
+                #             invented — the phase row simply carries none
+            insts = [i for i in phase.get("instances", ())
+                     if i["skill"] == skill]
+            owners = {i["worker_id"] for i in insts}
+            sts = [latest_status(w) for w in owners]
+            for row in table:
+                stream = [ev for i in insts
+                          for ev in window_events(i["worker_id"], i["seq"])]
+                by_class = {cls: class_hits(cls, stream, skill)
+                            for cls in row["evidence"]}
+                ev_ids = sorted({ev["event_id"] for hits in
+                                 by_class.values() for ev in hits},
+                                key=lambda eid: next(
+                                    e["seq"] for e in evs
+                                    if e["event_id"] == eid))
+                if not row["observable"]:
+                    status = "unobserved"
+                elif not ev_ids:
+                    status = "unobserved"        # nothing observed —
+                    #                               never an invented state
+                else:
+                    classes_ok = all(hits for hits in by_class.values())
+                    if (run_latest in _RUN_END and sts
+                            and all(s == "done" for s in sts)
+                            and classes_ok):
+                        status = "done"          # never without evidence
+                    elif "failed" in sts:
+                        status = "failed"
+                    elif "running" in sts:
+                        status = "running"
+                    elif classes_ok and run_latest in _RUN_END:
+                        status = "unknown"       # owners unfinished
+                    else:
+                        status = "unknown"
+                rows.append({"step_id": row["step_id"], "title": row["title"],
+                             "status": status, "evidence": ev_ids})
+        out_phases.append(dict(phase, steps=rows))
+    return dict(steps_view, phases=out_phases)
+
+
+def _project_status_local(payload_status):
+    """Same six->four projection table query.py/_facts uses (storage-policy
+    §5), mirrored here as the pure-layer fold input — steps.py must not
+    import backend code; the mapping is the contract, not the module."""
+    return {"done": "done", "failed": "failed", "interrupted": "failed",
+            "timed_out": "failed", "running": "running"}.get(
+        payload_status, "unknown")
+
+
 def derive_verifications(events, raw_sweep, meta_sweep):
     """Verification derivation v2 (brief §3 / design C1+C6, ruling R9) for
     ONE run — a pure query-time view like steps/hints (never stored, never
@@ -657,15 +994,20 @@ def derive_verifications(events, raw_sweep, meta_sweep):
             for check in checks:
                 result = slot["result"]
                 carriers, r_ev = [], None
+                verdict, basis, summ = None, None, False
                 if result is not None:
                     r_ev = result
-                    carriers = _occurrence_carriers(result, twin_of(result),
+                    r_twin = twin_of(result)
+                    carriers = _occurrence_carriers(result, r_twin,
                                                     meta_of(result))
+                    verdict, basis, summ = _outcome_verdict(
+                        carriers, check, cmd,
+                        raw_sweep.get(result["event_id"]), r_twin)
                 occurrences.append({
                     "check": check, "command": cmd, "worker": wid,
                     "call": call, "result": r_ev, "carriers": carriers,
                     "strength": slot["strength"], "seq": call["seq"],
-                    "verdict": carriers[0][1] if carriers else None,
+                    "verdict": verdict, "basis": basis, "summary": summ,
                     "verdict_event": (r_ev["event_id"] if carriers
                                       else call["event_id"]),
                 })
@@ -690,10 +1032,18 @@ def derive_verifications(events, raw_sweep, meta_sweep):
                              "ts": occ["call"].get("occurred_at")})
             for src, _v, ec in occ["carriers"]:
                 evidence.append({"event_id": occ["result"]["event_id"],
-                                "source": src, "exit_code": ec,
-                                "strength": occ["strength"],
-                                "raw_ref": occ["result"]["source"]["raw_ref"],
-                                "ts": occ["result"].get("occurred_at")})
+                                 "source": src, "exit_code": ec,
+                                 "strength": occ["strength"],
+                                 "raw_ref": occ["result"]["source"]["raw_ref"],
+                                 "ts": occ["result"].get("occurred_at")})
+            if occ["summary"]:
+                # R15: the grammar hit that carried the passed verdict is
+                # itself an observation — cited on the result's twin hop.
+                evidence.append({"event_id": occ["result"]["event_id"],
+                                 "source": "summary", "exit_code": None,
+                                 "strength": occ["strength"],
+                                 "raw_ref": occ["result"]["source"]["raw_ref"],
+                                 "ts": occ["result"].get("occurred_at")})
         answered = [o for o in occs if o["carriers"]]
         status_occ = answered[-1] if answered else None
         status = status_occ["verdict"] if status_occ else "not_observed"
@@ -759,6 +1109,10 @@ def derive_verifications(events, raw_sweep, meta_sweep):
             "tool": str((occs[0]["call"].get("payload") or {}).get(
                 "name", "")) or None,
             "command": cmd,
+            # R14' tier 3: WHY a completed run reads not_observed (grammar
+            # miss); None whenever another tier answered.
+            "basis": (status_occ["basis"] if status_occ is not None
+                      and status == "not_observed" else None),
             "evidence": evidence,
             "links": {"step": None, "artifacts": links_artifacts},
             "tdd": tdd,
@@ -793,6 +1147,7 @@ def derive_verifications(events, raw_sweep, meta_sweep):
                 "id": _ver_id(root, "test", None),
                 "check": "test", "status": "not_observed",
                 "self_reported": True, "tool": None, "command": None,
+                "basis": None,
                 "evidence": [{"event_id": ev["event_id"], "source": "prose",
                               "exit_code": None, "strength": "inferred",
                               "raw_ref": ev["source"]["raw_ref"],

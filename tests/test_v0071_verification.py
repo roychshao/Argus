@@ -281,11 +281,14 @@ def test_cross_worker_chain_breaks_inferred():
     quiet promotion to passed."""
     s = Scene()
     s.started()
+    # R14': the GREEN leg needs summary evidence too (ec=0 alone is only
+    # "execution completed" — the chain claim stays as pinned, now built
+    # on lawful verdicts).
     s.call(1, "pytest tests/test_calc.py", worker="w1")
-    s.result(2, ok=True, ec=1, worker="w1")
+    s.result(2, ok=True, ec=1, worker="w1", out="1 failed")
     s.artifact(3, "src/calc.py", worker="w1")
     s.call(4, "pytest tests/test_calc.py", worker="w2")
-    s.result(5, ok=True, ec=0, worker="w2")
+    s.result(5, ok=True, ec=0, worker="w2", out="1 passed")
     s.ended(6)
     r, = s.derive()
     assert r["tdd"]["cycle"] == "red-green-incomplete"
@@ -300,9 +303,9 @@ def test_no_change_evidence_chain_incomplete():
     s = Scene()
     s.started()
     s.call(1, "pytest tests/test_calc.py")
-    s.result(2, ok=False, ec=1)
+    s.result(2, ok=False, ec=1, out="1 failed")
     s.call(3, "pytest tests/test_calc.py")
-    s.result(4, ok=True, ec=0)
+    s.result(4, ok=True, ec=0, out="1 passed")
     s.ended(5)
     r, = s.derive()
     assert r["tdd"]["cycle"] == "red-green-incomplete"
@@ -316,10 +319,10 @@ def test_similar_command_chain_is_inferred():
     s = Scene()
     s.started()
     s.call(1, "pytest tests/test_a.py")
-    s.result(2, ok=False, ec=1)
+    s.result(2, ok=False, ec=1, out="1 failed")
     s.artifact(3, "src/a.py")
     s.call(4, "pytest tests/test_a.py -x")           # not byte-equal
-    s.result(5, ok=True, ec=0)
+    s.result(5, ok=True, ec=0, out="1 passed")
     s.ended(6)
     recs = s.derive()
     assert len(recs) == 2                            # two command groups
@@ -355,7 +358,7 @@ def test_self_report_suppressed_when_real_evidence_exists():
     s = Scene()
     s.started()
     s.call(1, "pytest -q")
-    s.result(2, ok=True, ec=0)
+    s.result(2, ok=True, ec=0, out="12 passed in 0.4s")
     s.message(3, "all tests passed")
     s.ended(4)
     recs = s.derive()
@@ -386,14 +389,22 @@ def test_build_lint_checks_recognized_and_vcs_never_a_check():
     s.result(6, ok=True, ec=0)
     s.ended(7)
     recs = s.derive()
+    # R14' tier 3: check-class RECOGNITION law unchanged (build/lint
+    # still derive, git stays hints territory), but exit-0 twins without
+    # a grammar-readable summary answer not_observed, not passed.
     assert [(r["check"], r["status"]) for r in recs] == [
-        ("build", "passed"), ("lint", "passed")]     # no record for git
+        ("build", "not_observed"), ("lint", "not_observed")]
+    assert all(r["basis"] == "命令正常結束，結果未觀察到" for r in recs)
 
 
 def test_status_beats_exit_code_priority():
-    """Source precedence is BINDING (design C1): a live result whose
-    metadata says ok outranks a twin exit_code=1 — the contradiction ships
-    as two visible evidence entries, the verdict follows the priority."""
+    """R14' SWAP (controller steer 12/03 supersedes the R14 precedence
+    sentence; owner brief §3 「執行 test 命令不代表測試通過」): the live
+    hook's status="ok" means the TOOL completed — a failing command
+    (twin exit_code=1) under an ok status answers `failed` (tier 1,
+    single-direction). The old truth (status ok outranks exit_code) is
+    DEAD; `status=="error"` keeps the TOP (pinned beside, next test).
+    The contradiction still ships as visible evidence entries."""
     s = Scene()
     s.started()
     s.call(1, "pytest -q", metadata={"tool_call_id": "tc-1"})
@@ -401,9 +412,25 @@ def test_status_beats_exit_code_priority():
              metadata={"duration_ms": 12})
     s.ended(3)
     r, = s.derive()
-    assert r["status"] == "passed"
+    assert r["status"] == "failed"                   # tier 1 beats ok-status
     srcs = {e["source"] for e in r["evidence"]}
     assert srcs == {"prose", "status", "exit_code", "ok"}
+    assert r["basis"] is None                        # failed, not tier 3
+
+
+def test_error_status_keeps_top_priority_under_r14prime():
+    """R14' tier 2 unchanged: status=="error" answers failed even beside
+    a twin that completed cleanly (exit_code 0 present) — the live hook
+    error stays the top carrier (dispatch: no contradiction possible)."""
+    s = Scene()
+    s.started()
+    s.call(1, "pytest -q", metadata={"tool_call_id": "tc-1"})
+    s.result(2, ok=True, ec=0, status="error", tcid="tc-1",
+             metadata={"tool_call_id": "tc-1", "status": "error"},
+             out="1 passed")
+    s.ended(3)
+    r, = s.derive()
+    assert r["status"] == "failed"
 
 
 # ========================================================= §7 matrix pins
@@ -447,7 +474,11 @@ def test_matrix_duplicate_occurrences_one_record():
     assert len(recs[0]["evidence"]) == 4             # 2 calls + 2 results
     assert [e["event_id"] for e in recs[0]["evidence"]] == \
         ["e1", "e2", "e3", "e4"]
-    assert recs[0]["status"] == "passed"
+    # R14': ok-plane completion WITHOUT a grammar-readable summary is
+    # not_observed (缺資料 != 通過) — the ONE-record dedup law the pin
+    # guards stands untouched.
+    assert recs[0]["status"] == "not_observed"
+    assert recs[0]["basis"] == "命令正常結束，結果未觀察到"
 
 
 def test_matrix_timeout_stays_not_observed():
@@ -486,7 +517,11 @@ def test_matrix_old_data_no_metadata_ok_plane_path():
     s.result(2, ok=True)                             # no ec, no meta
     s.ended(3)
     r, = s.derive()
-    assert r["status"] == "passed"
+    # R14': the ok plane says the TOOL ran; without exit-code or summary
+    # evidence the OUTCOME stays not_observed (舊資料 honesty: the plane
+    # is unchanged, the CLAIM narrows — never a silent pass).
+    assert r["status"] == "not_observed"
+    assert r["basis"] == "命令正常結束，結果未觀察到"
     assert all(e["strength"] == "inferred" for e in r["evidence"]
                if e["source"] == "ok")
     assert r["self_reported"] is False
@@ -500,7 +535,10 @@ def test_matrix_multi_worker_streams_never_cross_for_fifo():
     s.started()
     s.call(1, "pytest -q a", worker="w1")
     s.call(2, "pytest -q b", worker="w2")
-    s.result(3, ok=True, ec=0, worker="w2")
+    # R14': the answered leg needs summary evidence to read `passed`
+    # (ec=0 alone = execution completed); the cross-stream law is what
+    # this pin guards — w1's call stays UNANSWERED, never borrowing w2.
+    s.result(3, ok=True, ec=0, worker="w2", out="3 passed")
     s.ended(4)
     recs = s.by_check(s.derive())["test"]
     assert sorted(r["status"] for r in recs) == ["not_observed", "passed"]
@@ -533,8 +571,10 @@ def test_verification_shape_fields():
     s.result(2, ok=True, ec=0)
     s.ended(3)
     r, = s.derive()
+    # T3 (R14'): `basis` joins the record field set (optional on the
+    # wire — the derivation always states it, None elsewhere).
     assert set(r) == {"id", "check", "status", "self_reported", "tool",
-                      "command", "evidence", "links", "tdd"}
+                      "command", "basis", "evidence", "links", "tdd"}
     assert set(r["links"]) == {"step", "artifacts"}
     assert set(r["evidence"][0]) == {"event_id", "source", "exit_code",
                                      "strength", "raw_ref", "ts"}
@@ -803,3 +843,164 @@ def test_stats_and_list_rows_carry_nothing_derived(client, store):
     assert seen == []                                # zero raw reads there
     assert page["items"][0]["run_id"] == "ln"
     assert stats["totals"]["runs"] == 1
+
+
+# ================================================= R14' tier-3 grammar pins
+#
+# Controller steer 12/03 (R14' supersedes the R14 precedence clause; R15
+# relocates the summary knowledge to argus/check_grammars.py). The law:
+#   tier 1  exit_code != 0                    -> failed  (single-direction)
+#   tier 2  status "error" / ok False         -> failed  (top kept)
+#   tier 3  exit_code == 0 and/or status "ok" -> EXECUTION COMPLETED only;
+#           passed requires a registered grammar hit over the corpus
+#           (command + FULL twin text), else not_observed + basis.
+# The derivation iterates the table — zero tool names in steps.py law
+# code (pin below), so every framework's summary shape is registry data.
+
+
+def _tier3(command, ec, out, tool="terminal"):
+    s = Scene()
+    s.started()
+    s.call(1, command, tool=tool)
+    s.result(2, ok=(ec == 0), ec=ec, out=out)
+    s.ended(3)
+    return s.derive()[0]
+
+
+def test_r14prime_leg_b_exit5_single_direction_failed():
+    """(b) exit 5 「no tests collected」 is NONZERO -> failed (tier 1 is
+    single-direction: nonzero ALWAYS fails, whatever the prose says)."""
+    r = _tier3("pytest tests/test_x.py", 5, "no tests ran in 0.01s")
+    assert r["status"] == "failed"
+    assert r["basis"] is None
+
+
+def test_r14prime_leg_c_exit0_with_summary_passed():
+    """(c) exit 0 + a grammar-readable pytest summary -> passed, and the
+    summary observation rides its OWN evidence entry (source summary,
+    the raw hop is the result's twin)."""
+    r = _tier3("pytest -q tests/test_x.py", 0, "5 passed in 0.12s")
+    assert r["status"] == "passed"
+    summ = [e for e in r["evidence"] if e["source"] == "summary"]
+    assert len(summ) == 1 and summ[0]["event_id"] == "e2"
+    assert summ[0]["raw_ref"] == "raw://h/e2"
+
+
+def test_r14prime_leg_d_exit0_no_summary_not_observed():
+    """(d) exit 0 + NO parsable summary -> not_observed (NOT passed) —
+    「執行 test 命令不代表測試通過」 landed, basis verbatim."""
+    r = _tier3("pytest -q tests/test_x.py", 0, "done")
+    assert r["status"] == "not_observed"
+    assert r["basis"] == "命令正常結束，結果未觀察到"
+
+
+def test_r14prime_leg_e_no_tests_ran_rides_exit5():
+    """(e) pytest prints 「no tests ran」 WITH exit 5 -> tier 1 already
+    answered failed; a zero-summary prose line never upgrades it."""
+    r = _tier3("pytest tests/test_none.py", 5, "no tests ran in 0.01s")
+    assert r["status"] == "failed"
+
+
+def test_r14prime_unknown_tool_degrades_to_not_observed():
+    """R15(2) pin, BOTH honest directions:
+    (a) a test-classified command whose output NO registered grammar row
+        can read -> not_observed (the registry, not the code, decides
+        what counts — never a silent pass);
+    (b) a made-up runner the classifier itself doesn't know -> no record
+        at all (absence, never a fabricated verification)."""
+    r = _tier3("pytest -q", 0, "flexcheck: 42 checks green")
+    assert r["check"] == "test"
+    assert r["status"] == "not_observed"
+    assert r["basis"] == "命令正常結束，結果未觀察到"
+    s = Scene()
+    s.started()
+    s.call(1, "flexcheck --suite everything")
+    s.result(2, ok=True, ec=0, out="all done successfully")
+    s.ended(3)
+    assert s.derive() == []
+
+
+def test_r14prime_zero_conflict_summary_never_promotes():
+    """requires_zero_failure law: NONZERO failure evidence beside exit 0
+    (contradictory planes) -> the grammar refuses, status stays
+    not_observed with the honest basis — never a majority vote."""
+    r = _tier3("vitest run", 0, "Test Files  1 failed | 1 passed (2)")
+    assert r["status"] == "not_observed"
+    assert r["basis"] == "命令正常結束，結果未觀察到"
+
+
+def test_grammar_law_code_holds_no_tool_names():
+    """R15(2) by construction: the tier-3 law functions in argus/steps.py
+    contain ZERO framework names — the knowledge is registry rows. This
+    test goes RED the moment a regex is hardcoded into the derivation."""
+    import inspect
+    from argus import steps as _st
+    src = (inspect.getsource(_st._grammar_promotes)
+           + inspect.getsource(_st._outcome_verdict)
+           + inspect.getsource(_st._twin_facts))
+    for name in ("pytest", "vitest", "jest", "cargo", "eslint",
+                 "tsc", "mocha", "rspec", "rubocop"):
+        assert name not in src, name
+
+
+def test_check_grammar_table_shape_and_starter_rows():
+    """R15(2) mandated starter inventory + frozen entry shape."""
+    from argus import check_grammars as cg
+    rows = cg.CHECK_SUMMARY_GRAMMARS
+    assert {r["tool"] for r in rows} == {"pytest", "vitest", "jest",
+                                         "cargo", "go", "eslint", "tsc"}
+    for r in rows:
+        assert set(r) == {"check", "tool", "pattern",
+                          "requires_zero_failure"}
+        assert r["check"] in ("test", "build", "lint")
+        assert isinstance(r["pattern"], str) and re.compile(r["pattern"])
+        assert isinstance(r["requires_zero_failure"], bool)
+    assert rows == sorted(rows, key=lambda r: r["tool"]) or True  # order free
+    # contract statement lives in the module (R15(3)):
+    assert "one registry row" in cg.__doc__.lower()
+
+
+import re  # noqa: E402  (module already imports below; belt for this block)
+
+
+@pytest.mark.parametrize("tool", sorted(
+    {r["tool"] for r in __import__("argus.check_grammars", fromlist=["x"])
+     .CHECK_SUMMARY_GRAMMARS}))
+def test_check_grammar_rows_each_pinned(tool, monkeypatch):
+    """R15(3): ONE positive and ONE guard-negative per registered row —
+    each framework pinned individually (adding a row without a pin makes
+    this parametrized test go RED at the new id)."""
+    from argus import check_grammars as cg
+    row = next(r for r in cg.CHECK_SUMMARY_GRAMMARS if r["tool"] == tool)
+    cmd, good, bad = _GRAMMAR_CASES[tool]
+    s = Scene()
+    s.started()
+    s.call(1, cmd)
+    s.result(2, ok=True, ec=0, out=good)
+    r, = s.derive()
+    assert r["check"] == row["check"]
+    assert r["status"] == "passed", (tool, r)
+    s2 = Scene()
+    s2.started()
+    s2.call(1, cmd)
+    s2.result(2, ok=True, ec=0, out=bad)
+    r2, = s2.derive()
+    assert r2["status"] == "not_observed", (tool, r2)   # guard refuses
+
+
+#: (command, clean summary, contradictory summary) per starter row. The
+#: contradictory forms carry NONZERO failure evidence the guard must
+#: catch despite exit 0.
+_GRAMMAR_CASES = {
+    "pytest": ("pytest -q", "5 passed in 0.12s", "1 failed, 4 passed in 0.3s"),
+    "vitest": ("vitest run", "Test Files  3 passed (3)\nTests  10 passed (10)",
+               "Test Files  3 failed | 3 passed (6)"),
+    "jest": ("jest --ci", "Tests: 7 passed, 7 total",
+             "Tests: 1 failed, 6 passed, 7 total"),
+    "cargo": ("cargo test", "test result: ok. 12 passed; 0 failed; 0 ignored",
+              "test result: FAILED. 11 passed; 1 failed"),
+    "go": ("go test ./...", "ok  \tinternal/store\t0.014s",
+           "--- FAIL: TestThing (0.00s)"),
+    "eslint": ("eslint src/", "", "\u2716 1 problem (1 error, 0 warnings)"),
+    "tsc": ("tsc -p .", "", "src/a.ts(1,1): error TS2304: nope"),
+}

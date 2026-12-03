@@ -432,7 +432,18 @@ def _steps_projection(store: Store, run_id: str,
         for adapter in sorted(patterns):
             hits.extend(steps.extract_markers(text, patterns[adapter]))
         markers_by_event[ev["event_id"]] = hits
-    return (steps.derive_steps(events, markers_by_event, workflow),
+    view = steps.derive_steps(events, markers_by_event, workflow)
+    # v0.0.7.1 T3 (design C9, brief §1): step-level projection — render the
+    # registered skill-step table into nested `steps` rows inside each
+    # phase row. Methodologies WITHOUT a step table (fake runtime specs)
+    # keep the byte-identical v0.0.6 phase shape — degradation is by
+    # absence of the additive key, never an invented step.
+    table = _registry.skill_steps().get(methodology)
+    if table:
+        view = steps.derive_step_layers(events, view, table,
+                                        markers_by_event,
+                                        raw_sweep=raw_text_by_event)
+    return (view,
             steps.derive_verification(events, raw_text_by_event,
                                       steps.VERIFICATION_PATTERNS))
 
@@ -545,8 +556,15 @@ def _slots_take(pool: list[dict]) -> dict | None:
 
 
 def _artifacts_view(events: list[dict], steps_view,
-                    pair_index: dict[str, bool | None]) -> list[dict] | None:
+                    pair_index: dict[str, bool | None],
+                    pairing_out: list | None = None) -> list[dict] | None:
     """RunDetail `artifacts` (design §3.3, plan T2 Interfaces).
+
+    v0.0.7.1 T3 additive: `pairing_out` — when a list is passed, every
+    occurrence's pairing is appended as {call, artifact, lane} for the
+    relations derivation (SAME pairing, zero re-pairing; the public
+    occurrence shape is byte-untouched — the call id rides ONLY the
+    out-param, never the wire).
 
     Returns None when the run carries ZERO artifact events (iron law 2 —
     the key stays absent, an empty list never ships). Otherwise one
@@ -609,19 +627,28 @@ def _artifacts_view(events: list[dict], steps_view,
         wid = str(ev["trace"].get("worker_id") or root)
         stream = pool.get(wid, ())
         mate = None
+        lane = None
         for c in stream:                      # lane 1 — evidence
             if not c["opaque"] and path in c["remaining"]:
                 c["remaining"].remove(path)
                 mate = c
+                lane = 1
                 break
         if mate is None:                      # lane 2 — same source row
             mate = _slots_take([c for c in stream
                                 if c["raw_ref"] == ev["source"].get("raw_ref")])
+            lane = 2 if mate else None
         if mate is None and str(ev["source"].get("raw_ref", "")) \
                 .startswith(_RAWREF_LIVE):    # lane 3 — live adjacency
             earlier = [c for c in stream if c["seq"] < ev["seq"]]
             mate = _slots_take(sorted(earlier, key=lambda c: c["seq"],
                                       reverse=True))
+            lane = 3 if mate else None
+        if pairing_out is not None:
+            pairing_out.append({"call": mate["eid"] if mate else None,
+                                "artifact": ev["event_id"], "lane": lane,
+                                "path": path,
+                                "occurred_at": ev["occurred_at"]})
         entry = entries.setdefault(path, {
             "path": path,
             "kind": payload.get("artifact_kind") or ARTIFACT_KIND_FILE,
@@ -650,6 +677,314 @@ def _excerpt_parses(excerpt: str) -> bool:
     except (ValueError, TypeError, RecursionError):
         return False
     return isinstance(obj, (dict, list, str, int, float, bool, type(None)))
+
+
+# ------------------------------------------------- v0.0.7.1 T3 relations
+#
+# Design C3/R11 (grading law): NO Task/Project entities, NO new ids — the
+# relation graph is PURE derivation over the keys the existing read faces
+# already produce (zero new SQL, zero second sweep):
+#
+#   delegation   run/worker identity, trace.parent_worker_id or an event
+#                metadata session pair == CONFIRMED; a delegate call
+#                linked to a child stream ONLY by name-FIFO arrival order
+#                == INFERRED, the basis string says so (反時間猜測 — brief
+#                §1: 時間接近/檔案相同/文字相似不足以建立歸屬).
+#   produced     artifact occurrence -> declaring call: the SAME v0.0.6
+#                three-lane pairing (lane 1 declaration evidence and lane
+#                2 same-raw_ref ordinal ride C3's confirmed carriers
+#                path-occurrence/raw_ref; lane 3 live batch-adjacency is
+#                時間接近 -> inferred).
+#   verified-by  rides the T2 verification records' links.artifacts — the
+#                link strength CARRIES THROUGH (positional chain evidence
+#                is never promoted here).
+#   candidate    same path in the command, or a temporal-proximity
+#                window: INFERRED ONLY — a candidate never asserts more
+#                than "worth a look" (措辭法: the basis states the
+#                heuristic verbatim).
+
+
+_RELATION_KIND_RANK = {"delegation": 0, "produced": 1, "verified-by": 2,
+                       "candidate": 3}
+
+_PRODUCED_LANE_BASIS = {
+    1: ("confirmed", "artifact path declared in the pairing tool_call's "
+                     "args_excerpt (grammar candidates — C3 carrier: "
+                     "path-occurrence)"),
+    2: ("confirmed", "same source row (raw_ref) ordinal pairing — the "
+                     "truncated-excerpt lane (C3 carrier: raw_ref; "
+                     "ledger F-T1-R1 ordinal discipline)"),
+    3: ("inferred", "live-arm batch adjacency: nearest preceding "
+                    "grammar-hit call of the same stream, no shared row "
+                    "handle (時間接近 — never confirmed)"),
+}
+
+#: Candidate proximity window (SECONDS) — a registered heuristic, stated
+#: verbatim in every edge's basis; outside the window the pair produces
+#: nothing. Chosen to bracket a tool call's own execution tail; it is
+#: PRESENTATION-GRADE evidence only (candidate == inferred, always).
+_CANDIDATE_PROXIMITY_S = 60
+
+
+def _delegate_tool_names(events: list[dict]) -> set[str]:
+    """Delegation-tool vocabulary via the RUNTIME BRIDGE (registry face),
+    never a hardcoded name here: each source runtime's mapping table
+    declares its own delegate tool name; unknown runtimes contribute
+    nothing (safe degradation, brief §0 adapter requirement)."""
+    names: set[str] = set()
+    for rt in {ev["source"]["runtime"] for ev in events}:
+        try:
+            module = _registry.runtime_module(rt)
+        except (KeyError, AttributeError):
+            continue
+        mapping = getattr(module, "_mapping", None)
+        if isinstance(mapping, dict):
+            name = mapping.get("delegate_tool_name")
+            if isinstance(name, str) and name:
+                names.add(name)
+    return names
+
+
+def _relations_view(events: list[dict], verifications: list[dict],
+                    pairing: list[dict]) -> list[dict]:
+    """RunDetail `relations` — graded edges over the keys the run already
+    ships. Absent-when-empty (iron law 2). Deterministic order: kind rank,
+    then the a-end's first-observed seq, then the b-end's, then derivation
+    order; duplicates by (kind, a, b) keep the FIRST (stronger) arm."""
+    if not events:
+        return []
+    root = str(events[0]["trace"]["run_id"])
+    seq_of = {ev["event_id"]: ev["seq"] for ev in events}
+    edges: list[tuple] = []          # (sort-key, edge-dict)
+
+    def add(kind_rank, a_type, a_id, b_type, b_id, strength, basis,
+            a_seq, b_seq):
+        edges.append(((kind_rank, a_seq, b_seq, len(edges)),
+                      {"kind": _KIND_NAMES[kind_rank], "a_type": a_type,
+                       "a_id": a_id, "b_type": b_type, "b_id": b_id,
+                       "strength": strength, "basis": basis}))
+
+    groups = _worker_groups(events)
+    gids = {wid for wid, _ in groups}
+    first_seq = {wid: evs[0]["seq"] for wid, evs in groups}
+
+    # ---- delegation: groups + spawn events + delegate-call FIFO ----
+    for wid, evs in groups:
+        if wid == root:
+            continue
+        parent = next((e["trace"].get("parent_worker_id") for e in evs
+                       if e["trace"].get("parent_worker_id")), None)
+        meta_pair = None
+        for e in evs:
+            m = e.get("metadata") or {}
+            ps, cs = m.get("parent_session_id"), m.get("child_session_id")
+            if ps or cs:
+                meta_pair = (ps, cs)
+                break
+        if parent is not None:
+            add(0, "run", root, "worker", wid, "confirmed",
+                "parent/child session pair — trace.parent_worker_id on "
+                "the worker's events (C3 confirmed carrier)",
+                0, first_seq[wid])
+            if parent in gids and parent != wid:
+                add(0, "worker", parent, "worker", wid, "confirmed",
+                    "parent/child session pair — trace.parent_worker_id "
+                    "(worker identity on the fact stream)",
+                    first_seq[parent], first_seq[wid])
+        elif meta_pair is not None:
+            add(0, "run", root, "worker", wid, "confirmed",
+                "parent/child session pair — event metadata "
+                "parent_session_id/child_session_id mirror (C3)",
+                0, first_seq[wid])
+        else:
+            add(0, "run", root, "worker", wid, "confirmed",
+                "worker identity — trace.run_id and trace.worker_id "
+                "observed on the SAME events (attribution carrier per "
+                "brief §1); no delegation event or parent link was "
+                "observed (缺 child session: membership is solid, the "
+                "spawn activity is unobserved — never invented)",
+                0, first_seq[wid])
+        for e in evs:
+            if e["kind"] != "worker_spawned":
+                continue
+            m = e.get("metadata") or {}
+            if (e["trace"].get("parent_worker_id")
+                    or m.get("parent_session_id")
+                    or m.get("child_session_id")):
+                add(0, "activity", e["event_id"], "worker", wid,
+                    "confirmed",
+                    "explicit delegation event (worker_spawned) carrying "
+                    "a session/parent link (brief §1: 明確 delegation "
+                    "event 能建立關聯)",
+                    e["seq"], first_seq[wid])
+            else:
+                add(0, "activity", e["event_id"], "worker", wid,
+                    "inferred",
+                    "worker_spawned WITHOUT any id carrier — attributed "
+                    "by stream arrival order (name-FIFO discipline; "
+                    "反時間猜測)",
+                    e["seq"], first_seq[wid])
+    delegates = _delegate_tool_names(events)
+    if delegates:
+        for ev in events:
+            if ev["kind"] != "tool_call":
+                continue
+            if str((ev.get("payload") or {}).get("name", "")) \
+                    not in delegates:
+                continue
+            call_wid = str(ev["trace"].get("worker_id") or root)
+            call_tid = (ev.get("metadata") or {}).get("tool_call_id")
+            for wid, evs in groups:
+                if wid == root or wid == call_wid:
+                    continue
+                child_wids = {str(e["trace"].get("parent_worker_id"))
+                              for e in evs}
+                if call_wid != root and call_wid not in child_wids:
+                    continue
+                if first_seq[wid] <= ev["seq"]:
+                    continue          # child predates the call: no claim
+                shared = call_tid is not None and any(
+                    (e.get("metadata") or {}).get("tool_call_id") == call_tid
+                    for e in evs)
+                if shared:
+                    add(0, "tool_call", ev["event_id"], "worker", wid,
+                        "confirmed",
+                        "live metadata tool_call_id shared by the "
+                        "delegation call and the child stream (C6/C3 "
+                        "id carrier)",
+                        ev["seq"], first_seq[wid])
+                else:
+                    add(0, "tool_call", ev["event_id"], "worker", wid,
+                        "inferred",
+                        "name-FIFO: delegate call at seq "
+                        f"{ev['seq']} precedes the child stream (first "
+                        "event seq "
+                        f"{first_seq[wid]}) — no shared id carrier "
+                        "(inferred basis string, brief §4)",
+                        ev["seq"], first_seq[wid])
+
+    # ---- produced: the artifacts pairing, lanes graded ----
+    for p in pairing:
+        if p["call"] is None or p["lane"] is None:
+            continue
+        strength, basis = _PRODUCED_LANE_BASIS[p["lane"]]
+        add(1, "tool_call", p["call"], "artifact", p["artifact"],
+            strength, basis, seq_of.get(p["call"], 0),
+            seq_of.get(p["artifact"], 0))
+
+    # ---- verified-by: T2 links carry through ----
+    linked: set[tuple] = set()
+    for rec in verifications:
+        for a in rec["links"]["artifacts"]:
+            linked.add((rec["id"], a["event_id"]))
+            add(2, "verification", rec["id"], "artifact", a["event_id"],
+                a["strength"],
+                "red->green chain change evidence observed BETWEEN the "
+                "pair (T2 positional — strength carried through, never "
+                "promoted)", seq_of.get(a["event_id"], 0),
+                seq_of.get(a["event_id"], 0))
+
+    # ---- candidate: similarity / proximity, inferred ONLY ----
+    for rec in verifications:
+        cmd = rec.get("command")
+        if not cmd or rec["self_reported"]:
+            continue
+        stamps = [e["ts"] for e in rec["evidence"] if e.get("ts")]
+        anchor = min(stamps) if stamps else None
+        for p in pairing:
+            if (rec["id"], p["artifact"]) in linked:
+                continue
+            path = p["path"]
+            base = path.rsplit("/", 1)[-1]
+            low = cmd.casefold()
+            if path.casefold() in low or base.casefold() in low:
+                add(3, "verification", rec["id"], "artifact",
+                    p["artifact"], "inferred",
+                    "command names the artifact path — 同 path/名稱相似 "
+                    "only, candidate relation (never a verified-by)",
+                    seq_of.get(p["artifact"], 0),
+                    seq_of.get(p["artifact"], 0))
+            elif anchor and p["occurred_at"]:
+                try:
+                    near = abs((_parse_ts(anchor)
+                                - _parse_ts(p["occurred_at"]))
+                               .total_seconds()) <= _CANDIDATE_PROXIMITY_S
+                except (TypeError, ValueError):
+                    near = False
+                if near:
+                    add(3, "verification", rec["id"], "artifact",
+                        p["artifact"], "inferred",
+                        "verification observation within "
+                        f"{_CANDIDATE_PROXIMITY_S}s of the artifact "
+                        "occurrence — 時間接近 only, candidate relation "
+                        "(反時間猜測: never confirmed)",
+                        seq_of.get(p["artifact"], 0),
+                        seq_of.get(p["artifact"], 0))
+
+    edges.sort(key=lambda t: t[0])
+    out, seen = [], set()
+    for _k, edge in edges:
+        key = (edge["kind"], edge["a_type"], edge["a_id"],
+               edge["b_type"], edge["b_id"])
+        if key in seen:
+            continue              # first occurrence == stronger kind order
+        seen.add(key)
+        out.append(edge)
+    return out
+
+
+_KIND_NAMES = {0: "delegation", 1: "produced", 2: "verified-by",
+               3: "candidate"}
+
+
+# ---------------------------------------- v0.0.7.1 T3 links.step landing
+
+
+def _verification_step_spans(steps_view: dict | None,
+                             events: list[dict]) -> list[tuple]:
+    """(step_id, start_ts, end_ts) per step carrying evidence events with
+    clocks — the SPANS the verification landing reads. No invented
+    clocks: steps with zero timed evidence simply never attract a link."""
+    ts_by_id = {ev["event_id"]: ev.get("occurred_at") for ev in events}
+    spans = []
+    for phase in (steps_view or {}).get("phases", ()):
+        for st in phase.get("steps", ()):
+            stamps = [ts_by_id[e] for e in st["evidence"] if ts_by_id.get(e)]
+            if stamps:
+                try:
+                    lo, hi = min(stamps, key=_parse_ts), max(stamps,
+                                                            key=_parse_ts)
+                except (TypeError, ValueError):
+                    continue     # unparseable clocks: no invented span
+                spans.append((st["step_id"], lo, hi))
+    return spans
+
+
+def _land_verification_steps(verifications: list[dict],
+                             spans: list[tuple]) -> None:
+    """T2 left links.step null; it LANDS here (pure, query-side).
+    RULING (canonical semantics, T3 resume): among the step spans that
+    contain ANY of the verification's evidence timestamps, the winner is
+    the FIRST BY START ORDER (ties broken by sorted step_id) — not the
+    holder of the earliest hit in evidence-arrival order. The span-side
+    sort makes the verdict independent of caller enumeration/dict order:
+    deterministic, overlap-safe, no clock invented. No span contains any
+    evidence ts -> the field stays null (未觀察到, never a guessed
+    attribution)."""
+    for rec in verifications:
+        parsed = []
+        for ev in rec["evidence"]:
+            try:
+                if ev.get("ts"):
+                    parsed.append(_parse_ts(ev["ts"]))
+            except (TypeError, ValueError):
+                continue
+        if not parsed:
+            continue
+        for sid, s, e in sorted(spans, key=lambda t: (_parse_ts(t[1]), t[0])):
+            if any(_parse_ts(s) <= stamp <= _parse_ts(e) for stamp in parsed):
+                rec["links"]["step"] = sid
+                break
 
 
 def run_detail(store: Store, run_id: str) -> dict:
@@ -691,11 +1026,19 @@ def run_detail(store: Store, run_id: str) -> dict:
         f["events"], texts,
         {ev["event_id"]: ev.get("metadata") or {} for ev in f["events"]})
     if verifications:
+        # v0.0.7.1 T3: links.step LANDS (T2 left it null): the step-span
+        # membership test is pure over the already-derived views.
+        _land_verification_steps(
+            verifications, _verification_step_spans(steps_view, f["events"]))
         detail["verifications"] = verifications  # absent == nothing observed
+    pairing: list[dict] = []
     artifacts = _artifacts_view(f["events"], steps_view,
-                                _pair_tool_calls(f["events"]))
+                                _pair_tool_calls(f["events"]), pairing)
     if artifacts:
         detail["artifacts"] = artifacts
+    relations = _relations_view(f["events"], verifications, pairing)
+    if relations:
+        detail["relations"] = relations          # absent == zero edges
     return detail
 
 
