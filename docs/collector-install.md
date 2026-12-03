@@ -76,6 +76,34 @@ collector 的任何例外**永不**讓宿主可見（`Collector.handle()` 全包
 **先 importer 回填、再開插件**（新列不再撞舊槽）。判讀邊界看 §5 表——
 「SPLIT → conflict terminal」那三列就是這一波的構成形態。
 
+### 3.1 同 dataset-id 重跑（v0.0.7 起的重放語意）
+
+重放同一個家目錄（同一個 `dataset_id`）是**安全且冪等**的——v0.0.7 起
+importer 走 **stored-seq 保留＋尾附**（設計 §Goal-2、裁決 R8）：
+
+```sh
+# 首次匯入會印出 dataset_id；重跑時帶上同一個 id：
+python3 -m argus.backend.importer ~/.hermes
+#   → {"dataset_id": "0198xxxx-…", "accepted": N, "duplicate": 0, "rejected": 0, …}
+python3 -m argus.backend.importer ~/.hermes --dataset-id 0198xxxx-…
+#   → 全部 duplicate、rejected=0；若程式碼在兩跑之間升級過（例如 0.0.7
+#     的 artifact 語法表多了產出），**新增的事件以尾附落帳**（seq > 該
+#     run 原 max），既有事件位元組與 seq 恆等、零改寫。
+```
+
+要點（全部有測試釘，`tests/test_importer_replay_tail.py`）：
+
+| 形態 | 結局 |
+|---|---|
+| 同 id 重跑（程式碼未變） | 全 `duplicate`，`accepted=0`、`rejected=0`、零改寫（第三次跑仍如此＝基線冪等） |
+| 同 id 重跑（normalizer 長出新事件，如 artifact 扇出） | 既有事件保留 stored seq/bytes；增量**尾附**於 max(stored)+1 |
+| 同 id 重跑＋**亂序補匯列**（晚落地、早時間戳的列） | 同樣 `rejected=0`——新列的事件走尾附（F-T1-R2 釘）；時間線由 `occurred_at` 還原，seq 只當到帳簿記 |
+| 同一個家、**不同** dataset-id | 依 R1 另鑄 id、走第二投影——誠實 `seq-conflict` 拒收，**不會**無聲合併（這不是重跑，是第二次匯入） |
+
+時序承載：seq 是**確定性重放讀取契約**，不是時鐘；尾附之後 timeline 照
+`occurred_at` 排序還原原序。POST /ingest 正門（live 臂）的「先到先得、
+拒改寫」語意（R1/R4）**不變**——尾附只住在 import 面。
+
 ## 4. 隱私檔次：full / skeleton（R-COL-1）
 
 - `full`（預設）：內容原樣推送。同機部署隱私風險＝零，管線保真。

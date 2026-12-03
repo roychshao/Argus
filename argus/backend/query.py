@@ -75,7 +75,15 @@ CONTRACT_VERSION = "0.0.3"
 #: v0.0.6 T5 (CF3, same convention): release label moved 0.0.5 -> 0.0.6;
 #: contract key STAYS (the v0.0.6 read-model amendment is additive-only,
 #: zero required-field change — ADR-0004 feature-probe discipline).
-RELEASE_VERSION = "0.0.6"
+#: v0.0.7 T4 (same convention, approved release-label-trio exception):
+#: 0.0.6 -> 0.0.7; contract key STAYS (the artifacts amendment is
+#: additive-only — RunDetail +artifacts, zero required-field change).
+#: interpretation.PRODUCED_BY deliberately STAYS @0.0.6: the scan logic
+#: that stamps interpretation records did not change this blade —
+#: artifact events are never methodology input (ADR-0001); the storage-
+#: @0.0.4 precedent (v0.0.6 shipped with produced_by@0.0.3 unchanged
+#: until the scan actually moved) applies verbatim.
+RELEASE_VERSION = "0.0.7"
 
 #: raw_ref grammar, storage-policy §1/§2
 _RAWREF_PREFIX = "raw://"

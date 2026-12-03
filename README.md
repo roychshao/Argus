@@ -108,6 +108,27 @@ flips to the former as soon as its terminal event arrives), or `unknown`
 optional, so an old server or an unrecognized methodology degrades to
 the generic view, never a blank page.
 
+### Artifact lane — file provenance on both arms (v0.0.7)
+
+Any run that touched files answers 「這檔案是哪個 worker 在哪個 stage
+產的」 from a horizontal **檔案軌道** (replacing v0.0.6's static
+empty-state card, on BOTH the rail and generic arms): one row per path,
+dots positioned by real timestamps, same-path dots joined by a serial
+line, shape+color+word triple-coded verdicts (成功 / 失敗 / **未觀察到** —
+「呼叫了寫入工具」never reads as 「檔案建立成功」). A dot opens the
+drawer: path (head…tail, full value in title + copy), the stage line
+「於 {phase}（{span}）由 {主／委派} worker 操作，結果：…」, the same-run
+occurrence series（第 N 筆）, an OPTIONAL bounded cross-run scan（已掃描
+N runs — never a completeness claim）, and an expandable **raw hop**
+back to the verbatim source row via `source.raw_ref`. The events come
+from the write-semantic grammar table (`argus/artifacts_grammar.py`,
+shared verbatim by both arms — terminal redirects and reads declare
+NOTHING, 不抽不猜); re-importing the same home under the same
+dataset-id is safe — existing events keep their bytes and seq, the
+artifact increment tail-appends (`docs/collector-install.md` §3.1).
+Stores older than 0.0.7 say 「本庫尚無檔案證據（重放可得）」 — the truth
+is about the store, recovered by replay, never faked.
+
 ### Demo dataset generator (v0.0.4 T4)
 
 `python -m argus.demo seed [--store PATH] [--count N] [--seed S]`
@@ -456,7 +477,8 @@ interpretation-state classifier). As of **v0.0.3.1**: **286 passed** +
 **270 vitest**; as of **v0.0.4.1**: pytest unchanged (zero backend diff) +
 **283 vitest**; as of **v0.0.5**: **437 passed + 1 environmental skip**
 (438 collected) + 289 vitest; as of **v0.0.6**: **545 passed + 1
-environmental skip** + **332 vitest** (see the per-version CHANGELOG
+environmental skip** + **332 vitest**; as of **v0.0.7**: **614 passed + 1
+environmental skip** + **429 vitest** (see the per-version CHANGELOG
 sections for what grew).
 
 The suite covers the trace model, probe, sources, superpowers adapter, API

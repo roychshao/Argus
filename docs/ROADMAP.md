@@ -35,7 +35,7 @@ Argus 是一個 **Standalone、Local-first、Agent-Agnostic 的 Observability Pl
 
 ## 目前階段
 
-**目前＝v0.0.6 ✅ ＋修訂版 v0.0.6.1 ✅**（皆 Roy 12/03 親批；tags `v0.0.6`、`v0.0.6.1`；盤上 549 pytest＋1 skip／362 vitest、e2e_v006＋e2e_v0061 全綠。v0.0.6＝方法論可觀察度深化：step-level／三態／cockpit-rail／驗證線索；v0.0.6.1＝datasource 快捷切換＋讀端窄 CORS）。歷版細目見下方版本路線各節（v0.0.1→v0.0.6 全部 ✅）。（細目見「開發管理要求」插版條目）；下一主軸 v0.0.7 Artifact Intelligence。**未結（非沙箱）**：`docker/CHECKLIST.md` v0.0.3.2／v0.0.4／v0.0.5／v0.0.6 四段全部 NOT RUN＝Roy host 動作。
+**目前＝v0.0.6 ✅ ＋修訂版 v0.0.6.1 ✅ ＋ v0.0.7 ✅（實作完成，待 Roy 親批＋tag）**（v0.0.6/v0.0.6.1 Roy 12/03 親批，tags `v0.0.6`、`v0.0.6.1`；v0.0.7 盤上 614 pytest＋1 skip／429 vitest、e2e_v006（翻轉後）＋e2e_v007 全綠。v0.0.6＝方法論可觀察度深化：step-level／三態／cockpit-rail／驗證線索；v0.0.6.1＝datasource 快捷切換＋讀端窄 CORS）。歷版細目見下方版本路線各節（v0.0.1→v0.0.7 全部 ✅）。（細目見「開發管理要求」插版條目）；下一主軸 v0.0.8 Advanced Observability。**未結（非沙箱）**：`docker/CHECKLIST.md` v0.0.3.2／v0.0.4／v0.0.5／v0.0.6／v0.0.7 五段全部 NOT RUN＝Roy host 動作。
 
 ## 版本路線
 
@@ -184,10 +184,17 @@ Argus 是一個 **Standalone、Local-first、Agent-Agnostic 的 Observability Pl
 - **Acceptance**:design §9 五條逐條可測已實證(節點/實例 drill 至 raw、負例不落格、三類措辭 grep 釘、recognition 四態矩陣＋「預設改 unrecognized 必須 RED」mutation、兩視圖 DOM 結構差 e2e 斷言)——**已達**;實證細節 `.superpowers/sdd-v006/task-1..5-report.md`＋ledger。
 - **Exit Criteria**:Roy 核准本版交付(tag `v0.0.6`,打在本地倉庫——無 remote)。
 
-### v0.0.7 — Artifact Intelligence(依賴 v0.0.6)
+### v0.0.7 — Artifact Intelligence(依賴 v0.0.6)【✅ 已完成 — 實作與驗收 12/03 結算，待 tag】
 
 - **Scope**:code changes、files created/modified、plans、reports、test results、build outputs、artifact 關係與 provenance。
 - **Acceptance**:任一 run 可回答「這檔案是哪個 worker 在哪個 stage 產的」;來源無此資訊時如實標示。
+- **交付摘要(路 A,設計 `2026-12-03-argus-v007-design.md` 核准)**:
+  - **T1** `argus/artifacts_grammar.py`(純語法表,雙臂單源)+ normalizer/collector 兩端扇出(完整 args 抽取,先於 200 字元摘錄;`execute_code` 空 key 組＝documented negative)+ importer stored-seq 保留＋尾附(builder-check #2 缺陷終結;R8)。
+  - **T2** RunDetail `artifacts[]`(契約唯一 additive 觸點;三泳道配對 evidence→raw_ref 命中序→live 邻接;stage 於 occurrence 層,D3;`ok` 三態含未觀察到)。
+  - **T3** UI 檔案軌道取代靜態空卡(laneState 四態、x=occurred_at、drawer 四詞＋跨 run 有界掃描;五視口幾何閘)。
+  - **T4** `fixtures/synthetic/artifact_home/`(雙臂素材族)+ `e2e_v007.py`(驗收題＋重放證明,連續兩輪全綠)+ 文件收尾 + release trio **0.0.7**(`interpretation.PRODUCED_BY` 依契約語意**留 @0.0.6**——scan 邏輯本刀零變動)。
+  - **盤上**:pytest 614+1／vitest 429 零流失;紅線自檢 `git diff df17faf..HEAD`:contracts=artifacts 區 additive only;events/ingest/semantic-pipeline/taxonomy/maps/skeleton **零 diff**;collector 僅 mapper.py(範圍性解除,設計 §7)。
+  - **未結(非沙箱)**:docker/CHECKLIST.md v0.0.7 段 **NOT RUN 0/4**——與歷版未結項同列 Roy host 動作。
 
 ### v0.0.8 — Advanced Observability(依賴 v0.0.7)
 

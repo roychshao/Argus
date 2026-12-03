@@ -175,3 +175,32 @@ collector／Event Protocol／事實流零 diff。本節收「只有真機（有 
 
 Status：**NOT RUN**（0/5）— 全項待 Roy host 執行；v0.0.5 清單（0/8）
 未閉項照實掛賬，本版不宣稱解掉。
+
+
+## v0.0.7 後續驗證清單（產出未執行 — Docker/GX10 NOT RUN by directive）
+
+本版改動：normalizer／collector mapper 扇出＋importer 尾附＋query 讀取面
+＋openapi **一處** additive（RunDetail `artifacts`）＋web 檔案軌道；
+Event Protocol／Ingestion／事實流欄位、storage DDL、maps、skeleton 零
+diff（collector 範圍性解除見設計 §7）。本節收只有真機才能關掉的項：
+
+1. **舊庫重放取回 artifact（頭號項）**：拿一個 **v0.0.6 时代的 argus.db**
+   （含含寫入工具的 run）直接啟動 v0.0.7 映像 → 檔案軌道出現
+   「本庫尚無檔案證據（重放可得）」；依 `docs/collector-install.md` §3.1
+   以**同一 dataset-id** 重跑 importer → `rejected=0`、既有事件零改寫、
+   artifact 尾附，重新整理後軌道轉 data 態。
+2. **版號＋契約**：`docker compose -f docker/compose.yml up --build` →
+   側欄 InstanceInfo 顯示 **0.0.7**、`contract_version` 仍 **0.0.3**
+   （additive 不升約——ADR-0004）；interpretation record 的
+   `produced_by` 仍 `argus-backend/interpretation@0.0.6`（scan 邏輯
+   未動，語意如實）。
+3. **雙臂同庫**：host Hermes＋collector plugin 對同一 run 跑 live＋
+   reconcile 兩臂 → artifact 與 importer 臂收斂（多重集合等值），
+   drawer 四詞（path／worker／stage／結果）與 raw hop 在真庫資料上
+   可達，與沙箱 e2e_v007 截圖對照零結構差異。
+4. **截斷負例真機複核**：真 home 裡挑一個 args >200 字元、path 在 args
+   深處的 write_file 列 → artifact 事件 path 完整（抽取在截斷前），
+   lane 點位與 drawer 標題檔名可讀（F-T3-R1 修正後的兩行佈局）。
+
+Status：**NOT RUN**（0/4）— 全項待 Roy host 執行；v0.0.6 清單（0/5）與
+更早各段未閉項照實掛賬，本版不宣稱解掉。

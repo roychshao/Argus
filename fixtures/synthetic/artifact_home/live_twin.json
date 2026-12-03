@@ -1,0 +1,450 @@
+[
+ {
+  "hook": "on_session_start",
+  "kwargs": {
+   "session_id": "art-home-1",
+   "model": "fixture-model",
+   "title": "Artifact fixture：雙截斷列＋返工＋委派"
+  }
+ },
+ {
+  "hook": "post_llm_call",
+  "kwargs": {
+   "session_id": "art-home-1",
+   "user_message": "跑 v0.0.7 artifact fixture：寫入、返工、委派各一"
+  }
+ },
+ {
+  "hook": "pre_tool_call",
+  "kwargs": {
+   "session_id": "art-home-1",
+   "tool_name": "skill_view",
+   "args": {
+    "name": "superpowers:writing-plans"
+   },
+   "tool_call_id": "call_ah000001"
+  }
+ },
+ {
+  "hook": "post_tool_call",
+  "kwargs": {
+   "session_id": "art-home-1",
+   "tool_name": "skill_view",
+   "result": {
+    "ok": true
+   },
+   "status": "ok",
+   "tool_call_id": "call_ah000001"
+  }
+ },
+ {
+  "hook": "pre_tool_call",
+  "kwargs": {
+   "session_id": "art-home-1",
+   "tool_name": "write_file",
+   "args": {
+    "path": "notes/alpha.md",
+    "content": "v1"
+   },
+   "tool_call_id": "call_ah000002"
+  }
+ },
+ {
+  "hook": "post_tool_call",
+  "kwargs": {
+   "session_id": "art-home-1",
+   "tool_name": "write_file",
+   "result": {
+    "ok": true
+   },
+   "status": "ok",
+   "tool_call_id": "call_ah000002"
+  }
+ },
+ {
+  "hook": "pre_tool_call",
+  "kwargs": {
+   "session_id": "art-home-1",
+   "tool_name": "write_file",
+   "args": {
+    "path": "notes/beta.md",
+    "content": "v1"
+   },
+   "tool_call_id": "call_ah000003"
+  }
+ },
+ {
+  "hook": "post_tool_call",
+  "kwargs": {
+   "session_id": "art-home-1",
+   "tool_name": "write_file",
+   "result": {
+    "success": false,
+    "error": "disk quota exceeded"
+   },
+   "status": "error",
+   "tool_call_id": "call_ah000003"
+  }
+ },
+ {
+  "hook": "pre_tool_call",
+  "kwargs": {
+   "session_id": "art-home-1",
+   "tool_name": "patch",
+   "args": {
+    "path": "notes/alpha.md",
+    "old_string": "v1",
+    "new_string": "v2"
+   },
+   "tool_call_id": "call_ah000004"
+  }
+ },
+ {
+  "hook": "post_tool_call",
+  "kwargs": {
+   "session_id": "art-home-1",
+   "tool_name": "patch",
+   "result": {
+    "ok": true
+   },
+   "status": "ok",
+   "tool_call_id": "call_ah000004"
+  }
+ },
+ {
+  "hook": "pre_tool_call",
+  "kwargs": {
+   "session_id": "art-home-1",
+   "tool_name": "patch",
+   "args": {
+    "path": "notes/alpha.md",
+    "old_string": "v2",
+    "new_string": "v3"
+   },
+   "tool_call_id": "call_ah000005"
+  }
+ },
+ {
+  "hook": "post_tool_call",
+  "kwargs": {
+   "session_id": "art-home-1",
+   "tool_name": "patch",
+   "result": {
+    "success": false,
+    "error": "old_string not found"
+   },
+   "status": "error",
+   "tool_call_id": "call_ah000005"
+  }
+ },
+ {
+  "hook": "pre_tool_call",
+  "kwargs": {
+   "session_id": "art-home-1",
+   "tool_name": "skill_view",
+   "args": {
+    "name": "superpowers:writing-plans"
+   },
+   "tool_call_id": "call_ah000014"
+  }
+ },
+ {
+  "hook": "post_tool_call",
+  "kwargs": {
+   "session_id": "art-home-1",
+   "tool_name": "skill_view",
+   "result": {
+    "ok": true
+   },
+   "status": "ok",
+   "tool_call_id": "call_ah000014"
+  }
+ },
+ {
+  "hook": "pre_tool_call",
+  "kwargs": {
+   "session_id": "art-home-1",
+   "tool_name": "execute_code",
+   "args": {
+    "code": "echo generated > /tmp/artifact_home_redirect_bait.txt"
+   },
+   "tool_call_id": "call_ah000007"
+  }
+ },
+ {
+  "hook": "post_tool_call",
+  "kwargs": {
+   "session_id": "art-home-1",
+   "tool_name": "execute_code",
+   "result": {
+    "ok": true,
+    "output": ""
+   },
+   "status": "ok",
+   "tool_call_id": "call_ah000007"
+  }
+ },
+ {
+  "hook": "pre_tool_call",
+  "kwargs": {
+   "session_id": "art-home-1",
+   "tool_name": "read_file",
+   "args": {
+    "path": "notes/alpha.md"
+   },
+   "tool_call_id": "call_ah000008"
+  }
+ },
+ {
+  "hook": "post_tool_call",
+  "kwargs": {
+   "session_id": "art-home-1",
+   "tool_name": "read_file",
+   "result": {
+    "ok": true,
+    "text": "v2"
+   },
+   "status": "ok",
+   "tool_call_id": "call_ah000008"
+  }
+ },
+ {
+  "hook": "pre_tool_call",
+  "kwargs": {
+   "session_id": "art-home-1",
+   "tool_name": "skill_view",
+   "args": {
+    "name": "superpowers:executing-plans"
+   },
+   "tool_call_id": "call_ah000009"
+  }
+ },
+ {
+  "hook": "post_tool_call",
+  "kwargs": {
+   "session_id": "art-home-1",
+   "tool_name": "skill_view",
+   "result": {
+    "ok": true
+   },
+   "status": "ok",
+   "tool_call_id": "call_ah000009"
+  }
+ },
+ {
+  "hook": "pre_tool_call",
+  "kwargs": {
+   "session_id": "art-home-1",
+   "tool_name": "write_file",
+   "args": {
+    "content": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "path": "/workspace/artifact-home/deep/a/b/c/d/e/f/g/first_long_path_target.py"
+   },
+   "tool_call_id": "call_ah000010"
+  }
+ },
+ {
+  "hook": "pre_tool_call",
+  "kwargs": {
+   "session_id": "art-home-1",
+   "tool_name": "write_file",
+   "args": {
+    "content": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "path": "/workspace/artifact-home/deep/a/b/c/d/e/f/g/second_long_path_target.py"
+   },
+   "tool_call_id": "call_ah000011"
+  }
+ },
+ {
+  "hook": "post_tool_call",
+  "kwargs": {
+   "session_id": "art-home-1",
+   "tool_name": "write_file",
+   "result": {
+    "ok": true
+   },
+   "status": "ok",
+   "tool_call_id": "call_ah000010"
+  }
+ },
+ {
+  "hook": "post_tool_call",
+  "kwargs": {
+   "session_id": "art-home-1",
+   "tool_name": "write_file",
+   "result": {
+    "success": false,
+    "error": "read-only file system"
+   },
+   "status": "error",
+   "tool_call_id": "call_ah000011"
+  }
+ },
+ {
+  "hook": "pre_tool_call",
+  "kwargs": {
+   "session_id": "art-home-1",
+   "tool_name": "write_file",
+   "args": {
+    "path": "notes/gamma.md",
+    "content": "v1"
+   },
+   "tool_call_id": "call_ah000012"
+  }
+ },
+ {
+  "hook": "post_llm_call",
+  "kwargs": {
+   "session_id": "art-home-1",
+   "assistant_response": "寫入、返工、與雙截斷列完成。"
+  }
+ },
+ {
+  "hook": "pre_tool_call",
+  "kwargs": {
+   "session_id": "art-home-1",
+   "tool_name": "delegate_task",
+   "args": {
+    "tasks": [
+     {
+      "goal": "Use superpowers:executing-plans — 產出 reports/delegated_summary.md"
+     }
+    ]
+   },
+   "tool_call_id": "call_ah000013"
+  }
+ },
+ {
+  "hook": "subagent_start",
+  "kwargs": {
+   "parent_session_id": "art-home-1",
+   "child_session_id": "art-home-1-c1",
+   "child_goal": "Use superpowers:executing-plans — 產出 reports/delegated_summary.md",
+   "model": "fixture-model"
+  }
+ },
+ {
+  "hook": "on_session_start",
+  "kwargs": {
+   "session_id": "art-home-1-c1",
+   "model": "fixture-model"
+  }
+ },
+ {
+  "hook": "post_llm_call",
+  "kwargs": {
+   "session_id": "art-home-1-c1",
+   "user_message": "Use superpowers:executing-plans — 產出 reports/delegated_summary.md"
+  }
+ },
+ {
+  "hook": "pre_tool_call",
+  "kwargs": {
+   "session_id": "art-home-1-c1",
+   "tool_name": "skill_view",
+   "args": {
+    "name": "superpowers:executing-plans"
+   },
+   "tool_call_id": "call_ah000100"
+  }
+ },
+ {
+  "hook": "post_tool_call",
+  "kwargs": {
+   "session_id": "art-home-1-c1",
+   "tool_name": "skill_view",
+   "result": {
+    "ok": true
+   },
+   "status": "ok",
+   "tool_call_id": "call_ah000100"
+  }
+ },
+ {
+  "hook": "pre_tool_call",
+  "kwargs": {
+   "session_id": "art-home-1-c1",
+   "tool_name": "write_file",
+   "args": {
+    "path": "reports/delegated_summary.md",
+    "content": "worker"
+   },
+   "tool_call_id": "call_ah000101"
+  }
+ },
+ {
+  "hook": "post_tool_call",
+  "kwargs": {
+   "session_id": "art-home-1-c1",
+   "tool_name": "write_file",
+   "result": {
+    "ok": true
+   },
+   "status": "ok",
+   "tool_call_id": "call_ah000101"
+  }
+ },
+ {
+  "hook": "subagent_stop",
+  "kwargs": {
+   "parent_session_id": "art-home-1",
+   "child_session_id": "art-home-1-c1",
+   "child_status": "completed"
+  }
+ },
+ {
+  "hook": "post_tool_call",
+  "kwargs": {
+   "session_id": "art-home-1",
+   "tool_name": "delegate_task",
+   "result": {
+    "results": [
+     {
+      "task_index": 0,
+      "status": "completed"
+     }
+    ]
+   },
+   "status": "ok",
+   "tool_call_id": "call_ah000013"
+  }
+ },
+ {
+  "hook": "pre_tool_call",
+  "kwargs": {
+   "session_id": "art-home-1",
+   "tool_name": "skill_view",
+   "args": {
+    "name": "superpowers:test-driven-development"
+   },
+   "tool_call_id": "call_ah000015"
+  }
+ },
+ {
+  "hook": "post_tool_call",
+  "kwargs": {
+   "session_id": "art-home-1",
+   "tool_name": "skill_view",
+   "result": {
+    "ok": true
+   },
+   "status": "ok",
+   "tool_call_id": "call_ah000015"
+  }
+ },
+ {
+  "hook": "post_llm_call",
+  "kwargs": {
+   "session_id": "art-home-1",
+   "assistant_response": "fixture 跑完：六檔宣稱、兩負例、一委派。"
+  }
+ },
+ {
+  "hook": "on_session_end",
+  "kwargs": {
+   "session_id": "art-home-1",
+   "completed": true,
+   "reason": "cli_close"
+  }
+ }
+]

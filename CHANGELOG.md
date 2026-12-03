@@ -4,6 +4,66 @@ All versions ship as local annotated tags on branch history (no remote);
 detail per blade lives in `docs/ROADMAP.md` and
 `docs/superpowers/plans/*-ledger.md`.
 
+## v0.0.7 — Artifact Intelligence — 2026-12-03
+
+任何含檔案操作的 run（兩臂皆然）可回答「這檔案是哪個 worker 在哪個
+stage 產的」；無證據處如實「未觀察到」。Implementation complete,
+awaiting owner approval（待 tag）。路 A（owner 核准 12/03）：`artifact`
+事件由正規化端從完整 args 產出入事實流，讀取面 query-time 衍生，重放
+冪等靠 stored-seq 保留＋尾附。
+
+- **Grammar**（`argus/artifacts_grammar.py`，純模組鏡像 steps.py 紀律）：
+  `ARTIFACT_TOOLS = {write_file:(path,), patch:(path,), write:(path,
+  file_path), edit:(path, file_path), execute_code:()}` — 只列寫語義工具；
+  `execute_code` 以**空 key 組留在表內**作 documented negative（terminal
+  命令 `echo > f`／redirect 不抽不猜）；read 類不在表＝零產出。path
+  照原值（絕對/相對不正規化）、非空字串才收、canonical 抽取發生在
+  **200 字元摘錄截斷之前**（Review Focus 2）。kind 恆為 generic `"file"`
+  （ADR-0001：零方法論字詞）。
+- **雙臂產出端**：normalizer `_message_events` 於命中列的 tool_call 後
+  扇出 artifact（列尾、call 序——保持 positional manifest ids 穩定）；
+  collector `_pre_tool_call` 以同一 grammar 回 `[tool_call, *artifacts]`。
+  同一 session 兩臂 artifact 多重集合（path×kind×worker）相等——
+  chaos 釘（test_collector_reconcile）＋ fixture 資料面實證
+  （tests/test_v007_artifact_fixture.py × `fixtures/synthetic/artifact_home/`）。
+- **重放尾附**（builder-check #2 缺陷的解）：importer `_plan` 段先讀各
+  run `storage.stored_event_seqs`——既有 event_id 保留 stored seq 且 seq
+  欄以存量位元組為準（hash 恆等、零 id-conflict），新事件（normalizer
+  長出的增量、同 dataset 亂序補匯列）一律尾附 `max(stored)+1..`，
+  chronology 由 occurred_at 承載（R8；正門 R1/R4 語意零變動）。
+  同 dataset-id 重跑指令與邊界見 docs/collector-install.md §3.1。
+- **讀取面**：RunDetail +`artifacts`（契約唯一 additive 觸點：
+  optional＋`ArtifactEntry`/`ArtifactOccurrence` components，required
+  數組零變動）；`_artifacts_view` 三泳道配對（evidence→同列 raw_ref
+  語法命中序→live 邻接），stage 在 **occurrence** 層（D3 裁定）由同趟
+  steps_view span∧worker 判定；`ok` ∈ {True, False, null}——無結果可配
+  ＝未觀察到，絕不預設成功（Review Focus 4）。
+- **UI 檔案軌道**（取代 v0.0.6 靜態空卡——「契約存在、來源未提供」卡
+  退場）：`web/src/artifactsModel.ts`（laneState 四態 data/pre-v007/
+  write-calls-silent/empty、buildArtifactLane x=occurred_at、
+  stageLineText、CROSS_RUN_SCAN_CAP=200）＋ `views/ArtifactLane.tsx`
+  （dots+word 三編碼、同 path 細線（單真相源＝points min..max）、
+  drawer＝path/worker/stage/結果＋同 run 序列＋跨 run 有界手動掃描＋
+  raw hop 可展開回溯 raw_ref）；兩臂皆掛、零新路由、零 href。
+- **release trio 0.0.7**：query.RELEASE_VERSION、app FastAPI version、
+  test_backend_api pin 三處齊動（「版本字串紅線例外」；app.py hash pin
+  同刀重釘）。**`interpretation.PRODUCED_BY` 刻意留在 `@0.0.6`**——本刀
+  scan 邏輯零變動（artifact 事件永不進 interpretation/recognition/
+  revision 判定，ADR-0001），label 語意是「產生該 record 的程式碼
+  版本」；先例＝v0.0.6 出貨時 storage/produced_by 依實際變動走位。
+  版本一致性釘測試对此容忍（`test_backend_interpretation` 釘 @0.0.6
+  恆綠）。
+- **計數**：pytest **614 passed + 1 skipped**（基線 606+1，零流失；
+  +5 artifact fixture、+2 artifacts_read（F-T2-R1/F-T1-R4）、+1 replay
+  backfill（F-T1-R2））；vitest **429 passed**（基線 419，零流失；+6
+  model（F-T3-R2/R3＋rawHopOf）、+4 ArtifactLane grep 釘）；e2e_v007
+  連續兩輪全綠（驗收題＋重放證明）、e2e_v006 依翻轉規格更新後全綠。
+- **誠實邊界**：「呼叫了寫入工具」≠「檔案建立成功」；pre-v007 庫
+  「本庫尚無檔案證據（重放可得）」；跨 run 掃描措辭只宣稱已掃描數，
+  不宣稱完整（F-T3-R3：cap 截斷時不把本 run 加進計數、spine 恰止於
+  cap＝窮盡）；**GX10/Docker 全部 NOT RUN**——`docker/CHECKLIST.md`
+  v0.0.7 清單 0/4，v0.0.3.2/0.0.4/0.0.5/0.0.6 未結項照實掛賬。
+
 ## v0.0.6 — Methodology Observability Deepening — 2026-12-03
 
 Superpowers runs open as a drawn workflow (cockpit rail: phase nodes,
