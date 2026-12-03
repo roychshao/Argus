@@ -14,7 +14,7 @@
 | T1 | **settled** `a4b66ec` | APPROVE_WITH_MINORS（5 記突變全殺；D1 row-tail＝ACCEPT（位置 id 論證為真）；D2 scoping＝ACCEPT（m5 反記精確）） | 582+1；紅線 per-path 位元組等證 |
 | T2 | **settled** `94624b7` | APPROVE_WITH_MINORS（m1-m5；D3 occurrence-stage＝ACCEPT、D4 digest 排除規則＝沿用 97f3392 先例、D5 sentinel＝CLEAN） | 605+1；無第二趟 raw sweep（讀法計數對帳）；契約 diff＝3 hunk artifacts 區 |
 | T3 | **settled** `e86e238` | APPROVE_WITH_MINORS（6 記突變全紅（含 q1 保守性×5）、八圖視覺审查 1 假陽性駁回、pre-v007 保守／1-based／誠實 negative 皆釘） | vitest 419、pytest 606+1、tsc clean、theme.css 零 hex |
-| T4 | 82229bd+99c5cae → **fix round 進行中** | Seat A **APPROVE**（六帳親跑全閉、build 雜湊等證、e2e  reproduction 分毫不差）；Seat B whole-branch **APPROVE_WITH MAJOR FB-07-1** | 614+1／429；AC1-7 逐條独立复跑 ✅ |
+| T4 | **settled** `82229bd`+`99c5cae`+`c0d2217`(fix) | Seat A **APPROVE**；Seat B whole-branch **APPROVE**（FB-07-1 由修正刀閉，控制者親跑三態鏡像＋API 全形體 smoke：返工序列/雙截斷行序/委派 worker/redirect 缺席一一對號） | 614+1／417（−11 幽靈釘如實交代）；e2e_v007 四連綠、e2e_v006 翻轉綠 |
 
 ## Findings log
 - F-T1-R1 (MINOR, →T2/T3)：多 call 行 artifact↔call 不相鄰——配對必走 raw_ref＋行內語法表命中序，禁 seq 鄰接假設。
