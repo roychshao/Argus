@@ -35,7 +35,7 @@ Argus 是一個 **Standalone、Local-first、Agent-Agnostic 的 Observability Pl
 
 ## 目前階段
 
-**目前＝v0.0.6 ✅ ＋修訂版 v0.0.6.1 ✅ ＋ v0.0.7 ✅（實作完成，待 Roy 親批＋tag）**（v0.0.6/v0.0.6.1 Roy 12/03 親批，tags `v0.0.6`、`v0.0.6.1`；v0.0.7 盤上 614 pytest＋1 skip／429 vitest、e2e_v006（翻轉後）＋e2e_v007 全綠。v0.0.6＝方法論可觀察度深化：step-level／三態／cockpit-rail／驗證線索；v0.0.6.1＝datasource 快捷切換＋讀端窄 CORS）。歷版細目見下方版本路線各節（v0.0.1→v0.0.7 全部 ✅）。（細目見「開發管理要求」插版條目）；下一主軸 v0.0.8 Advanced Observability。**未結（非沙箱）**：`docker/CHECKLIST.md` v0.0.3.2／v0.0.4／v0.0.5／v0.0.6／v0.0.7 五段全部 NOT RUN＝Roy host 動作。
+**目前＝v0.0.6 ✅ ＋ v0.0.6.1 ✅ ＋ v0.0.7 ✅（Roy 12/03 以「以 v0.0.7 為基準交付 v0.0.7.1」指令書視同批准，tag `v0.0.7`→`c6d9da9`）**（v0.0.6/v0.0.6.1 Roy 12/03 親批，tags `v0.0.6`、`v0.0.6.1`；v0.0.7 盤上 614 pytest＋1 skip／429 vitest、e2e_v006（翻轉後）＋e2e_v007 全綠。v0.0.6＝方法論可觀察度深化：step-level／三態／cockpit-rail／驗證線索；v0.0.6.1＝datasource 快捷切換＋讀端窄 CORS）。歷版細目見下方版本路線各節（v0.0.1→v0.0.7 全部 ✅）。（細目見「開發管理要求」插版條目）；下一主軸 v0.0.8 Advanced Observability。**未結（非沙箱）**：`docker/CHECKLIST.md` v0.0.3.2／v0.0.4／v0.0.5／v0.0.6／v0.0.7 五段全部 NOT RUN＝Roy host 動作。
 
 ## 版本路線
 
@@ -184,7 +184,7 @@ Argus 是一個 **Standalone、Local-first、Agent-Agnostic 的 Observability Pl
 - **Acceptance**:design §9 五條逐條可測已實證(節點/實例 drill 至 raw、負例不落格、三類措辭 grep 釘、recognition 四態矩陣＋「預設改 unrecognized 必須 RED」mutation、兩視圖 DOM 結構差 e2e 斷言)——**已達**;實證細節 `.superpowers/sdd-v006/task-1..5-report.md`＋ledger。
 - **Exit Criteria**:Roy 核准本版交付(tag `v0.0.6`,打在本地倉庫——無 remote)。
 
-### v0.0.7 — Artifact Intelligence(依賴 v0.0.6)【✅ 已完成 — 實作與驗收 12/03 結算，待 tag】
+### v0.0.7 — Artifact Intelligence(依賴 v0.0.6)【✅ 已完成 — 12/03 結算＋tag】
 
 - **Scope**:code changes、files created/modified、plans、reports、test results、build outputs、artifact 關係與 provenance。
 - **Acceptance**:任一 run 可回答「這檔案是哪個 worker 在哪個 stage 產的」;來源無此資訊時如實標示。
