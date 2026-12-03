@@ -14,7 +14,7 @@
 | T1 | **settled** `a4b66ec` | APPROVE_WITH_MINORS（5 記突變全殺；D1 row-tail＝ACCEPT（位置 id 論證為真）；D2 scoping＝ACCEPT（m5 反記精確）） | 582+1；紅線 per-path 位元組等證 |
 | T2 | **settled** `94624b7` | APPROVE_WITH_MINORS（m1-m5；D3 occurrence-stage＝ACCEPT、D4 digest 排除規則＝沿用 97f3392 先例、D5 sentinel＝CLEAN） | 605+1；無第二趟 raw sweep（讀法計數對帳）；契約 diff＝3 hunk artifacts 區 |
 | T3 | **settled** `e86e238` | APPROVE_WITH_MINORS（6 記突變全紅（含 q1 保守性×5）、八圖視覺审查 1 假陽性駁回、pre-v007 保守／1-based／誠實 negative 皆釘） | vitest 419、pytest 606+1、tsc clean、theme.css 零 hex |
-| T4 | pending | — | — | — |
+| T4 | 82229bd+99c5cae → **fix round 進行中** | Seat A **APPROVE**（六帳親跑全閉、build 雜湊等證、e2e  reproduction 分毫不差）；Seat B whole-branch **APPROVE_WITH MAJOR FB-07-1** | 614+1／429；AC1-7 逐條独立复跑 ✅ |
 
 ## Findings log
 - F-T1-R1 (MINOR, →T2/T3)：多 call 行 artifact↔call 不相鄰——配對必走 raw_ref＋行內語法表命中序，禁 seq 鄰接假設。
@@ -26,4 +26,8 @@
 - D3 裁定：stage 在 **occurrence** 層（非 entry）——T3 drawer 讀 `occurrence.stage`。
 - F-T3-R1 (MINOR, →T4)：drawer 標頭雙重截斷（pathDisplay head…tail 後 CSS 再 clip）→檔名不可讀；解法＝drawer 寬度內撤 second truncate 或改二行佈局。
 - F-T3-R2 (MINOR, →T4)：`model.links` 算了、測了、但視圖未消費（實線走 min/max-xPct）——雙真相源；改畫 links 或如實註記並刪死欄。
+- FB-07-1 (MAJOR→fix round)：pre-v007 態以**伺服器版本標籤**代理庫時代——發布後永不觸發（幽靈路徑）。修正收斂三態：write-calls-silent 語併入「可能在 v0.0.7 前匯入、同 dataset-id 重跑可得」，isPreV007Release 退場；README/CHECKLIST/spec §3.4 同步實話。
+- FB-07-2 (MINOR→fix round)：T3 scratch e2e PREV_RUN 腿因上條過時，一併修復。
+- F-T4-R1 (MINOR→fix round)：build.py 預設 OUT_DIR 會髒工作區→mkdtemp 預設。
+- F-T4-R2 (INFO)：沙箱首次 pytest 偶發 port-8899 競爭誤紅，兩度複跑乾淨——記錄環境性，非刀責。
 - F-T3-R3 (MINOR, →T4)：跨 run `scanned` 含本 run 可讀成「201/上限200」、spine 恰止於 cap 時誤宣未窮盡——語義朝低估安全但措辭需校；連同 F-T2-R1（lane-2 雙截斷 call fixture）、F-T1-R2（亂序補匯尾附釘）、F-T1-R4（fixture 別名注意）、e2e_v006 step-3 翻轉規格，全部入 T4 清單。
