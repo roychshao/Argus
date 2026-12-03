@@ -108,6 +108,26 @@ export interface WorkflowSteps {
   order_notes: { from_phase: string; to_phase: string }[]; // rework = recovery
 }
 
+// v0.0.7 T2 additive read model (openapi ArtifactEntry/ArtifactOccurrence):
+// one entry per distinct path (first-occurrence order), occurrences seq
+// ascending. `stage` rides the OCCURRENCE (ledger D3 ruling), never the
+// entry. `ok` verbatim from the paired tool_result; null == 未觀察到.
+export interface ArtifactOccurrence {
+  event_id: string;
+  seq: number;
+  occurred_at: string;
+  worker_id: string;
+  ok: boolean | null;
+  call_name: string | null;
+  stage: string | null;
+}
+
+export interface ArtifactEntry {
+  path: string;
+  kind: string;
+  occurrences: ArtifactOccurrence[];
+}
+
 export interface VerificationHint {
   hint: string;           // open value space (test-observed / vcs-observed today)
   event_id: string;
@@ -127,6 +147,10 @@ export interface RunDetail {
   steps?: WorkflowSteps;
   verification_hints?: VerificationHint[];
   stages: RunStage[];
+  /** v0.0.7 additive (design §3.3): the run's artifact roll-up. ABSENT
+   *  when the run carries zero artifact events (iron law 2 — an empty
+   *  list never ships); occurrence `stage` is per-occurrence (D3). */
+  artifacts?: ArtifactEntry[];
 }
 
 export interface CanonicalEvent {

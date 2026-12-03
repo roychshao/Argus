@@ -213,6 +213,32 @@ def test_live_arm_never_pairs_a_table_miss():
     assert occ["call_name"] is None and occ["ok"] is None
 
 
+def test_live_artifact_never_pairs_forward_to_a_later_call():
+    # F-T2-R2 negative nail (ledger): lane 3 (live adjacency) is
+    # BACKWARD-ONLY — `c["seq"] < ev["seq"]`. A grammar-hit call that
+    # arrives AFTER the artifact must never pair forward to it: the
+    # emitter invariant (T1 fans [tool_call, *artifacts] in one batch)
+    # makes a forward pair chronologically impossible, and pairing one
+    # would steal the LATER call's ok. BOTH calls are opaque (truncated
+    # excerpts -> no lane-1 evidence slots; live raw_refs share no row
+    # handle for lane 2), so ONLY the seq direction decides — dropping
+    # the filter makes lane 3's newest-first scan take the later call
+    # (mutation-checked: the filter removal turns this red).
+    opaque_a = json.dumps({"path": "/back.py", "content": "q" * 250})[:200]
+    opaque_b = json.dumps({"path": "/other.py", "old": "z" * 250})[:200]
+    events = [
+        started(live=True),
+        call("write_file", None, 1, live=True, raw_excerpt=opaque_a),  # declaring
+        art("/back.py", 2, live=True),
+        call("patch", None, 3, live=True, raw_excerpt=opaque_b),       # LATER hit
+        result("patch", False, 4, live=True),
+        result("write_file", True, 5, live=True),
+    ]
+    occ = view(events)[0]["occurrences"][0]
+    assert occ["call_name"] == "write_file"   # the EARLIER call, not patch
+    assert occ["ok"] is True                  # not the later call's False
+
+
 # ------------------------------------------------------------- stage helper
 
 STEPS_VIEW = {

@@ -27,9 +27,15 @@
 // other run —
 // unrecognized / insufficient-evidence / unknown / recognized-without-
 // descriptor / old server — keeps the generic view and gains a paged 「事件
-// 流」 section (data-testid="events-page"), the recognition wording card,
-// and the artifact honest empty state（契約存在、來源未提供）. Absent
-// additive fields == degrade to the CURRENT view, never a blank page.
+// 流」 section (data-testid="events-page") and the recognition wording
+// card. Absent additive fields == degrade to the CURRENT view, never a
+// blank page.
+// v0.0.7 T3 (design §3.4): the static artifact empty card is RETIRED —
+// both arms mount the event-driven ArtifactLane (data-testid="artifact-
+// lane") after the split block; its state (data | pre-v007 | write-calls-
+// silent | empty) keys off the additive `artifacts` key, the POSITIVE
+// /instance release label, and the run's WRITE tool rows — never off a
+// guess.
 import { useCallback, useEffect, useState } from "react";
 import {
   getRunDetail as fetchRunDetail,
@@ -44,9 +50,10 @@ import { UNTITLED, methodologyState } from "../runRow";
 import { shortId, findSkeletonTier, payloadPreview } from "../evidence";
 import { redactedExcerpt } from "../redact";
 import { fullValueTitle } from "../truncate";
-import { ARTIFACT_EMPTY_TEXT, ZONE5_GENERIC_TEXT, recognitionCopy, railRows } from "../stepsModel";
+import { ZONE5_GENERIC_TEXT, recognitionCopy, railRows } from "../stepsModel";
 import InterpretationPanel from "./InterpretationPanel";
 import SuperpowersWorkflow from "./SuperpowersWorkflow";
+import ArtifactLane from "./ArtifactLane";
 import {
   StatusChip, MethodologyBadge, NoDevActivityChip, CopyButton, fmtTime, ErrorPanel,
   Button,
@@ -436,21 +443,19 @@ export default function RunDetail({ runId, invalidateSignal, datasourceEndpoint 
             <TimelineList detail={detail} />
           </section>
 
-          {/* v0.0.6 generic-view additions: paged fact-stream page + the
-              artifact honest empty state (schema exists, no producer yet). */}
+          {/* v0.0.6 generic-view addition: the paged fact-stream page.
+              (The v0.0.6 static artifact empty card that used to sit here
+              is REPLACED by the event-driven ArtifactLane below — both
+              arms — v0.0.7 T3 / design §3.4.) */}
           {ds[0] && <EventsSection ds={ds[0]} runId={runId} />}
-          <section aria-label="Artifacts（產物）" className="card p-4">
-            <h2 className="font-semibold text-ink">Artifacts（產物）</h2>
-            <p className="text-sm text-ink mt-1">
-              <span aria-hidden className="inline-block w-2 h-2 rounded-full bg-neutral mr-1.5" />
-              {ARTIFACT_EMPTY_TEXT}
-            </p>
-            <p className="text-xs text-ink-soft mt-1">
-              artifact 於契約（Event Protocol kind 列舉）存在；本版尚無產出端——schema 不刪，空缺如實陳列。
-            </p>
-          </section>
         </>
       )}
+
+      {/* v0.0.7 T3: the artifact lane — ONE mount, OUTSIDE the rail/generic
+          ternary so BOTH arms render it (design §3.4); it decides its own
+          state (data | pre-v007 | write-calls-silent | empty) from the
+          RunDetail `artifacts` key + the release label + WRITE rows. */}
+      {ds[0] && <ArtifactLane ds={ds[0]} detail={detail} />}
 
       {/* zones 3+4 — Methodology Analysis + Evidence Drill-down (both views) */}
       {ds[0] && <InterpretationPanel ds={ds[0]} runId={runId} data={interp}

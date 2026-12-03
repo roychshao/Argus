@@ -1,0 +1,115 @@
+// ArtifactLane.test.ts — v0.0.7 T3 DOM/wording structural pins (node-only,
+// repo discipline: vitest env=node, no jsdom — the component's pure halves
+// are exported and exercised directly; render-shape laws ride the same
+// source-grep pattern stepsModel.test.ts established).
+//
+// Binding inputs:
+//  * anchors: artifact-lane / artifact-drawer exactly once (e2e contract,
+//    plan Task 3 Interfaces);
+//  * both arms: RunDetail mounts ArtifactLane OUTSIDE the rail/generic
+//    ternary and the static ARTIFACT_EMPTY card is GONE (design §3.4 —
+//    the audit-named lying card path is eliminated);
+//  * C5/F-T4-R1 law carried: zero href in the lane component (every jump
+//    is a button or a real #/run/<id> route link, never an in-page
+//    fragment, never href="#...");
+//  * D3 (ledger ruling): the drawer stage line reads occurrence.stage —
+//    per-occurrence, NOT entry-level.
+import { describe, expect, it } from "vitest";
+// node fs via the repo's dynamic-import discipline (no @types/node in the
+// tsconfig — see stepsModel.test.ts for the same pattern).
+const fsSpec = "node:fs";
+const fs = (await import(fsSpec)) as unknown as {
+  readFileSync(path: URL, encoding: string): string;
+};
+import {
+  ARTIFACT_PRE_V007_TEXT, CROSS_RUN_SCAN_CAP, scanRunsLabel, stageLineText,
+  type ArtifactEntry, type ArtifactOccurrence,
+} from "../artifactsModel";
+import { laneAriaLabel, laneHeading, runRouteLink, sectionKindCounts } from "./ArtifactLane";
+
+const readSrc = (rel: string) => fs.readFileSync(new URL(rel, import.meta.url), "utf8");
+const stripComments = (s: string) =>
+  s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/[^\n]*/g, "$1");
+
+describe("DOM anchors (e2e contract)", () => {
+  const lane = stripComments(readSrc("./ArtifactLane.tsx"));
+  it("artifact-lane appears exactly once", () => {
+    expect((lane.match(/data-testid="artifact-lane"/g) ?? []).length).toBe(1);
+  });
+  it("artifact-drawer appears exactly once", () => {
+    expect((lane.match(/data-testid="artifact-drawer"/g) ?? []).length).toBe(1);
+  });
+  it("zero href attributes in the lane component (hash-router law, F-T4-R1)", () => {
+    expect(lane).not.toMatch(/href=/);
+  });
+  it("the cross-run jump is a ROUTE link built by runRouteLink (#/run/<id> — existing route, never a fragment)", () => {
+    expect(lane).toContain("runRouteLink(");
+    expect(runRouteLink("r/1")).toBe("#/run/r%2F1");
+  });
+  it("drawer root reuses the sp-drawer shell", () => {
+    expect(lane).toContain('"sp-drawer"');
+  });
+});
+
+describe("RunDetail integration — static card replaced, both arms mount", () => {
+  const rd = readSrc("./RunDetail.tsx");
+  it("the static empty card is gone from RunDetail", () => {
+    expect(rd).not.toContain("ARTIFACT_EMPTY_TEXT");
+    expect(rd).not.toContain("本版尚無產出端");
+  });
+  it("ArtifactLane is imported and mounted exactly once, outside the ternary", () => {
+    expect(rd).toMatch(/import ArtifactLane from/);
+    expect((rd.match(/<ArtifactLane/g) ?? []).length).toBe(1);
+  });
+  it("mounts when ds[0] exists (generic AND rail arms share it)", () => {
+    const m = rd.match(/\{ds\[0\] && <ArtifactLane[\s\S]*?\}?\s*\}/);
+    expect(m, "ds-guarded single mount missing").toBeTruthy();
+    // the mount sits AFTER the rail/generic conditional block closes —
+    // assert ordering: the closing `)}` of the ternary precedes it.
+    const mountAt = rd.indexOf("<ArtifactLane");
+    const ternaryEnd = rd.indexOf("<InterpretationPanel");
+    expect(mountAt).toBeGreaterThan(0);
+    expect(mountAt).toBeLessThan(ternaryEnd);
+  });
+});
+
+describe("lane copy table", () => {
+  it("heading + aria label (section「本 run 產出的檔案」)", () => {
+    expect(laneHeading()).toBe("本 run 產出的檔案（Artifacts）");
+    expect(laneAriaLabel()).toBe("Artifacts（產物）");
+  });
+  it("the pre-v007 sentence renders on the pre-v007 arm", () => {
+    const lane = readSrc("./ArtifactLane.tsx");
+    expect(lane).toContain("ARTIFACT_PRE_V007_TEXT");
+    expect(ARTIFACT_PRE_V007_TEXT).toBe("本庫尚無檔案證據（重放可得）");
+  });
+  it("empty arm reuses the v0.0.6 ARTIFACT_EMPTY_TEXT (verbatim carry)", () => {
+    const lane = readSrc("./ArtifactLane.tsx");
+    expect(lane).toContain("ARTIFACT_EMPTY_TEXT");
+  });
+});
+
+describe("occurrence → drawer data plumbing (D3: stage is per-OCCURRENCE)", () => {
+  const occ = (over: Partial<ArtifactOccurrence> = {}): ArtifactOccurrence => ({
+    event_id: "e", seq: 1, occurred_at: "2026-12-03T01:00:00+00:00",
+    worker_id: "w", ok: null, call_name: null, stage: null, ...over,
+  });
+  it("sectionKindCounts counts entries, not occurrences", () => {
+    const es: ArtifactEntry[] = [
+      { path: "/a", kind: "file", occurrences: [occ(), occ()] },
+      { path: "/b", kind: "file", occurrences: [occ()] },
+    ];
+    expect(sectionKindCounts(es)).toEqual({ files: 2, occurrences: 3 });
+  });
+  it("the drawer stage line consumes occurrence.stage (grep pin)", () => {
+    const lane = stripComments(readSrc("./ArtifactLane.tsx"));
+    expect(lane).toMatch(/stageLineText\(\s*occ/);
+  });
+  it("stageLineText of an unpaired occurrence never claims success", () => {
+    expect(stageLineText(occ(), { rootId: "r" })).toContain("結果：未觀察到");
+  });
+  it("scan label caps at CROSS_RUN_SCAN_CAP=200", () => {
+    expect(CROSS_RUN_SCAN_CAP).toBe(200);
+    expect(scanRunsLabel(CROSS_RUN_SCAN_CAP, false)).toContain("未窮盡");
+  });
+});

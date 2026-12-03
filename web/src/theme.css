@@ -663,6 +663,77 @@ body {
       justify-content: flex-start;
     }
   }
+
+  /* ---- v0.0.7 T3 artifact lane (.al-* — same cockpit grammar) ----
+   * row = path label column + track column; the track's INNER box is
+   * inset by the dot half-width so a dot at 0%/100% can never spill
+   * horizontally (five-viewport geometry gate). Same-path dots ride ONE
+   * thin serial line (the 「關係」 visual). Touch floor: the dot button is
+   * a --touch-min square hit area, the glyph sits centred inside it. */
+  .al-row {
+    display: grid;
+    grid-template-columns: minmax(0, 220px) minmax(0, 1fr);
+    gap: var(--space-3);
+    align-items: center;
+    min-height: var(--touch-min);
+    border-bottom: var(--border-1) solid var(--color-border);
+  }
+  .al-row:last-child { border-bottom: 0; }
+  .al-track { padding: 0 calc(var(--touch-min) / 2); min-width: 0; }
+  .al-inner { position: relative; height: var(--touch-min); min-width: 0; }
+  .al-line {
+    position: absolute;
+    top: 50%;
+    height: 0;
+    border-top: var(--border-1) solid var(--color-ink-soft);
+    opacity: 0.55;
+  }
+  .al-dot {
+    appearance: none;
+    background: none;
+    border: 0;
+    padding: 0;
+    font: inherit;
+    cursor: pointer;
+    position: absolute;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: var(--touch-min);
+    height: var(--touch-min);
+    display: grid;
+    place-items: center;
+    border-radius: var(--radius-md);
+  }
+  .al-dot:hover { background-color: var(--color-surface-muted); }
+  .al-dot[aria-current="true"] { background-color: var(--color-surface-muted); }
+  .al-glyph { width: 18px; height: 18px; display: block; }
+  /* no usable run span (or an unplaceable dot): EVEN spacing — the view
+   * already labelled it 時間未提供; wrapping keeps narrow viewports dry. */
+  .al-inner-even {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+  }
+  .al-inner-even .al-dot { position: static; transform: none; width: var(--touch-min); }
+  /* drawer occurrence rows are BUTTONS riding the sp-irow grid — same
+   * hairline discipline, plus the selected-state affordance. */
+  .al-occurl {
+    appearance: none; background: none; border: 0; font: inherit;
+    color: inherit; cursor: pointer; text-align: left;
+    border-radius: var(--radius-sm); padding-left: var(--space-1); padding-right: var(--space-1);
+  }
+  .al-occurl:hover { background-color: var(--color-surface-muted); }
+  .al-occurl[aria-current="true"] { box-shadow: inset 0 0 0 var(--border-1) var(--color-accent); }
+  @media (max-width: 639px) {
+    .al-row { grid-template-columns: minmax(0, 1fr); gap: var(--space-1); }
+    .al-track { padding: 0; }
+    .al-inner { height: var(--touch-min); }
+    .al-inner .al-dot { position: static; transform: none; }
+    .al-inner { display: flex; align-items: center; justify-content: flex-start; flex-wrap: wrap; gap: var(--space-1); }
+    .al-line { display: none; }
+  }
 }
 
 
