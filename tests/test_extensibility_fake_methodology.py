@@ -51,8 +51,15 @@ REPO = Path(__file__).resolve().parent.parent
 #: + _INTERP_COLS/put/row→dict). Event-output rows: zero diff, reviewer-
 #: verified. The 'second methodology touches no Core' claim moves to this
 #: pair of blobs; the diff SCOPE itself is pinned below.
+#: UPDATE v0.0.7.1 T1 (as the pin comment instructs): INTERPRETATION only
+#: re-pinned for the additive ambiguous-state wire — the R-C min() branch
+#: gains a distinct-strong-adapter CONFLICT SET beside it (projection
+#: semantics unchanged) and the ladder call gains the keyword-only
+#: `conflicts` argument. Single-adapter runs: byte-identical judgments
+#: (golden table pinned in tests/test_v0071_detection.py). STORAGE: ZERO
+#: diff this blade — its pin stays at the v0.0.7 blob.
 INTERPRETATION_BASE_SHA256 = (
-    "c763eb768b907b560b25ac073996fdfc217240fe1d40ee192023907ae3687899")
+    "40dd666aabd3bcc26d6234536860807f032fb7bf8cc3d23653ac194e3ab71d23")
 STORAGE_BASE_SHA256 = (
     "aa00a7e6f8397cf2b4d379414da56aef32435ff525d8415a653146a2493d6723")
 

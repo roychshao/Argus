@@ -552,7 +552,11 @@ def test_amendment_adds_optional_keys_only():
     rec = rd["properties"]["recognition"]
     assert rec["type"] == ["string", "null"]      # null = legacy surfacing
     assert rec["enum"] == ["recognized", "insufficient-evidence",
-                           "unrecognized", "unknown", None]
+                           "unrecognized", "unknown",
+                           # v0.0.7.1 T1 additive append (design C4/R13):
+                           # fifth value; the four v0.0.6 values and their
+                           # order are unchanged.
+                           "ambiguous", None]
     ir = Schemas["InterpretationRecord"]["properties"]["recognition"]
     assert ir["type"] == ["string", "null"]
     assert ir["enum"] == rec["enum"]

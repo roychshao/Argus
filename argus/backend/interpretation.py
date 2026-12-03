@@ -201,20 +201,35 @@ def scan_run(store: Store, run_id: str,
             evidence.append(item)
 
     if fp_adapters:
-        methodology = min(fp_adapters)  # R-C: a fingerprint hit decides; multi
-        #  -adapter ambiguity resolves deterministically by adapter id
+        methodology = min(fp_adapters)  # R-C: a fingerprint hit decides; the
+        #  single PROJECTION stays deterministic by adapter id (v0.0.6
+        #  behaviour, untouched) — but v0.0.7.1 T1 (C4) no longer lets that
+        #  min() silently COLLAPSE a multi-adapter conflict: the distinct
+        #  STRONG-evidence adapters ride to the ladder as `conflicts` and
+        #  the run projects the fifth state `ambiguous` instead of a
+        #  borrowed single-methodology `recognized` (R13: additive state,
+        #  methodology column semantics unchanged).
     elif name in FINGERPRINTS:
         methodology = name  # declared corroborates a registered adapter
     else:
         methodology = None  # unrecognized projection; evidence keeps the rest
 
+    strong_adapters = set(fp_adapters)
+    if name in FINGERPRINTS:
+        strong_adapters.add(name)
+    conflicts = (sorted(strong_adapters)
+                 if len(strong_adapters) > 1 else None)
+
     dev = _dev_activity(store, run_id)
     # v0.0.6 §5.4: the orthogonal observation-completeness judgment.
     # methodology_resolved is exactly the R-C conclusion being non-None
     # (fingerprint OR registered-declared); the ladder itself lives in
-    # argus/steps.py (pure, I/O-free).
+    # argus/steps.py (pure, I/O-free). v0.0.7.1 T1 adds the conflicts
+    # signal (len>1 distinct STRONG adapters, else None — None keeps the
+    # ladder byte-identical to v0.0.6).
     recognition = steps.classify_recognition(
-        events, methodology_resolved=(methodology is not None))
+        events, methodology_resolved=(methodology is not None),
+        conflicts=conflicts)
 
     latest = store.latest_interpretation(run_id)
     if (latest is not None

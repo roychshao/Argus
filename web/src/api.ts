@@ -82,7 +82,10 @@ export interface RunStage {
 // descriptor (semantic-pipeline §Derivation) — there is NO steps:null case;
 // absence IS the generic-view signal (stepsModel.railRows keys on it).
 export type Recognition =
-  | "recognized" | "insufficient-evidence" | "unrecognized" | "unknown";
+  | "recognized" | "insufficient-evidence" | "unrecognized" | "unknown"
+  // v0.0.7.1 T1 (openapi enum append, design C4/R13): >=2 registered
+  // adapters carry STRONG-tier evidence at once — no single attribution.
+  | "ambiguous";
 
 export interface StepInstance {
   marker: string;   // verbatim fingerprint hit

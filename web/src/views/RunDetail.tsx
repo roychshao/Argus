@@ -25,7 +25,9 @@
 // (structure preserved; the drawer's delegation buttons open it via
 // details.open + scrollIntoView — never an href hash, F-T4-R1); every
 // other run —
-// unrecognized / insufficient-evidence / unknown / recognized-without-
+// unrecognized / insufficient-evidence / unknown / ambiguous (v0.0.7.1 T1:
+// the one recognition-keyed split, inside railRows — generic view even
+// when steps is present) / recognized-without-
 // descriptor / old server — keeps the generic view and gains a paged 「事件
 // 流」 section (data-testid="events-page") and the recognition wording
 // card. Absent additive fields == degrade to the CURRENT view, never a
@@ -387,9 +389,10 @@ export default function RunDetail({ runId, invalidateSignal, datasourceEndpoint 
   if (loading && !detail) return <p className="text-sm text-ink-soft">載入中…</p>;
   if (!detail) return null;
 
-  // THE split (Review Focus 4): keyed PURELY on the presence of the additive
-  // steps key — recognition is never consulted for the branch (server-side,
-  // steps rides the recognized+descriptor gate; the UI trusts the key).
+  // THE split (Review Focus 4): keyed on the presence of the additive
+  // steps key — with the ONE v0.0.7.1 exception inside railRows():
+  // recognition "ambiguous" forces the generic view even when the server
+  // ships steps (the methodology projection stays deterministic per R13).
   const rail = railRows(detail);
   // Generic view only: the §5.4 wording card (recognized/absent/null render
   // nothing — the existing view already states what it observed).

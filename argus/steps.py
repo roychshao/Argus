@@ -196,7 +196,7 @@ def derive_steps(events, markers_by_event, workflow):
 
 # --------------------------------------------------- classify_recognition
 
-def classify_recognition(events, methodology_resolved):
+def classify_recognition(events, methodology_resolved, *, conflicts=None):
     """The §5.4 decision ladder, verbatim, in order:
     recognized -> insufficient-evidence -> unrecognized -> unknown.
 
@@ -205,8 +205,23 @@ def classify_recognition(events, methodology_resolved):
     this function never re-derives evidence). The ladder deliberately has
     NO terminal default toward unrecognized: evidence present but no run
     end event reads insufficient-evidence (review focus 2).
+
+    v0.0.7.1 T1 (design C4/R13): ``conflicts`` is the CALLER's signal that
+    MORE THAN ONE registered adapter yielded STRONG evidence in this run
+    (fingerprint hits or declared-corroborated registration — the §2 tier-1
+    classes; weak/medium mixes never arrive here as conflicts). Inside the
+    recognized arm only, a conflict list of length > 1 answers the FIFTH
+    state ``ambiguous`` instead of ``recognized``. The parameter is
+    keyword-only and defaults to None: every pre-existing call site
+    (no kwarg, None, empty, or a single-adapter list) returns byte-
+    identical v0.0.6 values — golden-pinned (review focus 1: 翻案只准加態
+    不准改舊態判定). A conflict signal without methodology resolution is
+    contradictory input (strong evidence would have resolved it) and keeps
+    the ladder arms untouched.
     """
     if methodology_resolved:
+        if conflicts is not None and len(conflicts) > 1:
+            return "ambiguous"    # 多種方法論強證據並存 — no single attribution
         return "recognized"
     if not events:
         return "unknown"      # defensive cell: zero canonical events

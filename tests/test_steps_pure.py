@@ -561,6 +561,24 @@ def test_recognition_status_events_only_from_run_status_kind():
     assert classify_recognition(evs, False) == "insufficient-evidence"
 
 
+# ------------------------------- classify_recognition — conflicts (v0.0.7.1 T1)
+
+@pytest.mark.parametrize("evs,resolved,conflicts,want", [
+    # ambiguous ONLY inside the recognized arm, ONLY with >1 strong adapter:
+    (_run_done(), True, ["fakeflow", "superpowers"], "ambiguous"),
+    (_run_done(), True, ["superpowers"], "recognized"),   # len 1 = no conflict
+    (_run_done(), True, [], "recognized"),                # empty = no signal
+    (_run_done(), True, None, "recognized"),              # legacy call shape
+    # unresolved runs never consume the signal (ladder arms untouched):
+    ([_e(1, "run_status", payload={"status": "done"})], False,
+     ["a", "b"], "unrecognized"),
+    ([_e(1, "message")], False, ["a", "b"], "insufficient-evidence"),
+    ([], False, ["a", "b"], "unknown"),                   # defensive cell wins
+])
+def test_recognition_conflicts_branch(evs, resolved, conflicts, want):
+    assert classify_recognition(evs, resolved, conflicts=conflicts) == want
+
+
 # ------------------------------------------------------- derive_verification
 
 def _terminal_call(seq, command, *, ts=None):

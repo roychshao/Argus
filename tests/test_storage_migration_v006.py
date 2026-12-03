@@ -43,8 +43,15 @@ REDLINE_SENTINELS = {
     # tests/test_contracts.py::test_event_protocol_and_ingest_components_hash_pinned_to_base
     # (aggregate digest NOT re-pinned there — the new components are
     # absent at BASE and excluded as additive defs).
+    # RE-PIN v0.0.7.1 T1 (this blade, per the protocol above): the ONLY
+    # legitimate openapi edits here are the two recognition-enum APPENDS of
+    # the fifth value `ambiguous` (+ their AMENDMENT description notes),
+    # both inside the RunDetail / InterpretationRecord `recognition`
+    # properties — required lists and every other schema stay byte-
+    # identical (R13 additive; red-line proof: git diff vs v0.0.7^{commit}
+    # touches ONLY those two blocks in this file).
     "contracts/argus.openapi.yaml":
-        "19665a6a842e1c3e6a4ed953a10674e773fdf43b39c198e3f786c34c0fbe6f2d",
+        "8962bb4cce822d9b668addb49154221fedcbabb6ba0529e1ff50352681dbdeef",
     "argus/backend/normalizers/maps/hermes.toml":
         "5c1b33c148a59081d9c8d0768b3bc1cde8a0feae6e0a79c8b2df34334974fe27",
 }

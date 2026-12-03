@@ -5,9 +5,15 @@
 //
 // Split law (Review Focus 4): the rail view is keyed PURELY on the PRESENCE
 // of the additive `steps` key — steps appear together with the descriptor
-// gate on the server, so there is no steps:null case and recognition is
-// NEVER consulted for the branch. Absent/malformed -> null -> generic view
-// with the events page (additive-field degradation, never a blank page).
+// gate on the server, so there is no steps:null case. Absent/malformed ->
+// null -> generic view with the events page (additive-field degradation,
+// never a blank page). ONE named exception, v0.0.7.1 T1 (plan Task-1 分流):
+// recognition === "ambiguous" forces null even when steps is present — the
+// server's methodology projection stays deterministic (min() by adapter
+// id, R13 semantics unchanged), so it STILL ships a steps object; the UI
+// must not render a borrowed methodology's fake flow. The branch lives IN
+// railRows so every consumer (RunDetail gate, SuperpowersWorkflow) splits
+// identically from one source of truth.
 //
 // Wording iron laws (design §5.2/§5.4, Roy 12/02 修正 2 — Global Constraints):
 //  * skipped phases read 「未觀察到」 (observed-absence; neutral by law — the
@@ -17,8 +23,9 @@
 //    judgement phrases and the banned completeness phrase (the ladder is a
 //    PARTIAL view — steps/hints never prove observation was complete), so do
 //    NOT name those phrases in any comment below.
-//  * recognition copy is the EXACT four-state table below; recognized and
-//    absent/null render NO card (the existing view path already says it).
+//  * recognition copy is the EXACT five-state table below (v0.0.7.1 adds
+//    ambiguous); recognized and absent/null render NO card (the existing
+//    view path already says it).
 import type {
   Recognition, RunDetail, StepPhase, VerificationHint, WorkflowSteps,
 } from "./api";
@@ -75,6 +82,9 @@ export function hintResultText(ok: boolean | null): string {
 // recognized -> null: the workflow view itself implies it, no card.
 // absent/null/off-vocabulary -> null: NO card, NO claim (old servers keep
 // the current view; InterpretationPanel's absent-path already states it).
+// v0.0.7.1 T1 (design C4/R13): FIFTH value `ambiguous` — copy is the brief
+// §Task1 verbatim 「證據衝突，無法單一歸屬」; confidence stays rule-ID based,
+// never a percentage (R12).
 export const RECOGNITION_COPY: Record<Recognition, { label: string; note: string } | null> = {
   recognized: null,
   unrecognized: {
@@ -86,6 +96,7 @@ export const RECOGNITION_COPY: Record<Recognition, { label: string; note: string
     note: "未觀察到 run 結束事件，未觀察到方法論證據——暫無法判定",
   },
   unknown: { label: "unknown", note: "來源狀態未知" },
+  ambiguous: { label: "ambiguous", note: "證據衝突，無法單一歸屬" },
 };
 
 export function recognitionCopy(
@@ -100,8 +111,13 @@ export function recognitionCopy(
 /** View over the RunDetail read model — steps-shaped input only needs the
  *  phases/order_notes keys, so the gate below is the whole contract check. */
 export function railRows(
-  detail: Pick<RunDetail, "steps"> | { steps?: WorkflowSteps },
+  detail: Pick<RunDetail, "steps" | "recognition"> | { steps?: WorkflowSteps; recognition?: Recognition | null },
 ): RailPhase[] | null {
+  // v0.0.7.1 T1 分流 (plan Task-1 step 3, the ONE exception to the
+  // steps-key law): an ambiguous run rides the GENERIC view — steps must
+  // never render a borrowed methodology's fake flow. Everything else
+  // keeps the v0.0.6 behaviour byte-for-byte.
+  if (detail.recognition === "ambiguous") return null;
   const steps = detail.steps as WorkflowSteps | undefined;
   // PRESENCE of the key is the split signal. Defensive shape check: a
   // steps object without a phases array would be a contract violation —

@@ -776,7 +776,7 @@ components:
             asserted, consumers MUST tolerate absence.
         recognition:
           type: ["string", "null"]
-          enum: [recognized, insufficient-evidence, unrecognized, unknown, null]
+          enum: [recognized, insufficient-evidence, unrecognized, unknown, ambiguous, null]
           description: >-
             AMENDMENT 2026-12-02 (v0.0.6), OWNER-approved additive
             (semantic-pipeline §Recognition): observational completeness of
@@ -784,7 +784,11 @@ components:
             identification semantics are unchanged, ADR-0002). Query-time
             projection; null surfaces a legacy pre-v0.0.6 record whose stored
             column is NULL. OPTIONAL field — NOT in `required`; consumers
-            MUST tolerate both absence (old servers) and null.
+            MUST tolerate both absence (old servers) and null. AMENDMENT
+            2026-12-03 (v0.0.7.1 T1, OWNER-approved additive; design C4/R13):
+            `ambiguous` appended — >=2 registered adapters carry STRONG-tier
+            evidence in one run, so no single-methodology attribution is
+            claimed; additive fifth value, all prior values unchanged.
         steps:
           type: object
           additionalProperties: false
@@ -1142,7 +1146,7 @@ components:
           description: Whether development activity was observed (semantic-pipeline §Dev-Activity).
         recognition:
           type: ["string", "null"]
-          enum: [recognized, insufficient-evidence, unrecognized, unknown, null]
+          enum: [recognized, insufficient-evidence, unrecognized, unknown, ambiguous, null]
           description: >-
             AMENDMENT 2026-12-02 (v0.0.6), OWNER-approved additive
             (semantic-pipeline §Recognition; stored column added by the
@@ -1150,7 +1154,12 @@ components:
             judgment. null == pre-v0.0.6 row (legacy NULL; the read face
             derives the ladder live for presentation and never rewrites —
             §Recognition backfill rule). OPTIONAL field: NOT in `required`,
-            old records without the key stay valid.
+            old records without the key stay valid. AMENDMENT 2026-12-03
+            (v0.0.7.1 T1, OWNER-approved additive; design C4/R13): `ambiguous`
+            appended — >=2 registered adapters carry STRONG-tier evidence in
+            one run, so no single-methodology attribution is claimed; a
+            stored v0.0.7-and-earlier value can NEVER be ambiguous (additive
+            fifth value only).
         evidence:
           type: array
           description: Deterministic evidence entries — the only two kinds, no confidence scores (ADR-0002).

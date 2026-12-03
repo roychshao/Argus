@@ -62,11 +62,22 @@ const baseDetail = (extra: Partial<RunDetail> = {}): RunDetail => ({
 });
 
 // ------------------------------------------------------------ railRows split
-describe("railRows — split keys PURELY on the steps key (Review Focus 4)", () => {
+describe("railRows — split on the steps key (Review Focus 4) + the v0.0.7.1 ambiguous exception", () => {
   it("steps ABSENT (unrecognized / insufficient / unknown / no-descriptor) -> null", () => {
     expect(railRows(baseDetail())).toBeNull();
     expect(railRows(baseDetail({ recognition: "unrecognized" }))).toBeNull();
     expect(railRows(baseDetail({ recognition: "recognized" }))).toBeNull();
+  });
+  it("v0.0.7.1 T1 分流: recognition AMBIGUOUS forces null even when steps is PRESENT", () => {
+    const rail = [phase({ phase: "implement", instances: [inst()] })];
+    expect(railRows(baseDetail({
+      steps: steps(rail), recognition: "ambiguous",
+    }))).toBeNull();
+    // the borrowed methodology's fake flow must never render; all four
+    // pre-existing recognition values keep the steps-key law untouched:
+    for (const r of ["recognized", "unrecognized", "insufficient-evidence", "unknown", null] as const) {
+      expect(railRows(baseDetail({ steps: steps(rail), recognition: r }))).toHaveLength(1);
+    }
   });
   it("steps PRESENT -> rows pass through VERBATIM, never re-sorted", () => {
     const rail = [
@@ -91,7 +102,7 @@ describe("railRows — split keys PURELY on the steps key (Review Focus 4)", () 
 });
 
 // ------------------------------------------------------------ recognitionCopy
-describe("recognitionCopy — four-state strings (design §5.4, Roy 修正 2 verbatim)", () => {
+describe("recognitionCopy — five-state strings (design §5.4 + v0.0.7.1 C4; Roy 修正 2 verbatim)", () => {
   it("unrecognized (exact string)", () => {
     expect(recognitionCopy("unrecognized")).toEqual({
       label: "unrecognized",
@@ -109,6 +120,18 @@ describe("recognitionCopy — four-state strings (design §5.4, Roy 修正 2 ver
   });
   it("unknown (exact string)", () => {
     expect(recognitionCopy("unknown")).toEqual({ label: "unknown", note: "來源狀態未知" });
+  });
+  it("ambiguous (v0.0.7.1 T1 fifth state, brief verbatim copy)", () => {
+    expect(recognitionCopy("ambiguous")).toEqual({
+      label: "ambiguous",
+      note: "證據衝突，無法單一歸屬",
+    });
+    expect(RECOGNITION_COPY.ambiguous!.note).toBe("證據衝突，無法單一歸屬");
+  });
+  it("R12: no percentage / probability strings anywhere in recognition copy", () => {
+    for (const c of Object.values(RECOGNITION_COPY)) {
+      expect(`${c?.label ?? ""} ${c?.note ?? ""}`).not.toMatch(/\d\s*[%％]|機率|概率|probability/i);
+    }
   });
   it("recognized -> null (no card: the workflow view itself implies it)", () => {
     expect(recognitionCopy("recognized")).toBeNull();
@@ -255,10 +278,13 @@ describe("DOM anchors for T5 e2e structural split", () => {
     const rd = stripComments(readSrc("./views/RunDetail.tsx"));
     expect((rd.match(/data-testid="events-page"/g) ?? []).length).toBe(1);
   });
-  it("the rail gate in RunDetail keys off railRows, never off recognition", () => {
+  it("the rail gate in RunDetail routes through railRows only — the v0.0.7.1 ambiguous exception lives in stepsModel, never inline", () => {
     const rd = readSrc("./views/RunDetail.tsx");
     expect(rd).toMatch(/railRows\(detail\)/);
     expect(rd).not.toMatch(/detail\.recognition === "recognized" &&/);
+    expect(rd).not.toMatch(/detail\.recognition === "ambiguous"/);
+    // the ONE recognition-keyed branch is railRows itself (plan Task-1 分流):
+    expect(readSrc("./stepsModel.ts")).toMatch(/=== "ambiguous"/);
   });
 });
 
@@ -338,11 +364,12 @@ describe("cockpit rail (R6) structural pins — C1–C5", () => {
     expect(holders).toEqual(["src/stepsModel.ts"]);
     expect(wf).toContain("EMPTY_HINTS_TEXT");
   });
-  it("recognitionCopy §5.4 table untouched by the redesign (exact strings)", () => {
+  it("recognitionCopy §5.4 table untouched by the redesign (exact strings) + v0.0.7.1 ambiguous row", () => {
     expect(RECOGNITION_COPY.unrecognized!.note).toBe("已觀察到 run 結束；未觀察到已登記方法論之決定性證據");
     expect(RECOGNITION_COPY["insufficient-evidence"]!.note).toBe("未觀察到 run 結束事件，未觀察到方法論證據——暫無法判定");
     expect(RECOGNITION_COPY.unknown!.note).toBe("來源狀態未知");
     expect(RECOGNITION_COPY.recognized).toBeNull();
+    expect(RECOGNITION_COPY.ambiguous!.note).toBe("證據衝突，無法單一歸屬");
   });
   it("mobile = CSS vertical spine (media query) — the view has ZERO JS width branching", () => {
     const theme = readSrc("./theme.css");
