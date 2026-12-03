@@ -122,6 +122,12 @@ export interface StepLayer {
   status: "done" | "failed" | "running" | "unknown" | "unobserved";
   evidence: string[];            // canonical event ids (seq order); EMPTY
   //   == nothing observed — never an inference of success from emptiness
+  /** v0.0.7.1 T4 additive (openapi StepLayer): false == the descriptor
+   *  marks this step INTERNAL by definition (observable:False in the
+   *  adapter table) — no event surface can evidence it. The UI renders
+   *  the honest internal row, NEVER an unobserved-lookalike. Absent /
+   *  true == observable (the pre-amendment reading — tolerate). */
+  observable?: boolean;
 }
 
 // v0.0.7.1 T3 additive read model (openapi RelationEdge; design C3/R11,

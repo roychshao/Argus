@@ -41,7 +41,8 @@ import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import type { DataSourceEntry, RunDetail as RunDetailData } from "../api";
 import type { RunStatus } from "../api";
 import {
-  BOOTSTRAP_GROUP, BOOTSTRAP_NOTE, EMPTY_HINTS_TEXT, META_CAPTION, META_GROUP,
+  BOOTSTRAP_GROUP, BOOTSTRAP_NOTE, EMPTY_HINTS_TEXT, INTERNAL_STEP_NOTE,
+  META_CAPTION, META_GROUP,
   PHASE_UNKNOWN_TEXT, PHASE_UNOBSERVED_TEXT, TIME_MISSING_TEXT,
   UNASSOCIATED_LABEL,
   delegationText, hintResultText, hintRows, orderNoteText, ordinalText,
@@ -424,6 +425,58 @@ export default function SuperpowersWorkflow({ ds, detail, evidenceTotal }:
   );
 }
 
+// ------------------------------------------------------- step layer (T4)
+function StepLayerList({ row, ds, detail }:
+  { row: RailPhase; ds: DataSourceEntry; detail: RunDetailData }) {
+  if (row.steps === undefined) {
+    return <p className="sp-hintline">步驟層：來源未提供（v0.0.7.1 前的記錄）</p>;
+  }
+  if (row.steps.length === 0) {
+    return <p className="sp-hintline">此階段的 skills 未宣告編號步驟（直接以階段執行）</p>;
+  }
+  return (
+    <ol className="vp-steps list-none m-0 p-0" aria-label="步驟列">
+      {row.steps.map((st) => (
+        <li key={st.step_id} className="sp-irow" data-testid={`step-${st.step_id}`}>
+          <span className="sp-iv">
+            {st.observable === false ? (
+              <span className="chip vp-internal max-w-full"
+                    title="描述子定義：內部步驟，任何事件面都無法為其作證據">
+                <span aria-hidden className="w-2 h-2 shrink-0 rounded-full bg-neutral" />
+                <span className="truncate-1">{INTERNAL_STEP_NOTE}</span>
+              </span>
+            ) : (
+              <>
+                <StatusGlyph status={st.status} />
+                <span className="text-xs text-ink">{statusWord(st.status)}</span>
+              </>
+            )}
+            <span className="sp-marker chip max-w-full" title={st.step_id}>
+              <span className="truncate-1">{st.title}</span>
+            </span>
+            <span className="sp-ord" title="步驟證據＝事件級觀察（數量≠完成證據）">
+              {st.observable === false ? "無事件承載" : `證據 ${st.evidence.length} 筆`}
+            </span>
+          </span>
+          {st.observable !== false && st.evidence.length > 0 && (
+            <ul className="w-full list-none mt-1">
+              {st.evidence.slice(0, 3).map((eid) => (
+                <EvidenceDrill key={eid} ds={ds} runId={detail.run_id} showRaw={false}
+                               ev={{ type: "fingerprint", ref: eid, value: `${row.phase}/${st.step_id} 證據事件` }} />
+              ))}
+              {st.evidence.length > 3 && (
+                <li className="text-xs text-ink-soft">
+                  僅列前 3 筆（共 {st.evidence.length}）——其餘由事件流分頁取得。
+                </li>
+              )}
+            </ul>
+          )}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 // ------------------------------------------------------------------ drawer
 function PhaseDrawer({ ds, detail, row, hints, evidenceTotal, onClose, onJumpEvidence, onJumpFactStream }:
   { ds: DataSourceEntry; detail: RunDetailData; row: RailPhase; hints: HintRow[];
@@ -482,6 +535,15 @@ function PhaseDrawer({ ds, detail, row, hints, evidenceTotal, onClose, onJumpEvi
           );
         })
       )}
+      {/* v0.0.7.1 T4 (brief §1 Stage→Step→Activity): the descriptor's
+          step rows ride BETWEEN the phase and its activities — status
+          dot+word uses the SAME five-vocab law as phases; an internal
+          (observable:False) row states the descriptor fact, never an
+          unobserved-lookalike; EMPTY steps array == stage-direct (the
+          skills declare no numbered steps — nothing invented); absent
+          key == pre-amendment server row（來源未提供）. */}
+      <h3 className="sp-h3">步驟（Step 層）</h3>
+      <StepLayerList row={row} ds={ds} detail={detail} />
       <h3 className="sp-h3">驗證線索</h3>
       {hints.length === 0 ? (
         <p className="sp-hintline">{EMPTY_HINTS_TEXT}</p>

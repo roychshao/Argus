@@ -22,7 +22,7 @@
 //  * x positions come ONLY from real timestamps inside a real run span;
 //    unusable clocks null the position (the view then lays dots evenly and
 //    says 時間未提供 — no faked chronology).
-import type { ArtifactEntry, ArtifactOccurrence, ToolCall } from "./api";
+import type { ArtifactEntry, ArtifactOccurrence, RelationEdge, ToolCall, VerificationRecord } from "./api";
 import type { RunTiming } from "./runModel";
 import { shortId } from "./evidence";
 import { TIME_MISSING_TEXT } from "./stepsModel";
@@ -351,4 +351,85 @@ export function rawHopOf(
     }
   }
   return null;
+}
+
+// ------------------------------------------------- v0.0.7.1 T4 three tiers
+// Owner brief §6 verbatim drawer labels: 「呼叫過 / 檔案已觀察 /
+// 結果已驗證」. The THREE lamps are independent evidence tiers — the
+// THIRD lights ONLY on a confirmed verified-by relation edge whose
+// verification record actually PASSED (a self-reported row is the pinned
+// negative; an inferred edge never upgrades — R11/措辭法). Pure over the
+// RunDetail keys the run already ships; absent relations/verifications ==
+// nothing observed, never a guess.
+
+export interface ArtifactTier {
+  state: "lit" | "dark";
+  /** the brief's tier label, verbatim. */
+  word: string;
+  /** honest why-line for the lamp (both states state their evidence). */
+  why: string;
+}
+
+export interface VerificationTiers {
+  called: ArtifactTier;
+  fileObserved: ArtifactTier;
+  resultVerified: ArtifactTier;
+}
+
+export function verificationTiers(
+  occ: ArtifactOccurrence,
+  opts: { relations?: RelationEdge[] | undefined;
+          verifications?: VerificationRecord[] | undefined },
+): VerificationTiers {
+  const called: ArtifactTier = occ.call_name
+    ? { state: "lit", word: "呼叫過", why: `宣告呼叫 ${occ.call_name}（tool_call 已觀察）` }
+    : { state: "dark", word: "呼叫過", why: "呼叫工具名稱未觀察到——本檔案事件未帶宣告承載" };
+  const fileObserved: ArtifactTier = {
+    state: "lit", word: "檔案已觀察",
+    why: "artifact 事件＝檔案操作被觀察到（存在性由事件承載，非實時核對）",
+  };
+  const edges = (opts.relations ?? []).filter(
+    (e) => e.kind === "verified-by" && e.b_type === "artifact" && e.b_id === occ.event_id);
+  let resultVerified: ArtifactTier;
+  if (edges.length === 0) {
+    resultVerified = { state: "dark", word: "結果已驗證",
+                       why: "未觀察到指向本檔案操作的驗證證據" };
+  } else {
+    const recs = opts.verifications ?? [];
+    // LIT demands BOTH halves of the claim proven: the RESULT carries
+    // confirmed evidence and passed (a 宣稱 row never), AND the LINK is
+    // established — a confirmed edge or an equality-confirmed red-green
+    // chain (positional-inferred chains stay dark: 反時間猜測 RF-4).
+    const verdictOk = (rec: VerificationRecord) =>
+      rec.status === "passed" && !rec.self_reported
+      && rec.evidence.some((x) => x.strength === "confirmed");
+    const litEdge = edges.find((e) => {
+      const rec = recs.find((r) => r.id === e.a_id);
+      return !!rec && verdictOk(rec)
+        && (e.strength === "confirmed"
+            || (rec.tdd.cycle === "red-green" && rec.tdd.strength === "confirmed"));
+    });
+    if (litEdge) {
+      resultVerified = { state: "lit", word: "結果已驗證",
+                         why: `由驗證記錄 ${litEdge.a_id} 的 confirmed 證據鏈驗證通過` };
+    } else {
+      const okButInferred = edges.find((e) => {
+        const rec = recs.find((r) => r.id === e.a_id);
+        return !!rec && verdictOk(rec);
+      });
+      const selfRep = edges.some((e) =>
+        recs.some((r) => r.id === e.a_id && r.self_reported));
+      const failedLink = edges.find((e) =>
+        recs.some((r) => r.id === e.a_id && r.status === "failed"));
+      const why = failedLink
+        ? `關聯記錄 ${failedLink.a_id} 結果為有證據失敗——驗證未通過`
+        : selfRep
+        ? "關聯記錄僅 self_reported（宣稱）——不升級為已驗證"
+        : okButInferred
+        ? "結果有通過證據，但關聯為推斷（inferred）——不作已驗證標記"
+        : "關聯記錄未觀察到通過結果";
+      resultVerified = { state: "dark", word: "結果已驗證", why };
+    }
+  }
+  return { called, fileObserved, resultVerified };
 }

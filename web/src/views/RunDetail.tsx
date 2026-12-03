@@ -47,17 +47,19 @@ import {
   type RunDetail as RunDetailData,
 } from "../api";
 import { useDatasourceEntries } from "../endpointSync";
-import { deriveRunTiming, deriveRunStatus, timelineRows, type TimelineRow } from "../runModel";
+import { deriveRunTiming, timelineRows, type TimelineRow } from "../runModel";
 import { UNTITLED, methodologyState } from "../runRow";
 import { shortId, findSkeletonTier, payloadPreview } from "../evidence";
 import { redactedExcerpt } from "../redact";
 import { fullValueTitle } from "../truncate";
-import { ZONE5_GENERIC_TEXT, recognitionCopy, railRows } from "../stepsModel";
+import { recognitionCopy, railRows } from "../stepsModel";
 import InterpretationPanel from "./InterpretationPanel";
 import SuperpowersWorkflow from "./SuperpowersWorkflow";
 import ArtifactLane from "./ArtifactLane";
+import OverviewBadges from "./OverviewBadges";
+import VerificationPanel from "./VerificationPanel";
 import {
-  StatusChip, MethodologyBadge, NoDevActivityChip, CopyButton, fmtTime, ErrorPanel,
+  StatusChip, NoDevActivityChip, CopyButton, fmtTime, ErrorPanel,
   Button,
 } from "./shared";
 
@@ -283,9 +285,9 @@ function EventsSection({ ds, runId }: { ds: DataSourceEntry; runId: string }) {
   );
 }
 
-function Overview({ detail }: { detail: RunDetailData }) {
+function Overview({ detail, evidenceCount }:
+  { detail: RunDetailData; evidenceCount?: number }) {
   const timing = deriveRunTiming(detail);
-  const status = deriveRunStatus(detail);
   // runtime/datasource line: ONLY what the stages' workers actually carry.
   const models = [...new Set(detail.stages.map((s) => s.worker?.model).filter((m): m is string => Boolean(m)))];
   const hasTitle = Boolean(detail.title?.trim());
@@ -295,9 +297,12 @@ function Overview({ detail }: { detail: RunDetailData }) {
           title={fullValueTitle(hasTitle ? detail.title : null)}>
         {hasTitle ? detail.title : UNTITLED}
       </h1>
+      {/* v0.0.7.1 T4 (brief §6 / Review Focus 5): FOUR independent badges
+          — run status / methodology recognition / outcome rollup /
+          evidence completeness — each driven by ONE source field, never
+          a single green badge. The dev_activity anomaly chip rides on. */}
+      <OverviewBadges detail={detail} ruleHits={evidenceCount} />
       <div className="flex flex-wrap gap-2 items-center">
-        <StatusChip status={status} />
-        <MethodologyBadge methodology={detail.methodology} />
         <NoDevActivityChip devActivity={detail.dev_activity} />
       </div>
       <div className="text-xs text-ink-soft flex flex-wrap gap-x-4 gap-y-1">
@@ -402,8 +407,8 @@ export default function RunDetail({ runId, invalidateSignal, datasourceEndpoint 
     <div className="flex flex-col gap-4">
       <a href="#/" className="btn btn-secondary self-start">← 回到 Runs</a>
 
-      {/* zone 1 — Run Overview */}
-      <Overview detail={detail} />
+      {/* zone 1 — Run Overview (four badges, T4) */}
+      <Overview detail={detail} evidenceCount={interp?.current?.evidence.length} />
 
       {rail ? (
         <>
@@ -429,10 +434,26 @@ export default function RunDetail({ runId, invalidateSignal, datasourceEndpoint 
       ) : (
         <>
           {recCard && (
-            <section aria-label="辨識狀態" className="card p-3 flex flex-wrap items-center gap-2">
-              <span aria-hidden className="w-2 h-2 rounded-full bg-neutral" />
-              <span className="chip font-mono">{recCard.label}</span>
-              <span className="text-sm text-ink">{recCard.note}</span>
+            <section aria-label="辨識狀態" className="card p-3 flex flex-col gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span aria-hidden className="w-2 h-2 rounded-full bg-neutral" />
+                <span className="chip font-mono">{recCard.label}</span>
+                <span className="text-sm text-ink">{recCard.note}</span>
+              </div>
+              {/* 辨識解釋＝陳列實際命中的證據（rule hits 列），不畫假
+                  stage；證據為空時如實說未觀察到，不補猜。 */}
+              <p className="text-xs text-ink-soft">
+                無法歸屬的原因由下列已觀察到的證據列說明——數量不構成完成證據：
+              </p>
+              <div className="flex flex-wrap gap-1.5" data-testid="recognition-evidence">
+                {(interp?.current?.evidence ?? []).length === 0
+                  ? <span className="text-xs text-ink-soft">未觀察到任何方法論證據事件</span>
+                  : interp?.current?.evidence.map((e, i) => (
+                      <span key={`${e.ref}:${i}`} className="chip font-mono max-w-full" title={e.value}>
+                        <span className="truncate-1">{e.value}</span>
+                      </span>
+                    ))}
+              </div>
             </section>
           )}
 
@@ -466,20 +487,11 @@ export default function RunDetail({ runId, invalidateSignal, datasourceEndpoint 
                                      skeletonRun={skeletonRun}
                                      onRetry={() => void load()} />}
 
-      {/* zone 5 — Outcome / Verification. Workflow view: the verification
-          hints table lives at the bottom of the rail (SuperpowersWorkflow).
-          Generic view: v0.0.6 T5 carried fix (F-T4-R2) — the pre-v0.0.6
-          static card is REPLACED by the honest product-gating statement;
-          absence is never blamed on the source, nothing invented here. */}
-      {!rail && (
-        <section aria-label="結果與驗證" className="card p-4">
-          <h2 className="font-semibold text-ink">結果與驗證（Outcome / Verification）</h2>
-          <p className="text-sm text-ink mt-1">
-            <span aria-hidden className="inline-block w-2 h-2 rounded-full bg-neutral mr-1.5" />
-            {ZONE5_GENERIC_TEXT}
-          </p>
-        </section>
-      )}
+      {/* v0.0.7.1 T4 — zone 5 (Verification) is now the independent
+          VerificationPanel mounted ONCE for BOTH arms (design C7: the
+          derive runs for every run); the v0.0.6 static generic card is
+          retired — its honesty sentence rides the panel's empty arm. */}
+      <VerificationPanel detail={detail} />
     </div>
   );
 }

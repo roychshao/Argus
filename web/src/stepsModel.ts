@@ -65,6 +65,12 @@ export const ZONE5_GENERIC_TEXT =
 export const PHASE_UNKNOWN_TEXT = "狀態未確認";
 export const PHASE_UNOBSERVED_TEXT = "未觀察到";
 
+// v0.0.7.1 T4 (owner brief §1 Step layer + descriptor observable:False):
+// an INTERNAL step can never be evidenced on any event surface — its row
+// states the descriptor fact instead of an unobserved-lookalike, so an
+// absent observation is never dressed as (nor confused with) a judgement.
+export const INTERNAL_STEP_NOTE = "內部步驟，來源原理上不記錄";
+
 // Hint result copy — the `ok` boolean VERBATIM, null is honest absence.
 export const HINT_OK_TEXT = "回傳成功";
 export const HINT_FAILED_TEXT = "回傳失敗";

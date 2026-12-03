@@ -599,9 +599,13 @@ def test_steps_object_shape_frozen_verbatim():
     assert sl_ref["items"] == {"$ref": "#/components/schemas/StepLayer"}
     sl = Schemas["StepLayer"]
     assert sl["additionalProperties"] is False
+    # v0.0.7.1 T4 AMENDED (brief §1 internal-step honesty law): OPTIONAL
+    # fifth key `observable` — false == descriptor-internal row; required
+    # STAYS the frozen four (R7: consumers tolerate absence == observable).
     assert set(sl["properties"]) == {"step_id", "title", "status",
-                                     "evidence"}
-    assert set(sl["required"]) == set(sl["properties"])
+                                     "evidence", "observable"}
+    assert set(sl["required"]) == {"step_id", "title", "status", "evidence"}
+    assert sl["properties"]["observable"]["type"] == "boolean"
     assert sl["properties"]["status"]["enum"] == [
         "done", "failed", "running", "unknown", "unobserved"]  # §5.2 law
     assert ph["properties"]["status"]["enum"] == [
@@ -1060,10 +1064,17 @@ def test_t3_step_layer_surfaces_and_legacy_shape_still_valid(t3_wire):
     rows = [st for ph in detail["steps"]["phases"] for st in ph["steps"]]
     assert rows, "the rail's skills carry descriptor steps — rendered"
     for st in rows:
-        assert set(st) == {"step_id", "title", "status", "evidence"}
+        # v0.0.7.1 T4: `observable` ships on EVERY row (the descriptor's
+        # own fact); false rows are structurally unobservable evidence-
+        # wise — status unobserved, evidence [] (never a fake judgement).
+        assert set(st) == {"step_id", "title", "status", "evidence",
+                           "observable"}
+        assert st["observable"] in (True, False)
         assert st["status"] in ("done", "failed", "running", "unknown",
                                 "unobserved")
         assert isinstance(st["evidence"], list)
+        if not st["observable"]:
+            assert st["status"] == "unobserved" and st["evidence"] == []
     # v0.0.6 four-key phase payloads validate UNCHANGED (additive proof):
     legacy = json.loads(json.dumps(detail))
     for ph in legacy["steps"]["phases"]:

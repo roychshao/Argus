@@ -16,9 +16,10 @@ import {
   CROSS_RUN_SCAN_CAP, WRITE_CALLS_SILENT_TEXT, WRITE_CALL_TOOLS,
   artifactResultText, buildArtifactLane, hasWriteToolCalls,
   laneState, ordinalOccurrenceText, pathDisplay, rawHopOf, scanRunsLabel,
-  scanTally, spineCapExhausted, stageLineText,
+  scanTally, spineCapExhausted, stageLineText, verificationTiers,
   type ArtifactEntry, type ArtifactOccurrence,
 } from "./artifactsModel";
+import type { RelationEdge, VerificationRecord } from "./api";
 // FB-07-1 grep pin reads the module's OWN source (node fs — same
 // dynamic-import discipline as ArtifactLane.test.ts; no @types/node here).
 const fsSpec = "node:fs";
@@ -297,5 +298,94 @@ describe("rawHopOf — the drawer's provenance hop (pure)", () => {
   it("found but source/raw_ref malformed -> null, not a broken link", () => {
     expect(rawHopOf([{ items: [{ event_id: "z", source: {} }] }], "z")).toBeNull();
     expect(rawHopOf([{ items: [{ event_id: "z" }] }], "z")).toBeNull();
+  });
+});
+
+// ------------------------------------------------- v0.0.7.1 T4 three tiers
+// Owner brief §6 verbatim labels: 「呼叫過 / 檔案已觀察 / 結果已驗證」.
+// The THIRD tier lights ONLY on confirmed verification evidence linking
+// THIS artifact occurrence (relations verified-by edges whose verification
+// record is status passed) — a self-reported row is the pinned NEGATIVE.
+describe("verificationTiers — drawer three-tier law (brief §6)", () => {
+  const edge = (over: Partial<RelationEdge> = {}): RelationEdge => ({
+    kind: "verified-by", a_type: "verification", a_id: "ver-1",
+    b_type: "artifact", b_id: "e1", strength: "confirmed", basis: "chain", ...over,
+  });
+  const rec = (over: Partial<VerificationRecord> = {}): VerificationRecord => ({
+    id: "ver-1", check: "test", status: "passed", self_reported: false,
+    tool: "terminal", command: "pytest", basis: null,
+    evidence: [{ event_id: "0194f1c2-7a3d-7abc-8def-0123456789b0",
+                 source: "exit_code", exit_code: 0, strength: "confirmed",
+                 raw_ref: "raw://h/ver", ts: null }],
+    links: { step: null, artifacts: [] },
+    tdd: { cycle: "none", red: null, green: null, strength: "confirmed" },
+    ...over,
+  });
+  it("labels ride the brief verbatim", () => {
+    const t = verificationTiers(occ(), {});
+    expect([t.called.word, t.fileObserved.word, t.resultVerified.word])
+      .toEqual(["呼叫過", "檔案已觀察", "結果已驗證"]);
+  });
+  it("tier1: call_name observed -> lit; null -> dark with honest why", () => {
+    expect(verificationTiers(occ({ call_name: "write_file" }), {}).called.state).toBe("lit");
+    const dark = verificationTiers(occ({ call_name: null }), {}).called;
+    expect(dark.state).toBe("dark");
+    expect(dark.why).toContain("未觀察到");
+  });
+  it("tier2: the occurrence IS the artifact event -> always lit here", () => {
+    expect(verificationTiers(occ(), {}).fileObserved.state).toBe("lit");
+  });
+  it("tier3 LIT only via a confirmed verified-by edge onto a PASSED record", () => {
+    const lit = verificationTiers(occ(), {
+      relations: [edge()], verifications: [rec()],
+    }).resultVerified;
+    expect(lit.state).toBe("lit");
+    expect(lit.why).toContain("ver-1");
+  });
+  it("tier3 DARK on inferred edge, self-reported (not_observed) record, absent key", () => {
+    const inferred = verificationTiers(occ(), {
+      relations: [edge({ strength: "inferred" })], verifications: [rec()],
+    }).resultVerified;
+    expect(inferred.state).toBe("dark");
+    expect(inferred.why).toContain("推斷");
+    // positional-inferred chain WITHOUT an equality-confirmed red-green
+    // cycle stays dark even beside a passed record (反時間猜測 RF-4):
+    expect(verificationTiers(occ(), {
+      relations: [edge({ strength: "inferred" })],
+      verifications: [rec()],
+    }).resultVerified.state).toBe("dark");
+    // an equality-confirmed red-green chain (the T2 carrier) LIGHTS even
+    // though the link itself shipped positional-inferred:
+    expect(verificationTiers(occ(), {
+      relations: [edge({ strength: "inferred" })],
+      verifications: [rec({ tdd: { cycle: "red-green", red: "e0",
+        green: "e9", strength: "confirmed" } })],
+    }).resultVerified.state).toBe("lit");
+    // ADVERSARIAL NAILS: (a) the edge exists but its record is a 宣稱 row
+    // (status not_observed by backend law); (b) even an IMPOSSIBLE lie on
+    // the wire — self_reported AND passed — must never light tier3:
+    const selfRep = verificationTiers(occ(), {
+      relations: [edge()], verifications: [rec({ status: "not_observed", self_reported: true })],
+    }).resultVerified;
+    expect(selfRep.state).toBe("dark");
+    expect(selfRep.why).toContain("self_reported");
+    const liar = verificationTiers(occ(), {
+      relations: [edge()], verifications: [rec({ self_reported: true })],
+    }).resultVerified;
+    expect(liar.state).toBe("dark");
+    expect(liar.why).toContain("self_reported");
+    // confirmed edge pointing at a FAILED record -> dark too (驗證結果不符)
+    const fail = verificationTiers(occ(), {
+      relations: [edge()], verifications: [rec({ status: "failed" })],
+    }).resultVerified;
+    expect(fail.state).toBe("dark");
+    expect(fail.why).toContain("失敗");
+    expect(verificationTiers(occ(), {}).resultVerified.state).toBe("dark");
+    expect(verificationTiers(occ(), { relations: undefined }).resultVerified.state).toBe("dark");
+  });
+  it("edge onto ANOTHER occurrence stays dark (per-occurrence targeting, D3)", () => {
+    expect(verificationTiers(occ({ event_id: "e9" }), {
+      relations: [edge()], verifications: [rec()],
+    }).resultVerified.state).toBe("dark");
   });
 });

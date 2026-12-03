@@ -94,6 +94,7 @@ const CONTENT_ALLOWLIST: Array<{ file: string; re: RegExp; why: string }> = [
   { file: "views/StatsCards.tsx", re: /className="font-mono break-all">/, why: "synthetic banner dataset list (expanded content)" },
   { file: "views/StatsCards.tsx", re: /text-xl font-semibold text-ink break-words/, why: "card numeric value" },
   { file: "views/shared.tsx", re: /text-sm mt-1 text-ink break-all">\{message\}/, why: "ErrorPanel message text" },
+  { file: "views/VerificationPanel.tsx", re: /font-mono text-ink break-all/, why: "v0.0.7.1 verification command text (content value, full on title)" },
 ];
 
 it("zero break-* outside the CONTENT allowlist (identifier containers clean)", () => {

@@ -924,7 +924,13 @@ def derive_step_layers(events, steps_view, skill_steps, markers_by_event,
                     else:
                         status = "unknown"
                 rows.append({"step_id": row["step_id"], "title": row["title"],
-                             "status": status, "evidence": ev_ids})
+                             "status": status, "evidence": ev_ids,
+                             # v0.0.7.1 T4 (brief §1): the descriptor's OWN
+                             # observability fact rides every row — the UI
+                             # renders observable:False as the internal-
+                             # step honesty line, never an unobserved-
+                             # lookalike. Data passthrough, zero logic.
+                             "observable": bool(row["observable"])})
         out_phases.append(dict(phase, steps=rows))
     return dict(steps_view, phases=out_phases)
 

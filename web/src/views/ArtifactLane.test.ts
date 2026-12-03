@@ -148,3 +148,25 @@ describe("T4 carried fixes (ledger F-T3-R1/R2/R3 + raw hop)", () => {
     expect(lane).not.toMatch(/href=/);
   });
 });
+
+// --------------------------------------------- v0.0.7.1 T4 three-tier pin
+// Owner brief §6: the drawer distinguishes 「呼叫過／檔案已觀察／結果已
+// 驗證」; the THIRD lamp lights ONLY through confirmed verification
+// evidence (verificationTiers purity + the self-reported NEGATIVE are
+// pinned in artifactsModel.test.ts; here: the mount + single-source law).
+describe("drawer three-tier mount (v0.0.7.1 T4)", () => {
+  const lane = stripComments(readSrc("./ArtifactLane.tsx"));
+  it("the tiers list mounts once via verificationTiers (labels single-sourced upstream)", () => {
+    expect((lane.match(/data-testid="artifact-tiers"/g) ?? []).length).toBe(1);
+    expect(lane).toContain("verificationTiers(");
+    for (const word of ["呼叫過", "檔案已觀察", "結果已驗證"]) {
+      expect(lane).not.toContain(`"${word}"`); // literals live in artifactsModel only
+    }
+  });
+  it("dark rides bg-neutral, lit rides bg-success — never error/warning on tier rows", () => {
+    const m = lane.match(/ArtifactTiers[\s\S]*?data-testid="artifact-tiers"[\s\S]*?<\/ul>/);
+    expect(m, "tiers block missing").toBeTruthy();
+    expect(m![0]).toContain('"bg-success" : "bg-neutral"');
+    expect(m![0]).not.toMatch(/bg-error|bg-warning/);
+  });
+});

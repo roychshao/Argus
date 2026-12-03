@@ -17,7 +17,7 @@
 //  * DOM anchors for T5 e2e: sp-rail / events-page literals exist exactly once.
 import { describe, expect, it } from "vitest";
 import {
-  ARTIFACT_EMPTY_TEXT, EMPTY_HINTS_TEXT, META_CAPTION, META_GROUP,
+  ARTIFACT_EMPTY_TEXT, EMPTY_HINTS_TEXT, INTERNAL_STEP_NOTE, META_CAPTION, META_GROUP,
   PHASE_UNKNOWN_TEXT, PHASE_UNOBSERVED_TEXT, ZONE5_GENERIC_TEXT,
   RECOGNITION_COPY, BOOTSTRAP_NOTE, UNASSOCIATED_LABEL, delegationText,
   hintRows, ordinalText, orderNoteText, railRows, recognitionCopy,
@@ -407,14 +407,49 @@ describe("zone-5 generic arm — CF2 carried fix (F-T4-R2)", () => {
       .map((f) => f.pathname.split("/").slice(-2).join("/"));
     expect(hits).toEqual([]);
   });
-  it("the zone-5 sentence keeps ONE literal source; RunDetail imports, never restates", () => {
+  it("the zone-5 sentence keeps ONE literal source; VerificationPanel imports, never restates", () => {
     const holders = listFiles(new URL("./", import.meta.url))
       .filter((f) => !f.pathname.endsWith(".test.ts"))
       .filter((f) => fs.readFileSync(f, "utf8").includes(ZONE5_GENERIC_TEXT))
       .map((f) => f.pathname.split("/").slice(-2).join("/"));
     expect(holders).toEqual(["src/stepsModel.ts"]);
+    // v0.0.7.1 T4 mount move: the generic zone-5 static card is replaced
+    // by the both-arms VerificationPanel, whose EMPTY arm carries the
+    // sentence (via the import). RunDetail itself no longer restates it.
+    const vp = stripComments(readSrc("./views/VerificationPanel.tsx"));
+    expect(vp).toContain("ZONE5_GENERIC_TEXT"); // rendered via the import
     const rd = stripComments(readSrc("./views/RunDetail.tsx"));
-    expect(rd).toContain("ZONE5_GENERIC_TEXT"); // rendered via the import
+    expect(rd).not.toContain("ZONE5_GENERIC_TEXT");
   });
 });
 
+
+// ------------------------------------------- v0.0.7.1 T4 step-layer copy
+describe("step layer (T4): internal-step honesty row, single-source copy", () => {
+  it("INTERNAL_STEP_NOTE is the exact brief-law string", () => {
+    expect(INTERNAL_STEP_NOTE).toBe("內部步驟，來源原理上不記錄");
+  });
+  it("the sentence keeps ONE literal source; SuperpowersWorkflow imports", () => {
+    const holders = listFiles(new URL("./", import.meta.url))
+      .filter((f) => !f.pathname.endsWith(".test.ts"))
+      .filter((f) => fs.readFileSync(f, "utf8").includes(INTERNAL_STEP_NOTE))
+      .map((f) => f.pathname.split("/").slice(-2).join("/"));
+    expect(holders).toEqual(["src/stepsModel.ts"]);
+    const wf = stripComments(readSrc("./views/SuperpowersWorkflow.tsx"));
+    expect(wf).toContain("INTERNAL_STEP_NOTE");
+    expect(wf).toContain("步驟（Step 層）");
+  });
+  it("internal rows key off observable === false, never off unobserved", () => {
+    const wf = stripComments(readSrc("./views/SuperpowersWorkflow.tsx"));
+    expect(wf).toContain("st.observable === false");
+  });
+  it("zero simplified glyphs across ALL shipped sources (T4 copy law)", () => {
+    const banned = /[证观显来录说调运图页线实时为义书传离种强写学审设试读态处员际发变艺独顾预领]/;
+    const offenders: string[] = [];
+    for (const f of listFiles(new URL("./", import.meta.url))) {
+      if (/\.test\.tsx?$/.test(f.pathname)) continue;
+      if (banned.test(fs.readFileSync(f, "utf8"))) offenders.push(f.pathname);
+    }
+    expect(offenders).toEqual([]);
+  });
+});

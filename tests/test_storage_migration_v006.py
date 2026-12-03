@@ -69,8 +69,15 @@ REDLINE_SENTINELS = {
     # everywhere (R7 discipline). Pure-additive proof: git diff vs
     # refs/tags/v0.0.7^{commit} on this file shows ZERO '-' content lines
     # (re-pin hash = sha256sum of the working file at this commit).
+    # RE-PIN v0.0.7.1 T4 (this blade, per the protocol above): the ONLY
+    # legitimate openapi edit is the StepLayer +`observable` OPTIONAL
+    # boolean (brief §1 internal-step honesty law — the UI must render
+    # 「內部步驟，來源原理上不記錄」 instead of an unobserved-lookalike;
+    # the wire otherwise CANNOT distinguish descriptor-internal from
+    # nothing-observed). required lists unchanged everywhere (R7); git
+    # diff of this blade shows ZERO '-' lines — pure additive.
     "contracts/argus.openapi.yaml":
-        "10b1be28bd5e889ae021e4c1e9eaedf6f9812d2dd5a6a90b83dec0b33e5a8ba1",
+        "80f711606c7fe87c081da061e75c794b39a4e33dd361dea6b8c2b0338dcde362",
     "argus/backend/normalizers/maps/hermes.toml":
         "5c1b33c148a59081d9c8d0768b3bc1cde8a0feae6e0a79c8b2df34334974fe27",
 }

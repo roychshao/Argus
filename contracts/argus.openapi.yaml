@@ -1402,6 +1402,16 @@ components:
         status:
           type: string
           enum: [done, failed, running, unknown, unobserved]
+        observable:
+          type: boolean
+          description: >-
+            OPTIONAL additive v0.0.7.1 T4 (brief §1 Step layer, Review
+            Focus 5): the descriptor's OWN fact — false == the step is
+            internal by definition (observable:False in the adapter
+            table), so no event surface can evidence it; consumers
+            render 「內部步驟，來源原理上不記錄」, never an
+            unobserved-lookalike. Absent == pre-amendment row (treat as
+            observable); required list UNCHANGED (R7).
         evidence:
           type: array
           description: >-

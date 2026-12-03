@@ -36,7 +36,7 @@ import {
   CROSS_RUN_SCAN_CAP, WRITE_CALLS_SILENT_TEXT, artifactResultText,
   buildArtifactLane, crossRunHits, hasWriteToolCalls, laneState,
   ordinalOccurrenceText, pathDisplay, rawHopOf, scanRunsLabel, scanTally,
-  spineCapExhausted, stageLineText,
+  spineCapExhausted, stageLineText, verificationTiers,
   type ArtifactPoint, type CrossRunHit, type LaneState, type RawHop,
 } from "../artifactsModel";
 import { CopyButton, fmtTime, Button } from "./shared";
@@ -308,6 +308,27 @@ function LaneDot({ p, pathIndex, rootId, selected, onSelect }:
   );
 }
 
+function ArtifactTiers({ detail, occ }:
+  { detail: RunDetailData;
+    occ: NonNullable<RunDetailData["artifacts"]>[number]["occurrences"][number] }) {
+  const tiers = verificationTiers(occ, { relations: detail.relations,
+                                         verifications: detail.verifications });
+  return (
+    <ul className="vp-steps list-none m-0 p-0" aria-label="證據三檔"
+        data-testid="artifact-tiers">
+      {[tiers.called, tiers.fileObserved, tiers.resultVerified].map((t) => (
+        <li key={t.word} className="text-xs flex flex-wrap items-center gap-2 min-w-0"
+            title={t.why}>
+          <span aria-hidden
+                className={`w-2 h-2 shrink-0 rounded-full ${t.state === "lit" ? "bg-success" : "bg-neutral"}`} />
+          <span className="text-ink">{t.word}</span>
+          <span className="text-ink-soft truncate-1">{t.why}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 // ---------------------------------------------------------------- drawer
 function OccurrenceDrawer({ ds, detail, path, kind, occ, occIndex, occurrences,
                             hist, onScan, onSelectOcc, onClose }:
@@ -358,6 +379,14 @@ function OccurrenceDrawer({ ds, detail, path, kind, occ, occIndex, occurrences,
           宣告呼叫：<code className="font-mono text-ink" title={occ.call_name}>{occ.call_name}</code>
         </p>
       )}
+      {/* v0.0.7.1 T4 (brief §6 drawer law): 呼叫過／檔案已觀察／結果已驗證
+          — three INDEPENDENT evidence lamps. The THIRD lights ONLY on a
+          confirmed verified-by edge onto a PASSED verification record
+          (self-reported 宣稱 rows are the pinned negative — dark + the
+          honest why). Dark rides the NEUTRAL dot by law (absence of an
+          observation is never a failure claim). */}
+      <h3 className="sp-h3">證據三檔</h3>
+      <ArtifactTiers detail={detail} occ={occ} />
       <h3 className="sp-h3">同 run 出現序列</h3>
       {occurrences.map((o, i) => (
         <button type="button" key={`${o.event_id}:${i}`}
