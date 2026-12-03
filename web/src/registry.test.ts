@@ -3,7 +3,7 @@
 import { describe, it, expect, vi } from "vitest";
 import {
   STORAGE_KEY, loadEntries, saveEntries, addEntry, removeEntry,
-  updateEntry, ping, pingAndMark,
+  updateEntry, ping, pingAndMark, setActive, activeEntry,
 } from "./registry";
 import type { DataSourceEntry } from "./api";
 
@@ -172,5 +172,56 @@ describe("datasource registry (localStorage 'argus.datasources')", () => {
 
     s.setItem(STORAGE_KEY, "[]"); // legitimately emptied by the user -> stays empty
     expect(loadEntries(s)).toEqual([]);
+  });
+
+  // --- v0.0.6.1 decision 1: setActive / activeEntry (quick-switch core) ---
+  describe("setActive(entries, name) — pure move-to-front", () => {
+    it("moves the target to index 0, keeping the others' relative order", () => {
+      // names deliberately NOT alphabetical: an accidental sort of the rest
+      // (instead of a stable splice) must go RED, not look equivalent.
+      const es = [entry({ name: "zeta" }), entry({ name: "alpha" }), entry({ name: "mid" })];
+      expect(setActive(es, "mid").map((e) => e.name)).toEqual(["mid", "zeta", "alpha"]);
+      expect(setActive(es, "alpha").map((e) => e.name)).toEqual(["alpha", "zeta", "mid"]);
+    });
+
+    it("is a pure function: input array untouched", () => {
+      const es = [entry({ name: "a" }), entry({ name: "b" })];
+      setActive(es, "b");
+      expect(es.map((e) => e.name)).toEqual(["a", "b"]);
+    });
+
+    it("already-active target returns equivalent order (no churn)", () => {
+      const es = [entry({ name: "a" }), entry({ name: "b" })];
+      expect(setActive(es, "a").map((e) => e.name)).toEqual(["a", "b"]);
+    });
+
+    it("unknown name -> entries unchanged (never invents an entry)", () => {
+      const es = [entry({ name: "a" }), entry({ name: "b" })];
+      expect(setActive(es, "ghost").map((e) => e.name)).toEqual(["a", "b"]);
+      expect(setActive(es, "ghost")).toEqual(es);
+    });
+
+    it("empty list -> empty list", () => {
+      expect(setActive([], "a")).toEqual([]);
+    });
+
+    it("pairs with saveEntries: persisting makes the target index 0", () => {
+      const s = memStorage();
+      const es = [entry({ name: "a" }), entry({ name: "b", endpoint: "http://y" })];
+      saveEntries(es, s);
+      saveEntries(setActive(loadEntries(s), "b"), s);
+      expect(loadEntries(s).map((e) => e.name)).toEqual(["b", "a"]);
+    });
+  });
+
+  describe("activeEntry(entries)", () => {
+    it("is index 0 — the endpoint App syncs (App.tsx:119)", () => {
+      const es = [entry({ name: "a", endpoint: "http://one" }), entry({ name: "b", endpoint: "http://two" })];
+      expect(activeEntry(es)?.name).toBe("a");
+      expect(activeEntry(setActive(es, "b"))?.endpoint).toBe("http://two");
+    });
+    it("empty registry -> undefined, honest absence", () => {
+      expect(activeEntry([])).toBeUndefined();
+    });
   });
 });

@@ -38,7 +38,7 @@ import {
   type CanonicalEvent, type DataSourceEntry, type InterpretationResponse,
   type RunDetail as RunDetailData,
 } from "../api";
-import { loadEntries } from "../registry";
+import { useDatasourceEntries } from "../endpointSync";
 import { deriveRunTiming, deriveRunStatus, timelineRows, type TimelineRow } from "../runModel";
 import { UNTITLED, methodologyState } from "../runRow";
 import { shortId, findSkeletonTier, payloadPreview } from "../evidence";
@@ -321,9 +321,11 @@ function Overview({ detail }: { detail: RunDetailData }) {
   );
 }
 
-export default function RunDetail({ runId, invalidateSignal }:
-  { runId: string; invalidateSignal?: number }) {
-  const [ds] = useState<DataSourceEntry[]>(() => loadEntries());
+export default function RunDetail({ runId, invalidateSignal, datasourceEndpoint }:
+  { runId: string; invalidateSignal?: number; datasourceEndpoint?: string }) {
+  // v0.0.6.1: endpoint change -> fresh registry snapshot; `load`'s [ds] dep
+  // turns that into exactly one refetch against the NEW instance.
+  const ds = useDatasourceEntries(datasourceEndpoint);
   const [detail, setDetail] = useState<RunDetailData | null>(null);
   const [interp, setInterp] = useState<InterpretationResponse | null>(null);
   const [interpError, setInterpError] = useState<string | null>(null);

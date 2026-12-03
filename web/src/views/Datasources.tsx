@@ -13,8 +13,8 @@
 // datasourceView verbatim; the only derived bit is the datasets chip dot
 // tone (ids present & non-empty -> success, else neutral), mirroring the
 // model's own branch — never a new claim.
-import { useState } from "react";
-import { loadEntries, saveEntries, addEntry, removeEntry, pingAndMark } from "../registry";
+import { useEffect, useState } from "react";
+import { loadEntries, saveEntries, addEntry, removeEntry, pingAndMark, setActive, activeEntry, REGISTRY_EVENT } from "../registry";
 import { datasourceView, ISOLATION_NOTE } from "../datasourceView";
 import type { DataSourceEntry } from "../api";
 import { Badge, Button, Input, fmtTime } from "./shared";
@@ -26,6 +26,22 @@ export default function Datasources() {
   const [busy, setBusy] = useState<string | null>(null);
 
   const update = (next: DataSourceEntry[]) => { setEntries(next); saveEntries(next); };
+
+  // v0.0.6.1: the shell quick-switcher changes the registry from OUTSIDE
+  // this page's own handlers — ride the same events App syncs on so the
+  // 「目前」 mark can never point at a stale row.
+  useEffect(() => {
+    const sync = () => setEntries(loadEntries());
+    window.addEventListener(REGISTRY_EVENT, sync);
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener(REGISTRY_EVENT, sync);
+      window.removeEventListener("storage", sync);
+    };
+  }, []);
+
+  // decision 1/4: the ACTIVE datasource is entries[0] (App.tsx contract).
+  const currentName = activeEntry(entries)?.name;
 
   const onAdd = () => {
     if (!name.trim()) return;
@@ -74,6 +90,14 @@ export default function Datasources() {
                 <span className="ml-auto flex gap-1">
                   <Button variant="secondary" onClick={() => void onPing(v.name)} disabled={busy === v.name}>
                     {busy === v.name ? "測試中…" : "測試連線"}
+                  </Button>
+                  {/* v0.0.6.1 quick switch from the page itself: the active
+                      row says 目前 and its button is disabled (no churn). */}
+                  <Button variant="secondary"
+                    onClick={() => update(setActive(entries, v.name))}
+                    disabled={v.name === currentName}
+                    aria-label={`設為目前：${v.name}`}>
+                    {v.name === currentName ? "目前" : "設為目前"}
                   </Button>
                   <Button variant="destructive"
                     onClick={() => update(removeEntry(entries, v.name))}

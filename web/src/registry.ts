@@ -125,6 +125,24 @@ export function removeEntry(entries: DataSourceEntry[], name: string): DataSourc
   return entries.filter((e) => e.name !== name);
 }
 
+// v0.0.6.1 decision 1: the ACTIVE datasource is index 0 (App.tsx syncs
+// loadEntries()[0]?.endpoint). setActive is the pure reorder behind the
+// shell quick-switcher and the Datasources 「設為目前」 button: the target
+// moves to the front, EVERY OTHER ENTRY KEEPS ITS RELATIVE ORDER (stability
+// is pinned by tests — a sort would silently reshuffle untouched rows).
+// Unknown name -> the list unchanged, never a fabricated entry.
+export function setActive(entries: DataSourceEntry[], name: string): DataSourceEntry[] {
+  const i = entries.findIndex((e) => e.name === name);
+  if (i <= 0) return entries.map((e) => ({ ...e })); // not found (-1) or already front (0)
+  return [entries[i], ...entries.slice(0, i), ...entries.slice(i + 1)];
+}
+
+// The active entry (== entries[0]); undefined on an empty registry —
+// callers present that as honest absence, never a default datasource.
+export function activeEntry(entries: DataSourceEntry[]): DataSourceEntry | undefined {
+  return entries[0];
+}
+
 export interface PingOptions {
   timeoutMs?: number;
   fetchImpl?: typeof fetch;

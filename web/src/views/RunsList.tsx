@@ -16,8 +16,8 @@
 // identical to v0.0.3.1 (no regressions).
 
 import { useCallback, useEffect, useState } from "react";
-import { getStats, listRuns, type DataSourceEntry, type ListRunsParams, type RunSummary, type StatsResponse } from "../api";
-import { loadEntries } from "../registry";
+import { getStats, listRuns, type ListRunsParams, type RunSummary, type StatsResponse } from "../api";
+import { useDatasourceEntries } from "../endpointSync";
 import { runRowModel, type RunRowSource } from "../runRow";
 import { fullValueTitle } from "../truncate";
 import RunDetail from "./RunDetail";
@@ -108,8 +108,11 @@ function SkeletonRows() {
   );
 }
 
-export default function RunsList({ invalidateSignal }: { invalidateSignal?: number }) {
-  const [datasources] = useState<DataSourceEntry[]>(() => loadEntries());
+export default function RunsList({ invalidateSignal, datasourceEndpoint }:
+{ invalidateSignal?: number; datasourceEndpoint?: string }) {
+  // v0.0.6.1: the snapshot reloads exactly when the ACTIVE endpoint string
+  // changes; fetchPage below rides that identity (refetch on switch).
+  const datasources = useDatasourceEntries(datasourceEndpoint);
   const [active, setActive] = useState(0);
   const [runs, setRuns] = useState<RunSummary[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
@@ -167,8 +170,10 @@ export default function RunsList({ invalidateSignal }: { invalidateSignal?: numb
 
   useEffect(() => {
     void fetchPage(false);
+    // fetchPage identity covers mount, filters AND the datasource switch
+    // (v0.0.6.1: its ds closure changes only when the endpoint sync lands).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, filters.runtime, filters.methodology, filters.status]);
+  }, [fetchPage, active]);
 
   // stats refetch: mount / datasource switch + the SSE invalidation tick —
   // the same cadence the list refetch uses (see the state comment above).
@@ -332,7 +337,7 @@ export default function RunsList({ invalidateSignal }: { invalidateSignal?: numb
       <aside className="card card-raised detail-panel w-[40%] min-w-0 p-3"
              aria-label="Run 詳情（選取列）">
         {selectedId ? (
-          <RunDetail key={selectedId} runId={selectedId} invalidateSignal={invalidateSignal} />
+          <RunDetail key={selectedId} runId={selectedId} invalidateSignal={invalidateSignal} datasourceEndpoint={datasourceEndpoint} />
         ) : (
           <p className="text-sm text-ink-soft p-2">
             選取左列任一 run（點擊或 Enter）以在此查看詳情。

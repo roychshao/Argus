@@ -18,6 +18,7 @@ import RunDetail from "./views/RunDetail";
 import Datasources from "./views/Datasources";
 import { connectLive, type LiveStatus } from "./live";
 import { loadEntries, REGISTRY_EVENT } from "./registry";
+import DatasourceSwitcher from "./DatasourceSwitcher";
 import { getInstanceInfo, type DataSourceEntry } from "./api";
 import { useViewportWidth } from "./views/shared";
 
@@ -182,10 +183,14 @@ export default function App() {
       <NavLink href="#/datasources" active={route.view === "datasources"}>資料源</NavLink>
     </>
   );
+  // v0.0.6.1: the views ALSO get the active endpoint string. Any change
+  // (quick-switcher or 「設為目前」) flows through the REGISTRY_EVENT sync
+  // above into this prop, and endpointSync.ts invalidates their data.
+  const datasourceEndpoint = endpoint ?? undefined;
   const view = (
     <>
-      {route.view === "runs" && <RunsList invalidateSignal={liveTick} />}
-      {route.view === "run" && <RunDetail key={route.param!} runId={route.param!} invalidateSignal={liveTick} />}
+      {route.view === "runs" && <RunsList invalidateSignal={liveTick} datasourceEndpoint={datasourceEndpoint} />}
+      {route.view === "run" && <RunDetail key={route.param!} runId={route.param!} invalidateSignal={liveTick} datasourceEndpoint={datasourceEndpoint} />}
       {route.view === "datasources" && <Datasources />}
     </>
   );
@@ -210,6 +215,8 @@ export default function App() {
               {brand}
               {brandVersion}
             </div>
+            {/* v0.0.6.1 quick-switch: persistent, directly under the brand */}
+            <div className="mt-2"><DatasourceSwitcher /></div>
             <nav aria-label="主導覽" className="mt-4 flex flex-col gap-1 px-2">
               {navLinks}
             </nav>
@@ -238,9 +245,11 @@ export default function App() {
         {brand}
         {brandVersion}
         <LiveDot status={liveStatus} />
+        {/* v0.0.6.1 quick-switch: same component, bar-right in topnav mode */}
+        <div className="ml-auto min-w-0 max-w-[55%]"><DatasourceSwitcher /></div>
         <button
           type="button"
-          className="sidebar-item ml-auto min-h-[40px] px-3 py-2 text-sm"
+          className="sidebar-item min-h-[40px] px-3 py-2 text-sm"
           aria-expanded={navOpen}
           aria-controls="global-nav"
           onClick={() => setNavOpen((v) => !v)}
