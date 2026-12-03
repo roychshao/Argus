@@ -33,13 +33,13 @@ v0.0.6 讓人看見「流程怎麼走的」；v0.0.7 回答**「這檔案是哪�
 
 ### 3.1 產出端（路 A 落地）
 - `argus/backend/normalizers/hermes.py`：`_message_events` 扇出 tool_call/tool_result 後，對命中語法表的 call 追加 artifact 事件（同 ts、seq 緊跟該行；`source.raw_ref` 指同一源行＝既有 hop 可證）。語法表：`write_file/patch/write/edit → path/file_path 鍵`；`artifact_kind` 規則＝首次見 path→`file`、同 run 再見→仍 `file`（序列語意在 UI 由 occurrences 呈現，事件欄不說謊）；`read_file→不產`。**plan/report 類標注退場**（builder-check #7：steps 現況無 per-phase 文件清單可對映——不憑空造；文件「是哪個階段的產出」已由 stage 歸屬回答，kind 保持源生 generic）。
-- `collector/mapper.py`：`_pre_tool_call` 同表（**共用同一常數**，住 `argus/runtimes/hermes.py` 探針常數區或新 `argus/artifacts_grammar.py`——取後者，鏡像 steps.py 紀律）產 tool_call＋artifact 兩事件；live raw 孿生＝收到的事件本身（現況），artifact 事件 raw 承載完整 args 即自然成立。
+- `collector/mapper.py`：`_pre_tool_call` 同表（**共用同一常數**，住 `argus/runtimes/hermes.py` 探針常數區或新 `argus/artifacts_grammar.py`——取後者，鏡像 steps.py 紀律）產 tool_call＋artifact 兩事件；live raw 孿生＝收到的事件本身（現況；完整 args 嵌入一說已由 #4 否決，見下）。
 - **skeleton 檔次（零碼即成立）**：`collector/skeleton.py` 的 TEXT_KEYS 本已剝 `summary`、放行 `path`/`artifact_kind`＝上述政策由現況兌現；仍列 Roy 可否點。
 - 截斷負例治理：抽取一律在**完整 args JSON**（歷史臂 normalize 時本就在手 `hermes.py:297-299`；live 臂 `_json_args` 串化處 `mapper.py:217`）。**live 臂的保證＝emit 當時**：artifact 事件自身攜帶 path 即證據，**不將完整 args 嵌入 summary**（write_file args 含檔案內容，嵌入＝內容持久化面擴大，否決；builder-check #4）。AC-5 raw-hop 條僅-history 臂適用。
 - **ok 關聯（#6 補）**：artifact 事件無 status 欄；結果三態在讀取面按 name-FIFO 紀律配對該 worker 流的 tool_result（query/steps 先例），無配對＝未觀察到。
 
 ### 3.2 重放與對帳
-- manifest：artifact 事件走既有 `_map_native_ref` 擴充（key 加 `:art:<idx>` 後綴）——同內容冪等、增量補缺；`--replay` 路徑文件化進 collector-install runbook。〔builder 自決〕
+- manifest：無新鍵形（#1/#3 修正：`_map_native_ref` 與 `:art:` 皆虛構，退場）——重放冪等由既有 row→event-ids 位置清單承載（`_native_key`/`manifest_get/put` 現況），新 artifact 走 §Goal-2 的 tail-append；runbook（docs/collector-install.md）加「同 dataset-id 重跑」指令。〔builder 自決〕
 - 雙臂收斂對帳（v0.0.5 chaos 慣例延伸，`test_collector_reconcile.py:726-820` 形制）：同 session 走 importer 臂 vs collector 臂 → artifact 集合收斂同一終態（path/kind/多重集合相等；id 與 seq 位置允許路徑差異——tail-append 語義）。
 - **第三條臂如實入觸摸清單（#8）**：reconciler 對帳臂共用 `spec.canonicalize`（`collector/reconciler.py:312`）→ artifact 自動流入，其 dead-letter/conflict 面（該檔 :140-150 警告）列進 T1 測試面。
 
@@ -59,7 +59,7 @@ B（否）：讀取路徑衍生——與 steps 同構但 `artifact` kind 永空�
 C（否）：新表／索引——storage DDL 紅線，量級不需要。
 
 ## 5. 實作計畫（SDD，四刀）
-- **T1 語法表＋雙臂產出端**（`argus/artifacts_grammar.py`＋normalizer＋mapper＋manifest 鍵＋混沌對帳測試；觸碰面最廣，先紅後綠）。
+- **T1 語法表＋雙臂產出端**（`argus/artifacts_grammar.py`＋normalizer＋mapper＋importer tail-append＋混沌對帳測試；觸碰面最廣，先紅後綠）。
 - **T2 讀取面**（query artifacts[]＋stage helper＋openapi additive 修正案〔Roy 批准後〕＋contract tests）。
 - **T3 UI**（artifactsModel＋檔案軌道＋空態翻轉＋vitest 守衛延伸）。
 - **T4 素材＋e2e＋收尾**（write_file/patch/跳過截斷負例/redirect 不抽 全形 fixture 雙臂版；e2e 驗收題端到端＋重放增量實證；ROADMAP/CHANGELOG/README/runbook/CHECKLIST）。
