@@ -4,6 +4,28 @@ All versions ship as local annotated tags on branch history (no remote);
 detail per blade lives in `docs/ROADMAP.md` and
 `docs/superpowers/plans/*-ledger.md`.
 
+## v0.0.7.1 — Superpowers Observability Deepening — in progress (per-blade)
+
+### T2 — Verification 衍生 v2（R9 落地）
+
+- RunDetail additive：`verifications`（components `VerificationRecord`/
+  `VerificationEvidence`，全 optional，required 零動）。來源優先序
+  `status(live metadata) > exit_code(raw twin) > ok(payload) > prose`，
+  exit_code/status **只在讀取面衍生**（payload `ok` 平面位元組不動——
+  runtimes/hermes.py:335 只讀 `success` 鍵的盲點由 raw twin 的結構化
+  `{"exit_code": N}` 翻正，12/03 fixtures/real/state.db 實證）。
+- gate C7：verification 衍生對**全 run** 可算（unrecognized 也有
+  Verification 面板資料）；steps/hints 面 gate 原樣；復用既有單一
+  raw sweep（零第二趟 raw 讀，read-call-count 釘測）。
+- **DEPRECATION**：`verification_hints` 自本版本起標記 deprecated，
+  與 `verifications` **並存恰好一個版本**（plan 內顯式裁決——避免同一
+  刀搬移消費者；下一刀退場）。Shape 原形不動。
+- TDD 鏈反偽（review focus 3）：只有 GREEN → `green-only`（UI copy
+  「測試通過；未觀察到 RED」隨 T4）；red-green 需 RED+變更 artifact+
+  同 worker 同 target 全觀察，命令恆等＝confirmed、相似/跨 worker/
+  僅時間近＝inferred/鏈斷。自述 ≠ 驗證：`self_reported` 獨立旗，
+  status 恆 `not_observed`，永不升級。
+
 ## v0.0.7 — Artifact Intelligence — 2026-12-03
 
 任何含檔案操作的 run（兩臂皆然）可回答「這檔案是哪個 worker 在哪個

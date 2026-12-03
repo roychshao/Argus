@@ -387,12 +387,16 @@ def decode_cursor(cursor: str) -> dict:
 
 
 def _steps_projection(store: Store, run_id: str,
-                      events: list[dict]) -> tuple[dict | None,
-                                                   list[dict] | None]:
-    """v0.0.6 §5.2/§5.3: the blade's ONLY new I/O convergence point —
-    (steps, verification_hints) for one run, or (None, None) when the
-    degradation holds (no record, methodology unresolved, or a methodology
-    without a registered workflow descriptor).
+                      events: list[dict],
+                      raw_text_by_event: dict[str, str] | None = None,
+                      ) -> tuple[dict | None, list[dict] | None]:
+    """v0.0.6 §5.2/§5.3: the (steps, verification_hints) pair for one run,
+    or (None, None) when the degradation holds (no record, methodology
+    unresolved, or a methodology without a registered workflow descriptor).
+    v0.0.7.1 T2: the raw sweep MOVED OUT to _raw_sweep_texts (the caller's
+    single get_raw pass now also feeds the verifications channel — C7 — so
+    this face consumes the texts instead of re-reading; passing raw_text_by_event
+    as None keeps the historical self-sweeping behaviour for direct callers).
 
     Single raw sweep, one get_raw pass per event feeding BOTH channels:
     ``json.dumps(store.get_raw(eid).payload)`` is the verbatim raw twin —
@@ -417,14 +421,13 @@ def _steps_projection(store: Store, run_id: str,
     if not workflow:
         return None, None            # no descriptor: keys stay ABSENT (§5.1)
     patterns = _registry.fingerprints()
+    if raw_text_by_event is None:
+        raw_text_by_event = _raw_sweep_texts(store, events)
     markers_by_event: dict[str, list[str]] = {}
-    raw_text_by_event: dict[str, str] = {}
     for ev in events:
-        raw = store.get_raw(ev["event_id"])
-        if raw is None:
+        text = raw_text_by_event.get(ev["event_id"])
+        if text is None:
             continue  # honest absence — an orphan canonical is no evidence
-        text = json.dumps(raw["payload"], default=json_bytes_default)
-        raw_text_by_event[ev["event_id"]] = text
         hits: list[str] = []
         for adapter in sorted(patterns):
             hits.extend(steps.extract_markers(text, patterns[adapter]))
@@ -432,6 +435,23 @@ def _steps_projection(store: Store, run_id: str,
     return (steps.derive_steps(events, markers_by_event, workflow),
             steps.derive_verification(events, raw_text_by_event,
                                       steps.VERIFICATION_PATTERNS))
+
+
+def _raw_sweep_texts(store: Store, events: list[dict]) -> dict[str, str]:
+    """v0.0.7.1 T2 (design C7): the ONE raw-twin sweep a RunDetail request
+    makes — event_id -> json.dumps(twin payload), the verbatim raw text.
+    Feeds ALL FOUR channels (markers, hint patterns, exit_code dig,
+    self-report prose) from a single get_raw pass per event; a second raw
+    read per request is the review red-flag (plan step 2 — the
+    read-call-count pin lives in tests/test_v0071_verification.py)."""
+    texts: dict[str, str] = {}
+    for ev in events:
+        raw = store.get_raw(ev["event_id"])
+        if raw is None:
+            continue
+        texts[ev["event_id"]] = json.dumps(raw["payload"],
+                                           default=json_bytes_default)
+    return texts
 
 
 # ------------------------------------------------------- v0.0.7 T2 artifacts
@@ -656,11 +676,22 @@ def run_detail(store: Store, run_id: str) -> dict:
     }
     if f["rec"] is not None:                     # optional field: absent ==
         detail["dev_activity"] = f["rec"]["dev_activity"]   # never asserted
-    steps_view, hints = _steps_projection(store, run_id, f["events"])
+    # v0.0.7.1 T2 (design C7): ONE raw sweep per request feeds every
+    # read-time channel — markers/hints through _steps_projection (gates
+    # unchanged), verifications through the pure derive (gates WIDENED:
+    # all runs derive), the artifacts view needs no raw at all.
+    texts = _raw_sweep_texts(store, f["events"])
+    steps_view, hints = _steps_projection(store, run_id, f["events"], texts)
     if steps_view is not None:
         detail["steps"] = steps_view
     if hints is not None:
-        detail["verification_hints"] = hints
+        detail["verification_hints"] = hints     # DEPRECATED v0.0.7.1:
+        #   coexists one version with `verifications` (CHANGELOG note)
+    verifications = steps.derive_verifications(
+        f["events"], texts,
+        {ev["event_id"]: ev.get("metadata") or {} for ev in f["events"]})
+    if verifications:
+        detail["verifications"] = verifications  # absent == nothing observed
     artifacts = _artifacts_view(f["events"], steps_view,
                                 _pair_tool_calls(f["events"]))
     if artifacts:

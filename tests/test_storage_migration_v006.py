@@ -50,8 +50,18 @@ REDLINE_SENTINELS = {
     # properties — required lists and every other schema stay byte-
     # identical (R13 additive; red-line proof: git diff vs v0.0.7^{commit}
     # touches ONLY those two blocks in this file).
+    # RE-PIN v0.0.7.1 T2 (this blade, per the protocol above): the ONLY
+    # legitimate openapi edits here are the OWNER-approved additive
+    # verification v2 touch (design C1/C7, ruling R9): RunDetail
+    # +`verifications` (optional READ key, required list untouched,
+    # amendment note in the RunDetail description) + the two NEW
+    # components VerificationRecord/VerificationEvidence. Pure-additive
+    # proof: git diff vs HEAD~ touches ZERO '-' content lines, and the
+    # per-component frozen aggregate in
+    # tests/test_contracts.py::test_event_protocol_and_ingest_components_hash_pinned_to_base
+    # still proves every pre-existing component byte-identical vs BASE.
     "contracts/argus.openapi.yaml":
-        "8962bb4cce822d9b668addb49154221fedcbabb6ba0529e1ff50352681dbdeef",
+        "264dd6bfcbefd35e992bdeb9d07dd36236bd5bf9c02c1a1cf1eddd105f546e14",
     "argus/backend/normalizers/maps/hermes.toml":
         "5c1b33c148a59081d9c8d0768b3bc1cde8a0feae6e0a79c8b2df34334974fe27",
 }

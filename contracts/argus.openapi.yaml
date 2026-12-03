@@ -758,6 +758,11 @@ components:
         one further OPTIONAL READ key — `artifacts` (design §3.3) — joins
         the field set; required list STILL unchanged (components
         ArtifactEntry/ArtifactOccurrence named for the UI to mirror).
+        Amendment 2026-12-03b (v0.0.7.1 T2, OWNER-approved additive;
+        design C1/C7, ruling R9): OPTIONAL READ key `verifications`
+        (component VerificationRecord) joins the field set; required
+        list STILL unchanged; `verification_hints` DEPRECATED (coexists
+        exactly one version — CHANGELOG note).
       required: [run_id, title, started, methodology, stages]
       properties:
         run_id:
@@ -922,6 +927,26 @@ components:
                 description: >-
                   Paired tool_result `ok` verbatim when answered; null ==
                   no result event observed (honest absence).
+        verifications:
+          type: array
+          description: >-
+            AMENDMENT 2026-12-03 (v0.0.7.1 T2, OWNER-approved additive;
+            design C1/C6/C7, ruling R9): query-time Verification
+            derivation v2 — the evidence closed loop (Test/Build/Lint/
+            Review checks with traceable outcome evidence). Derived for
+            EVERY run (the C7 gate widening: unrecognized runs get the
+            Verification panel too); rides the SAME single raw-twin sweep
+            the steps/hints channels already make — exit_code/status are
+            read ONLY here (the payload `ok` plane is byte-unchanged).
+            NOT stored, replay-deterministic, additive like `steps`.
+            Appears ONLY when at least one verification observation (or
+            self-reported prose claim) exists — absent == nothing
+            observed, an empty list never ships (iron law 2).
+            `verification_hints` is DEPRECATED from this version and
+            coexists exactly one version (CHANGELOG note; consumers move
+            in the next blade, never in this one).
+          items:
+            $ref: '#/components/schemas/VerificationRecord'
         artifacts:
           type: array
           description: >-
@@ -1077,6 +1102,160 @@ components:
             instances (steps_view derivation, design §3.3); null == no
             evidence-backed attribution (unrecognized run, null span,
             non-owner worker — all 未觀察到, never guessed).
+
+    VerificationRecord:
+      type: object
+      additionalProperties: false
+      description: >-
+        NEW COMPONENT v0.0.7.1 (AMENDMENT 2026-12-03b, OWNER-approved
+        additive; design C1/C2/C6/C7, ruling R9; owner brief §3): ONE
+        verification target (check x command) derived query-time over the
+        run's tool_call/tool_result streams. NEVER a stored fact (C2: zero
+        new event kind — pure derivation, builder-check #6 line). Status
+        semantics (§3, verbatim): passed == traceable SUCCESS evidence;
+        failed == traceable FAILURE evidence; partial == some checks
+        passed/failed or an unverifiable red->green fix chain;
+        not_observed == insufficient evidence (NEVER a silent pass or
+        fail); not_applicable == explicit non-applicability (not
+        derivable from the event plane in this version — value reserved).
+        Source priority (R9, binding): status (live metadata) > exit_code
+        (raw twin) > ok (payload) > prose; every carrier rides its own
+        evidence entry so contradictions stay VISIBLE. self_reported is an
+        INDEPENDENT flag: prose claims never promote to verified (§3).
+      required: [id, check, status, self_reported, tool, command, evidence,
+                 links, tdd]
+      properties:
+        id:
+          type: string
+          description: >-
+            Deterministic derivation key (run/check/command hash) —
+            stable across replays, never a stored identity (C2).
+        check:
+          type: string
+          enum: [test, build, lint, review]
+        status:
+          type: string
+          enum: [passed, failed, partial, not_observed, not_applicable]
+        self_reported:
+          type: boolean
+          description: >-
+            True ONLY for the record born from assistant prose while the
+            run carries no test-outcome evidence; its status is always
+            not_observed (自述 != verified, never promoted).
+        tool:
+          type: ["string", "null"]
+          description: Name of the executing tool (terminal/...); null == self-reported record.
+        command:
+          type: ["string", "null"]
+          description: >-
+            The verbatim command string from the structured carrier
+            (args_excerpt JSON or the raw twin's tool_calls arguments —
+            json.loads, NEVER a regex over prose). null == no structured
+            command observed.
+        evidence:
+          type: array
+          minItems: 1
+          description: >-
+            Every observation for this target, seq order: one prose
+            command entry per occurrence plus one entry per outcome
+            carrier of each answered result (the §3 raw evidence hop).
+          items:
+            $ref: '#/components/schemas/VerificationEvidence'
+        links:
+          type: object
+          additionalProperties: false
+          required: [step, artifacts]
+          description: >-
+            Relation links (§4 grading): step attribution lands with the
+            T3 relations knife (null here); `artifacts` carries the
+            CHANGE EVIDENCE of an observed red->green chain — positional
+            (between the pair), hence always strength inferred.
+          properties:
+            step:
+              type: ["string", "null"]
+            artifacts:
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                required: [event_id, path, strength]
+                properties:
+                  event_id:
+                    type: string
+                  path:
+                    type: string
+                  strength:
+                    type: string
+                    enum: [confirmed, inferred]
+        tdd:
+          type: object
+          additionalProperties: false
+          required: [cycle, red, green, strength]
+          description: >-
+            The §3 TDD chain READ HONESTLY: red-green ONLY when a failed
+            verification, code-changing artifacts, and a later same-
+            target pass are ALL observed (event ids on every link);
+            GREEN-only never claims a RED (UI copy: 「測試通過；未觀察到
+            RED」); an unobserved chain is red-green-incomplete, never a
+            silent promotion; command equality => confirmed, candidate
+            similarity / cross-worker / proximity-only => inferred
+            (反時間猜測, design C6). No REFACTOR claims exist without
+            change evidence AFTER a GREEN plus a further same-target
+            pass — this version emits no such cycle (enum closed).
+          properties:
+            cycle:
+              type: string
+              enum: [red-green-incomplete, red-green, green-only, none]
+            red:
+              type: ["string", "null"]
+              description: >-
+                Canonical event id carrying the FAILURE (result when
+                paired, else the call); null == no RED observed.
+            green:
+              type: ["string", "null"]
+              description: >-
+                Canonical event id carrying the PASS; null == none.
+            strength:
+              type: string
+              enum: [confirmed, inferred]
+
+    VerificationEvidence:
+      type: object
+      additionalProperties: false
+      description: >-
+        NEW COMPONENT v0.0.7.1 (AMENDMENT 2026-12-03b): one carrier — the
+        event, WHERE the fact came from (source, R9 priority surface),
+        its structured exit_code when that source IS the exit code, the
+        link strength (C6/R11: id pairing == confirmed, name-FIFO ==
+        inferred), and the raw:// hop (§3 raw evidence reference).
+      required: [event_id, source, exit_code, strength, raw_ref, ts]
+      properties:
+        event_id:
+          type: string
+          pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+          description: Canonical event carrying the observed fact.
+        source:
+          type: string
+          enum: [ok, exit_code, status, prose]
+          description: >-
+            Which plane answered — status (live event metadata, collector
+            mapper mirror) / exit_code (structured raw-twin JSON) / ok
+            (payload plane) / prose (command observation or self-report).
+        exit_code:
+          type: ["integer", "null"]
+          description: >-
+            The twin's verbatim exit code for source exit_code; null for
+            every OTHER source (null == the carrier never carried one —
+            absence, never 0 and never a guess).
+        strength:
+          type: string
+          enum: [confirmed, inferred]
+        raw_ref:
+          type: string
+          description: source.raw_ref hop — reaches the verbatim raw twin (§3).
+        ts:
+          type: ["string", "null"]
+          description: Event occurred_at verbatim; null == clock not provided.
 
     EventPage:
       type: object

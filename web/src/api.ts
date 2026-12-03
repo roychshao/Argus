@@ -138,6 +138,40 @@ export interface VerificationHint {
   ok: boolean | null;     // paired tool_result verbatim; null == no result seen
 }
 
+// v0.0.7.1 T2 additive read model (openapi VerificationRecord/
+// VerificationEvidence; design C1/C7, ruling R9): the evidence-closed-loop
+// derivation. ABSENT key == nothing observed (never [], never null — iron
+// law 2). verification_hints is DEPRECATED for one version alongside it.
+export interface VerificationEvidence {
+  event_id: string;
+  source: "ok" | "exit_code" | "status" | "prose"; // R9 priority surface
+  exit_code: number | null;  // only for source "exit_code"; null == absence
+  strength: "confirmed" | "inferred"; // id pairing vs name-FIFO (C6)
+  raw_ref: string;           // raw:// hop (brief §3)
+  ts: string | null;
+}
+
+export interface VerificationRecord {
+  id: string;                // deterministic derivation key (not stored)
+  check: "test" | "build" | "lint" | "review";
+  status: "passed" | "failed" | "partial" | "not_observed" | "not_applicable";
+  self_reported: boolean;    // 自述 != verified — never promoted (§3)
+  tool: string | null;
+  command: string | null;
+  evidence: VerificationEvidence[];
+  links: {
+    step: string | null;     // T3 relations knife lands this; null today
+    artifacts: { event_id: string; path: string;
+                 strength: "confirmed" | "inferred" }[];
+  };
+  tdd: {
+    cycle: "red-green-incomplete" | "red-green" | "green-only" | "none";
+    red: string | null;      // event id carrying the failure
+    green: string | null;    // event id carrying the pass
+    strength: "confirmed" | "inferred";
+  };
+}
+
 export interface RunDetail {
   run_id: string;
   title: string | null;
@@ -148,7 +182,11 @@ export interface RunDetail {
    *  == old server, null == legacy record (read face derives live). */
   recognition?: Recognition | null;
   steps?: WorkflowSteps;
-  verification_hints?: VerificationHint[];
+  verification_hints?: VerificationHint[];  // DEPRECATED v0.0.7.1 (one
+  //   version coexistence with `verifications` — CHANGELOG note)
+  /** v0.0.7.1 T2 additive (design C1/C7, ruling R9): verification
+   *  derivation v2 — derives for EVERY run; ABSENT == nothing observed. */
+  verifications?: VerificationRecord[];
   stages: RunStage[];
   /** v0.0.7 additive (design §3.3): the run's artifact roll-up. ABSENT
    *  when the run carries zero artifact events (iron law 2 — an empty

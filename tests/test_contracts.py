@@ -305,11 +305,14 @@ def test_run_detail_matches_run_to_dict_shape():
     # OWNER-approved; semantic-pipeline §10-§11): the three optional READ
     # keys recognition/steps/verification_hints join the trace.py mirror.
     # v0.0.7 T2 (AMENDMENT 2026-12-03, R7 OWNER-approved, design §3.3):
-    # the optional READ key `artifacts` joins them. ANY other drift still
-    # fails this exact-equality assert.
+    # the optional READ key `artifacts` joins them.
+    # v0.0.7.1 T2 (AMENDMENT 2026-12-03b, OWNER-approved, design C1/C7,
+    # ruling R9): the optional READ key `verifications` joins them.
+    # ANY other drift still fails this exact-equality assert.
     assert set(props) == ((set(Run("s").to_dict()) - {"session_id"})
                           | {"run_id", "dev_activity", "recognition",
-                             "steps", "verification_hints", "artifacts"})
+                             "steps", "verification_hints", "artifacts",
+                             "verifications"})
     stage = props["stages"]["items"]
     assert set(stage["properties"]) == set(Stage().to_dict())
     worker = stage["properties"]["worker"]
@@ -469,6 +472,12 @@ AMENDED = {"RunDetail", "InterpretationRecord"}
 #: component byte-identical vs BASE 7a91152 (AC-4: contracts/ diff is
 #: exactly the artifacts touch — RunDetail property + these two defs).
 V007_NEW_COMPONENTS = {"ArtifactEntry", "ArtifactOccurrence"}
+#: v0.0.7.1 T2 (design C1/C7, ruling R9, OWNER-approved additive): the
+#: Verification derivation v2 names TWO MORE new components — same
+#: R7-disCIPLINE as above: additive, never existed at BASE, so they join
+#: the AMENDED exclusion from the frozen aggregate digest WITHOUT
+#: re-pinning it (pre-existing components stay byte-identical vs BASE).
+V0071_NEW_COMPONENTS = {"VerificationRecord", "VerificationEvidence"}
 EDITABLE_EXCUSE = ("ledger-R5 amendment 2026-12-02: only these two schemas "
                    "may carry additive READ keys")
 
@@ -521,8 +530,10 @@ FROZEN_STEPS_SHAPE = {
 
 def test_event_protocol_and_ingest_components_hash_pinned_to_base():
     frozen = {n: s for n, s in Schemas.items()
-              if n not in AMENDED and n not in V007_NEW_COMPONENTS}
-    assert not set(frozen) ^ (set(Schemas) - AMENDED - V007_NEW_COMPONENTS)  # roster sanity
+              if n not in AMENDED and n not in V007_NEW_COMPONENTS
+              and n not in V0071_NEW_COMPONENTS}
+    assert not set(frozen) ^ (set(Schemas) - AMENDED - V007_NEW_COMPONENTS
+                              - V0071_NEW_COMPONENTS)  # roster sanity
     agg = hashlib.sha256(_canon(frozen).encode()).hexdigest()
     assert agg == FROZEN_AGGREGATE_SHA256_BASE, (
         "AMENDED-schema-EXCLUSIVE touch detected on the frozen surface — "
@@ -546,7 +557,7 @@ def test_amendment_adds_optional_keys_only():
         assert "recognition" in sch["properties"], f"{name}: recognition key"
         assert "recognition" not in sch["required"], EDITABLE_EXCUSE
     rd = Schemas["RunDetail"]
-    for key in ("steps", "verification_hints", "artifacts"):
+    for key in ("steps", "verification_hints", "artifacts", "verifications"):
         assert key in rd["properties"], f"RunDetail missing {key}"
         assert key not in rd["required"], EDITABLE_EXCUSE
     rec = rd["properties"]["recognition"]
