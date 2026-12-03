@@ -211,7 +211,7 @@ Argus 是一個 **Standalone、Local-first、Agent-Agnostic 的 Observability Pl
 ## 開發管理要求
 
 - 每版必須有 Goals / Scope / Deliverables / Dependencies / Acceptance Criteria / Exit Criteria;依賴如各節標記,前置未完成不實作後續。
-- 插版位慣例（Roy 12/02 修正 3＋12/03 啟用）：兩條主軸版本之間需修訂時用 **.1 位**（v0.0.5.1、v0.0.6.1…）；v0.0.6.1＝datasource 快捷切換（進行中）。
+- 插版位慣例（Roy 12/02 修正 3＋12/03 啟用）：兩條主軸版本之間需修訂時用 **.1 位**（v0.0.5.1、v0.0.6.1…）；v0.0.6.1＝datasource 快捷切換（進行中）。v0.0.6.1 修訂輪：跨 origin 讀取**依設計啟用**（principles 表第 5 條＝一個 Dashboard 連多 Instance；backend 掛 GET/HEAD-only 窄 CORS、無 credentials，e2e 已改以純產品 app 驗證）；認證仍是未結項（v1.0.0 authentication-boundary）。
 - 版本字串紅線例外（v0.0.5 R-T4-1／v0.0.6 FB-02 成文化）：release label 三層（query.py RELEASE_VERSION、app.py FastAPI version、釘選測試）隨版 bump 屬**允許觸碰**，受 hash-pin 之檔在當刀 commit 內按其 UPDATE 慣例重釘；除該三行外紅線仍零 diff。
 - 不得跳過前版驗收;未實作的功能不得標示為已完成。
 - 本版(ROADMAP v3)僅更新規劃,未動任何功能程式碼。

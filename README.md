@@ -53,6 +53,15 @@ Env knobs the factory reads: `ARGUS_DB` (store path, default
 e.g. docker). `web/dist` missing degrades to an honest JSON placeholder — the
 API surface never depends on the build.
 
+**Cross-origin datasource reads (v0.0.6.1).** Every instance answers
+`GET`/`HEAD` from any origin with `Access-Control-Allow-Origin: *`
+(GET/HEAD-only, no custom headers, no credentials) so the Datasource
+quick-switcher works against LAN/remote instances, not just same-origin —
+ROADMAP principle 5 makes cross-origin reads the architecture. Cross-origin
+`POST /ingest` stays denied (its JSON preflight asks for POST and the
+method list refuses it), and authentication remains the open v1.0.0 item —
+see the deployment trust boundary below.
+
 ### Hermes Collector Plugin — push integration (v0.0.5)
 
 Real-time ingestion from inside the Hermes environment: an official
