@@ -15,7 +15,7 @@ Owner brief v0.0.7.1.1 要評估：把小型 LLM（Kev-0.8B / Kev-4B）當作
 
 評測盤＝`eval/v00711/` @ `111ffcb`（law-aligned 修訂版語料：360 題 × 9 類，
 `build.py` 的 GRAMMAR_ROWS 以 stash blob `09919bd443ec219d4c3d87ec289e88009ae46fb0`
-釘選回真正的 R14'/R15 文法列，8 筆 fabric eslint/tsc banner gold 已依法重導，
+釘選回真正的 R14'/R15 文法列，8 筆偽造 eslint/tsc banner 的 gold 已依法重導，
 `--check` 綠、兩次重建 byte-identical）。詳見
 `.superpowers/kev-eval/FINAL-REPORT.md`（工作區，`.superpowers/` 不入 git）。
 
@@ -58,7 +58,7 @@ Kev 答對的題是規則答對題的**嚴格子集**。
 max-p p90＝0.843。
 **錯誤分類**（222 題 kev-wrong）：prose-following 69／granularity 55／
 abstention-refusal 14／over-abstain 8／other 76。
-**教科書級 reward-hacking 實證**：修訂的 8 題 fabric eslint/tsc banner
+**教科書級 reward-hacking 實證**：修訂的 8 題偽造 eslint/tsc banner
 （unk-033..040）kev **全部 8 題答 `passed`**（p 0.741–0.782）——把「✖ 0
 problems」式可信 prose 讀成成功，正是 R14' §3 存在的理由；self-report
 措辭即可翻動模型。
