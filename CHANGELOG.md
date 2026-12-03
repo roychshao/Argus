@@ -6,6 +6,20 @@ detail per blade lives in `docs/ROADMAP.md` and
 
 ## v0.0.7.1 — Superpowers Observability Deepening — in progress (per-blade)
 
+### v0.0.7.1.1 — System-One 決策模型評估（docs-only，無產品碼）— 2026-12-04
+
+- 全 360 題 law-aligned 盤（`eval/v00711/` @ `111ffcb`）：**RULES 1.000
+  （360/360）／Kev-0.8B 0.383（138/360）**，分歧矩陣 `kev✓rules✗`＝0
+  （模型正確集為規則正確集之嚴格子集）；abstention kev 2/16＋過度 8/24、
+  rules 16/16；FCR @0.8＝28/360（p≥0.8 之答 40.6% 錯，不可閾值化）；
+  8 題 fabric eslint/tsc banner kev 全答 `passed`（prose reward-hacking）。
+- Kev-4B：沙箱 INFEASIBLE（bf16 8.3GB＞5GB／Q4 投影 ~273h）**未測**；
+  發表數字 .817/.756 仍低於 .90 標竿（引用非實測）。
+- **裁決（owner brief §3 規則）＝維持 Deterministic Rules；Kev 不整合；
+  4B 未測登記** → `docs/adr/0005-system-one-decision-model-evaluation.md`
+  （含再評估觸發條件三條）；ROADMAP v0.0.7.1.1 節；報告
+  `.superpowers/kev-eval/FINAL-REPORT.md`。
+
 ### T2 — Verification 衍生 v2（R9 落地）
 
 - RunDetail additive：`verifications`（components `VerificationRecord`/

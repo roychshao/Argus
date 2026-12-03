@@ -196,6 +196,10 @@ Argus 是一個 **Standalone、Local-first、Agent-Agnostic 的 Observability Pl
   - **盤上**:pytest 614+1／vitest 429 零流失;紅線自檢 `git diff df17faf..HEAD`:contracts=artifacts 區 additive only;events/ingest/semantic-pipeline/taxonomy/maps/skeleton **零 diff**;collector 僅 mapper.py(範圍性解除,設計 §7)。
   - **未結(非沙箱)**:docker/CHECKLIST.md v0.0.7 段 **NOT RUN 0/4**——與歷版未結項同列 Roy host 動作。
 
+### v0.0.7.1.1 — System-One 決策模型評估（依賴 v0.0.7.1；docs-only）【✅ 評估版 — 無產品碼】
+
+Owner brief v0.0.7.1.1 評估 Kev-0.8B/4B 能否取代決定性規則做證據判讀。全 360 題（`eval/v00711/` @ `111ffcb`，law-aligned 修訂盤）實測：**RULES 360/360 = 1.000；Kev-0.8B 138/360 = 0.383**，且分歧矩陣 `kev✓rules✗` **= 0**（模型答對集是規則答對集的嚴格子集——零加分），p≥0.8 的自信答 40.6% 錯（不可閾值化），8 題 fabric eslint/tsc banner 全被 prose 騙答 `passed`（reward-hacking 實證）。Kev-4B 本沙箱 INFEASIBLE（bf16 8.3GB>5GB；Q4 投影 ~273h）**未測**，公開發表 .817/.756 亦低於 .90 標竿（引用非實測）。依 brief §3 整合規則落「兩者未達」分支。**裁決＝維持 Deterministic Rules；Kev 不整合；4B 未測登記**——成文化於 ADR-0005（含三條再評估觸發條件）。授權面非阻因：kev repo／權重／Qwen3.5 基座皆 Apache-2.0（已驗）。細目＝`docs/adr/0005-system-one-decision-model-evaluation.md` ＋ `.superpowers/kev-eval/FINAL-REPORT.md`。
+
 ### v0.0.8 — Advanced Observability(依賴 v0.0.7)
 
 - **Scope**:run duration、token usage(來源有提供時)、tool usage 統計、worker performance、failure analysis、瓶頸辨識、歷史趨勢（跨 runtime 比較連同多 runtime 本體一併延後,見 v0.0.4 改道）。
