@@ -6,17 +6,27 @@
 //  * stage-line exact copy 「於 {phase}（{span 時間}）由 {worker} 操作，
 //    結果：成功／失敗／未觀察到」 with null == 未觀察到 (never a success
 //    default, Review Focus 4);
-//  * pre-v007 honest zero-state 「本庫尚無檔案證據（重放可得）」;
+//  * FB-07-1 (whole-branch review): laneState is THREE-way — the server
+//    release-label arm (pre-v007) is gone; the write-calls-silent copy
+//    carries the store-era truth in one sentence;
 //  * cross-run scan cap 200 → 「已掃描 N runs」 + 「未窮盡」 when the scan
 //    stopped at the cap (never a completeness claim).
 import { describe, expect, it } from "vitest";
 import {
-  ARTIFACT_PRE_V007_TEXT, CROSS_RUN_SCAN_CAP, WRITE_CALL_TOOLS,
-  artifactResultText, buildArtifactLane, hasWriteToolCalls, isPreV007Release,
+  CROSS_RUN_SCAN_CAP, WRITE_CALLS_SILENT_TEXT, WRITE_CALL_TOOLS,
+  artifactResultText, buildArtifactLane, hasWriteToolCalls,
   laneState, ordinalOccurrenceText, pathDisplay, rawHopOf, scanRunsLabel,
   scanTally, spineCapExhausted, stageLineText,
   type ArtifactEntry, type ArtifactOccurrence,
 } from "./artifactsModel";
+// FB-07-1 grep pin reads the module's OWN source (node fs — same
+// dynamic-import discipline as ArtifactLane.test.ts; no @types/node here).
+const fsSpec = "node:fs";
+const fs = (await import(fsSpec)) as unknown as {
+  readFileSync(path: URL, encoding: string): string;
+};
+const stripComments = (s: string) =>
+  s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/[^\n]*/g, "$1");
 
 // ---------------------------------------------------------------- fixtures
 const occ = (over: Partial<ArtifactOccurrence> = {}): ArtifactOccurrence => ({
@@ -30,62 +40,40 @@ const timing = (started: string | null = "2026-12-03T00:00:00+00:00",
   ({ started, ended });
 
 // -------------------------------------------------------------- laneState
-describe("laneState — four-way split (design §3.4 空態三分 + data)", () => {
-  it("non-empty entries -> data (wins over every zero-state signal)", () => {
-    expect(laneState([entry("/a.py", [occ()])], { version: "0.0.6", hasWriteCalls: true }))
+describe("laneState — three-way split (design §3.4, FB-07-1 fix round)", () => {
+  it("non-empty entries -> data (wins over the write-call signal)", () => {
+    expect(laneState([entry("/a.py", [occ()])], { hasWriteCalls: true }))
       .toBe("data");
-    expect(laneState([entry("/a.py", [occ()])], { version: null, hasWriteCalls: false }))
+    expect(laneState([entry("/a.py", [occ()])], { hasWriteCalls: false }))
       .toBe("data");
   });
-  it("zero artifacts + store release < 0.0.7 -> pre-v007 (even with write calls)", () => {
-    expect(laneState(undefined, { version: "0.0.6", hasWriteCalls: false }))
-      .toBe("pre-v007");
-    // the replay-pending reality: an old store DOES carry write calls —
-    // the release evidence still answers WHY first.
-    expect(laneState(undefined, { version: "0.0.5", hasWriteCalls: true }))
-      .toBe("pre-v007");
-  });
-  it("zero artifacts + release >= 0.0.7 + WRITE tool_calls -> write-calls-silent", () => {
-    expect(laneState(undefined, { version: "0.0.7", hasWriteCalls: true }))
+  it("zero artifacts + WRITE tool_calls -> write-calls-silent (no server label consulted)", () => {
+    expect(laneState(undefined, { hasWriteCalls: true }))
       .toBe("write-calls-silent");
-    expect(laneState([], { version: "0.0.7", hasWriteCalls: true }))
+    expect(laneState([], { hasWriteCalls: true }))
       .toBe("write-calls-silent");
   });
-  it("zero artifacts + version unknown -> no pre-v007 claim; fall to the tool-call evidence", () => {
-    expect(laneState(undefined, { version: null, hasWriteCalls: true }))
-      .toBe("write-calls-silent");
-    expect(laneState(undefined, { version: undefined, hasWriteCalls: false }))
+  it("zero artifacts + no WRITE calls -> empty", () => {
+    expect(laneState(undefined, { hasWriteCalls: false }))
+      .toBe("empty");
+    expect(laneState([], { hasWriteCalls: false }))
       .toBe("empty");
   });
-  it("zero artifacts + release >= 0.0.7 + no WRITE calls -> empty", () => {
-    expect(laneState(undefined, { version: "0.0.7", hasWriteCalls: false }))
-      .toBe("empty");
-    expect(laneState(undefined, { version: "0.1.0", hasWriteCalls: false }))
-      .toBe("empty");
+  it("write-calls-silent copy is the exact shipped sentence (both truths, two clauses)", () => {
+    expect(WRITE_CALLS_SILENT_TEXT).toBe(
+      "此 run 有寫入工具的呼叫、未觀察到檔案事件——可能產生於 v0.0.7 前的匯入，"
+      + "以同 dataset-id 重跑可得（見 docs/collector-install.md）；"
+      + "若重跑後未變，事件級記錄照常可查。");
+    // wording laws: never claims observation completeness, never 宣稱
+    expect(WRITE_CALLS_SILENT_TEXT).not.toContain("觀測完整");
+    expect(WRITE_CALLS_SILENT_TEXT).not.toContain("宣稱");
   });
-  it("pre-v007 copy is the exact shipped sentence", () => {
-    expect(ARTIFACT_PRE_V007_TEXT).toBe("本庫尚無檔案證據（重放可得）");
+  it("FB-07-1: NO server-version reference survives in the model source", () => {
+    const src = stripComments(fs.readFileSync(new URL("./artifactsModel.ts", import.meta.url), "utf8"));
+    expect(src).not.toMatch(/isPreV007Release|ARTIFACT_PRE_V007|InstanceInfo|RELEASE_VERSION|pre-v007|\bversion\b/i);
+    // the LaneState union itself: three states, discriminator-free
+    expect(src).toMatch(/export type LaneState = "data" \| "write-calls-silent" \| "empty";/);
   });
-});
-
-// ------------------------------------------------------- release parsing
-describe("isPreV007Release — numeric triple compare, garbage stays unknown", () => {
-  const cases: Array<[string | null | undefined, boolean]> = [
-    ["0.0.6", true],
-    ["0.0.5", true],
-    ["0.1.0", false],
-    ["0.0.7", false],
-    ["0.0.8", false],
-    ["1.0.0", false],
-    ["0.0.7.dev1", false],   // suffix ignored, triple decides
-    ["0.0", false],          // not a full triple -> unknown, never claimed
-    ["", false],
-    [null, false],
-    [undefined, false],
-  ];
-  for (const [v, want] of cases) {
-    it(`${String(v)} -> ${want}`, () => expect(isPreV007Release(v)).toBe(want));
-  }
 });
 
 // ------------------------------------------------- write-call detection

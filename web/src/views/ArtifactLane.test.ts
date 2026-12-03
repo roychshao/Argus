@@ -22,7 +22,7 @@ const fs = (await import(fsSpec)) as unknown as {
   readFileSync(path: URL, encoding: string): string;
 };
 import {
-  ARTIFACT_PRE_V007_TEXT, CROSS_RUN_SCAN_CAP, scanRunsLabel, stageLineText,
+  CROSS_RUN_SCAN_CAP, WRITE_CALLS_SILENT_TEXT, scanRunsLabel, stageLineText,
   type ArtifactEntry, type ArtifactOccurrence,
 } from "../artifactsModel";
 import { laneAriaLabel, laneHeading, runRouteLink, sectionKindCounts } from "./ArtifactLane";
@@ -78,10 +78,14 @@ describe("lane copy table", () => {
     expect(laneHeading()).toBe("本 run 產出的檔案（Artifacts）");
     expect(laneAriaLabel()).toBe("Artifacts（產物）");
   });
-  it("the pre-v007 sentence renders on the pre-v007 arm", () => {
-    const lane = readSrc("./ArtifactLane.tsx");
-    expect(lane).toContain("ARTIFACT_PRE_V007_TEXT");
-    expect(ARTIFACT_PRE_V007_TEXT).toBe("本庫尚無檔案證據（重放可得）");
+  it("write-calls-silent copy renders on its arm; NO release-label probe survives (FB-07-1)", () => {
+    const lane = stripComments(readSrc("./ArtifactLane.tsx"));
+    expect(lane).toContain("WRITE_CALLS_SILENT_TEXT");
+    expect(WRITE_CALLS_SILENT_TEXT).toContain("以同 dataset-id 重跑可得");
+    expect(WRITE_CALLS_SILENT_TEXT).toContain("事件級記錄照常可查");
+    // the lane performs zero /instance probe — the server label fed the
+    // retired pre-v007 arm ONLY (mutation-proof: re-adding the fetch fails)
+    expect(lane).not.toMatch(/getInstanceInfo|InstanceInfo|ARTIFACT_PRE_V007|pre-v007/);
   });
   it("empty arm reuses the v0.0.6 ARTIFACT_EMPTY_TEXT (verbatim carry)", () => {
     const lane = readSrc("./ArtifactLane.tsx");

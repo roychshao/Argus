@@ -7,19 +7,18 @@
 //  * an artifact is the SOURCE'S CLAIM that a call operated on a path —
 //    success is ONLY the paired tool_result verdict; no pairing ==
 //    「未觀察到」, never a success default (Review Focus 4);
-//  * zero artifact events splits THREE ways (spec §3.4 空態三分):
-//      pre-v007            store release label < 0.0.7 -> 「本庫尚無檔案
-//                          證據（重放可得）」 (the store predates the
-//                          producer, the truth is about the store);
+//  * zero artifact events splits THREE ways (spec §3.4, FB-07-1 fix round
+//      12/03 whole-branch review — the pre-v007 arm retired, its truth
+//      folded into write-calls-silent: a SERVER release label can never
+//      proxy the STORE era, and the old arm keyed off it was
+//      permanently unreachable post-release):
 //      write-calls-silent  WRITE tool_calls exist but no artifact events
-//                          on a >= 0.0.7 store -> event-level honest note
-//                          (the anomaly arm — NOT the retired 「來源未提
-//                          供」 claim);
+//                          -> honest two-clause note: likely pre-v0.0.7
+//                          import (rerun under the same dataset-id
+//                          recovers file evidence) AND, if unchanged, the
+//                          event-level records stay queryable;
 //      empty               nothing observed at all -> the existing
 //                          ARTIFACT_EMPTY_TEXT verbatim carry-over;
-//  * the release label is POSITIVE evidence only: an unreachable/unknown
-//    version never triggers the pre-v007 sentence (no inference from a
-//    broken fetch — same discipline as the F-T4-R1 skeleton probe);
 //  * x positions come ONLY from real timestamps inside a real run span;
 //    unusable clocks null the position (the view then lays dots evenly and
 //    says 時間未提供 — no faked chronology).
@@ -40,8 +39,14 @@ export const WRITE_CALL_TOOLS: ReadonlySet<string> = new Set([
   "write_file", "patch", "write", "edit",
 ]);
 
-/** The exact §3.4 pre-v007 sentence (replay recovers the evidence). */
-export const ARTIFACT_PRE_V007_TEXT = "本庫尚無檔案證據（重放可得）";
+/** The FB-071 three-state sentence: write tool_calls seen, no file events.
+ *  Two clauses, both honest: possible pre-v0.0.7 import + rerun recovers,
+ *  else event-level records stay queryable. Carries no completeness claim
+ *  (stepsModel wording-law guard) and no 宣稱 anywhere. */
+export const WRITE_CALLS_SILENT_TEXT =
+  "此 run 有寫入工具的呼叫、未觀察到檔案事件——可能產生於 v0.0.7 前的匯入，" +
+  "以同 dataset-id 重跑可得（見 docs/collector-install.md）；" +
+  "若重跑後未變，事件級記錄照常可查。";
 
 /** Drawer result words — shorter than the hint trio by design: the lane
  *  row IS about the operation result (成功／失敗／未觀察到, null honest). */
@@ -52,31 +57,14 @@ export function artifactResultText(ok: boolean | null | undefined): string {
 }
 
 // ------------------------------------------------------------------ state
-export type LaneState = "data" | "pre-v007" | "write-calls-silent" | "empty";
+export type LaneState = "data" | "write-calls-silent" | "empty";
 
 export interface LaneMeta {
-  /** InstanceInfo.version verbatim; null/undefined == unknown (never
-   *  inferred from a failed probe — the probe itself stays honest). */
-  version: string | null | undefined;
   /** >=1 worker tool row names a declaring WRITE tool (positive evidence
    *  only; the capped tools array can never PROVE absence — absence just
-   *  falls through to the empty arm). */
+   *  falls through to the empty arm). The server release label is GONE
+   *  here — it never evidenced the store era (FB-07-1). */
   hasWriteCalls: boolean;
-}
-
-/** Numeric-triple compare against 0.0.7. Garbage/short versions are
- *  UNKNOWN -> false (the pre-v007 sentence is a claim about the store,
- *  it never rides a guess). */
-export function isPreV007Release(version: string | null | undefined): boolean {
-  if (!version) return false;
-  const m = /^(\d+)\.(\d+)\.(\d+)/.exec(version.trim());
-  if (!m) return false;
-  const triple = [Number(m[1]), Number(m[2]), Number(m[3])];
-  const floor = [0, 0, 7];
-  for (let i = 0; i < 3; i++) {
-    if (triple[i] !== floor[i]) return triple[i] < floor[i];
-  }
-  return false; // equal -> the artifact producer ships in this release
 }
 
 export function laneState(
@@ -84,7 +72,6 @@ export function laneState(
   meta: LaneMeta,
 ): LaneState {
   if (entries && entries.length > 0) return "data";
-  if (isPreV007Release(meta.version)) return "pre-v007";
   if (meta.hasWriteCalls) return "write-calls-silent";
   return "empty";
 }

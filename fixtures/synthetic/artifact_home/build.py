@@ -47,13 +47,16 @@ the grammar table ONLY for the generic `write`/`edit` tools
 key MUST be `path` — a `file_path`-keyed write_file declares NOTHING. This
 fixture uses `path` everywhere on purpose.
 
-Usage:  python3 build.py [OUT_DIR]     (default: ./out under this dir;
-        the generator OWNS its home — a pre-existing state.db is unlinked
-        first, mirroring argus/demo.py's discipline)
+Usage:  python3 build.py [OUT_DIR]     (default: a fresh tempfile.mkdtemp
+        dir — F-T4-R1: never writes under the repo checkout; tests and
+        scripts pass an explicit dir. The generator OWNS its home — a
+        pre-existing state.db is unlinked first, mirroring argus/demo.py's
+        discipline)
 """
 import json
 import sqlite3
 import sys
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -413,5 +416,5 @@ def live_twin():
 
 
 if __name__ == "__main__":
-    out = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).parent / "out"
+    out = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(tempfile.mkdtemp(prefix="argus-artifact-home-"))
     print(write_home(out))

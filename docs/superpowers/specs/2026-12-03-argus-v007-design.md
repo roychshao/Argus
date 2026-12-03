@@ -51,6 +51,7 @@ v0.0.6 讓人看見「流程怎麼走的」；v0.0.7 回答**「這檔案是哪�
 - `artifactsModel.ts` 純層（events→軌道列：path 首見/再見序列、worker、stage、ok 態；passthrough 序紀律）。
 - RunDetail 新 section「本 run 產出的檔案」（雙臂共用，取代靜態卡）：橫向時間軌道（x=run span，复用 deriveRunTiming）＋每 artifact 事件一個點（同 path 的點以細線串成序列線＝「關係」的視覺答案）；kind 圖例（dot+word）；點→右側抽屜（sp-drawer 殼 reused）：path mono head…tail＋CopyButton、worker（root/委派 shortId）、**stage 行**「於 {phase}（{span 時間}）由 {worker} 操作，結果：成功／失敗／未觀察到」、同 run 出現序列、跨 run 歷史按鈕（掃描＋「已掃描 N runs」標）。
 - 空態三分：無 artifact 事件且庫為 v0.0.7 前→「本庫尚無檔案證據（重放可得）」；有 tool_call WRITE 但無 artifact（異常形）→事件級如實羅列；純空→現行 ARTIFACT_EMPTY 文。e2e 空卡斷言改**條件式**（稽核點名的翻轉紀律）。
+- 〔12/03 whole-branch review FB-07-1 修正〕**三態**（data／write-calls-silent／empty）：庫 Era 無法由伺服器標籤代理，pre-v007 態退場、語併入 write-calls-silent——「此 run 有寫入工具的呼叫、未觀察到檔案事件——可能產生於 v0.0.7 前的匯入，以同 dataset-id 重跑可得（見 docs/collector-install.md）；若重跑後未變，事件級記錄照常可查。」
 - 零新路由（# 教訓）、零側欄導航項、觸控/截斷/tokens 全守則照 v0.0.6.1 盤上慣例。
 
 ## 4. Approaches（已裁）

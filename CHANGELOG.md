@@ -39,8 +39,9 @@ awaiting owner approval（待 tag）。路 A（owner 核准 12/03）：`artifact
   steps_view span∧worker 判定；`ok` ∈ {True, False, null}——無結果可配
   ＝未觀察到，絕不預設成功（Review Focus 4）。
 - **UI 檔案軌道**（取代 v0.0.6 靜態空卡——「契約存在、來源未提供」卡
-  退場）：`web/src/artifactsModel.ts`（laneState 四態 data/pre-v007/
-  write-calls-silent/empty、buildArtifactLane x=occurred_at、
+  退場）：`web/src/artifactsModel.ts`（laneState 三態 data/
+  write-calls-silent/empty——FB-07-1 修正，原四態 pre-v007 退場、
+  buildArtifactLane x=occurred_at、
   stageLineText、CROSS_RUN_SCAN_CAP=200）＋ `views/ArtifactLane.tsx`
   （dots+word 三編碼、同 path 細線（單真相源＝points min..max）、
   drawer＝path/worker/stage/結果＋同 run 序列＋跨 run 有界手動掃描＋
@@ -58,11 +59,22 @@ awaiting owner approval（待 tag）。路 A（owner 核准 12/03）：`artifact
   backfill（F-T1-R2））；vitest **429 passed**（基線 419，零流失；+6
   model（F-T3-R2/R3＋rawHopOf）、+4 ArtifactLane grep 釘）；e2e_v007
   連續兩輪全綠（驗收題＋重放證明）、e2e_v006 依翻轉規格更新後全綠。
-- **誠實邊界**：「呼叫了寫入工具」≠「檔案建立成功」；pre-v007 庫
-  「本庫尚無檔案證據（重放可得）」；跨 run 掃描措辭只宣稱已掃描數，
+- **誠實邊界**：「呼叫了寫入工具」≠「檔案建立成功」；有寫入呼叫、
+  無檔案事件的 run 如實出 write-calls-silent 提示（含「以同 dataset-id
+  重跑可得」）；跨 run 掃描措辭只宣稱已掃描數，
   不宣稱完整（F-T3-R3：cap 截斷時不把本 run 加進計數、spine 恰止於
   cap＝窮盡）；**GX10/Docker 全部 NOT RUN**——`docker/CHECKLIST.md`
   v0.0.7 清單 0/4，v0.0.3.2/0.0.4/0.0.5/0.0.6 未結項照實掛賬。
+- **修正（whole-branch review，出貨前）**：FB-07-1——laneState 的
+  pre-v007 態以伺服器 `InstanceInfo.version`（RELEASE_VERSION）判庫
+  Era，發佈後永不觸發＝死碼；且庫 Era 無法由伺服器標籤代理。
+  退場該態＋`isPreV007Release`，收斂為三態（data／write-calls-silent／
+  empty），重放可得的真相以兩子句併入 write-calls-silent 文案；
+  軌道不再探 /instance。連帶 F-T4-R1（build.py 預設輸出改
+  tempfile.mkdtemp，不落版控路徑）與設計 §3.4／README／CHECKLIST
+  同步行實。計數：vitest 417（429−12：isPreV007Release 釘 11 退場、
+  laneState 四→三態併釘 −1、新增 model 零版本引用 grep 釘 +1）；
+  pytest 614+1 零變動（純前端刀）。
 
 ## v0.0.6 — Methodology Observability Deepening — 2026-12-03
 

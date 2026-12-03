@@ -32,10 +32,10 @@
 // blank page.
 // v0.0.7 T3 (design §3.4): the static artifact empty card is RETIRED —
 // both arms mount the event-driven ArtifactLane (data-testid="artifact-
-// lane") after the split block; its state (data | pre-v007 | write-calls-
-// silent | empty) keys off the additive `artifacts` key, the POSITIVE
-// /instance release label, and the run's WRITE tool rows — never off a
-// guess.
+// lane") after the split block; its state (data | write-calls-silent |
+// empty — FB-07-1 three-state fix) keys off the additive `artifacts` key
+// and the run's WRITE tool rows — never off a guess, never off a server
+// release label (a label can't proxy the store era).
 import { useCallback, useEffect, useState } from "react";
 import {
   getRunDetail as fetchRunDetail,
@@ -453,8 +453,8 @@ export default function RunDetail({ runId, invalidateSignal, datasourceEndpoint 
 
       {/* v0.0.7 T3: the artifact lane — ONE mount, OUTSIDE the rail/generic
           ternary so BOTH arms render it (design §3.4); it decides its own
-          state (data | pre-v007 | write-calls-silent | empty) from the
-          RunDetail `artifacts` key + the release label + WRITE rows. */}
+          state (data | write-calls-silent | empty) from the RunDetail
+          `artifacts` key + WRITE rows (FB-07-1: no release-label proxy). */}
       {ds[0] && <ArtifactLane ds={ds[0]} detail={detail} />}
 
       {/* zones 3+4 — Methodology Analysis + Evidence Drill-down (both views) */}

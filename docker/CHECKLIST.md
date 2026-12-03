@@ -185,10 +185,12 @@ Event Protocol／Ingestion／事實流欄位、storage DDL、maps、skeleton 零
 diff（collector 範圍性解除見設計 §7）。本節收只有真機才能關掉的項：
 
 1. **舊庫重放取回 artifact（頭號項）**：拿一個 **v0.0.6 时代的 argus.db**
-   （含含寫入工具的 run）直接啟動 v0.0.7 映像 → 檔案軌道出現
-   「本庫尚無檔案證據（重放可得）」；依 `docs/collector-install.md` §3.1
+   （含寫入工具的 run）直接啟動 v0.0.7 映像 → 該 run 的檔案軌道出
+   「寫入工具呼叫、未觀察到檔案事件」的 write-calls-silent 提示（含
+   「以同 dataset-id 重跑可得」語）；依 `docs/collector-install.md` §3.1
    以**同一 dataset-id** 重跑 importer → `rejected=0`、既有事件零改寫、
-   artifact 尾附，重新整理後軌道轉 data 態。
+   artifact 尾附，重新整理後軌道轉 data 態。（FB-07-1 修正：伺服器
+   標籤不代理庫 Era——舊「本庫尚無檔案證據」arm 已退場。）
 2. **版號＋契約**：`docker compose -f docker/compose.yml up --build` →
    側欄 InstanceInfo 顯示 **0.0.7**、`contract_version` 仍 **0.0.3**
    （additive 不升約——ADR-0004）；interpretation record 的

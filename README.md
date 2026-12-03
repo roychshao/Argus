@@ -126,8 +126,14 @@ shared verbatim by both arms — terminal redirects and reads declare
 NOTHING, 不抽不猜); re-importing the same home under the same
 dataset-id is safe — existing events keep their bytes and seq, the
 artifact increment tail-appends (`docs/collector-install.md` §3.1).
-Stores older than 0.0.7 say 「本庫尚無檔案證據（重放可得）」 — the truth
-is about the store, recovered by replay, never faked.
+Runs with zero file evidence split THREE honest states — 有寫入工具呼叫、
+無檔案事件 renders the write-calls-silent note 「此 run 有寫入工具的
+呼叫、未觀察到檔案事件——可能產生於 v0.0.7 前的匯入，以同 dataset-id
+重跑可得（見 docs/collector-install.md）；若重跑後未變，事件級記錄
+照常可查。」; 純空 renders the existing 「未觀測到」 wording. A server
+release label is NOT consulted: it cannot proxy the store's era
+(v0.0.7 whole-branch review FB-07-1 — the old pre-v007 arm was
+permanently unreachable and is retired).
 
 ### Demo dataset generator (v0.0.4 T4)
 

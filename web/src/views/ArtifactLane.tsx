@@ -1,6 +1,6 @@
 // ArtifactLane — v0.0.7 T3 檔案軌道 (design §3.4): the horizontal, time-x
 // artifact lane that REPLACES the v0.0.6 static empty card on BOTH arms.
-// The pure semantics live in ../artifactsModel.ts (four-way laneState,
+// The pure semantics live in ../artifactsModel.ts (three-way laneState,
 // x=occurred_at positioning, same-path serial lines, the drawer stage
 // line); this file is render + the ONE manual cross-run history scan.
 //
@@ -19,18 +19,21 @@
 //  * truncation ruling: every clipped value (paths, ids, timestamps)
 //    carries .truncate-1 + the full value in title (truncate.ts).
 // Honesty (Global Constraints): the lane NEVER claims observation was
-// complete; the cross-run footnote counts exactly what it scanned; the
-// pre-v007 arm is keyed off the POSITIVE release label from /instance, an
-// unreachable version never triggers it (F-T4-R1 probe discipline).
+// complete; the cross-run footnote counts exactly what it scanned. The
+// lane reads NO server state (FB-07-1 fix round): the old pre-v007 arm
+// keyed off the /instance release label was permanently unreachable
+// post-release — a server label can never proxy the store era — so the
+// store-era truth rides the write-calls-silent copy instead, and the
+// lane performs zero /instance probe.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { DataSourceEntry, RunDetail as RunDetailData, RunSummary } from "../api";
-import { getRunDetail, getInstanceInfo, listRuns, listRunEvents } from "../api";
+import { getRunDetail, listRuns, listRunEvents } from "../api";
 import { deriveRunTiming } from "../runModel";
 import { ARTIFACT_EMPTY_TEXT, TIME_MISSING_TEXT } from "../stepsModel";
 import { shortId } from "../evidence";
 import { fullValueTitle } from "../truncate";
 import {
-  ARTIFACT_PRE_V007_TEXT, CROSS_RUN_SCAN_CAP, artifactResultText,
+  CROSS_RUN_SCAN_CAP, WRITE_CALLS_SILENT_TEXT, artifactResultText,
   buildArtifactLane, crossRunHits, hasWriteToolCalls, laneState,
   ordinalOccurrenceText, pathDisplay, rawHopOf, scanRunsLabel, scanTally,
   spineCapExhausted, stageLineText,
@@ -85,27 +88,14 @@ function DotGlyph({ ok, selected }: { ok: boolean | null; selected: boolean }) {
 }
 
 // ------------------------------------------------------- zero-state cards
-function ZeroState({ state, version, writeNames }:
-  { state: LaneState; version: string | null; writeNames: string[] }) {
-  if (state === "pre-v007") {
-    return (
-      <>
-        <p className="text-sm text-ink mt-1">
-          <span aria-hidden className="inline-block w-2 h-2 rounded-full bg-neutral mr-1.5" />
-          {ARTIFACT_PRE_V007_TEXT}
-        </p>
-        <p className="text-xs text-ink-soft mt-1">
-          本庫 release 標為 <code className="font-mono text-ink" title={fullValueTitle(version)}>{version ?? "未知"}</code>（早於檔案產出端 0.0.7）——重放同資料集即可取得檔案證據。
-        </p>
-      </>
-    );
-  }
+function ZeroState({ state, writeNames }:
+  { state: LaneState; writeNames: string[] }) {
   if (state === "write-calls-silent") {
     return (
       <>
         <p className="text-sm text-ink mt-1">
           <span aria-hidden className="inline-block w-2 h-2 rounded-full bg-warning mr-1.5" />
-          觀測到寫入類工具呼叫，但本 run 尚無 artifact 事件（異常形）——呼叫寫入工具不代表檔案建立成功。
+          {WRITE_CALLS_SILENT_TEXT}
         </p>
         <p className="text-xs text-ink-soft mt-1">
           如實羅列事件層見到的呼叫工具：
@@ -147,17 +137,9 @@ export default function ArtifactLane({ ds, detail }:
   const timing = useMemo(() => deriveRunTiming(detail), [detail]);
   const model = useMemo(() => buildArtifactLane(entries, timing), [entries, timing]);
   const write = useMemo(() => hasWriteToolCalls(detail), [detail]);
-  const [version, setVersion] = useState<string | null>(null);
-  // positive release-label probe (same discipline as the skeleton tier):
-  // failure == unknown == NO pre-v007 claim, never an inferred one.
-  useEffect(() => {
-    let live = true;
-    getInstanceInfo(ds)
-      .then((i) => { if (live) setVersion(i.version); })
-      .catch(() => { if (live) setVersion(null); });
-    return () => { live = false; };
-  }, [ds]);
-  const state: LaneState = laneState(entries, { version, hasWriteCalls: write.has });
+  // FB-07-1: THREE states, keyed off the run's own evidence only — no
+  // /instance release probe (a server label never evidenced the store era).
+  const state: LaneState = laneState(entries, { hasWriteCalls: write.has });
   const [sel, setSel] = useState<{ pathIndex: number; occIndex: number } | null>(null);
   const laneRef = useRef<HTMLDivElement | null>(null);
 
@@ -241,7 +223,7 @@ export default function ArtifactLane({ ds, detail }:
              className="card p-4 flex flex-col gap-2">
       <h2 className="font-semibold text-ink">{laneHeading()}</h2>
 
-      {state !== "data" && <ZeroState state={state} version={version} writeNames={write.names} />}
+      {state !== "data" && <ZeroState state={state} writeNames={write.names} />}
 
       {state === "data" && (
         <>
@@ -296,7 +278,7 @@ export default function ArtifactLane({ ds, detail }:
               {sel && selOcc && selPath && (
                 <OccurrenceDrawer ds={ds} detail={detail} path={selPath.path} kind={selPath.kind}
                                   occ={selOcc} occIndex={sel.occIndex} occurrences={selPath.occurrences}
-                                  version={version} hist={hist} onScan={() => void scanHistory(selPath.path)}
+                                  hist={hist} onScan={() => void scanHistory(selPath.path)}
                                   onSelectOcc={(i) => setSel({ pathIndex: sel.pathIndex, occIndex: i })}
                                   onClose={() => close(true)} />
               )}
@@ -328,11 +310,10 @@ function LaneDot({ p, pathIndex, rootId, selected, onSelect }:
 
 // ---------------------------------------------------------------- drawer
 function OccurrenceDrawer({ ds, detail, path, kind, occ, occIndex, occurrences,
-                            version, hist, onScan, onSelectOcc, onClose }:
+                            hist, onScan, onSelectOcc, onClose }:
   { ds: DataSourceEntry; detail: RunDetailData; path: string; kind: string;
     occ: NonNullable<RunDetailData["artifacts"]>[number]["occurrences"][number];
     occIndex: number; occurrences: NonNullable<RunDetailData["artifacts"]>[number]["occurrences"];
-    version: string | null;
     hist: HistoryState | null;
     onScan: () => void;
     onSelectOcc: (i: number) => void;
@@ -418,7 +399,7 @@ function OccurrenceDrawer({ ds, detail, path, kind, occ, occIndex, occurrences,
       {hist && !hist.scanning && (
         <>
           {hist.error && <p className="text-xs text-error" role="alert">{hist.error}</p>}
-          <p className="text-xs text-ink-soft" title={`掃描上限 ${CROSS_RUN_SCAN_CAP} runs；release ${version ?? "未知"}`}>
+          <p className="text-xs text-ink-soft" title={`掃描上限 ${CROSS_RUN_SCAN_CAP} runs`}>
             {scanRunsLabel(hist.scanned, hist.exhausted)}
           </p>
           {hist.hits && hist.hits.length === 0 && (
