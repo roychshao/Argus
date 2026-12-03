@@ -212,3 +212,79 @@ def test_fresh_import_seq_identical_to_pure_chronology(store, tmp_path):
     for run, ev_list in by_run.items():
         assert sorted(e["seq"] for e in ev_list) == \
             list(range(len(ev_list))), run
+
+
+# ------------------------------------------- F-T1-R2: out-of-order backfill
+
+def test_out_of_order_backfill_same_dataset_tail_appends(store, tmp_path):
+    """LEDGER F-T1-R2 PIN (ruling R8 on the import face): a row that
+    APPEARS in state.db later (higher messages.id) but carries an EARLIER
+    timestamp — re-imported under the SAME dataset_id — is not an
+    id/seq-conflict event. Everything already stored duplicates cleanly
+    (byte + seq identity), and the late row's events TAIL-APPEND after
+    max(stored)+1 even though their occurred_at predates the run's first
+    seq. Chronology rides occurred_at; the seq ledger never churns
+    (the pre-v0.0.7 honest-refusal path stays retired on THIS face)."""
+    import json as _json
+    from datetime import datetime, timezone
+    home = replay_home(tmp_path)
+    r1 = import_home(store, home, dataset_id="dooo")
+    assert r1["rejected"] == 0
+    before = canonical_state(store.path)
+    max_rx = max(seq for run, seq, _ in before.values() if run == "rx")
+
+    # the backfill row: fresh AUTOINCREMENT id (lands last in row order)
+    # with a timestamp BEFORE the run's first event
+    bf_ts = datetime(2025, 12, 31, 23, 0,
+                      tzinfo=timezone.utc).timestamp()
+    con = sqlite3.connect(home / "state.db")
+    con.execute(
+        "INSERT INTO messages (session_id, role, content, tool_calls,"
+        " timestamp) VALUES (?,?,?,?,?)",
+        ("rx", "assistant", None, _json.dumps([{
+            "id": "call_bf01", "call_id": "call_bf01", "type": "function",
+            "function": {"name": "write_file", "arguments": _json.dumps(
+                {"path": "notes/backfill.md", "content": "bf"})}}]), bf_ts))
+    # the call's result row TOO — a backfill that leaves the run's tail
+    # PENDING legitimately re-derives run_status (the door's honest
+    # id-conflict is correct there, not tail-append policy; this pin is
+    # about seq churn on COMPLETED backfill)
+    con.execute(
+        "INSERT INTO messages (session_id, role, content, tool_name,"
+        " tool_call_id, timestamp) VALUES (?,?,?,?,?,?)",
+        ("rx", "tool", _json.dumps({"ok": True}), "write_file",
+         "call_bf01", bf_ts + 0.5))
+    con.commit()
+    con.close()
+
+    r2 = import_home(store, home, dataset_id="dooo")
+    assert r2["rejected"] == 0, f"backfill churned the door: {r2}"
+    after = canonical_state(store.path)
+
+    # (1) everything pre-existing: stored bytes AND stored seq untouched
+    for eid, snap in before.items():
+        assert after[eid] == snap, f"backfill rewrote stored event {eid}"
+
+    # (2) the backfill increment = tool_call + artifact, tail-appended
+    new_ids = set(after) - set(before)
+    new_evs = [e for e in events_of(store.path) if e["event_id"] in new_ids]
+    assert sorted(e["kind"] for e in new_evs) == ["artifact", "tool_call",
+                                                  "tool_result"]
+    for e in new_evs:
+        assert e["trace"]["run_id"] == "rx"
+        assert e["seq"] > max_rx, "out-of-order row must TAIL-append"
+        assert e["occurred_at"].startswith("2025-12-31"), \
+            "the backfill stamp must stay earlier (chronology rides ts)"
+
+    # (3) the seq ledger stays unique, and the timeline still sorts out
+    #     by occurred_at — the tail position is bookkeeping, not history
+    slots = [(v[0], v[1]) for v in after.values()]
+    assert len(slots) == len(set(slots))
+    rx = [e for e in events_of(store.path) if e["trace"]["run_id"] == "rx"]
+    earliest = min(rx, key=lambda e: e["occurred_at"])
+    assert earliest["seq"] > max_rx, \
+        "earliest event is the LAST seq — the documented tail-append face"
+
+    # (4) the artifact of the backfilled call is queryable
+    assert any(e["kind"] == "artifact"
+               and e["payload"]["path"] == "notes/backfill.md" for e in new_evs)

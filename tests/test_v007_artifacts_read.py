@@ -398,3 +398,61 @@ def test_run_detail_ships_artifacts_view(tmp_path):
     assert occ["ok"] is True and occ["call_name"] == "write_file"
     assert occ["stage"] is None               # unrecognized run: no steps rail
     store.close()
+
+
+# ---------------------------------------------- F-T2-R1: double-truncated row
+
+def test_two_truncated_calls_one_row_pair_by_row_ordinal_not_reversed():
+    """LEDGER F-T2-R1 BINDING: lane 2 (same raw_ref ordinal) when BOTH
+    calls on the row carry >200-char args — every excerpt is opaque, lane
+    1 is blind, so ONLY the row-ordinal decides the pairing. The shipped
+    fixture (fixtures/synthetic/artifact_home, the 09:19:00 row) proves it
+    on real rows; this unit pin makes an ordinal reversal in the pool
+    walk red without a home. Mutation check: reversing the pool
+    (sorted(...)[::-1]) swaps the two verdicts -> red."""
+    trunc_a = json.dumps({"content": "c" * 240, "path": "/deep/a/x1.py"})[:200]
+    trunc_b = json.dumps({"content": "d" * 240, "path": "/deep/b/x2.py"})[:200]
+    assert "/deep" not in trunc_a and "/deep" not in trunc_b  # excerpt blind
+    events = [
+        started(),
+        call("write_file", None, 1, raw="rowZ", raw_excerpt=trunc_a),
+        call("write_file", None, 2, raw="rowZ", raw_excerpt=trunc_b),
+        art("/deep/a/x1.py", 3, raw="rowZ"),
+        art("/deep/b/x2.py", 4, raw="rowZ"),
+        result("write_file", True, 5),
+        result("write_file", False, 6),
+    ]
+    entries = by_path(view(events))
+    occ1 = entries["/deep/a/x1.py"]["occurrences"][0]
+    occ2 = entries["/deep/b/x2.py"]["occurrences"][0]
+    assert occ1["call_name"] == "write_file" and occ2["call_name"] == "write_file"
+    assert occ1["ok"] is True and occ2["ok"] is False
+
+
+# ------------------------------------------------------- F-T1-R4 alias note
+
+def test_file_path_alias_is_write_edit_only():
+    """LEDGER F-T1-R4 (fixture authoring law, code-side): the `file_path`
+    alias keys exist ONLY on the generic write/edit rows. A `write_file`
+    or `patch` row carrying `file_path` instead of `path` declares
+    NOTHING (table keys are per-tool, no cross-tool alias guessing)."""
+    events = [
+        started(),
+        call("write_file", {"file_path": "/alias.py", "content": "x"}, 1,
+             raw="rowA"),
+        art("/alias.py", 2, raw="rowA"),          # hand-made artifact to
+        result("write_file", True, 3, raw="rowA"),  # show pairing stays blind
+        call("write", {"file_path": "/alias2.py", "content": "y"}, 4,
+             raw="rowB"),
+        art("/alias2.py", 5, raw="rowB"),
+        result("write", True, 6, raw="rowC"),
+    ]
+    entries = view(events)
+    byp = by_path(entries)
+    # the write_file file_path row declared NO artifact in the grammar —
+    # the only occurrence for /alias.py is the (orphan) event itself,
+    # unpaired, call_name None; while `write` + file_path pairs normally.
+    assert byp["/alias.py"]["occurrences"][0]["call_name"] is None
+    assert byp["/alias.py"]["occurrences"][0]["ok"] is None
+    assert byp["/alias2.py"]["occurrences"][0]["call_name"] == "write"
+    assert byp["/alias2.py"]["occurrences"][0]["ok"] is True

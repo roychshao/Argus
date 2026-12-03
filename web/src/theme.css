@@ -726,6 +726,11 @@ body {
   }
   .al-occurl:hover { background-color: var(--color-surface-muted); }
   .al-occurl[aria-current="true"] { box-shadow: inset 0 0 0 var(--border-1) var(--color-accent); }
+  /* F-T3-R1 (ledger): the DRAWER header path — head…tail already cut by
+   * pathDisplay; a second CSS clip here made the FILENAME unreadable.
+   * This class WRAPS the label instead (full value still rides title +
+   * CopyButton; the lane ROW keeps .truncate-1 — one layer per surface). */
+  .al-dpath { white-space: normal; overflow-wrap: break-word; }
   @media (max-width: 639px) {
     .al-row { grid-template-columns: minmax(0, 1fr); gap: var(--space-1); }
     .al-track { padding: 0; }

@@ -113,3 +113,34 @@ describe("occurrence → drawer data plumbing (D3: stage is per-OCCURRENCE)", ()
     expect(scanRunsLabel(CROSS_RUN_SCAN_CAP, false)).toContain("未窮盡");
   });
 });
+
+describe("T4 carried fixes (ledger F-T3-R1/R2/R3 + raw hop)", () => {
+  const lane = stripComments(readSrc("./ArtifactLane.tsx"));
+  const css = readSrc("../theme.css");
+  it("F-T3-R1: the drawer header path wraps (al-dpath) — NO second CSS clip over pathDisplay", () => {
+    // exactly one drawer-header span, carrying al-dpath and NOT truncate-1
+    const heads = lane.match(/className="sp-pname[^"]*"/g) ?? [];
+    expect(heads.length).toBe(1);
+    expect(heads[0]).toContain("al-dpath");
+    expect(heads[0]).not.toContain("truncate-1");
+    // the wrap rule exists, token-only (hex-zero guard unaffected)
+    expect(css).toMatch(/\.al-dpath \{ white-space: normal; overflow-wrap: break-word; \}/);
+    // head…tail law + full value in title stay intact
+    expect(lane).toContain("{pathDisplay(path)}");
+    expect(lane).toMatch(/className="sp-pname[^"]*" title=\{path\}/);
+  });
+  it("F-T3-R2: the serial line draws from the points' min..max ONLY — no links consumption", () => {
+    expect(lane).toContain("Math.min(...row.points.map((p) => p.xPct!))");
+    expect(lane).not.toMatch(/\brow\.links\b|\bmodel\.links\b|from "\.\.\/artifactsModel".*links/s);
+  });
+  it("F-T3-R3: the scan count + exhaustion go through the pure helpers", () => {
+    expect(lane).toContain("scanTally(scannedDetails.length, exhausted)");
+    expect(lane).toContain("spineCapExhausted(");
+    expect(lane).not.toContain("scannedDetails.length + 1");
+  });
+  it("the raw hop expander exists exactly once, on <details>, zero href", () => {
+    expect((lane.match(/data-testid="artifact-rawhop"/g) ?? []).length).toBe(1);
+    expect(lane).toMatch(/<details[^>]*artifact-rawhop/);
+    expect(lane).not.toMatch(/href=/);
+  });
+});

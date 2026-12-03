@@ -24,7 +24,7 @@
 // unreachable version never triggers it (F-T4-R1 probe discipline).
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { DataSourceEntry, RunDetail as RunDetailData, RunSummary } from "../api";
-import { getRunDetail, getInstanceInfo, listRuns } from "../api";
+import { getRunDetail, getInstanceInfo, listRuns, listRunEvents } from "../api";
 import { deriveRunTiming } from "../runModel";
 import { ARTIFACT_EMPTY_TEXT, TIME_MISSING_TEXT } from "../stepsModel";
 import { shortId } from "../evidence";
@@ -32,8 +32,9 @@ import { fullValueTitle } from "../truncate";
 import {
   ARTIFACT_PRE_V007_TEXT, CROSS_RUN_SCAN_CAP, artifactResultText,
   buildArtifactLane, crossRunHits, hasWriteToolCalls, laneState,
-  ordinalOccurrenceText, pathDisplay, scanRunsLabel, stageLineText,
-  type ArtifactPoint, type CrossRunHit, type LaneState,
+  ordinalOccurrenceText, pathDisplay, rawHopOf, scanRunsLabel, scanTally,
+  spineCapExhausted, stageLineText,
+  type ArtifactPoint, type CrossRunHit, type LaneState, type RawHop,
 } from "../artifactsModel";
 import { CopyButton, fmtTime, Button } from "./shared";
 
@@ -190,13 +191,20 @@ export default function ArtifactLane({ ds, detail }:
       const ids: string[] = [];
       let cursor: string | undefined;
       let exhausted = false;
-      for (;;) {
+      walk: for (;;) {
         const page = await listRuns(ds, { limit: 50, cursor });
-        for (const r of page.items as RunSummary[]) {
+        for (let i = 0; i < page.items.length; i++) {
+          const r = page.items[i] as RunSummary;
           if (r.run_id !== detail.run_id) ids.push(r.run_id);
-          if (ids.length >= CROSS_RUN_SCAN_CAP) break;
+          if (ids.length >= CROSS_RUN_SCAN_CAP) {
+            // F-T3-R3: the spine walked EXACTLY to the cap (the cap landed
+            // on the final item of the final page) IS 窮盡 — do not claim
+            // 「未窮盡」 when nothing spine-left exists.
+            exhausted = spineCapExhausted(
+              i === page.items.length - 1, page.next_cursor !== null);
+            break walk;
+          }
         }
-        if (ids.length >= CROSS_RUN_SCAN_CAP) { exhausted = page.next_cursor !== null; break; }
         if (!page.next_cursor) { exhausted = true; break; }
         cursor = page.next_cursor;
       }
@@ -214,7 +222,9 @@ export default function ArtifactLane({ ds, detail }:
       setHist({
         scanning: false,
         error: errored ? "部分 run 讀取失敗——以上計數只含成功讀取者" : null,
-        scanned: scannedDetails.length + 1, // +1 == this run, scanned by presence
+        // F-T3-R3: this run joins the tally by presence ONLY on an
+        // exhausted walk — at the cap the +1 would read 「201／上限 200」.
+        scanned: scanTally(scannedDetails.length, exhausted),
         exhausted,
         hits: crossRunHits(scannedDetails, path),
       });
@@ -284,7 +294,7 @@ export default function ArtifactLane({ ds, detail }:
             <aside className="sp-drawer" aria-label="檔案細節" data-testid="artifact-drawer"
                    hidden={sel === null} key={sel ? `${sel.pathIndex}:${sel.occIndex}` : "closed"}>
               {sel && selOcc && selPath && (
-                <OccurrenceDrawer detail={detail} path={selPath.path} kind={selPath.kind}
+                <OccurrenceDrawer ds={ds} detail={detail} path={selPath.path} kind={selPath.kind}
                                   occ={selOcc} occIndex={sel.occIndex} occurrences={selPath.occurrences}
                                   version={version} hist={hist} onScan={() => void scanHistory(selPath.path)}
                                   onSelectOcc={(i) => setSel({ pathIndex: sel.pathIndex, occIndex: i })}
@@ -317,9 +327,9 @@ function LaneDot({ p, pathIndex, rootId, selected, onSelect }:
 }
 
 // ---------------------------------------------------------------- drawer
-function OccurrenceDrawer({ detail, path, kind, occ, occIndex, occurrences,
+function OccurrenceDrawer({ ds, detail, path, kind, occ, occIndex, occurrences,
                             version, hist, onScan, onSelectOcc, onClose }:
-  { detail: RunDetailData; path: string; kind: string;
+  { ds: DataSourceEntry; detail: RunDetailData; path: string; kind: string;
     occ: NonNullable<RunDetailData["artifacts"]>[number]["occurrences"][number];
     occIndex: number; occurrences: NonNullable<RunDetailData["artifacts"]>[number]["occurrences"];
     version: string | null;
@@ -340,7 +350,12 @@ function OccurrenceDrawer({ detail, path, kind, occ, occIndex, occurrences,
     <>
       <div className="sp-dhead">
         <DotGlyph ok={occ.ok} selected />
-        <span className="sp-pname text-sm font-bold font-mono truncate-1 min-w-0" title={path}>
+        {/* F-T3-R1 (ledger): ONE truncation layer — pathDisplay already
+            cuts head…tail (48 chars); the .truncate-1 CSS clip on top of
+            that re-cut the LABEL at drawer width and ate the FILENAME.
+            .al-dpath wraps instead of clipping (head…tail law + full
+            value in title + CopyButton unchanged). */}
+        <span className="sp-pname text-sm font-bold font-mono al-dpath min-w-0" title={path}>
           {pathDisplay(path)}
         </span>
         <CopyButton text={path} />
@@ -434,6 +449,77 @@ function OccurrenceDrawer({ detail, path, kind, occ, occIndex, occurrences,
         證據：<code className="font-mono truncate-1 inline-block align-bottom max-w-full">{shortId(occ.event_id)}</code>
         ＝artifact 事件本體（經 API 事件端點可回溯 raw_ref）
       </p>
+      <RawHopSection ds={ds} detail={detail} occ={occ} />
     </>
+  );
+}
+
+/** T4 acceptance leg: the drawer's raw hop is EXPANDABLE — opening it
+ *  walks the EXISTING events endpoint pages (bounded) until this
+ *  artifact's event_id surfaces, then shows its source handles verbatim
+ *  (raw_ref = the pointer into the Raw Store, storage-policy §1). The
+ *  lookup is user-triggered, like the cross-run scan — no eager fan-out.
+ *  Nothing is inferred: no page ever carried the id == 「未觀察到」. */
+const HOP_PAGE_LIMIT = 500;
+const HOP_MAX_PAGES = 20;
+
+function RawHopSection({ ds, detail, occ }:
+  { ds: DataSourceEntry; detail: RunDetailData;
+    occ: NonNullable<RunDetailData["artifacts"]>[number]["occurrences"][number] }) {
+  const [hop, setHop] = useState<{ phase: "idle" | "loading" | "done";
+                                   found: RawHop | null; pages: number }>(
+    { phase: "idle", found: null, pages: 0 });
+  const load = useCallback(async () => {
+    setHop({ phase: "loading", found: null, pages: 0 });
+    const pages: { items: { event_id: string; source?: Record<string, string> }[] }[] = [];
+    let cursor: number | undefined;
+    try {
+      for (let i = 0; i < HOP_MAX_PAGES; i++) {
+        const page = await listRunEvents(ds, detail.run_id, cursor, HOP_PAGE_LIMIT);
+        pages.push(page);
+        const found = rawHopOf(pages, occ.event_id);
+        if (found) { setHop({ phase: "done", found, pages: pages.length }); return; }
+        if (page.next_after_seq === null) break;
+        cursor = page.next_after_seq;
+      }
+      setHop({ phase: "done", found: null, pages: pages.length });
+    } catch (e) {
+      setHop({ phase: "done", found: null, pages: pages.length });
+    }
+  }, [ds, detail.run_id, occ.event_id]);
+  return (
+    <details className="mt-2" data-testid="artifact-rawhop"
+             onToggle={(e) => {
+               const el = e.currentTarget as HTMLDetailsElement;
+               if (el.open && hop.phase === "idle") void load();
+             }}>
+      <summary className="text-xs text-ink-soft cursor-pointer">
+        展開 raw hop（回溯本事件的 raw_ref 來源列）
+      </summary>
+      {hop.phase === "loading" && (
+        <p className="text-xs text-ink-soft mt-1">讀取事件端點中…（每頁 {HOP_PAGE_LIMIT} 筆，上限 {HOP_MAX_PAGES} 頁）</p>
+      )}
+      {hop.phase === "done" && hop.found && (
+        <>
+          <p className="text-xs mt-1">
+            <code className="font-mono text-ink" title={hop.found.raw_ref}>{hop.found.raw_ref}</code>
+            {" "}<CopyButton text={hop.found.raw_ref} />
+          </p>
+          <p className="text-xs text-ink-soft mt-1">
+            runtime {hop.found.runtime ?? "未觀察到"}｜native_type{" "}
+            <code className="font-mono text-ink">{hop.found.native_type ?? "未觀察到"}</code>｜
+            native_id <span title={hop.found.native_id ?? ""}>{hop.found.native_id ?? "未觀察到"}</span>
+          </p>
+          <p className="text-xs text-ink-soft mt-1">
+            完整原始列（未截斷的 args／結果本文）保存在 Raw Store，經此 raw_ref 取得——本面板顯示的皆為摘錄。
+          </p>
+        </>
+      )}
+      {hop.phase === "done" && !hop.found && (
+        <p className="text-xs text-ink-soft mt-1">
+          事件端點的分頁（{hop.pages} 頁）未見本事件 id——raw hop 未觀察到，不作推測。
+        </p>
+      )}
+    </details>
   );
 }

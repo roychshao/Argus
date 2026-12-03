@@ -13,7 +13,8 @@ import { describe, expect, it } from "vitest";
 import {
   ARTIFACT_PRE_V007_TEXT, CROSS_RUN_SCAN_CAP, WRITE_CALL_TOOLS,
   artifactResultText, buildArtifactLane, hasWriteToolCalls, isPreV007Release,
-  laneState, ordinalOccurrenceText, pathDisplay, scanRunsLabel, stageLineText,
+  laneState, ordinalOccurrenceText, pathDisplay, rawHopOf, scanRunsLabel,
+  scanTally, spineCapExhausted, stageLineText,
   type ArtifactEntry, type ArtifactOccurrence,
 } from "./artifactsModel";
 
@@ -165,14 +166,17 @@ describe("buildArtifactLane — x=occurred_at rows + same-path serial lines", ()
     expect(lane.rows[0].points.map((p) => p.xPct)).toEqual([0, 100]);
     expect(lane.rows[0].points.map((p) => p.clamped)).toEqual([true, true]);
   });
-  it("same-path serial line: links list the row's point keys for paths with 2+ dots", () => {
+  it("same-path serial line: ONE truth source — points chronological, NO links field (F-T3-R2)", () => {
     const entries = [
       entry("/a.py", [occ({ event_id: "a1", seq: 1 }), occ({ event_id: "a2", seq: 2, occurred_at: "2026-12-03T01:30:00+00:00" })]),
       entry("/solo.py", [occ({ event_id: "s1", seq: 3, occurred_at: "2026-12-03T01:45:00+00:00" })]),
     ];
     const lane = buildArtifactLane(entries, timing());
-    expect(lane.rows[0].links.length).toBe(1); // a1 -> a2 one serial segment
-    expect(lane.rows[1].links.length).toBe(0); // single dot draws no line
+    // the view draws the line across the row's min..max xPct — a parallel
+    // edge list would be a second truth source to drift (ledger F-T3-R2).
+    expect("links" in lane.rows[0]).toBe(false);
+    expect(lane.rows[0].points.map((p) => p.event_id)).toEqual(["a1", "a2"]);
+    expect(lane.rows[1].points.length).toBe(1); // single dot = no line to draw
   });
   it("absent/empty entries -> empty lane (the STATE layer owns the zero copy)", () => {
     for (const v of [undefined, null, []]) {
@@ -264,5 +268,46 @@ describe("cross-run scan honesty", () => {
   it("cap hit -> 「已掃描 200 runs，未窮盡」", () => {
     expect(scanRunsLabel(CROSS_RUN_SCAN_CAP, false))
       .toBe("已掃描 200 runs，未窮盡");
+  });
+  // F-T3-R3 (ledger): the two count edges, pinned as pure law —
+  it("truncated walk does NOT +1 the drawer's own run (no 201/上限200 read)", () => {
+    expect(scanTally(200, false)).toBe(200);   // at-cap: others only
+    expect(scanTally(37, false)).toBe(37);
+    expect(scanRunsLabel(scanTally(200, false), false))
+      .toBe("已掃描 200 runs，未窮盡");        // never over the stated cap
+  });
+  it("exhausted walk counts this run by presence (+1) — it WAS scanned", () => {
+    expect(scanTally(199, true)).toBe(200);
+    expect(scanTally(0, true)).toBe(1);        // single-run store
+    expect(scanRunsLabel(scanTally(199, true), true)).toBe("已掃描 200 runs");
+  });
+  it("spine walked exactly to the cap == exhausted; more spine left == not", () => {
+    expect(spineCapExhausted(true, false)).toBe(true);   // cap landed last item
+    expect(spineCapExhausted(true, true)).toBe(false);   // next page exists
+    expect(spineCapExhausted(false, false)).toBe(false); // cap hit mid-page
+  });
+});
+
+// ---------------------------------------------------------------- raw hop
+describe("rawHopOf — the drawer's provenance hop (pure)", () => {
+  const pages = [
+    { items: [{ event_id: "e1", source: { raw_ref: "raw://d1/x", runtime: "hermes",
+                native_id: "42", native_type: "message" } }] },
+    { items: [{ event_id: "e2", source: { raw_ref: "raw://live/e2", runtime: "hermes",
+                native_id: "s", native_type: "pre_tool_call" } }] },
+  ];
+  it("finds the event across pages and returns the source verbatim", () => {
+    expect(rawHopOf(pages, "e2")).toEqual({
+      raw_ref: "raw://live/e2", runtime: "hermes", native_id: "s",
+      native_type: "pre_tool_call",
+    });
+  });
+  it("absent event -> null (the view says 未見, never guesses a raw_ref)", () => {
+    expect(rawHopOf(pages, "nope")).toBeNull();
+    expect(rawHopOf([], "e1")).toBeNull();
+  });
+  it("found but source/raw_ref malformed -> null, not a broken link", () => {
+    expect(rawHopOf([{ items: [{ event_id: "z", source: {} }] }], "z")).toBeNull();
+    expect(rawHopOf([{ items: [{ event_id: "z" }] }], "z")).toBeNull();
   });
 });

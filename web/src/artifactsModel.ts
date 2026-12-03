@@ -126,19 +126,11 @@ export interface ArtifactPoint {
   occ: ArtifactOccurrence;
 }
 
-export interface ArtifactLink {
-  /** point keys, chronological order — the serial line between two
-   *  same-path dots (the 「關係」 visual: 再見 the same path). */
-  from: string;
-  to: string;
-}
-
 export interface ArtifactRow {
   path: string;
   kind: string;
   entryIndex: number;
   points: ArtifactPoint[];
-  links: ArtifactLink[];
 }
 
 export interface ArtifactLaneModel {
@@ -202,11 +194,13 @@ export function buildArtifactLane(
       : a.ms === null && b.ms === null ? a.seq - b.seq
       : a.ms === null ? 1 : -1, // unplaceable dots land at the row end
     );
-    const links: ArtifactLink[] = [];
-    for (let i = 1; i < points.length; i++) {
-      links.push({ from: points[i - 1].key, to: points[i].key });
-    }
-    rows.push({ path: e.path, kind: e.kind, entryIndex: ei, points, links });
+    // F-T3-R2 (ledger): NO parallel `links` structure — the serial line
+    // the view draws between same-path dots has ONE truth source: the
+    // chronological `points` themselves (the view spans the line across
+    // the row's min..max xPct). A second edge list computed here was
+    // tested but never consumed — a dead field with its own invariants
+    // to drift. Sorted points + the drawn extent say the same fact.
+    rows.push({ path: e.path, kind: e.kind, entryIndex: ei, points });
   }
   const kindCount = new Map<string, number>();
   for (const r of rows) {
@@ -279,6 +273,24 @@ export function scanRunsLabel(scanned: number, exhausted: boolean): string {
   return exhausted ? `已掃描 ${scanned} runs` : `已掃描 ${scanned} runs，未窮盡`;
 }
 
+/** F-T3-R3 (ledger): the scanned COUNT — the run whose drawer shows it
+ *  was read by presence, not by the spine walk, so it joins the tally
+ *  ONLY when the walk actually saw the whole spine. At a truncated walk
+ *  the +1 would read 「201／上限 200」 — a number the cap statement
+ *  cannot support — so it stays out (undercount is the safe direction). */
+export function scanTally(otherRunsRead: number, walkExhausted: boolean): number {
+  return otherRunsRead + (walkExhausted ? 1 : 0);
+}
+
+/** F-T3-R3 (ledger): the walk STOPPED at the cap — was the spine
+ *  actually exhausted by then? Only when the cap landed on the FINAL
+ *  item of the FINAL page (nothing consumed early, no next cursor): the
+ *  spine walked exactly to the cap counts as 窮盡. */
+export function spineCapExhausted(capHitOnLastSpineItem: boolean,
+                                 hasNextCursor: boolean): boolean {
+  return capHitOnLastSpineItem && !hasNextCursor;
+}
+
 export interface CrossRunHit {
   run_id: string;
   occurred_at: string | null;
@@ -318,4 +330,38 @@ export function crossRunHits(
     return ta - tb;
   });
   return hits;
+}
+
+// ------------------------------------------------------------- raw hop
+/** The drawer's RAW-HOP answer (v0.0.7 T4 — the acceptance question's
+ *  provenance leg): resolve the artifact's OWN event from the run's
+ *  events pages and hand back its source pointers verbatim — the same
+ *  fields the fact stream shows. `null` == not found in the fetched
+ *  pages: the view says so honestly, it never guesses a raw_ref.
+ *  Pure — the bounded fetch loop lives in the view (one hop per open). */
+export interface RawHop {
+  raw_ref: string;
+  runtime: string | null;
+  native_id: string | null;
+  native_type: string | null;
+}
+
+export function rawHopOf(
+  pages: { items: { event_id: string; source?: Record<string, string> }[] }[],
+  eventId: string,
+): RawHop | null {
+  for (const p of pages) {
+    for (const e of p.items) {
+      if (e.event_id !== eventId) continue;
+      const s = e.source;
+      if (!s || typeof s.raw_ref !== "string" || !s.raw_ref) return null;
+      return {
+        raw_ref: s.raw_ref,
+        runtime: s.runtime ?? null,
+        native_id: s.native_id ?? null,
+        native_type: s.native_type ?? null,
+      };
+    }
+  }
+  return null;
 }
