@@ -11,10 +11,13 @@
 ## Tasks
 | # | 狀態 | implementer | reviewer | settlement |
 |---|------|-------------|----------|------------|
-| T1 | implementer done (`a4b66ec`; 582+1，紅線 diff 空，deviations D1 row-tail／D2 replay-scoping) | review 進行中 (deleg_be68798a) | — |
+| T1 | **settled** `a4b66ec` | APPROVE_WITH_MINORS（5 記突變全殺；D1 row-tail＝ACCEPT（位置 id 論證為真）；D2 scoping＝ACCEPT（m5 反記精確）） | 582+1；紅線 per-path 位元組等證 |
 | T2 | pending | — | — | — |
 | T3 | pending | — | — | — |
 | T4 | pending | — | — | — |
 
 ## Findings log
-（空）
+- F-T1-R1 (MINOR, →T2/T3)：多 call 行 artifact↔call 不相鄰——配對必走 raw_ref＋行內語法表命中序，禁 seq 鄰接假設。
+- F-T1-R2 (MINOR, →T4)：同 dataset 亂序補匯現走尾附而非 seq-conflict 誠實拒收——無測試釘，T4 補釘。
+- F-T1-R3 (INFO, →T2)：存量 artifact payload `summary` 為 absent 非 null（契約合法）；T2 讀取面 absent-as-null。
+- F-T1-R4 (INFO, →T4)：`file_path` 別名僅 `write`/`edit` 兩工具；fixture 編寫注意。
