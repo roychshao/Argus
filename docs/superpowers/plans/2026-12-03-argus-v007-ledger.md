@@ -13,7 +13,7 @@
 |---|------|-------------|----------|------------|
 | T1 | **settled** `a4b66ec` | APPROVE_WITH_MINORS（5 記突變全殺；D1 row-tail＝ACCEPT（位置 id 論證為真）；D2 scoping＝ACCEPT（m5 反記精確）） | 582+1；紅線 per-path 位元組等證 |
 | T2 | **settled** `94624b7` | APPROVE_WITH_MINORS（m1-m5；D3 occurrence-stage＝ACCEPT、D4 digest 排除規則＝沿用 97f3392 先例、D5 sentinel＝CLEAN） | 605+1；無第二趟 raw sweep（讀法計數對帳）；契約 diff＝3 hunk artifacts 區 |
-| T3 | pending | — | — | — |
+| T3 | **settled** `e86e238` | APPROVE_WITH_MINORS（6 記突變全紅（含 q1 保守性×5）、八圖視覺审查 1 假陽性駁回、pre-v007 保守／1-based／誠實 negative 皆釘） | vitest 419、pytest 606+1、tsc clean、theme.css 零 hex |
 | T4 | pending | — | — | — |
 
 ## Findings log
@@ -24,3 +24,6 @@
 - F-T2-R1 (MINOR, →T4)：lane-2 行內語法表命中序在「同行兩筆 >200 字元 args 寫入」形體無測試綁（[::-1] 全綠但配對翻錯）。T4 補一筆雙截斷 call fixture。
 - F-T2-R2 (MINOR, →T3 捎帶)：讀取面 lane-3「只向後配對」無負例釘（實流不可達，發射端不变式已由 T1 釘）；T3 blade 捎帶一筆後端負例（artifact＋更晚 grammar-hit call→不得 forward 配對）。
 - D3 裁定：stage 在 **occurrence** 層（非 entry）——T3 drawer 讀 `occurrence.stage`。
+- F-T3-R1 (MINOR, →T4)：drawer 標頭雙重截斷（pathDisplay head…tail 後 CSS 再 clip）→檔名不可讀；解法＝drawer 寬度內撤 second truncate 或改二行佈局。
+- F-T3-R2 (MINOR, →T4)：`model.links` 算了、測了、但視圖未消費（實線走 min/max-xPct）——雙真相源；改畫 links 或如實註記並刪死欄。
+- F-T3-R3 (MINOR, →T4)：跨 run `scanned` 含本 run 可讀成「201/上限200」、spine 恰止於 cap 時誤宣未窮盡——語義朝低估安全但措辭需校；連同 F-T2-R1（lane-2 雙截斷 call fixture）、F-T1-R2（亂序補匯尾附釘）、F-T1-R4（fixture 別名注意）、e2e_v006 step-3 翻轉規格，全部入 T4 清單。
