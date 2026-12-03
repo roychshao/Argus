@@ -1,7 +1,7 @@
 # Argus v0.0.7 — Artifact Intelligence（設計）
 
 - 日期：2026-12-03。基準：`v0.0.6.1`（tag → `df17faf`；549+1 pytest／362 vitest 綠）。
-- 狀態：**設計待 Roy 核准**。
+- 狀態：**已核准**（Roy 12/03：設計＋兩個可否點全過，「都同意，開工」）→ 執行計畫 `docs/superpowers/plans/2026-12-03-argus-v007.md`。
 - Owner 已定：骨幹走 **路 A**（artifact 事件由正規化端產出、入事實流）——Roy 12/03 親選。
 - 依据：12/03 雙路稽核（資料面矩陣：門開、雙臂零產出端、WRITE 事件在全部 fixture 實測＝0；介面面矩陣：artifact 面唯一致空卡、trace 欄位在線零渲染）。
 
