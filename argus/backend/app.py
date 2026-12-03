@@ -95,14 +95,20 @@ def create_app(store: Store, bus: EventBus | None = None) -> FastAPI:
     # feature works only same-origin and fails in production cross-origin
     # setups. Deliberately narrow: GET/HEAD(/OPTIONS-preflight) only, no
     # custom request headers (simple requests only), NO credentials.
-    # Security note: cross-origin POST /ingest is NOT widened — a JSON
-    # body is not a simple request, so its preflight asks for POST and the
-    # method list above denies it (pinned in
-    # tests/test_cors_datasource_reads.py). Full authentication remains
-    # the v1.0.0 authentication-boundary item (ROADMAP); this change
-    # exposes exactly the same read surface a loopback client already has,
-    # to any origin, unauthenticated — same local-first trust model as the
-    # deployment trust boundary note in README.
+    # Security note (v0.0.6.1 review R2 ruling, precise): the ingest WRITE
+    # door is unchanged — server-side receipt was never authenticated (curl
+    # and plain forms could always POST /ingest from anywhere). CORS gates
+    # browser RESPONSES, not receipt: the preflight path denies non-simple
+    # cross-origin POSTs — a JSON body asks for POST and the method list
+    # above refuses it (pinned in tests/test_cors_datasource_reads.py) —
+    # BUT a simple request (e.g. text/plain body) needs no preflight,
+    # reaches /ingest from any origin, and starlette decorates its response
+    # with Access-Control-Allow-Origin: *, so the ack/400 body is readable.
+    # That read delta (and the cross-origin GET surface, which IS the
+    # feature per ROADMAP principle 5) is pre-existing exposure for the
+    # v1.0.0 authentication-boundary line, not new in this change. Same
+    # local-first trust model as the deployment trust boundary note in
+    # README.
     app.add_middleware(
         CORSMiddleware,
         allow_origins=["*"],

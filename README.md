@@ -57,10 +57,14 @@ API surface never depends on the build.
 `GET`/`HEAD` from any origin with `Access-Control-Allow-Origin: *`
 (GET/HEAD-only, no custom headers, no credentials) so the Datasource
 quick-switcher works against LAN/remote instances, not just same-origin —
-ROADMAP principle 5 makes cross-origin reads the architecture. Cross-origin
-`POST /ingest` stays denied (its JSON preflight asks for POST and the
-method list refuses it), and authentication remains the open v1.0.0 item —
-see the deployment trust boundary below.
+ROADMAP principle 5 makes cross-origin reads the architecture. The
+`POST /ingest` write door is unchanged (server-side receipt was never
+authenticated — curl and forms already reached it from anywhere): the
+preflight path denies non-simple cross-origin POSTs (its JSON preflight
+asks for POST and the method list refuses it), while simple text/plain
+POSTs still arrive and only their response bodies become readable —
+pre-existing exposure on the authentication line, which remains the open
+v1.0.0 item — see the deployment trust boundary below.
 
 ### Hermes Collector Plugin — push integration (v0.0.5)
 

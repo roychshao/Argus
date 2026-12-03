@@ -40,6 +40,15 @@ from fixtures.fakeruntime import runtime as fake
 # /stats endpoint), THAT task updates this pin in its own commit, saying so
 # in its report — a silent edit here is exactly what this test exists to
 # catch (the plan's mutation knife: fake runtime touching storage.py -> RED).
+# UPDATE v0.0.6.1 micro-fix (this task, as the pin comment instructs):
+# APP_BASE re-pinned for the COMMENT-ONLY CORS security-note rewrite (review
+# R2 ruling — write door unchanged, preflight-gated POST bodies denied,
+# simple-POST responses readable; no code line touched: git diff shows zero
+# non-comment changes). Route roster, middleware arguments and all behaviour
+# untouched; tests/test_cors_datasource_reads.py stays GREEN unchanged, which
+# is the proof. STORAGE stays at the v0.0.6-T2 value ON PURPOSE. Legitimate-
+# core-edit exception per docs/ROADMAP.md「版本字串紅線例外」re-pin convention
+# (same citation as the v0.0.6.1 fix blade below).
 # UPDATE v0.0.6.1 fix (this task, as the pin comment instructs): APP_BASE
 # re-pinned to the blob mounting the narrow CORSMiddleware (GET/HEAD reads
 # only, no credentials — cross-origin datasource switching, ROADMAP
@@ -73,7 +82,7 @@ from fixtures.fakeruntime import runtime as fake
 STORAGE_BASE_SHA256 = (
     "6adfdac9846cf2bf63f4894bb3e449bf23e4cd5e6238c02dad7c25e793a509da")
 APP_BASE_SHA256 = (
-    "967186e29db6ea4cb25a7a293d87ee31e0f74521329cfc3b457c23bc09f2fdf4")
+    "f2e9c3ab15004e6ebebfc132d16120031c98b7f6e941e7058731fed5dcd88e86")
 
 
 @pytest.fixture

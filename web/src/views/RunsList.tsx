@@ -17,7 +17,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { getStats, listRuns, type ListRunsParams, type RunSummary, type StatsResponse } from "../api";
-import { useDatasourceEntries } from "../endpointSync";
+import { useDatasourceEntries, useDatasourceTab } from "../endpointSync";
 import { runRowModel, type RunRowSource } from "../runRow";
 import { fullValueTitle } from "../truncate";
 import RunDetail from "./RunDetail";
@@ -113,7 +113,10 @@ export default function RunsList({ invalidateSignal, datasourceEndpoint }:
   // v0.0.6.1: the snapshot reloads exactly when the ACTIVE endpoint string
   // changes; fetchPage below rides that identity (refetch on switch).
   const datasources = useDatasourceEntries(datasourceEndpoint);
-  const [active, setActive] = useState(0);
+  // F-61-A: the tab index resets to 0 exactly when the active endpoint
+  // identity changes (the new 「目前」 entry sits at index 0); same-endpoint
+  // re-renders keep the user's pick. setActive(0) below stays a no-op there.
+  const [active, setActive] = useDatasourceTab(datasourceEndpoint);
   const [runs, setRuns] = useState<RunSummary[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
