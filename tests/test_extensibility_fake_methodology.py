@@ -37,6 +37,12 @@ REPO = Path(__file__).resolve().parent.parent
 #: update owner is any future blade that LEGITIMATELY edits these files —
 #: it re-pins inside its own commit and says so in its report (v0.0.4
 #: convention, test_extensibility_fake_runtime header).
+#: UPDATE v0.0.7 T1 (as the pin comment instructs): STORAGE re-pinned for
+#: the ONE additive read-only query stored_event_seqs(store, run_id) — the
+#: replay tail-append helper (design 2026-12-03 §Goal-2; plan Task 1).
+#: ZERO DDL, zero write paths, event-output rows untouched; the tail-append
+#: itself lives in importer.py (outside the pinned core face). Pinned by
+#: tests/test_importer_replay_tail.py. Any further drift is the lie.
 #: UPDATE v0.0.6 T2 (as the pin comment instructs): both blobs re-pinned
 #: for the F-DECLARED-CARRIED-RULINGS Core touch — interpretation.py gains
 #: the §5.4 recognition judgment (steps import + ladder call + comparison
@@ -48,7 +54,7 @@ REPO = Path(__file__).resolve().parent.parent
 INTERPRETATION_BASE_SHA256 = (
     "c763eb768b907b560b25ac073996fdfc217240fe1d40ee192023907ae3687899")
 STORAGE_BASE_SHA256 = (
-    "6adfdac9846cf2bf63f4894bb3e449bf23e4cd5e6238c02dad7c25e793a509da")
+    "aa00a7e6f8397cf2b4d379414da56aef32435ff525d8415a653146a2493d6723")
 
 
 @pytest.fixture

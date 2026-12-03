@@ -224,6 +224,95 @@ def test_canonicalize_failure_marker_result_is_not_ok(tmp_path):
     assert ev["payload"]["ok"] is False
 
 
+# ------------------------------------------- artifact fan-out (v0.0.7 T1)
+
+
+def _fan_row(tmp_path, tag, calls, sid="fan"):
+    """One assistant row with `calls`, pulled out of a real-format home."""
+    home = make_real_format_home(tmp_path / tag, sessions=[{
+        "id": sid, "started_at": "2026-01-01T10:00:00",
+        "messages": [assistant(calls=calls, ts="2026-01-01T10:00:10")]}])
+    rows = list(sessions_to_raw_events(home, "dfan"))
+    return [r for r in rows if r["payload"].get("role") == "assistant"][0]
+
+
+def _door_valid(ev, seq=0):
+    """canonicalize output + importer-filled R1/R4 fields validates strict."""
+    events.CanonicalEvent.from_dict({**ev, "event_id": events.new_event_id(),
+                                     "seq": seq})
+
+
+def test_write_file_row_fans_out_tool_call_then_artifact(tmp_path):
+    raw = _fan_row(tmp_path, "wf",
+                   [call("write_file", arguments={"path": "a.py",
+                                                  "content": "x"})])
+    evs = canonicalize(raw)
+    assert [e["kind"] for e in evs] == ["tool_call", "artifact"]
+    art = evs[1]
+    # ArtifactPayload fields are optional with additionalProperties:false:
+    # the canonical shape is {path, artifact_kind} — summary stays ABSENT
+    # (None is dropped by _event, iron law 2), never null on the wire.
+    assert art["payload"] == {"path": "a.py", "artifact_kind": "file"}
+    # same source row: ts / trace / raw_ref twin the tool_call exactly
+    assert art["occurred_at"] == evs[0]["occurred_at"]
+    assert art["trace"] == evs[0]["trace"]
+    assert art["source"]["raw_ref"] == evs[0]["source"]["raw_ref"]
+    _door_valid(art, seq=1)
+
+
+def test_patch_row_fans_out_one_artifact(tmp_path):
+    raw = _fan_row(tmp_path, "pt",
+                   [call("patch", arguments={"path": "src/b.py",
+                                            "old_string": "a",
+                                            "new_string": "b"})])
+    evs = canonicalize(raw)
+    assert [e["kind"] for e in evs] == ["tool_call", "artifact"]
+    assert evs[1]["payload"]["path"] == "src/b.py"
+
+
+def test_read_file_and_execute_code_rows_fan_out_nothing(tmp_path):
+    # Review Focus 3 negatives: read-class and command tools produce ONLY
+    # the tool_call — no artifact, no exception path.
+    for tool, args in (("read_file", {"path": "a.py"}),
+                       ("execute_code", {"code": "echo hi > /tmp/f"}),
+                       ("terminal", {"command": "sed -i s/a/b/ c.py"})):
+        raw = _fan_row(tmp_path, "neg-" + tool, [call(tool, arguments=args)])
+        assert [e["kind"] for e in canonicalize(raw)] == ["tool_call"], tool
+
+
+def test_artifact_path_complete_past_200_char_excerpt_cap(tmp_path):
+    # Review Focus 2: the fan-out reads the FULL args in hand
+    # (hermes.py local `args` BEFORE _excerpt), so a path past the
+    # canonical excerpt cap survives whole while args_excerpt stays capped.
+    path = "/deep/dir/目标file.py"
+    args = {"content": "x" * 400, "path": path}   # dumps order: path last
+    assert json.dumps(args).index('"path"') > 200
+    raw = _fan_row(tmp_path, "cap", [call("write_file", arguments=args)])
+    evs = canonicalize(raw)
+    assert [e["kind"] for e in evs] == ["tool_call", "artifact"]
+    assert len(evs[0]["payload"]["args_excerpt"]) == 200
+    assert evs[1]["payload"]["path"] == path
+
+
+def test_multi_call_row_artifacts_fan_out_after_the_call_list(tmp_path):
+    # Manifest-POSITION pin (plan §3.2 ruling #1/#3): a row's canonicalize
+    # list keeps the pre-artifact event order UNCHANGED and appends the
+    # artifacts at the row tail — replay under a grown grammar extends the
+    # row's positional id list, never reshuffles it (test_backend_import
+    # replay-tail tests ride on this).
+    raw = _fan_row(tmp_path, "multi", [
+        call("write_file", arguments={"path": "a.md", "content": "1"}),
+        call("terminal", arguments={"command": "pytest -q"}),
+        call("patch", arguments={"path": "b.md", "old_string": "x",
+                                "new_string": "y"})])
+    evs = canonicalize(raw)
+    assert [e["kind"] for e in evs] == ["tool_call", "tool_call", "tool_call",
+                                        "artifact", "artifact"]
+    assert [e["payload"]["path"] for e in evs[3:]] == ["a.md", "b.md"]
+    for i, e in enumerate(evs):
+        _door_valid(e, seq=i)
+
+
 def test_malformed_tool_calls_row_skipped_with_warning(tmp_path):
     from argus.runtimes import hermes as rh
     home = make_real_format_home(tmp_path / "h", sessions=[{

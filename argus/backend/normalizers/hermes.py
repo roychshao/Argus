@@ -42,10 +42,13 @@ from the raw store alone) the cross-row facts are completed too: root run_id
 status events honestly land ``unknown`` — never a defaulted ``done``.
 
 Kind coverage this blade: message / tool_call / tool_result / run_started /
-run_status / worker_spawned / worker_status. ``artifact`` is deliberately NOT
-produced (the source has no stable carrier for it — iron law 2 forbids
-inventing one); ``stage_marker`` is not either (methodology boundaries live
-in interpretation records — ADR-0001/0003, contracts/semantic-pipeline §Store).
+run_status / worker_spawned / worker_status. ``artifact`` is produced since
+v0.0.7 T1 (Route A, design 2026-12-03): assistant rows whose tool_calls hit
+the pure grammar table (argus/artifacts_grammar) fan out one artifact event
+per declared path, from the FULL args — a source CLAIM of an operation on
+that path, never a success assertion. ``stage_marker`` is not produced
+(methodology boundaries live in interpretation records — ADR-0001/0003,
+contracts/semantic-pipeline.md §Store).
 
 Stdlib + argus.* only; no dashboard import.
 """
@@ -54,6 +57,10 @@ import tomllib
 from pathlib import Path
 
 from ...events import (EventSource, EventTrace, new_event_id)
+# v0.0.7 T1: the artifact grammar is a PURE argus-level module (stdlib only,
+# mirrors argus/steps.py discipline) — both arms import the SAME function,
+# so artifact production is arm-identical by construction (design §3.1).
+from ...artifacts_grammar import artifact_candidates
 from ..storage import json_bytes_default
 # v0.0.4 T1: the crossing into argus.runtimes.hermes goes through the
 # registry bridge (runtimes_registry is the single file allowed to import
@@ -285,6 +292,7 @@ def _message_events(raw: dict, payload: dict, ctx: dict | None) -> list[dict]:
                 _warn_ctx(f"{sid}: tool_calls JSON is not a list — row skipped")
             return []  # malformed -> honest skip (v0.0.1.1 Review Focus 1)
         out = []
+        artifacts: list[dict] = []
         for entry in calls:
             if not isinstance(entry, dict):
                 _warn_ctx(f"{sid}: bad tool_calls entry — call skipped")
@@ -302,7 +310,17 @@ def _message_events(raw: dict, payload: dict, ctx: dict | None) -> list[dict]:
                 {"name": name,
                  "args_excerpt": _excerpt(args, k["args_excerpt_len"])
                  if args else None}))
-        return out
+            # v0.0.7 T1 (Route A): grammar-table hits fan out an artifact
+            # event per declared path — from the FULL args in hand (before
+            # any excerpt truncation, Review Focus 2), appended AT THE ROW
+            # TAIL in call order so a replay under the grown grammar keeps
+            # the row's positional manifest ids stable (plan §3.2 #1/#3).
+            for cand in artifact_candidates(name, func.get(k["call_args_key"])):
+                artifacts.append(_event(
+                    raw, payload, "message", occurred, trace, "artifact",
+                    {"path": cand["path"],
+                     "artifact_kind": cand["artifact_kind"]}))
+        return out + artifacts
     if role == k["role_tool"]:
         # R3 ok = the result is linked to a call (tool_call_id present — the
         # result-row-exists half of hermes.py's discipline, see :335) AND the

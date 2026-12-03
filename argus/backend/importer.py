@@ -17,13 +17,19 @@ CLI path calls the default door, which hits ingest_events directly.
 
 ## Re-import policy
 
-Out-of-order backfill re-imports renumber seq (ruling R4 recomputes
-0..n-1 per run over the batch's events); collisions surface honestly as
-per-event id-conflict / seq-conflict refusals — first arrival is the fact
-and stored rows are never mutated. Same-dataset re-import replays through
-import_manifest ids and lands all-duplicate with zero rewrite. The README
-sentence is carried by Task 8; the canonical text lives in
-``argus/backend/ingest.py`` under the same heading.
+Same-dataset re-import replays through import_manifest ids and lands
+all-duplicate with zero rewrite. When the normalizer derives MORE events
+for the same rows than a previous (older-code) import stored — the v0.0.7
+artifact fan-out is exactly that case — the increment is TAIL-APPENDED
+(v0.0.7 T1, design §Goal-2): events whose event_id is already stored keep
+their stored seq and stored bytes verbatim (hash-set identity), and the
+new events land after max(stored)+1 per run; chronology is carried by
+occurred_at, never by renumbering. Out-of-order backfill rows follow the
+same rule on this path (duplicate + tail-append; seq churn is retired —
+the door's R1/R4 "first arrival wins, renumbering refused" semantics are
+UNCHANGED and still govern the direct POST /ingest face (canonical text
+lives in ``argus/backend/ingest.py`` under the same heading). The README
+sentence is carried by the v0.0.3 blade Task 8.
 
 Ruling R1 — id determinism across re-imports:
 ``argus.backend.storage.import_manifest`` maps
@@ -64,7 +70,7 @@ from typing import Iterator
 from ..events import new_event_id
 from .ingest import MAX_EVENTS, ingest_events
 from .runtimes_registry import lookup, spec_ids
-from .storage import Store, json_bytes_default
+from .storage import Store, json_bytes_default, stored_event_seqs
 
 __all__ = ["import_home", "derive_all", "main"]
 
@@ -172,7 +178,7 @@ def import_home(store: Store, home: Path, dataset_id: str | None = None,
         plan.append((raw, events))
         all_events.extend((raw, ev) for ev in events)
 
-    _assign_seq(all_events)
+    _assign_seq(all_events, store=store)
 
     for evs, tws in _run_batches(plan):
         batch: dict = {"events": evs, "origin": "historical_import",
@@ -242,22 +248,57 @@ def canonicalize_with(raw: dict, *, runtime: str = "hermes") -> list[dict]:
     return _runtime_spec(runtime).canonicalize(raw)
 
 
-def _assign_seq(all_events: list[tuple[dict, dict]]) -> None:
-    """R4: per run_id, integers 0..n-1 in (occurred_at, native row order,
-    position within the row) sequence. Input order is deterministic (raw
-    stream order), so equal keys keep stable manifest order on replay.
+def _assign_seq(all_events: list[tuple[dict, dict]], store=None) -> None:
+    """R4: per run_id, integers in (occurred_at, native row order, position
+    within the row) sequence. Input order is deterministic (raw stream
+    order), so equal keys keep stable manifest order on replay.
     v0.0.4 T1: the row-order tiebreak is each row's runtime's spec fn
-    (_row_order above) — identical values for hermes rows."""
+    (_row_order above) — identical values for hermes rows.
+
+    v0.0.7 T1 (design §Goal-2, builder-check #2): when a ``store`` is
+    given, an event whose ``event_id`` is ALREADY stored keeps its stored
+    seq — the replay never renumbers what landed first (first arrival is
+    the fact; the door's duplicate comparison then sees the stored bytes
+    verbatim). Only genuinely new events (the grown normalizer's
+    increments — artifact fan-out) are ordered by the classic R4 key and
+    appended after max(stored)+1, per run. An empty run (first import)
+    degenerates to the untouched 0..n-1 chronological numbering, so the
+    fresh-import bytes are byte-identical to every previous release."""
     by_run: dict[str, list] = {}
     for raw, ev in all_events:
         by_run.setdefault(ev["trace"]["run_id"], []).append((raw, ev))
-    for evs in by_run.values():
+    for run_id, evs in by_run.items():
         order = sorted(
             enumerate(evs),
             key=lambda pair: (pair[1][1]["occurred_at"],
                               _row_order(pair[1][0]), pair[0]))
-        for seq, (_, (_raw, ev)) in enumerate(order):
-            ev["seq"] = seq
+        stored = stored_event_seqs(store, run_id) if store is not None else {}
+        if not stored:
+            for seq, (_, (_raw, ev)) in enumerate(order):
+                ev["seq"] = seq
+            continue
+        if not any(ev["event_id"] in stored for _, (_raw, ev) in order):
+            # A run with stored events but ZERO id overlap in this batch
+            # is not a replay — it is the same HOME imported under a
+            # SECOND dataset_id (ruling R1's documented case). Pre-v0.0.7
+            # chronological numbering is kept: the door's honest
+            # id-conflict / seq-conflict refusals still fire — second
+            # datasets never silently merge into the first projection.
+            for seq, (_, (_raw, ev)) in enumerate(order):
+                ev["seq"] = seq
+            continue
+        max_seq = max(stored.values())
+        fresh = []
+        for _, (raw, ev) in order:
+            seq = stored.get(ev["event_id"])
+            if seq is not None:
+                ev["seq"] = seq          # stored position is the fact
+            else:
+                fresh.append(ev)
+        for tail, ev in enumerate(fresh, start=max_seq + 1):
+            # increments tail-append; the run's chronology rides
+            # occurred_at (§Goal-2), never the seq ledger.
+            ev["seq"] = tail
 
 
 def _tally(counts: dict, disposition: str) -> None:
@@ -306,7 +347,7 @@ def derive_all(store: Store, dataset_id: str | None = None) -> Iterator[dict]:
             ev["event_id"] = ids[i] if i < len(ids) else raw["raw_id"].rsplit("/", 1)[-1]
             ev["source"]["raw_ref"] = raw["raw_id"]
         all_events.extend((raw, ev) for ev in events)
-    _assign_seq(all_events)
+    _assign_seq(all_events, store=store)
     for _, ev in all_events:
         yield ev
 

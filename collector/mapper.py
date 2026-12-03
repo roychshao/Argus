@@ -56,6 +56,7 @@ import threading
 from datetime import datetime, timezone
 
 from argus.backend import runtimes_registry
+from argus.artifacts_grammar import artifact_candidates
 from argus.events import new_event_id
 
 from .skeleton import apply_tier
@@ -215,10 +216,22 @@ class CollectorMapper:
             raise ValueError("pre_tool_call without tool_name (contract-required "
                              "payload 'name' is never fabricated — iron law 2)")
         args = _json_args(kw.get("args"))
-        return [self._event("tool_call", "pre_tool_call", sid, kw,
-                            payload={"name": name,
-                                     "args_excerpt": _excerpt(args, _mapping["args_excerpt_len"])
-                                     if args else None})]
+        events = [self._event("tool_call", "pre_tool_call", sid, kw,
+                              payload={"name": name,
+                                       "args_excerpt": _excerpt(args, _mapping["args_excerpt_len"])
+                                       if args else None})]
+        # v0.0.7 T1 (Route A, live arm): the SAME grammar table the
+        # historical normalizer fans out from — fed the RAW kwargs args
+        # BEFORE _json_args serialization (Review Focus 2: the full
+        # object is in hand at emit time, so a path past the 200-char
+        # excerpt cap survives whole). tool_call first, then its
+        # artifacts, in table-key order.
+        for cand in artifact_candidates(name, kw.get("args")):
+            events.append(self._event("artifact", "pre_tool_call", sid, kw,
+                                      payload={"path": cand["path"],
+                                               "artifact_kind":
+                                                   cand["artifact_kind"]}))
+        return events
 
     def _post_tool_call(self, kw):
         sid = self._sid(kw)

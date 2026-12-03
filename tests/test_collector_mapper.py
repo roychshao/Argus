@@ -134,6 +134,89 @@ def test_tool_pre_post_pair_same_tool_call_id(status, want_ok):
     assert result["seq"] > call["seq"]
 
 
+# ------------------------------------------------------------ artifact fan-out (v0.0.7 T1)
+
+
+def test_pre_tool_call_write_file_returns_tool_call_then_artifacts():
+    m = _mk_mapper()
+    m.map_hook("on_session_start", session_id="s1")
+    evs = m.map_hook("pre_tool_call", session_id="s1", tool_name="write_file",
+                     args={"path": "notes.md", "content": "hello"},
+                     tool_call_id="call-w1", turn_id="t1")
+    assert [e["kind"] for e in evs] == ["tool_call", "artifact"]
+    call, art = evs
+    _assert_door_valid(call)
+    _assert_door_valid(art)
+    # payload == the canonical Artifact shape; summary stays absent
+    assert art["payload"] == {"path": "notes.md", "artifact_kind": "file"}
+    assert art["seq"] == call["seq"] + 1          # rides right behind
+    assert art["trace"] == call["trace"]          # same worker, same run
+    assert art["metadata"]["hook"] == "pre_tool_call"
+    assert art["metadata"]["tool_call_id"] == "call-w1"
+
+
+def test_pre_tool_call_artifact_path_complete_past_excerpt_cap():
+    # Review Focus 2 (live arm): the grammar is fed the kwargs dict BEFORE
+    # _json_args serializes it, so a long-content call still yields the
+    # whole path while args_excerpt rides capped at 200.
+    m = _mk_mapper()
+    m.map_hook("on_session_start", session_id="s1")
+    path = "/deep/dir/目标file.py"
+    evs = m.map_hook("pre_tool_call", session_id="s1", tool_name="patch",
+                     args={"old_string": "x" * 400, "new_string": "y",
+                           "path": path},
+                     tool_call_id="call-w2")
+    call, art = evs
+    assert len(call["payload"]["args_excerpt"]) == 200
+    assert art["payload"]["path"] == path
+
+
+def test_pre_tool_call_no_artifact_for_read_command_and_unknown_tools():
+    # Review Focus 3 (live arm): table misses fan out NOTHING — a single
+    # tool_call event, no exception path.
+    m = _mk_mapper()
+    m.map_hook("on_session_start", session_id="s1")
+    for tool, args in (("read_file", {"path": "a.py"}),
+                       ("terminal", {"command": "echo hi > /tmp/f"}),
+                       ("execute_code", {"code": "echo hi > /tmp/f"}),
+                       ("mystery_tool", {"path": "a.py"})):
+        evs = m.map_hook("pre_tool_call", session_id="s1", tool_name=tool,
+                         args=args, tool_call_id="c-" + tool)
+        assert [e["kind"] for e in evs] == ["tool_call"], tool
+
+
+def test_pre_tool_call_artifacts_carry_dispositions_through_the_door(tmp_path):
+    """Chaos/ledger extension (plan Step 5): every artifact the live arm
+    produces is a FIRST-CLASS door event — each produced event answers
+    with exactly one terminal disposition."""
+    from argus.backend import ingest
+    from argus.backend.storage import Store
+    m = _mk_mapper()
+    produced = []
+    produced += m.map_hook("on_session_start", session_id="s1")
+    for i in range(10):
+        produced += m.map_hook("pre_tool_call", session_id="s1",
+                               tool_name="write_file" if i % 2 else "patch",
+                               args={"path": f"f{i}.py", "content": "x",
+                                     "old_string": "a", "new_string": "b"},
+                               tool_call_id=f"k{i}")
+        produced += m.map_hook("post_tool_call", session_id="s1",
+                               tool_name="write_file" if i % 2 else "patch",
+                               result="written", status="ok",
+                               tool_call_id=f"k{i}")
+    store = Store(tmp_path / "art.db")
+    try:
+        status, body = ingest.ingest_events(store, {
+            "events": produced, "origin": "live"})
+        assert status == 200
+        assert [r["disposition"] for r in body["results"]] == \
+            ["accepted"] * len(produced), "every event has a terminal state"
+        arts = [e for e in produced if e["kind"] == "artifact"]
+        assert len(arts) == 10, "artifacts counted in the produced ledger"
+    finally:
+        store.close()
+
+
 def test_tool_events_carry_worker_trace_in_child_session():
     m = _mk_mapper()
     m.map_hook("on_session_start", session_id="root")

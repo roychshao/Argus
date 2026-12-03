@@ -40,6 +40,13 @@ from fixtures.fakeruntime import runtime as fake
 # /stats endpoint), THAT task updates this pin in its own commit, saying so
 # in its report — a silent edit here is exactly what this test exists to
 # catch (the plan's mutation knife: fake runtime touching storage.py -> RED).
+# UPDATE v0.0.7 T1 (as the pin comment instructs): STORAGE re-pinned
+# for the ONE additive read-only query stored_event_seqs(store,
+# run_id) — the replay tail-append helper (design 2026-12-03 §Goal-2;
+# plan Task 1). ZERO DDL, zero write paths, event-output rows and the
+# door untouched; the tail-append policy itself lives in importer.py
+# (outside the pinned core face). Pinned by
+# tests/test_importer_replay_tail.py. Any further drift is the lie.
 # UPDATE v0.0.6.1 micro-fix (this task, as the pin comment instructs):
 # APP_BASE re-pinned for the COMMENT-ONLY CORS security-note rewrite (review
 # R2 ruling — write door unchanged, preflight-gated POST bodies denied,
@@ -80,7 +87,7 @@ from fixtures.fakeruntime import runtime as fake
 # purpose: v0.0.4 touches the storage engine in zero lines; any drift
 # there is the extension lie this hash exists to catch.
 STORAGE_BASE_SHA256 = (
-    "6adfdac9846cf2bf63f4894bb3e449bf23e4cd5e6238c02dad7c25e793a509da")
+    "aa00a7e6f8397cf2b4d379414da56aef32435ff525d8415a653146a2493d6723")
 APP_BASE_SHA256 = (
     "f2e9c3ab15004e6ebebfc132d16120031c98b7f6e941e7058731fed5dcd88e86")
 

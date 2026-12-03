@@ -592,6 +592,137 @@ def test_run_id_derivation_identical_across_arms(tmp_path):
     assert all(e["trace"]["run_id"] == "p1" for e in store_events(db))
 
 
+# ------------------------------------------- dual-arm artifact equality
+
+
+def _artifact_home(tmp_path):
+    """One root + one child: write_file (root), patch (child), negatives
+    (read_file in root, execute_code redirect in child)."""
+    from conftest import (assistant, call, make_real_format_home, user)
+    return make_real_format_home(tmp_path / "home", sessions=[
+        {"id": "root", "started_at": "2026-01-01T10:00:00",
+         "ended_at": "2026-01-01T10:09:00", "end_reason": "cli_close",
+         "model": "m", "messages": [
+             user("produce the note", ts="2026-01-01T10:00:01"),
+             assistant(calls=[
+                 call("write_file", arguments={"path": "notes/root.md",
+                                               "content": "hi"},
+                      result={"ok": True}),
+                 call("read_file", arguments={"path": "x.py"},
+                      result={"ok": True})],
+                 ts="2026-01-01T10:01:00"),
+         ]},
+        {"id": "kid", "parent": "root", "started_at": "2026-01-01T10:02:00",
+         "ended_at": "2026-01-01T10:05:00", "end_reason": "agent_close",
+         "model": "m", "messages": [
+             user("patch the config", ts="2026-01-01T10:02:01"),
+             assistant(calls=[
+                 call("execute_code",
+                      arguments={"code": "echo hi > /tmp/trap"},
+                      result={"ok": True}),
+                 call("patch", arguments={"path": "cfg/app.toml",
+                                          "old_string": "a",
+                                          "new_string": "b"},
+                      result={"ok": True})],
+                 ts="2026-01-01T10:03:00"),
+         ]},
+    ])
+
+
+def _artifact_multiset(events):
+    """The convergence key (design §3.2): path x artifact_kind x worker —
+    ids/seq positions are path-dependent and deliberately NOT compared."""
+    from collections import Counter
+    return Counter((e["payload"]["path"], e["payload"]["artifact_kind"],
+                    e["trace"].get("worker_id"))
+                   for e in events if e["kind"] == "artifact")
+
+
+def test_dual_arm_artifact_multisets_are_equal(tmp_path):
+    """REVIEW FOCUS 5: one session driven through the importer arm vs the
+    collector (hooks) arm -> the artifact multisets converge equal.
+    The grammar table is the shared single source; this test is the
+    convergence proof, not another table test."""
+    home = _artifact_home(tmp_path)
+    ref_db = tmp_path / "ref.db"
+    res = import_home(Store(ref_db), home)
+    assert res["rejected"] == 0
+
+    db = tmp_path / "live.db"
+    store = Store(db)
+    m = CollectorMapper(rec_config(tmp_path))
+    door = direct_door(store)
+    live_events = []
+    live_events += m.map_hook("on_session_start", session_id="root",
+                              model="m")
+    live_events += m.map_hook("post_llm_call", session_id="root",
+                              user_message="produce the note",
+                              assistant_response="")
+    live_events += m.map_hook("pre_tool_call", session_id="root",
+                              tool_name="write_file",
+                              args={"path": "notes/root.md", "content": "hi"},
+                              tool_call_id="l1")
+    live_events += m.map_hook("post_tool_call", session_id="root",
+                              tool_name="write_file", result="written",
+                              status="ok", tool_call_id="l1")
+    live_events += m.map_hook("pre_tool_call", session_id="root",
+                              tool_name="read_file", args={"path": "x.py"},
+                              tool_call_id="l2")
+    live_events += m.map_hook("subagent_start", parent_session_id="root",
+                              child_session_id="kid",
+                              child_goal="patch the config")
+    live_events += m.map_hook("pre_tool_call", session_id="kid",
+                              tool_name="execute_code",
+                              args={"code": "echo hi > /tmp/trap"},
+                              tool_call_id="l3")
+    live_events += m.map_hook("pre_tool_call", session_id="kid",
+                              tool_name="patch",
+                              args={"path": "cfg/app.toml", "old_string": "a",
+                                    "new_string": "b"},
+                              tool_call_id="l4")
+    live_events += m.map_hook("post_tool_call", session_id="kid",
+                              tool_name="patch", result="patched",
+                              status="ok", tool_call_id="l4")
+    live_events += m.map_hook("subagent_stop", parent_session_id="root",
+                              child_session_id="kid",
+                              child_status="completed")
+    live_events += m.map_hook("on_session_end", session_id="root",
+                              completed=True, reason="cli_close")
+    status, body = door(live_events, "live")
+    assert status == 200
+    assert all(r["disposition"] == "accepted" for r in body["results"])
+    store.close()
+
+    imp = _artifact_multiset(store_events(ref_db))
+    liv = _artifact_multiset(store_events(db))
+    assert imp == liv
+    # both arms saw the same positives AND the same negatives (redirect
+    # execute_code + read_file produced nothing on either path)
+    assert imp == {("notes/root.md", "file", "root"): 1,
+                   ("cfg/app.toml", "file", "kid"): 1}
+
+
+def test_reconcile_arm_artifacts_flow_and_quiesce(tmp_path):
+    """builder-check #8 (third arm): the Reconciler shares spec.canonicalize
+    with the importer, so artifacts flow through its door automatically —
+    the same multiset as the importer arm, and the second tick quiesces
+    (no dead-letter/conflict surface once the ledger covers the rows)."""
+    home = _artifact_home(tmp_path)
+    ref_db = tmp_path / "ref.db"
+    import_home(Store(ref_db), home)
+
+    db = tmp_path / "rec.db"
+    store = Store(db)
+    rec = make_reconciler(tmp_path, home, store=store)
+    st1 = rec.tick()
+    assert st1["pushed"] > 0 and st1["rejected"] == 0
+    store.close()
+    assert _artifact_multiset(store_events(db)) == \
+        _artifact_multiset(store_events(ref_db))
+    st2 = make_reconciler(tmp_path, home, store=Store(db)).tick()
+    assert st2["pushed"] == 0, "artifact facts included, the arm quiesces"
+
+
 # ------------------------------------------------- chaos + SIGKILL (S3)
 
 BACKEND_SCRIPT = '''

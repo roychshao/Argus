@@ -657,3 +657,18 @@ class Store:
     def close(self) -> None:
         with self._lock:
             self._con.close()
+
+
+# --------------------------------------------------- read-only module helpers
+
+
+def stored_event_seqs(store: Store, run_id: str) -> dict[str, int]:
+    """v0.0.7 T1 (replay tail-append, design §Goal-2): {event_id: seq} for
+    one run's STORED canonical rows — a READ-ONLY query, zero DDL, zero
+    mutation. importer._assign_seq consults it so a re-import under a grown
+    normalizer never renumbers what is already stored (first arrival is
+    the fact; new facts land after max(stored)). The seq column is the
+    stored event JSON's mirror (storage-policy §3 — the JSON is the fact).
+    """
+    return {row[0]: row[1] for row in store._read(
+        "SELECT event_id, seq FROM canonical WHERE run_id = ?", (run_id,))}

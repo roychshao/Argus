@@ -153,6 +153,30 @@ def test_skeleton_drops_prose_keeps_structural_and_marker():
     assert "args_excerpt" not in tc        # no marker -> field omitted (iron law 2)
 
 
+def test_skeleton_artifact_keeps_path_strips_summary():
+    """v0.0.7 T1 pin (plan Step 6): skeleton.py needs ZERO code for the
+    artifact kind — TEXT_KEYS already strips `summary` (prose) and
+    `path`/`artifact_kind` are structural, so the current file already
+    enforces the privacy policy. This test locks that state into policy:
+    a reclassification of path into prose (or of artifact_kind) turns
+    this RED."""
+    ev = {"event_id": "0190a1b2-c3d4-7000-8000-0000000000aa",
+          "occurred_at": "2026-01-01T10:00:00+00:00",
+          "source": {"runtime": "hermes", "native_id": "1",
+                     "native_type": "message",
+                     "raw_ref": "raw://live/0190a1b2-c3d4-7000-8000-0000000000aa"},
+          "trace": {"run_id": "s1", "worker_id": "s1"},
+          "seq": 3, "kind": "artifact",
+          "payload": {"path": "notes/秘密.md", "artifact_kind": "file",
+                      "summary": "a prose summary of the file body"}}
+    assert skeletonize(ev)["payload"] == {"path": "notes/秘密.md",
+                                          "artifact_kind": "file"}
+    assert apply_tier(ev, "full") == ev          # full == identity control
+    sk = apply_tier(ev, "skeleton")
+    assert sk["payload"] == {"path": "notes/秘密.md", "artifact_kind": "file"}
+    assert "metadata" not in sk or sk["metadata"]["tier"] == "skeleton"
+
+
 def test_marker_extraction_is_the_whitelist_channel():
     args = json.dumps({"name": MARKER, "note": "x" * 300})
     assert extract_fingerprint_markers(args) == [MARKER]
