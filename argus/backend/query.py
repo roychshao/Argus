@@ -38,6 +38,7 @@ import re
 from datetime import datetime
 
 from .. import steps
+from ..artifacts_grammar import ARTIFACT_TOOLS, ARTIFACT_KIND_FILE, artifact_candidates
 from . import runtimes_registry as _registry
 from .storage import Store, json_bytes_default
 
@@ -425,13 +426,216 @@ def _steps_projection(store: Store, run_id: str,
                                       steps.VERIFICATION_PATTERNS))
 
 
+# ------------------------------------------------------- v0.0.7 T2 artifacts
+#
+# Design §3.3: the RunDetail `artifacts` roll-up is PURE derivation over
+# the SAME event list _facts already fetched (canonical_by_run paging) —
+# zero new SQL, zero second raw sweep; stage attribution REUSES the
+# steps_view this same run_detail assembly already computed (None when
+# the descriptor gate stays closed). The grammar import is read-only
+# consumption of T1's single truth source (arm-identical by construction).
+
+#: raw_ref prefix of the collector arm's per-event twin (mapper.py §1/323:
+#: raw://live/<the event's OWN uuid>). The live arm therefore has NO
+#: shared row handle between an artifact and its tool_call — the pairing
+#: falls back to the batch-adjacent preceding grammar-hit call of the
+#: same worker stream (T1 live fan-out returns [tool_call, *artifacts]
+#: as ONE arrival batch).
+_RAWREF_LIVE = _RAWREF_PREFIX + "live/"
+
+
+def _pair_tool_calls(evs: list[dict]) -> dict[str, bool | None]:
+    """tool_call event_id -> paired tool_result `ok` for ONE worker stream,
+    following the _tool_rows name-FIFO discipline (:160-187 — the pairing
+    key is the name, no call id on the canonical plane) but with the
+    v0.0.7 three-state honest answer:
+      True/False == a result event paired this call (verbatim payload ok);
+      None       == NO result event observed for this call (未觀察到 —
+                    never defaulted to False, never guessed True).
+    Groups come from _worker_groups, so streams never bleed (a main
+    result never answers a delegated worker's call)."""
+    index: dict[str, bool | None] = {}
+    for _wid, evs in _worker_groups(evs):
+        open_by_name: dict[str, list[str]] = {}
+        for ev in evs:
+            if ev["kind"] == "tool_call":
+                name = str(ev["payload"].get("name", ""))
+                index[ev["event_id"]] = None            # pending: no evidence
+                open_by_name.setdefault(name, []).append(ev["event_id"])
+            elif ev["kind"] == "tool_result":
+                name = str(ev["payload"].get("name", ""))
+                queue = open_by_name.get(name)
+                if queue:
+                    eid = queue.pop(0)
+                    index[eid] = bool(ev["payload"].get("ok", False))
+    return index
+
+
+def _artifact_stage(ts, worker_id, steps_view) -> str | None:
+    """§3.3 stage attribution: phase IF AND ONLY IF the artifact ts falls
+    inside that phase's span AND its worker is one of the phase's OWNING
+    instances (steps instances carry worker_id). Everything else is null
+    == 未觀察到 — no span (recognized run, timestampless instances), no
+    steps_view (descriptor gate closed), outside-span ts or a non-owner
+    worker never get an invented stage. Deterministic on overlap: rail
+    order, first containment wins."""
+    if steps_view is None or ts is None or worker_id is None:
+        return None
+    for phase in steps_view.get("phases", ()):
+        span = phase.get("span")
+        if not span or span.get("start") is None or span.get("end") is None:
+            continue                      # no invented clocks (steps §5.2)
+        owners = {inst.get("worker_id") for inst in phase.get("instances", ())}
+        if worker_id not in owners:
+            continue
+        try:
+            if _parse_ts(span["start"]) <= _parse_ts(ts) <= _parse_ts(span["end"]):
+                return phase.get("phase")
+        except (TypeError, ValueError):   # unparseable stamp: honest null
+            continue
+    return None
+
+
+def _slots_take(pool: list[dict]) -> dict | None:
+    """Consume one declaration slot from the grammar-hit call pool,
+    seq-ascending, OPAQUE (truncated-excerpt) calls first: an artifact
+    whose path matched no excerpt (lane 1) most plausibly rode a call
+    whose full args were too long for the excerpt — pairing it with an
+    opaque call carries the LEAST evidence contradiction. Parsed calls
+    with unconsumed slots are the ordinal fallback (path counts drifted).
+    Slot discipline (ledger F-T1-R1): ordinal within the pool, NEVER the
+    seq-adjacent neighbour."""
+    for c in pool:
+        if c["opaque"] and not c["used"]:
+            c["used"] = True
+            return c
+    for c in pool:
+        if not c["opaque"] and c["remaining"]:
+            c["remaining"].pop(0)
+            return c
+    return None
+
+
+def _artifacts_view(events: list[dict], steps_view,
+                    pair_index: dict[str, bool | None]) -> list[dict] | None:
+    """RunDetail `artifacts` (design §3.3, plan T2 Interfaces).
+
+    Returns None when the run carries ZERO artifact events (iron law 2 —
+    the key stays absent, an empty list never ships). Otherwise one
+    entry per distinct path, first-occurrence (seq) order, occurrences
+    seq-ascending:
+
+      {path, kind, occurrences:[{event_id, seq, occurred_at, worker_id,
+                                 ok, call_name, stage}]}
+
+    Pairing artifact -> declaring tool_call (three lanes, evidence
+    first, all of them ordinal — NEVER a seq-adjacency assumption,
+    F-T1-R1 binding because T1 fans artifacts to the ROW TAIL):
+      1. evidence:  the call's args_excerpt parses and DECLARES this
+                    path (artifact_candidates over the excerpt — the
+                    grammar, not a substring hunt);
+      2. raw_ref:   same source row, grammar-hit calls (name in
+                    ARTIFACT_TOOLS), seq-ordinal — the historical arm
+                    where a truncated excerpt hid the path;
+      3. live:      raw://live/ twin (per-event, no shared row handle) —
+                    nearest preceding unconsumed grammar-hit call of the
+                    same worker stream.
+    A call outside ARTIFACT_TOOLS is never a pairing target (reads
+    declare nothing — 不抽不猜). `ok` is the PAIRED call's answer from
+    pair_index (_pair_tool_calls); unpaired or unanswered == null.
+    `kind`: the event's artifact_kind verbatim when present; the generic
+    ARTIFACT_KIND_FILE otherwise — both arms emit only that constant
+    (ADR-0001), so absence carries no different fact (F-T1-R3
+    absent-as-null discipline; no KeyError on summary anywhere here).
+    """
+    root = events[0]["trace"]["run_id"] if events else ""
+    if not any(ev["kind"] == "artifact" for ev in events):
+        return None                    # artifact-free run: cheap, key stays absent
+    pool: dict[str, list[dict]] = {}
+    for _wid, evs in _worker_groups(events):
+        for ev in sorted(evs, key=lambda e: e["seq"]):
+            if ev["kind"] != "tool_call":
+                continue
+            name = str(ev["payload"].get("name", ""))
+            if name not in ARTIFACT_TOOLS:
+                continue            # table miss: declares nothing, pairs nothing
+            excerpt = ev["payload"].get("args_excerpt")
+            remaining = [c["path"] for c in artifact_candidates(name, excerpt)] \
+                if isinstance(excerpt, str) and excerpt else []
+            opaque = bool(remaining) is False and not (
+                isinstance(excerpt, str) and excerpt and _excerpt_parses(excerpt))
+            wid = str(ev["trace"].get("worker_id") or root)
+            pool.setdefault(wid, []).append({
+                "eid": ev["event_id"], "name": name, "seq": ev["seq"],
+                "raw_ref": ev["source"].get("raw_ref", ""),
+                "remaining": remaining, "used": False, "opaque": opaque,
+            })
+    entries: dict[str, dict] = {}
+    for ev in sorted(events, key=lambda e: e["seq"]):
+        if ev["kind"] != "artifact":
+            continue
+        payload = ev["payload"]
+        path = payload.get("path")
+        if not isinstance(path, str) or not path:
+            continue        # contract-invalid artifact: no evidence, no guess
+        wid = str(ev["trace"].get("worker_id") or root)
+        stream = pool.get(wid, ())
+        mate = None
+        for c in stream:                      # lane 1 — evidence
+            if not c["opaque"] and path in c["remaining"]:
+                c["remaining"].remove(path)
+                mate = c
+                break
+        if mate is None:                      # lane 2 — same source row
+            mate = _slots_take([c for c in stream
+                                if c["raw_ref"] == ev["source"].get("raw_ref")])
+        if mate is None and str(ev["source"].get("raw_ref", "")) \
+                .startswith(_RAWREF_LIVE):    # lane 3 — live adjacency
+            earlier = [c for c in stream if c["seq"] < ev["seq"]]
+            mate = _slots_take(sorted(earlier, key=lambda c: c["seq"],
+                                      reverse=True))
+        entry = entries.setdefault(path, {
+            "path": path,
+            "kind": payload.get("artifact_kind") or ARTIFACT_KIND_FILE,
+            "occurrences": [],
+        })
+        entry["occurrences"].append({
+            "event_id": ev["event_id"],
+            "seq": ev["seq"],
+            "occurred_at": ev["occurred_at"],
+            "worker_id": wid,
+            "ok": pair_index.get(mate["eid"]) if mate else None,
+            "call_name": mate["name"] if mate else None,
+            "stage": _artifact_stage(ev["occurred_at"], wid, steps_view),
+        })
+    return list(entries.values()) or None
+
+
+def _excerpt_parses(excerpt: str) -> bool:
+    """True when the excerpt is COMPLETE JSON (an object or the bytes
+    envelope) — the opaque/evidence distinction. artifact_candidates
+    returns [] for BOTH a truncated string and a parseable dict without
+    table keys; without this probe a parsed-but-empty excerpt would be
+    treated as a declaration slot and steal an ordinal pairing."""
+    try:
+        obj = json.loads(excerpt)
+    except (ValueError, TypeError, RecursionError):
+        return False
+    return isinstance(obj, (dict, list, str, int, float, bool, type(None)))
+
+
 def run_detail(store: Store, run_id: str) -> dict:
     """GET /api/v1/runs/{run_id} — RunDetail == openapi shape (R-L); stages
     expose the public fields only (the internal _runtime tag is filtered).
     v0.0.6 additive: recognition always rides (string, §5.4); steps and
     verification_hints appear TOGETHER and only when the run's methodology
     resolves to a registered descriptor (_steps_projection gate) — absent
-    keys, never null/empty degradation (§5.1, review focus 4)."""
+    keys, never null/empty degradation (§5.1, review focus 4).
+    v0.0.7 additive (design §3.3): `artifacts` — the query-time artifact
+    roll-up of the run's `artifact` events (stage attribution REUSES the
+    steps_view computed right below; zero new SQL, zero second raw sweep).
+    Appears ONLY when the run carries artifact events — absence == zero
+    facts, an empty list never ships (iron law 2)."""
     f = _facts(store, run_id)
     detail = {
         "run_id": run_id,
@@ -449,6 +653,10 @@ def run_detail(store: Store, run_id: str) -> dict:
         detail["steps"] = steps_view
     if hints is not None:
         detail["verification_hints"] = hints
+    artifacts = _artifacts_view(f["events"], steps_view,
+                                _pair_tool_calls(f["events"]))
+    if artifacts:
+        detail["artifacts"] = artifacts
     return detail
 
 

@@ -34,8 +34,17 @@ REPO = Path(__file__).resolve().parent.parent
 REDLINE_SENTINELS = {
     "collector/spool.py":
         "968f85e14d80d7311e2acd286bc0e6312c4386c20038c3a610948a63ed83642e",
+    # RE-PIN v0.0.7 T2 (this blade, per the protocol above): the ONLY
+    # legitimate openapi edit is the OWNER-approved ledger-R7 additive
+    # artifacts touch — RunDetail +`artifacts` (optional READ key,
+    # required list untouched) + the two new components
+    # ArtifactEntry/ArtifactOccurrence. Event Protocol / Ingest /
+    # payload-by-kind bytes stay zero-diff, proven per-component by
+    # tests/test_contracts.py::test_event_protocol_and_ingest_components_hash_pinned_to_base
+    # (aggregate digest NOT re-pinned there — the new components are
+    # absent at BASE and excluded as additive defs).
     "contracts/argus.openapi.yaml":
-        "17c779bdebd2702375198feaf057a40066cadaf46078db76991b13c6729fce59",
+        "19665a6a842e1c3e6a4ed953a10674e773fdf43b39c198e3f786c34c0fbe6f2d",
     "argus/backend/normalizers/maps/hermes.toml":
         "5c1b33c148a59081d9c8d0768b3bc1cde8a0feae6e0a79c8b2df34334974fe27",
 }

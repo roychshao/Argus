@@ -304,10 +304,12 @@ def test_run_detail_matches_run_to_dict_shape():
     # ONE documented ADDITIVE difference (AMENDMENT 2026-12-02, v0.0.6,
     # OWNER-approved; semantic-pipeline §10-§11): the three optional READ
     # keys recognition/steps/verification_hints join the trace.py mirror.
-    # ANY other drift still fails this exact-equality assert.
+    # v0.0.7 T2 (AMENDMENT 2026-12-03, R7 OWNER-approved, design §3.3):
+    # the optional READ key `artifacts` joins them. ANY other drift still
+    # fails this exact-equality assert.
     assert set(props) == ((set(Run("s").to_dict()) - {"session_id"})
                           | {"run_id", "dev_activity", "recognition",
-                             "steps", "verification_hints"})
+                             "steps", "verification_hints", "artifacts"})
     stage = props["stages"]["items"]
     assert set(stage["properties"]) == set(Stage().to_dict())
     worker = stage["properties"]["worker"]
@@ -460,6 +462,13 @@ def test_integration_contract_exists_with_pinned_sections():
 BASE = "7a91152"  # v0.0.6 T1+T2 merged; amendment text pins its hashes
 
 AMENDED = {"RunDetail", "InterpretationRecord"}
+#: v0.0.7 T2 (R7, OWNER-approved): the artifacts read-model ships TWO NEW
+#: named components. They are additive — they never existed at BASE — so
+#: they join the AMENDED exclusion from the frozen aggregate digest
+#: WITHOUT re-pinning it: the digest still proves every PRE-EXISTING
+#: component byte-identical vs BASE 7a91152 (AC-4: contracts/ diff is
+#: exactly the artifacts touch — RunDetail property + these two defs).
+V007_NEW_COMPONENTS = {"ArtifactEntry", "ArtifactOccurrence"}
 EDITABLE_EXCUSE = ("ledger-R5 amendment 2026-12-02: only these two schemas "
                    "may carry additive READ keys")
 
@@ -511,8 +520,9 @@ FROZEN_STEPS_SHAPE = {
 
 
 def test_event_protocol_and_ingest_components_hash_pinned_to_base():
-    frozen = {n: s for n, s in Schemas.items() if n not in AMENDED}
-    assert not set(frozen) ^ set(Schemas) - AMENDED  # roster sanity
+    frozen = {n: s for n, s in Schemas.items()
+              if n not in AMENDED and n not in V007_NEW_COMPONENTS}
+    assert not set(frozen) ^ (set(Schemas) - AMENDED - V007_NEW_COMPONENTS)  # roster sanity
     agg = hashlib.sha256(_canon(frozen).encode()).hexdigest()
     assert agg == FROZEN_AGGREGATE_SHA256_BASE, (
         "AMENDED-schema-EXCLUSIVE touch detected on the frozen surface — "
@@ -536,7 +546,7 @@ def test_amendment_adds_optional_keys_only():
         assert "recognition" in sch["properties"], f"{name}: recognition key"
         assert "recognition" not in sch["required"], EDITABLE_EXCUSE
     rd = Schemas["RunDetail"]
-    for key in ("steps", "verification_hints"):
+    for key in ("steps", "verification_hints", "artifacts"):
         assert key in rd["properties"], f"RunDetail missing {key}"
         assert key not in rd["required"], EDITABLE_EXCUSE
     rec = rd["properties"]["recognition"]
@@ -805,3 +815,133 @@ def test_semantic_pipeline_amendment_sections_landed():
     assert "## 1. §Record" in text and "## 8. §Store" in text
     # UI wording is presentation, NOT contract (Roy 修正 2 registered)
     assert "非契約" in text or "not contractual" in text.lower()
+
+
+# ============================================================================
+# v0.0.7 Task 2 — contract amendment 2026-12-03 (R7, OWNER-approved additive;
+# design §3.3): RunDetail +`artifacts` (OPTIONAL READ key, required list
+# untouched — it appears ONLY when the run carries artifact events, an empty
+# list never ships) and two NEW named components ArtifactEntry /
+# ArtifactOccurrence. Same three faces as the v0.0.6 block:
+#   (i)  the frozen aggregate digest is NOT re-pinned: the new components
+#        join the exclusion as additive defs absent at BASE, so the digest
+#        still proves the whole pre-existing surface byte-identical;
+#   (ii) the REAL Task-2 wire output (built in-process through
+#        ingest_events -> Store -> run_detail, artifact-carrying) validates
+#        strict, and the artifact-free form stays valid (absence tolerated);
+#   (iii) reject: ghost keys at both nested levels, garbage enum-ish values.
+# ----------------------------------------------------------------------------
+
+T7_TS = "2026-05-01T00:00:%02d+00:00"
+
+
+def _t7_mk_event(run, seq, kind, payload, worker=None):
+    return _t3_mk_event(run, seq, kind, payload, T7_TS % seq, worker=worker)
+
+
+@pytest.fixture
+def t7_wire(tmp_path):
+    """One run WITH artifacts through the genuine doors (live-arm refs;
+    artifact payload carries NO summary key — the stored shape per ledger
+    F-T1-R3, absent-as-null on the read face). SYNTHETIC."""
+    store = Store(tmp_path / "argus.db")
+    ingest_events(store, _t3_batch(
+        _t7_mk_event("t7rail", 0, "run_started", {"title": "rail",
+                                                  "model": "m"}),
+        _t7_mk_event("t7rail", 1, "tool_call",
+                     {"name": "write_file",
+                      "args_excerpt": '{"path": "/out.md", "content": "hi"}'}),
+        _t7_mk_event("t7rail", 2, "artifact",
+                     {"path": "/out.md", "artifact_kind": "file"}),
+        _t7_mk_event("t7rail", 3, "tool_result",
+                     {"name": "write_file", "ok": True,
+                      "text_excerpt": "ok"}),
+        _t7_mk_event("t7rail", 4, "tool_call",
+                     {"name": "patch", "args_excerpt": '{"path": "/out.md"}'},
+                     worker="t7w"),
+        _t7_mk_event("t7rail", 5, "artifact",
+                     {"path": "/out.md", "artifact_kind": "file"},
+                     worker="t7w"),
+        # deliberately NO result for the worker's patch — ok must ship
+        # null (未觀察到), never a success default (Review Focus 4).
+        _t7_mk_event("t7rail", 6, "run_status", {"status": "done"}),
+    ))
+    detail = run_detail(store, "t7rail")
+    store.close()
+    return detail
+
+
+def test_real_wire_run_detail_with_artifacts_validates_strict(t7_wire):
+    detail = t7_wire
+    assert [e["path"] for e in detail["artifacts"]] == ["/out.md"]
+    errors = list(validator("RunDetail").iter_errors(detail))
+    assert not errors, "; ".join(map(error_text, errors))
+
+
+def test_artifact_free_run_still_validates(t3_wire):
+    """The other form of the strict sample (plan T2 Step 3): NO artifacts
+    key at all stays legal — additive-optional tolerance both ways."""
+    detail, _ = t3_wire
+    assert "artifacts" not in detail
+    errors = list(validator("RunDetail").iter_errors(detail))
+    assert not errors, "; ".join(map(error_text, errors))
+
+
+def test_v007_amendment_required_lists_untouched_and_components_registered():
+    assert "artifacts" not in Schemas["RunDetail"]["required"]
+    for name in V007_NEW_COMPONENTS:
+        assert name in Schemas, f"{name}: the approved components exist"
+        assert Schemas[name]["additionalProperties"] is False
+
+
+def test_artifacts_shape_frozen_verbatim():
+    art = Schemas["RunDetail"]["properties"]["artifacts"]
+    assert art["type"] == "array"
+    assert art["items"] == {"$ref": "#/components/schemas/ArtifactEntry"}
+    entry = Schemas["ArtifactEntry"]
+    assert entry["type"] == "object" and entry["additionalProperties"] is False
+    assert set(entry["properties"]) == {"path", "kind", "occurrences"}
+    assert set(entry["required"]) == {"path", "kind", "occurrences"}
+    occ = entry["properties"]["occurrences"]
+    assert occ["type"] == "array" and occ["minItems"] == 1
+    assert occ["items"] == {"$ref": "#/components/schemas/ArtifactOccurrence"}
+    item = Schemas["ArtifactOccurrence"]
+    assert item["type"] == "object" and item["additionalProperties"] is False
+    fields = {"event_id", "seq", "occurred_at", "worker_id", "ok",
+              "call_name", "stage"}
+    assert set(item["properties"]) == fields
+    assert set(item["required"]) == fields            # null-valued, never absent
+    props = item["properties"]
+    assert props["ok"]["type"] == ["boolean", "null"]
+    assert props["call_name"]["type"] == ["string", "null"]
+    assert props["stage"]["type"] == ["string", "null"]
+    assert props["occurred_at"]["type"] == ["string", "null"]
+    assert props["worker_id"]["type"] == "string"
+    assert props["seq"]["type"] == "integer" and props["seq"]["minimum"] == 0
+    assert "pattern" in props["event_id"]             # UUIDv7 like every ref
+
+
+def test_artifacts_reject_undeclared_extra_keys(t7_wire):
+    detail = t7_wire
+    assert validator("RunDetail").is_valid(detail)
+
+    def mutate_entry(bad):
+        bad["artifacts"][0]["ghost_key"] = 1
+    _t3_reject(detail, "artifacts[i]", mutate_entry)
+
+    def mutate_occ(bad):
+        bad["artifacts"][0]["occurrences"][0]["ghost_key"] = 1
+    _t3_reject(detail, "artifacts[i].occurrences[j]", mutate_occ)
+
+
+def test_artifact_ok_null_surfaces_and_garbage_rejected(t7_wire):
+    detail = t7_wire
+    occs = detail["artifacts"][0]["occurrences"]
+    assert [o["ok"] for o in occs] == [True, None]    # RF4: unanswered == null
+    assert occs[1]["worker_id"] == "t7w"
+    assert occs[1]["call_name"] == "patch"
+    bad = json.loads(json.dumps(detail))
+    bad["artifacts"][0]["occurrences"][0]["ok"] = "banana"
+    errors = list(validator("RunDetail").iter_errors(bad))
+    assert errors and any("banana" in error_text(e) for e in errors), \
+        "; ".join(map(error_text, errors))
