@@ -9,8 +9,8 @@ are cite-copied verbatim from their HEAD sources (marked below).
 Determinism: zero RNG, zero clock, zero env reads — every fact enumerated.
 `python3 build.py` and a second `python3 build.py` produce byte-identical
 dataset.jsonl; `--check` regenerates in memory and re-validates the file on
-disk (schema + per-category counts + gold-in-options + 6K state_doc budget
-+ byte equality).
+disk (schema + checks[].grammar_row presence + per-category counts +
+gold-in-options + 6K state_doc budget + byte equality).
 
 Gold policy (the "honest rules baseline"): wherever the product rule is a
 pure function of the rules_view fields (R14' verification law, §5.4
@@ -40,8 +40,17 @@ Cite-copied product facts (HEAD 0581e85 + ruling R14'/R15 ledger):
   * argus/steps.py classify_recognition   -> §5.4 ladder incl. ambiguous
   * argus/steps.py _STATUS_VERDICT        -> ok|error|blocked|cancelled
   * argus/steps.py SELF_REPORT_RE         -> the self-report surface
-  * argus/check_grammars.py (T3, stashed; rows recovered from the build
-    pycache) -> the 7 CHECK_SUMMARY_GRAMMARS rows + FAILURE_SUMMARY_RE
+  * argus/check_grammars.py (T3, stashed; rows RECOVERED VERBATIM from the
+    stash's third (untracked) parent, blob
+    09919bd443ec219d4c3d87ec289e88009ae46fb0, via read-only
+    `git show 'stash@{0}^3:argus/check_grammars.py'` -- the stash was never
+    popped) -> the 7 CHECK_SUMMARY_GRAMMARS rows + FAILURE_SUMMARY_RE.
+    v0.0.7.1.1 amendment: the first cite-copy was recovered from a build
+    pycache whose eslint/tsc rows had drifted from the stash source
+    (broad `.*` match, no zero-failure guard); rows below are now the
+    stash text verbatim and the 8 gold labels that depended on the drift
+    (unk-033..unk-040) were re-derived under the real law -- see the
+    CHANGELOG section of CATEGORY-SPEC.md.
   * R14' three-tier law: exit_code!=0 -> failed; metadata status error ->
     failed; exit_code==0 and ok -> summary-grammar evidence else
     not_observed.  Source priority status > exit_code > ok > prose.
@@ -100,8 +109,20 @@ SELF_REPORT_RE = re.compile(
     re.IGNORECASE)
 
 # cite-copy argus/check_grammars.py (v0.0.7.1 T3 / R15): 7 registered rows.
+# RECOVERED VERBATIM from stash@{0}^3:argus/check_grammars.py (blob
+# 09919bd443ec219d4c3d87ec289e88009ae46fb0) in the v0.0.7.1.1 dataset
+# amendment — the previous pycache-face eslint/tsc rows (broad `.*`, no
+# zero-failure guard) are corrected to the stash silence-tool contract
+# below.  Only the table NAME differs from the source (GRAMMAR_ROWS vs
+# CHECK_SUMMARY_GRAMMARS); patterns/flags/comments are the stash text.
 # A prose summary upgrades an exit0∧ok result to `passed` ONLY through a
 # registered row; no row matches -> not_observed (always honest).
+#: Shared fragment: an EMPTY output-string field in any serialization
+#: plane of the twin (plain `"output": ""` or the JSON-in-JSON
+#: `\"output\": \"\"` escape ladder) — the silence tools' success face.
+_EMPTY_FIELD = (r'(?:\\)*"(?:output|text_excerpt)(?:\\)*"'
+                r'\s*:\s*(?:\\)*"(?:\\)*"')
+
 GRAMMAR_ROWS = [
     {"check": "test", "tool": "pytest",
      "pattern": r"(?s)\bpytest\b.*\b[1-9]\d* passed\b",
@@ -116,13 +137,38 @@ GRAMMAR_ROWS = [
      "pattern": r"(?s)\bcargo test\b.*test result:\s*ok\.\s[1-9]\d* passed",
      "requires_zero_failure": True},
     {"check": "test", "tool": "go",
-     "pattern": r"(?s)\bgo test\b.*\bok[\s\\t]+[\w./-]+",
+     # `ok  <pkg> <dur>` — tab-separated; the corpus carries both the
+     # escaped and the unescaped planes, so tolerate either seam.
+     "pattern": "(?s)\\bgo test\\b.*\\bok[\\s\\\\t]+[\\w./-]+",
      "requires_zero_failure": True},
     {"check": "lint", "tool": "eslint",
-     "pattern": r"(?s)\beslint\b.*", "requires_zero_failure": False},
+     # eslint's clean run prints nothing: an EMPTY output field in the
+     # twin (either serialization plane, quote-escaping tolerant) + no
+     # problem/error counts anywhere in the corpus.
+     "pattern": ("(?s)\\beslint\\b.*" + _EMPTY_FIELD),
+     "requires_zero_failure": True},
     {"check": "build", "tool": "tsc",
-     "pattern": r"(?s)\btsc\b.*", "requires_zero_failure": False},
+     # tsc's clean run prints nothing (failures print `error TS####`,
+     # already a FAILURE_SUMMARY_RE token).
+     "pattern": ("(?s)\\btsc\\b.*" + _EMPTY_FIELD),
+     "requires_zero_failure": True},
 ]
+
+
+def _assert_rows_are_stash_law():
+    """Law-version pin (v0.0.7.1.1 amendment): the silence-tool rows must
+    keep the stash T3 contract — empty-output-field pattern +
+    zero-failure guard.  Fails loudly if the rows ever drift back toward
+    the pycache face.  Called from generate(), so both `build.py` and
+    `build.py --check` enforce it."""
+    rows = {r["tool"]: r for r in GRAMMAR_ROWS}
+    assert len(GRAMMAR_ROWS) == 7 and set(rows) == {
+        "pytest", "vitest", "jest", "cargo", "go", "eslint", "tsc"}
+    for tool in ("eslint", "tsc"):
+        row = rows[tool]
+        assert row["requires_zero_failure"] is True, tool
+        assert "output" in row["pattern"] and "text_excerpt" in row[
+            "pattern"], "%s row lost the silence-tool empty-field contract" % tool
 
 # cite-copy argus/check_grammars.py FAILURE_SUMMARY_RE
 FAILURE_SUMMARY_RE = re.compile(
@@ -1128,12 +1174,19 @@ def gen_unk(ci):
                       ("tsc", "tsc -p tsconfig.json")][k % 2]
         txt = (["✖ 0 problems (0 errors, 0 warnings)"] if tool == "eslint"
                else ["Build succeeded.", "0 error(s)"])
-        add([run_started(), tc("terminal", args),
-             tr("terminal", txt, ok=True, exit=0, mstatus="ok",
-                tcid="tc-c%d" % k),
-             run_status("done")], "passed",
-            "lint-grammar-visible" if tool == "eslint" else
-            "build-grammar-visible")
+        events = [run_started(), tc("terminal", args),
+                  tr("terminal", txt, ok=True, exit=0, mstatus="ok",
+                     tcid="tc-c%d" % k),
+                  run_status("done")]
+        # v0.0.7.1.1 gold RE-DERIVATION under the verbatim stash rows
+        # (blob 09919bd4...): the silence-tool rows promote to `passed`
+        # only on an EMPTY output-field twin; this corpus carries prose
+        # summary lines and no empty-field twin, so the honest R14'-tier3
+        # verdict is not_observed (old gold: `passed`, a product of the
+        # pycache-face broad rows -- see CATEGORY-SPEC.md CHANGELOG).
+        add(events, verdict_from_events(events),
+            "lint-silent-tool-not-observed" if tool == "eslint" else
+            "build-silent-tool-not-observed")
     assert n == PER_CATEGORY, n
     return items
 
@@ -1377,6 +1430,7 @@ GENS = [gen_trc, gen_evs, gen_tdd, gen_act, gen_spw, gen_srp, gen_unk,
 
 
 def generate():
+    _assert_rows_are_stash_law()
     items = []
     for ci, g in enumerate(GENS):
         batch = g(ci)
@@ -1413,6 +1467,12 @@ def validate_disk(text):
         counts[it["category"]] += 1
         assert set(it) == {"id", "category", "state_doc", "questions",
                            "provenance", "rules_view"}, it["id"]
+        # v0.0.7.1.1 schema-additive contract: every check row carries the
+        # registered-grammar answer (`grammar_row`) computed under the
+        # verbatim stash rows, so the rules arm never needs prose beyond
+        # rules_view to know WHICH row (if any) promoted the occurrence.
+        for c in it["rules_view"].get("checks", []):
+            assert "grammar_row" in c, (it["id"], "checks[].grammar_row")
         assert len(it["state_doc"]) <= STATE_DOC_BUDGET
         for qq in it["questions"]:
             assert qq["gold"] in qq["options"], (it["id"], qq["qid"])

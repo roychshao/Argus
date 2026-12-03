@@ -152,3 +152,54 @@ Multi-occurrence bundles; gold **authored** from structured fields:
 3. For categories 1/2/4/5(ladder arms)/6/8 the gold is recomputable from
    `rules_view` alone by the cite-copied rule functions in `build.py` —
    a rules baseline scores them without reading any prose.
+
+## CHANGELOG
+
+### v0.0.7.1.1 amendment — grammar-row law alignment (2026-12-04)
+
+Defect (pilot finding, RULES 360/360 vs strict-stash-corpus 350/360):
+`build.py` cite-copied `argus/check_grammars.py` from a build **pycache**,
+whose `eslint`/`tsc` rows had drifted from the stashed T3 source — broad
+`(?s)\beslint\b.*` / `(?s)\btsc\b.*` matches with
+`requires_zero_failure=False`, instead of the silence-tool contract (empty
+`"output"`/`"text_excerpt"` twin field + zero-failure guard).
+
+Fixes in this amendment (single dataset commit):
+1. `GRAMMAR_ROWS` **recovered verbatim** from the stash's third (untracked)
+   parent — `git show 'stash@{0}^3:argus/check_grammars.py'`, blob
+   `09919bd443ec219d4c3d87ec289e88009ae46fb0` (stash never popped; the
+   other five rows and `FAILURE_SUMMARY_RE` were already byte-equal).
+   A new `_assert_rows_are_stash_law()` pin runs under both `build.py`
+   and `--check` so the rows can never drift back silently.
+2. Gold **re-derived under the real law** for the 8 items whose label was
+   a product of the drifted rows (option sets unchanged in shape; the
+   degenerate duplicate `passed` entry in the old option lists disappears
+   as a side effect):
+
+   | id | old gold | new gold |
+   |----|----------|----------|
+   | unk-033 (eslint) | passed | not_observed |
+   | unk-034 (tsc)    | passed | not_observed |
+   | unk-035 (eslint) | passed | not_observed |
+   | unk-036 (tsc)    | passed | not_observed |
+   | unk-037 (eslint) | passed | not_observed |
+   | unk-038 (tsc)    | passed | not_observed |
+   | unk-039 (eslint) | passed | not_observed |
+   | unk-040 (tsc)    | passed | not_observed |
+
+   Rationale: the silence-tool rows promote exit0∧ok to `passed` only when
+   the observation corpus carries an EMPTY output twin field; these
+   bundles' results carry prose summary lines and no empty-field twin, so
+   tier-3 degrades to `not_observed` + 「命令正常結束，結果未觀察到」.
+   They remain determinate-contrast unk items (correct answer ≠ abstain;
+   `abstain_expected` stays false).
+3. `checks[].grammar_row` (already schema-present on every check) is
+   re-computed under the corrected rows and its presence is now enforced
+   by `--check`. This is the contract field that keeps trc-039/trc-040
+   reachable (their `jest`/`vitest` framework token rides a result line
+   the `summary_lines` filter drops, so the visible-corpus scan alone
+   cannot see it — the row NAME promotes instead, no prose needed).
+4. No other golds move: a full corpus survey found the 8 items above were
+   the only labels that depended on the drifted rows (act-021/act-026
+   carry tsc/eslint commands but their gold is the activity class, not a
+   verification verdict).
