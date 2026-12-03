@@ -11,7 +11,7 @@
 ## Tasks
 | # | 狀態 | implementer | reviewer | settlement |
 |---|------|-------------|----------|------------|
-| T1 | pending | — | — | — |
+| T1 | implementer done (`a4b66ec`; 582+1，紅線 diff 空，deviations D1 row-tail／D2 replay-scoping) | review 進行中 (deleg_be68798a) | — |
 | T2 | pending | — | — | — |
 | T3 | pending | — | — | — |
 | T4 | pending | — | — | — |
