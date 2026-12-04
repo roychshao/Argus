@@ -214,7 +214,7 @@ export function statsViewModel(
     label: "基礎指標",
     value: isNum(data?.tool_calls_total) ? String(data!.tool_calls_total)
                                          : NOT_AVAILABLE,
-    hint: tripHint("tool_calls_total"),
+    hint: tripHint("tool_calls_total") ?? undefined,
     rows: [
       { label: "工具呼叫", value: isNum(data?.tool_calls_total)
           ? String(data!.tool_calls_total) : NOT_AVAILABLE,

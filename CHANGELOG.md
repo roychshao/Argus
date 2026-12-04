@@ -4,7 +4,32 @@ All versions ship as local annotated tags on branch history (no remote);
 detail per blade lives in `docs/ROADMAP.md` and
 `docs/superpowers/plans/*-ledger.md`.
 
-## v0.0.7.1 — Superpowers Observability Deepening — in progress (per-blade)
+## v0.0.7.1 — Superpowers Observability Deepening — 已完成（待 tag；五刀 T1–T5）
+
+- **裁決登記**（本版生效）：**R14′**（Roy 12/03 修訂三層訊號法——exit≠0 必
+  failed（含 pytest 5）；`status==error` 最高；exit==0∧ok 只證明**跑完**，
+  `passed` 需結果摘要證據（≥1 執行∧0 失敗），無摘要→not_observed＋basis
+  「命令正常結束，結果未觀察到」；原話『失敗要看測試的結果，而非工具執行
+  情況』）；**R15**（衍生碼零工具名——結構欄位走通用 schema 探測，prose
+  摘要升級走註冊表 `argus/check_grammars.py`，加框架＝加一列＋一釘）；
+  **R16**（v0.0.7.1.1：RAM 不足時 4B 不硬撐，0.8B 全量為底盤，缺跑照實
+  登記不影響 benchmark 合法性）；**R17**（benchmark 的 rules 臂一律讀
+  commit `0432459` 之 T3 法——原 stash@{0} 引用因 stash  dropped 改永久
+  位址，cite sha 入檔；F-T3-R5 復點同）。措辭法增補（F-T4-R4 裁決）：
+  **Agent 自述永不支撐 outcome 徽章**——self_reported 記錄在 UI rollup 計
+  為證據缺口，全自述 run 讀「宣稱完成；未觀察到驗證證據」。
+
+### T1 — 證據分級偵測＋ambiguous 第 5 態（`9bc992c`）
+
+- recognition 值域擴充 `ambiguous`（R13 加態不改欄）；`interpretation.scan_run`
+  的 R-C `min()` collapse 翻正：≥2 個 DISTINCT STRONG adapter 同場→conflicts
+  上梯子→第 5 態投影（呼叫端以 sorted set 建構＝F-T1-R1 dedup；纯列表重複
+  非衝突另有釘）。舊 run 五態相容：v0.0.7 前 stored 值永不 ambiguous、新梯
+  子對舊事件流輸出與 v0.0.6 逐值相同（golden 回歸釘 18 臂）。
+- `SKILL_STEPS` descriptor 凍結（design C9；Provenance＝controller 12/03 經
+  plugin 原生載體盤點＋T1 對沙箱可達實檔逐字校對 15/15；T5 F-T1-R4 複驗
+  腿：skill_view 通道抽驗 brainstorming／using-git-worktrees 兩檔，顯式
+  編號步驟與釘表逐字一致，零衝突→descriptor 零修訂）。
 
 ### v0.0.7.1.1 — System-One 決策模型評估（docs-only，無產品碼）— 2026-12-04
 
@@ -20,7 +45,7 @@ detail per blade lives in `docs/ROADMAP.md` and
   （含再評估觸發條件三條）；ROADMAP v0.0.7.1.1 節；報告
   `.superpowers/kev-eval/FINAL-REPORT.md`。
 
-### T2 — Verification 衍生 v2（R9 落地）
+### T2 — Verification 衍生 v2（R9 落地）（`55d8680`）
 
 - RunDetail additive：`verifications`（components `VerificationRecord`/
   `VerificationEvidence`，全 optional，required 零動）。來源優先序
@@ -39,6 +64,73 @@ detail per blade lives in `docs/ROADMAP.md` and
   同 worker 同 target 全觀察，命令恆等＝confirmed、相似/跨 worker/
   僅時間近＝inferred/鏈斷。自述 ≠ 驗證：`self_reported` 獨立旗，
   status 恆 `not_observed`，永不升級。
+
+### T3 — 分級 relations＋巢狀 steps＋R14′/R15 法落地（`0432459`）
+
+- RunDetail `relations` 分級：confirmed（raw_ref／parent_worker_id／
+  manifest／path-occurrence 載體）vs inferred（同 path／時間接近／
+  名稱相似，附 basis 字串）——delegation 歸屬只認 parent/child session、
+  metadata `tool_call_id`、worker identity（Review Focus 4，零時間猜測
+  升格）。
+- `steps` 巢狀 additive（Stage→Step→Activity 三層，`observable:false`
+  內部步驟如實render）；v0.0.6 平面形狀位元組相容釘。
+- **R14′ 三層訊號法**落地（`derive_verifications`）：exit_code 與
+  status==error 壓過 ok（F-T2-R1 在飛腿盲點由 owner 裁決修復——同雙子
+  有結構化 exit_code 時 exit_code 優先於 status==ok）；結果摘要證據
+  決定 passed，無摘要→not_observed。
+- **R15** 註冊表 `argus/check_grammars.py`：CHECK_SUMMARY_GRAMMARS 七列
+  ＋FAILURE_SUMMARY_RE；衍生碼（steps.py）源碼掃瞄零框架名釘
+  （`test_grammar_law_code_holds_no_tool_names`）；查無語法→not_observed
+  恆誠實。
+- openapi：RunDetail +`verification`/+`steps` 子欄/`relations`——全
+  optional，required 零動（R7 慣例）。
+
+### T4 — 四徽章總覽＋步驟展開＋VerificationPanel（`64f947e`）
+
+- 總覽徽章四源獨立：run 態≠辨識態≠outcome≠證據完整度，各自獨立來源，
+  **單一綠章不存在**（四格各自渲染，突變釘 m1 逐格紅）。
+- 步驟展開 drawer（Step 層 rows＋內部步驟誠實行「內部步驟，來源原理上
+  不記錄」＋rework 弧）；VerificationPanel（check/status/strength/
+  source/ts＋raw hop 展開＋宣稱 chip 無 success dot）；artifact drawer
+  三態（lit/暗）。五視口 1280/1024/768/420/360 幾何閘零溢出＋視覺
+  複核 4 圖合格（`e2e_v0071_ui.py`）。
+
+### T5 — Analytics＋fullflow fixture 族＋承載九筆＋e2e DoD＋收尾（`805266c`＋本刀）
+
+- `GET /api/v1/stats` additive（全 optional）：`runs_with_verification`、
+  `verification{passed/failed/partial/not_observed/not_applicable +
+  records_total + self_reported}`、`rework_count`、`tool_calls_total`、
+  `avg_step_duration_ms|null`、`missing{每指標 value/n/missing_n}`；
+  token/cost＝value null＋原因「來源未提供（事件契約無 token/cost 欄位）」
+  恆標，缺資料≠0。StatsCards 每卡帶（樣本 n｜缺 m）；單 run 不宣趨勢。
+- `fixtures/synthetic/fullflow_home/`：雙臂（importer state.db 生成器＋
+  collector live_twin.json）全流程 fixture 族，覆蓋 Superpowers 全流程／
+  TDD 正反例／自述 run／混方法論衝突／缺 child session／亂序舊料六面；
+  釘＝`tests/test_v0071_fullflow_fixture.py`（雙臂多重集合等值＋DoD 腿）。
+- 承載九筆修復（逐條含突變自證，see `.superpowers/sdd-v0071/
+  task-5-report.md`）：F-T3-R1 conflicts 重複非衝突釘、F-T3-R2 分類器詞
+  彙入註冊表（`CHECK_COMMAND_CLASSES`）、F-T3-R3 RE-PIN 基準改述、
+  F-T3-R4 links.step 描述＋過時註解、F-T3-R5 eval 引用改指 `0432459`、
+  F-T4-R1 chip 截斷 truncate-1、F-T4-R2 步驟列文案抽純＋行為釘、
+  F-T4-R3 a_id↔record join 釘、F-T4-R4 outcomeModel 對稱守門（宣稱-only
+  →`claimed`「宣稱完成；未觀察到驗證證據」）。
+- **release trio 0.0.7.1**（`query.RELEASE_VERSION`＋`app.py version`＋
+  `test_backend_api` 釘；`CONTRACT_VERSION` 留 0.0.3——additive 不升約，
+  ADR-0004）。
+- **interpretation PRODUCED_BY 由來**（brief §Task5-3 提問的盤上答案）：
+  本版動 scan 面的**不是 T2** 而是 **T1**（`git log v0.0.7..HEAD --
+  interpretation.py` 獨 T1 一筆；conflicts lift 改變判定——run 可投影第
+  5 態）→依「stamp 跟 scan 邏輯走」先例**升** `@0.0.6`→`@0.0.7.1`
+  （brief「不動」預設之**偏離登記**，理由＝預設前提「verification 不入
+  interpretation」仍真，但 T1 另動了同檔判定）。重放穩定不受影響：
+  revision 比較 tuple 無 produced_by，同判定重掃仍零追記。storage plane
+  對 v0.0.7 **零 diff**→無 stamp 可動，不搬。
+- e2e＝`.superpowers/sdd-v0071/e2e_v0071.py`：指令書 §8 DoD 10 條逐條
+  證據行，連續兩輪全綠（port 8910+ curl 探空＋flock）。
+- 盤上：pytest **734 passed＋1 skip**／vitest **489**（基線 614+1/417
+  只增不減）；紅線總自證 vs `refs/tags/v0.0.7^{commit}`：events/ingest/
+  semantic-pipeline/taxonomy/maps/skeleton/storage 零 diff、openapi 僅
+  additive、sentinel sha256 比對通過。
 
 ## v0.0.7 — Artifact Intelligence — 2026-12-03
 

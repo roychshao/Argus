@@ -35,7 +35,7 @@ Argus 是一個 **Standalone、Local-first、Agent-Agnostic 的 Observability Pl
 
 ## 目前階段
 
-**目前＝v0.0.6 ✅ ＋ v0.0.6.1 ✅ ＋ v0.0.7 ✅（Roy 12/03 以「以 v0.0.7 為基準交付 v0.0.7.1」指令書視同批准，tag `v0.0.7`→`c6d9da9`）**（v0.0.6/v0.0.6.1 Roy 12/03 親批，tags `v0.0.6`、`v0.0.6.1`；v0.0.7 盤上 614 pytest＋1 skip／429 vitest、e2e_v006（翻轉後）＋e2e_v007 全綠。v0.0.6＝方法論可觀察度深化：step-level／三態／cockpit-rail／驗證線索；v0.0.6.1＝datasource 快捷切換＋讀端窄 CORS）。歷版細目見下方版本路線各節（v0.0.1→v0.0.7 全部 ✅）。（細目見「開發管理要求」插版條目）；下一主軸 v0.0.8 Advanced Observability。**未結（非沙箱）**：`docker/CHECKLIST.md` v0.0.3.2／v0.0.4／v0.0.5／v0.0.6／v0.0.7 五段全部 NOT RUN＝Roy host 動作。
+**目前＝v0.0.6 ✅ ＋ v0.0.6.1 ✅ ＋ v0.0.7 ✅ ＋ v0.0.7.1【已完成 — 待 tag】（Roy 12/03 以「以 v0.0.7 為基準交付 v0.0.7.1」指令書視同批准，tag `v0.0.7`→`c6d9da9`）**（v0.0.6/v0.0.6.1 Roy 12/03 親批，tags `v0.0.6`、`v0.0.6.1`；v0.0.7 盤上 614 pytest＋1 skip／429 vitest、e2e_v006（翻轉後）＋e2e_v007 全綠。v0.0.6＝方法論可觀察度深化：step-level／三態／cockpit-rail／驗證線索；v0.0.6.1＝datasource 快捷切換＋讀端窄 CORS；v0.0.7.1＝Superpowers 可觀察度深化：ambiguous 第 5 態／verification 衍生 v2／分級 relations／四徽章 UI／analytics＋e2e_v0071（DoD 10 條）兩輪全綠，盤上 734 pytest＋1 skip／489 vitest）。歷版細目見下方版本路線各節（v0.0.1→v0.0.7 全部 ✅）。（細目見「開發管理要求」插版條目）；下一主軸 v0.0.8 Advanced Observability。**未結（非沙箱）**：`docker/CHECKLIST.md` v0.0.3.2／v0.0.4／v0.0.5／v0.0.6／v0.0.7／v0.0.7.1 六段全部 NOT RUN＝Roy host 動作。
 
 ## 版本路線
 
@@ -195,6 +195,19 @@ Argus 是一個 **Standalone、Local-first、Agent-Agnostic 的 Observability Pl
   - **T4** `fixtures/synthetic/artifact_home/`(雙臂素材族)+ `e2e_v007.py`(驗收題＋重放證明,連續兩輪全綠)+ 文件收尾 + release trio **0.0.7**(`interpretation.PRODUCED_BY` 依契約語意**留 @0.0.6**——scan 邏輯本刀零變動)。
   - **盤上**:pytest 614+1／vitest 429 零流失;紅線自檢 `git diff df17faf..HEAD`:contracts=artifacts 區 additive only;events/ingest/semantic-pipeline/taxonomy/maps/skeleton **零 diff**;collector 僅 mapper.py(範圍性解除,設計 §7)。
   - **未結(非沙箱)**:docker/CHECKLIST.md v0.0.7 段 **NOT RUN 0/4**——與歷版未結項同列 Roy host 動作。
+
+### v0.0.7.1 — Superpowers Observability Deepening(依賴 v0.0.7)【已完成 — 待 tag】
+
+- **Scope**:ambiguous 第 5 態＋證據分級偵測、Verification 衍生 v2（exit-code 感知，R9）、分級 relations＋巢狀 steps（R14′/R15）、UI 四徽章／步驟展開／驗證面板、Analytics additive＋全流程 fixture 族。
+- **Acceptance**:指令書 §8 DoD 10 條（逐條證據＝`.superpowers/sdd-v0071/e2e_v0071.py`，連續兩輪全綠）。
+- **交付摘要**（設計 `2026-12-03-argus-v0071-design.md` 核准；五刀）:
+  - **T1** `9bc992c` 證據分級偵測＋`ambiguous` 第 5 態（R-C conflicts lift：≥2 DISTINCT STRONG adapter 同場→ambiguity 不再被 `min()` 静默 collapse；舊 stored 值域向後相容，v0.0.6 逐值回歸釘）＋SKILL_STEPS descriptor 凍結（Provenance 標注）。
+  - **T2** `55d8680` verification 衍生 v2：RunDetail additive `verifications`；exit_code/status 只在讀取面衍生（`ok` 平面位元組不動）；RED→GREEN 反偽（無 RED→「測試通過；未觀察到 RED」永不宣稱完整 cycle）；自述≠驗證（`self_reported` status 恆 not_observed）。
+  - **T3** `0432459` relations 分級（confirmed/inferred＋basis，零時間猜測升格）＋steps 巢狀 additive（v0.0.6 形狀位元組相容）＋R14′ 三層訊號法落地＋R15 註冊表 `argus/check_grammars.py`（衍生碼零工具名）。
+  - **T4** `64f947e` 四徽章總覽（run 態≠辨識態≠outcome≠證據完整度，各自獨立來源，單一綠章不存在）、步驟展開 drawer、VerificationPanel；五視口幾何閘＋視覺複核合格。
+  - **T5** 本刀 `query.stats_view` additive（verification/rework/tool_calls/avg_step_duration＋每指標 n/missing_n；token/cost＝「來源未提供」恆標）、`fixtures/synthetic/fullflow_home/` 雙臂全流程 fixture 族、九筆承載修復（F-T3-R1…R5／F-T4-R1…R4）、e2e DoD walker、release trio **0.0.7.1**＋文件收尾。
+  - **盤上**:pytest **734+1 skip**／vitest **489** 零流失（基線 614+1／417 只增不減）；紅線自證 vs `refs/tags/v0.0.7^{commit}`：events/ingest/semantic-pipeline/taxonomy/maps/skeleton/storage **零 diff**；openapi 僅 additive（enum append ×2＋RunDetail/Stats 欄）；interpretation `PRODUCED_BY` 依 scan 邏輯實際變動（T1）升 `@0.0.7.1`——由來記 CHANGELOG（storage 零 diff 不動）。
+  - **未結(非沙箱)**:docker/CHECKLIST.md v0.0.7.1 段 **NOT RUN**——與歷版未結項同列 Roy host 動作。
 
 ### v0.0.7.1.1 — System-One 決策模型評估（依賴 v0.0.7.1；docs-only）【✅ 評估版 — 無產品碼】
 

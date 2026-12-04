@@ -206,3 +206,40 @@ diff（collector 範圍性解除見設計 §7）。本節收只有真機才能�
 
 Status：**NOT RUN**（0/4）— 全項待 Roy host 執行；v0.0.6 清單（0/5）與
 更早各段未閉項照實掛賬，本版不宣稱解掉。
+
+
+## v0.0.7.1 後續驗證清單（產出未執行 — Docker/GX10 NOT RUN by directive）
+
+本版改動：recognition 第 5 態（ambiguous，加態不改欄）＋verification
+衍生 v2（exit_code/status 只在讀取面）＋分級 relations／巢狀 steps＋
+四徽章 UI／步驟展開／VerificationPanel＋stats additive 欄＋
+fullflow_home fixture 族；Event Protocol／Ingestion／storage DDL／
+maps／skeleton／taxonomy／semantic-pipeline 零 diff，openapi 僅
+additive（R7）。本節收只有真機才能關掉的項：
+
+1. **舊庫五態相容（頭號項）**：拿一個 **v0.0.7 时代的 argus.db** 直接
+   啟動 v0.0.7.1 映像 → 既有 run 的 stored recognition 永不變
+   `ambiguous`（加態只准新增投影不改舊值——Review Focus 1）；重掃同
+   判定 run → interpretation **零追記**（重放對釘的 host 面）。
+2. **版號＋stamp**：`docker compose -f docker/compose.yml up --build` →
+   側欄 InstanceInfo 顯示 **0.0.7.1**、`contract_version` 仍 **0.0.3**
+   （additive 不升約——ADR-0004）；interpretation record 的
+   `produced_by` ＝ **`argus-backend/interpretation@0.0.7.1`**（T1
+   conflicts lift 動了 scan 判定——由來見 CHANGELOG v0.0.7.1 T5 節；
+   非 release 號漂移）。
+3. **真 Hermes terminal 失敗腿**：host 上跑一個**注定失敗**的
+   `pytest`（工具層 ok=True、結構化 exit_code≠0）→ Verification 面板
+   該記錄讀 `failed`（R14′ 第一層；F-T2-R1 在飛腿盲點的真機複核——
+   沙箱已由 live_twin 釘）。
+4. **全流程 fixture 真庫落地**：雙臂匯入 `fullflow_home` → rail 出
+   Stage→Step→Activity、內部步驟行讀「內部步驟，來源原理上不記錄」、
+   `ffh-claim-1` outcome 徽章讀「宣稱完成；未觀察到驗證證據」、
+   `ffh-nochild-1` 讀「Worker 關聯未確認」——措辭與 e2e_v0071
+   證據行逐字對照。
+5. **Analytics 大庫面**：`/api/v1/stats` 對真庫（多 run）回 additive
+   欄＋`missing` 分母；StatsCards 每卡（樣本 n｜缺 m）可讀；token/
+   cost 卡恆顯「來源未提供」非 0。注意 /stats 為重聚合面——refetch
+   走 list-invalidate 節拍，勿 poll。
+
+Status：**NOT RUN**（0/5）— 全項待 Roy host 執行；v0.0.7 清單（0/4）與
+更早各段未閉項照實掛賬，本版不宣稱解掉。

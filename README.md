@@ -135,6 +135,32 @@ release label is NOT consulted: it cannot proxy the store's era
 (v0.0.7 whole-branch review FB-07-1 — the old pre-v007 arm was
 permanently unreachable and is retired).
 
+### Superpowers observability deepening (v0.0.7.1)
+
+Five faces, one release (CHANGELOG v0.0.7.1): the detector projects the
+FIFTH recognition state 「ambiguous」（note 「證據衝突，無法單一歸屬」）
+when ≥2 distinct
+STRONG adapters ride one run (old stored values never mutate — additive
+state, R13); verification is a DERIVED view (`verifications` on
+RunDetail, exit-code aware per ruling R14′ — exit≠0 ⇒ failed even under
+an `ok=True` payload plane; a completed command with no result summary
+reads 「命令正常結束，結果未觀察到」, never passed); RED→GREEN chains are
+only claimed when a failed run, a change artifact and an identical-command
+GREEN are ALL observed — green-only reads 「測試通過；未觀察到 RED」;
+delegation attribution needs parent/child session, `tool_call_id` or
+worker identity — time/proximity is `inferred` with its basis named. The
+Overview carries FOUR independent badges (run ≠ recognition ≠ outcome ≠
+evidence completeness — no single green exists), the step drawer renders
+the descriptor's Stage→Step→Activity layers (internal steps state 「內部
+步驟，來源原理上不記錄」), and self-reported claims NEVER light an
+outcome badge (宣稱-only runs read 「宣稱完成；未觀察到驗證證據」).
+`/stats` ships the additive verification/rework/tool-call metrics with
+per-metric sample-and-gap denominators; token/cost display 「來源未提供」
+verbatim (the event contract carries none). Provenance family:
+`fixtures/synthetic/fullflow_home/` (dual-arm); acceptance walker:
+`.superpowers/sdd-v0071/e2e_v0071.py` (owner brief §8 DoD 1–10, evidence
+line per clause, two consecutive green runs).
+
 ### Demo dataset generator (v0.0.4 T4)
 
 `python -m argus.demo seed [--store PATH] [--count N] [--seed S]`
@@ -484,7 +510,8 @@ interpretation-state classifier). As of **v0.0.3.1**: **286 passed** +
 **283 vitest**; as of **v0.0.5**: **437 passed + 1 environmental skip**
 (438 collected) + 289 vitest; as of **v0.0.6**: **545 passed + 1
 environmental skip** + **332 vitest**; as of **v0.0.7**: **614 passed + 1
-environmental skip** + **429 vitest** (see the per-version CHANGELOG
+environmental skip** + **429 vitest**; as of **v0.0.7.1**: **734 passed +
+1 environmental skip** + **489 vitest** (see the per-version CHANGELOG
 sections for what grew).
 
 The suite covers the trace model, probe, sources, superpowers adapter, API
