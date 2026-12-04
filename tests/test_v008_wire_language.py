@@ -12,10 +12,15 @@ absence-reason rendering discipline:
     would be the present-but-stale lie the honesty law forbids.
   * demo/synthetic corpus zh is DATA (ruling 3A) — out of scan surface;
     so are run titles (user data, never backend copy).
+  * fix round (F-T3-R2): a STATIC AST sweep over every non-docstring
+    string literal under argus/ (declared exclusions: demo.py = 3A,
+    the steps.py SELF_REPORT_RE zh-matching regex) backs the rendered
+    legs, so an un-enumerated relations arm cannot smuggle zh either.
 
 CJK scan charset: Han (incl. ext-A) + CJK punctuation + fullwidth forms —
 strictly wider than the brief's [一-龥] floor.
 """
+import ast
 import json
 import re
 from pathlib import Path
@@ -48,8 +53,13 @@ def no_cjk(value, where):
 def test_absence_constants_are_english_with_pinned_wording():
     assert NOT_OBSERVED_BASIS == \
         "Command finished normally; outcome not observed."
-    assert TOKEN_COST_ABSENT_REASON == \
-        "Not provided by source (event contract carries no token fields)."
+    # v0.0.8 T3 fix round (review F-T3-R1 + controller R1+R3 ruling): the
+    # reason renders on BOTH token and cost legs, so the negation must
+    # cover both fields, and it is phrased at SOURCE level — the 1B
+    # amendment lets the contract carry usage, so a contract-level denial
+    # would be stale whenever this fires (it renders only on the
+    # zero-usage leg, where "source provided none" is the honest claim).
+    assert TOKEN_COST_ABSENT_REASON == "Source provided no token or cost data."
 
 
 def test_skill_steps_descriptor_strings_are_english():
@@ -210,9 +220,93 @@ def test_rendered_relations_basis_english_all_arms(client, store):
     prox = [e for e in detail5["relations"] if e["kind"] == "candidate"]
     assert prox, "candidate proximity edge rendered"
 
-    for d in (detail, detail2, detail3, detail4, detail5):
+    # parent= carrier arm (fix round F-T3-R2, the reviewer's surviving-M1
+    # site): a worker group whose events carry trace.parent_worker_id AND
+    # whose parent is itself a worker group — renders BOTH the run->worker
+    # "C3 confirmed carrier" basis (query.py parent arm) and the
+    # worker->worker "worker identity on the fact stream" arm (#5, until
+    # now grepped-unpinned by any test assertion on its text).
+    events6 = [
+        _ev("wl6", 0, "run_started", {"title": "t"}),
+        _ev("wl6", 1, "tool_call", {"name": "terminal",
+                                    "args_excerpt": '{"command": "ls"}'},
+            worker="wl6-p"),
+        _ev("wl6", 2, "tool_call", {"name": "terminal",
+                                    "args_excerpt": '{"command": "pwd"}'},
+            worker="wl6-c", parent="wl6-p"),
+        _ev("wl6", 3, "run_status", {"status": "done"}),
+    ]
+    detail6 = _ingest(client, store, "wl6", events6)
+    carrier = [e for e in detail6["relations"]
+               if "parent/child session pair" in e["basis"]]
+    assert carrier, "parent_worker_id carrier arm rendered"
+    ident5 = [e for e in detail6["relations"]
+              if "worker identity on the fact stream" in e["basis"]]
+    assert ident5, "worker->worker parent-link arm rendered"
+
+    for d in (detail, detail2, detail3, detail4, detail5, detail6):
         for e in d.get("relations", []):
             no_cjk(e["basis"], f"relations[{e['kind']}] basis")
+
+
+# ------------------------------------------- static literal AST sweep (F-T3-R2)
+
+def _shipped_string_literals(path):
+    """Every non-docstring str Constant in a source file: (lineno, value).
+
+    Adjacent-literal concatenation and f-string literal parts are both
+    folded/visible to ast.walk as Constant nodes, so a zh injection into
+    ANY shipped string expression is caught — the rendered legs above
+    only cover arms a test happens to build."""
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    doc_ids = set()
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef,
+                             ast.AsyncFunctionDef)):
+            body = getattr(node, "body", None)
+            if (body and isinstance(body[0], ast.Expr)
+                    and isinstance(body[0].value, ast.Constant)
+                    and isinstance(body[0].value.value, str)):
+                doc_ids.add(id(body[0].value))
+    return [(n.lineno, n.value) for n in ast.walk(tree)
+            if isinstance(n, ast.Constant) and isinstance(n.value, str)
+            and id(n) not in doc_ids]
+
+
+def test_no_cjk_string_literals_in_shipped_source():
+    """Static belt for the whole relations/verification/descriptor copy
+    class (review F-T3-R2 option (b)): zero CJK over EVERY non-docstring
+    string literal under argus/ — kills the enumerated-arm gap, not just
+    the arms a rendered leg happens to build. The reviewer's M1 mutation
+    (zh injected into the query.py parent-carrier basis) dies HERE and
+    in the rendered arm above.
+
+    Declared exclusions (3A law — these match or carry zh DATA, never
+    ship it as copy):
+      * argus/demo.py — synthetic demo corpus (ruled 3A, out of scan
+        surface);
+      * literals of argus/steps.py SELF_REPORT_RE — a regex that MATCHES
+        zh prose in user data (測試通過 etc.); correct keep;
+      * docstrings — dev documentation quoting the wording laws; never
+        rendered to the wire (zh docstrings legitimately exist under
+        argus/, excluded by construction above).
+    """
+    from argus.steps import SELF_REPORT_RE
+
+    excluded_files = {"argus/demo.py"}  # 3A declared: demo corpus = data
+    offenders = []
+    for p in sorted((REPO / "argus").rglob("*.py")):
+        rel = p.relative_to(REPO).as_posix()
+        if rel in excluded_files:
+            continue
+        for lineno, val in _shipped_string_literals(p):
+            if not CJK.search(val):
+                continue
+            if rel == "argus/steps.py" and val in SELF_REPORT_RE.pattern:
+                continue  # declared: zh-matching regex DATA, never shipped
+            offenders.append(f"{rel}:{lineno}: {val[:70]!r}")
+    assert not offenders, \
+        "zh string literal on the ship path:\n" + "\n".join(offenders)
 
 
 # ------------------------------------------------- rendered verification leg

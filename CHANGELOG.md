@@ -11,7 +11,7 @@ detail per blade lives in `docs/ROADMAP.md` and
 | 原中文（上屏片段） | 英文（本版生效） | 落點 |
 |---|---|---|
 | 「命令正常結束，結果未觀察到」 | "Command finished normally; outcome not observed." | `check_grammars.NOT_OBSERVED_BASIS` |
-| 「來源未提供（事件契約無 token/cost 欄位）」 | "Not provided by source (event contract carries no token fields)." | `query.TOKEN_COST_ABSENT_REASON` |
+| 「來源未提供（事件契約無 token/cost 欄位）」 | "Source provided no token or cost data." | `query.TOKEN_COST_ABSENT_REASON` |
 | 時間接近 | temporal proximity | relations basis（produced lane 3／candidate proximity） |
 | 缺 child session | missing child session | relations basis（worker-identity 臂） |
 | 明確 delegation event | explicit delegation event | relations basis（spawn 臂） |

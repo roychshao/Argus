@@ -1733,7 +1733,7 @@ components:
                 type: string
                 description: >-
                   OPTIONAL human-readable absence statement (token/cost:
-                  "Not provided by source (event contract carries no token fields)."),
+                  "Source provided no token or cost data."),
           description: >-
             The denominators map — keys: run_duration_ms,
             step_duration_ms, rework_count, tool_calls_total,

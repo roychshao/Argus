@@ -143,8 +143,16 @@ REDLINE_SENTINELS = {
     # exclusion roster). '-'-line accounting: the edit touches description
     # lines ONLY (declared in the t3 report). Re-pin hash = sha256sum of
     # the working file at this commit.
+    # RE-PIN v0.0.8 T3 fix (this commit, per the protocol above): the
+    # ONLY openapi edit is the TOKEN_COST_ABSENT_REASON verbatim citation
+    # inside the StatsResponse.missing.reason description prose, reworded
+    # at source level (review F-T3-R1/R3, controller R1+R3 ruling — the
+    # constant itself is the single site; this line tracks it). ONE
+    # description line, ZERO schema/enum/example/required shape change —
+    # required-list zero-diff pin and the untouched frozen aggregate
+    # still hold; '-'-line accounting = 1 description line.
     "contracts/argus.openapi.yaml":
-        "7aba9420488eccf8891a48338eee2222d708d764c0a57efd8efb1b812a2d97df",
+        "68f4c86fc08308eeb78d948fc7a4e9c89064e3582d3aca882790f27c4f7c1e7a",
     "argus/backend/normalizers/maps/hermes.toml":
         "5c1b33c148a59081d9c8d0768b3bc1cde8a0feae6e0a79c8b2df34334974fe27",
 }

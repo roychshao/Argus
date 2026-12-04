@@ -59,14 +59,16 @@ SYNTHETIC_DATASET_PREFIX = "demo:"
 #: pins both directions; substring/colon-drop mutations go RED there.
 _SYNTHETIC_ID_RE = re.compile("^" + re.escape(SYNTHETIC_DATASET_PREFIX))
 
-#: v0.0.7.1 T5 (brief §5「Token / cost 僅在來源確實提供時顯示」): the
-#: canonical event contract carries NO token-usage and NO cost field —
-#: verified against argus/events.py (payload vocabularies) and the
-#: openapi payload components (zero hits). The /stats token/cost metrics
-#: therefore ship value null + this reason VERBATIM, never a 0 and never
-#: an estimate (缺資料不可當 0 law).
-TOKEN_COST_ABSENT_REASON = ("Not provided by source (event contract "
-                              "carries no token fields).")
+#: v0.0.7.1 T5 (brief §5「Token / cost 僅在來源確實提供時顯示」; wording
+#: fixed in the v0.0.8 T3 fix round, review F-T3-R1 + controller R1/R3
+#: ruling): this reason renders on BOTH the token and the cost triplet
+#: legs, so the negation must cover BOTH fields — and it is phrased at
+#: SOURCE level because the v0.0.8 1B amendment lets the contract carry
+#: usage, so a contract-level denial would be stale whenever this fires.
+#: It renders ONLY on the zero-usage leg (no usage facts observed);
+#: never a 0 and never an estimate (缺資料不可當 0 law). Single site:
+#: openapi + every test reference this constant by name, never a copy.
+TOKEN_COST_ABSENT_REASON = "Source provided no token or cost data."
 
 #: R-M / ADR-0004: what GET /api/v1/instance honestly reports.
 #: CONTRACT_VERSION names the CONTRACT SERVED (capabilities negotiation key
