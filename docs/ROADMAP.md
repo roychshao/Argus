@@ -218,6 +218,7 @@ Owner brief v0.0.7.1.1 評估 Kev-0.8B/4B 能否取代決定性規則做證據�
 - **Scope**:run duration、token usage(來源有提供時)、tool usage 統計、worker performance、failure analysis、瓶頸辨識、歷史趨勢（跨 runtime 比較連同多 runtime 本體一併延後,見 v0.0.4 改道）。
 - **鐵律**:每項統計標示資料來源與可用性,缺失不虛構。
 - **Acceptance**:所有數字可展開到產生它的 raw/canonical events。
+- **增補(Roy 12/04 開工指令)**:本版另含**進行畫面文字改造**——(1) 全站 UI 文案**全英文**(含後端經 API 上屏之衍生字串);(2) **退場過度括號解釋與小型解釋文字**,語意改由 UI 呈現承載,必要之解釋以後以專門文件承接。既有 version 承諾零重排,本條為附加範疇非替換。設計＝`docs/superpowers/specs/2026-12-04-argus-v008-design.md`(待批)。
 
 ### v1.0.0 — Production-ready Agent Observability Platform
 
