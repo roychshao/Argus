@@ -262,3 +262,19 @@ additive**：R-B「latest 翻轉才追加」之比較元組由 `(methodology, de
 | `argus/steps.py`（derive_steps / derive_verification / classify_recognition） | §10、§11 為驗收基準 |
 | `argus/backend/query.py`（`_steps_projection` / `run_detail`） | §11（query-time 定位） |
 | `argus/backend/interpretation.py`（R-B 三元組） | §12（amendment 後之 §Revision） |
+
+## 14. §Wording — UI 文案語言增補（追加，原文不動）
+
+**amendment 2026-12-04（v0.0.8 T3，Roy 12/04 裁決 2A）**：全站 UI 產品文案
+（前端 copy tables＋後端讀取期衍生之上屏字串）之語言為**英文**；§3/§11 之
+state→wording 映射法與措辭鐵律（跳過=未觀察到、重試=第 N 次觀察、返工=
+順序回收、缺席≠0、宣稱≠驗證證據）**語種無關、零修訂**——本節只換渲染字串
+之語種，映射表本身不動。
+
+- demo／synthetic 語料之中文（run 標題、對話原文）屬**資料內容**非 UI 文案
+  （裁決 3A），不在本節約束之掃描面。
+- `SKILL_STEPS` descriptor 標題自本版起為 SKILL.md 之**逐字英文**（裁決 2A），
+  與 openapi `StepLayer.title` 之「SKILL.md wording verbatim」宣稱一致，修復
+  舊中文轉述與契約宣稱相牴觸之既存矛盾。
+- §1–§9 原文逐字不動（additive-only）；本節為語言增補條款，與 §1–§9 衝突時
+  以「法律不變、語種為英文」為準。

@@ -4,6 +4,35 @@ All versions ship as local annotated tags on branch history (no remote);
 detail per blade lives in `docs/ROADMAP.md` and
 `docs/superpowers/plans/*-ledger.md`.
 
+## v0.0.8（開發中）— 術語表提案：zh→EN 上屏字串對照（T3 刀，供終審覆核）
+
+後端上屏字串轉英（裁決 2A）所採術語，一詞一譯、以常數/片段為單點：
+
+| 原中文（上屏片段） | 英文（本版生效） | 落點 |
+|---|---|---|
+| 「命令正常結束，結果未觀察到」 | "Command finished normally; outcome not observed." | `check_grammars.NOT_OBSERVED_BASIS` |
+| 「來源未提供（事件契約無 token/cost 欄位）」 | "Not provided by source (event contract carries no token fields)." | `query.TOKEN_COST_ABSENT_REASON` |
+| 時間接近 | temporal proximity | relations basis（produced lane 3／candidate proximity） |
+| 缺 child session | missing child session | relations basis（worker-identity 臂） |
+| 明確 delegation event | explicit delegation event | relations basis（spawn 臂） |
+| 反時間猜測 | anti-temporal-guessing | relations basis（name-FIFO／candidate） |
+| 同 path／名稱相似 | same path / similar name | relations basis（candidate similarity） |
+| 驗證 | verification | 通則（openapi description 全文） |
+| 未觀察到 | not observed | 通則 |
+| 載體 | carrier | 通則（C3 confirmed carrier 等） |
+| 宣稱（不等於驗證證據） | claim (!= verification evidence) | 通則（措辭法） |
+| 自述 | self-report | 通則 |
+| 數量 != 完成數 | marker count != completion count | StepLayer/StatsResponse desc |
+| 「內部步驟，來源原理上不記錄」 | "internal step — the source does not record it by design" | StepLayer.observable desc（前端 copy 屬 T4） |
+| 「測試通過；未觀察到 RED」 | "tests passed; RED not observed" | VerificationRecord desc（前端 copy 屬 T4） |
+| 「執行 test 命令不代表測試通過」 | "running a test command does not mean the tests passed" | VerificationEvidence desc |
+| 呼叫了寫入工具 ≠ 檔案建立成功 | calling a write tool != the file was created | ArtifactEntry/Occurrence desc |
+| 分子/分母/缺失 | numerator/denominator/missing | StatsResponse.missing desc |
+| 52 條 SKILL_STEPS 步驟標題 | SKILL.md 逐字英文（原表為準） | `adapters/superpowers.SKILL_STEPS`（證據錨點：`docs/evidence/skill-step-inventory-2026-12-04.md`） |
+
+state→wording 映射法零修訂（`contracts/semantic-pipeline.md` §14）；
+demo／語料中文＝資料內容，不在轉譯面（裁決 3A）。
+
 ## v0.0.7.1 — Superpowers Observability Deepening — ✅ Roy 12/04 親批交付（五刀 T1–T5）
 
 - **裁決登記**（本版生效）：**R14′**（Roy 12/03 修訂三層訊號法——exit≠0 必

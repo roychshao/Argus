@@ -48,7 +48,8 @@ __all__ = ["CHECK_SUMMARY_GRAMMARS", "FAILURE_SUMMARY_RE",
 #: The honest basis string shipped on a `not_observed` record whose
 #: occurrence completed but produced no grammar-readable summary
 #: (R14' tier 3; owner brief §3 措辭).
-NOT_OBSERVED_BASIS = "命令正常結束，結果未觀察到"
+NOT_OBSERVED_BASIS = ("Command finished normally; "
+                      "outcome not observed.")
 
 #: Generic NONZERO failure evidence (count-anchored so a structural
 #: `"error": null` field never fires it; `0 failed` never fires it —

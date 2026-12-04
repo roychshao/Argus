@@ -287,7 +287,7 @@ def test_delegation_grades_and_mutation_pairing(client, store):
     spawn2 = [e for e in _edges(detail2, "delegation")
               if e["a_type"] == "activity"]
     assert len(spawn2) == 1 and spawn2[0]["strength"] == "inferred"
-    assert "反時間猜測" in spawn2[0]["basis"]
+    assert "anti-temporal-guessing" in spawn2[0]["basis"]
 
 
 def test_delegation_worker_identity_arm(client, store):
@@ -465,7 +465,7 @@ def test_candidate_edges_are_inferred_only(client, store):
                                         "exit_code": 0, "error": None})}
     detail2 = _ingest(client, store, "cp", events2, twins2)
     prox = [e for e in _edges(detail2, "candidate")]
-    assert prox and all("時間接近" in e["basis"] or "command names"
+    assert prox and all("temporal proximity" in e["basis"] or "command names"
                         in e["basis"] for e in prox)
     assert all(e["strength"] == "inferred" for e in prox)
 

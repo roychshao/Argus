@@ -130,8 +130,21 @@ REDLINE_SENTINELS = {
     # v0.0.8 T1 RunStatusPayload '+' lines precede it in the same
     # diff). argus/events.py, storage.py, interpretation.py, ingest.py,
     # sse.py, collector/spool.py and the toml map stay byte-zero.
+    # RE-PIN v0.0.8 T3 (this blade, per the protocol above): the ONLY
+    # legitimate openapi edits are the 22 LANGUAGE lines of the design
+    # §1.2 inventory — pure zh->EN rewrites of `description` prose (incl.
+    # the two verbatim citations of NOT_OBSERVED_BASIS and
+    # TOKEN_COST_ABSENT_REASON, now English, and the EN step-name claim
+    # of StepLayer.title, made TRUE by the 52-titles conversion). ZERO
+    # schema/enum/example/required shape change — every component's
+    # required list and property structure stays byte-identical, proven
+    # by tests/test_v008_usage.py::test_openapi_required_lists_zero_diff_vs_base
+    # and the untouched frozen aggregate (no component joined or left the
+    # exclusion roster). '-'-line accounting: the edit touches description
+    # lines ONLY (declared in the t3 report). Re-pin hash = sha256sum of
+    # the working file at this commit.
     "contracts/argus.openapi.yaml":
-        "2902ac3c0adef2f15d677ce927709b6d98d8e4bef38a5975688450393bbd3149",
+        "7aba9420488eccf8891a48338eee2222d708d764c0a57efd8efb1b812a2d97df",
     "argus/backend/normalizers/maps/hermes.toml":
         "5c1b33c148a59081d9c8d0768b3bc1cde8a0feae6e0a79c8b2df34334974fe27",
 }

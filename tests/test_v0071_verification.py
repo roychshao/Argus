@@ -44,6 +44,7 @@ from argus import steps
 from argus.backend import ingest
 from argus.backend.app import create_app
 from argus.backend.storage import Store
+from argus.check_grammars import NOT_OBSERVED_BASIS
 from argus.events import new_event_id
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -394,7 +395,7 @@ def test_build_lint_checks_recognized_and_vcs_never_a_check():
     # a grammar-readable summary answer not_observed, not passed.
     assert [(r["check"], r["status"]) for r in recs] == [
         ("build", "not_observed"), ("lint", "not_observed")]
-    assert all(r["basis"] == "命令正常結束，結果未觀察到" for r in recs)
+    assert all(r["basis"] == NOT_OBSERVED_BASIS for r in recs)
 
 
 def test_status_beats_exit_code_priority():
@@ -478,7 +479,7 @@ def test_matrix_duplicate_occurrences_one_record():
     # not_observed (缺資料 != 通過) — the ONE-record dedup law the pin
     # guards stands untouched.
     assert recs[0]["status"] == "not_observed"
-    assert recs[0]["basis"] == "命令正常結束，結果未觀察到"
+    assert recs[0]["basis"] == NOT_OBSERVED_BASIS
 
 
 def test_matrix_timeout_stays_not_observed():
@@ -521,7 +522,7 @@ def test_matrix_old_data_no_metadata_ok_plane_path():
     # evidence the OUTCOME stays not_observed (舊資料 honesty: the plane
     # is unchanged, the CLAIM narrows — never a silent pass).
     assert r["status"] == "not_observed"
-    assert r["basis"] == "命令正常結束，結果未觀察到"
+    assert r["basis"] == NOT_OBSERVED_BASIS
     assert all(e["strength"] == "inferred" for e in r["evidence"]
                if e["source"] == "ok")
     assert r["self_reported"] is False
@@ -907,7 +908,7 @@ def test_r14prime_leg_d_exit0_no_summary_not_observed():
     「執行 test 命令不代表測試通過」 landed, basis verbatim."""
     r = _tier3("pytest -q tests/test_x.py", 0, "done")
     assert r["status"] == "not_observed"
-    assert r["basis"] == "命令正常結束，結果未觀察到"
+    assert r["basis"] == NOT_OBSERVED_BASIS
 
 
 def test_r14prime_leg_e_no_tests_ran_rides_exit5():
@@ -927,7 +928,7 @@ def test_r14prime_unknown_tool_degrades_to_not_observed():
     r = _tier3("pytest -q", 0, "flexcheck: 42 checks green")
     assert r["check"] == "test"
     assert r["status"] == "not_observed"
-    assert r["basis"] == "命令正常結束，結果未觀察到"
+    assert r["basis"] == NOT_OBSERVED_BASIS
     s = Scene()
     s.started()
     s.call(1, "flexcheck --suite everything")
@@ -942,7 +943,7 @@ def test_r14prime_zero_conflict_summary_never_promotes():
     not_observed with the honest basis — never a majority vote."""
     r = _tier3("vitest run", 0, "Test Files  1 failed | 1 passed (2)")
     assert r["status"] == "not_observed"
-    assert r["basis"] == "命令正常結束，結果未觀察到"
+    assert r["basis"] == NOT_OBSERVED_BASIS
 
 
 def test_grammar_law_code_holds_no_tool_names():

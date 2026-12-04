@@ -885,7 +885,7 @@ components:
                       derived ONLY — done requires the step's cited
                       evidence classes to have >=1 observed event (a
                       skill invocation marker is not a step completion;
-                      措辭法 ride §Derivation).
+                      wording law rides §Derivation).
                     items:
                       $ref: '#/components/schemas/StepLayer'
                   status:
@@ -1026,9 +1026,10 @@ components:
             iron law 2) — consumers MUST tolerate absence and fall back to
             the generic view. Entry order = first occurrence (seq);
             occurrences seq-ascending. `ok`/`call_name`/`stage` null ==
-            未觀察到 (no paired result / no paired declaring call / no
-            evidence-backed phase attribution) — never a success or stage
-            default (design §2 Anti-goals: 呼叫了寫入工具 ≠ 檔案建立成功).
+            not observed (no paired result / no paired declaring call /
+            no evidence-backed phase attribution) — never a success or
+            stage default (design §2 Anti-goals: calling a write tool !=
+            the file was created).
           items:
             $ref: '#/components/schemas/ArtifactEntry'
         relations:
@@ -1041,9 +1042,9 @@ components:
             entities; no new ids — edge ends are event ids, worker ids
             and derivation record ids). Appears ONLY when at least one
             edge was derived — absent == nothing observed, an empty
-            list never ships (iron law 2). Strength law (R11): 明確 ID／
-            parent-child session／來源事件載體 == confirmed; 同 path／
-            時間接近／名稱相似 == inferred ONLY, and every edge's
+            list never ships (iron law 2). Strength law (R11): explicit ID /
+            parent-child session / source-event carrier == confirmed; same
+            path / temporal proximity / name similarity == inferred ONLY, and
             `basis` states the carrier or the heuristic verbatim.
           items:
             $ref: '#/components/schemas/RelationEdge'
@@ -1142,7 +1143,7 @@ components:
         NEW COMPONENT v0.0.7 (AMENDMENT 2026-12-03, OWNER-approved additive,
         ledger-R7; design §3.3): one `artifact` event in the fact stream —
         the source's CLAIM that a grammar-table write tool operated on the
-        path (呼叫了寫入工具 ≠ 檔案建立成功; the outcome is the paired
+        path (calling a write tool != the file was created; the outcome is the paired
         result's verdict, never implied).
       required: [event_id, seq, occurred_at, worker_id, ok, call_name, stage]
       properties:
@@ -1168,7 +1169,7 @@ components:
             query precedent :160-187 — pairing runs via the shared
             source.raw_ref row and the grammar-hit ordinal, never a seq
             adjacency, ledger F-T1-R1). null == no result event observed
-            for that call (未觀察到 — never a success default, Review
+            for that call (not observed — never a success default, Review
             Focus 4).
         call_name:
           type: ["string", "null"]
@@ -1183,7 +1184,7 @@ components:
             phase's span AND its worker is one of the phase's owning
             instances (steps_view derivation, design §3.3); null == no
             evidence-backed attribution (unrecognized run, null span,
-            non-owner worker — all 未觀察到, never guessed).
+            non-owner worker — all not observed, never guessed).
 
     VerificationRecord:
       type: object
@@ -1223,7 +1224,7 @@ components:
           description: >-
             True ONLY for the record born from assistant prose while the
             run carries no test-outcome evidence; its status is always
-            not_observed (自述 != verified, never promoted).
+            not_observed (self-report != verified, never promoted).
         tool:
           type: ["string", "null"]
           description: Name of the executing tool (terminal/...); null == self-reported record.
@@ -1241,7 +1242,7 @@ components:
             WHY the status reads not_observed although the command's
             EXECUTION completed (exit 0 / hook ok) — the registered
             check-grammar table (argus/check_grammars.py, R15) found no
-            result summary to cite: 「命令正常結束，結果未觀察到」.
+            result summary to cite: "Command finished normally; outcome not observed."
             null == every other state of the law answered directly
             (passed on evidence, failed on a nonzero exit/error status,
             or a plain no-result absence). Optional key — a
@@ -1264,7 +1265,7 @@ components:
             whose evidence span contains a verification evidence
             timestamp (RunDetail steps projection, span membership only,
             never a proximity guess); null == no step span observed
-            around any evidence ts (未觀察到 — unrecognized runs, runs
+            around any evidence ts (not observed — unrecognized runs, runs
             without a descriptor, or evidence outside every span).
             LANDING RULING (T3, restated here per review F-T3-R4 — the
             sentence was missing from this description): among the spans
@@ -1301,11 +1302,11 @@ components:
             The §3 TDD chain READ HONESTLY: red-green ONLY when a failed
             verification, code-changing artifacts, and a later same-
             target pass are ALL observed (event ids on every link);
-            GREEN-only never claims a RED (UI copy: 「測試通過；未觀察到
-            RED」); an unobserved chain is red-green-incomplete, never a
+            GREEN-only never claims a RED (UI copy: "tests passed; RED not
+            observed"); an unobserved chain is red-green-incomplete, never a
             silent promotion; command equality => confirmed, candidate
             similarity / cross-worker / proximity-only => inferred
-            (反時間猜測, design C6). No REFACTOR claims exist without
+            (anti-temporal-guessing, design C6). No REFACTOR claims exist without
             change evidence AFTER a GREEN plus a further same-target
             pass — this version emits no such cycle (enum closed).
           properties:
@@ -1351,8 +1352,8 @@ components:
             additive enum append: a registered check-grammar hit on the
             result's FULL twin text — the evidence that carries a
             tier-3 `passed` verdict; execution completed alone never
-            establishes it — owner brief §3 「執行 test 命令不代表測試
-            通過」).
+            establishes it — owner brief §3: running a test command does not
+            mean the tests passed).
         exit_code:
           type: ["integer", "null"]
           description: >-
@@ -1429,7 +1430,7 @@ components:
         provenance-marked, never invented at read time); `status` is
         EVENT-derived ONLY: done == run ended + every owning worker done
         + >=1 evidence event for EVERY cited evidence class of the step
-        (marker 數量 != 完成數); unobserved == nothing observable was
+        (marker count != completion count); unobserved == nothing observable was
         observed for the row (or the step is internal by descriptor
         definition, observable:False — a display state, never a claim);
         unknown == partial evidence or an unfinished/ambiguous owner
@@ -1456,7 +1457,7 @@ components:
             Focus 5): the descriptor's OWN fact — false == the step is
             internal by definition (observable:False in the adapter
             table), so no event surface can evidence it; consumers
-            render 「內部步驟，來源原理上不記錄」, never an
+            render "internal step — the source does not record it by design", never an
             unobserved-lookalike. Absent == pre-amendment row (treat as
             observable); required list UNCHANGED (R7).
         evidence:
@@ -1639,7 +1640,7 @@ components:
             is gate-free — unrecognized runs count too). Denominator is
             totals.runs; the complement is an evidence GAP, never a pass.
             Self-reported-only runs COUNT HERE (their records are
-            status not_observed) — 宣稱 != 驗證證據 (wording law).
+            status not_observed) — claim != verification evidence (wording law).
         verification:
           type: object
           additionalProperties: false
@@ -1704,7 +1705,7 @@ components:
             NOT-APPLICABLE and excluded from BOTH n and missing_n. null
             when nothing measurable. NOT a completion claim: a duration
             says the step's evidence events spanned a span of time
-            (marker 數量 != 完成數 law).
+            (marker count != completion count law).
         missing:
           type: object
           additionalProperties:
@@ -1712,7 +1713,7 @@ components:
             additionalProperties: false
             required: [value, n, missing_n]
             description: >-
-              Per-metric honesty triplet (brief §5: 分子/分母/缺失): value
+              Per-metric honesty triplet (brief §5: numerator/denominator/missing): value
               = the metric (null == nothing computable), n = the
               DENOMINATOR actually populated, missing_n = the complement
               (exclusions stated in each value's description). UI MUST
@@ -1732,7 +1733,7 @@ components:
                 type: string
                 description: >-
                   OPTIONAL human-readable absence statement (token/cost:
-                  「來源未提供（事件契約無 token/cost 欄位）」).
+                  "Not provided by source (event contract carries no token fields)."),
           description: >-
             The denominators map — keys: run_duration_ms,
             step_duration_ms, rework_count, tool_calls_total,

@@ -65,7 +65,8 @@ _SYNTHETIC_ID_RE = re.compile("^" + re.escape(SYNTHETIC_DATASET_PREFIX))
 #: openapi payload components (zero hits). The /stats token/cost metrics
 #: therefore ship value null + this reason VERBATIM, never a 0 and never
 #: an estimate (缺資料不可當 0 law).
-TOKEN_COST_ABSENT_REASON = "來源未提供（事件契約無 token/cost 欄位）"
+TOKEN_COST_ABSENT_REASON = ("Not provided by source (event contract "
+                              "carries no token fields).")
 
 #: R-M / ADR-0004: what GET /api/v1/instance honestly reports.
 #: CONTRACT_VERSION names the CONTRACT SERVED (capabilities negotiation key
@@ -731,7 +732,7 @@ _PRODUCED_LANE_BASIS = {
                      "ledger F-T1-R1 ordinal discipline)"),
     3: ("inferred", "live-arm batch adjacency: nearest preceding "
                     "grammar-hit call of the same stream, no shared row "
-                    "handle (時間接近 — never confirmed)"),
+                    "handle (temporal proximity — never confirmed)"),
 }
 
 #: Candidate proximity window (SECONDS) — a registered heuristic, stated
@@ -816,7 +817,7 @@ def _relations_view(events: list[dict], verifications: list[dict],
                 "worker identity — trace.run_id and trace.worker_id "
                 "observed on the SAME events (attribution carrier per "
                 "brief §1); no delegation event or parent link was "
-                "observed (缺 child session: membership is solid, the "
+                "observed (missing child session: membership is solid, the "
                 "spawn activity is unobserved — never invented)",
                 0, first_seq[wid])
         for e in evs:
@@ -829,15 +830,15 @@ def _relations_view(events: list[dict], verifications: list[dict],
                 add(0, "activity", e["event_id"], "worker", wid,
                     "confirmed",
                     "explicit delegation event (worker_spawned) carrying "
-                    "a session/parent link (brief §1: 明確 delegation "
-                    "event 能建立關聯)",
+                    "a session/parent link (brief §1: an explicit "
+                    "delegation event establishes the link)",
                     e["seq"], first_seq[wid])
             else:
                 add(0, "activity", e["event_id"], "worker", wid,
                     "inferred",
                     "worker_spawned WITHOUT any id carrier — attributed "
                     "by stream arrival order (name-FIFO discipline; "
-                    "反時間猜測)",
+                    "anti-temporal-guessing)",
                     e["seq"], first_seq[wid])
     delegates = _delegate_tool_names(events)
     if delegates:
@@ -915,7 +916,7 @@ def _relations_view(events: list[dict], verifications: list[dict],
             if path.casefold() in low or base.casefold() in low:
                 add(3, "verification", rec["id"], "artifact",
                     p["artifact"], "inferred",
-                    "command names the artifact path — 同 path/名稱相似 "
+                    "command names the artifact path — same path / similar name "
                     "only, candidate relation (never a verified-by)",
                     seq_of.get(p["artifact"], 0),
                     seq_of.get(p["artifact"], 0))
@@ -931,8 +932,8 @@ def _relations_view(events: list[dict], verifications: list[dict],
                         p["artifact"], "inferred",
                         "verification observation within "
                         f"{_CANDIDATE_PROXIMITY_S}s of the artifact "
-                        "occurrence — 時間接近 only, candidate relation "
-                        "(反時間猜測: never confirmed)",
+                        "occurrence — temporal proximity only, candidate relation "
+                        "(anti-temporal-guessing: never confirmed)",
                         seq_of.get(p["artifact"], 0),
                         seq_of.get(p["artifact"], 0))
 
@@ -1256,7 +1257,7 @@ def stats_view(store: Store) -> dict:
         null when nothing measurable. NOT a step-completion claim.
       * token / cost — the event contract carries NO token or cost field
         (verified: the normalizer maps none); value null, n 0, missing_n
-        = every run, reason 「來源未提供」 — an absent fact is never 0.
+        = every run, reason TOKEN_COST_ABSENT_REASON — absent != 0.
     v0.0.8 T2 ADDITIVE deepening (plan Task 2; pure read-time, R-B):
       * by_tool — tool_call/tool_result pairs over the SAME name-FIFO
         discipline as _tool_rows (no seq-adjacency); calls counts every
@@ -1638,13 +1639,13 @@ def stats_view(store: Store) -> dict:
                                      "missing_n": runs - runs_with_verification},
             # v0.0.8 T1/T2 amendment (twin selection law in _usage_fact):
             # ZERO usage facts observed -> the v0.0.7.1 honest-absence
-            # shape stands (value null + 「來源未提供」 reason — every
+            # shape stands (value null + TOKEN_COST_ABSENT_REASON — every
             # store that saw no usage keeps the pinned legacy form).
             # >= 1 usage fact observed -> the triplets carry the REAL
             # denominators and the aggregate (token: grand total of the
             # five token fields; cost: actuals preferred, estimated only
             # where no actual was ever observed) — the reason string is
-            # DROPPED, quoting 「來源未提供」 next to present data would
+            # DROPPED, quoting the absence reason next to present data would
             # be the present-but-stale lie the honesty law forbids.
             "token": ({"value": None, "n": 0, "missing_n": runs,
                        "reason": TOKEN_COST_ABSENT_REASON}
