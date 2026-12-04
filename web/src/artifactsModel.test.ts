@@ -388,4 +388,29 @@ describe("verificationTiers — drawer three-tier law (brief §6)", () => {
       relations: [edge()], verifications: [rec()],
     }).resultVerified.state).toBe("dark");
   });
+  it("a_id↔record JOIN is by id, not by existence (F-T4-R3)", () => {
+    // The join `recs.find((r) => r.id === e.a_id)` was UNPINNED (the
+    // mutation `recs.find(()=>true)` ran green). Nail: a confirmed edge
+    // pointing at a verification record that is ABSENT from the payload
+    // reads DARK even when a stray PASSED record sits in the same
+    // verifications list — an edge may never borrow someone else's
+    // evidence (可追溯性優先於漂亮的成功率).
+    const t = verificationTiers(occ(), {
+      relations: [edge({ a_id: "ver-ABSENT" })],
+      verifications: [rec({ id: "ver-stray" })],
+    }).resultVerified;
+    expect(t.state).toBe("dark");
+    expect(t.why).toContain("未觀察到");
+    // self_reported-ONLY target: the edge points at a real record that is
+    // a 宣稱 row — dark via the self_reported why (join found it; the
+    // VERDICT refuses it). The two dark whys stay distinguishable.
+    const s = verificationTiers(occ(), {
+      relations: [edge({ a_id: "ver-claim" })],
+      verifications: [rec({ id: "ver-stray" }),
+                      rec({ id: "ver-claim", status: "not_observed",
+                            self_reported: true })],
+    }).resultVerified;
+    expect(s.state).toBe("dark");
+    expect(s.why).toContain("self_reported");
+  });
 });

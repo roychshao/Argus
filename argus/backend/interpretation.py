@@ -74,7 +74,20 @@ __all__ = ["FINGERPRINTS", "PRODUCED_BY", "DECLARED_REF",
 #: a test-time third-party registration appears here without import.
 FINGERPRINTS: dict[str, re.Pattern] = _registry.fingerprints()
 
-PRODUCED_BY = "argus-backend/interpretation@0.0.6"
+#: v0.0.7.1 T5 closeout BUMP (review-directed): the scan JUDGMENT changed
+#: this line (v0.0.7.1 T1 — the R-C conflicts lift feeds `conflicts` to
+#: the ladder and a run can now PROJECT the fifth state `ambiguous`
+#: instead of a collapsed `recognized`), so the producer stamp moves
+#: @0.0.6 -> @0.0.7.1 (v0.0.6 T2 precedent: the stamp rides a scan-logic
+#: change, not the release label). Replay stability is UNTOUCHED: the
+#: §Revision comparison tuple is (methodology, dev_activity,
+#: recognition) only — re-scanning a same-judgment run still appends
+#: NOTHING (R-B; test_revision_idempotent_* pins ride on unchanged).
+#: storage.py carries ZERO diff vs refs/tags/v0.0.7^{commit} (git
+#: diff-checked in T5, cited in the CHANGELOG) — no DDL/schema touch, so
+#: the storage plane needs no re-pin at all: the trio follows the CODE,
+#: not the calendar.
+PRODUCED_BY = "argus-backend/interpretation@0.0.7.1"
 DECLARED_REF = "config://declared"
 
 _PAGE = 500  # canonical_by_run page size — scans page until exhausted

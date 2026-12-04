@@ -124,7 +124,9 @@ function TimelineRowView({ row }: { row: TimelineRow }) {
         className="w-full text-left min-h-[44px] px-3 py-2 flex flex-wrap items-center gap-2"
       >
         <span className="font-semibold text-ink">{row.label}</span>
-        <span className="chip font-mono max-w-full" title={row.kind}>{row.kind}</span>
+        <span className="chip font-mono max-w-full" title={row.kind}>
+          <span className="truncate-1">{row.kind}</span>
+        </span>
         <StatusChip status={row.status} />
         {row.timeMissing && (
           <span className="chip" title="stage.started 為 null 或無法解析">時間未提供</span>
@@ -213,7 +215,9 @@ function EventRow({ event }: { event: CanonicalEvent }) {
         aria-expanded={open}
         className="w-full text-left min-h-[44px] px-3 py-2 flex flex-wrap items-center gap-2"
       >
-        <span className="chip font-mono max-w-full" title={event.kind}>{event.kind}</span>
+        <span className="chip font-mono max-w-full" title={event.kind}>
+          <span className="truncate-1">{event.kind}</span>
+        </span>
         <span className="font-mono text-xs text-ink-soft">seq {event.seq}</span>
         <span className="text-xs text-ink-soft">{fmtTime(event.occurred_at)}</span>
         <span className="text-xs text-ink">{eventStatusText(event)}</span>
@@ -437,7 +441,9 @@ export default function RunDetail({ runId, invalidateSignal, datasourceEndpoint 
             <section aria-label="辨識狀態" className="card p-3 flex flex-col gap-2">
               <div className="flex flex-wrap items-center gap-2">
                 <span aria-hidden className="w-2 h-2 rounded-full bg-neutral" />
-                <span className="chip font-mono">{recCard.label}</span>
+                <span className="chip font-mono">
+                  <span className="truncate-1">{recCard.label}</span>
+                </span>
                 <span className="text-sm text-ink">{recCard.note}</span>
               </div>
               {/* 辨識解釋＝陳列實際命中的證據（rule hits 列），不畫假

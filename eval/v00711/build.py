@@ -43,8 +43,12 @@ Cite-copied product facts (HEAD 0581e85 + ruling R14'/R15 ledger):
   * argus/check_grammars.py (T3, stashed; rows RECOVERED VERBATIM from the
     stash's third (untracked) parent, blob
     09919bd443ec219d4c3d87ec289e88009ae46fb0, via read-only
-    `git show 'stash@{0}^3:argus/check_grammars.py'` -- the stash was never
-    popped) -> the 7 CHECK_SUMMARY_GRAMMARS rows + FAILURE_SUMMARY_RE.
+    `git show '0432459:argus/check_grammars.py'` -- v0.0.7.1 T5 closeout
+    re-point (F-T3-R5): the stash has since been DROPPED; the content is
+    permanently addressed by commit 0432459, whose
+    argus/check_grammars.py is byte-equal to the old stash face (same
+    blob id above, re-verified with `git hash-object`).)
+    -> the 7 CHECK_SUMMARY_GRAMMARS rows + FAILURE_SUMMARY_RE.
     v0.0.7.1.1 amendment: the first cite-copy was recovered from a build
     pycache whose eslint/tsc rows had drifted from the stash source
     (broad `.*` match, no zero-failure guard); rows below are now the
@@ -109,8 +113,10 @@ SELF_REPORT_RE = re.compile(
     re.IGNORECASE)
 
 # cite-copy argus/check_grammars.py (v0.0.7.1 T3 / R15): 7 registered rows.
-# RECOVERED VERBATIM from stash@{0}^3:argus/check_grammars.py (blob
-# 09919bd443ec219d4c3d87ec289e88009ae46fb0) in the v0.0.7.1.1 dataset
+# RECOVERED VERBATIM from commit 0432459:argus/check_grammars.py (blob
+# 09919bd443ec219d4c3d87ec289e88009ae46fb0 — the T3 stash was later
+# dropped; 0432459 is the permanent address of the same bytes, re-pointed
+# in the v0.0.7.1 T5 closeout per review F-T3-R5) in the v0.0.7.1.1 dataset
 # amendment — the previous pycache-face eslint/tsc rows (broad `.*`, no
 # zero-failure guard) are corrected to the stash silence-tool contract
 # below.  Only the table NAME differs from the source (GRAMMAR_ROWS vs

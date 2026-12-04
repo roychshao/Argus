@@ -69,6 +69,7 @@ import yaml
 from fastapi.testclient import TestClient
 
 from argus.backend.app import create_app
+from argus.backend.query import TOKEN_COST_ABSENT_REASON
 from argus.backend.sse import EventBus
 from argus.backend.storage import Store
 from argus.events import new_event_id
@@ -248,6 +249,33 @@ EXPECTED = {
     "window": {"since": "2026-10-01T00:00:00+00:00",
                "until": "2026-10-11T00:02:30+00:00"},
     "synthetic_datasets": ["demo:seed1"],
+    # v0.0.7.1 T5 additive section of the SAME hand-computed corpus:
+    # no run carries a check command/result -> 0 verification records,
+    # 0 runs with any (r-sp's only evidence is a marker message — never
+    # a verification); tool_calls_total 1 (r-dev's unlisted tool call);
+    # rework 0 (r-sp's single brainstorming instance is monotone; r-rev's
+    # revised record resolves superpowers over events WITHOUT markers ->
+    # empty phases, still counted in rework n=2); step rows: the
+    # descriptor exposes 4 observable brainstorming rows and the corpus
+    # evidences none -> n=0, missing_n=4 (缺 != 0 — never averaged in).
+    "runs_with_verification": 0,
+    "verification": {"passed": 0, "failed": 0, "partial": 0,
+                     "not_observed": 0, "not_applicable": 0,
+                     "records_total": 0, "self_reported": 0},
+    "rework_count": 0,
+    "tool_calls_total": 1,
+    "avg_step_duration_ms": None,
+    "missing": {
+        "run_duration_ms": {"value": 78000.0, "n": 9, "missing_n": 2},
+        "step_duration_ms": {"value": None, "n": 0, "missing_n": 4},
+        "rework_count": {"value": 0, "n": 2, "missing_n": 9},
+        "tool_calls_total": {"value": 1, "n": 11, "missing_n": 0},
+        "verification_records": {"value": 0, "n": 0, "missing_n": 11},
+        "token": {"value": None, "n": 0, "missing_n": 11,
+                  "reason": TOKEN_COST_ABSENT_REASON},
+        "cost": {"value": None, "n": 0, "missing_n": 11,
+                 "reason": TOKEN_COST_ABSENT_REASON},
+    },
 }
 
 
@@ -277,6 +305,28 @@ def test_stats_empty_db_is_honest_zeros(client):
         "duration": {"avg_ms": None, "p50_ms": None, "count": 0},
         "window": {"since": None, "until": None},
         "synthetic_datasets": [],
+        # v0.0.7.1 T5: an EMPTY store — every count is a TRUE zero
+        # (nothing exists to be missing); averages/nulls are null; the
+        # token/cost reason rides anyway (the contract still provides no
+        # such field — 恆標 by law, not by data volume).
+        "runs_with_verification": 0,
+        "verification": {"passed": 0, "failed": 0, "partial": 0,
+                         "not_observed": 0, "not_applicable": 0,
+                         "records_total": 0, "self_reported": 0},
+        "rework_count": 0,
+        "tool_calls_total": 0,
+        "avg_step_duration_ms": None,
+        "missing": {
+            "run_duration_ms": {"value": None, "n": 0, "missing_n": 0},
+            "step_duration_ms": {"value": None, "n": 0, "missing_n": 0},
+            "rework_count": {"value": 0, "n": 0, "missing_n": 0},
+            "tool_calls_total": {"value": 0, "n": 0, "missing_n": 0},
+            "verification_records": {"value": 0, "n": 0, "missing_n": 0},
+            "token": {"value": None, "n": 0, "missing_n": 0,
+                      "reason": TOKEN_COST_ABSENT_REASON},
+            "cost": {"value": None, "n": 0, "missing_n": 0,
+                    "reason": TOKEN_COST_ABSENT_REASON},
+        },
     }
 
 
@@ -395,3 +445,168 @@ def test_stats_never_publishes_to_the_bus(corpus):
     for _ in range(3):
         assert corpus.get("/api/v1/stats").status_code == 200
     assert len(ring) == before
+
+
+# =========================================== v0.0.7.1 T5 — analytics additive
+# A FOURTH hand-computed mini-corpus for the additive metrics (kept apart
+# from the §3 corpus so THIS table stays reviewable):
+#
+# run   events                                                          derived
+# ----  --------------------------------------------------------------  -------------------------------
+# a-ver run_started / msg(superpowers:brainstorming) / tool_call(pytest  passed record 1 (grammar "5
+#       tests/test_a.py") / tool_result(ok, "5 passed in 0.20s", twin     passed", exit 0 plane),
+#       exit_code 0) / msg(finishing) / msg(executing-plans) / done       rework note finish->implement
+# a-f   run_started / tool_call(pytest -q) / tool_result(ok=True!, twin   failed record 1 (R9 exit-
+#       exit_code 1, "2 failed") / failed                                code plane beats ok-blind)
+# a-c   run_started / assistant msg "all tests passed" / done            self_reported record 1
+#                                                                        (status not_observed)
+# a-b   run_started / done                                              no records (unrecognized)
+#
+# expectations: runs_with_verification 3, records_total 3 (passed 1 /
+#   failed 1 / not_observed 1 / self_reported 1 / partial 0 / na 0),
+#   rework_count 1 (n=1 — only a-ver resolves to a descriptor),
+#   tool_calls_total 2 (a-ver + a-f calls),
+#   missing: verification_records {value 3, n 3, missing_n 1},
+#          rework {value 1, n 1, missing_n 3}, tool {value 2, n 4, 0},
+#          run_duration {n 4, missing_n 0}, token/cost {value null, n 0,
+#          missing_n 4, reason}, step_duration {n>=0, n+missing_n>0,
+#          value == top-level avg (invariant — row count is descriptor-
+#          table-dependent, the EQUALITY is the pin)}.
+
+
+def _t5_ev(client, store, run, events, twins):
+    body = {"events": events, "origin": "historical_import",
+            "_raw_twins": twins}
+    from argus.backend.ingest import ingest_events
+    status, out = ingest_events(store, body)
+    assert status == 200, out
+
+
+@pytest.fixture
+def t5corpus(client, store):
+    import json as _json
+    def evt(seq, kind, payload, eid, ts):
+        return {"event_id": eid, "occurred_at": ts,
+                "source": {"runtime": "hermes", "native_id": f"n{seq}",
+                           "native_type": "message",
+                           "raw_ref": f"raw://h/{eid}"},
+                "trace": {"run_id": "a-x"}, "seq": seq, "kind": kind,
+                "payload": payload}
+    def twin(eid, ts, payload):
+        return {"ref": f"raw://h/{eid}",
+                "raw": {"raw_id": f"raw://h/{eid}", "received_at": ts,
+                        "dataset_id": "h", "runtime": "hermes",
+                        "native_id": eid[:8], "payload": payload}}
+    TS = lambda s: f"2026-12-01T00:00:{s:02d}+00:00"  # noqa: E731
+    for run, build in (
+        ("a-ver", "ver"), ("a-f", "fail"), ("a-c", "claim"), ("a-b", "bare"),
+    ):
+        events, twins = [], []
+        seq = 0
+
+        def add(kind, payload, *, tw=None, ts=None):
+            nonlocal seq
+            eid = new_event_id()
+            e = evt(seq, kind, payload, eid, ts or TS(seq))
+            e["trace"]["run_id"] = run
+            events.append(e)
+            twins.append(twin(eid, ts or TS(seq),
+                              tw if tw is not None else e))
+            seq += 1
+        add("run_started", {"title": run})
+        if build == "ver":
+            add("message", {"role": "user", "text": "go now"},
+                tw={"role": "user", "content": f"go {MARKER} now"})
+            cmd = _json.dumps({"command": "pytest -q tests/test_a.py"})
+            add("tool_call", {"name": "terminal", "args_excerpt": cmd},
+                tw={"role": "assistant", "content": "",
+                    "tool_calls": _json.dumps([{"id": "tc1", "function": {
+                        "name": "terminal", "arguments": cmd}}])})
+            add("tool_result", {"name": "terminal", "ok": True,
+                                "text_excerpt": "5 passed in 0.20s"},
+                tw={"role": "tool",
+                    "content": _json.dumps({"output": "5 passed in 0.20s",
+                                           "exit_code": 0,
+                                           "error": None})})
+            add("message", {"role": "user", "text": "wrap"},
+                tw={"role": "user",
+                    "content": "superpowers:finishing-a-development-branch"})
+            add("message", {"role": "user", "text": "impl"},
+                tw={"role": "user",
+                    "content": "superpowers:executing-plans"})
+            add("run_status", {"status": "done"})
+        elif build == "fail":
+            cmd = _json.dumps({"command": "pytest -q"})
+            add("tool_call", {"name": "terminal", "args_excerpt": cmd},
+                tw={"role": "assistant", "content": "",
+                    "tool_calls": _json.dumps([{"id": "tcx", "function": {
+                        "name": "terminal", "arguments": cmd}}])})
+            add("tool_result", {"name": "terminal", "ok": True,
+                                "text_excerpt": "2 failed"},
+                tw={"role": "tool",
+                    "content": _json.dumps({"output": "2 failed",
+                                           "exit_code": 1,
+                                           "error": None})})
+            add("run_status", {"status": "failed"})
+        elif build == "claim":
+            add("message", {"role": "assistant", "text": "all tests passed"},
+                tw={"role": "assistant", "content": "all tests passed"})
+            add("run_status", {"status": "done"})
+        else:
+            add("run_status", {"status": "done"})
+        _t5_ev(client, store, run, events, twins)
+    return client
+
+
+def test_stats_t5_verification_metrics_hand_computed(t5corpus):
+    body = t5corpus.get("/api/v1/stats").json()
+    validate("StatsResponse", body)
+    assert body["runs_with_verification"] == 3
+    assert body["verification"] == {
+        "passed": 1, "failed": 1, "partial": 0, "not_observed": 1,
+        "not_applicable": 0, "records_total": 3, "self_reported": 1}
+    # the exit-code plane BEATS the ok-blind: a-f's result ships
+    # ok=True AND exit_code=1 -> counted FAILED (R9 nail, no silent pass).
+    # the 宣稱 run contributes a not_observed record and the self_reported
+    # carve — never a passed (宣稱 != 證據):
+    assert body["verification"]["passed"] == 1
+    assert body["verification"]["failed"] == 1
+    assert body["verification"]["self_reported"] == 1
+    assert body["rework_count"] == 1
+    assert body["tool_calls_total"] == 2
+    m = body["missing"]
+    assert m["verification_records"] == {"value": 3, "n": 3, "missing_n": 1}
+    assert m["rework_count"] == {"value": 1, "n": 1, "missing_n": 3}
+    assert m["tool_calls_total"] == {"value": 2, "n": 4, "missing_n": 0}
+    assert m["run_duration_ms"]["n"] == 4
+    assert m["token"] == {"value": None, "n": 0, "missing_n": 4,
+                          "reason": TOKEN_COST_ABSENT_REASON}
+    assert m["cost"] == {"value": None, "n": 0, "missing_n": 4,
+                         "reason": TOKEN_COST_ABSENT_REASON}
+    # step-duration invariant (row count is descriptor-data, not corpus-
+    # data — the EQUALITY is the pin): the triplet's value mirrors the
+    # headline; n + missing_n > 0 whenever a descriptor run exists.
+    assert m["step_duration_ms"]["value"] == body["avg_step_duration_ms"]
+    assert m["step_duration_ms"]["n"] + m["step_duration_ms"]["missing_n"] > 0
+    # MUTATION KNIVES this file must catch: dropping the exit_code plane
+    # (a-f -> not_observed), counting self_reported toward passed, folding
+    # token into 0, and forgetting the order_notes scan all redden here.
+
+
+def test_stats_t5_additive_keys_are_optional_backward_compat(corpus):
+    """A pre-v0.0.7.1 server payload (keys ABSENT) still validates — the
+    required list was untouched by the amendment (R7 convention)."""
+    body = corpus.get("/api/v1/stats").json()
+    for k in ("runs_with_verification", "verification", "rework_count",
+              "tool_calls_total", "avg_step_duration_ms", "missing"):
+        del body[k]
+    validate("StatsResponse", body)
+
+
+def test_stats_t5_no_single_run_trend_claim(corpus):
+    """brief §5: 不可用單一 Run 推論——the payload ships COUNTS and
+    DENOMINATORS only; no rates/percents/trend fields may ever enter."""
+    body = corpus.get("/api/v1/stats").json()
+    blob = json.dumps(body)
+    assert "rate" not in blob and "%" not in blob
+    assert "trend" not in blob

@@ -42,7 +42,8 @@ Entry shape (frozen by test_check_grammar_table_shape_and_starter_rows):
 import re
 
 __all__ = ["CHECK_SUMMARY_GRAMMARS", "FAILURE_SUMMARY_RE",
-           "NOT_OBSERVED_BASIS", "GIT_COMMIT_PROBE"]
+           "NOT_OBSERVED_BASIS", "GIT_COMMIT_PROBE",
+           "CHECK_COMMAND_CLASSES"]
 
 #: The honest basis string shipped on a `not_observed` record whose
 #: occurrence completed but produced no grammar-readable summary
@@ -61,6 +62,26 @@ FAILURE_SUMMARY_RE = re.compile(
 #  STRUCTURED command names `git commit`. Lives here (data) so the
 #  derivation module stays free of tool names.
 GIT_COMMIT_PROBE = re.compile(r"\bgit commit\b")
+
+#: Command-classifier vocabulary (F-T3-R2 carry, ledger v0.0.7.1 T5): the
+#: "which check class is this command?" regexes steps.CHECK_PATTERNS
+#: compiles. Same R15 placement law as the summary rows above — tool
+#: vocabulary lives in THIS module (data), the derivation in steps.py
+#: compiles and iterates with ZERO framework names on its lines (pinned
+#: by tests/test_v0071_verification.py::test_grammar_law_code_holds_no_tool_names,
+#: whose source scan covers the CHECK_PATTERNS construction block since
+#: this move). "test" carries only the INCREMENT over the design §5.3
+#: hints-plane pattern (VERIFICATION_PATTERNS["test-observed"], which
+#: stays byte-pinned in steps.py) — v0.0.7.1 T3 added the `go test`
+#: alternative so the registered go grammar row is REACHABLE.
+CHECK_COMMAND_CLASSES = {
+    "test": r"go test",
+    "build": (r"npm (run )?build|pnpm build|yarn build|cargo build|\bmake\b"
+              r"|\bgradlew?\b|\bmsbuild\b|swift build|\btsc\b"),
+    "lint": (r"\beslint\b|\bstylelint\b|\bruff\b|\bpylint\b|\bflake8\b"
+             r"|\bprettier\b|npm (run )?lint|cargo clippy|golangci-lint"),
+    "review": r"gh pr review|code[ _-]review|requesting-code-review",
+}
 
 #: The starter rows (R15(2) mandated inventory: pytest/vitest/jest/cargo/
 #: go/eslint/tsc). The silence tools (eslint, tsc) succeed by printing

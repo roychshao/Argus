@@ -134,3 +134,26 @@ it("run titles render through .clamp-2 (two lines max, title keeps full)", () =>
   expect(list).toMatch(/fullValueTitle\(m\.hasTitle \? r\.title : null\)/);
   expect(detail).toMatch(/clamp-2 max-w-\[70ch\]/);
 });
+
+// F-T4-R1 (v0.0.7.1 T5) — 截斷只准一層: a .chip CLIPS (theme.css: nowrap +
+// overflow hidden) but renders NO ellipsis; an identifier value dropped
+// DIRECTLY into the chip hard-clips mid-glyph (the 360px instance-marker
+// finding). The single allowed shape: the chip wraps a .truncate-1 child
+// that owns the ellipsis. STATIC SCAN: any shipped .tsx line whose span
+// carries the chip class, interpolates an expression DIRECTLY as its
+// text child, and closes on the same line, must carry truncate-1 — a
+// reintroduced bare overflow chip matches nothing else and reddens here.
+it("zero bare overflow chips (chip + direct expression child needs truncate-1)", () => {
+  const offenders: string[] = [];
+  for (const rel of [...listTsx("./"), ...listTsx("./views/")]) {
+    const clean = rel.replace(/^\.\//, "");
+    readSrc(rel).split("\n").forEach((line: string, i: number) => {
+      if (!/className="[^"]*\bchip\b[^"]*"/.test(line)) return;
+      // chip open ... {expr}</span> on the SAME line == bare identifier drop
+      if (!/\{[^{}]*\}<\/span>\s*$/.test(line.trimEnd())) return;
+      if (/truncate-1/.test(line)) return;
+      offenders.push(`${clean}:${i + 1}: ${line.trim().slice(0, 90)}`);
+    });
+  }
+  expect(offenders, `bare overflow chips: ${offenders.join(" | ")}`).toEqual([]);
+});

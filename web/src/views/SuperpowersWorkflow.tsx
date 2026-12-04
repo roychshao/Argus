@@ -41,12 +41,12 @@ import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import type { DataSourceEntry, RunDetail as RunDetailData } from "../api";
 import type { RunStatus } from "../api";
 import {
-  BOOTSTRAP_GROUP, BOOTSTRAP_NOTE, EMPTY_HINTS_TEXT, INTERNAL_STEP_NOTE,
+  BOOTSTRAP_GROUP, BOOTSTRAP_NOTE, EMPTY_HINTS_TEXT,
   META_CAPTION, META_GROUP,
   PHASE_UNKNOWN_TEXT, PHASE_UNOBSERVED_TEXT, TIME_MISSING_TEXT,
   UNASSOCIATED_LABEL,
   delegationText, hintResultText, hintRows, orderNoteText, ordinalText,
-  railRows, splitRail, type HintRow, type RailPhase,
+  railRows, splitRail, stepRowDisplay, type HintRow, type RailPhase,
 } from "../stepsModel";
 import { shortId } from "../evidence";
 import { EvidenceDrill } from "./InterpretationPanel";
@@ -436,29 +436,34 @@ function StepLayerList({ row, ds, detail }:
   }
   return (
     <ol className="vp-steps list-none m-0 p-0" aria-label="步驟列">
-      {row.steps.map((st) => (
+      {row.steps.map((st) => {
+        const d = stepRowDisplay(st);
+        return (
         <li key={st.step_id} className="sp-irow" data-testid={`step-${st.step_id}`}>
           <span className="sp-iv">
-            {st.observable === false ? (
+            {d.internal ? (
               <span className="chip vp-internal max-w-full"
                     title="描述子定義：內部步驟，任何事件面都無法為其作證據">
                 <span aria-hidden className="w-2 h-2 shrink-0 rounded-full bg-neutral" />
-                <span className="truncate-1">{INTERNAL_STEP_NOTE}</span>
+                <span className="truncate-1">{d.noteText}</span>
               </span>
             ) : (
               <>
                 <StatusGlyph status={st.status} />
-                <span className="text-xs text-ink">{statusWord(st.status)}</span>
+                <span className="text-xs text-ink">{d.statusWord}</span>
               </>
             )}
             <span className="sp-marker chip max-w-full" title={st.step_id}>
               <span className="truncate-1">{st.title}</span>
             </span>
+            {/* F-T4-R2 (v0.0.7.1 T5): row copy resolved in the PURE model
+                (stepRowDisplay) — the branch is vitest behavior-pinned;
+                the view renders d.* verbatim. */}
             <span className="sp-ord" title="步驟證據＝事件級觀察（數量≠完成證據）">
-              {st.observable === false ? "無事件承載" : `證據 ${st.evidence.length} 筆`}
+              {d.evidenceText}
             </span>
           </span>
-          {st.observable !== false && st.evidence.length > 0 && (
+          {!d.internal && d.evidenceCount > 0 && (
             <ul className="w-full list-none mt-1">
               {st.evidence.slice(0, 3).map((eid) => (
                 <EvidenceDrill key={eid} ds={ds} runId={detail.run_id} showRaw={false}
@@ -472,7 +477,8 @@ function StepLayerList({ row, ds, detail }:
             </ul>
           )}
         </li>
-      ))}
+        );
+      })}
     </ol>
   );
 }
@@ -513,7 +519,14 @@ function PhaseDrawer({ ds, detail, row, hints, evidenceTotal, onClose, onJumpEvi
                 {inst.ts ? fmtTime(inst.ts) : TIME_MISSING_TEXT}
               </span>
               <span className="sp-iv">
-                <span className="sp-marker chip font-mono max-w-full" title={inst.marker}>{inst.marker}</span>
+                {/* F-T4-R1 (v0.0.7.1 T5): identifier value carries the
+                    single-layer truncate pattern — .chip CLIPS (nowrap +
+                    overflow hidden), the INNER .truncate-1 renders the
+                    ellipsis (截斷只准一層; static-scan pin in
+                    truncate.test.ts forbids bare overflow chips). */}
+                <span className="sp-marker chip font-mono max-w-full" title={inst.marker}>
+                  <span className="truncate-1">{inst.marker}</span>
+                </span>
                 <span className="sp-ord">seq {inst.seq}</span>
                 {ordinal && <span className="sp-ord" title="重複出現為觀察事實，不判成因">· {ordinal}</span>}
                 {delegation && (
@@ -554,7 +567,12 @@ function PhaseDrawer({ ds, detail, row, hints, evidenceTotal, onClose, onJumpEvi
               {h.hint.ts ? fmtTime(h.hint.ts) : TIME_MISSING_TEXT}
             </span>
             <span className="sp-iv">
-              <span className="sp-marker chip font-mono max-w-full" title={h.hint.hint}>{h.hint.hint}</span>
+              {/* F-T4-R1 class fix: hint text is a long-value carrier
+                  (command strings) — single-layer truncate-1 child, the
+                  .chip only clips (截斷只准一層). */}
+              <span className="sp-marker chip font-mono max-w-full" title={h.hint.hint}>
+                <span className="truncate-1">{h.hint.hint}</span>
+              </span>
               <span className="sp-ord">· {h.phase ?? UNASSOCIATED_LABEL}</span>
               <span className="inline-flex items-center gap-1">
                 <span aria-hidden

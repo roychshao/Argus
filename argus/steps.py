@@ -33,8 +33,9 @@ import hashlib
 import json
 import re
 
-from .check_grammars import (CHECK_SUMMARY_GRAMMARS, FAILURE_SUMMARY_RE,
-                             GIT_COMMIT_PROBE, NOT_OBSERVED_BASIS)
+from .check_grammars import (CHECK_COMMAND_CLASSES, CHECK_SUMMARY_GRAMMARS,
+                             FAILURE_SUMMARY_RE, GIT_COMMIT_PROBE,
+                             NOT_OBSERVED_BASIS)
 
 __all__ = ["VERIFICATION_PATTERNS", "extract_markers", "skill_of",
            "derive_steps", "classify_recognition", "derive_verification",
@@ -347,21 +348,20 @@ def derive_verification(events, raw_text_by_event, regexes):
 # chain broken (red-green-incomplete). Message self-reports NEVER promote:
 # self_reported rides its own record, status not_observed (brief §3).
 CHECK_PATTERNS = {
-    # "test" SUPERSETS the design §5.3 pattern (the hints plane stays
-    # byte-pinned by test_verification_patterns_are_design_verbatim;
-    # v0.0.7.1 T3 adds the `go test` alternative so the registered go
-    # grammar row is REACHABLE — classification breadth, not the hints
-    # layer, which is untouched).
-    "test": re.compile(
-        VERIFICATION_PATTERNS["test-observed"].pattern + r"|go test"),
-    "build": re.compile(
-        r"npm (run )?build|pnpm build|yarn build|cargo build|\bmake\b"
-        r"|\bgradlew?\b|\bmsbuild\b|swift build|\btsc\b"),
-    "lint": re.compile(
-        r"\beslint\b|\bstylelint\b|\bruff\b|\bpylint\b|\bflake8\b"
-        r"|\bprettier\b|npm (run )?lint|cargo clippy|golangci-lint"),
-    "review": re.compile(r"gh pr review|code[ _-]review|"
-                         r"requesting-code-review"),
+    # F-T3-R2 carry (v0.0.7.1 T5): the TOOL VOCABULARY moved to the
+    # registry module — argus/check_grammars.CHECK_COMMAND_CLASSES (R15
+    # placement law: derivation code carries zero framework names, data
+    # decides). "test" is the design §5.3 hints-plane pattern SUPERSET by
+    # this construction (the hints plane stays byte-pinned by
+    # test_verification_patterns_are_design_verbatim); the registry's
+    # "test" value is ONLY the increment (`go test`, R15 reachability for
+    # the registered go grammar row — classification breadth, the hints
+    # layer untouched).
+    "test": re.compile(VERIFICATION_PATTERNS["test-observed"].pattern
+                       + "|" + CHECK_COMMAND_CLASSES["test"]),
+    "build": re.compile(CHECK_COMMAND_CLASSES["build"]),
+    "lint": re.compile(CHECK_COMMAND_CLASSES["lint"]),
+    "review": re.compile(CHECK_COMMAND_CLASSES["review"]),
 }
 
 # live-arm tool statuses (collector mapper: the docs §Tool Lifecycle

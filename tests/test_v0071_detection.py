@@ -111,6 +111,18 @@ def test_ladder_single_adapter_conflict_never_ambiguous():
                                     conflicts=conflicts) == "recognized"
 
 
+def test_ladder_duplicate_adapter_list_is_not_a_conflict():
+    """F-T3-R1 carry (ledger): the dedup in classify_recognition
+    (`len(set(conflicts)) > 1`) was T3-new but UNPINNED — a duplicate
+    entry is the SAME adapter observed twice, never 「多種方法論證據衝突」.
+    The caller builds from sorted SETS so this is unreachable through the
+    real door today; THIS test is what makes the guard load-bearing: the
+    mutation that deletes `set()` must redden exactly here."""
+    evs = [_e(1, "run_status", payload={"status": "done"})]
+    assert classify_recognition(evs, True,
+                                conflicts=["a", "a"]) == "recognized"
+
+
 def test_ladder_conflicts_without_resolution_is_not_ambiguous():
     """A conflict list can only ride STRONG evidence; without a resolved
     methodology the ladder continues unchanged (weak/medium mixes never

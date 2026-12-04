@@ -66,9 +66,15 @@ REDLINE_SENTINELS = {
     # (optional READ key, component RelationEdge), the steps phase rows'
     # optional nested `steps` list (component StepLayer) and
     # VerificationRecord +`basis` (optional) — required lists unchanged
-    # everywhere (R7 discipline). Pure-additive proof: git diff vs
-    # refs/tags/v0.0.7^{commit} on this file shows ZERO '-' content lines
-    # (re-pin hash = sha256sum of the working file at this commit).
+    # everywhere (R7 discipline). Pure-additive proof, RESTATED per the
+    # T5 review (F-T3-R3 — the old "ZERO '-' lines vs v0.0.7" claim was
+    # FALSE against that base): against refs/tags/v0.0.7^{commit} this
+    # file carries EXACTLY 4 '-' content lines — the two enum REPLACEMENT
+    # lines of the T1 recognition-enum appends (each `+ ambiguous` rewrite
+    # plus its AMENDMENT description note, RunDetail & InterpretationRecord)
+    # — the declared carve-out above; every OTHER diff line in this file
+    # is a '+' (T2/T3/T4 additive keys/components). Re-pin hash = sha256sum
+    # of the working file at this commit.
     # RE-PIN v0.0.7.1 T4 (this blade, per the protocol above): the ONLY
     # legitimate openapi edit is the StepLayer +`observable` OPTIONAL
     # boolean (brief §1 internal-step honesty law — the UI must render
@@ -76,8 +82,22 @@ REDLINE_SENTINELS = {
     # the wire otherwise CANNOT distinguish descriptor-internal from
     # nothing-observed). required lists unchanged everywhere (R7); git
     # diff of this blade shows ZERO '-' lines — pure additive.
+    # RE-PIN v0.0.7.1 T5 (this blade, per the protocol above): the ONLY
+    # legitimate openapi edits are (a) the StatsResponse ADDITIVE
+    # analytics touch (plan §5 / brief §5: six new OPTIONAL keys +
+    # description amendment — required list byte-identical, base five
+    # properties byte-frozen, guarded standalone by
+    # tests/test_contracts.py::test_stats_response_amendment_is_additive_only),
+    # and (b) the VerificationRecord links.step DESCRIPTION amendment
+    # stating the T3 START-order landing ruling (review F-T3-R4 — words
+    # only, zero shape change; the component is a v0.0.7.1-new def
+    # excluded from the frozen aggregate). Against
+    # refs/tags/v0.0.7^{commit} this file still carries EXACTLY the 4
+    # '-' content lines of the T1 enum-append carve-out (see the T3
+    # re-pin note above — corrected per F-T3-R3); everything else is
+    # '+' (re-pin hash = sha256sum of the working file at this commit).
     "contracts/argus.openapi.yaml":
-        "80f711606c7fe87c081da061e75c794b39a4e33dd361dea6b8c2b0338dcde362",
+        "5257dbde1f8540489f0b7bf689ab600ac0d9ffd2438dce88e5877889d94dae68",
     "argus/backend/normalizers/maps/hermes.toml":
         "5c1b33c148a59081d9c8d0768b3bc1cde8a0feae6e0a79c8b2df34334974fe27",
 }

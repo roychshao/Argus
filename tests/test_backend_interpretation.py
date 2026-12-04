@@ -325,7 +325,11 @@ def test_record_field_table_and_ids(store, monkeypatch):
                         "dev_activity", "evidence", "supersedes",
                         "produced_by", "created_at", "recognition"}
     assert UUIDV7.match(rec["interpretation_id"])
-    assert rec["produced_by"] == "argus-backend/interpretation@0.0.6"
+    assert rec["produced_by"] == "argus-backend/interpretation@0.0.7.1"
+    # v0.0.7.1 T5 re-pin: PRODUCED_BY stamped @0.0.7.1 since the scan
+    # JUDGMENT moved (T1 conflicts lift — see interpretation.py's bump
+    # comment); the pre-amendment face @0.0.6 stays documented in the
+    # migration fixture (test_storage_migration_v006) as STORED history.
     assert rec["created_at"] == "2026-11-30T00:00:00+00:00"
     assert rec["run_id"] == "shape"
 

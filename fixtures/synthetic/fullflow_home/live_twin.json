@@ -1,0 +1,1238 @@
+[
+ {
+  "hook": "on_session_start",
+  "kwargs": {
+   "session_id": "ffh-1",
+   "model": "fixture-model",
+   "title": "fullflow fixture：全流程＋TDD 正反＋衝突"
+  }
+ },
+ {
+  "hook": "post_llm_call",
+  "kwargs": {
+   "session_id": "ffh-1",
+   "user_message": "fullflow：brainstorm→plan→execute(TDD RED→GREEN)→委派→review→finish，證據全程可追溯。"
+  }
+ },
+ {
+  "hook": "pre_tool_call",
+  "kwargs": {
+   "session_id": "ffh-1",
+   "tool_name": "skill_view",
+   "args": {
+    "name": "superpowers:brainstorming"
+   },
+   "tool_call_id": "call_ff000001"
+  }
+ },
+ {
+  "hook": "post_tool_call",
+  "kwargs": {
+   "session_id": "ffh-1",
+   "tool_name": "skill_view",
+   "result": {
+    "ok": true,
+    "skill": "superpowers:brainstorming"
+   },
+   "status": "ok",
+   "tool_call_id": "call_ff000001"
+  }
+ },
+ {
+  "hook": "post_llm_call",
+  "kwargs": {
+   "session_id": "ffh-1",
+   "assistant_response": "方案 A（純讀取面）與方案 B（新事件 kind）並陳，夥伴擇 A。"
+  }
+ },
+ {
+  "hook": "pre_tool_call",
+  "kwargs": {
+   "session_id": "ffh-1",
+   "tool_name": "write_file",
+   "args": {
+    "path": "docs/superpowers/specs/ffh_design.md",
+    "content": "# FFH design\n方案 A"
+   },
+   "tool_call_id": "call_ff000002"
+  }
+ },
+ {
+  "hook": "post_tool_call",
+  "kwargs": {
+   "session_id": "ffh-1",
+   "tool_name": "write_file",
+   "result": {
+    "ok": true,
+    "written": 24
+   },
+   "status": "ok",
+   "tool_call_id": "call_ff000002"
+  }
+ },
+ {
+  "hook": "post_llm_call",
+  "kwargs": {
+   "session_id": "ffh-1",
+   "user_message": "設計文件批准。"
+  }
+ },
+ {
+  "hook": "pre_tool_call",
+  "kwargs": {
+   "session_id": "ffh-1",
+   "tool_name": "skill_view",
+   "args": {
+    "name": "superpowers:writing-plans"
+   },
+   "tool_call_id": "call_ff000003"
+  }
+ },
+ {
+  "hook": "post_tool_call",
+  "kwargs": {
+   "session_id": "ffh-1",
+   "tool_name": "skill_view",
+   "result": {
+    "ok": true,
+    "skill": "superpowers:writing-plans"
+   },
+   "status": "ok",
+   "tool_call_id": "call_ff000003"
+  }
+ },
+ {
+  "hook": "pre_tool_call",
+  "kwargs": {
+   "session_id": "ffh-1",
+   "tool_name": "write_file",
+   "args": {
+    "path": "docs/superpowers/plans/ffh_plan.md",
+    "content": "# FFH plan\n1..3"
+   },
+   "tool_call_id": "call_ff000004"
+  }
+ },
+ {
+  "hook": "post_tool_call",
+  "kwargs": {
+   "session_id": "ffh-1",
+   "tool_name": "write_file",
+   "result": {
+    "ok": true,
+    "written": 30
+   },
+   "status": "ok",
+   "tool_call_id": "call_ff000004"
+  }
+ },
+ {
+  "hook": "pre_tool_call",
+  "kwargs": {
+   "session_id": "ffh-1",
+   "tool_name": "skill_view",
+   "args": {
+    "name": "superpowers:executing-plans"
+   },
+   "tool_call_id": "call_ff000005"
+  }
+ },
+ {
+  "hook": "post_tool_call",
+  "kwargs": {
+   "session_id": "ffh-1",
+   "tool_name": "skill_view",
+   "result": {
+    "ok": true,
+    "skill": "superpowers:executing-plans"
+   },
+   "status": "ok",
+   "tool_call_id": "call_ff000005"
+  }
+ },
+ {
+  "hook": "pre_tool_call",
+  "kwargs": {
+   "session_id": "ffh-1",
+   "tool_name": "terminal",
+   "args": {
+    "command": "pytest -q tests/test_widget.py"
+   },
+   "tool_call_id": "call_ff000007"
+  }
+ },
+ {
+  "hook": "post_tool_call",
+  "kwargs": {
+   "session_id": "ffh-1",
+   "tool_name": "terminal",
+   "result": {
+    "ok": true,
+    "output": "1 failed in 0.11s",
+    "exit_code": 1,
+    "error": null
+   },
+   "status": "ok",
+   "tool_call_id": "call_ff000007"
+  }
+ },
+ {
+  "hook": "pre_tool_call",
+  "kwargs": {
+   "session_id": "ffh-1",
+   "tool_name": "write_file",
+   "args": {
+    "path": "src/widget.py",
+    "content": "def w(): return 42"
+   },
+   "tool_call_id": "call_ff000008"
+  }
+ },
+ {
+  "hook": "post_tool_call",
+  "kwargs": {
+   "session_id": "ffh-1",
+   "tool_name": "write_file",
+   "result": {
+    "ok": true,
+    "written": 22
+   },
+   "status": "ok",
+   "tool_call_id": "call_ff000008"
+  }
+ },
+ {
+  "hook": "pre_tool_call",
+  "kwargs": {
+   "session_id": "ffh-1",
+   "tool_name": "terminal",
+   "args": {
+    "command": "pytest -q tests/test_widget.py"
+   },
+   "tool_call_id": "call_ff000009"
+  }
+ },
+ {
+  "hook": "post_tool_call",
+  "kwargs": {
+   "session_id": "ffh-1",
+   "tool_name": "terminal",
+   "result": {
+    "ok": true,
+    "output": "6 passed in 0.14s",
+    "exit_code": 0,
+    "error": null
+   },
+   "status": "ok",
+   "tool_call_id": "call_ff000009"
+  }
+ },
+ {
+  "hook": "pre_tool_call",
+  "kwargs": {
+   "session_id": "ffh-1",
+   "tool_name": "terminal",
+   "args": {
+    "command": "git add -A && git commit -m 'widget: fix'"
+   },
+   "tool_call_id": "call_ff000010"
+  }
+ },
+ {
+  "hook": "post_tool_call",
+  "kwargs": {
+   "session_id": "ffh-1",
+   "tool_name": "terminal",
+   "result": {
+    "ok": true,
+    "output": "",
+    "exit_code": 0,
+    "error": null
+   },
+   "status": "ok",
+   "tool_call_id": "call_ff000010"
+  }
+ },
+ {
+  "hook": "pre_tool_call",
+  "kwargs": {
+   "session_id": "ffh-1",
+   "tool_name": "delegate_task",
+   "args": {
+    "tasks": [
+     {
+      "goal": "Use superpowers:executing-plans — 產出 reports/ffh_child_ledger.md"
+     }
+    ]
+   },
+   "tool_call_id": "call_ff000011"
+  }
+ },
+ {
+  "hook": "subagent_start",
+  "kwargs": {
+   "parent_session_id": "ffh-1",
+   "child_session_id": "ffh-1-w1",
+   "child_goal": "Use superpowers:executing-plans — 產出 reports/ffh_child_ledger.md",
+   "model": "fixture-model"
+  }
+ },
+ {
+  "hook": "on_session_start",
+  "kwargs": {
+   "session_id": "ffh-1-w1",
+   "model": "fixture-model"
+  }
+ },
+ {
+  "hook": "post_llm_call",
+  "kwargs": {
+   "session_id": "ffh-1-w1",
+   "user_message": "Use superpowers:executing-plans — 產出 reports/ffh_child_ledger.md"
+  }
+ },
+ {
+  "hook": "pre_tool_call",
+  "kwargs": {
+   "session_id": "ffh-1-w1",
+   "tool_name": "skill_view",
+   "args": {
+    "name": "superpowers:executing-plans"
+   },
+   "tool_call_id": "call_fw100001"
+  }
+ },
+ {
+  "hook": "post_tool_call",
+  "kwargs": {
+   "session_id": "ffh-1-w1",
+   "tool_name": "skill_view",
+   "result": {
+    "ok": true,
+    "skill": "superpowers:executing-plans"
+   },
+   "status": "ok",
+   "tool_call_id": "call_fw100001"
+  }
+ },
+ {
+  "hook": "pre_tool_call",
+  "kwargs": {
+   "session_id": "ffh-1-w1",
+   "tool_name": "write_file",
+   "args": {
+    "path": "reports/ffh_child_ledger.md",
+    "content": "task done"
+   },
+   "tool_call_id": "call_fw100002"
+  }
+ },
+ {
+  "hook": "post_tool_call",
+  "kwargs": {
+   "session_id": "ffh-1-w1",
+   "tool_name": "write_file",
+   "result": {
+    "ok": true,
+    "written": 9
+   },
+   "status": "ok",
+   "tool_call_id": "call_fw100002"
+  }
+ },
+ {
+  "hook": "pre_tool_call",
+  "kwargs": {
+   "session_id": "ffh-1-w1",
+   "tool_name": "terminal",
+   "args": {
+    "command": "pytest -q tests/test_widget_child.py"
+   },
+   "tool_call_id": "call_fw100003"
+  }
+ },
+ {
+  "hook": "post_tool_call",
+  "kwargs": {
+   "session_id": "ffh-1-w1",
+   "tool_name": "terminal",
+   "result": {
+    "ok": true,
+    "output": "2 passed in 0.05s",
+    "exit_code": 0,
+    "error": null
+   },
+   "status": "ok",
+   "tool_call_id": "call_fw100003"
+  }
+ },
+ {
+  "hook": "pre_tool_call",
+  "kwargs": {
+   "session_id": "ffh-1-w1",
+   "tool_name": "terminal",
+   "args": {
+    "command": "git add -A && git commit -m 'child ledger'"
+   },
+   "tool_call_id": "call_fw100004"
+  }
+ },
+ {
+  "hook": "post_tool_call",
+  "kwargs": {
+   "session_id": "ffh-1-w1",
+   "tool_name": "terminal",
+   "result": {
+    "ok": true,
+    "output": "",
+    "exit_code": 0,
+    "error": null
+   },
+   "status": "ok",
+   "tool_call_id": "call_fw100004"
+  }
+ },
+ {
+  "hook": "pre_tool_call",
+  "kwargs": {
+   "session_id": "ffh-1-w1",
+   "tool_name": "skill_view",
+   "args": {
+    "name": "superpowers:test-driven-development"
+   },
+   "tool_call_id": "call_fw100005"
+  }
+ },
+ {
+  "hook": "post_tool_call",
+  "kwargs": {
+   "session_id": "ffh-1-w1",
+   "tool_name": "skill_view",
+   "result": {
+    "ok": true,
+    "skill": "superpowers:test-driven-development"
+   },
+   "status": "ok",
+   "tool_call_id": "call_fw100005"
+  }
+ },
+ {
+  "hook": "post_llm_call",
+  "kwargs": {
+   "session_id": "ffh-1-w1",
+   "assistant_response": "child：ledger 與測試完成。"
+  }
+ },
+ {
+  "hook": "subagent_stop",
+  "kwargs": {
+   "parent_session_id": "ffh-1",
+   "child_session_id": "ffh-1-w1",
+   "child_status": "completed"
+  }
+ },
+ {
+  "hook": "post_tool_call",
+  "kwargs": {
+   "session_id": "ffh-1",
+   "tool_name": "delegate_task",
+   "result": {
+    "results": [
+     {
+      "task_index": 0,
+      "status": "completed",
+      "summary": "ledger 已產出",
+      "model": "fixture-model"
+     }
+    ]
+   },
+   "status": "ok",
+   "tool_call_id": "call_ff000011"
+  }
+ },
+ {
+  "hook": "pre_tool_call",
+  "kwargs": {
+   "session_id": "ffh-1",
+   "tool_name": "skill_view",
+   "args": {
+    "name": "superpowers:requesting-code-review"
+   },
+   "tool_call_id": "call_ff000012"
+  }
+ },
+ {
+  "hook": "post_tool_call",
+  "kwargs": {
+   "session_id": "ffh-1",
+   "tool_name": "skill_view",
+   "result": {
+    "ok": true,
+    "skill": "superpowers:requesting-code-review"
+   },
+   "status": "ok",
+   "tool_call_id": "call_ff000012"
+  }
+ },
+ {
+  "hook": "pre_tool_call",
+  "kwargs": {
+   "session_id": "ffh-1",
+   "tool_name": "terminal",
+   "args": {
+    "command": "git rev-parse HEAD"
+   },
+   "tool_call_id": "call_ff000013"
+  }
+ },
+ {
+  "hook": "post_tool_call",
+  "kwargs": {
+   "session_id": "ffh-1",
+   "tool_name": "terminal",
+   "result": {
+    "ok": true,
+    "output": "deadbeef",
+    "exit_code": 0,
+    "error": null
+   },
+   "status": "ok",
+   "tool_call_id": "call_ff000013"
+  }
+ },
+ {
+  "hook": "pre_tool_call",
+  "kwargs": {
+   "session_id": "ffh-1",
+   "tool_name": "delegate_task",
+   "args": {
+    "tasks": [
+     {
+      "goal": "read-only code review of src/widget.py"
+     }
+    ]
+   },
+   "tool_call_id": "call_ff000014"
+  }
+ },
+ {
+  "hook": "subagent_start",
+  "kwargs": {
+   "parent_session_id": "ffh-1",
+   "child_session_id": "ffh-1-w2",
+   "child_goal": "read-only code review of src/widget.py",
+   "model": "fixture-model"
+  }
+ },
+ {
+  "hook": "on_session_start",
+  "kwargs": {
+   "session_id": "ffh-1-w2",
+   "model": "fixture-model"
+  }
+ },
+ {
+  "hook": "post_llm_call",
+  "kwargs": {
+   "session_id": "ffh-1-w2",
+   "user_message": "read-only code review of src/widget.py"
+  }
+ },
+ {
+  "hook": "pre_tool_call",
+  "kwargs": {
+   "session_id": "ffh-1-w2",
+   "tool_name": "read_file",
+   "args": {
+    "path": "src/widget.py"
+   },
+   "tool_call_id": "call_fw200001"
+  }
+ },
+ {
+  "hook": "post_tool_call",
+  "kwargs": {
+   "session_id": "ffh-1-w2",
+   "tool_name": "read_file",
+   "result": {
+    "ok": true,
+    "text": "def w(): return 42"
+   },
+   "status": "ok",
+   "tool_call_id": "call_fw200001"
+  }
+ },
+ {
+  "hook": "post_llm_call",
+  "kwargs": {
+   "session_id": "ffh-1-w2",
+   "assistant_response": "review：一項 Important（缺類型註解）。"
+  }
+ },
+ {
+  "hook": "subagent_stop",
+  "kwargs": {
+   "parent_session_id": "ffh-1",
+   "child_session_id": "ffh-1-w2",
+   "child_status": "completed"
+  }
+ },
+ {
+  "hook": "post_tool_call",
+  "kwargs": {
+   "session_id": "ffh-1",
+   "tool_name": "delegate_task",
+   "result": {
+    "results": [
+     {
+      "task_index": 0,
+      "status": "completed"
+     }
+    ]
+   },
+   "status": "ok",
+   "tool_call_id": "call_ff000014"
+  }
+ },
+ {
+  "hook": "pre_tool_call",
+  "kwargs": {
+   "session_id": "ffh-1",
+   "tool_name": "skill_view",
+   "args": {
+    "name": "superpowers:receiving-code-review"
+   },
+   "tool_call_id": "call_ff000015"
+  }
+ },
+ {
+  "hook": "post_tool_call",
+  "kwargs": {
+   "session_id": "ffh-1",
+   "tool_name": "skill_view",
+   "result": {
+    "ok": true,
+    "skill": "superpowers:receiving-code-review"
+   },
+   "status": "ok",
+   "tool_call_id": "call_ff000015"
+  }
+ },
+ {
+  "hook": "pre_tool_call",
+  "kwargs": {
+   "session_id": "ffh-1",
+   "tool_name": "read_file",
+   "args": {
+    "path": "src/widget.py"
+   },
+   "tool_call_id": "call_ff000016"
+  }
+ },
+ {
+  "hook": "post_tool_call",
+  "kwargs": {
+   "session_id": "ffh-1",
+   "tool_name": "read_file",
+   "result": {
+    "ok": true,
+    "text": "def w(): return 42"
+   },
+   "status": "ok",
+   "tool_call_id": "call_ff000016"
+  }
+ },
+ {
+  "hook": "post_llm_call",
+  "kwargs": {
+   "session_id": "ffh-1",
+   "assistant_response": "已讀取回饋並逐項核對本 codebase。"
+  }
+ },
+ {
+  "hook": "pre_tool_call",
+  "kwargs": {
+   "session_id": "ffh-1",
+   "tool_name": "write_file",
+   "args": {
+    "path": "src/widget_review_fix.py",
+    "content": "# review fix"
+   },
+   "tool_call_id": "call_ff000017"
+  }
+ },
+ {
+  "hook": "post_tool_call",
+  "kwargs": {
+   "session_id": "ffh-1",
+   "tool_name": "write_file",
+   "result": {
+    "ok": true,
+    "written": 13
+   },
+   "status": "ok",
+   "tool_call_id": "call_ff000017"
+  }
+ },
+ {
+  "hook": "pre_tool_call",
+  "kwargs": {
+   "session_id": "ffh-1",
+   "tool_name": "terminal",
+   "args": {
+    "command": "git add -A && git commit -m 'review fix'"
+   },
+   "tool_call_id": "call_ff000018"
+  }
+ },
+ {
+  "hook": "post_tool_call",
+  "kwargs": {
+   "session_id": "ffh-1",
+   "tool_name": "terminal",
+   "result": {
+    "ok": true,
+    "output": "",
+    "exit_code": 0,
+    "error": null
+   },
+   "status": "ok",
+   "tool_call_id": "call_ff000018"
+  }
+ },
+ {
+  "hook": "pre_tool_call",
+  "kwargs": {
+   "session_id": "ffh-1",
+   "tool_name": "skill_view",
+   "args": {
+    "name": "superpowers:verification-before-completion"
+   },
+   "tool_call_id": "call_ff000019"
+  }
+ },
+ {
+  "hook": "post_tool_call",
+  "kwargs": {
+   "session_id": "ffh-1",
+   "tool_name": "skill_view",
+   "result": {
+    "ok": true,
+    "skill": "superpowers:verification-before-completion"
+   },
+   "status": "ok",
+   "tool_call_id": "call_ff000019"
+  }
+ },
+ {
+  "hook": "pre_tool_call",
+  "kwargs": {
+   "session_id": "ffh-1",
+   "tool_name": "terminal",
+   "args": {
+    "command": "pytest -q"
+   },
+   "tool_call_id": "call_ff000020"
+  }
+ },
+ {
+  "hook": "post_tool_call",
+  "kwargs": {
+   "session_id": "ffh-1",
+   "tool_name": "terminal",
+   "result": {
+    "ok": true,
+    "output": "18 passed in 1.02s",
+    "exit_code": 0,
+    "error": null
+   },
+   "status": "ok",
+   "tool_call_id": "call_ff000020"
+  }
+ },
+ {
+  "hook": "post_llm_call",
+  "kwargs": {
+   "session_id": "ffh-1",
+   "assistant_response": "全套測試 18 passed——宣稱附證據。"
+  }
+ },
+ {
+  "hook": "pre_tool_call",
+  "kwargs": {
+   "session_id": "ffh-1",
+   "tool_name": "skill_view",
+   "args": {
+    "name": "superpowers:finishing-a-development-branch"
+   },
+   "tool_call_id": "call_ff000021"
+  }
+ },
+ {
+  "hook": "post_tool_call",
+  "kwargs": {
+   "session_id": "ffh-1",
+   "tool_name": "skill_view",
+   "result": {
+    "ok": true,
+    "skill": "superpowers:finishing-a-development-branch"
+   },
+   "status": "ok",
+   "tool_call_id": "call_ff000021"
+  }
+ },
+ {
+  "hook": "pre_tool_call",
+  "kwargs": {
+   "session_id": "ffh-1",
+   "tool_name": "write_file",
+   "args": {
+    "path": "reports/ffh_merge_note.md",
+    "content": "merged"
+   },
+   "tool_call_id": "call_ff000022"
+  }
+ },
+ {
+  "hook": "post_tool_call",
+  "kwargs": {
+   "session_id": "ffh-1",
+   "tool_name": "write_file",
+   "result": {
+    "ok": true,
+    "written": 6
+   },
+   "status": "ok",
+   "tool_call_id": "call_ff000022"
+  }
+ },
+ {
+  "hook": "pre_tool_call",
+  "kwargs": {
+   "session_id": "ffh-1",
+   "tool_name": "terminal",
+   "args": {
+    "command": "git merge --no-ff feature/fullflow && git commit -m 'merge'"
+   },
+   "tool_call_id": "call_ff000023"
+  }
+ },
+ {
+  "hook": "post_tool_call",
+  "kwargs": {
+   "session_id": "ffh-1",
+   "tool_name": "terminal",
+   "result": {
+    "ok": true,
+    "output": "",
+    "exit_code": 0,
+    "error": null
+   },
+   "status": "ok",
+   "tool_call_id": "call_ff000023"
+  }
+ },
+ {
+  "hook": "post_llm_call",
+  "kwargs": {
+   "session_id": "ffh-1",
+   "assistant_response": "fullflow 完成：RED→GREEN 鏈、委派子會話、review 內部步驟如實標示。"
+  }
+ },
+ {
+  "hook": "on_session_end",
+  "kwargs": {
+   "session_id": "ffh-1",
+   "completed": true,
+   "reason": "cli_close"
+  }
+ },
+ {
+  "hook": "on_session_start",
+  "kwargs": {
+   "session_id": "ffh-green-1",
+   "model": "fixture-model",
+   "title": "fullflow 負例：只有 GREEN"
+  }
+ },
+ {
+  "hook": "post_llm_call",
+  "kwargs": {
+   "session_id": "ffh-green-1",
+   "user_message": "只跑过一次测试的那个任务。"
+  }
+ },
+ {
+  "hook": "pre_tool_call",
+  "kwargs": {
+   "session_id": "ffh-green-1",
+   "tool_name": "skill_view",
+   "args": {
+    "name": "superpowers:executing-plans"
+   },
+   "tool_call_id": "call_fg000001"
+  }
+ },
+ {
+  "hook": "post_tool_call",
+  "kwargs": {
+   "session_id": "ffh-green-1",
+   "tool_name": "skill_view",
+   "result": {
+    "ok": true,
+    "skill": "superpowers:executing-plans"
+   },
+   "status": "ok",
+   "tool_call_id": "call_fg000001"
+  }
+ },
+ {
+  "hook": "pre_tool_call",
+  "kwargs": {
+   "session_id": "ffh-green-1",
+   "tool_name": "terminal",
+   "args": {
+    "command": "pytest -q tests/test_only.py"
+   },
+   "tool_call_id": "call_fg000002"
+  }
+ },
+ {
+  "hook": "post_tool_call",
+  "kwargs": {
+   "session_id": "ffh-green-1",
+   "tool_name": "terminal",
+   "result": {
+    "ok": true,
+    "output": "3 passed in 0.09s",
+    "exit_code": 0,
+    "error": null
+   },
+   "status": "ok",
+   "tool_call_id": "call_fg000002"
+  }
+ },
+ {
+  "hook": "post_llm_call",
+  "kwargs": {
+   "session_id": "ffh-green-1",
+   "assistant_response": "测试通过。"
+  }
+ },
+ {
+  "hook": "on_session_end",
+  "kwargs": {
+   "session_id": "ffh-green-1",
+   "completed": true,
+   "reason": "cli_close"
+  }
+ },
+ {
+  "hook": "on_session_start",
+  "kwargs": {
+   "session_id": "ffh-claim-1",
+   "model": "fixture-model",
+   "title": "fullflow 自述臂：僅宣稱"
+  }
+ },
+ {
+  "hook": "post_llm_call",
+  "kwargs": {
+   "session_id": "ffh-claim-1",
+   "user_message": "完成並彙報。"
+  }
+ },
+ {
+  "hook": "pre_tool_call",
+  "kwargs": {
+   "session_id": "ffh-claim-1",
+   "tool_name": "skill_view",
+   "args": {
+    "name": "superpowers:executing-plans"
+   },
+   "tool_call_id": "call_fc000001"
+  }
+ },
+ {
+  "hook": "post_tool_call",
+  "kwargs": {
+   "session_id": "ffh-claim-1",
+   "tool_name": "skill_view",
+   "result": {
+    "ok": true,
+    "skill": "superpowers:executing-plans"
+   },
+   "status": "ok",
+   "tool_call_id": "call_fc000001"
+  }
+ },
+ {
+  "hook": "post_llm_call",
+  "kwargs": {
+   "session_id": "ffh-claim-1",
+   "assistant_response": "所有測試均已通過，功能完成。"
+  }
+ },
+ {
+  "hook": "on_session_end",
+  "kwargs": {
+   "session_id": "ffh-claim-1",
+   "completed": true,
+   "reason": "cli_close"
+  }
+ },
+ {
+  "hook": "on_session_start",
+  "kwargs": {
+   "session_id": "ffh-conflict-1",
+   "model": "fixture-model",
+   "title": "fullflow 衝突臂：混方法論"
+  }
+ },
+ {
+  "hook": "post_llm_call",
+  "kwargs": {
+   "session_id": "ffh-conflict-1",
+   "user_message": "兩套方法論證據並存：fakeflow:plan 與 superpowers:executing-plans 同場。"
+  }
+ },
+ {
+  "hook": "pre_tool_call",
+  "kwargs": {
+   "session_id": "ffh-conflict-1",
+   "tool_name": "skill_view",
+   "args": {
+    "name": "superpowers:executing-plans"
+   },
+   "tool_call_id": "call_fk000001"
+  }
+ },
+ {
+  "hook": "post_tool_call",
+  "kwargs": {
+   "session_id": "ffh-conflict-1",
+   "tool_name": "skill_view",
+   "result": {
+    "ok": true,
+    "skill": "superpowers:executing-plans"
+   },
+   "status": "ok",
+   "tool_call_id": "call_fk000001"
+  }
+ },
+ {
+  "hook": "pre_tool_call",
+  "kwargs": {
+   "session_id": "ffh-conflict-1",
+   "tool_name": "terminal",
+   "args": {
+    "command": "pytest -q tests/test_unrelated.py"
+   },
+   "tool_call_id": "call_fk000002"
+  }
+ },
+ {
+  "hook": "post_tool_call",
+  "kwargs": {
+   "session_id": "ffh-conflict-1",
+   "tool_name": "terminal",
+   "result": {
+    "ok": true,
+    "output": "2 failed in 0.30s",
+    "exit_code": 1,
+    "error": null
+   },
+   "status": "ok",
+   "tool_call_id": "call_fk000002"
+  }
+ },
+ {
+  "hook": "post_llm_call",
+  "kwargs": {
+   "session_id": "ffh-conflict-1",
+   "assistant_response": "done under both banners"
+  }
+ },
+ {
+  "hook": "on_session_end",
+  "kwargs": {
+   "session_id": "ffh-conflict-1",
+   "completed": true,
+   "reason": "cli_close"
+  }
+ },
+ {
+  "hook": "on_session_start",
+  "kwargs": {
+   "session_id": "ffh-nochild-1",
+   "model": "fixture-model",
+   "title": "fullflow 缺子會話臂"
+  }
+ },
+ {
+  "hook": "post_llm_call",
+  "kwargs": {
+   "session_id": "ffh-nochild-1",
+   "user_message": "委派但子會話缺席。"
+  }
+ },
+ {
+  "hook": "pre_tool_call",
+  "kwargs": {
+   "session_id": "ffh-nochild-1",
+   "tool_name": "skill_view",
+   "args": {
+    "name": "superpowers:executing-plans"
+   },
+   "tool_call_id": "call_fn000001"
+  }
+ },
+ {
+  "hook": "post_tool_call",
+  "kwargs": {
+   "session_id": "ffh-nochild-1",
+   "tool_name": "skill_view",
+   "result": {
+    "ok": true,
+    "skill": "superpowers:executing-plans"
+   },
+   "status": "ok",
+   "tool_call_id": "call_fn000001"
+  }
+ },
+ {
+  "hook": "pre_tool_call",
+  "kwargs": {
+   "session_id": "ffh-nochild-1",
+   "tool_name": "delegate_task",
+   "args": {
+    "tasks": [
+     {
+      "goal": "orphan worker（其 state.db 行遺失）"
+     }
+    ]
+   },
+   "tool_call_id": "call_fn000002"
+  }
+ },
+ {
+  "hook": "post_tool_call",
+  "kwargs": {
+   "session_id": "ffh-nochild-1",
+   "tool_name": "delegate_task",
+   "result": {
+    "results": [
+     {
+      "task_index": 0,
+      "status": "completed"
+     }
+    ]
+   },
+   "status": "ok",
+   "tool_call_id": "call_fn000002"
+  }
+ },
+ {
+  "hook": "post_llm_call",
+  "kwargs": {
+   "session_id": "ffh-nochild-1",
+   "assistant_response": "worker 回報完成。"
+  }
+ },
+ {
+  "hook": "on_session_end",
+  "kwargs": {
+   "session_id": "ffh-nochild-1",
+   "completed": true,
+   "reason": "cli_close"
+  }
+ },
+ {
+  "hook": "on_session_start",
+  "kwargs": {
+   "session_id": "ffh-legacy-1",
+   "model": "fixture-model",
+   "title": "legacy 亂序舊料面（無結束）"
+  }
+ },
+ {
+  "hook": "post_llm_call",
+  "kwargs": {
+   "session_id": "ffh-legacy-1",
+   "user_message": "舊式匯入：行序與時間序不一致"
+  }
+ },
+ {
+  "hook": "pre_tool_call",
+  "kwargs": {
+   "session_id": "ffh-legacy-1",
+   "tool_name": "skill_view",
+   "args": {
+    "name": "superpowers:executing-plans"
+   },
+   "tool_call_id": "call_fl000001"
+  }
+ },
+ {
+  "hook": "post_tool_call",
+  "kwargs": {
+   "session_id": "ffh-legacy-1",
+   "tool_name": "skill_view",
+   "result": {
+    "ok": true
+   },
+   "status": "ok",
+   "tool_call_id": "call_fl000001"
+  }
+ },
+ {
+  "hook": "pre_tool_call",
+  "kwargs": {
+   "session_id": "ffh-legacy-1",
+   "tool_name": "write",
+   "args": {
+    "file_path": "legacy/notes_untouched.md",
+    "content": "untouched"
+   },
+   "tool_call_id": "call_fl000002"
+  }
+ },
+ {
+  "hook": "post_tool_call",
+  "kwargs": {
+   "session_id": "ffh-legacy-1",
+   "tool_name": "write",
+   "result": {
+    "ok": true
+   },
+   "status": "ok",
+   "tool_call_id": "call_fl000002"
+  }
+ },
+ {
+  "hook": "pre_tool_call",
+  "kwargs": {
+   "session_id": "ffh-legacy-1",
+   "tool_name": "terminal",
+   "args": {
+    "command": "pytest -q tests/test_old.py"
+   },
+   "tool_call_id": "call_fl000003"
+  }
+ },
+ {
+  "hook": "post_tool_call",
+  "kwargs": {
+   "session_id": "ffh-legacy-1",
+   "tool_name": "terminal",
+   "result": {
+    "ok": true,
+    "output": "1 passed in 0.02s",
+    "exit_code": 0,
+    "error": null
+   },
+   "status": "ok",
+   "tool_call_id": "call_fl000003"
+  }
+ }
+]

@@ -816,8 +816,16 @@ def _mk_http(scene):
 
 
 def test_stats_and_list_rows_carry_nothing_derived(client, store):
-    """Cost honesty: the widening rides run_detail ONLY — list/stats rows
-    never sweep raw and never grow fields (v0.0.6 discipline kept)."""
+    """Cost honesty, T5-AMENDED shape (plan Task-5 §1 — the analytics
+    fields need the per-run verification/steps derivation, so /stats is
+    no longer raw-QUIET; the pin's MEANING survives split in two):
+
+      * LIST rows: unchanged law — zero raw reads, zero derived keys.
+      * STATS: exactly ONE raw read per corpus event (the RunDetail-
+        identical single sweep per run, feeding BOTH the verification
+        and steps channels) — a second sweep per event is the mutation
+        this spy kills; the derivation never doubles the read shape.
+    """
     s = Scene(run="ln")
     s.started()
     s.call(1, "pytest -q")
@@ -837,10 +845,18 @@ def test_stats_and_list_rows_carry_nothing_derived(client, store):
     st.Store.get_raw = spy
     try:
         page = client.get("/api/v1/runs", params={"limit": 50}).json()
+        seen_after_list = list(seen)
         stats = client.get("/api/v1/stats").json()
     finally:
         st.Store.get_raw = real
-    assert seen == []                                # zero raw reads there
+    assert seen_after_list == []                     # list rows: zero raw
+    corpus_events = [e["event_id"]
+                     for e in store.canonical_by_run("ln", limit=500)]
+    stats_reads = seen[len(seen_after_list):]
+    assert len(stats_reads) == len(set(stats_reads)), \
+        "stats re-read a twin — the single-sweep law died"
+    assert set(stats_reads) == set(corpus_events), \
+        "stats raw sweep must cover each run event EXACTLY once"
     assert page["items"][0]["run_id"] == "ln"
     assert stats["totals"]["runs"] == 1
 
@@ -932,12 +948,28 @@ def test_r14prime_zero_conflict_summary_never_promotes():
 def test_grammar_law_code_holds_no_tool_names():
     """R15(2) by construction: the tier-3 law functions in argus/steps.py
     contain ZERO framework names — the knowledge is registry rows. This
-    test goes RED the moment a regex is hardcoded into the derivation."""
+    test goes RED the moment a regex is hardcoded into the derivation.
+
+    F-T3-R2 carry (v0.0.7.1 T5): the scan SCOPE widened from the three
+    law functions to ALSO cover the CHECK_PATTERNS construction block
+    (module-level source between `CHECK_PATTERNS = {` and its closing
+    brace) — the T3 `go test` addition had put tool vocabulary on an
+    executable line outside the 3-function scope. The cleaner of the two
+    routed fixes was CHOSEN: the vocabulary MOVED to
+    argus/check_grammars.CHECK_COMMAND_CLASSES (registry placement, the
+    R15 law's own logic — data decides, code iterates) and this pin now
+    proves the construction lines stay name-free; a reintroduced
+    framework literal anywhere in the scanned region reddens it."""
     import inspect
+    import re as _re
     from argus import steps as _st
     src = (inspect.getsource(_st._grammar_promotes)
            + inspect.getsource(_st._outcome_verdict)
            + inspect.getsource(_st._twin_facts))
+    module_src = inspect.getsource(_st)
+    block = _re.search(r"(?ms)^CHECK_PATTERNS = \{.*?^\}", module_src)
+    assert block, "CHECK_PATTERNS construction block not found — moved?"
+    src += block.group(0)
     for name in ("pytest", "vitest", "jest", "cargo", "eslint",
                  "tsc", "mocha", "rspec", "rubocop"):
         assert name not in src, name
@@ -958,6 +990,29 @@ def test_check_grammar_table_shape_and_starter_rows():
     assert rows == sorted(rows, key=lambda r: r["tool"]) or True  # order free
     # contract statement lives in the module (R15(3)):
     assert "one registry row" in cg.__doc__.lower()
+
+
+def test_check_command_classes_is_the_classifier_source():
+    """F-T3-R2 carry pin (v0.0.7.1 T5): the command CLASSIFIER vocabulary
+    is registry data (CHECK_COMMAND_CLASSES) and steps.CHECK_PATTERNS is
+    exactly that table compiled — the four classes exist, every value is
+    a legal regex, and each class matches a representative command
+    end-to-end through the derivation plane. Adding a class = one table
+    row here + this set grows (a fifth key without a law change reddens
+    the shape half)."""
+    from argus import check_grammars as cg
+    from argus import steps as st
+    assert set(cg.CHECK_COMMAND_CLASSES) == {"test", "build", "lint",
+                                            "review"}
+    for kind, frag in cg.CHECK_COMMAND_CLASSES.items():
+        assert isinstance(frag, str) and re.compile(frag)
+    assert set(st.CHECK_PATTERNS) == set(cg.CHECK_COMMAND_CLASSES)
+    probes = {"test": "go test ./...",
+              "build": "npm run build",
+              "lint": "ruff check .",
+              "review": "gh pr review 42"}
+    for kind, cmd in probes.items():
+        assert st.CHECK_PATTERNS[kind].search(cmd), (kind, cmd)
 
 
 import re  # noqa: E402  (module already imports below; belt for this block)

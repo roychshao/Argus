@@ -166,9 +166,12 @@ whose `eslint`/`tsc` rows had drifted from the stashed T3 source — broad
 
 Fixes in this amendment (single dataset commit):
 1. `GRAMMAR_ROWS` **recovered verbatim** from the stash's third (untracked)
-   parent — `git show 'stash@{0}^3:argus/check_grammars.py'`, blob
-   `09919bd443ec219d4c3d87ec289e88009ae46fb0` (stash never popped; the
-   other five rows and `FAILURE_SUMMARY_RE` were already byte-equal).
+   parent — blob `09919bd443ec219d4c3d87ec289e88009ae46fb0` (stash never
+   popped; the other five rows and `FAILURE_SUMMARY_RE` were already
+   byte-equal). v0.0.7.1 T5 closeout re-point (F-T3-R5): that stash has
+   since been dropped — the permanent read command is now
+   `git show '0432459:argus/check_grammars.py'`, whose blob id is the
+   same `09919bd4…` (verified via `git hash-object`).
    A new `_assert_rows_are_stash_law()` pin runs under both `build.py`
    and `--check` so the rows can never drift back silently.
 2. Gold **re-derived under the real law** for the 8 items whose label was

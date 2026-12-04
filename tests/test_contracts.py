@@ -484,6 +484,30 @@ V0071_NEW_COMPONENTS = {"VerificationRecord", "VerificationEvidence"}
 #: additive): the relations/step-layer projection names TWO MORE new
 #: components — same R7 discipline, same zero-re-pin aggregate.
 V0071_T3_NEW_COMPONENTS = {"RelationEdge", "StepLayer"}
+#: v0.0.7.1 T5 (plan §5, brief §5, OWNER-directed analytics base): the
+#: StatsResponse additive amendment — SIX new OPTIONAL keys
+#: (runs_with_verification / verification / rework_count /
+#: tool_calls_total / avg_step_duration_ms / missing) + the AMENDED
+#: description. StatsResponse EXISTED at BASE, so unlike the NEW
+#: components above it needs an EXPLICIT exclusion — the exact
+#: ledger-R7/R13 discipline: required list byte-identical (pinned at
+#: test_stats_response_amendment_is_additive_only), base five properties
+#: unchanged in shape, every addition optional. The frozen aggregate
+#: still proves EVERY OTHER pre-existing component byte-identical vs
+#: BASE; the StatsResponse BASE face itself is pinned by digest below.
+V0071_T5_EDITED = {"StatsResponse"}
+#: StatsResponse component canonical-JSON sha256 AT BASE 7a91152 (the
+#: face excluded from the aggregate above — this pin proves what it was
+#: before the additive touch).
+BASE_STATS_RESPONSE_SHA256 = (
+    "b3f8d600b503add24ab737a982ad238e38cca80e0020b24ceb00af12b96d185e")
+#: canonical-JSON sha256 of the BASE-era FIVE properties alone
+#: (totals/by_methodology/duration/window/synthetic_datasets) — the
+#: additive law proof: those five objects are byte-frozen; only NEW
+#: optional keys may join (pinned in
+#: test_stats_response_amendment_is_additive_only).
+BASE_STATS_FIVE_PROPS_SHA256 = (
+    "c4fe5115334a3bd39724138bf868cac551dd58c20f1a60ba11e7cb252f7d69b3")
 EDITABLE_EXCUSE = ("ledger-R5 amendment 2026-12-02: only these two schemas "
                    "may carry additive READ keys")
 
@@ -495,7 +519,20 @@ def _canon(obj) -> str:
 #: sha256 over canonical-JSON of EVERY component except the two amended
 #: ones (aggregate — a single byte of drift anywhere on the Event
 #: Protocol/ingest/other-read surface changes this digest).
+#: RE-PIN v0.0.7.1 T5 (this blade, per the update-owner protocol above):
+#: StatsResponse joins the EXCLUDED roster (first EDIT of a pre-existing
+#: component since the digest was minted — the additive analytics touch,
+#: guarded standalone by test_stats_response_amendment_is_additive_only
+#: on top of the c4fe5115 base-five digest). The re-pinned value is
+#: recomputed FROM BASE 7a91152 ITSELF (components minus the full
+#: exclusion roster) — so the digest keeps its "untouched BASE surface"
+#: MEANING: any drift outside the exclusions still reddens. Pre-pin
+#: value 47e9179f… (= the same BASE set WITHOUT the StatsResponse
+#: exclusion) is preserved as the lineage marker below.
 FROZEN_AGGREGATE_SHA256_BASE = (
+    "cd7ac4f3b0a3a2ea8275e4b25781af56105031b63395fa2546b00e7428257ba6")
+#: lineage marker: the v0.0.6-T3 original pin (BASE minus AMENDED only).
+FROZEN_AGGREGATE_SHA256_BASE_V006 = (
     "47e9179fb1c408514773a46b7212b62d266bd3c088d0c5272eea6878f82960de")
 #: per-component pins for the load-bearing trio pair (protocol + ingest
 #: request/response), broken out so a failure names the culprit component.
@@ -538,10 +575,12 @@ def test_event_protocol_and_ingest_components_hash_pinned_to_base():
     frozen = {n: s for n, s in Schemas.items()
               if n not in AMENDED and n not in V007_NEW_COMPONENTS
               and n not in V0071_NEW_COMPONENTS
-              and n not in V0071_T3_NEW_COMPONENTS}
+              and n not in V0071_T3_NEW_COMPONENTS
+              and n not in V0071_T5_EDITED}
     assert not set(frozen) ^ (set(Schemas) - AMENDED - V007_NEW_COMPONENTS
                               - V0071_NEW_COMPONENTS
-                              - V0071_T3_NEW_COMPONENTS)  # roster sanity
+                              - V0071_T3_NEW_COMPONENTS
+                              - V0071_T5_EDITED)  # roster sanity
     agg = hashlib.sha256(_canon(frozen).encode()).hexdigest()
     assert agg == FROZEN_AGGREGATE_SHA256_BASE, (
         "AMENDED-schema-EXCLUSIVE touch detected on the frozen surface — "
@@ -550,6 +589,32 @@ def test_event_protocol_and_ingest_components_hash_pinned_to_base():
     for name, want in FROZEN_COMPONENT_SHA256_BASE.items():
         got = hashlib.sha256(_canon(Schemas[name]).encode()).hexdigest()
         assert got == want, f"{name} drifted vs BASE {BASE}"
+
+
+def test_stats_response_amendment_is_additive_only():
+    """v0.0.7.1 T5 StatsResponse exclusion proof (R7 discipline): the
+    aggregate above freezes every OTHER component vs BASE and StatsResponse
+    joins the excluded set for THIS blade's additive touch — this test is
+    the ADDITIONAL proof that the touch is purely additive:
+      (i)   required list BYTE-IDENTICAL vs BASE (no key newly required),
+      (ii)  the BASE-era FIVE properties byte-frozen (digest pin),
+      (iii) every NEW key is OPTIONAL (present in properties, absent from
+            required) and additionalProperties:false STAYS on.
+    A mutation that flips any base property or adds a required key reddens
+    here (the aggregate can't see StatsResponse anymore — this is its
+    guard)."""
+    base_required = ["totals", "by_methodology", "duration", "window",
+                     "synthetic_datasets"]
+    sch = Schemas["StatsResponse"]
+    assert sch["required"] == base_required          # (i) byte-identical
+    assert sch["additionalProperties"] is False       # (iii) strictness on
+    five = {k: sch["properties"][k] for k in base_required}
+    assert hashlib.sha256(_canon(five).encode()).hexdigest() \
+        == BASE_STATS_FIVE_PROPS_SHA256              # (ii) base five frozen
+    for key in ("runs_with_verification", "verification", "rework_count",
+                "tool_calls_total", "avg_step_duration_ms", "missing"):
+        assert key in sch["properties"], key
+        assert key not in sch["required"], EDITABLE_EXCUSE
 
 
 def test_amendment_required_lists_byte_identical_vs_base():

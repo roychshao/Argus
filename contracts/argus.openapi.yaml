@@ -1225,6 +1225,12 @@ components:
             never a proximity guess); null == no step span observed
             around any evidence ts (未觀察到 — unrecognized runs, runs
             without a descriptor, or evidence outside every span).
+            LANDING RULING (T3, restated here per review F-T3-R4 — the
+            sentence was missing from this description): among the spans
+            containing ANY evidence ts the winner is the FIRST BY START
+            ORDER, ties broken by sorted step_id — the span-side sort
+            makes the verdict independent of caller enumeration/dict
+            order; NOT the earliest hit in evidence-arrival order.
             `artifacts` carries the CHANGE EVIDENCE of an observed
             red->green chain — positional (between the pair), hence
             always strength inferred.
@@ -1559,8 +1565,123 @@ components:
         additive amendment, OWNER approved 2026-12-01). Honest aggregate:
         nulls where nothing is computable, true 0 on an empty store, never
         dressed (v0.0.3.1 missing-field -> "Not available" discipline).
+        v0.0.7.1 T5 ADDITIVE amendment (plan §5, brief §5): the analytics
+        base — verification rollup, rework count, tool-call count, step
+        durations, per-metric denominators, token/cost as absent-with-
+        reason. EVERY key below is optional (required list untouched, R7
+        convention): a pre-v0.0.7.1 server omits them and clients render
+        "Not available" — an absent fact is never 0. Cost (binding for
+        clients): computing these runs the RunDetail derivation over the
+        WHOLE corpus (one bounded raw sweep per run, zero second sweep) —
+        same face, refetch ONLY on the list-invalidate cadence.
       required: [totals, by_methodology, duration, window, synthetic_datasets]
       properties:
+        runs_with_verification:
+          type: integer
+          minimum: 0
+          description: >-
+            Runs carrying >= 1 derived Verification record (C7: derivation
+            is gate-free — unrecognized runs count too). Denominator is
+            totals.runs; the complement is an evidence GAP, never a pass.
+            Self-reported-only runs COUNT HERE (their records are
+            status not_observed) — 宣稱 != 驗證證據 (wording law).
+        verification:
+          type: object
+          additionalProperties: false
+          description: >-
+            Verification RECORD counts by status, whole corpus. Every
+            status key is a count of RECORDS (not runs); sum(all five) ==
+            records_total. self_reported is the flag-carve of the same
+            records (backend law: they are always inside not_observed).
+          properties:
+            passed:
+              type: integer
+              minimum: 0
+              description: traceable success-result evidence (R14' tier law).
+            failed:
+              type: integer
+              minimum: 0
+              description: traceable failure evidence — outranks all in UI rollups.
+            partial:
+              type: integer
+              minimum: 0
+            not_observed:
+              type: integer
+              minimum: 0
+              description: >-
+                no sufficient evidence; NOT a pass and NOT a fail (unknown
+                != 0 law). Carries every self_reported row by backend law.
+            not_applicable:
+              type: integer
+              minimum: 0
+            records_total:
+              type: integer
+              minimum: 0
+            self_reported:
+              type: integer
+              minimum: 0
+              description: >-
+                honesty carve: Agent-claimed rows — never counted toward
+                passed/failed in ANY surface.
+        rework_count:
+          type: integer
+          minimum: 0
+          description: >-
+            sum of steps-projection order_notes (phase-rank decreases —
+            retry/rework COUNT; cause never named, rail semantics law).
+            Denominator missing.rework_count.n == runs whose methodology
+            resolves to a registered descriptor; other runs contribute
+            NEITHER count nor gap claim.
+        tool_calls_total:
+          type: integer
+          minimum: 0
+          description: >-
+            canonical tool_call EVENTS across the corpus (a call without
+            a result still counts — the call happening IS the observed
+            fact; its outcome lives in verification, not here).
+        avg_step_duration_ms:
+          type: ["number", "null"]
+          minimum: 0
+          description: >-
+            Arithmetic mean over descriptor STEP ROWS of (max - min)
+            evidence-event timestamps — observable rows with >= 1 parseable
+            clock only; descriptor-internal (observable:false) rows are
+            NOT-APPLICABLE and excluded from BOTH n and missing_n. null
+            when nothing measurable. NOT a completion claim: a duration
+            says the step's evidence events spanned a span of time
+            (marker 數量 != 完成數 law).
+        missing:
+          type: object
+          additionalProperties:
+            type: object
+            additionalProperties: false
+            required: [value, n, missing_n]
+            description: >-
+              Per-metric honesty triplet (brief §5: 分子/分母/缺失): value
+              = the metric (null == nothing computable), n = the
+              DENOMINATOR actually populated, missing_n = the complement
+              (exclusions stated in each value's description). UI MUST
+              render n alongside the value and show missing_n > 0 as a
+              gap — never fold absent data into a 0. token/cost carry
+              reason: the source provides NOTHING to count.
+            properties:
+              value:
+                type: ["number", "null"]
+              n:
+                type: integer
+                minimum: 0
+              missing_n:
+                type: integer
+                minimum: 0
+              reason:
+                type: string
+                description: >-
+                  OPTIONAL human-readable absence statement (token/cost:
+                  「來源未提供（事件契約無 token/cost 欄位）」).
+          description: >-
+            The denominators map — keys: run_duration_ms,
+            step_duration_ms, rework_count, tool_calls_total,
+            verification_records, token, cost.
         totals:
           type: object
           additionalProperties: false

@@ -105,10 +105,27 @@ describe("deriveOutcome — truth table (pinned per owner brief §3 / plan Task-
     // self_reported must read 部分驗證, never 成功有證據.
     const mix = [verif(), verif({ id: "v2", status: "not_observed", self_reported: true })];
     expect(deriveOutcome(mix).state).toBe("partial");
-    // even a LIE on the wire (self_reported AND passed) never reaches the
-    // success arm without its own status rollup — status is the source:
-    expect(deriveOutcome([verif({ id: "v3", status: "passed", self_reported: true })])
-      .state).toBe("evidenced-success"); // backend law makes this combination unshippable; rollup keys on status verbatim
+    // F-T4-R4 SYMMETRIC GUARD (controller ruling, v0.0.7.1 T5) — the
+    // former pin here asserted evidenced-success for a wire-LIE
+    // (self_reported AND passed); that arm was the finding. Mirroring
+    // verificationTiers' tier3 verdictOk refusal, a 宣稱 row is NEVER
+    // evidence in any direction: a 宣稱-only run reads 「宣稱完成；
+    // 未觀察到驗證證據」, a 宣稱 mixed with real evidence reads 部分驗證.
+    const liar = deriveOutcome([verif({ id: "v3", status: "passed", self_reported: true })]);
+    expect(liar.state).toBe("claimed");
+    expect(liar.label).toBe("宣稱完成；未觀察到驗證證據");
+    expect(liar.tone).toBe("warning");
+    expect(deriveOutcome([verif(), verif({ id: "v4", status: "passed",
+                                           self_reported: true })]).state)
+      .toBe("partial");
+    // the guard must not SOFTEN failure either: self_reported carries no
+    // verdict — real failure evidence still wins over the claim.
+    expect(deriveOutcome([verif({ status: "failed" }),
+                          verif({ id: "v5", status: "passed",
+                                  self_reported: true })]).state)
+      .toBe("failed");
+    // mutation knife: if the claimed arm is deleted, the all-宣稱 run
+    // falls to the status rollup -> evidenced-success -> RED here.
   });
   it("outcome strings carry no percentages (R12) and no simplified glyphs", () => {
     for (const v of [undefined, [verif()], [verif({ status: "failed" })]] as const) {

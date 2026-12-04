@@ -21,6 +21,7 @@ import {
   PHASE_UNKNOWN_TEXT, PHASE_UNOBSERVED_TEXT, ZONE5_GENERIC_TEXT,
   RECOGNITION_COPY, BOOTSTRAP_NOTE, UNASSOCIATED_LABEL, delegationText,
   hintRows, ordinalText, orderNoteText, railRows, recognitionCopy,
+  stepRowDisplay, stepStatusWord,
   type VerificationHint,
 } from "./stepsModel";
 import type { RunDetail, StepPhase, WorkflowSteps } from "./api";
@@ -429,19 +430,25 @@ describe("step layer (T4): internal-step honesty row, single-source copy", () =>
   it("INTERNAL_STEP_NOTE is the exact brief-law string", () => {
     expect(INTERNAL_STEP_NOTE).toBe("內部步驟，來源原理上不記錄");
   });
-  it("the sentence keeps ONE literal source; SuperpowersWorkflow imports", () => {
+  it("the sentence keeps ONE literal source; the row copy moved to the model", () => {
+    // F-T4-R2 (v0.0.7.1 T5): the branch moved OUT of the component into
+    // stepRowDisplay (below) — the source scan now pins the MODEL file
+    // for the observable-keyed branch, and the component for consuming
+    // the model (renders d.internal / d.noteText, zero inline copy).
     const holders = listFiles(new URL("./", import.meta.url))
       .filter((f) => !f.pathname.endsWith(".test.ts"))
       .filter((f) => fs.readFileSync(f, "utf8").includes(INTERNAL_STEP_NOTE))
       .map((f) => f.pathname.split("/").slice(-2).join("/"));
     expect(holders).toEqual(["src/stepsModel.ts"]);
     const wf = stripComments(readSrc("./views/SuperpowersWorkflow.tsx"));
-    expect(wf).toContain("INTERNAL_STEP_NOTE");
+    expect(wf).toContain("stepRowDisplay");
     expect(wf).toContain("步驟（Step 層）");
   });
   it("internal rows key off observable === false, never off unobserved", () => {
-    const wf = stripComments(readSrc("./views/SuperpowersWorkflow.tsx"));
-    expect(wf).toContain("st.observable === false");
+    // the law lives in stepRowDisplay (stepsModel.ts) since F-T4-R2; the
+    // behavior pins are the stepRowDisplay describe block below.
+    const model = stripComments(readSrc("./stepsModel.ts"));
+    expect(model).toContain("step.observable === false");
   });
   it("zero simplified glyphs across ALL shipped sources (T4 copy law)", () => {
     const banned = /[证观显来录说调运图页线实时为义书传离种强写学审设试读态处员际发变艺独顾预领]/;
@@ -451,5 +458,50 @@ describe("step layer (T4): internal-step honesty row, single-source copy", () =>
       if (banned.test(fs.readFileSync(f, "utf8"))) offenders.push(f.pathname);
     }
     expect(offenders).toEqual([]);
+  });
+});
+
+// --------------------------------- v0.0.7.1 T5 stepRowDisplay (F-T4-R2)
+// BEHAVIORAL arm of the internal-step honesty law: the copy decision is a
+// PURE function; every mutation that deletes/inverts the observable-===
+// -false branch must redden an assertion HERE (the T4 blade only had
+// source-scan + e2e arms — the branch-removal mutation ran green).
+describe("stepRowDisplay — step-row copy, behavior-pinned (F-T4-R2)", () => {
+  const base = {
+    step_id: "writing-plans:3",
+    title: "執行計畫",
+    status: "done" as const,
+    evidence: ["e1", "e2"],
+  };
+  it("internal arm: descriptor fact, NO status word, no event carrier", () => {
+    const d = stepRowDisplay({ ...base, observable: false });
+    expect(d.internal).toBe(true);
+    expect(d.noteText).toBe(INTERNAL_STEP_NOTE);
+    expect(d.statusWord).toBeNull();          // never an unobserved-lookalike
+    expect(d.evidenceText).toBe("無事件承載"); // never a 「證據 0 筆」 shape
+    expect(d.evidenceCount).toBe(0);
+  });
+  it("observable rows: absent key == observable, tally is the true count", () => {
+    const d = stepRowDisplay({ ...base });
+    expect(d.internal).toBe(false);
+    expect(d.noteText).toBeNull();
+    expect(d.statusWord).toBe("完成");
+    expect(d.evidenceText).toBe("證據 2 筆");
+    expect(d.evidenceCount).toBe(2);
+    const t = stepRowDisplay({ ...base, observable: true });
+    expect(t.internal).toBe(false);           // explicit true is a TRUTHY
+    // trap for any `step.observable` truthiness mutation — only === false
+    // is internal.
+    const zero = stepRowDisplay({ ...base, evidence: [] });
+    expect(zero.evidenceText).toBe("證據 0 筆"); // TRUE zero for an
+    expect(zero.internal).toBe(false);          // observable row (缺 != 內部)
+  });
+  it("status words ride the five-vocab law, off-vocabulary -> honest unknown", () => {
+    expect(stepStatusWord("done")).toBe("完成");
+    expect(stepStatusWord("failed")).toBe("失敗");
+    expect(stepStatusWord("running")).toBe("進行中");
+    expect(stepStatusWord("unknown")).toBe(PHASE_UNKNOWN_TEXT);
+    expect(stepStatusWord("unobserved")).toBe(PHASE_UNOBSERVED_TEXT);
+    expect(stepStatusWord("weird" as never)).toBe(PHASE_UNKNOWN_TEXT);
   });
 });

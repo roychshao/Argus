@@ -577,9 +577,12 @@ def test_landing_helper_pure_semantics():
            "evidence": [{"ts": "2026-05-01T00:00:03+00:00"},
                         {"ts": "2026-05-01T00:00:01+00:00"}]}
     _land_verification_steps([rec], spans)
-    assert rec["links"]["step"] == "a:1"   # first hit in ENUMERATION
-    # order (a:1 contains the SECOND evidence ts; b:2 would also match
-    # the first — rail order decides, deterministically).
+    assert rec["links"]["step"] == "a:1"   # RULING (F-T3-R4 comment fix;
+    # the old "rail order decides" line contradicted the docstring): both
+    # spans contain an evidence ts (b:2 the FIRST-listed ts 00:03, a:1 the
+    # second 00:01) — the winner is the span FIRST BY START ORDER (a:1
+    # starts 00:00:00 < b:2's 00:00:02), ties by sorted step_id, NOT the
+    # holder of the earliest hit in evidence-arrival order.
     rec2 = {"links": {"step": None, "artifacts": []},
             "evidence": [{"ts": "2026-05-01T09:00:00+00:00"}]}
     _land_verification_steps([rec2], spans)

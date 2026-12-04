@@ -24,7 +24,8 @@ import { RECOGNITION_COPY } from "./stepsModel";
 
 // ------------------------------------------------------------ outcome
 export type OutcomeState =
-  | "evidenced-success" | "failed" | "partial" | "insufficient" | "no-records";
+  | "evidenced-success" | "failed" | "partial" | "insufficient"
+  | "no-records" | "claimed";
 
 export const OUTCOME_LABELS: Record<OutcomeState, string> = {
   "evidenced-success": "成功有證據",
@@ -32,6 +33,7 @@ export const OUTCOME_LABELS: Record<OutcomeState, string> = {
   partial: "部分驗證",
   insufficient: "未充分驗證",
   "no-records": "未觀察到驗證記錄",
+  claimed: "宣稱完成；未觀察到驗證證據",
 };
 
 export const OUTCOME_NOTES: Record<OutcomeState, string> = {
@@ -40,6 +42,7 @@ export const OUTCOME_NOTES: Record<OutcomeState, string> = {
   partial: "通過證據與未觀察到／部分完成並存——尚非充分",
   insufficient: "無任何可追溯的通過證據；缺證據不等同通過",
   "no-records": "來源未提供可衍生的驗證記錄——不作任何結果宣稱",
+  claimed: "記錄全部為 Agent 自述（self_reported）——宣稱永不支撐 outcome 徽章",
 };
 
 export type BadgeToneView =
@@ -51,6 +54,7 @@ export const OUTCOME_TONES: Record<OutcomeState, BadgeToneView> = {
   partial: "info",
   insufficient: "neutral",
   "no-records": "neutral",
+  claimed: "warning",
 };
 
 export interface OutcomeView {
@@ -69,9 +73,17 @@ export interface OutcomeView {
  *    records but zero passed rows        -> 未充分驗證
  *    absent / empty (iron law 2 keeps []
  *      off the wire)                     -> 未觀察到驗證記錄
- *  Only .status feeds this rollup — strength/links/self_reported flags
- *  never move it (self_reported rows ship status not_observed by backend
- *  law, so they land the mix in 部分驗證, never in success). */
+ *  Only .status feeds this rollup — strength/links flags never move it —
+ *  PLUS the F-T4-R4 SYMMETRIC GUARD (controller ruling, v0.0.7.1 T5):
+ *  self_reported is a STATUS-independent 宣稱 flag and now gates the
+ *  rollup exactly like verificationTiers' tier-3 verdictOk does —
+ *  「Agent 自述永不支撐 outcome 徽章」. A 宣稱 row contributes a GAP
+ *  (never passed evidence, never failed evidence, mirroring the backend
+ *  law that its status is not_observed); a run whose records are ALL
+ *  宣稱 reads 「宣稱完成；未觀察到驗證證據」 (state claimed), never
+ *  成功有證據. Pre-guard behavior for wire-legal payloads (self_reported
+ *  rows always status not_observed) is value-identical — the guard only
+ *  refuses wire-LIE combinations. */
 export function deriveOutcome(
   verifications: readonly VerificationRecord[] | undefined | null,
 ): OutcomeView {
@@ -79,12 +91,17 @@ export function deriveOutcome(
   let state: OutcomeState;
   if (v.length === 0) {
     state = "no-records";
+  } else if (v.every((r) => r.self_reported === true)) {
+    state = "claimed";              // 宣稱-only run — the F-T4-R4 arm
   } else {
+    const real = v.filter((r) => r.self_reported !== true);
     const count = (s: VerificationRecord["status"]) =>
-      v.filter((r) => r.status === s).length;
+      real.filter((r) => r.status === s).length;
     const passed = count("passed");
+    const gaps = count("not_observed") + count("partial")
+      + (v.length - real.length);   // 宣稱 rows count as EVIDENCE GAPS
     if (count("failed") > 0) state = "failed";
-    else if (passed > 0 && count("not_observed") === 0 && count("partial") === 0) {
+    else if (passed > 0 && gaps === 0) {
       state = "evidenced-success";
     } else if (passed > 0) state = "partial";
     else state = "insufficient";

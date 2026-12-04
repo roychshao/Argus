@@ -310,6 +310,24 @@ export interface StatsResponse {
   duration: { avg_ms: number | null; p50_ms: number | null; count: number };
   window: { since: string | null; until: string | null };
   synthetic_datasets: string[];
+  // ---- v0.0.7.1 T5 ADDITIVE (openapi StatsResponse): every key optional
+  // — an old server OMITS them (never null-filled by the client; the card
+  // model renders NOT_AVAILABLE, 缺資料不可當 0). `verification` counts
+  // RECORDS (self_reported rows live inside not_observed by backend law
+  // and are carved in .self_reported). `missing` carries the per-metric
+  // honesty triplet {value, n, missing_n, reason?}.
+  runs_with_verification?: number;
+  verification?: {
+    passed?: number; failed?: number; partial?: number;
+    not_observed?: number; not_applicable?: number;
+    records_total?: number; self_reported?: number;
+  };
+  rework_count?: number;
+  tool_calls_total?: number;
+  avg_step_duration_ms?: number | null;
+  missing?: Record<string, {
+    value: number | null; n: number; missing_n: number; reason?: string;
+  }>;
 }
 
 export interface ListRunsParams {

@@ -59,6 +59,14 @@ SYNTHETIC_DATASET_PREFIX = "demo:"
 #: pins both directions; substring/colon-drop mutations go RED there.
 _SYNTHETIC_ID_RE = re.compile("^" + re.escape(SYNTHETIC_DATASET_PREFIX))
 
+#: v0.0.7.1 T5 (brief §5「Token / cost 僅在來源確實提供時顯示」): the
+#: canonical event contract carries NO token-usage and NO cost field —
+#: verified against argus/events.py (payload vocabularies) and the
+#: openapi payload components (zero hits). The /stats token/cost metrics
+#: therefore ship value null + this reason VERBATIM, never a 0 and never
+#: an estimate (缺資料不可當 0 law).
+TOKEN_COST_ABSENT_REASON = "來源未提供（事件契約無 token/cost 欄位）"
+
 #: R-M / ADR-0004: what GET /api/v1/instance honestly reports.
 #: CONTRACT_VERSION names the CONTRACT SERVED (capabilities negotiation key
 #: — v0.0.4 T5 decision, ADR-0004 §Decision.4 + the /stats negotiation text):
@@ -83,7 +91,14 @@ CONTRACT_VERSION = "0.0.3"
 #: artifact events are never methodology input (ADR-0001); the storage-
 #: @0.0.4 precedent (v0.0.6 shipped with produced_by@0.0.3 unchanged
 #: until the scan actually moved) applies verbatim.
-RELEASE_VERSION = "0.0.7"
+#: v0.0.7.1 T5 (this blade): 0.0.7 -> 0.0.7.1; contract key STAYS
+#: (additive-only read fields everywhere — ADR-0004). UNLIKE v0.0.7, the
+#: scan logic DID move this line (T1 conflicts lift) —
+#: interpretation.PRODUCED_BY was BUMPED to @0.0.7.1 for exactly that
+#: reason (see the in-file comment there); storage.py carries ZERO diff
+#: vs refs/tags/v0.0.7^{commit} (git-diff proof cited in the CHANGELOG —
+#: the storage plane ships no version stamp of its own to move).
+RELEASE_VERSION = "0.0.7.1"
 
 #: raw_ref grammar, storage-policy §1/§2
 _RAWREF_PREFIX = "raw://"
@@ -1098,12 +1113,53 @@ def stats_view(store: Store) -> dict:
     """The whole-corpus snapshot behind GET /api/v1/stats. Cost note: one
     pass of per-run facts — identical read shape to walking /runs at
     limit=+inf — plus the raw dataset probe (same scan /instance makes).
+    v0.0.7.1 T5 amendment (plan §5 additive): the verification/rework/
+    step-duration metrics run the SAME per-run derivation as a RunDetail
+    request (one raw-twin sweep per run, reused across the verification
+    and steps channels — no second sweep), so the read shape now equals
+    walking RunDetail at limit=+inf. Cost honesty (design §4-A): stated
+    here and in the openapi description; /stats is the heavy aggregate
+    face, refetch on the list-invalidate cadence, never on a poll loop.
+
+    Metric DEFINITIONS (brief §5: numerator, denominator, exclusions,
+    missingness — the 'missing' map ships the n/missing_n pairs):
+      * verification counts — per VERIFICATION RECORD (derive_verifications,
+        C7: every run incl. unrecognized derives); self_reported rows are
+        records whose status is not_observed by backend law — they are
+        NEVER counted toward passed (措辭法: 宣稱 != 證據).
+      * runs_with_verification — runs with >= 1 record; denominator
+        totals.runs; the complement is a GAP, not a pass.
+      * rework_count — sum of steps-projection order_notes (phase-rank
+        decreases; retry/rework stays a COUNT, cause never named); only
+        runs whose methodology resolves to a registered descriptor
+        contribute (denominator = runs_with_steps).
+      * tool_calls_total — canonical tool_call EVENTS across the corpus
+        (a call without a result still counts — 呼叫過 is the fact).
+      * avg_step_duration_ms — mean over descriptor STEP ROWS of
+        (max - min) evidence-event clock, rows with >= 1 parseable stamp;
+        null when nothing measurable. NOT a step-completion claim.
+      * token / cost — the event contract carries NO token or cost field
+        (verified: the normalizer maps none); value null, n 0, missing_n
+        = every run, reason 「來源未提供」 — an absent fact is never 0.
     NOT event-driven: staleness rule for clients is in the openapi
     description (refetch on the list-invalidate cadence)."""
     by_status = {"done": 0, "running": 0, "failed": 0, "unknown": 0}
     by_methodology: dict[str, int] = {}
     durations_ms: list[int] = []
     until: str | None = None
+    # v0.0.7.1 T5 accumulators (all additive metrics; 缺資料 != 0 — every
+    # scalar ships beside its n/missing_n in the `missing` map).
+    VER_STATUSES = ("passed", "failed", "partial", "not_observed",
+                    "not_applicable")
+    ver_counts = {s: 0 for s in VER_STATUSES}
+    ver_records = 0
+    ver_self_reported = 0
+    runs_with_verification = 0
+    runs_with_steps = 0
+    rework_count = 0
+    tool_calls_total = 0
+    step_durations_ms: list[int] = []
+    step_rows_measurable = 0        # descriptor rows seen (denominator)
     first_ts = store.run_first_ts()                 # locked SQL (MIN face)
     for run_id in store.run_ids():                  # locked, deterministic
         f = _facts(store, run_id)                   # locked reads only
@@ -1123,6 +1179,44 @@ def stats_view(store: Store) -> dict:
             ts = ev["occurred_at"]
             if until is None or _parse_ts(ts) > _parse_ts(until):
                 until = ts
+            if ev["kind"] == "tool_call":
+                tool_calls_total += 1
+        # ---- v0.0.7.1 T5: the RunDetail-identical derivation, ONE sweep
+        texts = _raw_sweep_texts(store, f["events"])
+        verifications = steps.derive_verifications(
+            f["events"], texts,
+            {ev["event_id"]: ev.get("metadata") or {} for ev in f["events"]})
+        if verifications:
+            runs_with_verification += 1
+        for r in verifications:
+            ver_records += 1
+            if r["status"] in ver_counts:
+                ver_counts[r["status"]] += 1
+            if r.get("self_reported"):
+                ver_self_reported += 1
+        steps_view, _hints = _steps_projection(store, run_id, f["events"],
+                                               texts)
+        if steps_view is not None:
+            runs_with_steps += 1
+            rework_count += len(steps_view["order_notes"])
+            ts_by_id = {e["event_id"]: e["occurred_at"] for e in f["events"]}
+            for phase in steps_view["phases"]:
+                for st in phase.get("steps", ()):
+                    if st.get("observable") is False:
+                        continue    # descriptor-internal: NOT-APPLICABLE
+                        # (原理上無事件時鐘可讀) — excluded from BOTH n and
+                        # missing_n, never a fake gap (unknown≠0 law).
+                    step_rows_measurable += 1
+                    stamps = [ts_by_id[x] for x in st["evidence"]
+                              if x in ts_by_id]
+                    try:
+                        lo = min(stamps, key=_parse_ts)
+                        hi = max(stamps, key=_parse_ts)
+                    except (TypeError, ValueError):
+                        continue   # no parseable clock: a GAP, never 0
+                    step_durations_ms.append(
+                        int(round((_parse_ts(hi) - _parse_ts(lo))
+                                  .total_seconds() * 1000)))
     since = min(first_ts.values()) if first_ts else None
     # p50 DEFINITION (pinned, Review Focus 4): NEAREST-RANK — sorted
     # durations, 1-based rank ceil(0.5 * n) -> index (n - 1) // 2. For even
@@ -1130,8 +1224,11 @@ def stats_view(store: Store) -> dict:
     # interpolated mean of the two middles. avg = arithmetic mean (float).
     durations_ms.sort()
     n = len(durations_ms)
+    runs = len(store.run_ids())
+    sn = len(step_durations_ms)
+    avg_step = (sum(step_durations_ms) / sn) if sn else None
     return {
-        "totals": {"runs": len(store.run_ids()), "by_status": by_status},
+        "totals": {"runs": runs, "by_status": by_status},
         "by_methodology": by_methodology,
         "duration": {"avg_ms": (sum(durations_ms) / n) if n else None,
                      "p50_ms": durations_ms[(n - 1) // 2] if n else None,
@@ -1142,4 +1239,33 @@ def stats_view(store: Store) -> dict:
         "synthetic_datasets": sorted(
             {str(raw["dataset_id"]) for raw in store.iter_raw()
              if _SYNTHETIC_ID_RE.match(str(raw["dataset_id"]))}),
+        # ---- v0.0.7.1 T5 additive (plan Task-5 §5.1; all optional keys,
+        # required list untouched — R7 convention). Zero on an EMPTY store
+        # is a TRUE zero (runs=0); on a non-empty store every scalar is
+        # read together with its n/missing_n below (缺資料不可當 0 law).
+        "runs_with_verification": runs_with_verification,
+        "verification": {**ver_counts, "records_total": ver_records,
+                         "self_reported": ver_self_reported},
+        "rework_count": rework_count,
+        "tool_calls_total": tool_calls_total,
+        "avg_step_duration_ms": avg_step,
+        "missing": {
+            "run_duration_ms": {"value": (sum(durations_ms) / n) if n
+                                else None,
+                                "n": n, "missing_n": runs - n},
+            "step_duration_ms": {"value": avg_step,
+                                 "n": sn,
+                                 "missing_n": step_rows_measurable - sn},
+            "rework_count": {"value": rework_count, "n": runs_with_steps,
+                             "missing_n": runs - runs_with_steps},
+            "tool_calls_total": {"value": tool_calls_total, "n": runs,
+                                 "missing_n": 0},
+            "verification_records": {"value": ver_records,
+                                     "n": runs_with_verification,
+                                     "missing_n": runs - runs_with_verification},
+            "token": {"value": None, "n": 0, "missing_n": runs,
+                      "reason": TOKEN_COST_ABSENT_REASON},
+            "cost": {"value": None, "n": 0, "missing_n": runs,
+                     "reason": TOKEN_COST_ABSENT_REASON},
+        },
     }

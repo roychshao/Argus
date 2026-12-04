@@ -199,7 +199,9 @@ function RecordBody({ ds, runId, rec, showRaw }:
       {recCopy && (
         <p className="text-sm text-ink">
           <span aria-hidden className="inline-block w-2 h-2 rounded-full bg-neutral mr-1.5" />
-          <span className="chip font-mono mr-1.5">{recCopy.label}</span>
+          <span className="chip font-mono mr-1.5">
+            <span className="truncate-1">{recCopy.label}</span>
+          </span>
           {recCopy.note}
         </p>
       )}

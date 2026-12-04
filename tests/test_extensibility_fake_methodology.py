@@ -58,8 +58,15 @@ REPO = Path(__file__).resolve().parent.parent
 #: `conflicts` argument. Single-adapter runs: byte-identical judgments
 #: (golden table pinned in tests/test_v0071_detection.py). STORAGE: ZERO
 #: diff this blade — its pin stays at the v0.0.7 blob.
+#: UPDATE v0.0.7.1 T5 (this blade, as the pin comment instructs):
+#: INTERPRETATION re-pinned for the PRODUCED_BY stamp bump
+#: @0.0.6 -> @0.0.7.1 (the T5 closeout that owes the in-file protocol —
+#: scan logic MOVED in T1, so the stamp rides; the constant line + its
+#: comment block are the ONLY diff in the file). STORAGE: ZERO diff this
+#: blade (git diff vs refs/tags/v0.0.7^{commit} empty — cited in the
+#: CHANGELOG); its pin stays at the v0.0.7 blob, unchanged.
 INTERPRETATION_BASE_SHA256 = (
-    "40dd666aabd3bcc26d6234536860807f032fb7bf8cc3d23653ac194e3ab71d23")
+    "45c65b80d2bf56fa120f263f104938aedc99c0fbb7085b20d4a58fd2fb0b07eb")
 STORAGE_BASE_SHA256 = (
     "aa00a7e6f8397cf2b4d379414da56aef32435ff525d8415a653146a2493d6723")
 

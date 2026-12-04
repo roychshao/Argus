@@ -20,7 +20,9 @@
 //
 // Layout (spec §4): one row of FOUR cards at >=1280px (xl breakpoint),
 // two-column fold on narrow screens (grid-cols-2 @420px verified by the
-// T4 shots). Card chrome = the shared .card system.
+// T4 shots); v0.0.7.1 T5 adds TWO more cards (驗證證據 / 基礎指標) on the
+// same grid — six cards, still grid-cols-2 xl:grid-cols-4 (two wrap rows).
+// Card chrome = the shared .card system.
 
 import { useState } from "react";
 import type { RunStatus, StatsResponse } from "../api";
@@ -47,8 +49,26 @@ export interface MethodologyCell {
   share: number | null;
 }
 
+/** v0.0.7.1 T5 — verification record tally cell (RECORDS, not runs). */
+export interface VerificationCell {
+  status: "passed" | "failed" | "partial" | "not_observed" | "not_applicable";
+  label: string;
+  /** null == field absent (old server) -> NOT_AVAILABLE, never 0-filled. */
+  count: number | null;
+  tone: BadgeTone;
+}
+
+/** v0.0.7.1 T5 — one metric line of the base-metrics card; every value
+ *  arrives from the payload, the hint is the server-declared triplet
+ *  (樣本 n｜缺 missing_n) — 每卡樣本數＋缺失率上UI (plan §5.1). */
+export interface MetricRow {
+  label: string;
+  value: string;
+  hint: string | null;
+}
+
 export interface StatsCardModel {
-  kind: "total" | "status" | "duration" | "methodology";
+  kind: "total" | "status" | "duration" | "methodology" | "verification" | "metrics";
   label: string;
   /** every rendered number arrives here as a string derived from the
    *  payload; "Not available" is the ONLY filler. */
@@ -56,6 +76,8 @@ export interface StatsCardModel {
   hint?: string;
   statuses?: StatusCell[];
   segments?: MethodologyCell[];
+  verifications?: VerificationCell[];
+  rows?: MetricRow[];
 }
 
 export interface StatsViewModel {
@@ -146,6 +168,69 @@ export function statsViewModel(
     segments,
   };
 
+  // ---- v0.0.7.1 T5: 驗證證據 card + 基礎指標 card. Every number rides
+  // the payload; absent key == NOT_AVAILABLE (0-fill forbidden — 缺資料
+  // 不可當 0 law; a present 0 renders a true "0"). The triplet hints
+  // (樣本 n｜缺 m) come from data.missing ONLY — never recomputed here.
+  const VER_BUCKETS: Array<VerificationCell> = [
+    { status: "passed", label: "通過", tone: "success", count: null },
+    { status: "failed", label: "失敗", tone: "error", count: null },
+    { status: "partial", label: "部分", tone: "info", count: null },
+    { status: "not_observed", label: "未觀察到", tone: "neutral", count: null },
+    { status: "not_applicable", label: "不適用", tone: "neutral", count: null },
+  ];
+  const ver = data?.verification;
+  const verCells: VerificationCell[] = VER_BUCKETS.map((b) => ({
+    ...b,
+    count: isNum(ver?.[b.status]) ? (ver![b.status] as number) : null,
+  }));
+  const verTriplet = data?.missing?.verification_records;
+  const verification: StatsCardModel = {
+    kind: "verification",
+    label: "驗證證據",
+    value: isNum(ver?.records_total) ? String(ver!.records_total) : NOT_AVAILABLE,
+    // n runs 有記錄｜缺 m runs — ONLY when the server asserted both
+    // halves; a missing object never fabricates the footnote.
+    hint: isNum(verTriplet?.n) && isNum(verTriplet?.missing_n)
+      ? `有驗證記錄 ${verTriplet!.n} runs｜缺 ${verTriplet!.missing_n}`
+      : undefined,
+    verifications: verCells,
+  };
+
+  const tripHint = (k: string): string | null => {
+    const t = data?.missing?.[k];
+    return t && isNum(t.n) && isNum(t.missing_n)
+      ? `樣本 ${t.n}｜缺 ${t.missing_n}` : null;
+  };
+  const tripValue = (k: string): string => {
+    const t = data?.missing?.[k];
+    if (!t) return NOT_AVAILABLE;              // old server: key absent
+    if (isNum(t.value)) return String(t.value);
+    return t.reason ?? NOT_AVAILABLE;          // null value + reason ==
+  };                                          // honest 來源未提供 (token/cost)
+  const avgStep = data?.avg_step_duration_ms;
+  const metrics: StatsCardModel = {
+    kind: "metrics",
+    label: "基礎指標",
+    value: isNum(data?.tool_calls_total) ? String(data!.tool_calls_total)
+                                         : NOT_AVAILABLE,
+    hint: tripHint("tool_calls_total"),
+    rows: [
+      { label: "工具呼叫", value: isNum(data?.tool_calls_total)
+          ? String(data!.tool_calls_total) : NOT_AVAILABLE,
+        hint: tripHint("tool_calls_total") },
+      { label: "重工（順序回收）", value: isNum(data?.rework_count)
+          ? String(data!.rework_count) : NOT_AVAILABLE,
+        hint: tripHint("rework_count") },
+      { label: "步驟平均耗時", value: isNum(avgStep) ? fmtDuration(avgStep!)
+          : NOT_AVAILABLE,
+        hint: tripHint("step_duration_ms") },
+      { label: "Token", value: tripValue("token"),
+        hint: tripHint("token") },
+      { label: "成本", value: tripValue("cost"), hint: tripHint("cost") },
+    ],
+  };
+
   const sd = data?.synthetic_datasets;
   const banner = Array.isArray(sd) && sd.length > 0 ? { datasets: sd } : null;
 
@@ -155,6 +240,8 @@ export function statsViewModel(
       { kind: "status", label: "狀態", value: statusSum, statuses },
       duration,
       methodology,
+      verification,
+      metrics,
     ],
     banner,
   };
@@ -263,6 +350,31 @@ export default function StatsCards({
                 {c.segments.length === 0 && (
                   <span className="text-xs text-ink-soft">尚無 run，無分布可顯示。</span>
                 )}
+              </div>
+            )}
+            {c.verifications && (
+              <div className="mt-2 flex flex-wrap gap-x-2 gap-y-1">
+                {c.verifications.map((s) => (
+                  <Badge key={s.status} tone={s.tone} title={`${s.status}: ${s.count ?? NOT_AVAILABLE}`}>
+                    <span className="min-w-0 whitespace-normal">
+                      {s.label} {s.count === null ? NOT_AVAILABLE : s.count}
+                    </span>
+                  </Badge>
+                ))}
+              </div>
+            )}
+            {c.rows && (
+              <div className="mt-2 flex flex-col gap-1">
+                {c.rows.map((r) => (
+                  <div key={r.label} className="text-xs min-w-0"
+                       data-testid={`stats-row-${r.label}`}>
+                    <span className="text-ink">{r.label} </span>
+                    <span className="text-ink font-semibold">{r.value}</span>
+                    {r.hint && (
+                      <span className="text-ink-soft">（{r.hint}）</span>
+                    )}
+                  </div>
+                ))}
               </div>
             )}
           </div>

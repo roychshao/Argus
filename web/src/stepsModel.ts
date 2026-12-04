@@ -27,11 +27,11 @@
 //    ambiguous); recognized and absent/null render NO card (the existing
 //    view path already says it).
 import type {
-  Recognition, RunDetail, StepPhase, VerificationHint, WorkflowSteps,
+  Recognition, RunDetail, StepLayer, StepPhase, VerificationHint, WorkflowSteps,
 } from "./api";
 import { shortId } from "./evidence";
 
-export type { Recognition, StepInstance, StepPhase, VerificationHint, WorkflowSteps } from "./api";
+export type { Recognition, StepInstance, StepLayer, StepPhase, VerificationHint, WorkflowSteps } from "./api";
 
 /** Rail row == the contract StepPhase verbatim (order/span/ordinal passthrough). */
 export type RailPhase = StepPhase;
@@ -70,6 +70,53 @@ export const PHASE_UNOBSERVED_TEXT = "未觀察到";
 // states the descriptor fact instead of an unobserved-lookalike, so an
 // absent observation is never dressed as (nor confused with) a judgement.
 export const INTERNAL_STEP_NOTE = "內部步驟，來源原理上不記錄";
+
+// v0.0.7.1 T5 (F-T4-R2 carry): the STEP-ROW copy resolution that used to
+// live INLINE in SuperpowersWorkflow's StepLayerList. Source/e2e scans
+// covered the honesty law, but the vitest BEHAVIORAL arm was missing —
+// deleting the observable-branch mutations ran green. Now the branch is
+// a pure function (stepsModel.test.ts pins every arm; the mutation dies
+// there), and the component renders exactly what this returns.
+// 措辭法: an internal row states the descriptor fact（內部步驟，來源
+// 原理上不記錄）— never an unobserved-lookalike status word, never a
+// 「證據 0 筆」 zero-shaped claim for a row no event surface can carry.
+export interface StepRowDisplay {
+  /** true == descriptor observable:False (absent/true == observable). */
+  internal: boolean;
+  /** internal rows render NO status word (null — the chip carries
+   *  .noteText instead); observable rows get the five-vocab word. */
+  statusWord: string | null;
+  /** lead copy text of the row: INTERNAL_STEP_NOTE for internal rows. */
+  noteText: string | null;
+  /** evidence tally copy, exact rendered string (never a bare count —
+   *  the 數量≠完成證據 footnote stays with the renderer). */
+  evidenceText: string;
+  evidenceCount: number;
+}
+
+const STEP_STATUS_WORDS: Record<string, string> = {
+  done: "完成", failed: "失敗", running: "進行中",
+};
+
+/** The five-vocab step/phase status word (off-vocabulary -> honest
+ *  unknown, never a guess — same law as the component's phase copy). */
+export function stepStatusWord(status: StepLayer["status"]): string {
+  if (status === "unobserved") return PHASE_UNOBSERVED_TEXT;
+  if (status === "unknown") return PHASE_UNKNOWN_TEXT;
+  return STEP_STATUS_WORDS[status] ?? PHASE_UNKNOWN_TEXT;
+}
+
+export function stepRowDisplay(step: StepLayer): StepRowDisplay {
+  const internal = step.observable === false;
+  if (internal) {
+    return { internal: true, statusWord: null, noteText: INTERNAL_STEP_NOTE,
+             evidenceText: "無事件承載", evidenceCount: 0 };
+  }
+  return { internal: false, statusWord: stepStatusWord(step.status),
+           noteText: null,
+           evidenceText: `證據 ${step.evidence.length} 筆`,
+           evidenceCount: step.evidence.length };
+}
 
 // Hint result copy — the `ok` boolean VERBATIM, null is honest absence.
 export const HINT_OK_TEXT = "回傳成功";

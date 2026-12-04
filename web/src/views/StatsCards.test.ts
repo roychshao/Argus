@@ -111,7 +111,7 @@ describe("statsViewModel — anti-constant discipline (mutation knife iii)", () 
   it("absent payload -> EVERY card Not available (never a skeleton, never a number)", () => {
     for (const data of [null, undefined]) {
       const v = statsViewModel(data);
-      expect(v.cards).toHaveLength(4);
+      expect(v.cards).toHaveLength(6);   // v0.0.7.1 T5: +驗證證據 +基礎指標
       for (const c of v.cards) expect(c.value).toBe(NOT_AVAILABLE);
       expect(v.banner).toBeNull();
     }
@@ -121,5 +121,90 @@ describe("statsViewModel — anti-constant discipline (mutation knife iii)", () 
     expect(byKind(other, "total")!.value).toBe("42");
     expect(byKind(other, "total")!.value).not.toBe(byKind(full, "total")!.value);
     expect(byKind(other, "status")!.statuses![0].count).toBe(40);
+  });
+});
+
+// ------------------------------------------- v0.0.7.1 T5 analytics cards
+const withT5: StatsResponse = {
+  ...full,
+  runs_with_verification: 7,
+  verification: { passed: 12, failed: 2, partial: 1, not_observed: 5,
+                  not_applicable: 0, records_total: 20, self_reported: 3 },
+  rework_count: 4,
+  tool_calls_total: 138,
+  avg_step_duration_ms: 8450.5,
+  missing: {
+    run_duration_ms: { value: 2746957.6, n: 9, missing_n: 2 },
+    step_duration_ms: { value: 8450.5, n: 40, missing_n: 6 },
+    rework_count: { value: 4, n: 5, missing_n: 6 },
+    tool_calls_total: { value: 138, n: 11, missing_n: 0 },
+    verification_records: { value: 20, n: 7, missing_n: 4 },
+    token: { value: null, n: 0, missing_n: 11,
+             reason: "來源未提供（事件契約無 token/cost 欄位）" },
+    cost: { value: null, n: 0, missing_n: 11,
+            reason: "來源未提供（事件契約無 token/cost 欄位）" },
+  },
+};
+
+describe("statsViewModel — v0.0.7.1 T5 verification + metrics cards", () => {
+  it("verification card: records_total headline + five honest cells + triplet hint", () => {
+    const c = byKind(withT5, "verification")!;
+    expect(c.value).toBe("20");
+    expect(c.verifications!.map((v) => [v.status, v.count])).toEqual([
+      ["passed", 12], ["failed", 2], ["partial", 1],
+      ["not_observed", 5], ["not_applicable", 0],
+    ]);
+    expect(c.hint).toBe("有驗證記錄 7 runs｜缺 4");
+    // the not_applicable 0 is a TRUE zero (a present 0 renders 0):
+    expect(c.verifications!.find(v => v.status === "not_applicable")!.count).toBe(0);
+  });
+  it("metrics card: tool_calls headline + per-row 樣本/缺 hints from data.missing ONLY", () => {
+    const c = byKind(withT5, "metrics")!;
+    expect(c.value).toBe("138");
+    const rows = Object.fromEntries(c.rows!.map((r) => [r.label, r]));
+    expect(rows["工具呼叫"].value).toBe("138");
+    expect(rows["工具呼叫"].hint).toBe("樣本 11｜缺 0");
+    expect(rows["重工（順序回收）"].value).toBe("4");
+    expect(rows["重工（順序回收）"].hint).toBe("樣本 5｜缺 6");
+    expect(rows["步驟平均耗時"].hint).toBe("樣本 40｜缺 6");
+    // token/cost = 「來源未提供」恆標 — the SERVER reason verbatim, never
+    // a 0 and never an invented estimate (缺資料不可當 0 law):
+    expect(rows["Token"].value).toBe("來源未提供（事件契約無 token/cost 欄位）");
+    expect(rows["成本"].value).toBe("來源未提供（事件契約無 token/cost 欄位）");
+    for (const r of c.rows!) expect(r.value).not.toMatch(/NaN|undefined/);
+  });
+  it("pre-amendment server (T5 keys absent) -> honest Not available, NEVER 0-fill", () => {
+    const old = structuredClone(withT5) as unknown as Record<string, unknown>;
+    delete old.verification; delete old.missing;
+    delete old.runs_with_verification; delete old.rework_count;
+    delete old.tool_calls_total; delete old.avg_step_duration_ms;
+    const v = statsViewModel(old as unknown as StatsResponse);
+    const vc = v.cards.find((c) => c.kind === "verification")!;
+    expect(vc.value).toBe(NOT_AVAILABLE);
+    expect(vc.hint).toBeUndefined();
+    expect(vc.verifications!.every((s) => s.count === null)).toBe(true);
+    const mc = v.cards.find((c) => c.kind === "metrics")!;
+    expect(mc.value).toBe(NOT_AVAILABLE);
+    expect(mc.rows!.every((r) => r.value === NOT_AVAILABLE)).toBe(true);
+    expect(mc.rows!.every((r) => r.hint === null)).toBe(true);
+  });
+  it("no fabricated denominator: value present but missing triplet absent -> no hint", () => {
+    const cut = structuredClone(withT5) as unknown as Record<string, unknown>;
+    delete (cut.missing as Record<string, unknown>).verification_records;
+    const c = statsViewModel(cut as unknown as StatsResponse)
+      .cards.find((x) => x.kind === "verification")!;
+    expect(c.value).toBe("20");
+    expect(c.hint).toBeUndefined();
+  });
+  it("anti-constant knife: mutated payload numbers -> mutated card strings", () => {
+    const other: StatsResponse = {
+      ...withT5,
+      tool_calls_total: (withT5.tool_calls_total ?? 0) + 1,
+      missing: { ...withT5.missing,
+                 tool_calls_total: { value: 139, n: 11, missing_n: 0 } },
+    };
+    expect(byKind(other, "metrics")!.value).toBe("139");
+    expect(byKind(other, "metrics")!.value)
+      .not.toBe(byKind(withT5, "metrics")!.value);
   });
 });
