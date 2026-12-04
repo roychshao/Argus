@@ -62,3 +62,12 @@
 4. **failure analysis 深度**：A＝計數/分佈 facets，原因永不歸屬（推薦——沿 v0.0.7.1 措辭鐵律）；B＝要歸屬就得重開鐵律討論，建議另版提案。
 
 批准（例：「1A 2A 3A 4A」）後我開 T1 的 implementation plan 並動工；design doc 此刻已 docs-only 入 repo 待批。
+
+---
+
+## 4. 裁決（Roy 12/04：1B 2A 3A 4A）
+
+- **1B（範圍擴大）**：事件契約加 **optional `usage` 鍵**（走 R7 紀律：挂 `run_status` 終態 payload，required 清單不動，9 kind 詞彙表不動）。資料源已盤上驗證：沙箱 Hermes `state.db` 有 `session_model_usage` 表（per model：input/output/cache_read/cache_write/reasoning_tokens、estimated/actual_cost_usd、cost_source）與 sessions 同名列。落點：import 臂＝`argus/backend/normalizers/hermes.py` run_status 發射處聚合 `SUM(session_model_usage)`；live 臂＝`collector/plugin_entry.py` 終態事件 enrich（spool.py 紅線檔零動）。absent≠0（無鍵→missing_n++）。stats 新增 token 聚合走讀取期衍生（R-B）。**紅線宣告**：本版 events.py／openapi Event Protocol 由「零 diff」改為「additive-only＋已宣告 RE-PIN」（owner 1B 授權，寫入 CHANGELOG＋RE-PIN 註解）。
+- **2A**：52 條 descriptor 標題→SKILL.md 英文逐字（provenance 矛盾修復）。
+- **3A**：demo/合成語料維持原樣（資料非文案）。
+- **4A**：failure analysis＝計數/分佈面，原因歸屬不做（鐵律沿用）。
