@@ -20,3 +20,6 @@
 - T3 implementer DONE `a5bd887`：上屏字串單點轉英、52 標題→inventory verbatim（證據檔入 docs/evidence/＝2A anchor）、openapi 24 '-' description 行（deviation 宣告：設計「19 行」＝去重片段數）、§14 純 append 16+/0−、RE-PIN `7aba9420…`＝盤上復算等值、術語表 19 行入 CHANGELOG、新 test_v008_wire_language 零漢字掃描。808+1 盤上復跑、web/ 零動。
 - **承載→T4**：vitest 假 payload 釘（StatsCards.test.ts:143-173、outcomeModel.test.ts:183、api.ts:203）現為**不忠實 fixture**（仍綠但模擬舊 zh 後端字串）——T4 必須 re-pin 至 EN 常數形態；reviewer 將自列精確點位。
 - T3 reviewer dispatched（語義保真為重心：否定_scope、單向失敗法、完整性暗示、標題抽驗≥10 條另一組、掃描漏口突變、§14 對 §1-9 零矛盾）。
+- T3 review **REJECT→fix round**（F-T3-R1 reason 譯文漏 cost 範疇＝設計繼承缺陷、F-T3-R2 掃描臂缺口（parent carrier #5/#10 lane2）；其餘全 CLEAN：52 標題 52/52 逐字＋雙腿突變殺、§14 零矛盾、negation/單向/完整性暗示零走樣）。
+- Controller RULING（R1＋R3 併案）：最終文案＝`Source provided no token or cost data.`——來源層措辭，因 1B 後契約**可能**已帶 usage，「契約無欄位」雙語皆過時。fixer dispatched（AST 掃描升級＋RE-PIN 同刀）。
+- T4 brief 就緒（含 stale-fixture 三點位 re-pin＋共用術語表＋括號法）。T4＝T3 結算後派。
