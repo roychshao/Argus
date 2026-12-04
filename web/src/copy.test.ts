@@ -142,6 +142,23 @@ function jsxTextSegments(bare: string): string[] {
   return segs;
 }
 
+/** Unfiltered >…< segment set (F-T4-R7 fix path): the filtered scan above
+ *  is blind to prose that merely CONTAINS filter tokens ("renders as a
+ *  timeline (paged view)" dies to the ` as` token), so the bracket regexes
+ *  additionally run over every raw segment, suppressing a hit per-match
+ *  only when the paren content itself carries code syntax. Shipped
+ *  residues all have `=`/`&&`/`!x`/`[i]`/`:` inside their own parens;
+ *  rendered prose suffixes like " (paged view)" carry none. */
+function rawJsxTextSegments(bare: string): string[] {
+  const segs: string[] = [];
+  for (const m of bare.matchAll(/>([^<>{}]+)</g)) {
+    const t = m[1].replace(/\s+/g, " ").trim();
+    if (t) segs.push(t);
+  }
+  return segs;
+}
+const CODEISH_PAREN = /[=:?!|&\[\]]|\bas\s+\w|\b(if|return|else|const|let|var|function|typeof|void)\b/;
+
 describe("copy language law (v0.0.8 T4)", () => {
   const sources = listFiles(new URL("./", import.meta.url))
     .filter((u) => !/\.test\.tsx?$/.test(u.pathname));
@@ -165,6 +182,15 @@ describe("copy language law (v0.0.8 T4)", () => {
       const { bare, strings } = splitRendered(text);
       for (const s of strings) if (/[（）]/.test(s)) offenders.push(`${f.pathname}: ${s.slice(0, 60)}`);
       for (const l of jsxTextSegments(bare)) if (/[（）]/.test(l)) offenders.push(`${f.pathname}: ${l.slice(0, 60)}`);
+      for (const l of rawJsxTextSegments(bare)) {
+        for (const mm of l.matchAll(/（[^）]*）/g)) {
+          if (!CODEISH_PAREN.test(mm[0])) {
+            const o = `${f.pathname}: ${l.slice(0, 60)}`;
+            if (!offenders.includes(o)) offenders.push(o);
+            break;
+          }
+        }
+      }
     }
     expect(offenders).toEqual([]);
   });
@@ -176,6 +202,15 @@ describe("copy language law (v0.0.8 T4)", () => {
       const { bare, strings } = splitRendered(text);
       for (const s of strings) if (/ \([^)]*\)/.test(s)) offenders.push(`${f.pathname}: ${s.slice(0, 60)}`);
       for (const l of jsxTextSegments(bare)) if (/ \([^)]*\)/.test(l)) offenders.push(`${f.pathname}: ${l.slice(0, 60)}`);
+      for (const l of rawJsxTextSegments(bare)) {
+        for (const mm of l.matchAll(/ \([^)]*\)/g)) {
+          if (!CODEISH_PAREN.test(mm[0])) {
+            const o = `${f.pathname}: ${l.slice(0, 60)}`;
+            if (!offenders.includes(o)) offenders.push(o);
+            break;
+          }
+        }
+      }
     }
     expect(offenders).toEqual([]);
   });
