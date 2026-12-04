@@ -15,3 +15,4 @@
 - Fix round dispatched（BASE 4d4756f）；re-review 需 R1 獨立 A/B 重探才算結案。
 - T2 **settled**（bounded close，依 reviewer-own-recipe 例外）：fix `09d45d5`；盤上 800+1 復跑；三突變殲滅證據在 report；controller 獨立探針（**未見語料**：+05:45/-03:00/Z 三 run、空 started payload）重放 cohort 等值 PASS（first bucket=00:00Z 解析極值正確）。openapi 本輪零動、RE-PIN sentinel 不變＝cohort 法句由修復變真，無需 re-review。F-T2-R12 維持觀察（先前存在）。
 - **T3 dispatched**：BASE=09d45d5。承載清單：(a) zh→EN 上屏字串全套（NOT_OBSERVED_BASIS／TOKEN_COST_ABSENT_REASON＋「有 usage 時」文案改寫／relations 5 片段／52 標題→SKILL.md verbatim＝2A 修 provenance 矛盾）；(b) openapi description 引用改写＋宣告 RE-PIN（同刀）；(c) semantic-pipeline **僅新增 §14**（UI 文案語言=英文，§1–§9 verbatim 釘必綠）；(d) 術語表入 CHANGELOG 一節。紅線：events.py 本刀**零動**（1B 只屬 T1 範圍）、collector 零動。
+- T3 前置：52 標題之 verbatim 源＝沙箱不可達之 plugin 檔 → controller 派 extractor（deleg_71d54e4e）經 skill_view 通道產 skill-step-inventory.md（逐字英文＋對照 zh gloss＋MATCH/REWORED/ADDED/DROPPED 旗標＋12/03 後漂移判定）。T3 dispatch 待 inventory 落地，source of truth＝該檔（provenance 改標 12/04 extractor 通道）。
