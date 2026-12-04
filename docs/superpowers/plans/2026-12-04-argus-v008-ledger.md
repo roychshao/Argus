@@ -51,3 +51,5 @@
 - 批准包 PDF 入 docs/evidence/argus-v008-acceptance-report.pdf（7 頁，簡體 sweep 零、CJK 渲染核對文字層）。**狀態：待 Roy 批**——批後翻 ROADMAP ✅＋release-current docs＋tag v0.0.8（獨立呼＋for-each-ref 回讀）＋工區清理＋vault 同步；M-B3/B4/F-T2-R12 三觀察項已入 PDF §2。
 - **UI/UX redesign 指令書抵達（Roy 12/04＝批准前重造令，併入 v0.0.8）**：mockups×3 獲「很滿意」→ commit `5b568c6` 為 style/IA anchor；design 增補 §6；plan 增補 R1–R5。批准包延後至 R5 完成重出（含改造前後對照）。
 - **R1 dispatched**（design-system 層，views 零遷移）。
+- R1 implementer DONE `c963bdb`（519+/0−，6 檔全 web/）：40 非色 token（anchor 派生＋行號引用）、theme .ds-* 追加塊、三原語、+40 釘（雙載突變 7 紅）、**Stats 前後截圖 SHA-256 等值＝零視覺漂移**。anchor 色差 #d18842 vs token #d18b32→token 勝（零色變規則；mock 端微差登記）。truncate-1 守門在 chip 上咬住一例＝既有防線有效（R2-4 須留意）。
+- R1 reviewer 與 R2 implementer **並行**（路徑互斥：reviewer 釘 worktree 讀 tokens/components；R2 只遷 views）——並行規則見 orchestration 紀律。
