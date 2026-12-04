@@ -26,3 +26,5 @@
 - T3 fix `af93316` **bounded 結算**（配方＝reviewer 實證＋controller ruling）：reason 單點＝`Source provided no token or cost data.`、RE-PIN `68f4c86f…` 盤上復算等值、AST 掃描雙皮帶（parent 渲染腿＋全域字面量清掃，exclusions 宣告 demo/steps regex）、reviewer 突變現死 2 處（原 0）、809+1 盤上復跑、web/ 零動。F-T3-R3 併入本刀（過時括號來源層化）。T3 **settled**。
 - **T4 dispatched** BASE=af93316（前端 312 字串＋括號退場＋stale-fixture re-pin×3＋copy.test.ts 掃描釘）。
 - **指令改道（Roy 12/04，非幻覺）**：「前端 UI 層次化、不得一屏堆多資訊、Overview 豁免」→ steer 已注入 T4（canonical 全文＝steer 記錄＋設計書 §5）；T4 邊界＝轉譯面順手層次化、重設計需求走 report「Hierarchy conflicts」→路由。T5 brief 生成時 §5 直接進 binding。
+- T4 implementer DONE `ab6611d`（BASE af93316）：312 字串轉英（渲染面 CJK 源碼 3523→0、真瀏覽器 DOM 探針 6 面全 0）、括號法三型掃描釘（copy.test.ts 無白名單）、3 stale-fixture re-pin、術語對照 231 對入 docs/copy-en.md、lang=en。vitest 499/499、pytest 809+1 零動、紅線 argus//contracts//collector/ 空 diff。steer 層次化＝既有載體落地；**Hierarchy conflict ×1**：InterpretationPanel 證據列表首屏全開——最小重設計＝復用其自帶 disclosure 鈕（→路由 T5/amendment，本刀未動）。controller 復核：499 綠＋註解外零 zh 人工核。
+- T4 reviewer dispatched（語意遷移保真四點＋掃描三型突變＋四徽章獨立性突變＋re-pin 逐字對後端常數＋新 UI 概念偵測＋簡體 sweep＋截圖複核）。
