@@ -814,3 +814,180 @@ body {
 .vp-claim { border: var(--border-1) solid var(--color-warning); }
 .vp-internal { border: var(--border-1) dashed var(--color-neutral); color: var(--color-ink-soft); }
 .vp-steps { display: flex; flex-direction: column; gap: 2px; }
+
+/* ---- v0.0.8 R1 — design-system primitives (.ds-*) -----------------------
+ * Anchor-derived surfaces/states for the shared components (web/src/
+ * components/*). Views are NOT migrated in R1 (that is R2-R4), so these
+ * classes are consumed only by Section/StatusChip/Tooltip and the pins in
+ * components.test.ts. Geometry cites docs/evidence/v008-redesign/mock-*.html
+ * (identical CSS block; line refs = mock-dashboard.html). Colors: token
+ * references ONLY — zero hex (tokens.test.ts scans this file). */
+@layer components {
+  /* pagehead (L19-L21): baseline row, 19px/700 title, 12px ink-soft sub. */
+  .ds-pagehead {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-3);
+    margin-bottom: var(--space-pagehead-mb);
+  }
+  .ds-pagehead h1 {
+    font-size: var(--text-pagehead);
+    font-weight: 700;
+    margin: 0;
+  }
+  .ds-sub { color: var(--color-ink-soft); font-size: var(--text-sub); }
+
+  /* panel + flat fields (L25-L26) and the 12-col grid (L22). */
+  .ds-panel {
+    background-color: var(--color-surface);
+    border: var(--border-1) solid var(--color-border);
+    border-radius: var(--radius-panel);
+    padding: var(--space-panel-y) var(--space-panel-x);
+  }
+  .ds-flat { padding: var(--space-flat-y) var(--space-flat-x); }
+  .ds-grid {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: var(--space-grid);
+  }
+
+  /* section label (L23-L24): 11px caps .8 tracking ink-soft 700 riding a
+     1px hairline that flex-fills the row — consumed by components/Section. */
+  .ds-sect {
+    font-size: var(--text-caps);
+    font-weight: 700;
+    letter-spacing: var(--tracking-caps);
+    text-transform: uppercase;
+    color: var(--color-ink-soft);
+    margin: var(--space-sect-mt) 0 var(--space-sect-mb);
+    display: flex;
+    align-items: center;
+    gap: var(--space-sect-mb);
+  }
+  .ds-sect::after {
+    content: "";
+    flex: 1;
+    height: var(--border-1);
+    background-color: var(--color-border);
+  }
+
+  /* KPI type (L27-L29). */
+  .ds-kpi-num {
+    font-size: var(--text-kpi);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: var(--tracking-num);
+  }
+  .ds-kpi-label {
+    font-size: var(--text-caps);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-kpi-label);
+    color: var(--color-ink-soft);
+    font-weight: 700;
+  }
+  .ds-kpi-note { font-size: var(--text-caption); color: var(--color-ink-soft); }
+  .ds-small { font-size: var(--text-caption); color: var(--color-ink-soft); }
+  .ds-mono { font-family: var(--font-mono); font-size: var(--text-caption); }
+
+  /* table rhythm (L30-L32): 12.5px body, 10.5px caps head with the 1.5px
+     emphasis rule, 7px/9px cell padding. */
+  .ds-table { width: 100%; border-collapse: collapse; font-size: var(--text-table); }
+  .ds-table th {
+    font-size: var(--text-th);
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-th);
+    color: var(--color-ink-soft);
+    text-align: left;
+    padding: var(--space-cell-y) var(--space-cell-x);
+    border-bottom: var(--border-emph) solid var(--color-border);
+    font-weight: 700;
+  }
+  .ds-table td {
+    padding: var(--space-cell-y) var(--space-cell-x);
+    border-bottom: var(--border-1) solid var(--color-border);
+    vertical-align: middle;
+  }
+  .ds-table tbody tr:hover td { background-color: var(--color-surface-muted); }
+
+  /* bars (L37 + inline track heights). */
+  .ds-bar { height: var(--bar-thin); border-radius: var(--radius-bar); background-color: var(--color-surface-muted); }
+  .ds-bar-comp { height: var(--bar-comp); border-radius: var(--radius-bar-lg); overflow: hidden; display: flex; }
+  .ds-bar-track { height: var(--bar-track); border-radius: var(--radius-bar-lg); overflow: hidden; background-color: var(--color-surface-muted); }
+  .ds-bar-run { height: var(--bar-run); border-radius: var(--radius-bar-lg); overflow: hidden; background-color: var(--color-surface-muted); }
+
+  /* status chip (L35): pill, dot + TEXT (dual-coding unchanged — the hue
+     lives in the dot, INK carries the label; .chip C-T4.1 recipe, anchor
+     geometry). Sizes: md = the anchor 11px; sm extrapolates the next scale
+     step (10.5px, the th size). Consumed by components/StatusChip. */
+  .ds-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-chip-gap);
+    border: var(--border-1) solid var(--color-border);
+    border-radius: var(--radius-pill);
+    background-color: var(--color-surface-muted);
+    color: var(--color-ink);
+    font-weight: 600;
+    padding: 1px var(--space-chip-x);
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .ds-chip-md { font-size: var(--text-caps); }
+  .ds-chip-sm { font-size: var(--text-th); padding: 0 var(--space-2); }
+  .ds-dot {
+    width: var(--dot-size);
+    height: var(--dot-size);
+    border-radius: var(--radius-full);
+    display: inline-block;
+    flex: 0 0 auto;
+  }
+  .ds-dot-success { background-color: var(--color-success); }
+  .ds-dot-error { background-color: var(--color-error); }
+  /* C-T4.3 carries over: the running dot keeps the 1px ink ring so the
+     3:1 non-text floor holds on light fields. */
+  .ds-dot-running {
+    background-color: var(--color-running);
+    box-shadow: 0 0 0 var(--border-1) rgb(var(--color-ink-rgb) / 0.6);
+  }
+  .ds-dot-info { background-color: var(--color-info); }
+  .ds-dot-neutral { background-color: var(--color-neutral); }
+  .ds-dot-warning { background-color: var(--color-warning); }
+
+  /* selected treatments: row = accent-soft band + inset 3px accent rule
+     (mock-rundetail inline); element = the anchor .sel outline (L40). */
+  .ds-row-selected {
+    background-color: var(--color-accent-soft);
+    color: var(--color-ink);
+    box-shadow: inset var(--rail-select) 0 0 var(--color-accent);
+  }
+  .ds-selected {
+    outline: var(--focus-ring);
+    outline-offset: 1px;
+    border-radius: var(--radius-md);
+  }
+
+  /* state classes (R1 brief item 2): hover/active/focus/disabled.
+     Focus ring = the accent token (spec §3: accent owns focus).
+     Disabled = NEUTRAL treatment, no accent: same recipe as .btn:disabled
+     (surface-muted field, ink-soft text 4.88:1 — readable, never accent),
+     and any status dot desaturates to the neutral hue. */
+  .ds-hover:hover {
+    background-color: var(--color-surface-muted);
+    transition: background-color var(--motion-fast) var(--ease-standard);
+  }
+  .ds-active:active {
+    background-color: var(--color-surface-muted);
+    border-color: var(--color-ink-soft);
+  }
+  .ds-focus:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: var(--focus-offset);
+  }
+  .ds-disabled {
+    background-color: var(--color-surface-muted);
+    color: var(--color-ink-soft);
+    border-color: var(--color-border);
+    cursor: not-allowed;
+  }
+  .ds-disabled .ds-dot { background-color: var(--color-neutral); }
+}

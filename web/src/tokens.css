@@ -59,6 +59,42 @@
  *                    so alpha utilities like text-ink/70 keep working).
  * The transitional alias block for the v0.0.3.1-era names was REMOVED in
  * v0.0.3.2 T5 — every consumer now uses the names above.
+ *
+ * ---- v0.0.8 R1 — typography / spacing / radius / state scale -------------
+ * Derived from the APPROVED redesign anchors
+ * docs/evidence/v008-redesign/mock-dashboard.html / mock-runs.html /
+ * mock-rundetail.html (all three ship the SAME CSS block; line numbers
+ * below cite mock-dashboard.html, the inline-only values cite their file).
+ * NON-COLOR ONLY — zero hex/token-value changes here (R1 brief): color
+ * census + contrast pins in tokens.test.ts stay untouched and green.
+ * theme.css .ds-* utilities consume these; views migrate in R2-R4.
+ *
+ *   type     --text-pagehead 19px (L20 pagehead h1, 700)
+ *            --text-kpi      26px (L27 kpi-num, 700, tabular, --tracking-num)
+ *            --text-ui       13px (L10 body font 13px/1.5, L14 nav a)
+ *            --text-table  12.5px (L30 table)
+ *            --text-sub      12px (L21 pagehead .sub)
+ *            --text-caption 11.5px (L29 kpi-note / L38 mono / L39 small)
+ *            --text-caps     11px (L23 sect, L28 kpi-label, L35 chip, L17 nav foot)
+ *            --text-th     10.5px (L31 th)
+ *            --leading-anchor 1.5  (L10 body line-height)
+ *   tracking --tracking-caps .8px (L23) | --tracking-kpi-label .7px (L28)
+ *            --tracking-th .6px (L31) | --tracking-num -.5px (L27)
+ *   space    --space-panel-y/x 14/16 (L25) | --space-flat-y/x 4/2 (L26)
+ *            --space-grid 16 (L22) | --space-pagehead-mb 18 (L19)
+ *            --space-sect-mt 26 / --space-sect-mb 10 (L23)
+ *            --space-page-y/x 22/26 (L18 main) | --space-cell-y/x 7/9 (L31-32)
+ *            --space-chip-x 9 / --space-chip-gap 5 (L35)
+ *   radius   --radius-panel 8 (L25 panel + nav-a lineage 6px = --radius-md)
+ *            --radius-pill 999 (L35 chip) | --radius-bar 4 (L37)
+ *            --radius-bar-lg 5 (mock-dashboard/rundetail inline bars)
+ *   border   --border-emph 1.5px (L31 th border-bottom; 1px = L32 = --border-1)
+ *   marks    --bar-thin 7 (L37) | --bar-comp 10 (mock-dashboard inline
+ *            composite) | --bar-track 22 / --bar-run 10 (mock-rundetail
+ *            stage / run tracks) | --dot-size 8 (L34)
+ *   state    --rail-select 3px (mock-rundetail selected row:
+ *            background var(--color-accent-soft) + inset 3px accent rule)
+ * ===========================================================================
  */
 :root {
   /* ---- fields & lines ------------------------------------------------- */
@@ -161,4 +197,50 @@
   --motion-fast: 120ms;  /* color/border hover transitions */
   --motion-base: 200ms;  /* selection, row highlight */
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+
+  /* ---- v0.0.8 R1 — anchor-derived scale (documented in the header;
+   * NON-color tokens only — no line above this block changes) ---------- */
+  /* type */
+  --text-pagehead: 19px;   /* mock-*.html L20 — pagehead h1 (700) */
+  --text-kpi: 26px;        /* L27 kpi-num (700, tabular-nums) */
+  --text-ui: 13px;         /* L10 body font / L14 nav links */
+  --text-table: 12.5px;    /* L30 table */
+  --text-sub: 12px;        /* L21 pagehead .sub */
+  --text-caption: 11.5px;  /* L29/L38/L39 kpi-note, mono, small */
+  --text-caps: 11px;       /* L23/L28/L35 sect, kpi-label, chip */
+  --text-th: 10.5px;       /* L31 table head */
+  --leading-anchor: 1.5;   /* L10 body line-height */
+  /* tracking */
+  --tracking-caps: 0.8px;       /* L23 .sect */
+  --tracking-kpi-label: 0.7px;  /* L28 .kpi-label */
+  --tracking-th: 0.6px;         /* L31 th */
+  --tracking-num: -0.5px;       /* L27 .kpi-num */
+  /* spacing */
+  --space-panel-y: 14px;        /* L25 .panel padding 14/16 */
+  --space-panel-x: 16px;
+  --space-flat-y: 4px;          /* L26 .flat padding 4/2 */
+  --space-flat-x: 2px;
+  --space-grid: 16px;           /* L22 .grid gap */
+  --space-pagehead-mb: 18px;    /* L19 .pagehead */
+  --space-sect-mt: 26px;        /* L23 .sect margin 26/0/10 */
+  --space-sect-mb: 10px;
+  --space-page-y: 22px;         /* L18 main padding 22/26 */
+  --space-page-x: 26px;
+  --space-cell-y: 7px;          /* L31-32 th/td rhythm 7/9 */
+  --space-cell-x: 9px;
+  --space-chip-x: 9px;          /* L35 .chip padding 1px 9px */
+  --space-chip-gap: 5px;        /* L35 .chip gap */
+  /* radius */
+  --radius-panel: 8px;          /* L25 .panel */
+  --radius-pill: 999px;         /* L35 .chip */
+  --radius-bar: 4px;            /* L37 .bar */
+  --radius-bar-lg: 5px;         /* inline bars (mock-dashboard, mock-rundetail) */
+  /* border / marks / state */
+  --border-emph: 1.5px;         /* L31 th border-bottom (hairline = --border-1) */
+  --bar-thin: 7px;              /* L37 .bar */
+  --bar-comp: 10px;             /* mock-dashboard KPI composite bar */
+  --bar-track: 22px;            /* mock-rundetail stage track */
+  --bar-run: 10px;              /* mock-rundetail run track */
+  --dot-size: 8px;              /* L34 .dot */
+  --rail-select: 3px;           /* mock-rundetail selected-row inset rule */
 }
