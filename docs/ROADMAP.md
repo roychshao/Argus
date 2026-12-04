@@ -35,7 +35,7 @@ Argus 是一個 **Standalone、Local-first、Agent-Agnostic 的 Observability Pl
 
 ## 目前階段
 
-**目前＝v0.0.6 ✅ ＋ v0.0.6.1 ✅ ＋ v0.0.7 ✅ ＋ v0.0.7.1【已完成 — 待 tag】（Roy 12/03 以「以 v0.0.7 為基準交付 v0.0.7.1」指令書視同批准，tag `v0.0.7`→`c6d9da9`）**（v0.0.6/v0.0.6.1 Roy 12/03 親批，tags `v0.0.6`、`v0.0.6.1`；v0.0.7 盤上 614 pytest＋1 skip／429 vitest、e2e_v006（翻轉後）＋e2e_v007 全綠。v0.0.6＝方法論可觀察度深化：step-level／三態／cockpit-rail／驗證線索；v0.0.6.1＝datasource 快捷切換＋讀端窄 CORS；v0.0.7.1＝Superpowers 可觀察度深化：ambiguous 第 5 態／verification 衍生 v2／分級 relations／四徽章 UI／analytics＋e2e_v0071（DoD 10 條）兩輪全綠，盤上 734 pytest＋1 skip／489 vitest）。歷版細目見下方版本路線各節（v0.0.1→v0.0.7 全部 ✅）。（細目見「開發管理要求」插版條目）；下一主軸 v0.0.8 Advanced Observability。**未結（非沙箱）**：`docker/CHECKLIST.md` v0.0.3.2／v0.0.4／v0.0.5／v0.0.6／v0.0.7／v0.0.7.1 六段全部 NOT RUN＝Roy host 動作。
+**目前＝v0.0.6 ✅ ＋ v0.0.6.1 ✅ ＋ v0.0.7 ✅ ＋ v0.0.7.1 ✅（Roy 12/04 親批 tag；此前 v0.0.6/v0.0.6.1 12/03 親批，v0.0.7 以指令書「以 v0.0.7 為基準」措辭視同批准→`c6d9da9`）**（v0.0.7 盤上 614 pytest＋1 skip／417 vitest、e2e_v006（翻轉後）＋e2e_v007 全綠。v0.0.6＝方法論可觀察度深化：step-level／三態／cockpit-rail／驗證線索；v0.0.6.1＝datasource 快捷切換＋讀端窄 CORS；v0.0.7.1＝Superpowers 可觀察度深化：ambiguous 第 5 態／verification 衍生 v2／分級 relations／四徽章 UI／analytics＋e2e_v0071（DoD 10 條）全綠，盤上 734 pytest＋1 skip／495 vitest）。歷版細目見下方版本路線各節（v0.0.1→v0.0.7 全部 ✅）。（細目見「開發管理要求」插版條目）；下一主軸 v0.0.8 Advanced Observability。**未結（非沙箱）**：`docker/CHECKLIST.md` v0.0.3.2／v0.0.4／v0.0.5／v0.0.6／v0.0.7／v0.0.7.1 六段全部 NOT RUN＝Roy host 動作。
 
 ## 版本路線
 
@@ -196,7 +196,7 @@ Argus 是一個 **Standalone、Local-first、Agent-Agnostic 的 Observability Pl
   - **盤上**:pytest 614+1／vitest 429 零流失;紅線自檢 `git diff df17faf..HEAD`:contracts=artifacts 區 additive only;events/ingest/semantic-pipeline/taxonomy/maps/skeleton **零 diff**;collector 僅 mapper.py(範圍性解除,設計 §7)。
   - **未結(非沙箱)**:docker/CHECKLIST.md v0.0.7 段 **NOT RUN 0/4**——與歷版未結項同列 Roy host 動作。
 
-### v0.0.7.1 — Superpowers Observability Deepening(依賴 v0.0.7)【已完成 — 待 tag】
+### v0.0.7.1 — Superpowers Observability Deepening(依賴 v0.0.7)【✅ Roy 12/04 親批交付】
 
 - **Scope**:ambiguous 第 5 態＋證據分級偵測、Verification 衍生 v2（exit-code 感知，R9）、分級 relations＋巢狀 steps（R14′/R15）、UI 四徽章／步驟展開／驗證面板、Analytics additive＋全流程 fixture 族。
 - **Acceptance**:指令書 §8 DoD 10 條（逐條證據＝`.superpowers/sdd-v0071/e2e_v0071.py`，連續兩輪全綠）。
