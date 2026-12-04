@@ -71,8 +71,8 @@ openapi 22+2 條 zh description 語種行（零 shape 行）。
 零 CJK、零全形（…）、零 " (...)" 解釋尾語——括號掃瞄走 RAW 段集＋逐命中
 內容抑制（F-T4-R7：含代碼語法的括號本體才抑制，散文不再自我豁免）；
 語意改由徽章形狀／面板位置／分層 chips／title＋truncate 單行系統承載。
-`index.html` lang→en。zh→EN 對照全表見 `docs/copy-en.md`（231 對，
-e2e／T5／T6 引用此表，兩側不得意譯）。
+`index.html` lang→en。zh→EN 對照全表見 `docs/copy-en.md`（245 對＝231 T4
+＋14 T5，e2e／T5／T6 引用此表，兩側不得意譯）。
 
 ### T5 — Analytics 視圖（`9bd80e6`＋`d5e5132`）
 
@@ -148,9 +148,10 @@ demo／語料中文＝資料內容，不在轉譯面（裁決 3A）。
 
 ### 盤上（T6 收尾刀實測）
 
-- pytest **809 passed＋1 skipped**（810 collected；基線 734+1→現盤
-  只增不減，零流失）／vitest **543 passed**（基線 495→499→536→543，
-  只增不減）；tsc＋build 綠。
+- pytest **810 passed＋1 skipped**（811 collected；基線 734+1→現盤
+  只增不減，零流失；final settlement M-B1 +1）／vitest **544 passed**
+  （基線 495→499→536→543→544，只增不減；M-B1 render 釘 +1）；
+  tsc＋build 綠（settlement 重跑）。
 - e2e＝`.superpowers/sdd-v008/e2e_v008.py`：DoD 五條逐條證據行
   （①stats 六面展開／誠實缺席——載體探針＋證據 ref→/events 落點＋
   手算 walk 對帳 ②全站 chrome 零 CJK：源碼釘＋真 DOM 雙層 ③零括號

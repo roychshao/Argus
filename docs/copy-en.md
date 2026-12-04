@@ -251,7 +251,9 @@ Unknown / unrecognized / not observed. Duration units: s / min / h.
 | 複製 | Copy | views/shared.tsx |
 | 更多 |  | views/RunsList.tsx |
 
-_231 rendered-string pairs, generated from the T4 blade edits (`t4_translate.py`)._
+_245 rendered-string pairs: 231 generated from the T4 blade edits
+(`t4_translate.py`) + the 14 T5 additions below — recount command lives
+in the Settlement note of `.superpowers/sdd-v008/final-review.md` (M-B2)._
 
 ## v0.0.8 T5 additions (analytics surfaces — EN-native, no zh source)
 

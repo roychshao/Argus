@@ -338,6 +338,21 @@ describe("v0.0.8 T5 — analyticsModel (by_tool table + worker cards)", () => {
     expect(a.tools![0].p50Text).toBe(NOT_AVAILABLE); // null == unmeasured, not 0
     expect(a.tools![1].p50Text).toBe("1s");
   });
+  it("M-B1 render-side pin: name attribution is PER ROW — an Unanswered call never borrows another name's measurement", () => {
+    // Mirrors the backend ix2 corpus (tests/test_v008_stats.py): alpha
+    // stayed unanswered while a result of the OTHER name (beta) landed
+    // globally earlier. Per-name keying shows as per-row: alpha keeps
+    // pending_n 1 / no p50, beta keeps its 3000ms — totals alone
+    // (2 calls, 1 ok) would ride any wrong pairing, so assert per name.
+    const a = analyticsModel({ ...full, by_tool: [
+      { name: "alpha", calls: 1, ok_n: 0, fail_n: 0, p50_ms: null },
+      { name: "beta", calls: 1, ok_n: 1, fail_n: 0, p50_ms: 3000 },
+    ] } as unknown as StatsResponse);
+    expect(a.tools![0]).toMatchObject({ name: "alpha", pending_n: 1 });
+    expect(a.tools![0].p50Text).toBe(NOT_AVAILABLE);
+    expect(a.tools![1]).toMatchObject({ name: "beta", pending_n: 0 });
+    expect(a.tools![1].p50Text).toBe("3s");
+  });
   it("by_tool key absent -> null -> NO section renders (older server)", () => {
     expect(analyticsModel(full).tools).toBeNull();
     expect(analyticsModel(null).tools).toBeNull();

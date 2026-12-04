@@ -43,7 +43,10 @@ MUTATION KNIVES this file must catch:
   (i) exit_code_hist per-record (no event dedup; mutant M6 / F-T2-R4) ->
       test_exit_code_hist_re_quoted_result_event_counts_once RED;
   (j) trends range seeded from the string-MIN `since` (F-T2-R1 bug) ->
-      test_trends_mixed_offset_cohort_equality RED.
+      test_trends_mixed_offset_cohort_equality RED;
+  (k) by_tool pairing that grabs the GLOBALLY oldest unanswered call
+      ignoring the name (final-review mutant B2b, M-B1) ->
+      test_by_tool_pairing_keys_on_name_not_global_oldest RED.
 """
 import hashlib
 import json
@@ -401,6 +404,43 @@ def test_by_tool_pairing_never_assumes_seq_adjacency(client):
          "p50_ms": 4000},
         {"name": "beta", "calls": 1, "ok_n": 0, "fail_n": 0,
          "p50_ms": None},                 # pending: absent != fail (law)
+    ]
+
+
+def test_by_tool_pairing_keys_on_name_not_global_oldest(client):
+    """M-B1 pin = final-review mutant B2b: pair the GLOBALLY oldest
+    unanswered call ignoring the name. The ix1 corpus above is blind to
+    it (its only result answers the globally oldest call anyway). Corpus
+    ix2 is the discriminator: alpha called FIRST (seq1), beta called
+    SECOND (seq2), and the globally earliest result (seq3) answers the
+    OTHER name — BETA. Name-keyed FIFO: beta measured 3000ms, alpha
+    stays the Unanswered third state; the second beta result (seq4)
+    finds no open beta row and must orphan silently (no ghost call).
+    The global-oldest mutant routes seq3 to alpha (ok_n 1, p50 4000)
+    and seq4 to beta (p50 5000) — BOTH rows redden here. Counter totals
+    are identical under the mutant (why it survived the whole suite:
+    review §3). One 4-event pairing batch, single main stream."""
+    def ev(seq, kind, payload, ts):
+        return mk_event("ix2", seq, kind=kind, payload=payload, ts=ts)
+    post_ok(client, batch(
+        ev(0, "run_started", {"title": "ix"}, "2026-12-06T10:00:00+00:00"),
+        ev(1, "tool_call", {"name": "alpha", "args_excerpt": "{}"},
+           "2026-12-06T10:00:01+00:00"),
+        ev(2, "tool_call", {"name": "beta", "args_excerpt": "{}"},
+           "2026-12-06T10:00:02+00:00"),
+        ev(3, "tool_result", {"name": "beta", "ok": True,
+                              "text_excerpt": "b"},
+           "2026-12-06T10:00:05+00:00"),
+        ev(4, "tool_result", {"name": "beta", "ok": True,
+                              "text_excerpt": "b2"},
+           "2026-12-06T10:00:07+00:00"),
+        ev(5, "run_status", {"status": "done"},
+           "2026-12-06T10:00:08+00:00")))
+    assert stats(client)["by_tool"] == [
+        {"name": "alpha", "calls": 1, "ok_n": 0, "fail_n": 0,
+         "p50_ms": None},   # the globally EARLIER unanswered call
+        {"name": "beta", "calls": 1, "ok_n": 1, "fail_n": 0,
+         "p50_ms": 3000},   # answered by ITS OWN name, never by seq-min
     ]
 
 
