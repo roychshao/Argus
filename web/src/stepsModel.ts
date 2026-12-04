@@ -205,6 +205,36 @@ export function delegationText(workerId: string, runRootId: string): string | nu
   return workerId !== runRootId ? `委派 worker ${shortId(workerId)}` : null;
 }
 
+// --------------------------------------------------- worker linkage honesty
+// Owner brief §1 (delegation 判斷) mandates: temporal proximity / same file
+// / text similarity NEVER attribute a worker; when the run DID call the
+// delegation tool but NO worker-attribution edge survived (missing child
+// session — the ffh-nochild-1 face), the worker area states it verbatim.
+// The string is the brief's literal — do not reword.
+export const WORKER_LINK_UNCONFIRMED_TEXT = "Worker 關聯未確認";
+
+/** Hermes runtime's delegation tool name — the SAME value the backend
+ *  relation builder reads through the runtime bridge
+ *  (argus/runtimes/hermes.py _mapping["delegate_tool_name"],
+ *  VERIFIED@hermes main git.14c58b5). The activity plane only exists in
+ *  tool-call names, so the honest presence test has to read one. */
+export const DELEGATE_TOOL_NAME = "delegate_task";
+
+/** True == the run shows delegate_task activity yet carries ZERO worker
+ *  attribution edges (kind "delegation" — every such edge ships
+ *  confirmed|inferred, so absence of the kind is absence of attribution).
+ *  False otherwise: edges present (attribution rides real carriers) or no
+ *  delegation activity at all (nothing to question). */
+export function workerLinkUnconfirmed(
+  detail: Pick<RunDetail, "stages" | "relations">,
+): boolean {
+  const edges = (detail.relations ?? []).some(
+    (e) => e.kind === "delegation" && e.b_type === "worker");
+  if (edges) return false;
+  return detail.stages.some((s) => (s.worker?.tools ?? []).some(
+    (t) => t.name === DELEGATE_TOOL_NAME));
+}
+
 /** Rework as sequence recovery ONLY (§5.2): both instances stay listed, no
  *  cause is claimed — the note names the phases, nothing else. */
 export function orderNoteText(note: { from_phase: string; to_phase: string }): string {

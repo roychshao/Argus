@@ -20,11 +20,12 @@ import {
   ARTIFACT_EMPTY_TEXT, EMPTY_HINTS_TEXT, INTERNAL_STEP_NOTE, META_CAPTION, META_GROUP,
   PHASE_UNKNOWN_TEXT, PHASE_UNOBSERVED_TEXT, ZONE5_GENERIC_TEXT,
   RECOGNITION_COPY, BOOTSTRAP_NOTE, UNASSOCIATED_LABEL, delegationText,
+  DELEGATE_TOOL_NAME, WORKER_LINK_UNCONFIRMED_TEXT, workerLinkUnconfirmed,
   hintRows, ordinalText, orderNoteText, railRows, recognitionCopy,
   stepRowDisplay, stepStatusWord,
   type VerificationHint,
 } from "./stepsModel";
-import type { RunDetail, StepPhase, WorkflowSteps } from "./api";
+import type { RelationEdge, RunDetail, RunStage, StepPhase, WorkflowSteps } from "./api";
 
 const fsSpec = "node:fs";
 const fs = (await import(fsSpec)) as unknown as {
@@ -503,5 +504,78 @@ describe("stepRowDisplay — step-row copy, behavior-pinned (F-T4-R2)", () => {
     expect(stepStatusWord("unknown")).toBe(PHASE_UNKNOWN_TEXT);
     expect(stepStatusWord("unobserved")).toBe(PHASE_UNOBSERVED_TEXT);
     expect(stepStatusWord("weird" as never)).toBe(PHASE_UNKNOWN_TEXT);
+  });
+});
+
+// ------------------------- FB-v0071-R2: 「Worker 關聯未確認」 worker-area pin
+// brief §1 (delegation 判斷 law): attribution needs a REAL carrier; a run
+// with delegate_task activity and ZERO confirmed/inferred worker edges must
+// state the brief's literal verbatim. Mutation law: the edge-present arm
+// must NOT render the string (this is the arm the final review found dead).
+describe("workerLinkUnconfirmed — brief §1 delegation honesty line (FB-v0071-R2)", () => {
+  const stageWith = (names: string[]): RunStage => ({
+    name: "main", kind: "other", status: "done", started: null, ended: null,
+    worker: {
+      session_id: null, model: null, goal: null, summary: null,
+      tools: names.map((n) => ({ name: n, ok: true, ts: null, args: null })),
+      status: "done", tools_total: names.length,
+    },
+  });
+  const edge = (over: Partial<RelationEdge> = {}): RelationEdge => ({
+    kind: "delegation", a_type: "run", a_id: "run-root",
+    b_type: "worker", b_id: "w1", strength: "confirmed", basis: "carrier",
+    ...over,
+  });
+  it("the brief string ships VERBATIM (single literal source: stepsModel)", () => {
+    expect(WORKER_LINK_UNCONFIRMED_TEXT).toBe("Worker 關聯未確認");
+    const sm = stripComments(readSrc("./stepsModel.ts"));
+    expect((sm.match(/"Worker 關聯未確認"/g) ?? []).length).toBe(1);
+    // the views never reword it — the literal appears in ZERO shipped
+    // view sources; they only import the constant.
+    for (const v of ["./views/RunDetail.tsx", "./views/SuperpowersWorkflow.tsx"]) {
+      expect(stripComments(readSrc(v))).not.toMatch(/Worker 關聯未確認/);
+      expect(readSrc(v)).toMatch(/WORKER_LINK_UNCONFIRMED_TEXT/);
+    }
+  });
+  it("delegate activity + ZERO delegation edges -> true (the ffh-nochild-1 arm)", () => {
+    expect(workerLinkUnconfirmed(baseDetail({
+      stages: [stageWith(["skill_view", DELEGATE_TOOL_NAME])],
+    }))).toBe(true);
+    // relations ABSENT (iron law 2) is the same fact as [] — both arms show:
+    expect(workerLinkUnconfirmed(baseDetail({
+      stages: [stageWith([DELEGATE_TOOL_NAME])], relations: [],
+    }))).toBe(true);
+  });
+  it("MUTATION ARM: delegate activity + a confirmed/inferred worker edge -> false (never shows)", () => {
+    for (const strength of ["confirmed", "inferred"] as const) {
+      expect(workerLinkUnconfirmed(baseDetail({
+        stages: [stageWith([DELEGATE_TOOL_NAME])],
+        relations: [edge({ strength })],
+      }))).toBe(false);
+    }
+  });
+  it("non-delegation edges do not count as attribution (kind filter law)", () => {
+    expect(workerLinkUnconfirmed(baseDetail({
+      stages: [stageWith([DELEGATE_TOOL_NAME])],
+      relations: [edge({ kind: "produced", b_type: "artifact", basis: "lane1" })],
+    }))).toBe(true);
+  });
+  it("no delegate activity -> false (generic runs never see the line)", () => {
+    expect(workerLinkUnconfirmed(baseDetail({
+      stages: [stageWith(["skill_view", "terminal"])],
+    }))).toBe(false);
+    expect(workerLinkUnconfirmed(baseDetail({ stages: [] }))).toBe(false);
+    // worker absent (null) must not crash — optional chain discipline
+    expect(workerLinkUnconfirmed(baseDetail({
+      stages: [{ name: "x", kind: "other", status: "unknown",
+                 started: null, ended: null, worker: null }],
+    }))).toBe(false);
+  });
+  it("e2e/CHECKLIST anchor: data-testid=\"worker-link-note\" exactly once per view", () => {
+    for (const v of ["./views/RunDetail.tsx", "./views/SuperpowersWorkflow.tsx"]) {
+      const src = stripComments(readSrc(v));
+      expect((src.match(/data-testid="worker-link-note"/g) ?? []).length).toBe(1);
+      expect(src).toMatch(/workerLinkUnconfirmed\(detail\)/);  // single gate
+    }
   });
 });

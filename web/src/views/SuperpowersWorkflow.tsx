@@ -46,7 +46,8 @@ import {
   PHASE_UNKNOWN_TEXT, PHASE_UNOBSERVED_TEXT, TIME_MISSING_TEXT,
   UNASSOCIATED_LABEL,
   delegationText, hintResultText, hintRows, orderNoteText, ordinalText,
-  railRows, splitRail, stepRowDisplay, type HintRow, type RailPhase,
+  railRows, splitRail, stepRowDisplay, workerLinkUnconfirmed,
+  WORKER_LINK_UNCONFIRMED_TEXT, type HintRow, type RailPhase,
 } from "../stepsModel";
 import { shortId } from "../evidence";
 import { EvidenceDrill } from "./InterpretationPanel";
@@ -353,6 +354,14 @@ export default function SuperpowersWorkflow({ ds, detail, evidenceTotal }:
         <p className="sp-cap">
           工作流軌道 — {workflow.filter((p) => p.phase !== BOOTSTRAP_GROUP).length} 個宣告階段（描述子宣告序透傳）；節點＝一階段，點一下開細節。實例＝事件級觀察（marker 定位階段，不構成完成證據——完成態只由 run／worker 狀態事件判）。進行中的 run 節點以脈動環顯示。
         </p>
+        {/* brief §1 (delegation 判斷): the rail's worker area owes this
+            verbatim line when delegate_task activity exists but ZERO
+            worker-attribution edges were derived (missing child session). */}
+        {workerLinkUnconfirmed(detail) && (
+          <p className="sp-cap" data-testid="worker-link-note">
+            {WORKER_LINK_UNCONFIRMED_TEXT}
+          </p>
+        )}
         <div className={openRow ? "sp-cols sp-cols-open" : "sp-cols"}>
           <div className="min-w-0">
             <div className="sp-rail-shell" ref={shellRef}>

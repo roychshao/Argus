@@ -52,7 +52,8 @@ import { UNTITLED, methodologyState } from "../runRow";
 import { shortId, findSkeletonTier, payloadPreview } from "../evidence";
 import { redactedExcerpt } from "../redact";
 import { fullValueTitle } from "../truncate";
-import { recognitionCopy, railRows } from "../stepsModel";
+import { recognitionCopy, railRows, workerLinkUnconfirmed,
+  WORKER_LINK_UNCONFIRMED_TEXT } from "../stepsModel";
 import InterpretationPanel from "./InterpretationPanel";
 import SuperpowersWorkflow from "./SuperpowersWorkflow";
 import ArtifactLane from "./ArtifactLane";
@@ -470,6 +471,13 @@ export default function RunDetail({ runId, invalidateSignal, datasourceEndpoint 
               節點＝階段（依開始時間排序；無法解析時間者排尾並標「時間未提供」，不造假時間戳）；展開＝該 worker 的活動列。
               {methodologyState(detail.methodology) === "unrecognized" && "（methodology 未識別——時間軸僅陳列事實）"}
             </p>
+            {/* brief §1 (delegation 判斷): delegate activity with ZERO
+                worker-attribution edges — say so, verbatim, never guess. */}
+            {workerLinkUnconfirmed(detail) && (
+              <p className="text-xs text-ink" data-testid="worker-link-note">
+                {WORKER_LINK_UNCONFIRMED_TEXT}
+              </p>
+            )}
             <TimelineList detail={detail} />
           </section>
 

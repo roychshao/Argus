@@ -319,13 +319,13 @@ def sessions():
     ]
     green_msgs = [
         {"kind": "user", "ts": _t(10, 0, 5),
-         "text": "只跑过一次测试的那个任务。"},
+         "text": "只在某次執行跑過的測試任務。"},
         {"kind": "assistant", "ts": _t(10, 0, 30), "text": None,
          "calls": [_skill("executing-plans", "call_fg000001")]},
         {"kind": "assistant", "ts": _t(10, 1, 0), "text": None,
          "calls": [_term("pytest -q tests/test_only.py", exit_code=0,
                          output="3 passed in 0.09s", cid="call_fg000002")]},
-        {"kind": "assistant", "ts": _t(10, 1, 30), "text": "测试通过。"},
+        {"kind": "assistant", "ts": _t(10, 1, 30), "text": "測試通過。"},
     ]
     claim_msgs = [
         {"kind": "user", "ts": _t(10, 10, 5), "text": "完成並彙報。"},

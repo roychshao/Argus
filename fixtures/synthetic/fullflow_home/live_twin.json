@@ -859,7 +859,7 @@
   "hook": "post_llm_call",
   "kwargs": {
    "session_id": "ffh-green-1",
-   "user_message": "只跑过一次测试的那个任务。"
+   "user_message": "只在某次執行跑過的測試任務。"
   }
  },
  {
@@ -916,7 +916,7 @@
   "hook": "post_llm_call",
   "kwargs": {
    "session_id": "ffh-green-1",
-   "assistant_response": "测试通过。"
+   "assistant_response": "測試通過。"
   }
  },
  {

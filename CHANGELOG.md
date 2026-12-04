@@ -118,8 +118,9 @@ detail per blade lives in `docs/ROADMAP.md` and
   `test_backend_api` 釘；`CONTRACT_VERSION` 留 0.0.3——additive 不升約，
   ADR-0004）。
 - **interpretation PRODUCED_BY 由來**（brief §Task5-3 提問的盤上答案）：
-  本版動 scan 面的**不是 T2** 而是 **T1**（`git log v0.0.7..HEAD --
-  interpretation.py` 獨 T1 一筆；conflicts lift 改變判定——run 可投影第
+  本版動 scan 面的**不是 T2** 而是 **T1**（`git log refs/tags/v0.0.7^{commit}..HEAD --
+  interpretation.py` 判定邏輯改動＝獨 T1（另 T5 自身 stamp bump 一筆，純標注）；
+  conflicts lift 改變判定——run 可投影第
   5 態）→依「stamp 跟 scan 邏輯走」先例**升** `@0.0.6`→`@0.0.7.1`
   （brief「不動」預設之**偏離登記**，理由＝預設前提「verification 不入
   interpretation」仍真，但 T1 另動了同檔判定）。重放穩定不受影響：
@@ -127,7 +128,18 @@ detail per blade lives in `docs/ROADMAP.md` and
   對 v0.0.7 **零 diff**→無 stamp 可動，不搬。
 - e2e＝`.superpowers/sdd-v0071/e2e_v0071.py`：指令書 §8 DoD 10 條逐條
   證據行，連續兩輪全綠（port 8910+ curl 探空＋flock）。
-- 盤上：pytest **734 passed＋1 skip**／vitest **489**（基線 614+1/417
+- **終審修復刀（12/04 雙席 minors 收口）**：FB-v0071-R1 fullflow fixture
+  綠臂對話兩句簡中→繁中（`build.py` 原文＋`live_twin.json` 以 README
+  指令**重建鏡像**，雙臂相等＋drift 釘隨之復綠）；FB-v0071-R2 brief §1
+  「Worker 關聯未確認」出貨——run 有 delegate_task 活動而 worker 歸屬邊
+  ＝零時，RunDetail 通用時間軸與 SuperpowersWorkflow 軌道 worker 區
+  逐字顯示（`stepsModel.workerLinkUnconfirmed` 純閘；vitest 雙臂釘：
+  有邊臂**必須不顯示**＝突變已紅、e2e 加 DoD3 DOM/API 證據行，
+  CHECKLIST §4 措辭逐字對照如原樣可驗）；F-T5-R1 上段 PRODUCED_BY
+  計數句重寫＋全稱 ref（改於上方那條）；F-T5-R2 e2e stale-server
+  腿 pidfile 讀取＋按 PID 殺前移至 WORK 清空之前（socket-scan
+  fallback 保留）；R5 `.gitignore` += `node_modules/`。
+- 盤上：pytest **734 passed＋1 skip**／vitest **495**（基線 614+1/417
   只增不減）；紅線總自證 vs `refs/tags/v0.0.7^{commit}`：events/ingest/
   semantic-pipeline/taxonomy/maps/skeleton/storage 零 diff、openapi 僅
   additive、sentinel sha256 比對通過。
