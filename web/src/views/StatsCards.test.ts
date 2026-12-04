@@ -273,6 +273,57 @@ describe("v0.0.8 T5 — tokens card honesty", () => {
     const rowB = byKind(b, "tokens")!.rows!.find((r) => r.label === "Input")!;
     expect(rowB.value).toBe("240");
   });
+
+  // ---- F-T5-R1 (v0.0.8 T5 review): discriminating canonical-vs-sum states.
+  // The fixtures above are additively COINCIDENTAL (120+30+40+5 = 195 = the
+  // pinned canonical; doubled knife 240+30+40+5 = 315), so a headline that
+  // fabricates a local column sum (mutation M4) survived the whole suite.
+  // These pins make canonical != sum and canonical-key-absent states RED.
+  it("canonical != column sum (cache_write delta, t5-9 state): headline rides the SERVER total", () => {
+    // Live shape from the t5-9 shot: the four face columns sum to 166828 but
+    // the server canonical grand total (columns + cache_write, per the
+    // openapi tokens description) is 166928. A sum-of-present-columns
+    // fabrication renders 166828 here -> RED; the law says 166928.
+    const cols = { input: 120_000, output: 40_000, cache_read: 6_800, reasoning: 28 };
+    const sum = cols.input + cols.output + cols.cache_read + cols.reasoning; // 166828
+    const c = byKind(base({ tokens: tok(cols),
+      missing: { token: { value: 166_928, n: 3, missing_n: 8 } } }), "tokens")!;
+    expect(sum).toBe(166828);                 // fixture self-check: canonical != sum
+    expect(c.value).toBe("166928");
+    expect(c.value).not.toBe(String(sum));
+    expect(c.hint).toBe("3 runs with usage | missing 8");
+    const rows = Object.fromEntries(c.rows!.map((r) => [r.label, r.value]));
+    expect([rows["Input"], rows["Output"], rows["Cache read"], rows["Reasoning"]])
+      .toEqual(["120000", "40000", "6800", "28"]); // columns still ride the face
+  });
+
+  it("all-present EXACT state (control): canonical == column sum -> both laws agree", () => {
+    // The paired control for the delta fixture: with no cache_write delta the
+    // canonical and the local sum coincide, and the exact value stays pinned.
+    const c = byKind(base({ tokens: tok(),
+      missing: { token: { value: 195, n: 3, missing_n: 8 } } }), "tokens")!;
+    expect(c.value).toBe("195");
+    const rows = Object.fromEntries(c.rows!.map((r) => [r.label, r.value]));
+    expect([rows["Input"], rows["Output"], rows["Cache read"], rows["Reasoning"]])
+      .toEqual(["120", "30", "40", "5"]);
+  });
+
+  it("tokens present with usage but missing.token key ABSENT -> NOT_AVAILABLE headline", () => {
+    // Honest absence (a headline is a claim about the WHOLE corpus): the rows
+    // and hint stay real, but with no server-asserted canonical total the
+    // headline must read Not available. Any fabrication says a number -> RED.
+    const usage = { tokens: tok() };
+    const noMissingKey = base(usage);                       // missing absent entirely
+    const stripped = base({ ...usage,
+      missing: { cost: { value: null, n: 0, missing_n: 11 } } }); // token key deleted
+    for (const data of [noMissingKey, stripped]) {
+      const c = byKind(data, "tokens")!;
+      expect(c.value).toBe(NOT_AVAILABLE);
+      expect(c.hint).toBe("3 runs with usage | missing 8");
+      const rows = Object.fromEntries(c.rows!.map((r) => [r.label, r.value]));
+      expect(rows["Input"]).toBe("120");
+    }
+  });
 });
 
 describe("v0.0.8 T5 — analyticsModel (by_tool table + worker cards)", () => {
