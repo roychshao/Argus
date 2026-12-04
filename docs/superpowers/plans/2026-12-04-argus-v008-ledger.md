@@ -49,3 +49,5 @@
 - Settlement dispatched（M-B1 test-only 鑑別釘＋M-B2 計數更正＋文件計數一致性＋e2e 34/34 保持）。M-B3（既有 <40px 觸控）與 M-B4（JSX 空白外觀）正式登記、不攔 tag；與 F-T2-R12 同列 v-next 觀察。
 - Settlement `2782338` 盤上復核通過（810+1／544／37 commits／tree clean；突變控制組存活復現）。修者如實回報派工文字與物理落點矛盾（pairing 住後端非 web）＝落點以實態為準，已記。
 - 批准包 PDF 入 docs/evidence/argus-v008-acceptance-report.pdf（7 頁，簡體 sweep 零、CJK 渲染核對文字層）。**狀態：待 Roy 批**——批後翻 ROADMAP ✅＋release-current docs＋tag v0.0.8（獨立呼＋for-each-ref 回讀）＋工區清理＋vault 同步；M-B3/B4/F-T2-R12 三觀察項已入 PDF §2。
+- **UI/UX redesign 指令書抵達（Roy 12/04＝批准前重造令，併入 v0.0.8）**：mockups×3 獲「很滿意」→ commit `5b568c6` 為 style/IA anchor；design 增補 §6；plan 增補 R1–R5。批准包延後至 R5 完成重出（含改造前後對照）。
+- **R1 dispatched**（design-system 層，views 零遷移）。
