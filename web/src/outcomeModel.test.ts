@@ -180,7 +180,11 @@ describe("deriveEvidenceCompleteness — high|medium|low + rule-ID list (R12)", 
   it("EC5 requires a CONFIRMED relation edge; inferred-only never hits", () => {
     const c = deriveEvidenceCompleteness(baseDetail({
       relations: [{ kind: "candidate", a_type: "verification", a_id: "v",
-        b_type: "artifact", b_id: "a", strength: "inferred", basis: "temporal proximity only" }],
+        b_type: "artifact", b_id: "a", strength: "inferred",
+        // byte-for-byte == backend candidate-edge basis text (F-T4-R2):
+        // argus/backend/query.py:935-939 (verification observation within
+        // 60s of the artifact occurrence — temporal proximity only, ...)
+        basis: "verification observation within 60s of the artifact occurrence — temporal proximity only, candidate relation (anti-temporal-guessing: never confirmed)" }],
     }), 3);
     expect(c.basis).not.toContain(COMPLETENESS_RULES.EC5.id);
   });

@@ -124,9 +124,19 @@ function jsxTextSegments(bare: string): string[] {
   const segs: string[] = [];
   for (const m of bare.matchAll(/>([^<>{}]+)</g)) {
     const t = m[1].replace(/\s+/g, " ").trim();
-    // code residue (arrow signatures, statements) leaks through the
-    // >…< net via `=&gt;` — real JSX copy never carries ; = : semicolons.
-    if (!t || /[;=:|]/.test(t) || /\bas\b/.test(t)) continue;
+    // code residue (F-T4-R1 fix, refined): segments leak through the
+    // >…< net only via JS syntax that CANNOT occur in rendered JSX text
+    // — arrows/comparisons (`=`), boolean operators, control-flow or
+    // cast keywords (`if`, `return`, ` as T`), `!flag`, `[i]` subscripts
+    // (the `a[0] < b[0]` less-than opens a fake segment too). Pure
+    // punctuation like `;` `:` `/` `—` IS legitimate in translated
+    // multi-clause paragraphs (e.g. RunDetail's stream note); suppressing
+    // segments merely for those was the blind spot that let a " (...)"
+    // suffix injected into that paragraph survive scans (b)/(c).
+    if (
+      !t ||
+      /=|&&|\|\||\b(if|return|else|const|let|var|function|typeof|void)\b|\bas\s+\w|![A-Za-z_$]|\[[^\]]*\]/.test(t)
+    ) continue;
     segs.push(t);
   }
   return segs;
