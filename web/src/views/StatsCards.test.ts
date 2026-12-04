@@ -9,7 +9,7 @@
 // denominator footnote source) and synthetic_datasets (the banner driver).
 import { describe, expect, it } from "vitest";
 import type { StatsResponse } from "../api";
-import { statsViewModel, NOT_AVAILABLE } from "./StatsCards";
+import { statsViewModel, analyticsModel, NOT_AVAILABLE, TOKENS_ABSENT_LINE } from "./StatsCards";
 
 const full: StatsResponse = {
   totals: { runs: 11, by_status: { done: 6, running: 1, failed: 3, unknown: 1 } },
@@ -111,7 +111,7 @@ describe("statsViewModel — anti-constant discipline (mutation knife iii)", () 
   it("absent payload -> EVERY card Not available (never a skeleton, never a number)", () => {
     for (const data of [null, undefined]) {
       const v = statsViewModel(data);
-      expect(v.cards).toHaveLength(6);   // v0.0.7.1 T5: +驗證證據 +基礎指標
+      expect(v.cards).toHaveLength(7);   // v0.0.7.1 T5: +驗證證據 +基礎指標；v0.0.8 T5: +Token & Cost
       for (const c of v.cards) expect(c.value).toBe(NOT_AVAILABLE);
       expect(v.banner).toBeNull();
     }
@@ -206,5 +206,147 @@ describe("statsViewModel — v0.0.7.1 T5 verification + metrics cards", () => {
     expect(byKind(other, "metrics")!.value).toBe("139");
     expect(byKind(other, "metrics")!.value)
       .not.toBe(byKind(withT5, "metrics")!.value);
+  });
+});
+
+// ---- v0.0.8 T5: analytics surfaces ----------------------------------------
+// by_tool rows, worker_perf cells, the tokens card (present/absent), and
+// the byte-equality of the absent line against the BACKEND constant.
+describe("v0.0.8 T5 — tokens card honesty", () => {
+  const tok = (over: Record<string, unknown> = {}) => ({
+    input: 120, output: 30, cache_read: 40, reasoning: 5,
+    cost_estimated: 0.0042, cost_actual: null,
+    n_runs_with_usage: 3, missing_n: 8, ...over,
+  });
+  const base = (data: Record<string, unknown>): StatsResponse =>
+    ({ ...full, ...data }) as unknown as StatsResponse;
+
+  it("ABSENT line is BYTE-EQUAL to query.py TOKEN_COST_ABSENT_REASON", async () => {
+    // dynamic string import (redact.test.ts precedent): the repo tsconfig
+    // ships no @types/node, so a bare `import "node:fs"` would not typecheck.
+    const fsSpec = "node:fs";
+    const fs = (await import(fsSpec)) as unknown as {
+      readFileSync(path: URL, encoding: string): string;
+    };
+    const src = fs.readFileSync(
+      new URL("../../../argus/backend/query.py", import.meta.url), "utf8");
+    const m = /TOKEN_COST_ABSENT_REASON = "([^"]*)"/.exec(src);
+    expect(m, "backend constant not found").not.toBeNull();
+    expect(TOKENS_ABSENT_LINE).toBe(m![1]);
+  });
+
+  it("face present, zero usage runs -> the single absent line, NO 0-fill", () => {
+    const c = byKind(base({ tokens: tok({ n_runs_with_usage: 0, missing_n: 11,
+      input: null, output: null, cache_read: null, reasoning: null,
+      cost_estimated: null }) }), "tokens")!;
+    expect(c.value).toBe(TOKENS_ABSENT_LINE);
+    expect(c.rows).toBeUndefined();
+    expect(c.hint).toBeUndefined();
+  });
+
+  it("face present with usage -> totals rows + runs/missing hint, cost actual>est rows", () => {
+    const c = byKind(base({ tokens: tok(),
+      missing: { ...full.missing, token: { value: 195, n: 3, missing_n: 8 } },
+    }), "tokens")!;
+    expect(c.value).toBe("195");
+    expect(c.hint).toBe("3 runs with usage | missing 8");
+    const rows = Object.fromEntries(c.rows!.map((r) => [r.label, r.value]));
+    expect(rows["Input"]).toBe("120");
+    expect(rows["Cache read"]).toBe("40");
+    expect(rows["Cost estimated"]).toBe("$0.0042");
+    expect(rows["Cost actual"]).toBeUndefined(); // null == absent row, not Not available
+    expect(rows["Reasoning"]).toBe("5");
+  });
+
+  it("face key absent (older server) -> NOT_AVAILABLE, no rows, no hint", () => {
+    const c = byKind(base({}), "tokens")!;
+    expect(c.value).toBe(NOT_AVAILABLE);
+    expect(c.rows).toBeUndefined();
+    expect(c.hint).toBeUndefined();
+  });
+
+  it("anti-constant knife: doubled usage numbers -> doubled card numbers", () => {
+    const a = base({ tokens: tok(), missing: { token: { value: 195, n: 3, missing_n: 8 } } });
+    const b = base({ tokens: tok({ input: 240 }), missing: { token: { value: 315, n: 3, missing_n: 8 } } });
+    expect(byKind(b, "tokens")!.value).toBe("315");
+    expect(byKind(b, "tokens")!.value).not.toBe(byKind(a, "tokens")!.value);
+    const rowB = byKind(b, "tokens")!.rows!.find((r) => r.label === "Input")!;
+    expect(rowB.value).toBe("240");
+  });
+});
+
+describe("v0.0.8 T5 — analyticsModel (by_tool table + worker cards)", () => {
+  const tools = [
+    { name: "patch", calls: 2, ok_n: 1, fail_n: 0, p50_ms: 500 },
+    { name: "delegate_task", calls: 10, ok_n: 8, fail_n: 1, p50_ms: null },
+  ];
+  it("rows sort by name; pending is the honest third column, never folded into fail", () => {
+    const a = analyticsModel({ ...full, by_tool: tools } as unknown as StatsResponse);
+    expect(a.tools!.map((r) => r.name)).toEqual(["delegate_task", "patch"]);
+    expect(a.tools![0].pending_n).toBe(1);   // 10 - 8 - 1
+    expect(a.tools![0].p50Text).toBe(NOT_AVAILABLE); // null == unmeasured, not 0
+    expect(a.tools![1].p50Text).toBe("1s");
+  });
+  it("by_tool key absent -> null -> NO section renders (older server)", () => {
+    expect(analyticsModel(full).tools).toBeNull();
+    expect(analyticsModel(null).tools).toBeNull();
+  });
+  it("worker folds ride the four-bucket words/tone table; absent fold -> no card", () => {
+    const a = analyticsModel({ ...full, worker_perf: [
+      { status_fold: "failed", runs_n: 2, p50_ms: 3_600_000, avg_ms: 4_000_000 },
+      { status_fold: "done", runs_n: 10, p50_ms: 345_810, avg_ms: 430_711.4 },
+    ] } as unknown as StatsResponse);
+    expect(a.workers!.map((w) => [w.fold, w.label, w.tone])).toEqual([
+      ["done", "Completed", "success"], ["failed", "Failed", "error"],
+    ]);
+    expect(a.workers![0].p50Text).toBe("5.8min");
+    expect(a.workers![1].avgText).not.toBe("0");
+  });
+  it("empty arrays -> empty sections with 0-count headers, NOT null (true zeros)", () => {
+    const a = analyticsModel({ ...full, by_tool: [], worker_perf: [] } as unknown as StatsResponse);
+    expect(a.tools).toEqual([]);
+    expect(a.workers).toEqual([]);
+  });
+});
+
+describe("v0.0.8 T5 — first paint of the new analytics sections", () => {
+  it("older-server payload renders ZERO analytics panels (honest absence)", async () => {
+    const { createElement } = await import("react");
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    const StatsCards = (await import("./StatsCards")).default;
+    const html = renderToStaticMarkup(
+      createElement(StatsCards as never, { data: full, error: null }));
+    expect(html).not.toContain("analytics-by-tool");
+    expect(html).not.toContain("analytics-worker-perf");
+    expect(html).not.toContain("trend-chart");
+    expect(html).not.toContain("failure-facets");
+    // and the tokens card shows the honest one-liner absence face
+    expect(html).toContain("Not available");
+  });
+  it("v0.0.8 payload renders every analytics section", async () => {
+    const { createElement } = await import("react");
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    const StatsCards = (await import("./StatsCards")).default;
+    const data = { ...full,
+      by_tool: [{ name: "read_file", calls: 3, ok_n: 3, fail_n: 0, p50_ms: 500 }],
+      worker_perf: [{ status_fold: "done", runs_n: 10, p50_ms: 345810, avg_ms: 430711.4 }],
+      trends: { granularity: "day", buckets: [
+        { ts: "2026-11-01T00:00:00+00:00", runs_n: 2, failed_n: 0, tool_calls: 12, tokens_in: null, tokens_out: null }] },
+      failure_facets: { exit_code_hist: {}, failed_verifications: 0, by_stage_kind: {} },
+      bottleneck: { slowest_stage_p50: null, slowest_tool: { name: "read_file", p50_ms: 500 }, rework_hotspots: [] },
+      tokens: { input: null, output: null, cache_read: null, reasoning: null,
+                cost_estimated: null, cost_actual: null, n_runs_with_usage: 0, missing_n: 11 },
+    } as unknown as StatsResponse;
+    const html = renderToStaticMarkup(
+      createElement(StatsCards as never, { data, error: null }));
+    for (const id of ["analytics-by-tool", "analytics-worker-perf", "trend-chart",
+                      "failure-facets", "bottleneck-panel"]) {
+      expect(html, `missing panel ${id}`).toContain(id);
+    }
+    // tokens absent face: the single line, and NOT a 0 anywhere near it
+    expect(html).toContain("Source provided no token or cost data.");
+    // a true-zero bucket counts render as 0, nulls never do
+    expect(html).toContain("Tool performance — 1 tools");
+    expect(html).toContain("11-01"); // day-bucket tick label from the API ts
   });
 });

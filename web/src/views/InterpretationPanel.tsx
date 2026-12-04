@@ -179,9 +179,17 @@ function RecordBody({ ds, runId, rec, showRaw }:
   { ds: DataSourceEntry; runId: string; rec: InterpretationRecord; showRaw: boolean }) {
   const fingerprints = rec.evidence.filter((e) => !isDeclaredRef(e));
   const declareds = rec.evidence.filter((e) => isDeclaredRef(e));
+  // v0.0.8 T5 (design §5 progressive disclosure; the logged T4 hierarchy
+  // conflict): the evidence LIST was fully open at first paint — 20 rows of
+  // secondary detail front-loaded on every run page. Minimal redesign = the
+  // panel's OWN disclosure-button pattern (the reinterpretation-history
+  // button): collapsed by DEFAULT, count visible in the header, rows render
+  // only when opened. No new affordance class; the per-row truncate+title
+  // law and the existing 「View events」 drill are unchanged inside.
+  const [evOpen, setEvOpen] = useState(false);
   // v0.0.6 §5.4: the completeness line rides the record's recognition field
   // (exact table strings). Absent/null (pre-v0.0.6 server or legacy NULL row)
-  // -> NO line — the methodology badge above already states 未識別 honestly;
+  // -> NO line — the methodology badge above already states unrecognized honestly;
   // recognized -> NO line (the workflow view implies it).
   const recCopy = recognitionCopy(rec.recognition);
   return (
@@ -208,25 +216,35 @@ function RecordBody({ ds, runId, rec, showRaw }:
       <p className="text-xs text-ink-soft">produced_by: {rec.produced_by}</p>
 
       <div>
-        <p className="text-xs font-semibold text-ink">Evidence — {rec.evidence.length} items, grouped by source channel</p>
+        <Button
+          variant="secondary"
+          onClick={() => setEvOpen((v) => !v)}
+          aria-expanded={evOpen}
+          className="px-3"
+          data-testid="evidence-disclosure"
+        >
+          Evidence — {rec.evidence.length} items{evOpen ? " ▲" : " ▼"}
+        </Button>
         <p className="text-xs text-ink-soft mt-0.5">{HONESTY_SENTENCE}</p>
-        <ul className="flex flex-col gap-1 mt-1.5">
-          {rec.evidence.length === 0 && (
-            <li className="text-xs text-ink-soft">No decisive evidence.</li>
-          )}
-          {fingerprints.length > 0 && (
-            <li className="text-xs font-semibold text-ink-soft pt-1">Event channel — fingerprint, traceable to a canonical event</li>
-          )}
-          {fingerprints.map((ev, i) => (
-            <EvidenceDrill key={`fp:${ev.ref}:${i}`} ds={ds} runId={runId} ev={ev} showRaw={showRaw} />
-          ))}
-          {declareds.length > 0 && (
-            <li className="text-xs font-semibold text-ink-soft pt-1">Declared channel — from declaration config, not event observation</li>
-          )}
-          {declareds.map((ev, i) => (
-            <EvidenceDrill key={`dc:${ev.ref}:${i}`} ds={ds} runId={runId} ev={ev} showRaw={showRaw} />
-          ))}
-        </ul>
+        {evOpen && (
+          <ul className="flex flex-col gap-1 mt-1.5">
+            {rec.evidence.length === 0 && (
+              <li className="text-xs text-ink-soft">No decisive evidence.</li>
+            )}
+            {fingerprints.length > 0 && (
+              <li className="text-xs font-semibold text-ink-soft pt-1">Event channel — fingerprint, traceable to a canonical event</li>
+            )}
+            {fingerprints.map((ev, i) => (
+              <EvidenceDrill key={`fp:${ev.ref}:${i}`} ds={ds} runId={runId} ev={ev} showRaw={showRaw} />
+            ))}
+            {declareds.length > 0 && (
+              <li className="text-xs font-semibold text-ink-soft pt-1">Declared channel — from declaration config, not event observation</li>
+            )}
+            {declareds.map((ev, i) => (
+              <EvidenceDrill key={`dc:${ev.ref}:${i}`} ds={ds} runId={runId} ev={ev} showRaw={showRaw} />
+            ))}
+          </ul>
+        )}
       </div>
     </div>
   );

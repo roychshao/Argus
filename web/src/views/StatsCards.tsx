@@ -20,16 +20,27 @@
 //
 // Layout (spec §4): one row of FOUR cards at >=1280px (xl breakpoint),
 // two-column fold on narrow screens (grid-cols-2 @420px verified by the
-// T4 shots); v0.0.7.1 T5 adds TWO more cards (驗證證據 / 基礎指標) on the
-// same grid — six cards, still grid-cols-2 xl:grid-cols-4 (two wrap rows).
-// Card chrome = the shared .card system.
+// T4 shots); v0.0.7.1 T5 adds TWO more cards (Verification Evidence /
+// Base Metrics) on the same grid, and v0.0.8 T5 adds the Token & Cost
+// card (seven) plus the analytics sections below the grid (by_tool
+// table, worker perf cards, trends SVG chart, failure facets) — still
+// grid-cols-2 xl:grid-cols-4 (wrapping rows). Card chrome = the shared
+// .card system.
 
 import { useState } from "react";
-import type { RunStatus, StatsResponse } from "../api";
+import type { RunStatus, StatsResponse, ToolPerfRow, WorkerPerfRow } from "../api";
 import { methodologyTone } from "../runRow";
+import TrendChart from "./TrendChart";
+import FailureFacets from "./FailureFacets";
 import { Badge, type BadgeTone } from "./shared";
 
 export const NOT_AVAILABLE = "Not available";
+
+// v0.0.8 T5 (brief directive 10): the tokens card's absent face is the ONE
+// line, BYTE-EQUAL to query.py's TOKEN_COST_ABSENT_REASON constant —
+// StatsCards.test.ts pins the equality against the backend source file.
+// An absent token fact is never rendered as a 0 (honest absence).
+export const TOKENS_ABSENT_LINE = "Source provided no token or cost data.";
 
 export interface StatusCell {
   status: RunStatus;
@@ -68,7 +79,7 @@ export interface MetricRow {
 }
 
 export interface StatsCardModel {
-  kind: "total" | "status" | "duration" | "methodology" | "verification" | "metrics";
+  kind: "total" | "status" | "duration" | "methodology" | "verification" | "metrics" | "tokens";
   label: string;
   /** every rendered number arrives here as a string derived from the
    *  payload; "Not available" is the ONLY filler. */
@@ -231,6 +242,43 @@ export function statsViewModel(
     ],
   };
 
+  // ---- v0.0.8 T5: tokens card (T2 face + the T1/T2 twin-law totals).
+  // Key absent == an older server -> one honest Not available line. Present
+  // with zero usage runs == the single absent line, BYTE-EQUAL to the
+  // backend constant — never a 0-fill. Present with usage == the server's
+  // canonical grand total (missing.token.value; the face's four columns plus
+  // cache_write feed it, per the openapi tokens description) and the field
+  // rows, each null riding NOT_AVAILABLE (absent != 0).
+  const tok = data?.tokens;
+  let tokens: StatsCardModel;
+  if (!tok || typeof tok !== "object") {
+    tokens = { kind: "tokens", label: "Token & Cost", value: NOT_AVAILABLE };
+  } else if (isNum(tok.n_runs_with_usage) && tok.n_runs_with_usage > 0) {
+    const money = (v: number): string => `$${v >= 1 ? v.toFixed(2) : v.toFixed(4)}`;
+    const tokRows: MetricRow[] = ([
+      ["Input", tok.input], ["Output", tok.output],
+      ["Cache read", tok.cache_read], ["Reasoning", tok.reasoning],
+    ] as const).map(([label, v]) => ({
+      label, value: isNum(v) ? String(v) : NOT_AVAILABLE, hint: null,
+    }));
+    if (isNum(tok.cost_actual)) {
+      tokRows.push({ label: "Cost actual", value: money(tok.cost_actual), hint: null });
+    }
+    if (isNum(tok.cost_estimated)) {
+      tokRows.push({ label: "Cost estimated", value: money(tok.cost_estimated), hint: null });
+    }
+    const grand = data?.missing?.token?.value;
+    tokens = {
+      kind: "tokens",
+      label: "Token & Cost",
+      value: isNum(grand) ? String(grand) : NOT_AVAILABLE,
+      hint: `${tok.n_runs_with_usage} runs with usage | missing ${isNum(tok.missing_n) ? tok.missing_n : NOT_AVAILABLE}`,
+      rows: tokRows,
+    };
+  } else {
+    tokens = { kind: "tokens", label: "Token & Cost", value: TOKENS_ABSENT_LINE };
+  }
+
   const sd = data?.synthetic_datasets;
   const banner = Array.isArray(sd) && sd.length > 0 ? { datasets: sd } : null;
 
@@ -242,9 +290,76 @@ export function statsViewModel(
       methodology,
       verification,
       metrics,
+      tokens,
     ],
     banner,
   };
+}
+
+// ---- v0.0.8 T5: the analytics extension model (by_tool table, worker
+// perf cards). PURE: every number derives from the payload; a key absent
+// == an older server that ships no such face -> null -> NO section at all
+// (honest absence — an empty section would claim an observed nothing).
+
+export interface ToolPerfCell {
+  name: string;
+  calls: number;
+  ok_n: number;
+  fail_n: number;
+  /** calls - ok_n - fail_n: answered is the ONLY terminal state; pending
+   *  is the third state, never folded into fail (absent != a failure). */
+  pending_n: number;
+  p50Text: string;
+}
+
+export interface WorkerPerfCell {
+  fold: RunStatus;
+  label: string;
+  tone: BadgeTone;
+  runs_n: number;
+  p50Text: string;
+  avgText: string;
+}
+
+export interface AnalyticsModel {
+  tools: ToolPerfCell[] | null;
+  workers: WorkerPerfCell[] | null;
+}
+
+export function analyticsModel(data?: StatsResponse | null): AnalyticsModel {
+  let tools: ToolPerfCell[] | null = null;
+  if (Array.isArray(data?.by_tool)) {
+    tools = [...data!.by_tool]
+      .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+      .map((r: ToolPerfRow) => ({
+        name: r.name,
+        calls: isNum(r.calls) ? r.calls : 0,
+        ok_n: isNum(r.ok_n) ? r.ok_n : 0,
+        fail_n: isNum(r.fail_n) ? r.fail_n : 0,
+        pending_n: (isNum(r.calls) ? r.calls : 0)
+          - (isNum(r.ok_n) ? r.ok_n : 0)
+          - (isNum(r.fail_n) ? r.fail_n : 0),
+        p50Text: isNum(r.p50_ms) ? fmtDuration(r.p50_ms) : NOT_AVAILABLE,
+      }));
+  }
+  let workers: WorkerPerfCell[] | null = null;
+  if (Array.isArray(data?.worker_perf)) {
+    workers = [...data!.worker_perf]
+      .sort((a, b) => (a.status_fold < b.status_fold ? -1
+        : a.status_fold > b.status_fold ? 1 : 0))
+      .map((r: WorkerPerfRow) => {
+        const bucket = STATUS_BUCKETS.find((b) => b.status === r.status_fold);
+        return {
+          fold: r.status_fold,
+          label: bucket?.label ?? "Unknown",
+          tone: bucket?.tone ?? "neutral",
+          runs_n: isNum(r.runs_n) ? r.runs_n : 0,
+          p50Text: isNum(r.p50_ms) ? fmtDuration(r.p50_ms) : NOT_AVAILABLE,
+          avgText: isNum(r.avg_ms) ? fmtDuration(r.avg_ms) : NOT_AVAILABLE,
+        };
+      });
+  }
+  return { tools, workers };
 }
 
 // ------------------------------------------------------------------ faces
@@ -284,6 +399,75 @@ function SyntheticBanner({ datasets }: { datasets: string[] }) {
   );
 }
 
+// ------------------------------------------------- v0.0.8 T5 analytics faces
+
+function ToolPerfTable({ rows }: { rows: ToolPerfCell[] }) {
+  return (
+    <div className="card p-4 min-w-0" data-testid="analytics-by-tool">
+      <div className="text-xs text-ink-soft">
+        Tool performance — {rows.length} tools
+      </div>
+      {rows.length === 0 && (
+        <p className="text-sm text-ink-soft mt-1">No tool calls observed.</p>
+      )}
+      {rows.length > 0 && (
+        <table className="mt-2 w-full text-xs min-w-0">
+          <thead>
+            <tr className="text-left text-ink-soft">
+              <th scope="col">Tool</th>
+              <th scope="col" className="text-right">Calls</th>
+              <th scope="col" className="text-right">Ok</th>
+              <th scope="col" className="text-right">Failed</th>
+              <th scope="col" className="text-right">Unanswered</th>
+              <th scope="col" className="text-right">P50</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.name} data-testid={`by-tool-row-${r.name}`}>
+                <td className="font-mono truncate-1 max-w-[22ch]" title={r.name}>{r.name}</td>
+                <td className="text-right text-ink">{r.calls}</td>
+                <td className="text-right text-ink">{r.ok_n}</td>
+                <td className="text-right text-ink">{r.fail_n}</td>
+                <td className="text-right text-ink-soft" title="Calls no result has answered yet — a third state, never a failure">
+                  {r.pending_n}
+                </td>
+                <td className="text-right text-ink-soft">{r.p50Text}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
+  );
+}
+
+function WorkerPerfCards({ cells }: { cells: WorkerPerfCell[] }) {
+  return (
+    <div className="card p-4 min-w-0" data-testid="analytics-worker-perf">
+      <div className="text-xs text-ink-soft"
+             title="Worker streams only — the run's own main stream is counted by the Status card">
+        Worker performance — {cells.reduce((a, c) => a + c.runs_n, 0)} streams
+      </div>
+      {cells.length === 0 && (
+        <p className="text-sm text-ink-soft mt-1">No delegated worker streams observed.</p>
+      )}
+      <div className="mt-2 grid grid-cols-2 gap-2">
+        {cells.map((c) => (
+          <div key={c.fold} className="band-muted rounded p-2 min-w-0"
+               data-testid={`worker-fold-${c.fold}`}>
+            <Badge tone={c.tone} title={`status_fold: ${c.fold}`}>
+              <span className="min-w-0 whitespace-normal">{c.label}</span>
+            </Badge>
+            <div className="mt-1 text-xl font-semibold text-ink">{c.runs_n}</div>
+            <div className="text-xs text-ink-soft">P50 {c.p50Text} · avg {c.avgText}</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function StatsCards({
   data, error,
 }: { data?: StatsResponse | null; error?: string | null }) {
@@ -292,6 +476,7 @@ export default function StatsCards({
   // (data=null), the footnote states WHY — never a skeleton forever,
   // never zeros.
   const v = statsViewModel(error ? null : data);
+  const a = analyticsModel(error ? null : data);
   return (
     <div className="stats-cards flex flex-col gap-2" aria-label="Stats cards">
       {v.banner && <SyntheticBanner datasets={v.banner.datasets} />}
@@ -381,6 +566,22 @@ export default function StatsCards({
           </div>
         ))}
       </div>
+      {/* v0.0.8 T5 analytics extension — sections appear ONLY when the
+          server ships the face (key absent == older server == honest
+          silence, never an empty section claiming an observed nothing).
+          Corpus-wide expansion honesty: these faces carry no event ids,
+          so no number here offers a click-to-events expansion — the drill
+          path stays where anchors exist (run detail, evidence rows). */}
+      {(a.tools !== null || a.workers !== null) && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-2 min-w-0">
+          {a.tools !== null && <ToolPerfTable rows={a.tools} />}
+          {a.workers !== null && <WorkerPerfCards cells={a.workers} />}
+        </div>
+      )}
+      {!error && data?.trends && <TrendChart trends={data.trends} />}
+      {!error && (data?.failure_facets || data?.bottleneck) && (
+        <FailureFacets facets={data.failure_facets} bottleneck={data.bottleneck} />
+      )}
     </div>
   );
 }

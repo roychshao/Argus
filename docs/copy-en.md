@@ -252,3 +252,21 @@ Unknown / unrecognized / not observed. Duration units: s / min / h.
 | 更多 |  | views/RunsList.tsx |
 
 _231 rendered-string pairs, generated from the T4 blade edits (`t4_translate.py`)._
+
+## v0.0.8 T5 additions (analytics surfaces — EN-native, no zh source)
+
+| EN copy (shipped) | where | law |
+|---|---|---|
+| Token & Cost | views/StatsCards.tsx | absent face = "Source provided no token or cost data." byte-equal to `query.py:TOKEN_COST_ABSENT_REASON` (vitest-pinned) |
+| `${n} runs with usage \| missing ${m}` | views/StatsCards.tsx | tokens n/missing denominators |
+| Tool performance — ${n} tools | views/StatsCards.tsx | by_tool table header |
+| Unanswered | views/StatsCards.tsx | pending third state — never folded into Failed |
+| Worker performance — ${n} streams | views/StatsCards.tsx | worker streams, main excluded |
+| Trends — ${n} days / hours | views/TrendChart.tsx | granularity word VERBATIM from the API field |
+| Hollow ring — bucket not observed · Filled dot — observed value, zero sits on the baseline | views/TrendChart.tsx | null-vs-zero bucket law made visible |
+| ${label} — no events observed in range | views/TrendChart.tsx | all-null series = stated absence, not a silent legend drop |
+| No events yet — nothing to plot. | views/TrendChart.tsx | empty trends face |
+| Failure facets / Exit codes — result-event counts / Stage kinds — stage_marker counts / Failed verification records | views/FailureFacets.tsx | counts and distributions only, zero cause vocabulary (4A) |
+| Bottleneck — slowest by p50 / Slowest step: / Slowest tool: / Not available — no measurable … | views/FailureFacets.tsx | null == nothing measurable, never a fake slowest |
+| Rework hotspots — sequence-recovery counts / Sequence recovery ${from}→${to} · ${n} observations | views/FailureFacets.tsx | a COUNT, cause never named |
+| Evidence — ${n} items ▼ / ▲ | views/InterpretationPanel.tsx | design §5 progressive disclosure: collapsed by default, count in the header (T4 hierarchy conflict landing) |

@@ -302,6 +302,73 @@ export interface InterpretationResponse {
 // the UI demo banner may key off. Staleness (openapi description, binding
 // for clients): /stats is NOT event-driven — refetch on the SAME cadence
 // that invalidates the runs list (SSE frame -> refetch both).
+// v0.0.8 T2 ADDITIVE deepening faces (openapi StatsResponse; every key
+// optional — an older server omits them and the surfaces render NOT_AVAILABLE,
+// never 0-filled). Shapes are VERBATIM from contracts/argus.openapi.yaml:
+// by_tool rows, worker_perf rows, failure_facets, bottleneck, trends buckets
+// (null == carrier-less bucket, 0 == observed zero) and the tokens rollup.
+export interface ToolPerfRow {
+  name: string;
+  /** EVERY call counts; ok_n/fail_n only what a result ANSWERED —
+   *  calls - ok_n - fail_n == pending (third state, never a silent fail). */
+  calls: number;
+  ok_n: number;
+  fail_n: number;
+  /** pinned nearest-rank p50 over paired call->result latencies;
+   *  null == nothing measurable (absent != 0). */
+  p50_ms: number | null;
+}
+
+export interface WorkerPerfRow {
+  status_fold: RunStatus; // interrupted/timed_out folded to failed by backend law
+  runs_n: number;         // WORKER STREAMS, main group excluded
+  p50_ms: number | null;
+  avg_ms: number | null;
+}
+
+export interface FailureFacetsFace {
+  /** result-EVENT count per structured exit_code value (counts only,
+   *  zero cause vocabulary — ruling 4A). */
+  exit_code_hist: Record<string, number>;
+  failed_verifications: number;
+  /** stage_marker event count per stage_kind fact observed. */
+  by_stage_kind: Record<string, number>;
+}
+
+export interface BottleneckFace {
+  slowest_stage_p50: { step_id: string; p50_ms: number } | null;
+  slowest_tool: { name: string; p50_ms: number } | null;
+  /** order_note counts per (from_phase, to_phase) — a COUNT, never a
+   *  causal claim (rail semantics law, ruling 4A). */
+  rework_hotspots: { from_phase: string; to_phase: string; rework_n: number }[];
+}
+
+export interface TrendBucket {
+  ts: string; // bucket start, UTC ISO floored to the granularity
+  /** null == carrier-less bucket (a 0 would claim an observed zero). */
+  runs_n: number | null;
+  failed_n: number | null;
+  tool_calls: number | null;
+  tokens_in: number | null;
+  tokens_out: number | null;
+}
+
+export interface TrendsFace {
+  granularity: "hour" | "day"; // span law over the window face (<=7d = hour)
+  buckets: TrendBucket[];
+}
+
+export interface TokensFace {
+  input: number | null;
+  output: number | null;
+  cache_read: number | null;
+  reasoning: number | null;
+  cost_estimated: number | null;
+  cost_actual: number | null;
+  n_runs_with_usage: number;
+  missing_n: number; // totals.runs - n_runs_with_usage (absent != 0)
+}
+
 export interface StatsResponse {
   totals: {
     runs: number;
@@ -329,6 +396,15 @@ export interface StatsResponse {
   missing?: Record<string, {
     value: number | null; n: number; missing_n: number; reason?: string;
   }>;
+  // ---- v0.0.8 T2 ADDITIVE deepening (openapi StatsResponse; optional
+  // keys, required list untouched — an older server omits them and every
+  // face below renders its honest NOT_AVAILABLE empty line, never 0-fill).
+  by_tool?: ToolPerfRow[];
+  worker_perf?: WorkerPerfRow[];
+  failure_facets?: FailureFacetsFace;
+  bottleneck?: BottleneckFace;
+  trends?: TrendsFace;
+  tokens?: TokensFace;
 }
 
 export interface ListRunsParams {

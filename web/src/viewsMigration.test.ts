@@ -23,6 +23,8 @@ const FILES = [
   "views/RunsList.tsx", "views/StatsCards.tsx", "views/shared.tsx", "App.tsx",
   // v0.0.6 T4: the list-based scan must cover the new workflow view too.
   "views/SuperpowersWorkflow.tsx",
+  // v0.0.8 T5: the analytics views join the alias-retirement roster.
+  "views/TrendChart.tsx", "views/FailureFacets.tsx",
 ];
 
 describe("alias retirement (v0.0.3.2 T5)", () => {
