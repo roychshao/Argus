@@ -66,6 +66,17 @@ _mapping = {
     "msg_tool_call_id_column": "tool_call_id",  # links result row -> call id (VERIFIED@hermes main git.14c58b5 2026-11-30 probe)
     "msg_tool_calls_column": "tool_calls",  # JSON array on assistant rows (VERIFIED@hermes main git.14c58b5 2026-11-30 probe)
     "msg_ts_column": "timestamp",      # REAL epoch (VERIFIED@hermes main git.14c58b5 2026-11-30 probe)
+    # --- session_model_usage table (v0.0.8 T1, owner ruling 1B) ---
+    "usage_table": "session_model_usage",  # VERIFIED@2026-12-04 PRAGMA table_info against /root/replay-home/state.db
+    "usage_session_column": "session_id",  # VERIFIED@2026-12-04 (same probe; PK half)
+    "usage_model_column": "model",         # VERIFIED@2026-12-04 (PK half — one row per (session, model))
+    "usage_provider_column": "billing_provider",  # VERIFIED@2026-12-04 (sort tiebreak half)
+    "usage_source_column": "cost_source",  # VERIFIED@2026-12-04 (nullable TEXT)
+    # the canonical run_status `usage` keys == these column names 1:1
+    "usage_token_columns": ("input_tokens", "output_tokens",
+                            "cache_read_tokens", "cache_write_tokens",
+                            "reasoning_tokens"),  # VERIFIED@2026-12-04 INTEGER
+    "usage_cost_columns": ("estimated_cost_usd", "actual_cost_usd"),  # VERIFIED@2026-12-04 REAL
     "role_user": "user",               # VERIFIED@hermes main git.14c58b5 (2026-11-30 probe: roles user|assistant|tool|system)
     "role_assistant": "assistant",     # VERIFIED@hermes main git.14c58b5 (2026-11-30 probe-report cited)
     "role_tool": "tool",               # VERIFIED@hermes main git.14c58b5 (2026-11-30 probe-report cited)

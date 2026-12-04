@@ -448,12 +448,53 @@ components:
         carries `status`: when evidence is missing it MUST be "unknown" — never
         omitted, never defaulted to "done" (see
         contracts/reliability-spec.md §Assignment Matrix, status completeness).
+        v0.0.8 T1 (OWNER-approved additive touch, ruling 1B — Event Protocol
+        RE-PIN declared in tests/test_storage_migration_v006.py): OPTIONAL
+        `usage` rollup for the run, aggregated from the source's
+        session_model_usage table (per-(model, billing_provider) rows summed
+        in an explicit sort order; replay-stable). Absent == the source
+        never said (absent != 0); a producer MUST NOT emit an empty object.
+        The required list and the EventKind vocabulary are untouched.
       required: [status]
       properties:
         status:
           $ref: '#/components/schemas/EventStatus'
         end_reason:
           type: string
+        usage:
+          type: object
+          additionalProperties: false
+          description: >-
+            OPTIONAL token/cost rollup (v0.0.8 T1, owner ruling 1B). Every
+            sub-field is optional — a NULL-only aggregate is ABSENT, never
+            zero-filled; `cost_source` is the single provenance label when
+            one covers every summed row (mixed sources -> absent). The live
+            hooks arm never carries usage (no db handle at fire time); the
+            importer and the reconcile arms backfill it (final consistency).
+          properties:
+            input_tokens:
+              type: integer
+              minimum: 0
+            output_tokens:
+              type: integer
+              minimum: 0
+            cache_read_tokens:
+              type: integer
+              minimum: 0
+            cache_write_tokens:
+              type: integer
+              minimum: 0
+            reasoning_tokens:
+              type: integer
+              minimum: 0
+            estimated_cost_usd:
+              type: number
+              minimum: 0
+            actual_cost_usd:
+              type: number
+              minimum: 0
+            cost_source:
+              type: string
 
     StageMarkerPayload:
       type: object

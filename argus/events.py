@@ -71,9 +71,11 @@ PAYLOAD_BY_KIND: dict = {
 
 # Field sets mirrored from the payload components (additionalProperties is
 # false everywhere: an unlisted field is a violation, not a hint).
+# v0.0.8 T1 (owner ruling 1B, additive): run_status gains the OPTIONAL
+# `usage` key — vocabulary (9 kinds) and every required list untouched.
 _PAYLOAD_FIELDS: dict = {
     "run_started": frozenset({"title", "model", "runtime_version"}),
-    "run_status": frozenset({"status", "end_reason"}),
+    "run_status": frozenset({"status", "end_reason", "usage"}),
     "stage_marker": frozenset({"stage_name", "stage_kind"}),
     "worker_spawned": frozenset({"goal_excerpt", "model"}),
     "worker_status": frozenset({"status"}),
@@ -85,6 +87,18 @@ _PAYLOAD_FIELDS: dict = {
 
 # components/schemas.StageMarkerPayload.properties.stage_kind.enum
 _STAGE_KINDS = frozenset({"plan_task", "review", "gate", "other"})
+
+# components/schemas.RunStatusPayload.properties.usage (v0.0.8 T1, owner
+# ruling 1B): OPTIONAL per-run token/cost rollup. Closed sub-field set
+# (additionalProperties false), every sub-field optional, numeric floors
+# at 0 — the honesty law is that ABSENCE means the source never said,
+# so a producer that saw nothing omits the KEY, never an empty object.
+_USAGE_INT_FIELDS = ("input_tokens", "output_tokens", "cache_read_tokens",
+                     "cache_write_tokens", "reasoning_tokens")
+_USAGE_NUMBER_FIELDS = ("estimated_cost_usd", "actual_cost_usd")
+_USAGE_STRING_FIELDS = ("cost_source",)
+_USAGE_FIELDS = frozenset(set(_USAGE_INT_FIELDS) | set(_USAGE_NUMBER_FIELDS)
+                          | set(_USAGE_STRING_FIELDS))
 
 # Statuses whose payload carries an EventStatus field (RunStatusPayload /
 # WorkerStatusPayload). Absent status stays absent (iron law 1).
@@ -283,6 +297,42 @@ def _trace_from_dict(value: Any, strict: bool) -> EventTrace:
                       parent_worker_id=tr.get("parent_worker_id"))
 
 
+def _usage_from_dict(value: Any, strict: bool) -> dict:
+    """Validate the optional run_status `usage` object (v0.0.8 T1). Type
+    errors and negative counts raise in EVERY mode — a corrupt fact is a
+    violation, not an unknown field; only an unlisted KEY relaxes under
+    strict=False, mirroring the module's documented strictness rule."""
+    if not isinstance(value, dict):
+        raise ValueError(
+            f"payload.usage must be an object when present, got "
+            f"{type(value).__name__}")
+    unknown = set(value) - _USAGE_FIELDS
+    if unknown:
+        if strict:
+            raise ValueError(
+                f"payload.usage has undefined field(s): {sorted(unknown)} "
+                "(RunStatusPayload.usage, additionalProperties false)")
+        value = {k: v for k, v in value.items() if k in _USAGE_FIELDS}
+    for f in _USAGE_INT_FIELDS:
+        if f in value:
+            v = value[f]
+            if isinstance(v, bool) or not isinstance(v, int) or v < 0:
+                raise ValueError(
+                    f"payload.usage.{f} must be an integer >= 0, got {v!r}")
+    for f in _USAGE_NUMBER_FIELDS:
+        if f in value:
+            v = value[f]
+            if (isinstance(v, bool) or not isinstance(v, (int, float))
+                    or v < 0):
+                raise ValueError(
+                    f"payload.usage.{f} must be a number >= 0, got {v!r}")
+    for f in _USAGE_STRING_FIELDS:
+        if f in value and not isinstance(value[f], str):
+            raise ValueError(
+                f"payload.usage.{f} must be a string, got {value[f]!r}")
+    return dict(value)
+
+
 def _payload_from_dict(kind: str, value: Any, strict: bool) -> dict:
     if not isinstance(value, dict):
         raise ValueError(f"payload must be an object, got {type(value).__name__}")
@@ -303,4 +353,7 @@ def _payload_from_dict(kind: str, value: Any, strict: bool) -> dict:
         if value["stage_kind"] not in _STAGE_KINDS:
             raise ValueError(
                 f"payload.stage_kind {value['stage_kind']!r} not in {sorted(_STAGE_KINDS)}")
+    if kind == "run_status" and "usage" in value:
+        # v0.0.8 T1 additive OPTIONAL token rollup (owner ruling 1B).
+        value = {**value, "usage": _usage_from_dict(value["usage"], strict)}
     return dict(value)

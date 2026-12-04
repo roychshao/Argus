@@ -53,6 +53,7 @@ contracts/semantic-pipeline.md §Store).
 Stdlib + argus.* only; no dashboard import.
 """
 import json
+import sqlite3
 import tomllib
 from pathlib import Path
 
@@ -134,14 +135,67 @@ def _ts(payload: dict, sessions: dict | None) -> str:
     return _EPOCH0
 
 
+def _session_usage(con) -> dict:
+    """v0.0.8 T1 (owner ruling 1B): per-session token/cost rollup from the
+    state.db `session_model_usage` table, consumed by the run_status
+    emitter. Rows are accumulated in an explicit
+    (session_id, model, billing_provider) sort — float SUM order is
+    therefore deterministic and two imports of one db are bit-identical
+    (Review Focus 1). Honesty rules (absent != 0):
+
+    * table missing / columns missing / any query error -> {} (舊庫
+      degrade: run_status simply carries no usage key — never 0, no crash);
+    * a column whose every row is NULL -> that key absent;
+    * cost_source: one distinct value -> it; disagreeing rows -> absent
+      (no single label covers a mixed rollup — nothing invented);
+    * zero rows / a session with only NULLs -> session absent.
+
+    Pure SQLite read behind the importer's mode=ro handle — journal-mode
+    safe (delete and wal alike), zero writes."""
+    k = _mapping
+    num_cols = list(k["usage_token_columns"]) + list(k["usage_cost_columns"])
+    cols = ([k["usage_session_column"], k["usage_model_column"],
+             k["usage_provider_column"]] + num_cols
+            + [k["usage_source_column"]])
+    try:
+        rows = con.execute(
+            "SELECT " + ", ".join(f'"{c}"' for c in cols)
+            + f' FROM "{k["usage_table"]}" ORDER BY '
+            + ", ".join(f'"{c}"' for c in cols[:3])).fetchall()
+    except sqlite3.Error:
+        return {}                    # honest degrade: usage never appears
+    summed: dict[str, dict] = {}
+    sources: dict[str, set] = {}
+    for row in rows:
+        sid = str(row[0])
+        acc = summed.setdefault(sid, {})
+        for col, val in zip(num_cols, row[3:-1]):
+            if isinstance(val, bool) or not isinstance(val, (int, float)):
+                continue             # NULL (or typeless junk): not a summand
+            acc[col] = acc.get(col, 0) + val
+        src = row[-1]
+        if isinstance(src, str) and src:
+            sources.setdefault(sid, set()).add(src)
+    out: dict[str, dict] = {}
+    for sid, acc in summed.items():
+        srcs = sources.get(sid, set())
+        if len(srcs) == 1:
+            acc[k["usage_source_column"]] = next(iter(srcs))
+        if acc:
+            out[sid] = acc
+    return out
+
+
 def sessions_to_raw_events(home: Path, dataset_id: str):
     """Stream one RawEvent dict per state.db row (sessions rows first, then
     messages rows by id) — payload VERBATIM, full text, nothing rewritten
     (storage-policy §1). ``raw_id`` carries a FRESH event_id: under ruling R1
     the durable pairing comes from ``import_manifest``, and the importer
     replaces raw_id with the manifest id before writing. Also attaches the
-    private ``context`` key (sessions map + per-session message payloads)
-    that lets ``canonicalize`` finish the cross-row facts; Store ignores
+    private ``context`` key (sessions map + per-session message payloads,
+    plus — v0.0.8 T1 — the per-session ``usage`` rollup when the
+    session_model_usage table has rows) that lets ``canonicalize`` finish
+    the cross-row facts; Store ignores
     keys outside the RawEvent schema, so it never reaches the raw table.
 
     A home without state.db yields nothing (the is_file() gate in
@@ -160,6 +214,7 @@ def sessions_to_raw_events(home: Path, dataset_id: str):
         msg_sql = f'SELECT * FROM "{k["messages_table"]}" ' \
             f'ORDER BY "{k["msg_id_column"]}" ASC'
         msg_rows = _dicts(con.execute(msg_sql))
+        usage_map = _session_usage(con)   # v0.0.8 T1 ({} on a table-less db)
     finally:
         con.close()
     sessions_map = {str(r["id"]): r for r in sess_rows}
@@ -167,6 +222,11 @@ def sessions_to_raw_events(home: Path, dataset_id: str):
     for r in msg_rows:
         messages_map.setdefault(str(r[k["msg_session_column"]]), []).append(r)
     ctx = {"sessions": sessions_map, "messages": messages_map}
+    if usage_map:
+        # The usage map rides the SAME private context key (Store ignores
+        # it — the raw plane stays row-verbatim). Absent == source never
+        # said: a table-less / zero-row home leaves no usage anywhere.
+        ctx["usage"] = usage_map
     for payload in sess_rows:
         yield _raw_of(payload, dataset_id, sessions_map, ctx)
     for payload in msg_rows:
@@ -361,6 +421,15 @@ def _session_events(raw: dict, payload: dict, ctx: dict | None) -> list[dict]:
     end_reason = payload.get(k["end_reason_column"])
     model = payload.get(k["model_column"]) or None
     status_at = ended or started
+    # v0.0.8 T1 (owner ruling 1B): OPTIONAL token rollup for the ROOT
+    # run_status event, from the importer's state.db read (ctx["usage"]);
+    # absent key == no table / no rows / pure-import source — never a
+    # fabricated 0-SUM. Child rows are worker_status facts: usage stays
+    # on run_status only (the 9-kind vocabulary and required lists are
+    # untouched). The live hooks arm (collector/mapper.py) is unchanged
+    # by design — no state.db handle at fire time — the reconcile/import
+    # arms carry the rollup (final consistency).
+    usage = (ctx.get("usage", {}).get(sid) or None) if ctx else None
 
     if parent is None:
         return [
@@ -369,7 +438,9 @@ def _session_events(raw: dict, payload: dict, ctx: dict | None) -> list[dict]:
                    {"title": payload.get(k["title_column"]) or None,
                     "model": model}),
             _event(raw, payload, "session", status_at, _trace(sid),
-                   "run_status", {"status": status, "end_reason": end_reason}),
+                   "run_status", {"status": status,
+                                  "end_reason": end_reason,
+                                  "usage": usage}),
         ]
     # child session row = the spawn fact, AT THE CHILD'S POSITION (R3): its
     # trace targets the child; the delegate_task call row in the parent

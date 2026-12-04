@@ -508,6 +508,27 @@ BASE_STATS_RESPONSE_SHA256 = (
 #: test_stats_response_amendment_is_additive_only).
 BASE_STATS_FIVE_PROPS_SHA256 = (
     "c4fe5115334a3bd39724138bf868cac551dd58c20f1a60ba11e7cb252f7d69b3")
+#: v0.0.8 T1 (design §4 ruling 1B — the Event Protocol moves from "zero
+#: diff" to "additive-only + declared RE-PIN", see
+#: tests/test_storage_migration_v006.py RE-PIN note): RunStatusPayload is
+#: the first EDIT of a frozen PAYLOAD component — one OPTIONAL `usage`
+#: object (eight optional sub-fields, additionalProperties false) +
+#: description words. Required STAYS ["status"] (never moves), the BASE
+#: two-property face is byte-frozen by the digest pin below, and the
+#: events.py mirror + zero-'-'-diff proofs live in
+#: tests/test_v008_usage.py. Same discipline as StatsResponse above:
+#: explicit exclusion, standalone additive guard, aggregate untouched in
+#: meaning (every OTHER pre-existing component still zero-diff vs BASE).
+V008_T1_EDITED = {"RunStatusPayload"}
+#: canonical-JSON sha256 of the RunStatusPayload PROPERTIES AT BASE
+#: 7a91152 (status + end_reason only) — the additive law proof: the BASE
+#: face is byte-frozen, only the optional `usage` may join it.
+BASE_RUN_STATUS_PROPS_SHA256 = (
+    "1436cb72ce3ebaf57981777e0cd94ed8795449518bc51dac833ac0fee107504e")
+#: the full RunStatusPayload component AT BASE 7a91152 (pre-amendment
+#: face — lineage: what the excluded component was before v0.0.8 T1).
+BASE_RUN_STATUS_PAYLOAD_SHA256 = (
+    "7fc84803014aebc581f0f3cde0a30220a9939392cc332cb45c3ff3966f4098d9")
 EDITABLE_EXCUSE = ("ledger-R5 amendment 2026-12-02: only these two schemas "
                    "may carry additive READ keys")
 
@@ -529,7 +550,24 @@ def _canon(obj) -> str:
 #: MEANING: any drift outside the exclusions still reddens. Pre-pin
 #: value 47e9179f… (= the same BASE set WITHOUT the StatsResponse
 #: exclusion) is preserved as the lineage marker below.
+#: RE-PIN v0.0.8 T1 (this blade, per the update-owner protocol above):
+#: RunStatusPayload joins the EXCLUDED roster — the first EDIT of a frozen
+#: PAYLOAD component (owner ruling 1B: the Event Protocol moves to
+#: additive-only + declared RE-PIN). The OPTIONAL `usage` object is the
+#: only touch; required stays ["status"] and the BASE two-property face
+#: is byte-frozen by BASE_RUN_STATUS_PROPS_SHA256 above, guarded
+#: standalone by test_run_status_payload_amendment_is_additive_only plus
+#: the RUN-face zero-diff proofs in tests/test_v008_usage.py. Re-pinned
+#: value recomputed FROM BASE 7a91152 ITSELF (components minus the FULL
+#: exclusion roster) — the "untouched BASE surface" MEANING is preserved:
+#: any drift outside the exclusions still reddens. Pre-pin value cd7ac4f3…
+#: (= the same BASE set WITHOUT the RunStatusPayload exclusion) is
+#: preserved as the lineage marker below.
 FROZEN_AGGREGATE_SHA256_BASE = (
+    "d83d8eff079f359837b40749004f98eb3b4e29266fdfb3c728eae279c1a70542")
+#: lineage marker: the v0.0.7.1-T5 pin (BASE minus roster WITHOUT the
+#: v0.0.8-T1 RunStatusPayload exclusion).
+FROZEN_AGGREGATE_SHA256_BASE_V0071_T5 = (
     "cd7ac4f3b0a3a2ea8275e4b25781af56105031b63395fa2546b00e7428257ba6")
 #: lineage marker: the v0.0.6-T3 original pin (BASE minus AMENDED only).
 FROZEN_AGGREGATE_SHA256_BASE_V006 = (
@@ -576,11 +614,13 @@ def test_event_protocol_and_ingest_components_hash_pinned_to_base():
               if n not in AMENDED and n not in V007_NEW_COMPONENTS
               and n not in V0071_NEW_COMPONENTS
               and n not in V0071_T3_NEW_COMPONENTS
-              and n not in V0071_T5_EDITED}
+              and n not in V0071_T5_EDITED
+              and n not in V008_T1_EDITED}
     assert not set(frozen) ^ (set(Schemas) - AMENDED - V007_NEW_COMPONENTS
                               - V0071_NEW_COMPONENTS
                               - V0071_T3_NEW_COMPONENTS
-                              - V0071_T5_EDITED)  # roster sanity
+                              - V0071_T5_EDITED
+                              - V008_T1_EDITED)  # roster sanity
     agg = hashlib.sha256(_canon(frozen).encode()).hexdigest()
     assert agg == FROZEN_AGGREGATE_SHA256_BASE, (
         "AMENDED-schema-EXCLUSIVE touch detected on the frozen surface — "
@@ -615,6 +655,45 @@ def test_stats_response_amendment_is_additive_only():
                 "tool_calls_total", "avg_step_duration_ms", "missing"):
         assert key in sch["properties"], key
         assert key not in sch["required"], EDITABLE_EXCUSE
+
+
+def test_run_status_payload_amendment_is_additive_only():
+    """v0.0.8 T1 RunStatusPayload exclusion proof (R7 discipline, owner
+    ruling 1B) — the standalone guard for the first EDIT of a frozen
+    PAYLOAD component:
+      (i)   required list BYTE-IDENTICAL vs BASE (["status"] — nothing
+            newly required),
+      (ii)  the BASE-era TWO properties (status/end_reason) byte-frozen
+            (digest pin — the pre-amendment face),
+      (iii) `usage` is OPTIONAL (present in properties, absent from any
+            required list — its own included) and BOTH objects keep
+            additionalProperties:false;
+      (iv)  the eight sub-fields: five integers with minimum 0, two
+            numbers with minimum 0, one string — every sub-field
+            optional (an all-NULL aggregate is ABSENT, never zero-filled).
+    A mutation that flips a BASE property, adds a required key, or opens
+    either additionalProperties reddens here (the aggregate can't see
+    RunStatusPayload anymore — this is its guard)."""
+    rs = Schemas["RunStatusPayload"]
+    assert rs["required"] == ["status"]              # (i) byte-identical
+    assert rs["additionalProperties"] is False        # (iii) strictness on
+    two = {k: v for k, v in rs["properties"].items() if k != "usage"}
+    assert hashlib.sha256(_canon(two).encode()).hexdigest() \
+        == BASE_RUN_STATUS_PROPS_SHA256               # (ii) BASE face frozen
+    usage = rs["properties"]["usage"]
+    assert "usage" not in rs["required"]              # (iii)
+    assert usage["type"] == "object"
+    assert usage["additionalProperties"] is False     # (iii)
+    assert not usage.get("required")                  # (iii) no sub-required
+    toks = ("input_tokens", "output_tokens", "cache_read_tokens",
+            "cache_write_tokens", "reasoning_tokens")
+    for f in toks:                                    # (iv)
+        assert usage["properties"][f] == {"type": "integer", "minimum": 0}
+    for f in ("estimated_cost_usd", "actual_cost_usd"):
+        assert usage["properties"][f] == {"type": "number", "minimum": 0}
+    assert usage["properties"]["cost_source"] == {"type": "string"}
+    assert set(usage["properties"]) == set(toks) | {
+        "estimated_cost_usd", "actual_cost_usd", "cost_source"}
 
 
 def test_amendment_required_lists_byte_identical_vs_base():

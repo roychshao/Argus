@@ -96,8 +96,25 @@ REDLINE_SENTINELS = {
     # '-' content lines of the T1 enum-append carve-out (see the T3
     # re-pin note above — corrected per F-T3-R3); everything else is
     # '+' (re-pin hash = sha256sum of the working file at this commit).
+    # RE-PIN v0.0.8 T1 (this blade, per the protocol above): the ONLY
+    # legitimate openapi edit is the OWNER-1B-authorized Event Protocol
+    # additive touch — RunStatusPayload gains the OPTIONAL `usage` object
+    # (eight optional numeric/string sub-fields, additionalProperties
+    # false; description notes state the 1B authorization). Event Kind
+    # vocabulary (9 values) untouched, openapi required lists untouched —
+    # proven by tests/test_v008_usage.py::test_openapi_required_lists_zero_diff_vs_base
+    # (every component's required list byte-identical vs
+    # refs/tags/v0.0.7.1^{commit}) and by the zero '-' content lines of
+    # `git diff refs/tags/v0.0.7.1^{commit} -- <this file>` (pure '+'
+    # block-add at RunStatusPayload only). RunStatusPayload joins the
+    # test_contracts.py frozen-aggregate exclusion roster (base face
+    # pinned there); every OTHER pre-existing component stays
+    # byte-identical vs BASE. argus/events.py moved from "zero diff" to
+    # "additive-only + declared RE-PIN" under the same owner-1B ruling
+    # (v0.0.8 design §4; the CHANGELOG declaration lands with the final
+    # v0.0.8 blade).
     "contracts/argus.openapi.yaml":
-        "5257dbde1f8540489f0b7bf689ab600ac0d9ffd2438dce88e5877889d94dae68",
+        "e0f492912df1955509fc03ac646e846203cbef9a7fed9551d9a2e7ccfb10f59c",
     "argus/backend/normalizers/maps/hermes.toml":
         "5c1b33c148a59081d9c8d0768b3bc1cde8a0feae6e0a79c8b2df34334974fe27",
 }

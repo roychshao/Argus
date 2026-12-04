@@ -148,6 +148,16 @@ def fact_sig(ev: dict) -> str:
     SAME excerpt helpers, so a live event and the db canonicalization of
     its row share a sig."""
     payload = ev.get("payload") or {}
+    if ev.get("kind") == "run_status":
+        # v0.0.8 T1 (owner ruling 1B, additive): the OPTIONAL `usage` rollup
+        # is DB-side enrichment only — the untouched live hooks arm
+        # (collector/mapper.py, no state.db handle at fire time) never
+        # carries it. Excluding the key keeps the two arms' run_status sigs
+        # bridged, so the reconcile arm's usage-bearing snapshot of a
+        # settled live slot skips COVERED instead of stealing the slot into
+        # a seq-conflict dead-letter. The exclusion is scoped to run_status
+        # ONLY: any other payload drift still changes the sig.
+        payload = {k: v for k, v in payload.items() if k != "usage"}
     trace = ev.get("trace") or {}
     picked = {"kind": ev.get("kind"),
               "worker": trace.get("worker_id") or trace.get("run_id"),
