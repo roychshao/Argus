@@ -47,3 +47,5 @@
 - Dual-seat FINAL review dispatched：Seat A=T6 task review（range d5e5132..7f0ec1c）、Seat B=whole-branch（refs/tags/v0.0.7.1^{commit}..HEAD）跨層＋全部 F-*-Rn 承載閉環稽核。
 - FINAL dual-seat **APPROVE_WITH_MINORS／零 MANDATORY**：39 findings 全閉環無蒸發；16 对抗突變 14 死（雨個存活者＝新 minor M-B1 命名鍵裝飾釘＋M-B4 外觀裁決＝登 T7）；重放冪等 rejected=0＋seed 0/1 89/89＋紅線 6/6 零。M-B2 crosswalk 計數過時（231→實際復算）。
 - Settlement dispatched（M-B1 test-only 鑑別釘＋M-B2 計數更正＋文件計數一致性＋e2e 34/34 保持）。M-B3（既有 <40px 觸控）與 M-B4（JSX 空白外觀）正式登記、不攔 tag；與 F-T2-R12 同列 v-next 觀察。
+- Settlement `2782338` 盤上復核通過（810+1／544／37 commits／tree clean；突變控制組存活復現）。修者如實回報派工文字與物理落點矛盾（pairing 住後端非 web）＝落點以實態為準，已記。
+- 批准包 PDF 入 docs/evidence/argus-v008-acceptance-report.pdf（7 頁，簡體 sweep 零、CJK 渲染核對文字層）。**狀態：待 Roy 批**——批後翻 ROADMAP ✅＋release-current docs＋tag v0.0.8（獨立呼＋for-each-ref 回讀）＋工區清理＋vault 同步；M-B3/B4/F-T2-R12 三觀察項已入 PDF §2。
