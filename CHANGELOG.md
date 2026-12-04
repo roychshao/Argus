@@ -4,7 +4,7 @@ All versions ship as local annotated tags on branch history (no remote);
 detail per blade lives in `docs/ROADMAP.md` and
 `docs/superpowers/plans/*-ledger.md`.
 
-## v0.0.7.1 — Superpowers Observability Deepening — 已完成（待 tag；五刀 T1–T5）
+## v0.0.7.1 — Superpowers Observability Deepening — ✅ Roy 12/04 親批交付（五刀 T1–T5）
 
 - **裁決登記**（本版生效）：**R14′**（Roy 12/03 修訂三層訊號法——exit≠0 必
   failed（含 pytest 5）；`status==error` 最高；exit==0∧ok 只證明**跑完**，
