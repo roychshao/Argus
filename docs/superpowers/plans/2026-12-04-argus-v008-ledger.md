@@ -28,3 +28,6 @@
 - **指令改道（Roy 12/04，非幻覺）**：「前端 UI 層次化、不得一屏堆多資訊、Overview 豁免」→ steer 已注入 T4（canonical 全文＝steer 記錄＋設計書 §5）；T4 邊界＝轉譯面順手層次化、重設計需求走 report「Hierarchy conflicts」→路由。T5 brief 生成時 §5 直接進 binding。
 - T4 implementer DONE `ab6611d`（BASE af93316）：312 字串轉英（渲染面 CJK 源碼 3523→0、真瀏覽器 DOM 探針 6 面全 0）、括號法三型掃描釘（copy.test.ts 無白名單）、3 stale-fixture re-pin、術語對照 231 對入 docs/copy-en.md、lang=en。vitest 499/499、pytest 809+1 零動、紅線 argus//contracts//collector/ 空 diff。steer 層次化＝既有載體落地；**Hierarchy conflict ×1**：InterpretationPanel 證據列表首屏全開——最小重設計＝復用其自帶 disclosure 鈕（→路由 T5/amendment，本刀未動）。controller 復核：499 綠＋註解外零 zh 人工核。
 - T4 reviewer dispatched（語意遷移保真四點＋掃描三型突變＋四徽章獨立性突變＋re-pin 逐字對後端常數＋新 UI 概念偵測＋簡體 sweep＋截圖複核）。
+- T4 review **APPROVE_WITH_MINORS**：F-T4-R1 MANDATORY（掃描器對含 ;=:|/as 之多子句 JSX 段落失明——存活突變實證；出货面目前乾淨＝釘洞非現行違規）、R2 MINOR（re-pin 為子串非逐字）、R3 MINOR＝報告文字不確（inferred 後綴與 Strength 欄**雙載**仍附著——法律區分安全；正確事實已轉 T5 binding）、R4 拼接繞行類（靜態掃不可達，註明限制）、R5/R6 INFO（<40px 觸控×2＝先前存在）。CLEAN：語意遷移全保真、四徽章獨立性突變死、紅線 0 bytes、vision 1 面 PASS＋1 面端點超時改 DOM/幾何探針（誠實標記）。
+- T4 fix round dispatched（test-only：過濾器拆分＋突變重放必死＋byte-faithful re-pin）。bounded 結案（配方＝reviewer own）。
+- T5 brief 就緒：含 §5 層次化＋InterpretationPanel conflict 落點＋R3 正確事實＋SVG 手繪法＋缺≠0 可視化＋token 常數逐字釘。
