@@ -16,3 +16,7 @@
 - T2 **settled**（bounded close，依 reviewer-own-recipe 例外）：fix `09d45d5`；盤上 800+1 復跑；三突變殲滅證據在 report；controller 獨立探針（**未見語料**：+05:45/-03:00/Z 三 run、空 started payload）重放 cohort 等值 PASS（first bucket=00:00Z 解析極值正確）。openapi 本輪零動、RE-PIN sentinel 不變＝cohort 法句由修復變真，無需 re-review。F-T2-R12 維持觀察（先前存在）。
 - **T3 dispatched**：BASE=09d45d5。承載清單：(a) zh→EN 上屏字串全套（NOT_OBSERVED_BASIS／TOKEN_COST_ABSENT_REASON＋「有 usage 時」文案改寫／relations 5 片段／52 標題→SKILL.md verbatim＝2A 修 provenance 矛盾）；(b) openapi description 引用改写＋宣告 RE-PIN（同刀）；(c) semantic-pipeline **僅新增 §14**（UI 文案語言=英文，§1–§9 verbatim 釘必綠）；(d) 術語表入 CHANGELOG 一節。紅線：events.py 本刀**零動**（1B 只屬 T1 範圍）、collector 零動。
 - T3 前置：52 標題之 verbatim 源＝沙箱不可達之 plugin 檔 → controller 派 extractor（deleg_71d54e4e）經 skill_view 通道產 skill-step-inventory.md（逐字英文＋對照 zh gloss＋MATCH/REWORED/ADDED/DROPPED 旗標＋12/03 後漂移判定）。T3 dispatch 待 inventory 落地，source of truth＝該檔（provenance 改標 12/04 extractor 通道）。
+- （更正前記「T3 dispatched」行：實際 dispatch 於 inventory 落地後 12/04，BASE=09d45d5 不變。）
+- T3 implementer DONE `a5bd887`：上屏字串單點轉英、52 標題→inventory verbatim（證據檔入 docs/evidence/＝2A anchor）、openapi 24 '-' description 行（deviation 宣告：設計「19 行」＝去重片段數）、§14 純 append 16+/0−、RE-PIN `7aba9420…`＝盤上復算等值、術語表 19 行入 CHANGELOG、新 test_v008_wire_language 零漢字掃描。808+1 盤上復跑、web/ 零動。
+- **承載→T4**：vitest 假 payload 釘（StatsCards.test.ts:143-173、outcomeModel.test.ts:183、api.ts:203）現為**不忠實 fixture**（仍綠但模擬舊 zh 後端字串）——T4 必須 re-pin 至 EN 常數形態；reviewer 將自列精確點位。
+- T3 reviewer dispatched（語義保真為重心：否定_scope、單向失敗法、完整性暗示、標題抽驗≥10 條另一組、掃描漏口突變、§14 對 §1-9 零矛盾）。
