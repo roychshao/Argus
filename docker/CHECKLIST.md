@@ -243,3 +243,43 @@ additive（R7）。本節收只有真機才能關掉的項：
 
 Status：**NOT RUN**（0/5）— 全項待 Roy host 執行；v0.0.7 清單（0/4）與
 更早各段未閉項照實掛賬，本版不宣稱解掉。
+
+
+## v0.0.8 後續驗證清單（產出未執行 — Docker/GX10 NOT RUN by directive）
+
+本版改動：Event Protocol additive（run_status +可選 `usage`，owner-1B
+授權＋宣告 RE-PIN）＋stats 六面深化（讀取期純衍生，R-B）＋後端上屏字串
+轉英（2A）＋前端文案全英文化＋括號解釋退場＋Analytics 視圖（tokens 卡/
+trends SVG/failure facets/disclosure 收合）＋release trio 0.0.8；
+storage／interpretation／ingest／sse／spool／maps 位元組零動，
+semantic-pipeline 僅 §14 append。本節收只有真機才能關掉的項：
+
+1. **usage-bearing run_status 重放（頭號項）**：host 真 Hermes home（
+   state.db 含 `session_model_usage`）經正門匯入 → run_status 終態帶
+   `usage`；**同 dataset-id 重跑** → `rejected=0`、全 duplicate、既有
+   payload 位元組不動（冪等釘的 host 面）。注意 CHANGELOG §usage 語義：
+   首到後 usage 列才長出的庫，重匯以 id-conflict 永拒（是衝突非回填），
+   照實登記於工單，不是 bug。
+2. **mixed-offset cohort 經 UI**：真庫事件時鐘混有 +08:00／Z 寫法 →
+   Stats 頁 Trends 圖 sum(runs_n)==totals.runs、sum(failed_n)==
+   by_status.failed（F-T2-R1 解析極值律的 host 面；沙箱釘
+   `test_trends_mixed_offset_cohort_equality`）。
+3. **stats 面展開誠實缺席**：六新面對真庫無 event_id/raw_ref 載體 →
+   面板不提供點開展開（如實，非缺陷）；既有載體路徑（interpretation
+   證據列展開到 canonical event、verification/artifact raw hop）在真
+   資料上照舊可達。
+4. **Token & Cost 卡**：真 home 有 usage → 第七卡大數＝伺服器正典總和
+   （可＞四欄之和，cache_write 計入），`n runs with usage | missing m`
+   可讀；無 usage 來源 → 單行 "Source provided no token or cost data."
+   且計入 missing，**永不顯 0**。
+5. **版號＋EN 文案抽審**：`docker compose -f docker/compose.yml up
+   --build` → 側欄 InstanceInfo 顯示 **0.0.8**、`contract_version` 仍
+   **0.0.3**、interpretation `produced_by` 仍
+   `argus-backend/interpretation@0.0.7.1`（本版 scan 邏輯零動——由來見
+   CHANGELOG v0.0.8 release-trio 節；非版號漂移）；Chrome（側欄/Runs/
+   Stats/RunDetail/Interpretation）零 CJK、零括號解釋——與
+   `.superpowers/sdd-v008/e2e_v008.py` 證據行＋`docs/copy-en.md` 對照
+   逐字可驗（語料 demo 中文＝資料，3A，不在掃描面）。
+
+Status：**NOT RUN**（0/5）— 全項待 Roy host 執行；v0.0.7.1 清單（0/5）與
+更早各段未閉項照實掛賬，本版不宣稱解掉。

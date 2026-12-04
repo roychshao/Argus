@@ -4,7 +4,120 @@ All versions ship as local annotated tags on branch history (no remote);
 detail per blade lives in `docs/ROADMAP.md` and
 `docs/superpowers/plans/*-ledger.md`.
 
-## v0.0.8（開發中）— 術語表提案：zh→EN 上屏字串對照（T3 刀，供終審覆核）
+## v0.0.8 — Advanced Observability ＋ 全站英文化 — 五刀 T1–T5＋收尾刀 T6（實作完成，待 Roy 批）
+
+統計深化（T2 範圍項逐一補齊）＋全站 UI 文案英文化（前端＋後端上屏字串，
+零括號解釋）；範圍裁決見設計書 §4（Roy 12/04：**1B 2A 3A 4A**）。全部新
+統計＝`query.py stats_view` 讀取期純衍生（R-B 鐵律：不入 storage、不入
+revision 比較元組——釘選復跑證明）；token 資料走 Event Protocol additive。
+
+### 紅線宣告改寫（本版生效，owner-1B 授權）
+
+`collector/spool.py`、`normalizers/maps/hermes.toml`、`storage.py`、
+`interpretation.py`、`ingest.py`、`sse.py` 位元組零動（T6 收尾刀復算
+`git diff --quiet refs/tags/v0.0.7.1^{commit}` 六檔全 ZERO）。
+`argus/events.py` 與 `contracts/argus.openapi.yaml` 自本版起由「零 diff」
+改為 **additive-only＋同刀宣告 RE-PIN**（REDLINE_SENTINELS 註解協定，逐刀
+登記）：sentinel 鏈 `5257dbde…`(v0.0.7.1) → `e0f49291…`(T1 usage) →
+`2902ac3c…`(T2 StatsResponse) → `7aba9420…`(T3 語種) → **`68f4c86f…`**
+（T3 fix，現盤）。Event Kind 詞彙表（9 值）永不動；openapi required 清單
+對 `refs/tags/v0.0.7.1^{commit}` 逐元件位元組相同
+（`test_openapi_required_lists_zero_diff_vs_base`）。events.py 對 tag 的
+全部 diff 僅一行 '-'＝run_status frozenset 加 `usage` 的宣告面。
+
+### T1 — `run_status` 終態 payload 可選 `usage`（`e2a410f`＋`5b3b91b`）
+
+八個 optional 子欄（input/output/cache_read/cache_write/reasoning_tokens、
+estimated/actual_cost_usd、cost_source）；無資料＝`usage` 鍵**整體缺席**
+（`_drop_absent`，不發空物件）。匯入臂自 state.db `session_model_usage`
+以顯式 `(session_id, model, billing_provider)` 排序累加＝浮點 SUM 順序
+位元確定性（兩庫相反插入排列釘 `5b3b91b`）；cost_source 單一非 NULL 值
+才出、否則缺席（不虛構標籤）。對帳臂經 `fact_sig` 對 run_status 排除
+usage 鍵＝live 鏡像永不因 usage 死信。derive_all 純 raw 重放如實回報
+usage 缺席（raw 平面列映現不動）——偏離登記，非設計遺漏。
+
+### T2 — stats_view 六面深化（`4d4756f`＋`09d45d5`）
+
+`GET /api/v1/stats` additive 六面：`by_tool`（name-FIFO 配對，pending
+第三態）、`worker_perf`（僅委派流，fold 走既有 `_project_status`——
+interrupted 永不進 done）、`failure_facets`（exit_code 直方圖按結果事件
+去重、by_stage_kind、零原因詞彙＝裁決 4A）、`bottleneck`（同族群
+nearest-rank p50、rework hotspots＝計數不歸因）、`trends`（≤7 天=hour、
+>7 天=day 兩端閉區間釘；區間內每桶必出，無載體桶全 null——0 是宣稱）、
+`tokens`（欄位和僅在有該鍵的事實上；absent≠0）。cohort 律
+sum(runs_n)==totals.runs、sum(failed_n)==by_status.failed 以**解析後事件
+時鐘極值**定範圍（F-T2-R1 修正：mixed-offset 庫不再漏算 run；
+`window.since` 顯示面語法照舊）。誠實缺席逐面：missing{n/missing_n}。
+
+### T3 — 後端上屏字串轉英（裁決 2A；`a5bd887`＋`af93316`）
+
+常數單點：`check_grammars.NOT_OBSERVED_BASIS` =
+"Command finished normally; outcome not observed."；
+`query.TOKEN_COST_ABSENT_REASON` = **"Source provided no token or cost
+data."**（來源層措辭——1B 之後契約可帶 usage，契約層否定句在有新資料時
+即成謊，故 T3 fix 刀依裁決改寫；該原因字串只在 n_runs_with_usage==0 腿
+渲染，資料在場時永不出現——雙腿釘
+`test_absence_reason_renders_only_when_usage_absent`）。relations basis
+片段、52 條 SKILL_STEPS 標題（SKILL.md 逐字英文＋證據錨點
+`docs/evidence/skill-step-inventory-2026-12-04.md`＋provenance 抽查腿）、
+openapi 22+2 條 zh description 語種行（零 shape 行）。
+`semantic-pipeline.md` §14 純 append：state→wording 映射法零修訂，只換
+語種。語言律雙掃：源碼 AST 零 Han 字面值掃＋五條 wire 渲染腿真值探針
+（F-T3-R2，突變 M1 雙殺）。
+
+### T4 — 前端文案全英文化＋括號解釋退場（`ab6611d`＋`01d2e58`＋`933538a`）
+
+`web/src/**` 26 檔上屏字串 3523 CJK 字元→0；`copy.test.ts` 語言律：
+零 CJK、零全形（…）、零 " (...)" 解釋尾語——括號掃瞄走 RAW 段集＋逐命中
+內容抑制（F-T4-R7：含代碼語法的括號本體才抑制，散文不再自我豁免）；
+語意改由徽章形狀／面板位置／分層 chips／title＋truncate 單行系統承載。
+`index.html` lang→en。zh→EN 對照全表見 `docs/copy-en.md`（231 對，
+e2e／T5／T6 引用此表，兩側不得意譯）。
+
+### T5 — Analytics 視圖（`9bd80e6`＋`d5e5132`）
+
+StatsCards 第七卡 **Token & Cost**：大數＝伺服器正典總和
+（`missing.token.value`，可大於四欄之和——cache_write 亦計入，openapi
+宣告在案；禁止前端自行加總捏造——F-T5-R1 判別釘 `d5e5132`）；全缺席＝單行
+`TOKENS_ABSENT_LINE`，與後端常數位元相同（跨層源碼釘）。by_tool 表
+（Unanswered＝誠實第三欄）、worker_perf fold 卡、FailureFacets、
+TrendChart 純手算 SVG（零圖表庫；無載體桶＝折線斷點＋空心環，觀察到 0＝
+實心點——null≠0 可見化）。InterpretationPanel 證據清單收進**預設收合**
+的既有 disclosure 模式（Roy 12/04 漸進揭露指示；量測 236px→1142px，
++906px 次要細節退後一擊）。展開誠實：六新面零 event_id/raw_ref 載體→
+不提供點開展開（誠實缺席）；既有載體路徑（interpretation 證據列、
+verification raw hop、artifact raw hop）展開照舊。
+
+### usage 使用語義（F-T1-R2 宣告義務，逐條如實）
+
+1. **首到事實**（import-first＋usage 列後長出）：同庫重匯對該 run_status
+   以 id-conflict 永拒（rejected=1 恆存），庫內位元組永不覆寫（R1 正門
+   律）——**重匯在此情形是衝突，不是回填**；庫保留首到（可能過時）值，
+   讀取面如實計為「在場」。此為文書義務宣告，非缺陷掩蓋。
+2. **雙子事實**：一個 run 可同持兩條 run_status（live seq 與 import seq
+   並存）。stats 解析律（`_usage_fact`＋openapi 宣告＋雙釘）：run 狀態
+   走既有 last-by-seq run_status 律；run usage 讀**最後一條帶非空
+   usage 的** run_status——雙子只計一次，既不重複也非被無-usage 孿生抹
+   零（雙在場腿另釘 last-by-seq 取勝）。
+3. **live-first 臂**：push 端（mapper.py 零動）永不帶 usage；對帳臂以
+   fact_sig 排除鍵把 db 側 usage 鏡像判 COVERED 跳過——該 run 保留
+   usage-less 終態、誠實計入 missing_n（非 0）；從未 live 過的 run 由
+   匯入腿帶 usage 入庫（最終一致）。
+
+### release trio 0.0.8（版本字串紅線例外協定，同刀）
+
+`query.RELEASE_VERSION`＋`app.py FastAPI version`＋`test_backend_api` 釘
+三層齊動（`2cd3b7b`）；`tests/test_extensibility_fake_runtime.py`
+APP_BASE hash 同刀復釘
+`a86be898…`→`0aedc7d794ee6651980cfaf4edd6ae8d3e2191c024d52e9ae84b2f7412be0ea2`。
+`CONTRACT_VERSION` 留 **0.0.3**（additive 不升約——ADR-0004）、openapi
+info.version 留 0.0.2。**`interpretation.PRODUCED_BY` 刻意留
+`@0.0.7.1`**：本版 scan 邏輯零變動（interpretation.py＋storage.py 對
+tag 零 diff），「stamp 跟 scan 邏輯走」先例（v0.0.7）照用。UI 顯示層
+查無版本常數——側欄 runtime 讀 `/api/v1/instance`（v0.0.5「漏層」教訓
+復盤：grep 全鏈無第四層）。
+
+### 術語表（T3 提案＋終審覆核；前端面全表見 `docs/copy-en.md`）
 
 後端上屏字串轉英（裁決 2A）所採術語，一詞一譯、以常數/片段為單點：
 
@@ -32,6 +145,20 @@ detail per blade lives in `docs/ROADMAP.md` and
 
 state→wording 映射法零修訂（`contracts/semantic-pipeline.md` §14）；
 demo／語料中文＝資料內容，不在轉譯面（裁決 3A）。
+
+### 盤上（T6 收尾刀實測）
+
+- pytest **809 passed＋1 skipped**（810 collected；基線 734+1→現盤
+  只增不減，零流失）／vitest **543 passed**（基線 495→499→536→543，
+  只增不減）；tsc＋build 綠。
+- e2e＝`.superpowers/sdd-v008/e2e_v008.py`：DoD 五條逐條證據行
+  （①stats 六面展開／誠實缺席——載體探針＋證據 ref→/events 落點＋
+  手算 walk 對帳 ②全站 chrome 零 CJK：源碼釘＋真 DOM 雙層 ③零括號
+  解釋掃描 ④基線零流失 ⑤同 DB 重放 usage 冪等 rejected=0），
+  **連續兩輪全綠**（34 evidence lines ×2）。
+- 紅線總自證見上「紅線宣告改寫」節；Docker/GX10 **NOT RUN**——
+  `docker/CHECKLIST.md` v0.0.8 清單 0/5，先前各版未閉項照實掛賬。
+- ROADMAP v0.0.8 ✅ 旗**未翻**——待 Roy 批准（批准門，本刀不代翻）。
 
 ## v0.0.7.1 — Superpowers Observability Deepening — ✅ Roy 12/04 親批交付（五刀 T1–T5）
 

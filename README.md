@@ -84,21 +84,22 @@ changes were needed to ship it.
 
 A `superpowers` run now opens as a **drawn workflow**, not a list: one
 horizontal cockpit rail with the seven declared phases (bootstrap rides
-as a dimmed pre-node — 「來源通常不記錄」), each node shape+word dual-coded
-(✓ done / ✕ failed / pulsing ring running / dashed − unobserved / ?
-狀態未確認). Rework appears as a dotted recovery arc
-「順序：finish→review（回收）」 — cause never claimed. Click (or Enter /
+as a dimmed pre-node — "Usually not recorded by the source"), each node
+shape+word dual-coded (✓ done / ✕ failed / pulsing ring running / dashed −
+unobserved / ? "Status unconfirmed"). Rework appears as a dotted recovery
+arc "Sequence: finish→review — sequence recovery" — cause never claimed.
+Click (or Enter /
 arrow-key) a node to open the right-side drawer: the phase's instance
-timeline (repeats tagged 「第 N 次觀察」; delegated instances carry a
-worker chip that jumps you to that worker's rows in the 事實流 without
+timeline (repeats tagged "Observation #N"; delegated instances carry a
+worker chip that jumps you to that worker's rows in the event stream without
 leaving the page), the phase's verification hints (`test-observed` /
 `vcs-observed` with the tool events' verbatim `ok` outcome — never a
 guessed pass/fail), and an evidence drill-down to the raw lines.
-Phases with no observed instances read 「未觀察到」 — observed-absence,
+Phases with no observed instances read "Not observed" — observed-absence,
 not a violation.
 
 Anything the recognition ladder cannot identify keeps the **generic
-view** — run overview, execution timeline, a paged 事件流, artifacts'
+view** — run overview, execution timeline, a paged event stream, artifacts'
 honest empty-state — with a wording card stating WHICH kind of unknown
 it is: `unrecognized` (run ended, no registered-methodology evidence),
 `insufficient-evidence` (no run-end event seen yet — a live half-session
@@ -111,26 +112,31 @@ the generic view, never a blank page.
 ### Artifact lane — file provenance on both arms (v0.0.7)
 
 Any run that touched files answers 「這檔案是哪個 worker 在哪個 stage
-產的」 from a horizontal **檔案軌道** (replacing v0.0.6's static
+產的」 (shipped since v0.0.8 as English chrome — "which worker produced
+this file, at which stage") from a horizontal **Artifacts lane** (replacing
+v0.0.6's static
 empty-state card, on BOTH the rail and generic arms): one row per path,
 dots positioned by real timestamps, same-path dots joined by a serial
-line, shape+color+word triple-coded verdicts (成功 / 失敗 / **未觀察到** —
-「呼叫了寫入工具」never reads as 「檔案建立成功」). A dot opens the
+line, shape+color+word triple-coded verdicts (Success / Failed / **Not observed** —
+"calling a write tool" never reads as "the file was created"). A dot opens the
 drawer: path (head…tail, full value in title + copy), the stage line
-「於 {phase}（{span}）由 {主／委派} worker 操作，結果：…」, the same-run
-occurrence series（第 N 筆）, an OPTIONAL bounded cross-run scan（已掃描
-N runs — never a completeness claim）, and an expandable **raw hop**
+— since v0.0.8
+`At {phase} · {span} · operated by root/delegated worker · Result: …`, the same-run
+occurrence series (`Occurrence #N`), an OPTIONAL bounded cross-run scan
+(`Scanned N runs` / `Scanned N runs — not exhaustive` — never a
+completeness claim), and an expandable **raw hop**
 back to the verbatim source row via `source.raw_ref`. The events come
 from the write-semantic grammar table (`argus/artifacts_grammar.py`,
 shared verbatim by both arms — terminal redirects and reads declare
 NOTHING, 不抽不猜); re-importing the same home under the same
 dataset-id is safe — existing events keep their bytes and seq, the
 artifact increment tail-appends (`docs/collector-install.md` §3.1).
-Runs with zero file evidence split THREE honest states — 有寫入工具呼叫、
-無檔案事件 renders the write-calls-silent note 「此 run 有寫入工具的
-呼叫、未觀察到檔案事件——可能產生於 v0.0.7 前的匯入，以同 dataset-id
-重跑可得（見 docs/collector-install.md）；若重跑後未變，事件級記錄
-照常可查。」; 純空 renders the existing 「未觀測到」 wording. A server
+Runs with zero file evidence split THREE honest states — write tool calls
+seen but no file events renders the write-calls-silent note
+"Write tool calls observed in this run; no file events observed — possibly
+produced by a pre-v0.0.7 import; rerun under the same dataset-id to recover
+file evidence, see docs/collector-install.md; if unchanged after a rerun,
+event-level records stay queryable."; a pure-empty store renders the existing "Not observed" wording. A server
 release label is NOT consulted: it cannot proxy the store's era
 (v0.0.7 whole-branch review FB-07-1 — the old pre-v007 arm was
 permanently unreachable and is retired).
@@ -138,28 +144,80 @@ permanently unreachable and is retired).
 ### Superpowers observability deepening (v0.0.7.1)
 
 Five faces, one release (CHANGELOG v0.0.7.1): the detector projects the
-FIFTH recognition state 「ambiguous」（note 「證據衝突，無法單一歸屬」）
+FIFTH recognition state `ambiguous` (note "Conflicting evidence — no
+single attribution")
 when ≥2 distinct
 STRONG adapters ride one run (old stored values never mutate — additive
 state, R13); verification is a DERIVED view (`verifications` on
 RunDetail, exit-code aware per ruling R14′ — exit≠0 ⇒ failed even under
 an `ok=True` payload plane; a completed command with no result summary
-reads 「命令正常結束，結果未觀察到」, never passed); RED→GREEN chains are
+reads "Command finished normally; outcome not observed.", never passed);
+RED→GREEN chains are
 only claimed when a failed run, a change artifact and an identical-command
-GREEN are ALL observed — green-only reads 「測試通過；未觀察到 RED」;
+GREEN are ALL observed — green-only reads "tests passed; RED not observed";
 delegation attribution needs parent/child session, `tool_call_id` or
 worker identity — time/proximity is `inferred` with its basis named. The
-Overview carries FOUR independent badges (run ≠ recognition ≠ outcome ≠
+**Run Overview** — zone 1 of RunDetail; note the word's two faces in these
+docs: "Overview" here is NEVER the Runs/stats landing page —
+carries FOUR independent badges (run ≠ recognition ≠ outcome ≠
 evidence completeness — no single green exists), the step drawer renders
-the descriptor's Stage→Step→Activity layers (internal steps state 「內部
-步驟，來源原理上不記錄」), and self-reported claims NEVER light an
-outcome badge (宣稱-only runs read 「宣稱完成；未觀察到驗證證據」).
+the descriptor's Stage→Step→Activity layers (internal steps state
+"internal step — the source does not record it by design"), and
+self-reported claims NEVER light an
+outcome badge (claim-only runs read "Claimed complete; verification
+evidence not observed").
 `/stats` ships the additive verification/rework/tool-call metrics with
-per-metric sample-and-gap denominators; token/cost display 「來源未提供」
-verbatim (the event contract carries none). Provenance family:
+per-metric sample-and-gap denominators; token/cost displayed the
+honest-absence line (v0.0.8 amended: the contract now OPTIONALLY carries
+`usage` — the "來源未提供 / source provided no token or cost data" line
+rides the SOURCE layer now, and real totals appear once the source
+supplies them; see the v0.0.8 section). Provenance family:
 `fixtures/synthetic/fullflow_home/` (dual-arm); acceptance walker:
 `.superpowers/sdd-v0071/e2e_v0071.py` (owner brief §8 DoD 1–10, evidence
 line per clause, two consecutive green runs).
+
+### Advanced observability + full-English UI (v0.0.8)
+
+Two faces, one release (CHANGELOG v0.0.8, rulings 1B/2A/3A/4A):
+
+- **All rendered UI copy is English** (frontend + backend on-the-wire
+  strings): zero CJK and zero parenthetical-explanation microcopy in the
+  chrome — meaning rides badge shape, panel position, tier chips,
+  `title` attributes and the single-line-truncate system. Demo/corpus
+  DATA stays verbatim (a translation of your sessions would be a
+  fabrication). zh→EN vocabulary: `docs/copy-en.md` + CHANGELOG §v0.0.8
+  terminology table.
+- **Token & cost observability**: the terminal `run_status` payload gained
+  an OPTIONAL `usage` object (import arm reads Hermes
+  `session_model_usage`; replay-stable — same-DB re-import lands
+  all-duplicate, byte-identical). The Stats page grew a seventh card,
+  **Token & Cost**: input / output / cache read / reasoning columns,
+  estimated vs actual cost, `n runs with usage | missing m`. Absent ≠ 0:
+  a source that never reports usage shows the single line "Source provided
+  no token or cost data." and is counted in `missing_n`; live-pushed runs
+  keep their usage-less terminal fact (final consistency via the import
+  arm) — the three usage semantics (first-arrival fact / twin run_status
+  facts / conflict-not-backfill) are declared verbatim in the CHANGELOG.
+- **Stats page, six new analytics faces** (all read-time derivation,
+  honest absence per face): *Tool performance* (Calls/Ok/Failed/
+  Unanswered/P50 per tool — pending is a third state, never a failure);
+  *Worker performance* (status fold over delegated streams);
+  *Failure facets* (exit-code histogram, stage-marker counts, failed
+  verifications — counts only, no cause vocabulary per ruling 4A);
+  *Bottleneck* (slowest step/tool by the same nearest-rank p50, rework
+  hotspots as sequence-recovery counts); *Trends* (pure inline SVG,
+  hourly ≤7 days / daily beyond; every bucket in range ships — a
+  carrier-less bucket breaks the line with a hollow ring, an observed zero
+  is a filled dot on the baseline); *Tokens* (server-canonical totals).
+  These faces carry no event ids, so they offer no click-to-events
+  expansion — honest absence; the carrier-backed drills (evidence rows,
+  raw hops) expand exactly as before. `/stats` stays a heavy aggregate:
+  ride the list-invalidate beat, never poll.
+- **Interpretation evidence list** is collapsed behind a disclosure button
+  by default (progressive-disclosure directive, Roy 12/04).
+- Acceptance walker: `.superpowers/sdd-v008/e2e_v008.py` (DoD ①–⑤, two
+  consecutive green runs). Release label **0.0.8** (trio;
+  `contract_version` stays 0.0.3 — additive, ADR-0004).
 
 ### Demo dataset generator (v0.0.4 T4)
 
@@ -174,8 +232,9 @@ unrecognized, non-dev, failed, running (unterminated) and a transcript-
 pruned run (honest `unknown` — never defaulted to done). Timestamps
 spread over 30 days deterministically from `--seed` (default 42).
 Dataset ids carry the anchored `demo:` grammar the `/stats`
-`synthetic_datasets` probe matches — the dashboard's 「示範資料（合成，
-經正常匯入管線）」 banner is driven by that field ONLY.
+`synthetic_datasets` probe matches — the dashboard's "Demo data —
+synthetic, through the normal import pipeline" banner is driven by that
+field ONLY.
 
 ```sh
 python3 -m argus.demo seed ./argus-data --count 10   # seed a store
@@ -208,13 +267,13 @@ artifact, contents verbatim). Run `docker compose -f docker/compose.yml up
 - **Display redaction is not transport security.** The dashboard masks
   common credential formats (Bearer/AKIA/ghp_/xox…/PEM headers/`password":`)
   at RENDER time only (RunDetail evidence payloads, with an honest
-  per-run 「顯示未遮罩原文」 toggle). The HTTP transport itself is plain,
+  per-run "Show unmasked raw text" toggle). The HTTP transport itself is plain,
   unauthenticated loopback — anyone on the machine who can reach the
   endpoint sees the raw store. That is the local-first trust model: the
   endpoint is reached only by parties you already trust. TLS/auth is the
   v1.0.0 authentication-boundary item (ROADMAP), not this version's claim.
 - **SSE token honesty.** `GET /api/v1/stream` carries NO token and no
-  credential of any kind. The UI 「直播中」 state means exactly
+  credential of any kind. The UI "Live" state means exactly
   "subscription to this datasource's endpoint succeeded" — never
   "authenticated secure channel". Whoever can reach the endpoint can
   subscribe to the full event stream.
