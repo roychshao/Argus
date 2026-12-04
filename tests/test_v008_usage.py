@@ -297,6 +297,73 @@ def test_two_stores_from_same_home_bit_identical(tmp_path):
         sb.close()
 
 
+#: F-T1-R1 mechanism nail. Rows 1-2 deliberately SHARE the full ORDER BY
+#: key (session_id, model, billing_provider) — the tie case — and row 3
+#: completes a unique-key tier sequence whose naive float SUM is
+#: order-sensitive: (0.1+0.2)+0.3 == 0.6000000000000001 but
+#: (0.3+0.2)+0.1 == 0.6 (verified probe, SQLite 3.46.1).
+PERM_ROWS = [
+    # (session_id, model, provider, in, out, cr, cw, rt, est, act, source)
+    ("u-root", "m-a", "openai-api", 10, 1, 0, 0, 0, 0.1, None, "api"),
+    ("u-root", "m-a", "openai-api", 20, 2, 0, 0, 0, 0.2, None, "api"),
+    ("u-root", "m-b", "openai-api", 30, 3, 0, 0, 0, 0.3, None, "api"),
+]
+
+
+def test_two_homes_opposite_insertion_order_bit_identical(tmp_path):
+    """F-T1-R1: the ORDER BY in _session_usage (hermes.py) is load-bearing,
+    pinned at the MECHANISM face, not only at the observable face.
+
+    Two homes carry the SAME logical usage rows but INSERT them in
+    OPPOSITE physical order. With the sort, the canonical
+    (session_id, model, billing_provider) accumulation order is identical
+    and the two stores' run_status payload dumps are byte-equal. Without
+    the sort, SQLite returns rowid (physical) order, the float SUM runs
+    forward vs reversed, and the est tier diverges
+    0.6000000000000001 vs 0.6 — this test goes RED if the ORDER BY is
+    bypassed (mutation-proven; the same-DB tests above cannot see that
+    because one home has one physical order either way).
+
+    Tie-case note (recorded choice): the ORDER BY key is a total order ONLY
+    while (session_id, model, billing_provider) is unique — true in the
+    real state.db table, ABSENT in the synthetic USAGE_TABLE_DDL here.
+    SQLite's sorter is not stable across equal keys (probe: reversed
+    insertion returns the pair as [0.2, 0.1]), so determinism under a tie
+    rests on IEEE-754 ADDITION COMMUTIVITY, not on key order: rows 1-2 tie
+    and only swap the FIRST two addends, and (a+b)+c == (b+a)+c bit-for-bit,
+    so the dumps stay byte-equal under either tie order. Chosen option:
+    documented tie behavior + this pin, NOT a code-level secondary sort —
+    a tie of >=3 rows with DISTINCT real values could still diverge under
+    any physical order, and that shape is unreachable in the real table by
+    its uniqueness constraint; the minimal honest nail is the pairwise tie
+    plus the note, leaving production code untouched in this test-only
+    blade."""
+    home_a = usage_home(tmp_path / "a", PERM_ROWS)
+    home_b = usage_home(tmp_path / "b", list(reversed(PERM_ROWS)))
+    sa, sb = Store(tmp_path / "a.db"), Store(tmp_path / "b.db")
+    try:
+        ra = import_home(sa, home_a, dataset_id="du")
+        rb = import_home(sb, home_b, dataset_id="du")
+        assert ra["accepted"] > 0 and rb["accepted"] > 0
+        assert ra["rejected"] == 0 and rb["rejected"] == 0
+        da = json.dumps(status_payloads(sa), sort_keys=True)
+        db_ = json.dumps(status_payloads(sb), sort_keys=True)
+        assert da == db_, ("insertion-order permutation changed the usage "
+                           "SUM — the ORDER BY in _session_usage is gone "
+                           "or broken")
+        # bind the mechanism without needing the mutation: the pinned dump
+        # must carry the FORWARD canonical accumulation of the est tier
+        # (reversed physical order without the sort would dump 0.6)
+        for store_ in (sa, sb):
+            (payload,) = [p for r, p in run_status_by_run(store_)
+                          if r == "u-root"]
+            assert payload["usage"]["estimated_cost_usd"] == 0.1 + 0.2 + 0.3
+            assert payload["usage"]["input_tokens"] == 60
+    finally:
+        sa.close()
+        sb.close()
+
+
 def test_child_worker_status_never_carries_usage(store, tmp_path):
     home = usage_home(tmp_path, DEFAULT_ROWS)
     import_home(store, home, dataset_id="du")
