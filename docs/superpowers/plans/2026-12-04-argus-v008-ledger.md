@@ -10,3 +10,6 @@
 - T1 **settled**：fixer `5b3b91b`（test-only＋67 行；768+1 盤上復跑）；controller 突變抽驗（合法變體 ORDER BY sid,sid,sid＝ties 落入物理序）→ 新釘獨有紅、difflib 顯示正是 0.6000000000000001 分歧＝修復配方非裝飾。（註：首次探針為無效突變（SyntaxError），未計入證據，已以 compile 斷言重跑。）
 - 首個 shell-heredoc 突變探針教訓照紀律走（純 python 腳本檔＋compile 驗證＋assert 命中），已記。
 - **T2 dispatched**：BASE=5b3b91b；承載 F-T1-R2 原文（terminal run_status 取行規則＋stale-but-present 歸屬＋雙生 facts 併存形態）入 brief §Carry。
+- T2 review **REJECT**（F-T2-R1 MANDATORY：trends cohort 用字串 MIN 挑起始事件——混合 offset 的 contract-legal occurred_at 會漏算 run，sum(runs_n)≠totals.runs，A/B 證 v0.0.7.1 基線在此語料數值正確＝本刀回歸；R2/R3/R4 MINOR＝三個宣稱釘皆裝飾：FIRST-by-seq/強制鄰接/去重 突變全存活，核心法（never-erase/name-FIFO 本體/pending/interrupted/t5 收窄/單一 p50/零原因詞/R-B churn）經 reviewer 突變全部 ENFORCED）。盤上門：793+4 worktree 對帳 796+1、紅線六檔 byte-zero、RE-PIN hash ✓。
+- F-T2-R12 INFO：naive/aware 混库 stats 崩＝BASE 同崩，**先前存在**，非本刀（登記觀察；修法若複用既有 timestamp parse 路徑則順帶收編）。
+- Fix round dispatched（BASE 4d4756f）；re-review 需 R1 獨立 A/B 重探才算結案。
