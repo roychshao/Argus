@@ -76,6 +76,13 @@ from fixtures.fakeruntime import runtime as fake
 # ZERO diff, pinned in tests/test_storage_migration_v006.py). APP stays
 # at the BASE value ON PURPOSE: v0.0.6 T2 touches app.py in zero lines;
 # any drift there is the extension lie this hash exists to catch.
+# UPDATE v0.0.8 T6 (this blade, as the pin comment instructs): APP_BASE
+# re-pinned for the one-line FastAPI version bump 0.0.7.1->0.0.8 — release
+# label trio (query.RELEASE_VERSION + app.version + test_backend_api pin),
+# docs/ROADMAP.md「版本字串紅線例外」convention, same as the v0.0.7.1 T5
+# closeout above it. Route roster, middleware, and all behaviour untouched
+# (git diff of this blade vs d5e5132 = the version line + its comment);
+# STORAGE stays byte-zero vs refs/tags/v0.0.7.1^{commit} ON PURPOSE.
 # UPDATE v0.0.7.1 T5 (this blade, as the pin comment instructs): APP_BASE
 # re-pinned for the one-line FastAPI version bump 0.0.7->0.0.7.1 — release
 # label trio (query.RELEASE_VERSION + app.version + test_backend_api pin),
@@ -99,7 +106,7 @@ from fixtures.fakeruntime import runtime as fake
 STORAGE_BASE_SHA256 = (
     "aa00a7e6f8397cf2b4d379414da56aef32435ff525d8415a653146a2493d6723")
 APP_BASE_SHA256 = (
-    "a86be898a3d43e776b3f8af476d6bff334dc71f49d16f3d5f76da3e63fe4d3de")
+    "0aedc7d794ee6651980cfaf4edd6ae8d3e2191c024d52e9ae84b2f7412be0ea2")
 
 
 @pytest.fixture

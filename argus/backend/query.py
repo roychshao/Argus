@@ -101,7 +101,15 @@ CONTRACT_VERSION = "0.0.3"
 #: reason (see the in-file comment there); storage.py carries ZERO diff
 #: vs refs/tags/v0.0.7^{commit} (git-diff proof cited in the CHANGELOG —
 #: the storage plane ships no version stamp of its own to move).
-RELEASE_VERSION = "0.0.7.1"
+#: v0.0.8 T6 (this blade): 0.0.7.1 -> 0.0.8; contract key STAYS 0.0.3
+#: (Event Protocol + openapi touched ADDITIVE-ONLY under the owner-1B
+#: authorization, required lists byte-identical — ADR-0004). storage.py
+#: AND interpretation.py carry ZERO diff vs refs/tags/v0.0.7.1^{commit}
+#: (git-diff proofs cited in the CHANGELOG v0.0.8 section) -> the
+#: PRODUCED_BY stamp deliberately STAYS @0.0.7.1: v0.0.8 moved no scan
+#: logic, so the v0.0.7 precedent ("the stamp rides the scan logic, not
+#: the release label") applies verbatim.
+RELEASE_VERSION = "0.0.8"
 
 #: raw_ref grammar, storage-policy §1/§2
 _RAWREF_PREFIX = "raw://"
