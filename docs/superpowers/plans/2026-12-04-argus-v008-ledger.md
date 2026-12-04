@@ -23,3 +23,5 @@
 - T3 review **REJECT→fix round**（F-T3-R1 reason 譯文漏 cost 範疇＝設計繼承缺陷、F-T3-R2 掃描臂缺口（parent carrier #5/#10 lane2）；其餘全 CLEAN：52 標題 52/52 逐字＋雙腿突變殺、§14 零矛盾、negation/單向/完整性暗示零走樣）。
 - Controller RULING（R1＋R3 併案）：最終文案＝`Source provided no token or cost data.`——來源層措辭，因 1B 後契約**可能**已帶 usage，「契約無欄位」雙語皆過時。fixer dispatched（AST 掃描升級＋RE-PIN 同刀）。
 - T4 brief 就緒（含 stale-fixture 三點位 re-pin＋共用術語表＋括號法）。T4＝T3 結算後派。
+- T3 fix `af93316` **bounded 結算**（配方＝reviewer 實證＋controller ruling）：reason 單點＝`Source provided no token or cost data.`、RE-PIN `68f4c86f…` 盤上復算等值、AST 掃描雙皮帶（parent 渲染腿＋全域字面量清掃，exclusions 宣告 demo/steps regex）、reviewer 突變現死 2 處（原 0）、809+1 盤上復跑、web/ 零動。F-T3-R3 併入本刀（過時括號來源層化）。T3 **settled**。
+- **T4 dispatched** BASE=af93316（前端 312 字串＋括號退場＋stale-fixture re-pin×3＋copy.test.ts 掃描釘）。
