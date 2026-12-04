@@ -38,3 +38,5 @@
 - **T5 dispatched**（BASE=933538a；brief 含 §5 層次化＋InterpretationPanel 收合落點＋SVG 手繪＋缺≠0＋token 常數逐字釘＋F-T4-R3 雙載正確事實）。
 - T5 implementer DONE `9bd80e6`（BASE 933538a）：六面消費＋原創 SVG（null=空心環/0=實點、退化四態釘有限性）＋InterpretationPanel 默認收合（render 釘＋量測 236px→1142px）＋tokens 卡跨語言逐字釘（源碼掃 query.py 常數）。vitest 536/536、pytest 809+1 零動、web/+docs/ 外 0 檔。deviation 一則：empty-state 措辭被 brief 常數逐字令取代（已宣告）。**宣稱待驗**：stats 面無 event-id 載體→無展開（reviewer 將自探 /stats 形態裁決，若矛盾升 MANDATORY——關係 ROADMAP Acceptance「所有數字可展開」）。
 - T5 reviewer dispatched（七項含 @2 三突變、@5 層次豁免裁量、@6 展開誠實實探）。/tmp 已清至 47%。
+- T5 review **APPROVE_WITH_MINORS**：R1 MANDATORY（tokens 總值「就地加欄」偽造態存活＝fixture 巧合加總；測試面修復刀已派）、R2 MINOR（粒度詞視圖層釘缺；同刀收）。**R5 好消息**：reviewer 自探 HEAD /stats 六面零 event-id 載體（僅 descriptor step_id）→無展開＝誠實缺席、ROADMAP Acceptance 不升案。R6：pytest 809+1（worktree 需拷 fixtures/real 落區否則 806+4 環境性 skip——結算對帳用）。
+- **R-line（§5 豁免裁決，採 reviewer R4 建議補記）**：Stats 落頁＝聚合總覽面→視同 Overview 豁免；by_tool 全表不折疊現況接受（8 列量級、表即主資訊非堆細節），工具基數成長時再列觀察。RunDetail 的 'Overview' zone-1 與此豁免語意不同，文件用詞由 T6 README 負責區分。
