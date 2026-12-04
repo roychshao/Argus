@@ -25,3 +25,4 @@
 - T4 brief 就緒（含 stale-fixture 三點位 re-pin＋共用術語表＋括號法）。T4＝T3 結算後派。
 - T3 fix `af93316` **bounded 結算**（配方＝reviewer 實證＋controller ruling）：reason 單點＝`Source provided no token or cost data.`、RE-PIN `68f4c86f…` 盤上復算等值、AST 掃描雙皮帶（parent 渲染腿＋全域字面量清掃，exclusions 宣告 demo/steps regex）、reviewer 突變現死 2 處（原 0）、809+1 盤上復跑、web/ 零動。F-T3-R3 併入本刀（過時括號來源層化）。T3 **settled**。
 - **T4 dispatched** BASE=af93316（前端 312 字串＋括號退場＋stale-fixture re-pin×3＋copy.test.ts 掃描釘）。
+- **指令改道（Roy 12/04，非幻覺）**：「前端 UI 層次化、不得一屏堆多資訊、Overview 豁免」→ steer 已注入 T4（canonical 全文＝steer 記錄＋設計書 §5）；T4 邊界＝轉譯面順手層次化、重設計需求走 report「Hierarchy conflicts」→路由。T5 brief 生成時 §5 直接進 binding。

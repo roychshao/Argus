@@ -71,3 +71,7 @@
 - **2A**：52 條 descriptor 標題→SKILL.md 英文逐字（provenance 矛盾修復）。
 - **3A**：demo/合成語料維持原樣（資料非文案）。
 - **4A**：failure analysis＝計數/分佈面，原因歸屬不做（鐵律沿用）。
+
+## 5. 指令增補（Roy 12/04，T4 在飛時 steer 注入）
+
+**前端 UI 層次化**：除 Overview 頁豁免外，任何畫面不得一開始就呈現大量資訊——漸進揭露：主要資訊默認可見，次要細節收進既有交互載體（展開抽屜／分頁／row-expand／title／tier chip），不新增 UI 概念族。與 §4 括號退場同哲學：語意由呈現結構承載。落地分界：T4 對其正在轉譯之畫面順手層次化（不动版面拓撲）；超出文案面之重設計需求＝T4 report「Hierarchy conflicts」清單→ controller 路由 T5 或獨立 amendment 刀。
