@@ -34,3 +34,5 @@
 - T4 fix `01d2e58`（test-only 兩檔＋18/−4）：修者**偏離 reviewer 處方**並帶反例（=-only 過濾器殺 3 種合法碼渣形：`&&`/`||` 控制流、as-cast 減式…）→ 改精緻过滤器；survivor 突變現死（對照組 ab6611d 存活復現）。**偏離需獨立覆核**：scoped re-review dispatched，五突變指令含「散文中合法出現 as/分號＋括號」的逆向漏洞探針。
 - T4 re-review **REJECT（fix scope）**：M1 逆探針（散文含 'as'＋括號後綴）存活＝盲點改名未關→F-T4-R7 MANDATORY；餘項全閉（偏離屬實被強制、R2 byte-equal、範圍純淨）。reviewer 自带驗證過的 ~4 行修法（raw-set 括号掃描＋按括號內容判碼渣）。
 - Fix round 2 dispatched（reviewer own recipe；四突變 kill-proof 必附）。結算方式：controller 重放 M1 一次即 bounded（配方出處＝reviewer /tmp 實證，符合例外條款）。
+- T4 fix round 2 `933538a` **bounded 結算**：四突變 kill-proof（M1/M4 死、M2/M3 保持死、控制組引 reviewer 實證）＋vitest 499×2（主樹＋乾淨 worktree）＋範圍單檔。controller 重放 M1：首發探針**自身錨點錯誤**（注入落在文字段外→假綠，不計證據）；修正注入形態（git diff 驗證落點）後 M1 於 933538a **死**（FAIL 於 scan (c) copy.test.ts:215）——與修者證據一致。T4 **settled**（3 commits af93316..933538a 範圍）。
+- **T5 dispatched**（BASE=933538a；brief 含 §5 層次化＋InterpretationPanel 收合落點＋SVG 手繪＋缺≠0＋token 常數逐字釘＋F-T4-R3 雙載正確事實）。
