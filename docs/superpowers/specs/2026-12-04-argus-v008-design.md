@@ -75,3 +75,12 @@
 ## 5. 指令增補（Roy 12/04，T4 在飛時 steer 注入）
 
 **前端 UI 層次化**：除 Overview 頁豁免外，任何畫面不得一開始就呈現大量資訊——漸進揭露：主要資訊默認可見，次要細節收進既有交互載體（展開抽屜／分頁／row-expand／title／tier chip），不新增 UI 概念族。與 §4 括號退場同哲學：語意由呈現結構承載。落地分界：T4 對其正在轉譯之畫面順手層次化（不动版面拓撲）；超出文案面之重設計需求＝T4 report「Hierarchy conflicts」清單→ controller 路由 T5 或獨立 amendment 刀。
+
+## 6. UI/UX Redesign 增補（Roy 12/04 指令書＝canonical；mockups 已批為 style/IA anchor）
+
+**性質**：Layout＋Information Architecture 重組，非配色調整。色板教義不動（white-first、gruvbox、棕=重要互動、零 SaaS 藍）；新增設計系統刻度：Typography 六級（26 display / 19 h1 / 16 h2 / 13 body / 12 small / 10.5 caps-label，數字 tabular）；Spacing 4/8/16/26；Section 系統＝大寫微標籤＋髮絲分隔線＋Panel，**降低 Card 使用密度**（card 只承載真邊界語意）；狀態色雙載規則不動。
+**Dashboard**＝四區 12-col：①連續不等寬 KPI 帶（Total+組成棒｜Success｜Failure｜P50/avg｜Tokens 誠實態）②Trends（座標/圖例/tooltip/空態）＋Methodology＋Run status ③Tool/Worker performance ④Failure analysis／Bottlenecks／Rework。禁同質小卡陣列。
+**Runs Explorer**＝表格主介面（名稱/狀態/方法論/Runtime/Duration/Started）＋搜尋/篩選 chip；master-detail ≥1280，未選中＝指引面板非空白；窄屏分頁式。
+**Run Detail**＝六區：Summary／Workflow 雙軌時間比例軌道（run 軌＋stage 段，可點擊過濾）／Events（按 kind 摺疊密度）／Event Inspector（行內展開、禁 modal、evidence 錨點可跳 canonical）／Artifacts 三態軌道／Methodology Analysis（右欄，verification 表格化）。
+**鐵律承接**：後端/storage/事件契約/API schema 零動；指標定義零動；缺≠0 語義零動；EN only；既有行為測試保留（版面釘隨刀翻新须有理由）；三張 anchor 中數值為 demo 實取，實作接真 API。
+**刀路 R1–R5（plan 已增補）**：R1 design-system 層（tokens/theme/共用元件）→ R2 Dashboard → R3 Runs → R4 Run Detail → R5 響應式矩陣＋一致性檢查＋收尾重驗。批准包重出（v0.0.8 含重設計一併批）。
