@@ -1526,8 +1526,23 @@ def stats_view(store: Store) -> dict:
     # already states (<= 7 days = hour, > 7 days = day; plan Task 2 —
     # the span law, never the wall-clock now).
     trends = {"granularity": "hour", "buckets": []}
-    if since is not None and until is not None:
-        since_dt, until_dt = _parse_ts(since), _parse_ts(until)
+    # F-T2-R1 (v0.0.8 T2 fix round): the trends RANGE seeds from the
+    # PARSED extremes of the event clock — min/max over event_times —
+    # NEVER from _parse_ts(since): the `window` face's `since` is the
+    # lexicographic MIN of the raw SQL strings, and with contract-legal
+    # MIXED UTC offsets a chronologically EARLIER run (20:00+08:00 ==
+    # 12:00Z) sorts LATER as a string than "13:00:00+00:00" — the cohort
+    # would silently drop it and falsify the declared law
+    # sum(runs_n) == totals.runs / sum(failed_n) == by_status.failed
+    # (pinned by test_trends_mixed_offset_cohort_equality). Every cohort
+    # value (run START, usage facts, tool calls) IS a canonical event
+    # time, so min(event_times) contains them ALL by construction and
+    # the 7-day granularity span rides the same corrected range. The
+    # `window` DISPLAY face below keeps its string-MIN `since` —
+    # untouched legacy shape. Empty event clock -> existing degrade path
+    # (hour, no buckets), unchanged.
+    if event_times:
+        since_dt, until_dt = min(event_times), max(event_times)
         granularity = ("hour" if (until_dt - since_dt)
                        <= timedelta(days=7) else "day")
         step = (timedelta(hours=1) if granularity == "hour"

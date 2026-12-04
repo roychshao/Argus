@@ -35,7 +35,15 @@ MUTATION KNIVES this file must catch:
       call) -> ok_n/dur RED;
   (d) folding interrupted into done -> worker_perf RED;
   (e) dropping empty trend buckets -> boundaries tests RED;
-  (f) 0 instead of null for absent tokens -> knife on the no-usage store.
+  (f) 0 instead of null for absent tokens -> knife on the no-usage store;
+  (g) FIRST-by-seq usage twin (mutant M1a / F-T2-R2) ->
+      test_twin_double_carrying_run_takes_last_by_seq RED;
+  (h) forced seq-ADJACENCY by_tool pairing (mutant M5 / F-T2-R3) ->
+      test_by_tool_pairing_never_assumes_seq_adjacency RED;
+  (i) exit_code_hist per-record (no event dedup; mutant M6 / F-T2-R4) ->
+      test_exit_code_hist_re_quoted_result_event_counts_once RED;
+  (j) trends range seeded from the string-MIN `since` (F-T2-R1 bug) ->
+      test_trends_mixed_offset_cohort_equality RED.
 """
 import hashlib
 import json
@@ -196,6 +204,39 @@ def test_twin_selection_never_double_counts(ucorpus):
     assert body["totals"]["by_status"]["done"] == 2   # run status law intact
 
 
+def test_twin_double_carrying_run_takes_last_by_seq(client):
+    """KNIFE (g) = review mutant M1a (F-T2-R2): BOTH twins carry usage —
+    111 at seq 1, 222 at seq 500 (probe-C shape with a usage-BEARING
+    backfill). The LAST-BY-SEQ carrying fact wins, contributes exactly
+    ONCE, and its OWN occurred_at places the tokens bucket; the dropped
+    earlier fact's keys never leak in. A FIRST-by-seq mutant reddens
+    this pin on both faces.
+    Corpus dc1 (2026-12-01 UTC): started 10:00:00 / done+usage{in:111,
+    out:11} @10:01 (seq1) / done+usage{in:222} @11:01 (seq500)."""
+    post_ok(client, batch(
+        mk_event("dc1", 0, kind="run_started", payload={"title": "dc1"},
+                 ts="2026-12-01T10:00:00+00:00"),
+        mk_event("dc1", 1, kind="run_status",
+                 payload={"status": "done",
+                          "usage": {"input_tokens": 111,
+                                    "output_tokens": 11}},
+                 ts="2026-12-01T10:01:00+00:00")))
+    post_ok(client, batch(
+        mk_event("dc1", 500, kind="run_status",
+                 payload={"status": "done",
+                          "usage": {"input_tokens": 222}},
+                 ts="2026-12-01T11:01:00+00:00")))
+    body = stats(client)
+    assert body["tokens"]["input"] == 222       # LAST, never 111, never 333
+    assert body["tokens"]["output"] is None     # selected fact lacks it:
+                                                # absent != the dropped twin's 11
+    assert body["tokens"]["n_runs_with_usage"] == 1
+    assert body["tokens"]["missing_n"] == 0
+    by_ts = {b["ts"]: b for b in body["trends"]["buckets"]}
+    assert by_ts["2026-12-01T10:00:00+00:00"]["tokens_in"] is None
+    assert by_ts["2026-12-01T11:00:00+00:00"]["tokens_in"] == 222
+
+
 def test_missing_map_token_cost_honest_when_usage_present(ucorpus):
     """present-but-stale doctrine (F-T1-R2): the legacy reason string may
     only ship when the store truly observed NOTHING. u2/u3 carry a
@@ -332,6 +373,35 @@ def test_pending_call_counts_never_silently_fail(btcorpus):
     assert rows["terminal"]["calls"] == 3
     assert rows["terminal"]["calls"] - rows["terminal"]["ok_n"] \
         - rows["terminal"]["fail_n"] == 1        # the pending one
+
+
+def test_by_tool_pairing_never_assumes_seq_adjacency(client):
+    """KNIFE (h) = review mutant M5 (F-T2-R3): the answer is NOT
+    seq-adjacent to its call — call alpha (seq1), call beta (seq2),
+    result alpha (seq3) INTERLEAVED. Name-FIFO pairs alpha correctly
+    (ok_n 1, dur 4000) and leaves beta the pending third state; a
+    forced-adjacency pairing (`call.seq == result.seq - 1`) either
+    never pairs alpha or misroutes the result to beta — both redden
+    this pin. Corpus ix1 (2026-12-05 UTC), single main stream."""
+    def ev(seq, kind, payload, ts):
+        return mk_event("ix1", seq, kind=kind, payload=payload, ts=ts)
+    post_ok(client, batch(
+        ev(0, "run_started", {"title": "ix"}, "2026-12-05T10:00:00+00:00"),
+        ev(1, "tool_call", {"name": "alpha", "args_excerpt": "{}"},
+           "2026-12-05T10:00:01+00:00"),
+        ev(2, "tool_call", {"name": "beta", "args_excerpt": "{}"},
+           "2026-12-05T10:00:02+00:00"),
+        ev(3, "tool_result", {"name": "alpha", "ok": True,
+                              "text_excerpt": "a"},
+           "2026-12-05T10:00:05+00:00"),
+        ev(4, "run_status", {"status": "done"},
+           "2026-12-05T10:00:06+00:00")))
+    assert stats(client)["by_tool"] == [
+        {"name": "alpha", "calls": 1, "ok_n": 1, "fail_n": 0,
+         "p50_ms": 4000},
+        {"name": "beta", "calls": 1, "ok_n": 0, "fail_n": 0,
+         "p50_ms": None},                 # pending: absent != fail (law)
+    ]
 
 
 def test_bottleneck_slowest_tool_is_p50_based(btcorpus):
@@ -522,6 +592,72 @@ def test_exit_code_hist_counts_each_result_event_once(ffcorpus):
     assert sum(hist.values()) == 2
 
 
+def test_exit_code_hist_re_quoted_result_event_counts_once(client, store):
+    """KNIFE (i) = review mutant M6 (F-T2-R4): ONE result event quoted by
+    TWO verification records — a compound command (`ruff check . &&
+    pytest -q`) matches the lint AND test check classes, so
+    derive_verifications emits two (check, command) records whose
+    evidence BOTH carry the same result event's structured exit_code.
+    The dedup law counts the OBSERVATION once (event_id); a per-record
+    mutant that drops the setdefault yields {"0": 2} — RED here.
+    Corpus q1 (2026-12-08): started / call(terminal, twin tool_calls) /
+    result(ok, twin exit_code 0) / done. records_total == 2 proves the
+    re-quote surface actually exists (a corpus degraded to one record
+    would make the dedup decorative again)."""
+    from argus.backend.ingest import ingest_events
+
+    cmd = json.dumps({"command": "ruff check . && pytest -q"})
+    e_start, e_call, e_res, e_end = (new_event_id() for _ in range(4))
+
+    def evt(seq, kind, payload, eid, ts):
+        return {"event_id": eid, "occurred_at": ts,
+                "source": {"runtime": "hermes", "native_id": f"n{seq}",
+                           "native_type": "message",
+                           "raw_ref": f"raw://h/{eid}"},
+                "trace": {"run_id": "q1"}, "seq": seq, "kind": kind,
+                "payload": payload}
+
+    def twin(eid, ts, payload):
+        return {"ref": f"raw://h/{eid}",
+                "raw": {"raw_id": f"raw://h/{eid}", "received_at": ts,
+                        "dataset_id": "h", "runtime": "hermes",
+                        "native_id": eid[:8], "payload": payload}}
+
+    events = [
+        evt(0, "run_started", {"title": "q1"}, e_start,
+            "2026-12-08T00:00:00+00:00"),
+        evt(1, "tool_call", {"name": "terminal", "args_excerpt": cmd},
+            e_call, "2026-12-08T00:00:01+00:00"),
+        evt(2, "tool_result", {"name": "terminal", "ok": True,
+                               "text_excerpt": "5 passed in 0.30s"},
+            e_res, "2026-12-08T00:00:02+00:00"),
+        evt(3, "run_status", {"status": "done"}, e_end,
+            "2026-12-08T00:00:03+00:00"),
+    ]
+    twins = [
+        twin(e_start, "2026-12-08T00:00:00+00:00", events[0]),
+        twin(e_call, "2026-12-08T00:00:01+00:00",
+             {"role": "assistant", "content": "",
+              "tool_calls": json.dumps([{"id": "tq1", "function": {
+                  "name": "terminal", "arguments": cmd}}])}),
+        twin(e_res, "2026-12-08T00:00:02+00:00",
+             {"role": "tool",
+              "content": json.dumps({"output": "All checks passed!\n"
+                                                 "5 passed in 0.30s",
+                                     "exit_code": 0, "error": None})}),
+        twin(e_end, "2026-12-08T00:00:03+00:00", events[3]),
+    ]
+    status, out = ingest_events(
+        store, {"events": events, "origin": "historical_import",
+                "_raw_twins": twins})
+    assert status == 200, out
+    body = stats(client)
+    assert body["verification"]["records_total"] == 2   # two record legs
+    hist = body["failure_facets"]["exit_code_hist"]
+    assert hist == {"0": 1}          # ONE event, TWO quotes == count 1
+    assert sum(hist.values()) == 1
+
+
 def test_failure_facets_empty_store_is_empty_maps(client):
     ff = stats(client)["failure_facets"]
     assert ff == {"exit_code_hist": {}, "failed_verifications": 0,
@@ -642,6 +778,45 @@ def test_trends_failed_n_is_start_cohort_sum_matches_totals(client):
     assert sum(b["runs_n"] or 0 for b in buckets) == body["totals"]["runs"]
     assert sum(b["failed_n"] or 0 for b in buckets) == \
         body["totals"]["by_status"]["failed"]
+
+
+def test_trends_mixed_offset_cohort_equality(client):
+    """F-T2-R1 (MANDATORY): contract-legal MIXED offsets — r1 starts
+    20:00+08:00 (== 12:00Z, chronologically EARLIEST but lexicographically
+    LATER than "13:00:00+00:00") and fails 20:30+08:00; r2 starts
+    13:00+00:00, done 14:00+00:00. The trends RANGE must seed from the
+    PARSED extremes of the event clock, so the r1 cohort member is never
+    silently dropped: sum(runs_n) == totals.runs == 2 and sum(failed_n)
+    == by_status.failed == 1. Seeding from _parse_ts(string-MIN since) —
+    the F-T2-R1 bug — yields buckets [13:00, 14:00] with sums 1/0 (RED).
+    The `window` DISPLAY face keeps its string-MIN since, untouched."""
+    post_ok(client, batch(
+        mk_event("mo1", 0, kind="run_started", payload={"title": "mo1"},
+                 ts="2026-12-01T20:00:00+08:00"),
+        mk_event("mo1", 1, kind="run_status", payload={"status": "failed"},
+                 ts="2026-12-01T20:30:00+08:00")))
+    post_ok(client, batch(
+        mk_event("mo2", 0, kind="run_started", payload={"title": "mo2"},
+                 ts="2026-12-01T13:00:00+00:00"),
+        mk_event("mo2", 1, kind="run_status", payload={"status": "done"},
+                 ts="2026-12-01T14:00:00+00:00")))
+    body = stats(client)
+    buckets = body["trends"]["buckets"]
+    assert body["totals"]["runs"] == 2
+    assert body["totals"]["by_status"]["failed"] == 1
+    assert sum(b["runs_n"] or 0 for b in buckets) == body["totals"]["runs"]
+    assert sum(b["failed_n"] or 0 for b in buckets) == \
+        body["totals"]["by_status"]["failed"]
+    # range opens at the PARSED min (12:00Z == 20:00+08:00), hour
+    # granularity (2h span): 12:00 mo1-start, 13:00 mo2-start, 14:00 mo2-end
+    assert [b["ts"] for b in buckets] == [
+        "2026-12-01T12:00:00+00:00", "2026-12-01T13:00:00+00:00",
+        "2026-12-01T14:00:00+00:00"]
+    assert buckets[0]["runs_n"] == 1 and buckets[0]["failed_n"] == 1
+    assert buckets[1]["runs_n"] == 1 and buckets[1]["failed_n"] == 0
+    # window display face: legacy lexicographic string MIN stays put
+    assert body["window"]["since"] == "2026-12-01T13:00:00+00:00"
+    assert body["window"]["until"] == "2026-12-01T14:00:00+00:00"
 
 
 # ------------------------------------------------- determinism + purity
