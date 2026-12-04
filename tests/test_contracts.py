@@ -655,6 +655,13 @@ def test_stats_response_amendment_is_additive_only():
                 "tool_calls_total", "avg_step_duration_ms", "missing"):
         assert key in sch["properties"], key
         assert key not in sch["required"], EDITABLE_EXCUSE
+    # v0.0.8 T2 (stats deepening, same R7 discipline): SIX more optional
+    # faces join the same StatsResponse exclusion — required untouched,
+    # base five byte-frozen above, additionalProperties false stays on.
+    for key in ("by_tool", "worker_perf", "failure_facets", "bottleneck",
+                "trends", "tokens"):
+        assert key in sch["properties"], key
+        assert key not in sch["required"], EDITABLE_EXCUSE
 
 
 def test_run_status_payload_amendment_is_additive_only():

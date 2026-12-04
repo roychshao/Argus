@@ -35,7 +35,7 @@ import base64
 import bisect
 import json
 import re
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 
 from .. import steps
 from ..artifacts_grammar import ARTIFACT_TOOLS, ARTIFACT_KIND_FILE, artifact_candidates
@@ -1109,6 +1109,122 @@ def _methodology_bucket(rec: dict | None) -> str:
     return "unrecognized"
 
 
+# ------------------------------------------------- v0.0.8 T2 deep-aggregates
+#
+# All SIX new faces are PURE read-time derivations over the SAME per-run
+# facts the v0.0.7.1 stats loop already walks (R-B iron law: zero storage
+# writes, zero new get_raw — the v0071 spy test pins the one-sweep shape).
+# Cross-runtime comparison is deliberately NOT done (plan T2 Interfaces).
+
+def _p50_nearest_rank(durations: list[int]) -> int | None:
+    """The pinned p50 of v0.0.4 duration: NEAREST-RANK over the SORTED
+    values, 1-based rank ceil(0.5*n) -> index (n-1)//2 — the lower middle
+    on even n, never interpolated (Review Focus 4: one law, every face)."""
+    if not durations:
+        return None
+    return sorted(durations)[(len(durations) - 1) // 2]
+
+
+def _tool_perf_rows(events: list[dict]) -> list[dict]:
+    """by_tool pairing: the SAME name-FIFO discipline as _tool_rows /
+    _pair_tool_calls (the pairing key is the tool NAME — the canonical
+    plane carries no call id — and streams never cross, so a worker's
+    result never answers a main-stream call: NO seq-adjacency assumption).
+    Third-state honesty: ok None == no result observed for that call
+    (pending counts toward `calls`, never toward ok_n/fail_n — absent is
+    not a failure). dur_ms rides both timestamps of a PAIRED call/result;
+    an unparseable clock degrades to no measurement, never 0."""
+    rows: list[dict] = []
+    for _wid, evs in _worker_groups(events):
+        by_name: dict[str, list[dict]] = {}
+        for ev in evs:                          # evs are seq-ascending
+            if ev["kind"] == "tool_call":
+                name = str(ev["payload"].get("name", ""))
+                row = {"name": name, "ok": None, "dur_ms": None,
+                       "_answered": False, "_call_ts": ev["occurred_at"]}
+                rows.append(row)
+                by_name.setdefault(name, []).append(row)
+            elif ev["kind"] == "tool_result":
+                name = str(ev["payload"].get("name", ""))
+                open_rows = [r for r in by_name.get(name, [])
+                             if not r["_answered"]]
+                if open_rows:
+                    row = open_rows[0]
+                    row["_answered"] = True
+                    row["ok"] = bool(ev["payload"].get("ok", False))
+                    try:
+                        span = (_parse_ts(ev["occurred_at"])
+                                - _parse_ts(row["_call_ts"]))
+                        row["dur_ms"] = int(round(
+                            span.total_seconds() * 1000))
+                    except (TypeError, ValueError):
+                        pass                    # no clock: not measurable
+    for r in rows:
+        r.pop("_answered", None)
+        r.pop("_call_ts", None)
+    return rows
+
+
+def _usage_fact(events: list[dict]) -> tuple[str, dict] | None:
+    """THE TWIN SELECTION LAW (v0.0.8 T1 landed interface + F-T1-R2 carry,
+    binding for stats): a run can carry TWO run_status facts — the live
+    arm pushes NO usage, the import/reconcile arm backfills it, and first-
+    arrival-wins can land either one first (probe C: seq 2 with usage +
+    seq 500 without; probe A: import-first keeps a stale present value).
+
+    Resolution (documented, pinned by tests/test_v008_stats.py):
+      * run STATUS stays the standing terminal-event law — the LAST-BY-SEQ
+        run_status of the main group (_group_status; deliberately NOT
+        re-decided here).
+      * run USAGE is read from the LAST-BY-SEQ run_status fact whose
+        payload carries a NON-EMPTY usage object. The usage-carrying
+        fact beats a usage-less twin; a later usage-less backfill never
+        erases an earlier usage-bearing fact, and no run ever contributes
+        usage twice (n_runs_with_usage counts RUNS, not facts).
+      * absent != stale: an import-first stale present value counts as
+        PRESENT (the honesty duty is the v0.0.8 CHANGELOG declaration —
+        T6 carries it; stats never re-litigates it).
+    Returns (occurred_at, usage) for that fact, or None == no usage
+    anywhere in the run (tokens stay missing, never 0)."""
+    best: tuple[str, dict] | None = None
+    for ev in sorted(events, key=lambda e: e["seq"]):
+        if ev["kind"] != "run_status":
+            continue
+        usage = ev["payload"].get("usage")
+        if isinstance(usage, dict) and usage:
+            best = (ev["occurred_at"], usage)
+    return best
+
+
+def _floor_ts(dt: datetime, granularity: str) -> datetime:
+    """Bucket origin in UTC (lexicographic order is never assumed — the
+    aware datums floor explicitly)."""
+    dt = dt.astimezone(timezone.utc)
+    if granularity == "hour":
+        return dt.replace(minute=0, second=0, microsecond=0)
+    return dt.replace(hour=0, minute=0, second=0, microsecond=0)
+
+
+def _count_in(sorted_dts: list[datetime], lo: datetime,
+              hi: datetime) -> int:
+    """Half-open membership count [lo, hi) over a SORTED datetime list."""
+    return (bisect.bisect_left(sorted_dts, hi)
+            - bisect.bisect_left(sorted_dts, lo))
+
+
+def _sum_in(entries: list[tuple[datetime, int]], lo: datetime,
+            hi: datetime) -> int | None:
+    """Same membership law for value-carrying entries; NO entry == no
+    observation -> None (a token bucket with events but no usage fact is
+    ABSENT, not zero — the trends bucket law)."""
+    total, found = 0, False
+    for ts, value in entries:
+        if lo <= ts < hi:
+            total += value
+            found = True
+    return total if found else None
+
+
 def stats_view(store: Store) -> dict:
     """The whole-corpus snapshot behind GET /api/v1/stats. Cost note: one
     pass of per-run facts — identical read shape to walking /runs at
@@ -1141,6 +1257,33 @@ def stats_view(store: Store) -> dict:
       * token / cost — the event contract carries NO token or cost field
         (verified: the normalizer maps none); value null, n 0, missing_n
         = every run, reason 「來源未提供」 — an absent fact is never 0.
+    v0.0.8 T2 ADDITIVE deepening (plan Task 2; pure read-time, R-B):
+      * by_tool — tool_call/tool_result pairs over the SAME name-FIFO
+        discipline as _tool_rows (no seq-adjacency); calls counts every
+        call, ok_n/fail_n only what a result ANSWERED (pending == the
+        third state, never a silent fail); p50_ms = the pinned nearest-
+        rank over paired call->result latencies, null when unmeasured.
+      * worker_perf — worker groups only (main excluded), folded by the
+        standing STATUS_MAP (interrupted/timed_out -> failed — an
+        interrupted worker NEVER folds into done); runs_n counts worker
+        STREAMS, p50/avg over streams with both clocks.
+      * failure_facets — COUNTS and DISTRIBUTIONS only (exit_code_hist
+        per result event, failed_verifications, by_stage_kind over
+        stage_marker facts); ruling 4A: zero cause vocabulary.
+      * bottleneck — slowest_stage_p50 / slowest_tool = the p50-ordered
+        maxima of the populations the avg/by_tool already expose;
+        rework_hotspots counts order_notes by (from_phase, to_phase) —
+        a COUNT, never a causal claim.
+      * trends — buckets over the `window` span: <= 7 days = hour,
+        > 7 days = day. Runs bucket by START (cohort: sum(runs_n) ==
+        totals.runs, sum(failed_n) == by_status.failed); tool calls and
+        usage facts by their own event time. Every bucket in range
+        SHIPS; a carrier-less bucket is all-null (a 0 would claim an
+        observed zero).
+      * tokens — the T1 usage rollup via the TWIN SELECTION LAW
+        (_usage_fact): one run contributes the LAST-BY-SEQ usage-
+        CARRYING run_status fact; usage-less twins neither erase it nor
+        double-count it. Absent keys == null contributions, never 0.
     NOT event-driven: staleness rule for clients is in the openapi
     description (refetch on the list-invalidate cadence)."""
     by_status = {"done": 0, "running": 0, "failed": 0, "unknown": 0}
@@ -1160,6 +1303,23 @@ def stats_view(store: Store) -> dict:
     tool_calls_total = 0
     step_durations_ms: list[int] = []
     step_rows_measurable = 0        # descriptor rows seen (denominator)
+    # ---- v0.0.8 T2 accumulators (deep-aggregation faces; every derived
+    # sequence explicitly sorted at assembly — Review Focus: determinism
+    # under PYTHONHASHSEED 0/1).
+    tool_agg: dict[str, dict] = {}          # name -> {calls,ok_n,fail_n,durs}
+    worker_agg: dict[str, dict] = {}        # status_fold -> {runs_n,durs}
+    exit_hist: dict[int, int] = {}          # exit_code -> result-EVENT count
+    stage_kind_counts: dict[str, int] = {}  # stage_marker stage_kind -> n
+    step_dur_by_id: dict[str, list[int]] = {}
+    rework_notes: dict[tuple[str, str], int] = {}
+    event_times: list[datetime] = []        # every canonical occurred_at
+    start_times: list[datetime] = []        # run START cohort
+    failed_start_times: list[datetime] = [] # runs whose fold == failed
+    tool_call_times: list[datetime] = []
+    token_in_entries: list[tuple[datetime, int]] = []
+    token_out_entries: list[tuple[datetime, int]] = []
+    usage_sums: dict[str, int | float] = {}  # field -> corpus SUM (None-free)
+    n_runs_with_usage = 0
     first_ts = store.run_first_ts()                 # locked SQL (MIN face)
     for run_id in store.run_ids():                  # locked, deterministic
         f = _facts(store, run_id)                   # locked reads only
@@ -1175,12 +1335,82 @@ def stats_view(store: Store) -> dict:
         if f["started"] and main and main["ended"]:
             span = _parse_ts(main["ended"]) - _parse_ts(f["started"])
             durations_ms.append(int(round(span.total_seconds() * 1000)))
+        # ---- v0.0.8 T2: trends cohorts (runs are bucketed by START — a
+        # run occupies exactly ONE runs_n/failed_n bucket; tool calls and
+        # usage facts bucket by their OWN event time).
+        if f["started"]:
+            start_dt = _parse_ts(f["started"])
+            start_times.append(start_dt)
+            if f["status"] == "failed":
+                failed_start_times.append(start_dt)
+        # worker_perf: EVERY worker group of the run (main excluded —
+        # the run's own fold is totals.by_status territory); the status
+        # is already the folded last-by-seq worker_status of _facts
+        # (interrupted/timed_out -> failed — never folds into done).
+        for stage in f["stages"]:
+            if stage["name"] == "main":
+                continue
+            acc = worker_agg.setdefault(stage["status"],
+                                       {"runs_n": 0, "durs": []})
+            acc["runs_n"] += 1
+            if stage["started"] and stage["ended"]:
+                acc["durs"].append(int(round(
+                    (_parse_ts(stage["ended"])
+                     - _parse_ts(stage["started"])).total_seconds() * 1000)))
+        # by_tool: name-FIFO pairing over the run's groups (see
+        # _tool_perf_rows — no seq-adjacency assumption anywhere).
+        for row in _tool_perf_rows(f["events"]):
+            acc = tool_agg.setdefault(row["name"], {"calls": 0, "ok_n": 0,
+                                                    "fail_n": 0, "durs": []})
+            acc["calls"] += 1
+            if row["ok"] is True:
+                acc["ok_n"] += 1
+            elif row["ok"] is False:
+                acc["fail_n"] += 1
+            if row["dur_ms"] is not None:
+                acc["durs"].append(row["dur_ms"])
+        # tokens + trends usage entries over the SELECTED fact (twin law —
+        # exactly one contribution per run, ever).
+        usage = _usage_fact(f["events"])
+        if usage is not None:
+            n_runs_with_usage += 1
+            usage_ts, usage_map = usage
+            usage_dt = _parse_ts(usage_ts)
+            for field, key in (("input_tokens", "input"),
+                               ("output_tokens", "output"),
+                               ("cache_read_tokens", "cache_read"),
+                               ("cache_write_tokens", "cache_write"),
+                               ("reasoning_tokens", "reasoning")):
+                val = usage_map.get(field)
+                if isinstance(val, int) and not isinstance(val, bool):
+                    usage_sums[key] = usage_sums.get(key, 0) + val
+                    if key == "input":
+                        token_in_entries.append((usage_dt, val))
+                    elif key == "output":
+                        token_out_entries.append((usage_dt, val))
+            for field, key in (("estimated_cost_usd", "cost_estimated"),
+                               ("actual_cost_usd", "cost_actual")):
+                val = usage_map.get(field)
+                if isinstance(val, (int, float)) \
+                        and not isinstance(val, bool):
+                    usage_sums[key] = usage_sums.get(key, 0) + val
         for ev in f["events"]:
             ts = ev["occurred_at"]
-            if until is None or _parse_ts(ts) > _parse_ts(until):
+            parsed = _parse_ts(ts)
+            event_times.append(parsed)
+            if until is None or parsed > _parse_ts(until):
                 until = ts
             if ev["kind"] == "tool_call":
                 tool_calls_total += 1
+                tool_call_times.append(parsed)
+            elif ev["kind"] == "stage_marker":
+                # failure facets, by_stage_kind: a COUNT distribution over
+                # the stage_kind facts that EXIST (no run-outcome claim,
+                # no cause vocabulary — ruling 4A).
+                kind = ev["payload"].get("stage_kind")
+                if isinstance(kind, str) and kind:
+                    stage_kind_counts[kind] = stage_kind_counts.get(kind,
+                                                                    0) + 1
         # ---- v0.0.7.1 T5: the RunDetail-identical derivation, ONE sweep
         texts = _raw_sweep_texts(store, f["events"])
         verifications = steps.derive_verifications(
@@ -1194,11 +1424,30 @@ def stats_view(store: Store) -> dict:
                 ver_counts[r["status"]] += 1
             if r.get("self_reported"):
                 ver_self_reported += 1
+        # failure facets, exit_code_hist: ONE count per RESULT EVENT that
+        # surfaced an exit code (dedup by event_id — the same result can
+        # ride several verification records; the OBSERVATION is the fact,
+        # not its re-quotes). Counts only — zero cause vocabulary (4A).
+        ec_by_event: dict[str, int] = {}
+        for r in verifications:
+            for observation in r["evidence"]:
+                code = observation.get("exit_code")
+                if isinstance(code, int) and not isinstance(code, bool):
+                    ec_by_event.setdefault(observation["event_id"], code)
+        for code in ec_by_event.values():
+            exit_hist[code] = exit_hist.get(code, 0) + 1
         steps_view, _hints = _steps_projection(store, run_id, f["events"],
                                                texts)
         if steps_view is not None:
             runs_with_steps += 1
             rework_count += len(steps_view["order_notes"])
+            # bottleneck, rework_hotspots: the SAME order_notes counted
+            # by (from_phase, to_phase) pair — a rework HOTSPOT is a
+            # COUNT of rank-decrease transitions; no cause is ever named
+            # (rail semantics law, ruling 4A).
+            for note in steps_view["order_notes"]:
+                spot = (str(note["from_phase"]), str(note["to_phase"]))
+                rework_notes[spot] = rework_notes.get(spot, 0) + 1
             ts_by_id = {e["event_id"]: e["occurred_at"] for e in f["events"]}
             for phase in steps_view["phases"]:
                 for st in phase.get("steps", ()):
@@ -1214,9 +1463,16 @@ def stats_view(store: Store) -> dict:
                         hi = max(stamps, key=_parse_ts)
                     except (TypeError, ValueError):
                         continue   # no parseable clock: a GAP, never 0
-                    step_durations_ms.append(
-                        int(round((_parse_ts(hi) - _parse_ts(lo))
-                                  .total_seconds() * 1000)))
+                    ms = int(round((_parse_ts(hi) - _parse_ts(lo))
+                                   .total_seconds() * 1000))
+                    step_durations_ms.append(ms)
+                    # bottleneck, slowest_stage_p50: per descriptor step
+                    # id over the SAME measurable rows the avg reads (the
+                    # two views of one population — the nullity invariant
+                    # pinned in tests/test_v008_stats.py).
+                    sid = st.get("step_id")
+                    if isinstance(sid, str):
+                        step_dur_by_id.setdefault(sid, []).append(ms)
     since = min(first_ts.values()) if first_ts else None
     # p50 DEFINITION (pinned, Review Focus 4): NEAREST-RANK — sorted
     # durations, 1-based rank ceil(0.5 * n) -> index (n - 1) // 2. For even
@@ -1227,6 +1483,99 @@ def stats_view(store: Store) -> dict:
     runs = len(store.run_ids())
     sn = len(step_durations_ms)
     avg_step = (sum(step_durations_ms) / sn) if sn else None
+    # ---- v0.0.8 T2 face assembly (every derived sequence EXPLICITLY
+    # sorted — Review Focus: two PYTHONHASHSEED runs produce byte-equal
+    # JSON; no set-iteration order is ever exposed).
+    by_tool = [{"name": name, "calls": acc["calls"], "ok_n": acc["ok_n"],
+                "fail_n": acc["fail_n"],
+                "p50_ms": _p50_nearest_rank(acc["durs"])}
+               for name, acc in sorted(tool_agg.items())]
+    worker_perf = [{"status_fold": fold, "runs_n": acc["runs_n"],
+                    "p50_ms": _p50_nearest_rank(acc["durs"]),
+                    "avg_ms": (sum(acc["durs"]) / len(acc["durs"]))
+                    if acc["durs"] else None}
+                   for fold, acc in sorted(worker_agg.items())]
+    failure_facets = {
+        "exit_code_hist": {str(code): exit_hist[code]
+                           for code in sorted(exit_hist)},
+        "failed_verifications": ver_counts["failed"],
+        "by_stage_kind": {kind: stage_kind_counts[kind]
+                          for kind in sorted(stage_kind_counts)},
+    }
+    stage_p50 = {sid: _p50_nearest_rank(vals)
+                 for sid, vals in step_dur_by_id.items()}
+    stage_candidates = [(-val, sid) for sid, val in stage_p50.items()
+                        if val is not None]
+    slowest_stage = ({"step_id": min(stage_candidates)[1],
+                      "p50_ms": -min(stage_candidates)[0]}
+                     if stage_candidates else None)
+    tool_candidates = [(-row["p50_ms"], row["name"]) for row in by_tool
+                       if row["p50_ms"] is not None]
+    slowest_tool = ({"name": min(tool_candidates)[1],
+                     "p50_ms": -min(tool_candidates)[0]}
+                    if tool_candidates else None)
+    rework_hotspots = [{"from_phase": spot[0], "to_phase": spot[1],
+                        "rework_n": count}
+                       for spot, count in sorted(
+                           rework_notes.items(),
+                           key=lambda kv: (-kv[1], kv[0][0], kv[0][1]))]
+    bottleneck = {"slowest_stage_p50": slowest_stage,
+                  "slowest_tool": slowest_tool,
+                  "rework_hotspots": rework_hotspots}
+    # trends: read-time bucketing of the window the `window` face
+    # already states (<= 7 days = hour, > 7 days = day; plan Task 2 —
+    # the span law, never the wall-clock now).
+    trends = {"granularity": "hour", "buckets": []}
+    if since is not None and until is not None:
+        since_dt, until_dt = _parse_ts(since), _parse_ts(until)
+        granularity = ("hour" if (until_dt - since_dt)
+                       <= timedelta(days=7) else "day")
+        step = (timedelta(hours=1) if granularity == "hour"
+                else timedelta(days=1))
+        for series in (event_times, start_times, failed_start_times,
+                       tool_call_times, token_in_entries,
+                       token_out_entries):
+            series.sort(key=lambda x: x[0] if isinstance(x, tuple) else x)
+        buckets: list[dict] = []
+        cursor = _floor_ts(since_dt, granularity)
+        last = _floor_ts(until_dt, granularity)
+        while cursor <= last:
+            nxt = cursor + step
+            bucket = {"ts": cursor.isoformat()}
+            if _count_in(event_times, cursor, nxt):
+                bucket.update({
+                    "runs_n": _count_in(start_times, cursor, nxt),
+                    "failed_n": _count_in(failed_start_times, cursor, nxt),
+                    "tool_calls": _count_in(tool_call_times, cursor, nxt),
+                    "tokens_in": _sum_in(token_in_entries, cursor, nxt),
+                    "tokens_out": _sum_in(token_out_entries, cursor, nxt),
+                })
+            else:
+                # carrier-less bucket: 如實出 (the bucket EXISTS), every
+                # value null — a 0 would claim an OBSERVED zero count.
+                bucket.update({"runs_n": None, "failed_n": None,
+                               "tool_calls": None, "tokens_in": None,
+                               "tokens_out": None})
+            buckets.append(bucket)
+            cursor = nxt
+        trends = {"granularity": granularity, "buckets": buckets}
+    # tokens: the T1 usage facts via the twin selection law (_usage_fact
+    # — one contribution per run, double-counted twins impossible).
+    token_totals = [usage_sums[k] for k in ("input", "output", "cache_read",
+                                            "cache_write", "reasoning")
+                    if k in usage_sums]
+    token_grand_total = sum(token_totals) if token_totals else None
+    cost_value = (usage_sums.get("cost_actual")
+                  if usage_sums.get("cost_actual") is not None
+                  else usage_sums.get("cost_estimated"))
+    tokens = {"input": usage_sums.get("input"),
+              "output": usage_sums.get("output"),
+              "cache_read": usage_sums.get("cache_read"),
+              "reasoning": usage_sums.get("reasoning"),
+              "cost_estimated": usage_sums.get("cost_estimated"),
+              "cost_actual": usage_sums.get("cost_actual"),
+              "n_runs_with_usage": n_runs_with_usage,
+              "missing_n": runs - n_runs_with_usage}
     return {
         "totals": {"runs": runs, "by_status": by_status},
         "by_methodology": by_methodology,
@@ -1249,6 +1598,15 @@ def stats_view(store: Store) -> dict:
         "rework_count": rework_count,
         "tool_calls_total": tool_calls_total,
         "avg_step_duration_ms": avg_step,
+        # ---- v0.0.8 T2 additive faces (plan Task 2; all optional keys,
+        # required list untouched — R7 convention, same discipline as the
+        # T5 block above).
+        "by_tool": by_tool,
+        "worker_perf": worker_perf,
+        "failure_facets": failure_facets,
+        "bottleneck": bottleneck,
+        "trends": trends,
+        "tokens": tokens,
         "missing": {
             "run_duration_ms": {"value": (sum(durations_ms) / n) if n
                                 else None,
@@ -1263,9 +1621,26 @@ def stats_view(store: Store) -> dict:
             "verification_records": {"value": ver_records,
                                      "n": runs_with_verification,
                                      "missing_n": runs - runs_with_verification},
-            "token": {"value": None, "n": 0, "missing_n": runs,
-                      "reason": TOKEN_COST_ABSENT_REASON},
-            "cost": {"value": None, "n": 0, "missing_n": runs,
-                     "reason": TOKEN_COST_ABSENT_REASON},
+            # v0.0.8 T1/T2 amendment (twin selection law in _usage_fact):
+            # ZERO usage facts observed -> the v0.0.7.1 honest-absence
+            # shape stands (value null + 「來源未提供」 reason — every
+            # store that saw no usage keeps the pinned legacy form).
+            # >= 1 usage fact observed -> the triplets carry the REAL
+            # denominators and the aggregate (token: grand total of the
+            # five token fields; cost: actuals preferred, estimated only
+            # where no actual was ever observed) — the reason string is
+            # DROPPED, quoting 「來源未提供」 next to present data would
+            # be the present-but-stale lie the honesty law forbids.
+            "token": ({"value": None, "n": 0, "missing_n": runs,
+                       "reason": TOKEN_COST_ABSENT_REASON}
+                      if n_runs_with_usage == 0 else
+                      {"value": token_grand_total,
+                       "n": n_runs_with_usage,
+                       "missing_n": runs - n_runs_with_usage}),
+            "cost": ({"value": None, "n": 0, "missing_n": runs,
+                      "reason": TOKEN_COST_ABSENT_REASON}
+                     if n_runs_with_usage == 0 else
+                     {"value": cost_value, "n": n_runs_with_usage,
+                      "missing_n": runs - n_runs_with_usage}),
         },
     }

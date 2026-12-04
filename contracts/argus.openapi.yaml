@@ -1615,6 +1615,20 @@ components:
         clients): computing these runs the RunDetail derivation over the
         WHOLE corpus (one bounded raw sweep per run, zero second sweep) —
         same face, refetch ONLY on the list-invalidate cadence.
+        v0.0.8 T2 ADDITIVE deepening (plan Task 2): SIX more OPTIONAL
+        faces — by_tool / worker_perf / failure_facets / bottleneck /
+        trends / tokens — pure read-time derivation over the SAME single
+        sweep (required list STILL untouched, additionalProperties false
+        stays on, zero new raw reads). TWIN SELECTION LAW for tokens/
+        trends (F-T1-R2, declared): a run can carry TWO run_status facts
+        (the live arm pushes none, the import/reconcile arm backfills
+        usage); stats reads the LAST-BY-SEQ usage-CARRYING fact exactly
+        ONCE per run — a usage-less twin never erases it and nothing
+        double-counts. Import-first + late-grown usage keeps its STORED
+        (possibly stale) present value and a re-import of that store
+        rejects forever under the first-arrival door law — re-import is
+        NOT the full backfill door for that case; restated in the v0.0.8
+        CHANGELOG entry (T6 obligation).
       required: [totals, by_methodology, duration, window, synthetic_datasets]
       properties:
         runs_with_verification:
@@ -1810,3 +1824,248 @@ components:
             through the real import door. Listed iff present; an empty list
             means NO synthetic data. The UI demo banner keys off this list,
             never off hardcoded state.
+        by_tool:
+          type: array
+          description: >-
+            v0.0.8 T2 ADDITIVE — per-tool roll-up over the whole corpus.
+            Pairing reuses the trace.py name-FIFO discipline (tool_call ->
+            tool_result of the SAME name within the SAME worker stream —
+            never a seq-adjacency assumption; streams never cross). calls
+            counts EVERY call; ok_n/fail_n count only calls a result
+            ANSWERED (pending == third state, never a silent fail —
+            absent is not a failure); p50_ms is the pinned NEAREST-RANK
+            (identical law to duration.p50_ms: sorted values, 1-based
+            rank ceil(0.5*n)) over paired call->result latencies — null
+            when nothing is measurable. Rows sorted by tool name.
+          items:
+            type: object
+            additionalProperties: false
+            required: [name, calls, ok_n, fail_n, p50_ms]
+            properties:
+              name:
+                type: string
+              calls:
+                type: integer
+                minimum: 0
+              ok_n:
+                type: integer
+                minimum: 0
+              fail_n:
+                type: integer
+                minimum: 0
+              p50_ms:
+                type: ["integer", "null"]
+                minimum: 0
+        worker_perf:
+          type: array
+          description: >-
+            v0.0.8 T2 ADDITIVE — worker-stream performance, folded by the
+            standing storage-policy §5 projection (interrupted/timed_out
+            -> failed — an interrupted worker NEVER folds into done;
+            anything off-vocabulary -> unknown). The main group is
+            excluded (the run's own fold is totals.by_status territory):
+            runs_n counts WORKER STREAMS, p50_ms/avg_ms are measured over
+            streams with both a first-event clock and a TERMINAL
+            worker_status clock (unterminated == excluded, never
+            estimated). Rows sorted by status_fold.
+          items:
+            type: object
+            additionalProperties: false
+            required: [status_fold, runs_n, p50_ms, avg_ms]
+            properties:
+              status_fold:
+                type: string
+                enum: [done, failed, running, unknown]
+              runs_n:
+                type: integer
+                minimum: 0
+              p50_ms:
+                type: ["integer", "null"]
+                minimum: 0
+              avg_ms:
+                type: ["number", "null"]
+                minimum: 0
+        failure_facets:
+          type: object
+          additionalProperties: false
+          required: [exit_code_hist, failed_verifications, by_stage_kind]
+          description: >-
+            v0.0.8 T2 ADDITIVE — COUNTS and DISTRIBUTIONS only; ruling
+            4A forbids ANY cause vocabulary here (the failure REASON
+            lives nowhere in stats — only observed outcome facts).
+            exit_code_hist: result-EVENT count per structured exit_code
+            value (one count per observation — the same result event
+            re-quoted by several verification records counts ONCE);
+            failed_verifications: verification RECORDS with status
+            failed (same number as verification.failed — pointer, not a
+            second derivation); by_stage_kind: stage_marker event count
+            per stage_kind fact observed (keys appear only with count
+            >= 1 — an empty map == no stage_marker facts, honest absence).
+          properties:
+            exit_code_hist:
+              type: object
+              additionalProperties:
+                type: integer
+                minimum: 0
+            failed_verifications:
+              type: integer
+              minimum: 0
+            by_stage_kind:
+              type: object
+              additionalProperties:
+                type: integer
+                minimum: 0
+        bottleneck:
+          type: object
+          additionalProperties: false
+          required: [slowest_stage_p50, slowest_tool, rework_hotspots]
+          description: >-
+            v0.0.8 T2 ADDITIVE — pure timing/count derivations over the
+            populations the other faces already expose (same p50 law
+            everywhere; ties resolve by sorted id/name). null == nothing
+            measurable, never a fake slowest. rework_hotspots counts the
+            steps-projection order_notes (phase-rank decreases) per
+            (from_phase, to_phase) pair — a hotspot COUNT; no cause, no
+            causal claim (rail semantics law, ruling 4A).
+          properties:
+            slowest_stage_p50:
+              description: >-
+                Descriptor STEP with the highest per-step p50 over the
+                SAME measurable step rows avg_step_duration_ms reads
+                (both null together — one population, two views).
+              oneOf:
+                - type: object
+                  additionalProperties: false
+                  required: [step_id, p50_ms]
+                  properties:
+                    step_id:
+                      type: string
+                    p50_ms:
+                      type: integer
+                      minimum: 0
+                - type: "null"
+            slowest_tool:
+              description: >-
+                by_tool row with the highest p50_ms (name tiebreak,
+                sorted); null when no tool latency is measurable.
+              oneOf:
+                - type: object
+                  additionalProperties: false
+                  required: [name, p50_ms]
+                  properties:
+                    name:
+                      type: string
+                    p50_ms:
+                      type: integer
+                      minimum: 0
+                - type: "null"
+            rework_hotspots:
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                required: [from_phase, to_phase, rework_n]
+                properties:
+                  from_phase:
+                    type: string
+                  to_phase:
+                    type: string
+                  rework_n:
+                    type: integer
+                    minimum: 1
+              description: >-
+                Sorted by rework_n DESC, then from_phase, then to_phase
+                (deterministic under any iteration order).
+        trends:
+          type: object
+          additionalProperties: false
+          required: [granularity, buckets]
+          description: >-
+            v0.0.8 T2 ADDITIVE — read-time time series over the window
+            face's observed span (never wall-clock now): granularity is
+            "hour" when span <= 7 days, "day" beyond. EVERY bucket in
+            range ships, including empty ones (empty buckets surface as
+            they are). A bucket containing at least one canonical event
+            carries TRUE counts (0 == observed absence); a carrier-less
+            bucket is all-null — a 0 would claim an observation that
+            never happened. runs_n/failed_n follow the run's START
+            (cohort law: the sums equal totals.runs /
+            totals.by_status.failed); tool_calls and the token columns
+            bucket by the events' OWN time. token columns are null
+            unless a usage-bearing run_status fact lands in the
+            bucket (T1 absent != 0 — history before v0.0.8 is ALL-null
+            here, which is the CORRECT output, not a bug).
+          properties:
+            granularity:
+              type: string
+              enum: [hour, day]
+            buckets:
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                required: [ts, runs_n, failed_n, tool_calls, tokens_in,
+                           tokens_out]
+                properties:
+                  ts:
+                    type: string
+                    description: Bucket start (UTC ISO-8601, floored to the granularity).
+                  runs_n:
+                    type: ["integer", "null"]
+                    minimum: 0
+                  failed_n:
+                    type: ["integer", "null"]
+                    minimum: 0
+                  tool_calls:
+                    type: ["integer", "null"]
+                    minimum: 0
+                  tokens_in:
+                    type: ["integer", "null"]
+                    minimum: 0
+                  tokens_out:
+                    type: ["integer", "null"]
+                    minimum: 0
+        tokens:
+          type: object
+          additionalProperties: false
+          required: [input, output, cache_read, reasoning, cost_estimated,
+                     cost_actual, n_runs_with_usage, missing_n]
+          description: >-
+            v0.0.8 T2 ADDITIVE — the T1 optional run_status `usage`
+            rollup, corpus-summed. TWIN SELECTION LAW: a run can carry
+            two run_status facts (live arm without usage, import/
+            reconcile arm with); each run contributes the LAST-BY-SEQ
+            usage-CARRYING fact EXACTLY ONCE — a usage-less twin never
+            erases it, and nothing double-counts. Each field is null
+            when NO run carried that key (absent != 0); cache_write
+            tokens feed only the missing.token grand total (this face
+            states the four plan-pinned token columns + two costs).
+            cost_estimated/cost_actual sum the respective fields.
+            n_runs_with_usage counts RUNS with an observed usage fact;
+            missing_n = totals.runs - n_runs_with_usage (runs whose
+            source never said — pre-T1 history is honestly ALL missing).
+          properties:
+            input:
+              type: ["integer", "null"]
+              minimum: 0
+            output:
+              type: ["integer", "null"]
+              minimum: 0
+            cache_read:
+              type: ["integer", "null"]
+              minimum: 0
+            reasoning:
+              type: ["integer", "null"]
+              minimum: 0
+            cost_estimated:
+              type: ["number", "null"]
+              minimum: 0
+            cost_actual:
+              type: ["number", "null"]
+              minimum: 0
+            n_runs_with_usage:
+              type: integer
+              minimum: 0
+            missing_n:
+              type: integer
+              minimum: 0

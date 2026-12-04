@@ -113,8 +113,25 @@ REDLINE_SENTINELS = {
     # "additive-only + declared RE-PIN" under the same owner-1B ruling
     # (v0.0.8 design §4; the CHANGELOG declaration lands with the final
     # v0.0.8 blade).
+    # RE-PIN v0.0.8 T2 (this blade, per the protocol above): the ONLY
+    # legitimate openapi edit is the StatsResponse ADDITIVE deepening
+    # (plan Task 2): SIX new OPTIONAL faces — by_tool / worker_perf /
+    # failure_facets / bottleneck / trends / tokens — + description
+    # amendments (the TWIN SELECTION LAW declaration closing the
+    # F-T1-R2 doc obligation for the stats side). required list byte-
+    # identical (R7), the BASE five properties byte-frozen, every
+    # addition optional — guarded standalone by
+    # tests/test_contracts.py::test_stats_response_amendment_is_additive_only
+    # and by tests/test_v008_stats.py::test_new_faces_are_optional_backward_compat;
+    # the frozen aggregate does NOT see StatsResponse (already excluded
+    # since v0.0.7.1 T5), so no aggregate re-pin. Pure-additive proof:
+    # `git diff refs/tags/v0.0.7.1^{commit} -- <this file>` carries ZERO
+    # '-' content lines (this blade's edit is all '+' block-adds; the
+    # v0.0.8 T1 RunStatusPayload '+' lines precede it in the same
+    # diff). argus/events.py, storage.py, interpretation.py, ingest.py,
+    # sse.py, collector/spool.py and the toml map stay byte-zero.
     "contracts/argus.openapi.yaml":
-        "e0f492912df1955509fc03ac646e846203cbef9a7fed9551d9a2e7ccfb10f59c",
+        "2902ac3c0adef2f15d677ce927709b6d98d8e4bef38a5975688450393bbd3149",
     "argus/backend/normalizers/maps/hermes.toml":
         "5c1b33c148a59081d9c8d0768b3bc1cde8a0feae6e0a79c8b2df34334974fe27",
 }

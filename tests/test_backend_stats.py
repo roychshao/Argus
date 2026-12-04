@@ -276,6 +276,33 @@ EXPECTED = {
         "cost": {"value": None, "n": 0, "missing_n": 11,
                  "reason": TOKEN_COST_ABSENT_REASON},
     },
+    # ---- v0.0.8 T2 additive faces on the SAME hand-computed corpus
+    # (no usage facts anywhere -> tokens all-missing, legacy token/cost
+    # triplets unchanged; one pending call on r-dev -> by_tool one row,
+    # p50 null — never 0; no worker streams -> worker_perf []; no raw
+    # twins -> exit_code_hist {}; ten-day span -> DAY buckets, every day
+    # 10-01..10-11 carries at least the run start (no carrier-less nulls
+    # here); failed_n by START cohort: 10-03 r-fail, 10-06 r-int
+    # (interrupted->failed), 10-10 d-b — sum == by_status.failed == 3):
+    "by_tool": [{"name": "frobnicate_unlisted", "calls": 1, "ok_n": 0,
+                 "fail_n": 0, "p50_ms": None}],
+    "worker_perf": [],
+    "failure_facets": {"exit_code_hist": {}, "failed_verifications": 0,
+                       "by_stage_kind": {}},
+    "bottleneck": {"slowest_stage_p50": None, "slowest_tool": None,
+                   "rework_hotspots": []},
+    "trends": {
+        "granularity": "day",
+        "buckets": [
+            {"ts": f"2026-10-{d:02d}T00:00:00+00:00", "runs_n": 1,
+             "failed_n": int(d in (3, 6, 10)), "tool_calls": int(d == 8),
+             "tokens_in": None, "tokens_out": None}
+            for d in range(1, 12)],
+    },
+    "tokens": {"input": None, "output": None, "cache_read": None,
+               "reasoning": None, "cost_estimated": None,
+               "cost_actual": None, "n_runs_with_usage": 0,
+               "missing_n": 11},
 }
 
 
@@ -327,6 +354,21 @@ def test_stats_empty_db_is_honest_zeros(client):
             "cost": {"value": None, "n": 0, "missing_n": 0,
                     "reason": TOKEN_COST_ABSENT_REASON},
         },
+        # v0.0.8 T2: empty store — every face is an empty/true-zero
+        # projection; trends ships hour granularity + zero buckets;
+        # tokens all-null with missing_n 0 (there are no runs to miss).
+        "by_tool": [],
+        "worker_perf": [],
+        "failure_facets": {"exit_code_hist": {},
+                           "failed_verifications": 0,
+                           "by_stage_kind": {}},
+        "bottleneck": {"slowest_stage_p50": None, "slowest_tool": None,
+                       "rework_hotspots": []},
+        "trends": {"granularity": "hour", "buckets": []},
+        "tokens": {"input": None, "output": None, "cache_read": None,
+                   "reasoning": None, "cost_estimated": None,
+                   "cost_actual": None, "n_runs_with_usage": 0,
+                   "missing_n": 0},
     }
 
 
@@ -565,6 +607,26 @@ def test_stats_t5_verification_metrics_hand_computed(t5corpus):
     assert body["verification"] == {
         "passed": 1, "failed": 1, "partial": 0, "not_observed": 1,
         "not_applicable": 0, "records_total": 3, "self_reported": 1}
+    # ---- v0.0.8 T2 faces on this SAME hand-computed mini-corpus:
+    # by_tool: a-ver + a-f each one terminal call/result pair, duration
+    # 1000 ms each (call :0N -> result :0N+1) -> p50 1000, ok_n 2 (both
+    # canonical payloads ship ok True — a-f's FAILURE lives on the
+    # exit_code/twin plane, R9: by_tool `ok` mirrors _tool_rows' canonical
+    # ok, the twin exit_code never rewrites it here).
+    assert body["by_tool"] == [{"name": "terminal", "calls": 2, "ok_n": 2,
+                                "fail_n": 0, "p50_ms": 1000}]
+    assert body["worker_perf"] == []          # no worker streams seeded
+    assert body["failure_facets"]["exit_code_hist"] == {"0": 1, "1": 1}
+    assert body["failure_facets"]["failed_verifications"] == 1
+    assert body["failure_facets"]["by_stage_kind"] == {}
+    assert body["bottleneck"]["rework_hotspots"] == [
+        {"from_phase": "finish", "to_phase": "implement", "rework_n": 1}]
+    assert body["bottleneck"]["slowest_tool"] == {"name": "terminal",
+                                                  "p50_ms": 1000}
+    assert body["tokens"] == {"input": None, "output": None,
+                              "cache_read": None, "reasoning": None,
+                              "cost_estimated": None, "cost_actual": None,
+                              "n_runs_with_usage": 0, "missing_n": 4}
     # the exit-code plane BEATS the ok-blind: a-f's result ships
     # ok=True AND exit_code=1 -> counted FAILED (R9 nail, no silent pass).
     # the 宣稱 run contributes a not_observed record and the self_reported
@@ -595,18 +657,28 @@ def test_stats_t5_verification_metrics_hand_computed(t5corpus):
 
 def test_stats_t5_additive_keys_are_optional_backward_compat(corpus):
     """A pre-v0.0.7.1 server payload (keys ABSENT) still validates — the
-    required list was untouched by the amendment (R7 convention)."""
+    required list was untouched by the amendment (R7 convention).
+    v0.0.8 T2 extends the same proof: the SIX new deep-aggregation faces
+    are optional too — a pre-v0.0.8 payload deletes them and validates."""
     body = corpus.get("/api/v1/stats").json()
     for k in ("runs_with_verification", "verification", "rework_count",
-              "tool_calls_total", "avg_step_duration_ms", "missing"):
+              "tool_calls_total", "avg_step_duration_ms", "missing",
+              "by_tool", "worker_perf", "failure_facets", "bottleneck",
+              "trends", "tokens"):
         del body[k]
     validate("StatsResponse", body)
 
 
 def test_stats_t5_no_single_run_trend_claim(corpus):
     """brief §5: 不可用單一 Run 推論——the payload ships COUNTS and
-    DENOMINATORS only; no rates/percents/trend fields may ever enter."""
+    DENOMINATORS only; no rates/percents fields may ever enter.
+    v0.0.8 T2 AMENDMENT (plan Task 2): trends IS now a shipped face —
+    the pin's LAW survives narrowed: the trends buckets carry absolute
+    COUNTS only (runs_n/failed_n/tool_calls/tokens), never rates, and
+    the v0.0.7.1 ban on derived-percentage fields holds corpus-wide."""
     body = corpus.get("/api/v1/stats").json()
     blob = json.dumps(body)
     assert "rate" not in blob and "%" not in blob
-    assert "trend" not in blob
+    for bucket in body["trends"]["buckets"]:
+        assert set(bucket) == {"ts", "runs_n", "failed_n", "tool_calls",
+                               "tokens_in", "tokens_out"}
