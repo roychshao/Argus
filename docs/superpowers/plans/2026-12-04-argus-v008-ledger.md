@@ -36,3 +36,5 @@
 - Fix round 2 dispatched（reviewer own recipe；四突變 kill-proof 必附）。結算方式：controller 重放 M1 一次即 bounded（配方出處＝reviewer /tmp 實證，符合例外條款）。
 - T4 fix round 2 `933538a` **bounded 結算**：四突變 kill-proof（M1/M4 死、M2/M3 保持死、控制組引 reviewer 實證）＋vitest 499×2（主樹＋乾淨 worktree）＋範圍單檔。controller 重放 M1：首發探針**自身錨點錯誤**（注入落在文字段外→假綠，不計證據）；修正注入形態（git diff 驗證落點）後 M1 於 933538a **死**（FAIL 於 scan (c) copy.test.ts:215）——與修者證據一致。T4 **settled**（3 commits af93316..933538a 範圍）。
 - **T5 dispatched**（BASE=933538a；brief 含 §5 層次化＋InterpretationPanel 收合落點＋SVG 手繪＋缺≠0＋token 常數逐字釘＋F-T4-R3 雙載正確事實）。
+- T5 implementer DONE `9bd80e6`（BASE 933538a）：六面消費＋原創 SVG（null=空心環/0=實點、退化四態釘有限性）＋InterpretationPanel 默認收合（render 釘＋量測 236px→1142px）＋tokens 卡跨語言逐字釘（源碼掃 query.py 常數）。vitest 536/536、pytest 809+1 零動、web/+docs/ 外 0 檔。deviation 一則：empty-state 措辭被 brief 常數逐字令取代（已宣告）。**宣稱待驗**：stats 面無 event-id 載體→無展開（reviewer 將自探 /stats 形態裁決，若矛盾升 MANDATORY——關係 ROADMAP Acceptance「所有數字可展開」）。
+- T5 reviewer dispatched（七項含 @2 三突變、@5 層次豁免裁量、@6 展開誠實實探）。/tmp 已清至 47%。
