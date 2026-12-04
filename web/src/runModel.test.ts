@@ -139,7 +139,7 @@ describe("timelineRows — ordering, missing-time bucket, stage/activity layers"
     expect(rows.every((r) => !r.timeMissing)).toBe(true);
   });
 
-  it("stages without started (null or garbage) append at the end IN SEQ order, tagged 時間未提供", () => {
+  it("stages without started (null or garbage) append at the end IN SEQ order, tagged Time not provided", () => {
     const rows = timelineRows(detail({
       stages: [
         stage({ name: "late1", started: null }),
@@ -201,7 +201,7 @@ describe("timelineRows — ordering, missing-time bucket, stage/activity layers"
 
   it("stage with neither name nor worker renders the untitled-stage fallback", () => {
     const rows = timelineRows(detail({ stages: [stage({ name: "", worker: null })] }));
-    expect(rows[0].label).toBe("（未命名階段）");
+    expect(rows[0].label).toBe("Untitled stage");
   });
 
   it("row count always equals stage count (append-only bucket adds nothing)", () => {
@@ -219,7 +219,7 @@ describe("timelineRows — ordering, missing-time bucket, stage/activity layers"
 // and would false-positive.
 describe("HONESTY_SENTENCE (pinned brief copy)", () => {
   it("matches the brief verbatim and carries no simplified glyphs", () => {
-    expect(HONESTY_SENTENCE).toBe("觀察到某個 Skill 或事件，不代表已證明完整遵循該方法論");
+    expect(HONESTY_SENTENCE).toBe("Observing a skill or an event does not prove full adherence to the methodology");
     expect(HONESTY_SENTENCE).not.toMatch(/[证观显来录]/);
   });
 });

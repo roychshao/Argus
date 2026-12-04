@@ -32,16 +32,16 @@ export const CHECK_WORDS: Record<VerificationRecord["check"], string> = {
 };
 
 export const STATUS_WORDS_V: Record<VerificationRecord["status"], string> = {
-  passed: "有證據通過",
-  failed: "有證據失敗",
-  partial: "部分通過",
-  not_observed: "未觀察到結果",
-  not_applicable: "不適用",
+  passed: "Passed with evidence",
+  failed: "Failed with evidence",
+  partial: "Partially passed",
+  not_observed: "Outcome not observed",
+  not_applicable: "Not applicable",
 };
 
 export const STRENGTH_WORDS: Record<"confirmed" | "inferred", string> = {
-  confirmed: "已確認",
-  inferred: "推斷",
+  confirmed: "Confirmed",
+  inferred: "Inferred",
 };
 
 // source carriers: the WIRE enum values verbatim (the column names the
@@ -51,27 +51,27 @@ export const SOURCE_CARRIER_WORDS = {
 } as const;
 
 export const TDD_CYCLE_WORDS: Record<Exclude<VerificationRecord["tdd"]["cycle"], "none">, string> = {
-  "red-green": "觀察到 RED→變更→GREEN 完整證據鏈",
-  "red-green-incomplete": "觀察到 RED 與 GREEN；中間變更鏈未完整",
-  "green-only": "測試通過；未觀察到 RED", // brief §1 VERBATIM
+  "red-green": "Full RED→change→GREEN evidence chain observed",
+  "red-green-incomplete": "RED and GREEN observed; the intermediate change chain is incomplete",
+  "green-only": "tests passed; RED not observed", // brief §1 VERBATIM
 };
 
 export const GREEN_ONLY_TDD_TEXT = TDD_CYCLE_WORDS["green-only"];
-export const INFERRED_SUFFIX_TEXT = "（鏈為推斷關聯，未確認）";
-export const SELF_REPORTED_CHIP_TEXT = "宣稱";
+export const INFERRED_SUFFIX_TEXT = " — the link is inferred, not confirmed";
+export const SELF_REPORTED_CHIP_TEXT = "Claim";
 export const SELF_REPORTED_NOTE_TEXT =
-  "僅 Agent 自述（self_reported）——不升級為 verified；結果承載未觀察到";
+  "self_reported — an agent self-report only, never promoted to verified; the outcome carrier is not observed";
 export const VERIF_EMPTY_TEXT =
-  "未觀察到任何驗證記錄——缺記錄不等於無驗證行為，亦不等於任何結果；原始事件請見事件流。";
-export const VERIF_HOPS_LABEL = "展開 raw hop（逐條證據承載）";
-export const VERIF_NOT_APPLICABLE_NOTE = "此檢查對本 run 不適用——理由見記錄 basis";
-export const EXIT_CODE_TEXT = "未觀察到 exit code";
+  "No verification records observed — missing records neither mean no verification activity nor any outcome; raw events live in the event stream.";
+export const VERIF_HOPS_LABEL = "Expand raw hops — per-item evidence carriers";
+export const VERIF_NOT_APPLICABLE_NOTE = "This check does not apply to this run — see the record basis";
+export const EXIT_CODE_TEXT = "Exit code not observed";
 
 export function checkWord(c: VerificationRecord["check"]): string {
   return CHECK_WORDS[c] ?? c; // off-vocabulary: verbatim passthrough
 }
 export function statusWordV(s: VerificationRecord["status"]): string {
-  return STATUS_WORDS_V[s] ?? "未觀察到結果";
+  return STATUS_WORDS_V[s] ?? "Outcome not observed";
 }
 export function strengthWord(s: "confirmed" | "inferred"): string {
   return STRENGTH_WORDS[s];
@@ -79,7 +79,7 @@ export function strengthWord(s: "confirmed" | "inferred"): string {
 // hop-level strength WORD: the traceability question a raw hop answers
 // (「可回溯」＝event pairing proven;「推斷」＝name/FIFO heuristics only).
 export function hopStrengthWord(s: "confirmed" | "inferred"): string {
-  return s === "confirmed" ? "可回溯" : "推斷";
+  return s === "confirmed" ? "Traceable" : "Inferred";
 }
 export function sourceCarrierWords(s: VerificationRecord["evidence"][number]["source"]): string {
   return SOURCE_CARRIER_WORDS[s] ?? s;
@@ -123,12 +123,12 @@ export default function VerificationPanel({ detail }: { detail: RunDetailData })
   // longer restates the zone-5 card).
   const recNote = recognitionCopy(detail.recognition);
   return (
-    <section aria-label="驗證記錄（Verification）" data-testid="verification-panel"
+    <section aria-label="Verification records" data-testid="verification-panel"
              className="card p-4 flex flex-col gap-2">
-      <h2 className="font-semibold text-ink">驗證記錄（Verification）</h2>
+      <h2 className="font-semibold text-ink">Verification records</h2>
       <p className="text-xs text-ink-soft">
-        獨立呈現 Test／Build／Lint／Review 四類檢查的證據閉環——來源載體、
-        exit code（若有）、時間與 raw evidence hop。
+        Test / Build / Lint / Review as four independent evidence loops — source
+        carrier, exit code when observed, timestamp, and raw evidence hops.
       </p>
       {records.length === 0 && (
         <div className="flex flex-col gap-1">
@@ -141,7 +141,7 @@ export default function VerificationPanel({ detail }: { detail: RunDetailData })
           )}
         </div>
       )}
-      <ul className="flex flex-col gap-1 list-none m-0 p-0" aria-label="驗證記錄列">
+      <ul className="flex flex-col gap-1 list-none m-0 p-0" aria-label="Verification record rows">
         {records.map((rec) => <VerificationRow key={rec.id} rec={rec} />)}
       </ul>
     </section>
@@ -170,29 +170,29 @@ function VerificationRow({ rec }: { rec: VerificationRecord }) {
         </span>
         <StatusTag status={rec.status} />
         <span className="text-xs text-ink-soft">
-          強度：{strength === null ? "未觀察到證據" : strengthWord(strength)}
+          Strength: {strength === null ? "No evidence observed" : strengthWord(strength)}
         </span>
         <span className="text-xs text-ink-soft font-mono truncate-1 max-w-[45%]"
               title={rec.command ?? rec.tool ?? ""}>
-          {carriers.length > 0 ? carriers.join("、") : "來源未提供"}
+          {carriers.length > 0 ? carriers.join(", ") : "Not provided by source"}
         </span>
         <span className="text-xs text-ink-soft">{ts ? fmtTime(ts) : TIME_MISSING_TEXT}</span>
       </div>
       <div className="flex flex-wrap items-center gap-2 mt-1">
         <span className="text-xs text-ink-soft min-w-0">
-          來源：{rec.tool ? <code className="font-mono text-ink" title={rec.tool}>{rec.tool}</code> : "工具未觀察到"}
-          {rec.command && <> ＿命令 <code className="font-mono text-ink break-all" title={fullValueTitle(rec.command)}>{rec.command}</code></>}
+          Source: {rec.tool ? <code className="font-mono text-ink" title={rec.tool}>{rec.tool}</code> : "Tool not observed"}
+          {rec.command && <> — command <code className="font-mono text-ink break-all" title={fullValueTitle(rec.command)}>{rec.command}</code></>}
         </span>
       </div>
       {cycleText !== "" && (
         <p className="text-xs text-ink mt-1" data-testid="tdd-cycle">
-          TDD：{cycleText}
+          TDD: {cycleText}
         </p>
       )}
       {rec.status === "not_applicable" && (
         <p className="text-xs text-ink-soft mt-1">{VERIF_NOT_APPLICABLE_NOTE}</p>
       )}
-      {rec.basis && <p className="text-xs text-ink-soft mt-1">依據：{rec.basis}</p>}
+      {rec.basis && <p className="text-xs text-ink-soft mt-1">Basis: {rec.basis}</p>}
       {ClaimChip(rec)}
       <VerificationHops rec={rec} />
     </li>
@@ -207,14 +207,14 @@ function VerificationHops({ rec }: { rec: VerificationRecord }) {
       </summary>
       <ol className="flex flex-col gap-1 mt-1 list-none m-0 p-0">
         {rec.evidence.length === 0 && (
-          <li className="text-xs text-ink-soft">未觀察到證據事件——不作推測。</li>
+          <li className="text-xs text-ink-soft">No evidence events observed — no speculation.</li>
         )}
         {rec.evidence.map((e, i) => (
           <li key={`${e.event_id}:${i}`} className="text-xs text-ink flex flex-wrap gap-2 items-center">
             <code className="font-mono truncate-1 max-w-[16ch]" title={fullValueTitle(e.event_id)}>
               {shortId(e.event_id)}
             </code>
-            <span className="chip font-mono" title={`來源載體（wire enum 原值）：${e.source}`}>
+            <span className="chip font-mono" title={`source carrier — wire enum verbatim: ${e.source}`}>
               {sourceCarrierWords(e.source)}
             </span>
             <span className="text-ink-soft">
@@ -230,9 +230,9 @@ function VerificationHops({ rec }: { rec: VerificationRecord }) {
         ))}
       </ol>
       <p className="text-xs text-ink-soft mt-1">
-        步驟關聯：{rec.links.step ? <code className="font-mono text-ink">{rec.links.step}</code> : UNASSOCIATED_LABEL}
-        {" · "}產物關聯{" "}
-        {rec.links.artifacts.length === 0 ? "未觀察到" : rec.links.artifacts.map((a, i) => (
+        Step link: {rec.links.step ? <code className="font-mono text-ink">{rec.links.step}</code> : UNASSOCIATED_LABEL}
+        {" · "}Artifact links{" "}
+        {rec.links.artifacts.length === 0 ? "Not observed" : rec.links.artifacts.map((a, i) => (
           <span key={`${a.event_id}:${i}`} className="chip font-mono max-w-full ml-1" title={a.path}>
             <span className="truncate-1">{shortId(a.event_id)}</span>
             {" · "}{strengthWord(a.strength)}
@@ -250,7 +250,7 @@ function ClaimChip(rec: VerificationRecord) {
   if (!rec.self_reported) return null;
   return (
     <p className="text-xs mt-1 flex flex-wrap items-center gap-2">
-      <span className="chip vp-claim border-warning/50" title="self_reported：僅宣稱，無結果承載">
+      <span className="chip vp-claim border-warning/50" title="self_reported — claim only, no outcome carrier">
         <span aria-hidden className="w-2 h-2 shrink-0 rounded-full bg-warning" />
         {SELF_REPORTED_CHIP_TEXT}
       </span>

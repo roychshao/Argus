@@ -19,7 +19,7 @@ import type { RunDetail, RunStatus, ToolCall } from "./api";
 import { shortId } from "./evidence";
 import { redactedExcerpt } from "./redact";
 
-export const UNTITLED_STAGE = "（未命名階段）";
+export const UNTITLED_STAGE = "Untitled stage";
 
 const TERMINAL: ReadonlySet<RunStatus> = new Set(["done", "failed"]);
 

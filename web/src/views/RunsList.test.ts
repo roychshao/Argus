@@ -96,7 +96,7 @@ describe("runTableCells (RunSummary -> the five columns)", () => {
       stages_total: 0,
       started: null,
     } as never);
-    expect(cells.objective).toBe("(未命名 run)");
+    expect(cells.objective).toBe("Untitled run");
     expect(cells.hasTitle).toBe(false);
     expect(cells.methodology).toBe("unrecognized");
     expect(cells.runtimeIds).toBeNull();

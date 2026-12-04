@@ -4,7 +4,7 @@
 //
 // Wording laws pinned here (Global Constraints / design §2):
 //  * stage-line exact copy 「於 {phase}（{span 時間}）由 {worker} 操作，
-//    結果：成功／失敗／未觀察到」 with null == 未觀察到 (never a success
+//    Result: 成功／Failed／Not observed」 with null == Not observed (never a success
 //    default, Review Focus 4);
 //  * FB-07-1 (whole-branch review): laneState is THREE-way — the server
 //    release-label arm (pre-v007) is gone; the write-calls-silent copy
@@ -62,12 +62,12 @@ describe("laneState — three-way split (design §3.4, FB-07-1 fix round)", () =
   });
   it("write-calls-silent copy is the exact shipped sentence (both truths, two clauses)", () => {
     expect(WRITE_CALLS_SILENT_TEXT).toBe(
-      "此 run 有寫入工具的呼叫、未觀察到檔案事件——可能產生於 v0.0.7 前的匯入，"
-      + "以同 dataset-id 重跑可得（見 docs/collector-install.md）；"
-      + "若重跑後未變，事件級記錄照常可查。");
-    // wording laws: never claims observation completeness, never 宣稱
+      "Write tool calls observed in this run; no file events observed — possibly produced by "
+      + "a pre-v0.0.7 import; rerun under the same dataset-id to recover file evidence, see "
+      + "docs/collector-install.md; if unchanged after a rerun, event-level records stay queryable.");
+    // wording laws: never claims observation completeness, never Claim
     expect(WRITE_CALLS_SILENT_TEXT).not.toContain("觀測完整");
-    expect(WRITE_CALLS_SILENT_TEXT).not.toContain("宣稱");
+    expect(WRITE_CALLS_SILENT_TEXT).not.toContain("Claim");
   });
   it("FB-07-1: NO server-version reference survives in the model source", () => {
     const src = stripComments(fs.readFileSync(new URL("./artifactsModel.ts", import.meta.url), "utf8"));
@@ -183,15 +183,15 @@ describe("buildArtifactLane — x=occurred_at rows + same-path serial lines", ()
 
 // ------------------------------------------------------ drawer copy
 describe("artifactResultText — the three-state honest word", () => {
-  it("true -> 成功 / false -> 失敗 / null -> 未觀察到", () => {
-    expect(artifactResultText(true)).toBe("成功");
-    expect(artifactResultText(false)).toBe("失敗");
-    expect(artifactResultText(null)).toBe("未觀察到");
-    expect(artifactResultText(undefined)).toBe("未觀察到");
+  it("true -> 成功 / false -> Failed / null -> Not observed", () => {
+    expect(artifactResultText(true)).toBe("Success");
+    expect(artifactResultText(false)).toBe("Failed");
+    expect(artifactResultText(null)).toBe("Not observed");
+    expect(artifactResultText(undefined)).toBe("Not observed");
   });
 });
 
-describe("stageLineText — 「於 {phase}（{span}）由 {worker} 操作，結果：…」", () => {
+describe("stageLineText — 「於 {phase}（{span}）由 {worker} 操作，Result: …」", () => {
   const fmt = (iso: string) => iso; // span text is pre-formatted by the caller
   const spanText = (start: string | null, end: string | null) =>
     `${fmt(start ?? "?")} → ${fmt(end ?? "?")}`;
@@ -200,26 +200,26 @@ describe("stageLineText — 「於 {phase}（{span}）由 {worker} 操作，結�
       occ({ stage: "implement", worker_id: "w-1234567890abcdef", ok: true }),
       { rootId: "run-1", spanText: "01:00 → 01:30" },
     );
-    expect(line).toBe("於 implement（01:00 → 01:30）由 委派 worker w-123456…cdef 操作，結果：成功");
+    expect(line).toBe("At implement · 01:00 → 01:30 · operated by Delegated worker w-123456…cdef · Result: Success");
   });
   it("root worker renders the root label, not a delegation", () => {
     const line = stageLineText(occ({ stage: "plan", worker_id: "run-1", ok: false }),
                                { rootId: "run-1", spanText: "S→E" });
-    expect(line).toContain("由 主 worker 操作，結果：失敗");
-    expect(line).not.toContain("委派");
+    expect(line).toContain("operated by Root worker · Result: Failed");
+    expect(line).not.toContain("Delegated");
   });
-  it("ok null -> 未觀察到 (never defaults to success)", () => {
+  it("ok null -> Not observed (never defaults to success)", () => {
     expect(stageLineText(occ({ stage: "plan", ok: null }), { rootId: "run-1" }))
-      .toContain("結果：未觀察到");
+      .toContain("Result: Not observed");
   });
   it("stage null -> observed-absence wording, no invented phase", () => {
     const line = stageLineText(occ({ stage: null }), { rootId: "run-1" });
-    expect(line).toContain("階段未觀察到");
-    expect(line).not.toMatch(/於 .+（/);
+    expect(line).toContain("Stage not observed");
+    expect(line).not.toMatch(/^At .+ ·/);
   });
-  it("phase known but span unknown -> 時間未提供 (no fake clocks)", () => {
+  it("phase known but span unknown -> Time not provided (no fake clocks)", () => {
     const line = stageLineText(occ({ stage: "setup", ok: true }), { rootId: "run-1" });
-    expect(line).toContain("於 setup（時間未提供）");
+    expect(line).toContain("At setup · Time not provided");
     void spanText;
   });
 });
@@ -228,7 +228,7 @@ describe("ordinalOccurrenceText — 第 N 筆 for N>1 (repeat = observed fact)",
   it("first occurrence claims nothing, repeats number themselves", () => {
     expect(ordinalOccurrenceText(0)).toBeNull();
     expect(ordinalOccurrenceText(1)).toBeNull();
-    expect(ordinalOccurrenceText(2)).toBe("第 2 筆");
+    expect(ordinalOccurrenceText(2)).toBe("Occurrence #2");
   });
 });
 
@@ -251,24 +251,24 @@ describe("cross-run scan honesty", () => {
     expect(CROSS_RUN_SCAN_CAP).toBe(200);
   });
   it("exhausted scan -> 「已掃描 N runs」", () => {
-    expect(scanRunsLabel(37, true)).toBe("已掃描 37 runs");
-    expect(scanRunsLabel(0, true)).toBe("已掃描 0 runs");
+    expect(scanRunsLabel(37, true)).toBe("Scanned 37 runs");
+    expect(scanRunsLabel(0, true)).toBe("Scanned 0 runs");
   });
-  it("cap hit -> 「已掃描 200 runs，未窮盡」", () => {
+  it("cap hit -> 「Scanned 200 runs — not exhaustive」", () => {
     expect(scanRunsLabel(CROSS_RUN_SCAN_CAP, false))
-      .toBe("已掃描 200 runs，未窮盡");
+      .toBe("Scanned 200 runs — not exhaustive");
   });
   // F-T3-R3 (ledger): the two count edges, pinned as pure law —
   it("truncated walk does NOT +1 the drawer's own run (no 201/上限200 read)", () => {
     expect(scanTally(200, false)).toBe(200);   // at-cap: others only
     expect(scanTally(37, false)).toBe(37);
     expect(scanRunsLabel(scanTally(200, false), false))
-      .toBe("已掃描 200 runs，未窮盡");        // never over the stated cap
+      .toBe("Scanned 200 runs — not exhaustive");        // never over the stated cap
   });
   it("exhausted walk counts this run by presence (+1) — it WAS scanned", () => {
     expect(scanTally(199, true)).toBe(200);
     expect(scanTally(0, true)).toBe(1);        // single-run store
-    expect(scanRunsLabel(scanTally(199, true), true)).toBe("已掃描 200 runs");
+    expect(scanRunsLabel(scanTally(199, true), true)).toBe("Scanned 200 runs");
   });
   it("spine walked exactly to the cap == exhausted; more spine left == not", () => {
     expect(spineCapExhausted(true, false)).toBe(true);   // cap landed last item
@@ -302,7 +302,7 @@ describe("rawHopOf — the drawer's provenance hop (pure)", () => {
 });
 
 // ------------------------------------------------- v0.0.7.1 T4 three tiers
-// Owner brief §6 verbatim labels: 「呼叫過 / 檔案已觀察 / 結果已驗證」.
+// Owner brief §6 verbatim labels: 「Called / File observed / Result verified」.
 // The THIRD tier lights ONLY on confirmed verification evidence linking
 // THIS artifact occurrence (relations verified-by edges whose verification
 // record is status passed) — a self-reported row is the pinned NEGATIVE.
@@ -324,13 +324,13 @@ describe("verificationTiers — drawer three-tier law (brief §6)", () => {
   it("labels ride the brief verbatim", () => {
     const t = verificationTiers(occ(), {});
     expect([t.called.word, t.fileObserved.word, t.resultVerified.word])
-      .toEqual(["呼叫過", "檔案已觀察", "結果已驗證"]);
+      .toEqual(["Called", "File observed", "Result verified"]);
   });
   it("tier1: call_name observed -> lit; null -> dark with honest why", () => {
     expect(verificationTiers(occ({ call_name: "write_file" }), {}).called.state).toBe("lit");
     const dark = verificationTiers(occ({ call_name: null }), {}).called;
     expect(dark.state).toBe("dark");
-    expect(dark.why).toContain("未觀察到");
+    expect(dark.why).toContain("not observed");
   });
   it("tier2: the occurrence IS the artifact event -> always lit here", () => {
     expect(verificationTiers(occ(), {}).fileObserved.state).toBe("lit");
@@ -347,7 +347,7 @@ describe("verificationTiers — drawer three-tier law (brief §6)", () => {
       relations: [edge({ strength: "inferred" })], verifications: [rec()],
     }).resultVerified;
     expect(inferred.state).toBe("dark");
-    expect(inferred.why).toContain("推斷");
+    expect(inferred.why).toContain("inferred");
     // positional-inferred chain WITHOUT an equality-confirmed red-green
     // cycle stays dark even beside a passed record (反時間猜測 RF-4):
     expect(verificationTiers(occ(), {
@@ -361,7 +361,7 @@ describe("verificationTiers — drawer three-tier law (brief §6)", () => {
       verifications: [rec({ tdd: { cycle: "red-green", red: "e0",
         green: "e9", strength: "confirmed" } })],
     }).resultVerified.state).toBe("lit");
-    // ADVERSARIAL NAILS: (a) the edge exists but its record is a 宣稱 row
+    // ADVERSARIAL NAILS: (a) the edge exists but its record is a Claim row
     // (status not_observed by backend law); (b) even an IMPOSSIBLE lie on
     // the wire — self_reported AND passed — must never light tier3:
     const selfRep = verificationTiers(occ(), {
@@ -379,7 +379,7 @@ describe("verificationTiers — drawer three-tier law (brief §6)", () => {
       relations: [edge()], verifications: [rec({ status: "failed" })],
     }).resultVerified;
     expect(fail.state).toBe("dark");
-    expect(fail.why).toContain("失敗");
+    expect(fail.why).toContain("failed with evidence");
     expect(verificationTiers(occ(), {}).resultVerified.state).toBe("dark");
     expect(verificationTiers(occ(), { relations: undefined }).resultVerified.state).toBe("dark");
   });
@@ -400,9 +400,9 @@ describe("verificationTiers — drawer three-tier law (brief §6)", () => {
       verifications: [rec({ id: "ver-stray" })],
     }).resultVerified;
     expect(t.state).toBe("dark");
-    expect(t.why).toContain("未觀察到");
+    expect(t.why).toContain("No passing outcome observed");
     // self_reported-ONLY target: the edge points at a real record that is
-    // a 宣稱 row — dark via the self_reported why (join found it; the
+    // a Claim row — dark via the self_reported why (join found it; the
     // VERDICT refuses it). The two dark whys stay distinguishable.
     const s = verificationTiers(occ(), {
       relations: [edge({ a_id: "ver-claim" })],

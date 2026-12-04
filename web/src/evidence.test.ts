@@ -197,10 +197,10 @@ describe("skeleton tier marker + honesty chip (F-T4-R1)", () => {
     expect(tierChip(false)).toBeNull();
   });
 
-  it("chip copy pinned (zh-TW label + fixed honesty sentence, do not 'correct')", () => {
-    expect(TIER_CHIP_LABEL).toBe("來源檔次：skeleton（文字證據未擷取）");
+  it("chip copy pinned (EN label + fixed honesty sentence, do not 'correct')", () => {
+    expect(TIER_CHIP_LABEL).toBe("source tier: skeleton — text evidence not captured");
     expect(TIER_CHIP_TITLE).toBe(
-      "此 run 以 skeleton 檔次蒐集：只推結構欄與指紋標記，message/result/goal 文字證據未擷取（檔次設定，非缺漏）；args 面指紋仍成立——每事件 metadata.tier 可查證。");
+      "This run was collected at skeleton tier: only structural fields and fingerprint markers are derived — message/result/goal text evidence not captured — a tier setting, not a gap; args-side fingerprints still hold — every event's metadata.tier is checkable.");
   });
 
   it("surfaced fetch errors propagate to the caller (view degrades to no-chip)", async () => {

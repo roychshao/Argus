@@ -87,10 +87,10 @@ it(".clamp-2 = two-line line-clamp + overflow hidden", () => {
 // default). Keys are paths relative to src/.
 const CONTENT_ALLOWLIST: Array<{ file: string; re: RegExp; why: string }> = [
   { file: "views/RunDetail.tsx", re: /whitespace-pre-wrap break-all[^"]*">\{red\.text\}/, why: "args pre block" },
-  { file: "views/RunDetail.tsx", re: /text-xs text-ink-soft break-words min-w-0/, why: "stage 開始/結束 fixed-label line" },
+  { file: "views/RunDetail.tsx", re: /text-xs text-ink-soft break-words min-w-0/, why: "stage Start/End fixed-label line" },
   { file: "views/RunDetail.tsx", re: /whitespace-pre-wrap break-all band-muted[^>]*>\{prev\.maskedText\}<\/pre>/, why: "v0.0.6 events page payload pre (masked-only sink)" },
   { file: "views/InterpretationPanel.tsx", re: /whitespace-pre-wrap break-all band-muted/, why: "payload pre block" },
-  { file: "views/Datasources.tsx", re: /text-xs text-error break-all">連線失敗/, why: "connection error message" },
+  { file: "views/Datasources.tsx", re: /text-xs text-error break-all">Connection failed/, why: "connection error message" },
   { file: "views/StatsCards.tsx", re: /className="font-mono break-all">/, why: "synthetic banner dataset list (expanded content)" },
   { file: "views/StatsCards.tsx", re: /text-xl font-semibold text-ink break-words/, why: "card numeric value" },
   { file: "views/shared.tsx", re: /text-sm mt-1 text-ink break-all">\{message\}/, why: "ErrorPanel message text" },

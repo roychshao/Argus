@@ -99,7 +99,7 @@ export const REGISTRY_EVENT = "argus:registry-changed";
 function defaultEntries(): DataSourceEntry[] {
   return [
     {
-      name: "本機 Argus",
+      name: "Local Argus",
       endpoint: "",
       connection_type: "http",
       auth: null,
@@ -168,7 +168,7 @@ export async function ping(endpoint: string, opts: PingOptions = {}): Promise<Pi
     return { ok: true, info };
   } catch (e) {
     const msg = e instanceof Error && e.name === "AbortError"
-      ? `連線逾時（>${Math.round(timeoutMs / 1000)} 秒）`
+      ? `Connection timed out after ${Math.round(timeoutMs / 1000)}s`
       : e instanceof Error ? e.message : String(e);
     return { ok: false, error: msg };
   } finally {

@@ -9,8 +9,8 @@
 //      only state, tokens only).
 //   3. source greps: the SAME <DatasourceSwitcher /> is mounted in BOTH
 //      shell modes; App threads datasourceEndpoint into RunsList/RunDetail
-//      (the views' own refetch chain); Datasources row carries 「設為目前」
-//      with the 「目前」 mark on the active row.
+//      (the views' own refetch chain); Datasources row carries 「Set current」
+//      with the 「current」 mark on the active row.
 import { describe, expect, it, vi } from "vitest";
 
 const fsSpec = "node:fs";
@@ -125,20 +125,20 @@ describe("useDatasourceEntries — endpoint-change invalidation (decision 3)", (
 });
 
 describe("switcherStatus — dot+word dual coding (design-system §status)", () => {
-  it("online: success dot + the datasourceView word (上線)", () => {
+  it("online: success dot + the datasourceView word (Online)", () => {
     const s = switcherStatus("online");
     expect(s.dotClass).toBe("bg-success");
-    expect(s.word).toBe("上線");
+    expect(s.word).toBe("Online");
   });
-  it("offline: neutral dot + 離線", () => {
+  it("offline: neutral dot + Offline", () => {
     const s = switcherStatus("offline");
     expect(s.dotClass).toBe("bg-neutral");
-    expect(s.word).toBe("離線");
+    expect(s.word).toBe("Offline");
   });
-  it("unknown: neutral dot + 未測試 (never color-only, never a fake claim)", () => {
+  it("unknown: neutral dot + Not tested (never color-only, never a fake claim)", () => {
     const s = switcherStatus("unknown");
     expect(s.dotClass).toBe("bg-neutral");
-    expect(s.word).toBe("未測試");
+    expect(s.word).toBe("Not tested");
   });
 });
 
@@ -185,11 +185,11 @@ describe("Datasources page set-active UI (decision 4)", () => {
   it("uses the registry setActive/activeEntry helpers", () => {
     expect(src).toMatch(/import\s*\{[^}]*\bsetActive\b[^}]*\bactiveEntry\b[^}]*\}\s*from\s*"\.\.\/registry"/);
   });
-  it("every row carries the 設為目前 action", () => {
-    expect(src).toContain("設為目前");
+  it("every row carries the Set current action", () => {
+    expect(src).toContain("Set current");
   });
-  it("the active row is marked 目前 and its button disabled", () => {
-    expect(src).toContain("目前");
+  it("the active row is marked current and its button disabled", () => {
+    expect(src).toContain("current");
     expect(src).toMatch(/disabled=\{[^}]*===\s*currentName|currentName[^}]*\}/);
   });
 });

@@ -6,9 +6,9 @@
 // Pins (owner brief §3/§6, plan Task-4 step 1):
 //  * the FIVE verification status words and the confirmed/inferred
 //    strength words ride ONE literal source (this file's exported table);
-//  * self_reported rows render the 「宣稱」 chip and NEVER a success hue
+//  * self_reported rows render the 「Claim」 chip and NEVER a success hue
 //    (source grep of the branch — the adversarial visual nail);
-//  * the green-only TDD copy is the brief verbatim 「測試通過；未觀察到
+//  * the green-only TDD copy is the brief verbatim 「測試通過；Not observed
 //    RED」 — a 完整 cycle is only claimed for red-green + confirmed;
 //  * panel root anchor data-testid="verification-panel" exactly once,
 //    zero href, zero fetch (raw hops render from the record's raw_ref);
@@ -31,21 +31,21 @@ const stripComments = (s: string) =>
   s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/[^\n]*/g, "$1");
 const panel = stripComments(readSrc("./VerificationPanel.tsx"));
 
-describe("verification copy tables (single literal source, zh-TW)", () => {
+describe("verification copy tables (single literal source, EN)", () => {
   it("status words: the five brief §3 states", () => {
-    expect(statusWordV("passed")).toBe("有證據通過");
-    expect(statusWordV("failed")).toBe("有證據失敗");
-    expect(statusWordV("partial")).toBe("部分通過");
-    expect(statusWordV("not_observed")).toBe("未觀察到結果");
-    expect(statusWordV("not_applicable")).toBe("不適用");
+    expect(statusWordV("passed")).toBe("Passed with evidence");
+    expect(statusWordV("failed")).toBe("Failed with evidence");
+    expect(statusWordV("partial")).toBe("Partially passed");
+    expect(statusWordV("not_observed")).toBe("Outcome not observed");
+    expect(statusWordV("not_applicable")).toBe("Not applicable");
     expect(Object.keys(STATUS_WORDS_V).sort()).toEqual(
       ["failed", "not_applicable", "not_observed", "partial", "passed"]);
   });
   it("strength words: confirmed/inferred (雙態，不升級)", () => {
-    expect(strengthWord("confirmed")).toBe("已確認");
-    expect(strengthWord("inferred")).toBe("推斷");
-    expect(hopStrengthWord("confirmed")).toBe("可回溯");
-    expect(hopStrengthWord("inferred")).toBe("推斷");
+    expect(strengthWord("confirmed")).toBe("Confirmed");
+    expect(strengthWord("inferred")).toBe("Inferred");
+    expect(hopStrengthWord("confirmed")).toBe("Traceable");
+    expect(hopStrengthWord("inferred")).toBe("Inferred");
   });
   it("source carriers verbatim on the wire enum", () => {
     expect(sourceCarrierWords("exit_code")).toBe("exit_code");
@@ -75,9 +75,9 @@ describe("verification copy tables (single literal source, zh-TW)", () => {
 });
 
 describe("TDD cycle copy law (brief §1 + RF-3)", () => {
-  it("green-only rides the brief VERBATIM 「測試通過；未觀察到 RED」", () => {
+  it("green-only rides the brief VERBATIM 「tests passed; RED not observed」", () => {
     expect(tddCycleText("green-only", "confirmed")).toBe(GREEN_ONLY_TDD_TEXT);
-    expect(GREEN_ONLY_TDD_TEXT).toBe("測試通過；未觀察到 RED");
+    expect(GREEN_ONLY_TDD_TEXT).toBe("tests passed; RED not observed");
   });
   it("a COMPLETE cycle is claimed only for red-green + confirmed strength", () => {
     expect(tddCycleText("red-green", "confirmed")).toBe(TDD_CYCLE_WORDS["red-green"]);
@@ -93,10 +93,10 @@ describe("TDD cycle copy law (brief §1 + RF-3)", () => {
 });
 
 describe("self-reported law (adversarial nail)", () => {
-  it("chip is the 2-char 「宣稱」; note says never upgraded", () => {
-    expect(SELF_REPORTED_CHIP_TEXT).toBe("宣稱");
+  it("chip is the 2-char 「Claim」; note says never upgraded", () => {
+    expect(SELF_REPORTED_CHIP_TEXT).toBe("Claim");
     expect(SELF_REPORTED_NOTE_TEXT).toContain("self_reported");
-    expect(SELF_REPORTED_NOTE_TEXT).toContain("不升級");
+    expect(SELF_REPORTED_NOTE_TEXT).toContain("never promoted");
   });
   it("the self_reported branch of the source NEVER cites a success hue", () => {
     const m = panel.match(/rec\.self_reported[\s\S]{0,500}/);
@@ -123,8 +123,8 @@ describe("structure / DOM anchors", () => {
     expect(panel).toContain("fmtTime");
   });
   it("empty arm states absence honestly (缺資料≠通過 wording)", () => {
-    expect(VERIF_EMPTY_TEXT).toContain("未觀察到");
-    expect(VERIF_EMPTY_TEXT).toContain("不等於");
+    expect(VERIF_EMPTY_TEXT).toContain("No verification records observed");
+    expect(VERIF_EMPTY_TEXT).toContain("neither mean");
     expect(panel).toContain("VERIF_EMPTY_TEXT");
   });
   it("RunDetail mounts the panel OUTSIDE the rail/generic ternary (both arms)", () => {

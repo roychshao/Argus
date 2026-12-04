@@ -50,7 +50,7 @@ export const SIDEBAR_WIDTH_PX = 240;
 // web_dist), so this synthetic entry only ever reads the real instance
 // version for the sidebar brand line. Registry/localStorage untouched.
 const SAME_ORIGIN: DataSourceEntry = {
-  name: "本機", endpoint: "", connection_type: "http",
+  name: "Local", endpoint: "", connection_type: "http",
   auth: null, status: "unknown", last_checked: null,
 };
 
@@ -61,10 +61,10 @@ function LiveDot({ status }: { status: LiveStatus }) {
   // contrast ring per C-T4.3), no longer the anomaly-warning slot. Text
   // inherits from the dark shell (.sidebar-shell) — 13.4:1, never ink.
   const [label, dot] = status === "live"
-    ? ["直播中", "bg-success"]
+    ? ["Live", "bg-success"]
     : status === "connecting"
-      ? ["連線中", "dot-running"]
-      : ["離線", "bg-neutral"];
+      ? ["Connecting", "dot-running"]
+      : ["Offline", "bg-neutral"];
   return (
     <span
       data-testid="live-indicator"
@@ -180,7 +180,7 @@ export default function App() {
   const navLinks = (
     <>
       <NavLink href="#/" active={route.view !== "datasources"}>Runs</NavLink>
-      <NavLink href="#/datasources" active={route.view === "datasources"}>資料源</NavLink>
+      <NavLink href="#/datasources" active={route.view === "datasources"}>Datasources</NavLink>
     </>
   );
   // v0.0.6.1: the views ALSO get the active endpoint string. Any change
@@ -217,7 +217,7 @@ export default function App() {
             </div>
             {/* v0.0.6.1 quick-switch: persistent, directly under the brand */}
             <div className="mt-2"><DatasourceSwitcher /></div>
-            <nav aria-label="主導覽" className="mt-4 flex flex-col gap-1 px-2">
+            <nav aria-label="Main navigation" className="mt-4 flex flex-col gap-1 px-2">
               {navLinks}
             </nav>
           </div>
@@ -254,11 +254,11 @@ export default function App() {
           aria-controls="global-nav"
           onClick={() => setNavOpen((v) => !v)}
         >
-          {navOpen ? "收起導覽 ▲" : "導覽 ☰"}
+          {navOpen ? "Collapse ▲" : "Menu ☰"}
         </button>
         <nav
           id="global-nav"
-          aria-label="主導覽"
+          aria-label="Main navigation"
           className={navOpen ? "order-last flex w-full flex-col gap-1 px-1 pt-2" : "hidden"}
         >
           {navLinks}

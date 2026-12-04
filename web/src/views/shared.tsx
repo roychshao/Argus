@@ -72,10 +72,10 @@ export function Badge({
 
 // Status is never color-only: dot + label (v0.0.3.1 doctrine, unchanged).
 const STATUS_STYLE: Record<RunStatus, { tone: BadgeTone; label: string; pulse?: boolean }> = {
-  done: { tone: "success", label: "完成" },
-  failed: { tone: "error", label: "失敗" },
-  running: { tone: "running", label: "進行中", pulse: true }, // C-T4.2: running hue replaces warning
-  unknown: { tone: "neutral", label: "未知" },
+  done: { tone: "success", label: "Completed" },
+  failed: { tone: "error", label: "Failed" },
+  running: { tone: "running", label: "Running", pulse: true }, // C-T4.2: running hue replaces warning
+  unknown: { tone: "neutral", label: "Unknown" },
 };
 
 export function StatusChip({ status }: { status: RunStatus }) {
@@ -94,7 +94,7 @@ export function MethodologyBadge({ methodology }: { methodology: string }) {
   const tone = methodologyTone(methodology);
   return (
     <Badge tone={tone} title={`methodology: ${methodology || UNRECOGNIZED}`}>
-      <span className="font-mono truncate-1">{state === "recognized" ? methodology : "未識別"}</span>
+      <span className="font-mono truncate-1">{state === "recognized" ? methodology : "unrecognized"}</span>
     </Badge>
   );
 }
@@ -105,7 +105,7 @@ export function NoDevActivityChip({ devActivity }: { devActivity?: boolean | nul
   if (devActivity !== false) return null;
   return (
     <Badge tone="warning" title="dev_activity: false" className="border-warning/50">
-      <span className="min-w-0 whitespace-normal">未觀察到開發活動</span>
+      <span className="min-w-0 whitespace-normal">No development activity observed</span>
     </Badge>
   );
 }
@@ -188,10 +188,10 @@ export function ErrorPanel({ message, onRetry }: { message: string; onRetry: () 
   return (
     <div className="card rail-error p-4" role="alert">
       {/* error hue passes 4.5:1 — allowed as text */}
-      <p className="font-semibold text-error">連線失敗</p>
+      <p className="font-semibold text-error">Connection failed</p>
       <p className="text-sm mt-1 text-ink break-all">{message}</p>
       <Button variant="secondary" className="mt-3 px-4" onClick={onRetry}>
-        重試
+        Retry
       </Button>
     </div>
   );
@@ -239,11 +239,11 @@ export function CopyButton({ text }: { text: string }) {
 
   const dot =
     state === "ok" ? "bg-success" : state === "fail" ? "bg-error" : "bg-neutral";
-  const label = state === "ok" ? "已複製" : state === "fail" ? "複製失敗" : "複製";
+  const label = state === "ok" ? "Copied" : state === "fail" ? "Copy failed" : "Copy";
   return (
     <Button
       variant="secondary"
-      aria-label={`複製 run ID ${text}`}
+      aria-label={`Copy run ID ${text}`}
       onClick={copy}
       // shrink-0 (v0.0.4.1 T1): beside a .truncate-1 run_id the button must
       // never squeeze — it is the 40px touch target, not the flex victim.

@@ -49,10 +49,10 @@ describe("alias retirement (v0.0.3.2 T5)", () => {
 
   it("datasources page states the FOUR connection facts (dot+text badges)", () => {
     const src = read("views/Datasources.tsx");
-    for (const label of ["已註冊", "已檢查", "尚未檢查", "已收資料", "測試連線"]) {
+    for (const label of ["Registered", "Checked", "Not checked yet", "Data received", "Test connection"]) {
       expect(src, `missing four-state label ${label}`).toContain(label);
     }
-    // status words flow from the pure model (上線/離線/未測試), never reworded
+    // status words flow from the pure model (Online/Offline/Not tested), never reworded
     expect(src).toMatch(/<Badge tone=\{v\.statusTone[^>]*>\{v\.statusLabel\}<\/Badge>/);
     // honest last-received line survives verbatim from the model
     expect(src).toContain("{v.lastReceivedText}");

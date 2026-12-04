@@ -42,8 +42,8 @@ import {
 import { CopyButton, fmtTime, Button } from "./shared";
 
 // ---- copy table (exact strings pinned by ArtifactLane.test.ts) -----------
-export function laneHeading(): string { return "本 run 產出的檔案（Artifacts）"; }
-export function laneAriaLabel(): string { return "Artifacts（產物）"; }
+export function laneHeading(): string { return "Artifacts"; }
+export function laneAriaLabel(): string { return "Artifacts"; }
 /** EXISTING run route (App hash router) — never an in-page fragment. */
 export function runRouteLink(runId: string): string {
   return `#/run/${encodeURIComponent(runId)}`;
@@ -98,13 +98,13 @@ function ZeroState({ state, writeNames }:
           {WRITE_CALLS_SILENT_TEXT}
         </p>
         <p className="text-xs text-ink-soft mt-1">
-          如實羅列事件層見到的呼叫工具：
+          Tool calls seen at the event layer, listed verbatim:
           {writeNames.map((n) => (
             <span key={n} className="chip font-mono max-w-full ml-1" title={n}>
               <span className="truncate-1">{n}</span>
             </span>
           ))}
-          ——請於事件流核對這些呼叫的 args 與結果。
+          — cross-check these calls' args and results in the event stream.
         </p>
       </>
     );
@@ -116,7 +116,7 @@ function ZeroState({ state, writeNames }:
         {ARTIFACT_EMPTY_TEXT}
       </p>
       <p className="text-xs text-ink-soft mt-1">
-        此 run 未觀測到 artifact 事件，也未觀測到寫入類工具呼叫——兩項都是觀察結果，不是宣稱。
+        No artifact events and no write-tool calls were observed in this run — both are observation results, not claims.
       </p>
     </>
   );
@@ -203,7 +203,7 @@ export default function ArtifactLane({ ds, detail }:
       }
       setHist({
         scanning: false,
-        error: errored ? "部分 run 讀取失敗——以上計數只含成功讀取者" : null,
+        error: errored ? "Some runs failed to load — the counts above include successful reads only" : null,
         // F-T3-R3: this run joins the tally by presence ONLY on an
         // exhausted walk — at the cap the +1 would read 「201／上限 200」.
         scanned: scanTally(scannedDetails.length, exhausted),
@@ -228,8 +228,8 @@ export default function ArtifactLane({ ds, detail }:
       {state === "data" && (
         <>
           <p className="text-xs text-ink-soft">
-            {counts.files} 個檔案／{counts.occurrences} 次檔案操作——每個點＝一次 artifact 事件（x 軸＝發生時間），同檔案的點以細線串成序列。
-            {model.timeMissing && `（部分或全部點位無法定位：${TIME_MISSING_TEXT}——以發生序均布）`}
+            {counts.files} files / {counts.occurrences} file operations — each dot is one artifact event, the x-axis is occurrence time; dots of one file are threaded into a sequence by a thin line.
+            {model.timeMissing && ` — some or all dots are not placeable: ${TIME_MISSING_TEXT}; spread evenly by occurrence order`}
           </p>
           <div className={sel ? "sp-cols sp-cols-open" : "sp-cols"}>
             <div className="min-w-0" ref={laneRef}>
@@ -261,19 +261,19 @@ export default function ArtifactLane({ ds, detail }:
                   );
                 })}
               </ol>
-              <div className="sp-legend flex flex-wrap gap-3 mt-2" aria-label="檔案軌道圖例">
+              <div className="sp-legend flex flex-wrap gap-3 mt-2" aria-label="Artifact lane legend">
                 {model.kinds.map((k) => (
                   <span key={k.kind} className="sp-legend-item">
                     <span aria-hidden className="w-2 h-2 rounded-full bg-info" />
-                    <span className="font-mono">{k.kind}</span>（{k.count} 次）
+                    <span className="font-mono">{k.kind}</span> · {k.count}x
                   </span>
                 ))}
-                <span className="sp-legend-item"><DotGlyph ok={true} selected={false} />成功</span>
-                <span className="sp-legend-item"><DotGlyph ok={false} selected={false} />失敗</span>
-                <span className="sp-legend-item"><DotGlyph ok={null} selected={false} />未觀察到（無配對結果）</span>
+                <span className="sp-legend-item"><DotGlyph ok={true} selected={false} />Success</span>
+                <span className="sp-legend-item"><DotGlyph ok={false} selected={false} />Failed</span>
+                <span className="sp-legend-item"><DotGlyph ok={null} selected={false} />Not observed — no paired result</span>
               </div>
             </div>
-            <aside className="sp-drawer" aria-label="檔案細節" data-testid="artifact-drawer"
+            <aside className="sp-drawer" aria-label="Artifact details" data-testid="artifact-drawer"
                    hidden={sel === null} key={sel ? `${sel.pathIndex}:${sel.occIndex}` : "closed"}>
               {sel && selOcc && selPath && (
                 <OccurrenceDrawer ds={ds} detail={detail} path={selPath.path} kind={selPath.kind}
@@ -294,13 +294,13 @@ function LaneDot({ p, pathIndex, rootId, selected, onSelect }:
   { p: ArtifactPoint; pathIndex: number; rootId: string; selected: boolean;
     onSelect: (sel: { pathIndex: number; occIndex: number }) => void }) {
   const word = artifactResultText(p.occ.ok);
-  const worker = p.occ.worker_id === rootId ? "主 worker" : `委派 ${shortId(p.occ.worker_id)}`;
-  const title = `${p.occ.occurred_at ? fmtTime(p.occ.occurred_at) : TIME_MISSING_TEXT}｜seq ${p.occ.seq}｜${word}｜${worker}`;
+  const worker = p.occ.worker_id === rootId ? "Root worker" : `Delegated ${shortId(p.occ.worker_id)}`;
+  const title = `${p.occ.occurred_at ? fmtTime(p.occ.occurred_at) : TIME_MISSING_TEXT} · seq ${p.occ.seq} · ${word} · ${worker}`;
   return (
     <button type="button" className="al-dot"
             style={p.xPct !== null ? { left: `${p.xPct}%` } : undefined}
             aria-current={selected ? "true" : "false"}
-            aria-label={`檔案操作：${word}（${worker}）`}
+            aria-label={`File operation: ${word} — ${worker}`}
             title={title}
             onClick={() => onSelect({ pathIndex, occIndex: p.occIndex })}>
       <DotGlyph ok={p.occ.ok} selected={selected} />
@@ -314,7 +314,7 @@ function ArtifactTiers({ detail, occ }:
   const tiers = verificationTiers(occ, { relations: detail.relations,
                                          verifications: detail.verifications });
   return (
-    <ul className="vp-steps list-none m-0 p-0" aria-label="證據三檔"
+    <ul className="vp-steps list-none m-0 p-0" aria-label="Three evidence tiers"
         data-testid="artifact-tiers">
       {[tiers.called, tiers.fileObserved, tiers.resultVerified].map((t) => (
         <li key={t.word} className="text-xs flex flex-wrap items-center gap-2 min-w-0"
@@ -361,22 +361,22 @@ function OccurrenceDrawer({ ds, detail, path, kind, occ, occIndex, occurrences,
           {pathDisplay(path)}
         </span>
         <CopyButton text={path} />
-        <button type="button" className="sp-x" aria-label="關閉檔案細節" onClick={onClose}>✕</button>
+        <button type="button" className="sp-x" aria-label="Close artifact details" onClick={onClose}>✕</button>
       </div>
       <p className="sp-dsub">
         <span className="chip font-mono max-w-full" title={kind}>
           <span aria-hidden className="w-2 h-2 rounded-full bg-info" />
           <span className="truncate-1">{kind}</span>
         </span>
-        {` ${occ.occurred_at ? fmtTime(occ.occurred_at) : TIME_MISSING_TEXT}｜seq ${occ.seq}`}
+        {` ${occ.occurred_at ? fmtTime(occ.occurred_at) : TIME_MISSING_TEXT} · seq ${occ.seq}`}
       </p>
-      <h3 className="sp-h3">階段歸屬</h3>
-      <p className="sp-hintline" title={`worker 完整 id：${occ.worker_id}`}>
+      <h3 className="sp-h3">Stage attribution</h3>
+      <p className="sp-hintline" title={`worker full id: ${occ.worker_id}`}>
         {stageLineText(occ, { rootId: detail.run_id, spanText })}
       </p>
       {occ.call_name && (
         <p className="text-xs text-ink-soft mt-1">
-          宣告呼叫：<code className="font-mono text-ink" title={occ.call_name}>{occ.call_name}</code>
+          Declared call: <code className="font-mono text-ink" title={occ.call_name}>{occ.call_name}</code>
         </p>
       )}
       {/* v0.0.7.1 T4 (brief §6 drawer law): 呼叫過／檔案已觀察／結果已驗證
@@ -385,9 +385,9 @@ function OccurrenceDrawer({ ds, detail, path, kind, occ, occIndex, occurrences,
           (self-reported 宣稱 rows are the pinned negative — dark + the
           honest why). Dark rides the NEUTRAL dot by law (absence of an
           observation is never a failure claim). */}
-      <h3 className="sp-h3">證據三檔</h3>
+      <h3 className="sp-h3">Evidence tiers</h3>
       <ArtifactTiers detail={detail} occ={occ} />
-      <h3 className="sp-h3">同 run 出現序列</h3>
+      <h3 className="sp-h3">Occurrence sequence in this run</h3>
       {occurrences.map((o, i) => (
         <button type="button" key={`${o.event_id}:${i}`}
                 className="sp-irow text-left w-full al-occurl"
@@ -401,38 +401,38 @@ function OccurrenceDrawer({ ds, detail, path, kind, occ, occIndex, occurrences,
             <span>{artifactResultText(o.ok)}</span>
             <span className="sp-ord">seq {o.seq}</span>
             {ordinalOccurrenceText(i + 1) && (
-              <span className="sp-ord" title="重複操作為觀察事實，不判成因">
+              <span className="sp-ord" title="repeated operations are observed facts, cause not named">
                 · {ordinalOccurrenceText(i + 1)}
               </span>
             )}
             {o.worker_id !== detail.run_id && (
-              <span className="sp-ord" title={`委派 worker（完整 id：${o.worker_id}）`}>
-                · 委派 {shortId(o.worker_id)}
+              <span className="sp-ord" title={`Delegated worker — full id: ${o.worker_id}`}>
+                · Delegated {shortId(o.worker_id)}
               </span>
             )}
           </span>
         </button>
       ))}
-      <h3 className="sp-h3">跨 run 歷史</h3>
+      <h3 className="sp-h3">Cross-run history</h3>
       {!hist && (
         <>
           <p className="text-xs text-ink-soft mb-2">
-            掃描其他 run 的檔案事件（有界：最近 {CROSS_RUN_SCAN_CAP} 個 run 起算，手動觸發）。
+            Scans the file events of other runs — bounded, starting from the most recent {CROSS_RUN_SCAN_CAP} runs, manually triggered.
           </p>
           <Button variant="secondary" className="self-start px-3" onClick={onScan}>
-            掃描跨 run 歷史
+            Scan cross-run history
           </Button>
         </>
       )}
-      {hist?.scanning && <p className="text-sm text-ink-soft">掃描中…（上限 {CROSS_RUN_SCAN_CAP} runs）</p>}
+      {hist?.scanning && <p className="text-sm text-ink-soft">Scanning… cap {CROSS_RUN_SCAN_CAP} runs</p>}
       {hist && !hist.scanning && (
         <>
           {hist.error && <p className="text-xs text-error" role="alert">{hist.error}</p>}
-          <p className="text-xs text-ink-soft" title={`掃描上限 ${CROSS_RUN_SCAN_CAP} runs`}>
+          <p className="text-xs text-ink-soft" title={`scan cap: ${CROSS_RUN_SCAN_CAP} runs`}>
             {scanRunsLabel(hist.scanned, hist.exhausted)}
           </p>
           {hist.hits && hist.hits.length === 0 && (
-            <p className="text-xs text-ink-soft mt-1">其餘被掃描的 run 未見此檔案路徑。</p>
+            <p className="text-xs text-ink-soft mt-1">The other scanned runs show no occurrence of this path.</p>
           )}
           {hist.hits?.map((h, i) => (
             <div className="sp-irow" key={`${h.run_id}:${h.seq}:${i}`}>
@@ -443,7 +443,7 @@ function OccurrenceDrawer({ ds, detail, path, kind, occ, occIndex, occurrences,
                 <DotGlyph ok={h.ok} selected={false} />
                 <span>{artifactResultText(h.ok)}</span>
                 <Button variant="ghost" className="px-2 text-xs min-w-0"
-                        title={`到 run ${h.run_id} 開啟（完整 id 於此）`}
+                        title={`Open run ${h.run_id} — full id here`}
                         onClick={() => goRun(h.run_id)}>
                   <span className="font-mono truncate-1 max-w-[16ch]" title={h.run_id}>
                     {shortId(h.run_id)}
@@ -456,8 +456,8 @@ function OccurrenceDrawer({ ds, detail, path, kind, occ, occIndex, occurrences,
         </>
       )}
       <p className="text-xs text-ink-soft mt-2" title={fullValueTitle(occ.event_id)}>
-        證據：<code className="font-mono truncate-1 inline-block align-bottom max-w-full">{shortId(occ.event_id)}</code>
-        ＝artifact 事件本體（經 API 事件端點可回溯 raw_ref）
+        Evidence: <code className="font-mono truncate-1 inline-block align-bottom max-w-full">{shortId(occ.event_id)}</code>
+        = the artifact event itself — raw_ref traceable through the API events endpoint
       </p>
       <RawHopSection ds={ds} detail={detail} occ={occ} />
     </>
@@ -504,10 +504,10 @@ function RawHopSection({ ds, detail, occ }:
                if (el.open && hop.phase === "idle") void load();
              }}>
       <summary className="text-xs text-ink-soft cursor-pointer">
-        展開 raw hop（回溯本事件的 raw_ref 來源列）
+        Expand raw hop — trace this event's raw_ref source line
       </summary>
       {hop.phase === "loading" && (
-        <p className="text-xs text-ink-soft mt-1">讀取事件端點中…（每頁 {HOP_PAGE_LIMIT} 筆，上限 {HOP_MAX_PAGES} 頁）</p>
+        <p className="text-xs text-ink-soft mt-1">Reading the events endpoint… {HOP_PAGE_LIMIT} per page, cap {HOP_MAX_PAGES} pages</p>
       )}
       {hop.phase === "done" && hop.found && (
         <>
@@ -516,18 +516,18 @@ function RawHopSection({ ds, detail, occ }:
             {" "}<CopyButton text={hop.found.raw_ref} />
           </p>
           <p className="text-xs text-ink-soft mt-1">
-            runtime {hop.found.runtime ?? "未觀察到"}｜native_type{" "}
-            <code className="font-mono text-ink">{hop.found.native_type ?? "未觀察到"}</code>｜
-            native_id <span title={hop.found.native_id ?? ""}>{hop.found.native_id ?? "未觀察到"}</span>
+            runtime {hop.found.runtime ?? "not observed"} · native_type{" "}
+            <code className="font-mono text-ink">{hop.found.native_type ?? "not observed"}</code> ·
+            native_id <span title={hop.found.native_id ?? ""}>{hop.found.native_id ?? "not observed"}</span>
           </p>
           <p className="text-xs text-ink-soft mt-1">
-            完整原始列（未截斷的 args／結果本文）保存在 Raw Store，經此 raw_ref 取得——本面板顯示的皆為摘錄。
+            The full raw line — untruncated args / result text — lives in the Raw Store, reachable through this raw_ref; everything this panel shows is an excerpt.
           </p>
         </>
       )}
       {hop.phase === "done" && !hop.found && (
         <p className="text-xs text-ink-soft mt-1">
-          事件端點的分頁（{hop.pages} 頁）未見本事件 id——raw hop 未觀察到，不作推測。
+          After {hop.pages} pages of the events endpoint, this event's id was not seen — raw hop not observed, no guessing.
         </p>
       )}
     </details>

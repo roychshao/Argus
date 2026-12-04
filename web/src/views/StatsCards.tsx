@@ -86,11 +86,11 @@ export interface StatsViewModel {
 }
 
 const STATUS_BUCKETS: Array<{ status: RunStatus; label: string; tone: BadgeTone }> = [
-  { status: "done", label: "完成", tone: "success" },
-  { status: "failed", label: "失敗", tone: "error" },
-  { status: "running", label: "進行中", tone: "running" },
+  { status: "done", label: "Completed", tone: "success" },
+  { status: "failed", label: "Failed", tone: "error" },
+  { status: "running", label: "Running", tone: "running" },
   // R-T3-1: the 4th bucket is real — neutral tone, never an alarm.
-  { status: "unknown", label: "未知", tone: "neutral" },
+  { status: "unknown", label: "Unknown", tone: "neutral" },
 ];
 
 function isNum(v: unknown): v is number {
@@ -100,10 +100,10 @@ function isNum(v: unknown): v is number {
 /** avg ms -> readable span (same shape discipline as runRow.fmtDuration). */
 function fmtDuration(ms: number): string {
   const s = ms / 1000;
-  if (s < 90) return `${Math.max(1, Math.round(s))} 秒`;
+  if (s < 90) return `${Math.max(1, Math.round(s))}s`;
   const m = s / 60;
-  if (m < 90) return `${m.toFixed(m < 10 ? 1 : 0)} 分`;
-  return `${(m / 60).toFixed(1)} 小時`;
+  if (m < 90) return `${m.toFixed(m < 10 ? 1 : 0)}min`;
+  return `${(m / 60).toFixed(1)}h`;
 }
 
 /** THE pure card model — tests import this directly (StatsCards.test.ts).
@@ -117,10 +117,10 @@ export function statsViewModel(
 
   const total: StatsCardModel = {
     kind: "total",
-    label: "執行總數",
+    label: "Total Runs",
     value: runs === null ? NOT_AVAILABLE : String(runs),
     hint: data?.window?.since && data?.window?.until
-      ? `視窗 ${data.window.since.slice(0, 10)} → ${data.window.until.slice(0, 10)}`
+      ? `Window ${data.window.since.slice(0, 10)} → ${data.window.until.slice(0, 10)}`
       : undefined,
   };
 
@@ -137,11 +137,11 @@ export function statsViewModel(
   const dur = data?.duration;
   const duration: StatsCardModel = {
     kind: "duration",
-    label: "平均時長",
+    label: "Average Duration",
     value: isNum(dur?.avg_ms) ? fmtDuration(dur!.avg_ms) : NOT_AVAILABLE,
     // denominator footnote ONLY when the server asserted a count (missing
     // object -> no fabricated number next to "runs 計入").
-    hint: isNum(dur?.count) ? `${dur!.count} runs 計入` : undefined,
+    hint: isNum(dur?.count) ? `${dur!.count} runs counted` : undefined,
   };
 
   let segments: MethodologyCell[] | undefined;
@@ -163,7 +163,7 @@ export function statsViewModel(
   }
   const methodology: StatsCardModel = {
     kind: "methodology",
-    label: "方法論分布",
+    label: "Methodology Distribution",
     value: methValue,
     segments,
   };
@@ -173,11 +173,11 @@ export function statsViewModel(
   // 不可當 0 law; a present 0 renders a true "0"). The triplet hints
   // (樣本 n｜缺 m) come from data.missing ONLY — never recomputed here.
   const VER_BUCKETS: Array<VerificationCell> = [
-    { status: "passed", label: "通過", tone: "success", count: null },
-    { status: "failed", label: "失敗", tone: "error", count: null },
-    { status: "partial", label: "部分", tone: "info", count: null },
-    { status: "not_observed", label: "未觀察到", tone: "neutral", count: null },
-    { status: "not_applicable", label: "不適用", tone: "neutral", count: null },
+    { status: "passed", label: "Passed", tone: "success", count: null },
+    { status: "failed", label: "Failed", tone: "error", count: null },
+    { status: "partial", label: "Partial", tone: "info", count: null },
+    { status: "not_observed", label: "Not observed", tone: "neutral", count: null },
+    { status: "not_applicable", label: "Not applicable", tone: "neutral", count: null },
   ];
   const ver = data?.verification;
   const verCells: VerificationCell[] = VER_BUCKETS.map((b) => ({
@@ -187,12 +187,12 @@ export function statsViewModel(
   const verTriplet = data?.missing?.verification_records;
   const verification: StatsCardModel = {
     kind: "verification",
-    label: "驗證證據",
+    label: "Verification Evidence",
     value: isNum(ver?.records_total) ? String(ver!.records_total) : NOT_AVAILABLE,
     // n runs 有記錄｜缺 m runs — ONLY when the server asserted both
     // halves; a missing object never fabricates the footnote.
     hint: isNum(verTriplet?.n) && isNum(verTriplet?.missing_n)
-      ? `有驗證記錄 ${verTriplet!.n} runs｜缺 ${verTriplet!.missing_n}`
+      ? `${verTriplet!.n} runs with records | missing ${verTriplet!.missing_n}`
       : undefined,
     verifications: verCells,
   };
@@ -200,7 +200,7 @@ export function statsViewModel(
   const tripHint = (k: string): string | null => {
     const t = data?.missing?.[k];
     return t && isNum(t.n) && isNum(t.missing_n)
-      ? `樣本 ${t.n}｜缺 ${t.missing_n}` : null;
+      ? `sample ${t.n} | missing ${t.missing_n}` : null;
   };
   const tripValue = (k: string): string => {
     const t = data?.missing?.[k];
@@ -211,23 +211,23 @@ export function statsViewModel(
   const avgStep = data?.avg_step_duration_ms;
   const metrics: StatsCardModel = {
     kind: "metrics",
-    label: "基礎指標",
+    label: "Base Metrics",
     value: isNum(data?.tool_calls_total) ? String(data!.tool_calls_total)
                                          : NOT_AVAILABLE,
     hint: tripHint("tool_calls_total") ?? undefined,
     rows: [
-      { label: "工具呼叫", value: isNum(data?.tool_calls_total)
+      { label: "Tool calls", value: isNum(data?.tool_calls_total)
           ? String(data!.tool_calls_total) : NOT_AVAILABLE,
         hint: tripHint("tool_calls_total") },
-      { label: "重工（順序回收）", value: isNum(data?.rework_count)
+      { label: "Rework — sequence recovery", value: isNum(data?.rework_count)
           ? String(data!.rework_count) : NOT_AVAILABLE,
         hint: tripHint("rework_count") },
-      { label: "步驟平均耗時", value: isNum(avgStep) ? fmtDuration(avgStep!)
+      { label: "Avg step duration", value: isNum(avgStep) ? fmtDuration(avgStep!)
           : NOT_AVAILABLE,
         hint: tripHint("step_duration_ms") },
       { label: "Token", value: tripValue("token"),
         hint: tripHint("token") },
-      { label: "成本", value: tripValue("cost"), hint: tripHint("cost") },
+      { label: "Cost", value: tripValue("cost"), hint: tripHint("cost") },
     ],
   };
 
@@ -237,7 +237,7 @@ export function statsViewModel(
   return {
     cards: [
       total,
-      { kind: "status", label: "狀態", value: statusSum, statuses },
+      { kind: "status", label: "Status", value: statusSum, statuses },
       duration,
       methodology,
       verification,
@@ -260,19 +260,20 @@ function SyntheticBanner({ datasets }: { datasets: string[] }) {
         className="flex items-center gap-2 text-sm text-ink w-full text-left"
       >
         <Badge tone="warning" title="synthetic data">
-          <span className="min-w-0 whitespace-normal">示範資料（合成，經正常匯入管線）</span>
+          <span className="min-w-0 whitespace-normal">Demo data — synthetic, through the normal import pipeline</span>
         </Badge>
         <span className="text-ink-soft">
-          {datasets.length} 個示範資料集 — 點擊查看來源
+          {datasets.length} demo datasets — click for the origin
         </span>
       </button>
       {open && (
         <div className="mt-2 text-xs text-ink-soft flex flex-col gap-1">
           <p>
-            這個 store 的資料由 <code className="font-mono">python -m argus.demo seed</code>
-            {" "}產生：合成一個真實格式的 Hermes home，再經<b>正門匯入管線</b>
-            （與任何歷史匯入同一條 ingest door）入庫——產品啟動從不自動 seed。
-            每一筆事件的 provenance 都能展開到那個產生檔的原始列。
+            This store was seeded by <code className="font-mono">python -m argus.demo seed</code>
+            {" "}: a realistic Hermes home is synthesized, then imported through the
+            <b> front-door pipeline</b> — the same ingest door as any historical import.
+            The product never auto-seeds at startup. Every event's provenance expands
+            to the source line in the generated file.
           </p>
           <ul className="font-mono break-all">
             {datasets.map((d) => <li key={d}>{d}</li>)}
@@ -292,11 +293,11 @@ export default function StatsCards({
   // never zeros.
   const v = statsViewModel(error ? null : data);
   return (
-    <div className="stats-cards flex flex-col gap-2" aria-label="統計卡">
+    <div className="stats-cards flex flex-col gap-2" aria-label="Stats cards">
       {v.banner && <SyntheticBanner datasets={v.banner.datasets} />}
       {error && (
         <p className="text-xs text-ink-soft">
-          統計載入失敗（{error}）——以下卡片如實顯示 Not available。
+          Stats failed to load: {error} — the cards below honestly show Not available.
         </p>
       )}
       <div className="grid grid-cols-2 xl:grid-cols-4 gap-2">
@@ -338,7 +339,7 @@ export default function StatsCards({
                         full methodology name rides the Badge title (T1). */}
                     <Badge tone={methodologyTone(s.name)} title={s.name}>
                       <span className="font-mono truncate-1">
-                        {s.name === "unrecognized" ? "未識別" : s.name}
+                        {s.name}
                       </span>
                     </Badge>
                     <span className="text-ink-soft">
@@ -348,7 +349,7 @@ export default function StatsCards({
                   </div>
                 ))}
                 {c.segments.length === 0 && (
-                  <span className="text-xs text-ink-soft">尚無 run，無分布可顯示。</span>
+                  <span className="text-xs text-ink-soft">No runs yet — no distribution to show.</span>
                 )}
               </div>
             )}
@@ -371,7 +372,7 @@ export default function StatsCards({
                     <span className="text-ink">{r.label} </span>
                     <span className="text-ink font-semibold">{r.value}</span>
                     {r.hint && (
-                      <span className="text-ink-soft">（{r.hint}）</span>
+                      <span className="text-ink-soft"> · {r.hint}</span>
                     )}
                   </div>
                 ))}

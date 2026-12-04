@@ -489,7 +489,7 @@ const COVERED_SINKS: Array<[string, string, RegExp]> = [
   ["RunDetail args -> redactedExcerpt (redact-before-slice, F1)", "views/RunDetail.tsx", /redactedExcerpt\(args/],
   ["RunDetail activity <pre> renders the masked excerpt only", "views/RunDetail.tsx", /\{red\.text\}<\/pre>/],
   ["InterpretationPanel payload: maskedText default, raw only via showRaw", "views/InterpretationPanel.tsx", /\{showRaw \? prev\.text : prev\.maskedText\}/],
-  ["InterpretationPanel states the raw/masked mode in the banner", "views/InterpretationPanel.tsx", /當前顯示：未遮罩原文/],
+  ["InterpretationPanel states the raw/masked mode in the banner", "views/InterpretationPanel.tsx", /Now showing: unmasked raw text/],
   ["CF-T5.1 (F-T4-R3 upgrade: position-bound PAIRS, not occurrence counts): both evidence-value sinks render title AND child through redactString inline", "views/InterpretationPanel.tsx", /title=\{redactString\(ev\.value\)\.text\}>\{redactString\(ev\.value\)\.text\}<\/span>/g],
 ];
 const LEDGER_CARRIED_GAPS: Array<[string, string, RegExp, string]> = [

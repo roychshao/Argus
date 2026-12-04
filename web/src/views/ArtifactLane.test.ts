@@ -75,14 +75,14 @@ describe("RunDetail integration — static card replaced, both arms mount", () =
 
 describe("lane copy table", () => {
   it("heading + aria label (section「本 run 產出的檔案」)", () => {
-    expect(laneHeading()).toBe("本 run 產出的檔案（Artifacts）");
-    expect(laneAriaLabel()).toBe("Artifacts（產物）");
+    expect(laneHeading()).toBe("Artifacts");
+    expect(laneAriaLabel()).toBe("Artifacts");
   });
   it("write-calls-silent copy renders on its arm; NO release-label probe survives (FB-07-1)", () => {
     const lane = stripComments(readSrc("./ArtifactLane.tsx"));
     expect(lane).toContain("WRITE_CALLS_SILENT_TEXT");
-    expect(WRITE_CALLS_SILENT_TEXT).toContain("以同 dataset-id 重跑可得");
-    expect(WRITE_CALLS_SILENT_TEXT).toContain("事件級記錄照常可查");
+    expect(WRITE_CALLS_SILENT_TEXT).toContain("same dataset-id");
+    expect(WRITE_CALLS_SILENT_TEXT).toContain("event-level records stay queryable");
     // the lane performs zero /instance probe — the server label fed the
     // retired pre-v007 arm ONLY (mutation-proof: re-adding the fetch fails)
     expect(lane).not.toMatch(/getInstanceInfo|InstanceInfo|ARTIFACT_PRE_V007|pre-v007/);
@@ -110,11 +110,11 @@ describe("occurrence → drawer data plumbing (D3: stage is per-OCCURRENCE)", ()
     expect(lane).toMatch(/stageLineText\(\s*occ/);
   });
   it("stageLineText of an unpaired occurrence never claims success", () => {
-    expect(stageLineText(occ(), { rootId: "r" })).toContain("結果：未觀察到");
+    expect(stageLineText(occ(), { rootId: "r" })).toContain("Result: Not observed");
   });
   it("scan label caps at CROSS_RUN_SCAN_CAP=200", () => {
     expect(CROSS_RUN_SCAN_CAP).toBe(200);
-    expect(scanRunsLabel(CROSS_RUN_SCAN_CAP, false)).toContain("未窮盡");
+    expect(scanRunsLabel(CROSS_RUN_SCAN_CAP, false)).toContain("not exhaustive");
   });
 });
 
@@ -150,7 +150,7 @@ describe("T4 carried fixes (ledger F-T3-R1/R2/R3 + raw hop)", () => {
 });
 
 // --------------------------------------------- v0.0.7.1 T4 three-tier pin
-// Owner brief §6: the drawer distinguishes 「呼叫過／檔案已觀察／結果已
+// Owner brief §6: the drawer distinguishes 「Called／File observed／結果已
 // 驗證」; the THIRD lamp lights ONLY through confirmed verification
 // evidence (verificationTiers purity + the self-reported NEGATIVE are
 // pinned in artifactsModel.test.ts; here: the mount + single-source law).
@@ -159,7 +159,7 @@ describe("drawer three-tier mount (v0.0.7.1 T4)", () => {
   it("the tiers list mounts once via verificationTiers (labels single-sourced upstream)", () => {
     expect((lane.match(/data-testid="artifact-tiers"/g) ?? []).length).toBe(1);
     expect(lane).toContain("verificationTiers(");
-    for (const word of ["呼叫過", "檔案已觀察", "結果已驗證"]) {
+    for (const word of ["Called", "File observed", "Result verified"]) {
       expect(lane).not.toContain(`"${word}"`); // literals live in artifactsModel only
     }
   });

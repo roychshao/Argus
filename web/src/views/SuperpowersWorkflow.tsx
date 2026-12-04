@@ -60,7 +60,7 @@ import { StatusChip, fmtTime } from "./shared";
 function statusWord(status: RailPhase["status"]): string {
   if (status === "unobserved") return PHASE_UNOBSERVED_TEXT;
   if (status === "unknown") return PHASE_UNKNOWN_TEXT;
-  const w: Record<string, string> = { done: "完成", failed: "失敗", running: "進行中" };
+  const w: Record<string, string> = { done: "Completed", failed: "Failed", running: "Running" };
   return w[status] ?? PHASE_UNKNOWN_TEXT; // off-vocabulary: honest unknown, never a guess
 }
 
@@ -130,7 +130,7 @@ function PhaseStatusChip({ status }: { status: RailPhase["status"] }) {
     // observation is not a failure claim (wording iron law).
     return (
       <span className="inline-flex items-center gap-1 text-xs text-ink-soft"
-            title="status: unobserved（observed-absence，非失敗宣稱）">
+            title="status: unobserved — observed absence, not a failure claim">
         <span aria-hidden className="w-2 h-2 rounded-full bg-neutral" />
         {PHASE_UNOBSERVED_TEXT}
       </span>
@@ -195,7 +195,7 @@ function drawArcs(shell: HTMLDivElement, notes: { from_phase: string; to_phase: 
       d: `M ${x1} ${y1 - 14} C ${cx1} ${apex} ${cx2} ${apex} ${x2} ${y2 - 2}`,
       labelX: (x1 + x2) / 2,
       labelY: Math.max(apex + 14, 12),
-      text: `回收觀察 ${n.from_phase}→${n.to_phase}`,
+      text: `Sequence recovery ${n.from_phase}→${n.to_phase}`,
     });
   });
   return out;
@@ -211,11 +211,11 @@ function RailNode({ p, active, onSelect, rootId, isPre }:
   const badges = (
     <span className="sp-badges">
       {n > 1 && (
-        <span className="sp-retry" title={`此階段共 ${n} 次觀察（第 ${maxOrd} 次）——重複為觀察事實，不判成因`}>×{n}</span>
+        <span className="sp-retry" title={`This phase holds ${n} observations, up to #${maxOrd} — repeats are observed facts, cause not named`}>×{n}</span>
       )}
       {workers.length > 1 && (
         <span className="sp-wdots"
-              title={`委派 worker：${workers.filter((w) => w !== rootId).map((w) => shortId(w)).join("、")}（點抽屜內節點列看完整 id）`}>
+              title={`Delegated workers: ${workers.filter((w) => w !== rootId).map((w) => shortId(w)).join(", ")} — full ids on the drawer node rows`}>
           {workers.slice(0, 4).map((w) => (
             <span key={w} aria-hidden className={w === rootId ? "sp-wdot sp-wdot-root" : "sp-wdot"} />
           ))}
@@ -245,7 +245,7 @@ function RailNode({ p, active, onSelect, rootId, isPre }:
     // a drawer target.
     return (
       <span className="sp-node sp-node-pre" role="note" data-phase={p.phase}
-            title="bootstrap：方法論啟動來源，非可判定階段">
+            title="bootstrap — the methodology launch source, not a decidable phase">
         {glyph}
         <span className="sp-col">
           <span className="sp-pname">{p.phase}</span>
@@ -258,7 +258,7 @@ function RailNode({ p, active, onSelect, rootId, isPre }:
   return (
     <button type="button" className="sp-node" data-phase={p.phase}
             aria-current={active ? "true" : "false"} aria-expanded={active ? "true" : "false"}
-            title={`${p.phase}｜${statusWord(p.status)}${n ? `｜${n} 次觀察` : ""}`}
+            title={`${p.phase} · ${statusWord(p.status)}${n ? ` · ${n} observations` : ""}`}
             onClick={() => onSelect(p.phase)}>
       {glyph}
       <span className="sp-col">
@@ -349,10 +349,10 @@ export default function SuperpowersWorkflow({ ds, detail, evidenceTotal }:
   };
 
   return (
-    <section aria-label="方法論工作流程" data-testid="sp-rail">
+    <section aria-label="Methodology workflow" data-testid="sp-rail">
       <div className="sp-hero">
         <p className="sp-cap">
-          工作流軌道 — {workflow.filter((p) => p.phase !== BOOTSTRAP_GROUP).length} 個宣告階段（描述子宣告序透傳）；節點＝一階段，點一下開細節。實例＝事件級觀察（marker 定位階段，不構成完成證據——完成態只由 run／worker 狀態事件判）。進行中的 run 節點以脈動環顯示。
+          Workflow rail — {workflow.filter((p) => p.phase !== BOOTSTRAP_GROUP).length} declared phases, passed through in descriptor declaration order; each node is one phase, click to open details. Instances are event-level observations: a marker locates a phase but never proves completion — completion states come only from run / worker status events. Nodes of a running run show a pulsing ring.
         </p>
         {/* brief §1 (delegation 判斷): the rail's worker area owes this
             verbatim line when delegate_task activity exists but ZERO
@@ -378,7 +378,7 @@ export default function SuperpowersWorkflow({ ds, detail, evidenceTotal }:
                   </g>
                 ))}
               </svg>
-              <div className="sp-rail" role="group" aria-label="階段軌道" onKeyDown={onRailKeyDown}>
+              <div className="sp-rail" role="group" aria-label="Phase rail" onKeyDown={onRailKeyDown}>
                 {workflow.map((p, i) => (
                   <Fragment key={`${p.phase}:${i}`}>
                     {i > 0 && <span className={`sp-link ${linkClass(workflow[i - 1], p)}`} aria-hidden="true" />}
@@ -394,34 +394,34 @@ export default function SuperpowersWorkflow({ ds, detail, evidenceTotal }:
               <p className="sp-order-note">
                 {notes.map((n, i) => (
                   <span key={i}>
-                    {i > 0 && "；"}
+                    {i > 0 && "; "}
                     <span className="font-mono text-ink">{n.from_phase}→{n.to_phase}</span>
-                    {" 由上方回收弧線標示——"}
+                    {" — marked by the recovery arcs above — "}
                     {orderNoteText(n)}
-                    {"；關聯實例列於對應階段細節。"}
+                    {"; related instances are listed in each phase's details."}
                   </span>
                 ))}
               </p>
             )}
             <div className="sp-rail-foot">
-              <span className="sp-legend" aria-label="狀態圖例">
+              <span className="sp-legend" aria-label="Status legend">
                 {(["done", "running", "unobserved", "failed"] as const).map((s) => (
                   <span key={s} className="sp-legend-item"><StatusGlyph status={s} />{statusWord(s)}</span>
                 ))}
-                <span className="sp-legend-item"><span aria-hidden className="sp-link sp-link-solid sp-legend-line" />完成→完成（實線）</span>
-                <span className="sp-legend-item"><span aria-hidden className="sp-link sp-link-dashed sp-legend-line" />其餘接續＝虛線（不宣稱）</span>
-                <span className="sp-legend-item"><span aria-hidden className="sp-arc-dot" />點弧＝回收觀察</span>
+                <span className="sp-legend-item"><span aria-hidden className="sp-link sp-link-solid sp-legend-line" />Completed→Completed — solid</span>
+                <span className="sp-legend-item"><span aria-hidden className="sp-link sp-link-dashed sp-legend-line" />Any other continuation — dashed, claims nothing</span>
+                <span className="sp-legend-item"><span aria-hidden className="sp-arc-dot" />Dotted arc = sequence recovery</span>
               </span>
               {meta.length > 0 && (
                 <span className="sp-metafoot">
-                  <span className="font-mono">{META_GROUP}</span>（{META_CAPTION}）：
-                  {meta.map((p) => statusWord(p.status)).join("；")}——不參與軌道順序語意。
+                  <span className="font-mono">{META_GROUP}</span> — {META_CAPTION}:
+                  {meta.map((p) => statusWord(p.status)).join("; ")} — excluded from rail order semantics.
                 </span>
               )}
             </div>
           </div>
 
-          <aside className="sp-drawer" aria-label="階段細節" hidden={openRow === null} key={openPhase ?? "closed"}>
+          <aside className="sp-drawer" aria-label="Phase details" hidden={openRow === null} key={openPhase ?? "closed"}>
             {openRow && <PhaseDrawer ds={ds} detail={detail} row={openRow} hints={hints}
                                       evidenceTotal={evidenceTotal}
                                       onClose={() => close(true)}
@@ -438,13 +438,13 @@ export default function SuperpowersWorkflow({ ds, detail, evidenceTotal }:
 function StepLayerList({ row, ds, detail }:
   { row: RailPhase; ds: DataSourceEntry; detail: RunDetailData }) {
   if (row.steps === undefined) {
-    return <p className="sp-hintline">步驟層：來源未提供（v0.0.7.1 前的記錄）</p>;
+    return <p className="sp-hintline">Step layer: not provided by the source — a pre-v0.0.7.1 record</p>;
   }
   if (row.steps.length === 0) {
-    return <p className="sp-hintline">此階段的 skills 未宣告編號步驟（直接以階段執行）</p>;
+    return <p className="sp-hintline">The skills of this phase declare no numbered steps — the phase runs directly</p>;
   }
   return (
-    <ol className="vp-steps list-none m-0 p-0" aria-label="步驟列">
+    <ol className="vp-steps list-none m-0 p-0" aria-label="Step rows">
       {row.steps.map((st) => {
         const d = stepRowDisplay(st);
         return (
@@ -452,7 +452,7 @@ function StepLayerList({ row, ds, detail }:
           <span className="sp-iv">
             {d.internal ? (
               <span className="chip vp-internal max-w-full"
-                    title="描述子定義：內部步驟，任何事件面都無法為其作證據">
+                    title="descriptor: an internal step — no event surface can evidence it">
                 <span aria-hidden className="w-2 h-2 shrink-0 rounded-full bg-neutral" />
                 <span className="truncate-1">{d.noteText}</span>
               </span>
@@ -468,7 +468,7 @@ function StepLayerList({ row, ds, detail }:
             {/* F-T4-R2 (v0.0.7.1 T5): row copy resolved in the PURE model
                 (stepRowDisplay) — the branch is vitest behavior-pinned;
                 the view renders d.* verbatim. */}
-            <span className="sp-ord" title="步驟證據＝事件級觀察（數量≠完成證據）">
+            <span className="sp-ord" title="step evidence = event-level observation — count is never completion evidence">
               {d.evidenceText}
             </span>
           </span>
@@ -476,11 +476,11 @@ function StepLayerList({ row, ds, detail }:
             <ul className="w-full list-none mt-1">
               {st.evidence.slice(0, 3).map((eid) => (
                 <EvidenceDrill key={eid} ds={ds} runId={detail.run_id} showRaw={false}
-                               ev={{ type: "fingerprint", ref: eid, value: `${row.phase}/${st.step_id} 證據事件` }} />
+                               ev={{ type: "fingerprint", ref: eid, value: `${row.phase}/${st.step_id} evidence event` }} />
               ))}
               {st.evidence.length > 3 && (
                 <li className="text-xs text-ink-soft">
-                  僅列前 3 筆（共 {st.evidence.length}）——其餘由事件流分頁取得。
+                  First 3 of {st.evidence.length} listed — the rest arrive via the event stream pages.
                 </li>
               )}
             </ul>
@@ -505,17 +505,17 @@ function PhaseDrawer({ ds, detail, row, hints, evidenceTotal, onClose, onJumpEvi
         <StatusGlyph status={row.status} />
         <span className="sp-pname text-sm font-bold">{row.phase}</span>
         <PhaseStatusChip status={row.status} />
-        <button type="button" className="sp-x" aria-label="關閉階段細節" onClick={onClose}>✕</button>
+        <button type="button" className="sp-x" aria-label="Close phase details" onClick={onClose}>✕</button>
       </div>
       <p className="sp-dsub">
         {ms !== null
-          ? <>起迄：{row.span?.start ? fmtTime(row.span.start) : TIME_MISSING_TEXT} → {row.span?.end ? fmtTime(row.span.end) : TIME_MISSING_TEXT}｜歷時 {fmtDur(ms)}</>
-          : <>期間：{TIME_MISSING_TEXT}</>}
-        {n > 0 && `｜實例觀察 ${n} 次`}
+          ? <>Span: {row.span?.start ? fmtTime(row.span.start) : TIME_MISSING_TEXT} → {row.span?.end ? fmtTime(row.span.end) : TIME_MISSING_TEXT} · elapsed {fmtDur(ms)}</>
+          : <>Duration: {TIME_MISSING_TEXT}</>}
+        {n > 0 && ` · ${n} instances observed`}
       </p>
-      <h3 className="sp-h3">實例時間軸</h3>
+      <h3 className="sp-h3">Instance timeline</h3>
       {n === 0 ? (
-        <p className="sp-hintline">{statusWord(row.status)}（無實例觀察）</p>
+        <p className="sp-hintline">{statusWord(row.status)} — no instances observed</p>
       ) : (
         row.instances.map((inst, i) => {
           const ordinal = ordinalText(inst.ordinal);
@@ -537,13 +537,13 @@ function PhaseDrawer({ ds, detail, row, hints, evidenceTotal, onClose, onJumpEvi
                   <span className="truncate-1">{inst.marker}</span>
                 </span>
                 <span className="sp-ord">seq {inst.seq}</span>
-                {ordinal && <span className="sp-ord" title="重複出現為觀察事實，不判成因">· {ordinal}</span>}
+                {ordinal && <span className="sp-ord" title="repeated occurrences are observed facts, cause not named">· {ordinal}</span>}
                 {delegation && (
                   /* C3+C5: worker id chip — full value in the title, click
                      jumps to the fact stream via a button (details.open +
                      scrollIntoView), NEVER an href hash (F-T4-R1). */
                   <button type="button" className="sp-wbtn"
-                          title={`${delegation}（完整 id：${inst.worker_id}）——到事實流檢視該 worker 的事件`}
+                          title={`${delegation} — full id: ${inst.worker_id} — open the factual stream for this worker`}
                           onClick={onJumpFactStream}>
                     <span className="truncate-1">{delegation}</span>
                   </button>
@@ -564,9 +564,9 @@ function PhaseDrawer({ ds, detail, row, hints, evidenceTotal, onClose, onJumpEvi
           unobserved-lookalike; EMPTY steps array == stage-direct (the
           skills declare no numbered steps — nothing invented); absent
           key == pre-amendment server row（來源未提供）. */}
-      <h3 className="sp-h3">步驟（Step 層）</h3>
+      <h3 className="sp-h3">Steps — the Step layer</h3>
       <StepLayerList row={row} ds={ds} detail={detail} />
-      <h3 className="sp-h3">驗證線索</h3>
+      <h3 className="sp-h3">Verification hints</h3>
       {hints.length === 0 ? (
         <p className="sp-hintline">{EMPTY_HINTS_TEXT}</p>
       ) : (
@@ -596,12 +596,12 @@ function PhaseDrawer({ ds, detail, row, hints, evidenceTotal, onClose, onJumpEvi
           </div>
         ))
       )}
-      <h3 className="sp-h3">證據</h3>
+      <h3 className="sp-h3">Evidence</h3>
       <p className="sp-dsub">
-        此階段 {evCount} 筆事件級證據（marker→canonical event 可回溯）。
+        This phase holds {evCount} event-level evidence items — marker to canonical event, traceable.
         {" "}
         <button type="button" className="sp-linkbtn" onClick={onJumpEvidence}>
-          查看全部證據{typeof evidenceTotal === "number" ? `（${evidenceTotal} 筆）` : ""}
+          View all evidence{typeof evidenceTotal === "number" ? ` — ${evidenceTotal} items` : ""}
         </button>
       </p>
     </>

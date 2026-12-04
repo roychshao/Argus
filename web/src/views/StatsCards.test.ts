@@ -50,16 +50,16 @@ describe("statsViewModel — totals + status cards", () => {
 });
 
 describe("statsViewModel — duration card (denominator honesty)", () => {
-  it("avg present -> formatted value + 'N runs 計入' denominator footnote", () => {
+  it("avg present -> formatted value + 'N runs counted' denominator footnote", () => {
     const c = byKind(full, "duration")!;
     expect(c.value).not.toBe(NOT_AVAILABLE);
-    expect(c.hint).toBe("9 runs 計入");
+    expect(c.hint).toBe("9 runs counted");
   });
   it("avg null + count 0 -> Not available with the TRUE zero denominator", () => {
     const zero = { ...full, duration: { avg_ms: null, p50_ms: null, count: 0 } };
     const c = byKind(zero, "duration")!;
     expect(c.value).toBe(NOT_AVAILABLE);
-    expect(c.hint).toBe("0 runs 計入");
+    expect(c.hint).toBe("0 runs counted");
   });
   it("duration object entirely absent -> Not available, NO fabricated denominator", () => {
     const cut = structuredClone(full) as unknown as Record<string, unknown>;
@@ -140,9 +140,9 @@ const withT5: StatsResponse = {
     tool_calls_total: { value: 138, n: 11, missing_n: 0 },
     verification_records: { value: 20, n: 7, missing_n: 4 },
     token: { value: null, n: 0, missing_n: 11,
-             reason: "來源未提供（事件契約無 token/cost 欄位）" },
+             reason: "Source provided no token or cost data." },
     cost: { value: null, n: 0, missing_n: 11,
-            reason: "來源未提供（事件契約無 token/cost 欄位）" },
+            reason: "Source provided no token or cost data." },
   },
 };
 
@@ -154,7 +154,7 @@ describe("statsViewModel — v0.0.7.1 T5 verification + metrics cards", () => {
       ["passed", 12], ["failed", 2], ["partial", 1],
       ["not_observed", 5], ["not_applicable", 0],
     ]);
-    expect(c.hint).toBe("有驗證記錄 7 runs｜缺 4");
+    expect(c.hint).toBe("7 runs with records | missing 4");
     // the not_applicable 0 is a TRUE zero (a present 0 renders 0):
     expect(c.verifications!.find(v => v.status === "not_applicable")!.count).toBe(0);
   });
@@ -162,15 +162,15 @@ describe("statsViewModel — v0.0.7.1 T5 verification + metrics cards", () => {
     const c = byKind(withT5, "metrics")!;
     expect(c.value).toBe("138");
     const rows = Object.fromEntries(c.rows!.map((r) => [r.label, r]));
-    expect(rows["工具呼叫"].value).toBe("138");
-    expect(rows["工具呼叫"].hint).toBe("樣本 11｜缺 0");
-    expect(rows["重工（順序回收）"].value).toBe("4");
-    expect(rows["重工（順序回收）"].hint).toBe("樣本 5｜缺 6");
-    expect(rows["步驟平均耗時"].hint).toBe("樣本 40｜缺 6");
-    // token/cost = 「來源未提供」恆標 — the SERVER reason verbatim, never
+    expect(rows["Tool calls"].value).toBe("138");
+    expect(rows["Tool calls"].hint).toBe("sample 11 | missing 0");
+    expect(rows["Rework — sequence recovery"].value).toBe("4");
+    expect(rows["Rework — sequence recovery"].hint).toBe("sample 5 | missing 6");
+    expect(rows["Avg step duration"].hint).toBe("sample 40 | missing 6");
+    // token/cost = 「Not provided by source」恆標 — the SERVER reason verbatim, never
     // a 0 and never an invented estimate (缺資料不可當 0 law):
-    expect(rows["Token"].value).toBe("來源未提供（事件契約無 token/cost 欄位）");
-    expect(rows["成本"].value).toBe("來源未提供（事件契約無 token/cost 欄位）");
+    expect(rows["Token"].value).toBe("Source provided no token or cost data.");
+    expect(rows["Cost"].value).toBe("Source provided no token or cost data.");
     for (const r of c.rows!) expect(r.value).not.toMatch(/NaN|undefined/);
   });
   it("pre-amendment server (T5 keys absent) -> honest Not available, NEVER 0-fill", () => {

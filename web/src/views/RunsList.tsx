@@ -210,29 +210,29 @@ export default function RunsList({ invalidateSignal, datasourceEndpoint }:
       <StatsCards data={stats} error={statsError} />
       {datasources.length > 1 && (
         <Tabs items={datasources.map((d) => d.name)} active={active} onChange={setActive}
-              ariaLabel="資料源" controlsId="runs-list" />
+              ariaLabel="Datasource" controlsId="runs-list" />
       )}
 
       <div className="grid grid-cols-1 gap-2">
         <Input
-          aria-label="runtime 篩選"
-          placeholder="runtime（例：hermes）"
+          aria-label="runtime filter"
+          placeholder="runtime, e.g. hermes"
           value={filters.runtime}
           onChange={(e) => setFilters((f) => ({ ...f, runtime: e.target.value }))}
         />
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <Input
-            aria-label="methodology 篩選"
-            placeholder="methodology（例：superpowers）"
+            aria-label="methodology filter"
+            placeholder="methodology, e.g. superpowers"
             value={filters.methodology}
             onChange={(e) => setFilters((f) => ({ ...f, methodology: e.target.value }))}
           />
           <Select
-            aria-label="status 篩選"
+            aria-label="status filter"
             value={filters.status}
             onChange={(e) => setFilters((f) => ({ ...f, status: e.target.value }))}
           >
-            <option value="">全部狀態</option>
+            <option value="">All statuses</option>
             <option value="done">done</option>
             <option value="failed">failed</option>
             <option value="running">running</option>
@@ -244,7 +244,7 @@ export default function RunsList({ invalidateSignal, datasourceEndpoint }:
       {error && <ErrorPanel message={error} onRetry={() => void fetchPage(false)} />}
 
       {!error && runs.length === 0 && loading && (
-        <div aria-label="載入中" aria-busy="true">
+        <div aria-label="Loading" aria-busy="true">
           <table className="runs-table">
             <TableHead />
             <SkeletonRows />
@@ -254,14 +254,14 @@ export default function RunsList({ invalidateSignal, datasourceEndpoint }:
 
       {!error && runs.length === 0 && !loading && (
         <div className="card p-6 text-center text-ink-soft">
-          尚無 run——資料源目前沒有任何執行紀錄。
+          No runs yet — this datasource has no execution records.
         </div>
       )}
 
       {!error && runs.length > 0 && (
         <table id="runs-list" className="runs-table">
           <caption className="sr-only">
-            Argus 執行紀錄列表；{masterDetail ? "選取一列於右欄查看詳情" : "按 Enter 或點擊進入詳情"}。
+            Argus run list; {masterDetail ? "select a row to see details in the right pane" : "press Enter or click to open details"}.
           </caption>
           <TableHead />
           <tbody aria-busy={loading}>
@@ -289,7 +289,7 @@ export default function RunsList({ invalidateSignal, datasourceEndpoint }:
                           title={fullValueTitle(m.hasTitle ? r.title : null)}>
                       {m.objective}
                     </span>
-                    {selected && <span className="sr-only">（已選取，詳情於右欄）</span>}
+                    {selected && <span className="sr-only">Selected — details in the right pane</span>}
                     <div className="mt-1.5 flex items-center gap-x-2 text-xs text-ink-soft min-w-0">
                       <span className="font-mono truncate-1" title={m.runId}>{m.runId}</span>
                       <CopyButton text={m.runId} />
@@ -302,7 +302,7 @@ export default function RunsList({ invalidateSignal, datasourceEndpoint }:
                     <div className="flex flex-col gap-1 items-start">
                       <StatusChip status={m.status} />
                       <NoDevActivityChip devActivity={m.devActivity} />
-                      <span className="text-xs text-ink-soft">階段 {m.progressText}</span>
+                      <span className="text-xs text-ink-soft">Stages {m.progressText}</span>
                     </div>
                   </td>
                   <td data-label="Runtime">
@@ -318,12 +318,12 @@ export default function RunsList({ invalidateSignal, datasourceEndpoint }:
         </table>
       )}
 
-      {loading && <p className="text-sm text-ink-soft text-center">載入中…</p>}
+      {loading && <p className="text-sm text-ink-soft text-center">Loading…</p>}
 
       {!loading && cursor && (
         <Button variant="primary" className="self-center px-6"
                 onClick={() => void fetchPage(true, cursor)}>
-          更多
+          More
         </Button>
       )}
     </div>
@@ -338,12 +338,12 @@ export default function RunsList({ invalidateSignal, datasourceEndpoint }:
     <div className="flex items-start gap-4">
       <div className="w-[60%]">{listColumn}</div>
       <aside className="card card-raised detail-panel w-[40%] min-w-0 p-3"
-             aria-label="Run 詳情（選取列）">
+             aria-label="Run details for the selected row">
         {selectedId ? (
           <RunDetail key={selectedId} runId={selectedId} invalidateSignal={invalidateSignal} datasourceEndpoint={datasourceEndpoint} />
         ) : (
           <p className="text-sm text-ink-soft p-2">
-            選取左列任一 run（點擊或 Enter）以在此查看詳情。
+            Select any run in the left column — click or Enter — to see its details here.
           </p>
         )}
       </aside>

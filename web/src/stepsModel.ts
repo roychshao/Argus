@@ -43,33 +43,33 @@ export type RailPhase = StepPhase;
 // two names reserved; they arrive here as plain phase strings.
 export const BOOTSTRAP_GROUP = "bootstrap";
 export const META_GROUP = "meta";
-export const BOOTSTRAP_NOTE = "來源通常不記錄";
-export const META_CAPTION = "非工作流 skills";
+export const BOOTSTRAP_NOTE = "Usually not recorded by the source";
+export const META_CAPTION = "Non-workflow skills";
 
 // Honest empty-states / group labels (exact copy, design §5.3/§5.5).
-export const UNASSOCIATED_LABEL = "未關聯";
-export const EMPTY_HINTS_TEXT = "未觀察到測試／版本控制活動";
-export const ARTIFACT_EMPTY_TEXT = "契約存在、來源未提供";
-export const TIME_MISSING_TEXT = "時間未提供"; // existing runModel discipline
+export const UNASSOCIATED_LABEL = "Unassociated";
+export const EMPTY_HINTS_TEXT = "No test or version-control activity observed";
+export const ARTIFACT_EMPTY_TEXT = "Contract exists; source provided none";
+export const TIME_MISSING_TEXT = "Time not provided"; // existing runModel discipline
 
 // v0.0.6 T5 (carried fix CF2 / review F-T4-R2): the generic arm's zone-5
 // card must state the PRODUCT GATING truth, not blame the source — hints
 // are only produced for recognized methodology runs this version; the raw
 // material rides the 事件流 on the same page. (Design §5.3 honesty rule.)
 export const ZONE5_GENERIC_TEXT =
-  "未識別方法論 run：本版驗證線索僅對已識別方法論 run 產出（源資料照常陳列於事件流）";
+  "Unrecognized-methodology run: this version ships verification hints only for recognized methodology runs — the raw material rides the event stream.";
 
 // Phase status copy: done/failed/running ride StatusChip unchanged; the two
 // v0.0.6 additions are neutral by law (unknown == completion not judgeable,
 // unobserved == observed-absence — neither is a failure claim).
-export const PHASE_UNKNOWN_TEXT = "狀態未確認";
-export const PHASE_UNOBSERVED_TEXT = "未觀察到";
+export const PHASE_UNKNOWN_TEXT = "Status unconfirmed";
+export const PHASE_UNOBSERVED_TEXT = "Not observed";
 
 // v0.0.7.1 T4 (owner brief §1 Step layer + descriptor observable:False):
 // an INTERNAL step can never be evidenced on any event surface — its row
 // states the descriptor fact instead of an unobserved-lookalike, so an
 // absent observation is never dressed as (nor confused with) a judgement.
-export const INTERNAL_STEP_NOTE = "內部步驟，來源原理上不記錄";
+export const INTERNAL_STEP_NOTE = "internal step — the source does not record it by design";
 
 // v0.0.7.1 T5 (F-T4-R2 carry): the STEP-ROW copy resolution that used to
 // live INLINE in SuperpowersWorkflow's StepLayerList. Source/e2e scans
@@ -95,7 +95,7 @@ export interface StepRowDisplay {
 }
 
 const STEP_STATUS_WORDS: Record<string, string> = {
-  done: "完成", failed: "失敗", running: "進行中",
+  done: "Completed", failed: "Failed", running: "Running",
 };
 
 /** The five-vocab step/phase status word (off-vocabulary -> honest
@@ -110,18 +110,18 @@ export function stepRowDisplay(step: StepLayer): StepRowDisplay {
   const internal = step.observable === false;
   if (internal) {
     return { internal: true, statusWord: null, noteText: INTERNAL_STEP_NOTE,
-             evidenceText: "無事件承載", evidenceCount: 0 };
+             evidenceText: "No event carrier", evidenceCount: 0 };
   }
   return { internal: false, statusWord: stepStatusWord(step.status),
            noteText: null,
-           evidenceText: `證據 ${step.evidence.length} 筆`,
+           evidenceText: `${step.evidence.length} evidence events`,
            evidenceCount: step.evidence.length };
 }
 
 // Hint result copy — the `ok` boolean VERBATIM, null is honest absence.
-export const HINT_OK_TEXT = "回傳成功";
-export const HINT_FAILED_TEXT = "回傳失敗";
-export const HINT_NO_RESULT_TEXT = "結果未觀察到";
+export const HINT_OK_TEXT = "Returned success";
+export const HINT_FAILED_TEXT = "Returned failure";
+export const HINT_NO_RESULT_TEXT = "Outcome not observed";
 
 export function hintResultText(ok: boolean | null): string {
   if (ok === true) return HINT_OK_TEXT;
@@ -142,14 +142,14 @@ export const RECOGNITION_COPY: Record<Recognition, { label: string; note: string
   recognized: null,
   unrecognized: {
     label: "unrecognized",
-    note: "已觀察到 run 結束；未觀察到已登記方法論之決定性證據",
+    note: "Run end observed; no decisive evidence of a registered methodology observed",
   },
   "insufficient-evidence": {
     label: "insufficient-evidence",
-    note: "未觀察到 run 結束事件，未觀察到方法論證據——暫無法判定",
+    note: "No run-end event observed and no methodology evidence observed — not yet decidable",
   },
-  unknown: { label: "unknown", note: "來源狀態未知" },
-  ambiguous: { label: "ambiguous", note: "證據衝突，無法單一歸屬" },
+  unknown: { label: "unknown", note: "Source state unknown" },
+  ambiguous: { label: "ambiguous", note: "Conflicting evidence — no single attribution" },
 };
 
 export function recognitionCopy(
@@ -196,13 +196,13 @@ export function splitRail(rows: RailPhase[]): { workflow: RailPhase[]; meta: Rai
 // ------------------------------------------------------------- instance copy
 /** 「第 N 次觀察」 only for N>1 — a first occurrence claims nothing. */
 export function ordinalText(ordinal: number): string | null {
-  return ordinal > 1 ? `第 ${ordinal} 次觀察` : null;
+  return ordinal > 1 ? `Observation #${ordinal}` : null;
 }
 
 /** Delegation attribution: an owning worker != the run root (openapi:
  *  root worker == run_id) -> 「委派 worker {shortId}」; root -> null. */
 export function delegationText(workerId: string, runRootId: string): string | null {
-  return workerId !== runRootId ? `委派 worker ${shortId(workerId)}` : null;
+  return workerId !== runRootId ? `Delegated worker ${shortId(workerId)}` : null;
 }
 
 // --------------------------------------------------- worker linkage honesty
@@ -211,7 +211,7 @@ export function delegationText(workerId: string, runRootId: string): string | nu
 // delegation tool but NO worker-attribution edge survived (missing child
 // session — the ffh-nochild-1 face), the worker area states it verbatim.
 // The string is the brief's literal — do not reword.
-export const WORKER_LINK_UNCONFIRMED_TEXT = "Worker 關聯未確認";
+export const WORKER_LINK_UNCONFIRMED_TEXT = "Worker linkage unconfirmed";
 
 /** Hermes runtime's delegation tool name — the SAME value the backend
  *  relation builder reads through the runtime bridge
@@ -238,7 +238,7 @@ export function workerLinkUnconfirmed(
 /** Rework as sequence recovery ONLY (§5.2): both instances stay listed, no
  *  cause is claimed — the note names the phases, nothing else. */
 export function orderNoteText(note: { from_phase: string; to_phase: string }): string {
-  return `順序：${note.from_phase}→${note.to_phase}（回收觀察）`;
+  return `Sequence: ${note.from_phase}→${note.to_phase} — sequence recovery`;
 }
 
 // ----------------------------------------------------------------- hintRows

@@ -18,14 +18,14 @@
 import type { DataSourceEntry } from "./api";
 
 // The page-level fixed lines (verbatim — brief's Interfaces wording):
-export const LAST_RECEIVED_TEXT = "Not available（API 未提供）";
+export const LAST_RECEIVED_TEXT = "Not available — the API exposes no last-received field";
 export const ISOLATION_NOTE =
-  "多來源隔離：跨 instance＝真隔離；同 instance 以 dataset 區分。";
+  "Multi-source isolation: across instances = true isolation; inside one instance, datasets separate.";
 
 const STATUS_TEXT: Record<string, { label: string; tone: "success" | "error" | "neutral" }> = {
-  online: { label: "上線", tone: "success" },
-  offline: { label: "離線", tone: "error" },
-  unknown: { label: "未測試", tone: "neutral" },
+  online: { label: "Online", tone: "success" },
+  offline: { label: "Offline", tone: "error" },
+  unknown: { label: "Not tested", tone: "neutral" },
 };
 
 export interface DatasourceViewModel {
@@ -56,14 +56,14 @@ export function datasourceView(e: DataSourceEntry): DatasourceViewModel {
   let datasetsText: string;
   if (Array.isArray(e.dataset_ids)) {
     datasetsText = e.dataset_ids.length
-      ? e.dataset_ids.join("、")
-      : "（此 instance 無 dataset）";
+      ? e.dataset_ids.join(", ")
+      : "No datasets in this instance";
   } else {
-    datasetsText = "Not available（尚未成功測試連線）";
+    datasetsText = "Not available — connection never tested successfully";
   }
   return {
     name: e.name,
-    endpointLabel: e.endpoint || "（同來源）",
+    endpointLabel: e.endpoint || "Same origin",
     statusLabel: s.label,
     statusTone: s.tone,
     kindLabel: kind === "http" ? null : kind,

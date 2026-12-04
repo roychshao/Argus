@@ -5,12 +5,12 @@
 //
 // Pins:
 //  * deriveOutcome TRUTH TABLE over verifications[].status (context law):
-//    passed>0 & failed==0 & not_observed==0 & partial==0 -> 成功有證據;
-//    any failed -> 失敗; mixed -> 部分驗證; only-not_observed -> 未充分驗證;
-//    absent/empty -> 未觀察到驗證記錄（缺資料≠通過）.
-//  * self-reported rows NEVER push the rollup up: a 宣稱 row is
+//    passed>0 & failed==0 & not_observed==0 & partial==0 -> Success with evidence;
+//    any failed -> Failed; mixed -> Partially verified; only-not_observed -> Not sufficiently verified;
+//    absent/empty -> No verification records observed（缺資料≠通過）.
+//  * self-reported rows NEVER push the rollup up: a Claim row is
 //    status not_observed (backend law) so a passed+self_reported mix
-//    lands 部分驗證, never 成功有證據 (adversarial nail).
+//    lands Partially verified, never Success with evidence (adversarial nail).
 //  * deriveEvidenceCompleteness: high|medium|low + rule-ID list ONLY
 //    (R12: no percentages/probability strings anywhere in the output);
 //    EC2 (confirmed verification evidence) is REQUIRED for high — an
@@ -84,36 +84,36 @@ describe("deriveOutcome — truth table (pinned per owner brief §3 / plan Task-
     expect(deriveOutcome([verif(), verif({ id: "v2", status: "not_applicable" })]).state)
       .toBe("evidenced-success");
   });
-  it("ANY failed -> 失敗 (even beside passes)", () => {
+  it("ANY failed -> Failed (even beside passes)", () => {
     expect(deriveOutcome([verif(), verif({ id: "v2", status: "failed" })]).state)
       .toBe("failed");
     expect(deriveOutcome([verif({ id: "v3", status: "failed" })]).state).toBe("failed");
   });
-  it("MIXED passed + (not_observed|partial) -> 部分驗證", () => {
+  it("MIXED passed + (not_observed|partial) -> Partially verified", () => {
     expect(deriveOutcome([verif(), verif({ id: "v2", status: "not_observed" })]).state)
       .toBe("partial");
     expect(deriveOutcome([verif(), verif({ id: "v2", status: "partial" })]).state)
       .toBe("partial");
   });
-  it("ONLY not_observed / only partial / only not_applicable -> 未充分驗證", () => {
+  it("ONLY not_observed / only partial / only not_applicable -> Not sufficiently verified", () => {
     for (const s of ["not_observed", "partial", "not_applicable"] as const) {
       expect(deriveOutcome([verif({ id: "v1", status: s })]).state).toBe("insufficient");
     }
   });
   it("adversarial nail: self_reported rows NEVER upgrade the rollup", () => {
-    // A 宣稱 row ships status not_observed (T2 backend law); passed +
-    // self_reported must read 部分驗證, never 成功有證據.
+    // A Claim row ships status not_observed (T2 backend law); passed +
+    // self_reported must read Partially verified, never Success with evidence.
     const mix = [verif(), verif({ id: "v2", status: "not_observed", self_reported: true })];
     expect(deriveOutcome(mix).state).toBe("partial");
     // F-T4-R4 SYMMETRIC GUARD (controller ruling, v0.0.7.1 T5) — the
     // former pin here asserted evidenced-success for a wire-LIE
     // (self_reported AND passed); that arm was the finding. Mirroring
-    // verificationTiers' tier3 verdictOk refusal, a 宣稱 row is NEVER
-    // evidence in any direction: a 宣稱-only run reads 「宣稱完成；
-    // 未觀察到驗證證據」, a 宣稱 mixed with real evidence reads 部分驗證.
+    // verificationTiers' tier3 verdictOk refusal, a Claim row is NEVER
+    // evidence in any direction: a Claim-only run reads 「ClaimCompleted；
+    // Not observed驗證證據」, a Claim mixed with real evidence reads Partially verified.
     const liar = deriveOutcome([verif({ id: "v3", status: "passed", self_reported: true })]);
     expect(liar.state).toBe("claimed");
-    expect(liar.label).toBe("宣稱完成；未觀察到驗證證據");
+    expect(liar.label).toBe("Claimed complete; verification evidence not observed");
     expect(liar.tone).toBe("warning");
     expect(deriveOutcome([verif(), verif({ id: "v4", status: "passed",
                                            self_reported: true })]).state)
@@ -124,7 +124,7 @@ describe("deriveOutcome — truth table (pinned per owner brief §3 / plan Task-
                           verif({ id: "v5", status: "passed",
                                   self_reported: true })]).state)
       .toBe("failed");
-    // mutation knife: if the claimed arm is deleted, the all-宣稱 run
+    // mutation knife: if the claimed arm is deleted, the all-Claim run
     // falls to the status rollup -> evidenced-success -> RED here.
   });
   it("outcome strings carry no percentages (R12) and no simplified glyphs", () => {
@@ -180,7 +180,7 @@ describe("deriveEvidenceCompleteness — high|medium|low + rule-ID list (R12)", 
   it("EC5 requires a CONFIRMED relation edge; inferred-only never hits", () => {
     const c = deriveEvidenceCompleteness(baseDetail({
       relations: [{ kind: "candidate", a_type: "verification", a_id: "v",
-        b_type: "artifact", b_id: "a", strength: "inferred", basis: "時間接近 only" }],
+        b_type: "artifact", b_id: "a", strength: "inferred", basis: "temporal proximity only" }],
     }), 3);
     expect(c.basis).not.toContain(COMPLETENESS_RULES.EC5.id);
   });
@@ -263,11 +263,11 @@ describe("overviewBadges — four independent sources; mutate one -> one cell", 
     expect(badge(m, "completeness")).not.toEqual(badge(a, "completeness"));
     expect(badge(m, "outcome")).toEqual(badge(a, "outcome"));
   });
-  it("old-server degrade: absent recognition key -> honest 來源未提供 badge, never blank", () => {
+  it("old-server degrade: absent recognition key -> honest Not provided by source badge, never blank", () => {
     const d = baseDetail();
     delete (d as { recognition?: string }).recognition;
     const b = badge(overviewBadges(d, {}), "recognition");
-    expect(b.value).toBe("來源未提供");
+    expect(b.value).toBe("Not provided by source");
     expect(b.tone).toBe("neutral");
   });
 });

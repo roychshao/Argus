@@ -3,13 +3,13 @@
 //  * railRows THREE-WAY split keyed PURELY on the presence of the additive
 //    `steps` key (Review Focus 4: absent == generic view; present == rail,
 //    whatever the other fields say; malformed-without-phases degrades to
-//    null honestly). Span-null rows PASS THROUGH (時間未提供 rendering is
+//    null honestly). Span-null rows PASS THROUGH (Time not provided rendering is
 //    the view's job).
 //  * order passthrough — railRows never re-sorts the backend rail.
 //  * recognitionCopy: the four-state strings VERBATIM (Roy 12/02 修正 2),
 //    recognized/absent -> null (no card / existing absent-path).
 //  * hintRows association: ts inside a phase span -> that phase; else the
-//    未關聯 group last; order within each group preserved.
+//    Unassociated group last; order within each group preserved.
 //  * wording iron laws as source greps: 未遵循/違約/compliance ZERO across
 //    web/src shipped sources; 「觀測完整」forbidden anywhere; the retired
 //    hardcoded 「證據不足 (insufficient evidence)」never re-enters; unobserved
@@ -108,27 +108,27 @@ describe("recognitionCopy — five-state strings (design §5.4 + v0.0.7.1 C4; Ro
   it("unrecognized (exact string)", () => {
     expect(recognitionCopy("unrecognized")).toEqual({
       label: "unrecognized",
-      note: "已觀察到 run 結束；未觀察到已登記方法論之決定性證據",
+      note: "Run end observed; no decisive evidence of a registered methodology observed",
     });
     expect(RECOGNITION_COPY.unrecognized!.note).toBe(
-      "已觀察到 run 結束；未觀察到已登記方法論之決定性證據",
+      "Run end observed; no decisive evidence of a registered methodology observed",
     );
   });
   it("insufficient-evidence (exact string)", () => {
     expect(recognitionCopy("insufficient-evidence")).toEqual({
       label: "insufficient-evidence",
-      note: "未觀察到 run 結束事件，未觀察到方法論證據——暫無法判定",
+      note: "No run-end event observed and no methodology evidence observed — not yet decidable",
     });
   });
   it("unknown (exact string)", () => {
-    expect(recognitionCopy("unknown")).toEqual({ label: "unknown", note: "來源狀態未知" });
+    expect(recognitionCopy("unknown")).toEqual({ label: "unknown", note: "Source state unknown" });
   });
   it("ambiguous (v0.0.7.1 T1 fifth state, brief verbatim copy)", () => {
     expect(recognitionCopy("ambiguous")).toEqual({
       label: "ambiguous",
-      note: "證據衝突，無法單一歸屬",
+      note: "Conflicting evidence — no single attribution",
     });
-    expect(RECOGNITION_COPY.ambiguous!.note).toBe("證據衝突，無法單一歸屬");
+    expect(RECOGNITION_COPY.ambiguous!.note).toBe("Conflicting evidence — no single attribution");
   });
   it("R12: no percentage / probability strings anywhere in recognition copy", () => {
     for (const c of Object.values(RECOGNITION_COPY)) {
@@ -154,22 +154,22 @@ describe("recognitionCopy — five-state strings (design §5.4 + v0.0.7.1 C4; Ro
 describe("instance/phase wording helpers", () => {
   it("ordinalText: 第 N 次觀察 only when N>1 (a first occurrence claims nothing)", () => {
     expect(ordinalText(1)).toBeNull();
-    expect(ordinalText(2)).toBe("第 2 次觀察");
-    expect(ordinalText(3)).toBe("第 3 次觀察");
+    expect(ordinalText(2)).toBe("Observation #2");
+    expect(ordinalText(3)).toBe("Observation #3");
   });
-  it("delegationText: worker != run root -> 委派 worker {shortId}; root -> null", () => {
+  it("delegationText: worker != run root -> Delegated worker {shortId}; root -> null", () => {
     expect(delegationText("run-root", "run-root")).toBeNull();
     const t = delegationText("0194abcd-1234-7abc-8def-0123456789ff", "run-root");
-    expect(t).toMatch(/^委派 worker /);
+    expect(t).toMatch(/^Delegated worker /);
     expect(t).toContain("0194abcd");
   });
   it("orderNoteText: 順序：{from}→{to}（回收觀察）— recovery, no cause claimed", () => {
     expect(orderNoteText({ from_phase: "finish", to_phase: "implement" }))
-      .toBe("順序：finish→implement（回收觀察）");
+      .toBe("Sequence: finish→implement — sequence recovery");
   });
   it("reserved-label constants: bootstrap note / meta caption (design §5.1-§5.2)", () => {
-    expect(BOOTSTRAP_NOTE).toBe("來源通常不記錄");
-    expect(META_CAPTION).toBe("非工作流 skills");
+    expect(BOOTSTRAP_NOTE).toBe("Usually not recorded by the source");
+    expect(META_CAPTION).toBe("Non-workflow skills");
     expect(META_GROUP).toBe("meta");
   });
   it("hint result copy: ok true/false verbatim boolean, null == honest absence", () => {
@@ -177,13 +177,13 @@ describe("instance/phase wording helpers", () => {
       hint: "test-observed", event_id: "e", ts: null, ok: null, ...over,
     });
     expect(hint).toBeTruthy(); // fixture sanity
-    expect(EMPTY_HINTS_TEXT).toBe("未觀察到測試／版本控制活動");
-    expect(ARTIFACT_EMPTY_TEXT).toBe("契約存在、來源未提供");
+    expect(EMPTY_HINTS_TEXT).toBe("No test or version-control activity observed");
+    expect(ARTIFACT_EMPTY_TEXT).toBe("Contract exists; source provided none");
   });
 });
 
 // ------------------------------------------------------------ hintRows
-describe("hintRows — phase-span association, 未關聯 last", () => {
+describe("hintRows — phase-span association, Unassociated last", () => {
   const h = (over: Partial<VerificationHint>): VerificationHint => ({
     hint: "test-observed", event_id: "e", ts: null, ok: null, ...over,
   });
@@ -192,7 +192,7 @@ describe("hintRows — phase-span association, 未關聯 last", () => {
     phase({ phase: "review", instances: [], span: { start: "2026-12-02T03:00:00+00:00", end: "2026-12-02T04:00:00+00:00" } }),
     phase({ phase: "finish", instances: [], span: null }),
   ];
-  it("inside a span -> that phase; outside / ts-null / null-span -> 未關聯", () => {
+  it("inside a span -> that phase; outside / ts-null / null-span -> Unassociated", () => {
     const rows = hintRows([
       h({ ts: "2026-12-02T01:30:00+00:00" }),                    // implement
       h({ ts: "2026-12-02T09:00:00+00:00" }),                    // none
@@ -216,9 +216,9 @@ describe("hintRows — phase-span association, 未關聯 last", () => {
   it("hints absent (generic view) / empty array -> no rows; the empty-state TEXT is the view's", () => {
     expect(hintRows(undefined, rail)).toEqual([]);
     expect(hintRows([], rail)).toEqual([]);
-    expect(UNASSOCIATED_LABEL).toBe("未關聯");
+    expect(UNASSOCIATED_LABEL).toBe("Unassociated");
   });
-  it("phases null (rail absent) -> everything 未關聯, order kept", () => {
+  it("phases null (rail absent) -> everything Unassociated, order kept", () => {
     const rows = hintRows([h({ event_id: "x" }), h({ event_id: "y" })], null);
     expect(rows.map((r) => [r.hint.event_id, r.phase])).toEqual([["x", null], ["y", null]]);
   });
@@ -245,7 +245,7 @@ describe("wording iron laws (grep guards over shipped sources, tests excluded)",
       .map((f) => f.pathname);
     expect(offenders).toEqual([]);
   });
-  it("unobserved phase copy stays neutral — 未觀察到 rows never carry error/warning hues (workflow view)", () => {
+  it("unobserved phase copy stays neutral — Not observed rows never carry error/warning hues (workflow view)", () => {
     const wf = readSrc("./views/SuperpowersWorkflow.tsx");
     const m = wf.match(/status === "unobserved"[\s\S]{0,240}/);
     expect(m, "unobserved branch missing from the workflow view").toBeTruthy();
@@ -255,8 +255,8 @@ describe("wording iron laws (grep guards over shipped sources, tests excluded)",
     expect(wf).toContain("PHASE_UNKNOWN_TEXT");
   });
   it("phase-status display copy (unknown / unobserved) — exact strings", () => {
-    expect(PHASE_UNKNOWN_TEXT).toBe("狀態未確認");
-    expect(PHASE_UNOBSERVED_TEXT).toBe("未觀察到");
+    expect(PHASE_UNKNOWN_TEXT).toBe("Status unconfirmed");
+    expect(PHASE_UNOBSERVED_TEXT).toBe("Not observed");
   });
   it("InterpretationPanel: recognition-driven wording, the hardcoded 證據不足 line is retired", () => {
     const panel = readSrc("./views/InterpretationPanel.tsx");
@@ -311,7 +311,7 @@ describe("cockpit rail (R6) structural pins — C1–C5", () => {
   });
   it("hero rail: sp-rail anchor, legend row and the dimmed bootstrap pre-node all present", () => {
     expect((wf.match(/data-testid="sp-rail"/g) ?? []).length).toBe(1);
-    expect(wf).toContain('aria-label="狀態圖例"');
+    expect(wf).toContain('aria-label="Status legend"');
     expect(wf).toContain('role="note"'); // bootstrap = note, never a drawer target
     expect(wf).toContain("BOOTSTRAP_NOTE");
   });
@@ -361,17 +361,17 @@ describe("cockpit rail (R6) structural pins — C1–C5", () => {
   it("C1: EMPTY_HINTS_TEXT keeps ONE literal source (stepsModel.ts) — views import, never restate", () => {
     const holders = listFiles(new URL("./", import.meta.url))
       .filter((f) => !f.pathname.endsWith(".test.ts"))
-      .filter((f) => fs.readFileSync(f, "utf8").includes("未觀察到測試／版本控制活動"))
+      .filter((f) => fs.readFileSync(f, "utf8").includes("No test or version-control activity observed"))
       .map((f) => f.pathname.split("/").slice(-2).join("/"));
     expect(holders).toEqual(["src/stepsModel.ts"]);
     expect(wf).toContain("EMPTY_HINTS_TEXT");
   });
   it("recognitionCopy §5.4 table untouched by the redesign (exact strings) + v0.0.7.1 ambiguous row", () => {
-    expect(RECOGNITION_COPY.unrecognized!.note).toBe("已觀察到 run 結束；未觀察到已登記方法論之決定性證據");
-    expect(RECOGNITION_COPY["insufficient-evidence"]!.note).toBe("未觀察到 run 結束事件，未觀察到方法論證據——暫無法判定");
-    expect(RECOGNITION_COPY.unknown!.note).toBe("來源狀態未知");
+    expect(RECOGNITION_COPY.unrecognized!.note).toBe("Run end observed; no decisive evidence of a registered methodology observed");
+    expect(RECOGNITION_COPY["insufficient-evidence"]!.note).toBe("No run-end event observed and no methodology evidence observed — not yet decidable");
+    expect(RECOGNITION_COPY.unknown!.note).toBe("Source state unknown");
     expect(RECOGNITION_COPY.recognized).toBeNull();
-    expect(RECOGNITION_COPY.ambiguous!.note).toBe("證據衝突，無法單一歸屬");
+    expect(RECOGNITION_COPY.ambiguous!.note).toBe("Conflicting evidence — no single attribution");
   });
   it("mobile = CSS vertical spine (media query) — the view has ZERO JS width branching", () => {
     const theme = readSrc("./theme.css");
@@ -399,7 +399,7 @@ describe("cockpit rail (R6) structural pins — C1–C5", () => {
 describe("zone-5 generic arm — CF2 carried fix (F-T4-R2)", () => {
   it("ZONE5_GENERIC_TEXT is the reviewer-mandated exact string", () => {
     expect(ZONE5_GENERIC_TEXT).toBe(
-      "未識別方法論 run：本版驗證線索僅對已識別方法論 run 產出（源資料照常陳列於事件流）");
+      "Unrecognized-methodology run: this version ships verification hints only for recognized methodology runs — the raw material rides the event stream.");
   });
   it("the stale 「需 v0.0.4+ 的 collector 資料面」 sentence is gone from web/src", () => {
     const retired = "需 v0.0.4+ 的 collector 資料面";
@@ -429,7 +429,7 @@ describe("zone-5 generic arm — CF2 carried fix (F-T4-R2)", () => {
 // ------------------------------------------- v0.0.7.1 T4 step-layer copy
 describe("step layer (T4): internal-step honesty row, single-source copy", () => {
   it("INTERNAL_STEP_NOTE is the exact brief-law string", () => {
-    expect(INTERNAL_STEP_NOTE).toBe("內部步驟，來源原理上不記錄");
+    expect(INTERNAL_STEP_NOTE).toBe("internal step — the source does not record it by design");
   });
   it("the sentence keeps ONE literal source; the row copy moved to the model", () => {
     // F-T4-R2 (v0.0.7.1 T5): the branch moved OUT of the component into
@@ -443,7 +443,7 @@ describe("step layer (T4): internal-step honesty row, single-source copy", () =>
     expect(holders).toEqual(["src/stepsModel.ts"]);
     const wf = stripComments(readSrc("./views/SuperpowersWorkflow.tsx"));
     expect(wf).toContain("stepRowDisplay");
-    expect(wf).toContain("步驟（Step 層）");
+    expect(wf).toContain("Steps — the Step layer");
   });
   it("internal rows key off observable === false, never off unobserved", () => {
     // the law lives in stepRowDisplay (stepsModel.ts) since F-T4-R2; the
@@ -479,35 +479,35 @@ describe("stepRowDisplay — step-row copy, behavior-pinned (F-T4-R2)", () => {
     expect(d.internal).toBe(true);
     expect(d.noteText).toBe(INTERNAL_STEP_NOTE);
     expect(d.statusWord).toBeNull();          // never an unobserved-lookalike
-    expect(d.evidenceText).toBe("無事件承載"); // never a 「證據 0 筆」 shape
+    expect(d.evidenceText).toBe("No event carrier"); // never a 「0 evidence events」 shape
     expect(d.evidenceCount).toBe(0);
   });
   it("observable rows: absent key == observable, tally is the true count", () => {
     const d = stepRowDisplay({ ...base });
     expect(d.internal).toBe(false);
     expect(d.noteText).toBeNull();
-    expect(d.statusWord).toBe("完成");
-    expect(d.evidenceText).toBe("證據 2 筆");
+    expect(d.statusWord).toBe("Completed");
+    expect(d.evidenceText).toBe("2 evidence events");
     expect(d.evidenceCount).toBe(2);
     const t = stepRowDisplay({ ...base, observable: true });
     expect(t.internal).toBe(false);           // explicit true is a TRUTHY
     // trap for any `step.observable` truthiness mutation — only === false
     // is internal.
     const zero = stepRowDisplay({ ...base, evidence: [] });
-    expect(zero.evidenceText).toBe("證據 0 筆"); // TRUE zero for an
+    expect(zero.evidenceText).toBe("0 evidence events"); // TRUE zero for an
     expect(zero.internal).toBe(false);          // observable row (缺 != 內部)
   });
   it("status words ride the five-vocab law, off-vocabulary -> honest unknown", () => {
-    expect(stepStatusWord("done")).toBe("完成");
-    expect(stepStatusWord("failed")).toBe("失敗");
-    expect(stepStatusWord("running")).toBe("進行中");
+    expect(stepStatusWord("done")).toBe("Completed");
+    expect(stepStatusWord("failed")).toBe("Failed");
+    expect(stepStatusWord("running")).toBe("Running");
     expect(stepStatusWord("unknown")).toBe(PHASE_UNKNOWN_TEXT);
     expect(stepStatusWord("unobserved")).toBe(PHASE_UNOBSERVED_TEXT);
     expect(stepStatusWord("weird" as never)).toBe(PHASE_UNKNOWN_TEXT);
   });
 });
 
-// ------------------------- FB-v0071-R2: 「Worker 關聯未確認」 worker-area pin
+// ------------------------- FB-v0071-R2: 「Worker linkage unconfirmed」 worker-area pin
 // brief §1 (delegation 判斷 law): attribution needs a REAL carrier; a run
 // with delegate_task activity and ZERO confirmed/inferred worker edges must
 // state the brief's literal verbatim. Mutation law: the edge-present arm
@@ -527,13 +527,13 @@ describe("workerLinkUnconfirmed — brief §1 delegation honesty line (FB-v0071-
     ...over,
   });
   it("the brief string ships VERBATIM (single literal source: stepsModel)", () => {
-    expect(WORKER_LINK_UNCONFIRMED_TEXT).toBe("Worker 關聯未確認");
+    expect(WORKER_LINK_UNCONFIRMED_TEXT).toBe("Worker linkage unconfirmed");
     const sm = stripComments(readSrc("./stepsModel.ts"));
-    expect((sm.match(/"Worker 關聯未確認"/g) ?? []).length).toBe(1);
+    expect((sm.match(/"Worker linkage unconfirmed"/g) ?? []).length).toBe(1);
     // the views never reword it — the literal appears in ZERO shipped
     // view sources; they only import the constant.
     for (const v of ["./views/RunDetail.tsx", "./views/SuperpowersWorkflow.tsx"]) {
-      expect(stripComments(readSrc(v))).not.toMatch(/Worker 關聯未確認/);
+      expect(stripComments(readSrc(v))).not.toMatch(/Worker linkage unconfirmed/);
       expect(readSrc(v)).toMatch(/WORKER_LINK_UNCONFIRMED_TEXT/);
     }
   });

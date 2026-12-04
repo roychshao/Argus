@@ -21,10 +21,10 @@ export interface SwitcherStatus {
 // offline rides the neutral dot + the 離線 word (dot+word dual-coded).
 export function switcherStatus(status: DataSourceEntry["status"]): SwitcherStatus {
   return status === "online"
-    ? { dotClass: "bg-success", word: "上線" }
+    ? { dotClass: "bg-success", word: "Online" }
     : status === "offline"
-      ? { dotClass: "bg-neutral", word: "離線" }
-      : { dotClass: "bg-neutral", word: "未測試" };
+      ? { dotClass: "bg-neutral", word: "Offline" }
+      : { dotClass: "bg-neutral", word: "Not tested" };
 }
 
 export default function DatasourceSwitcher() {
@@ -48,11 +48,11 @@ export default function DatasourceSwitcher() {
     <div data-testid="datasource-switcher" className="flex min-w-0 flex-col gap-1 px-2 py-1">
       <span className="sidebar-muted inline-flex min-w-0 items-center gap-1.5 text-xs">
         <span aria-hidden className={`w-2.5 h-2.5 shrink-0 rounded-full ${s.dotClass}`} />
-        <span className="truncate-1" title={current ? `${current.name}（${s.word}）` : "無資料源"}>
-          {current ? current.name : "無資料源"} · {s.word}
+        <span className="truncate-1" title={current ? `${current.name} · ${s.word}` : "No datasource"}>
+          {current ? current.name : "No datasource"} · {s.word}
         </span>
       </span>
-      <label className="sr-only" htmlFor="datasource-switcher-select">快速切換資料源</label>
+      <label className="sr-only" htmlFor="datasource-switcher-select">Quick-switch datasource</label>
       <select
         id="datasource-switcher-select"
         className="sidebar-item min-h-[40px] w-full min-w-0 rounded-md px-2 py-1 text-sm"
@@ -64,11 +64,11 @@ export default function DatasourceSwitcher() {
         value={value}
         onChange={(ev) => saveEntries(setActive(loadEntries(), ev.target.value))}
       >
-        {!current && <option value="">（無資料源）</option>}
+        {!current && <option value="">No datasource</option>}
         {entries.map((e, i) => (
           // the active row is index 0 by contract — mark it in the list too
           <option key={e.name} value={e.name}>
-            {i === 0 ? `${e.name}（目前）` : e.name}
+            {i === 0 ? `${e.name} — current` : e.name}
           </option>
         ))}
       </select>

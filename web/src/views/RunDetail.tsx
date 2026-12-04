@@ -86,9 +86,9 @@ function ActivityRow({ tool, index }: { tool: TimelineRow["activities"][number];
         {/* color + text dual-coded; hues as dot only */}
         <span className="inline-flex items-center gap-1 text-ink">
           <span aria-hidden className={`w-2 h-2 rounded-full ${tool.ok ? "bg-success" : "bg-error"}`} />
-          {tool.ok ? "成功" : "失敗"}
+          {tool.ok ? "Success" : "Failed"}
         </span>
-        <span className="text-ink-soft">{tool.ts ? fmtTime(tool.ts) : "時間未提供"}</span>
+        <span className="text-ink-soft">{tool.ts ? fmtTime(tool.ts) : "Time not provided"}</span>
         {needsExcerpt && (
           <Button
             variant="secondary"
@@ -96,7 +96,7 @@ function ActivityRow({ tool, index }: { tool: TimelineRow["activities"][number];
             aria-expanded={full}
             className="ml-auto px-2 text-xs"
           >
-            {full ? "收起完整內容 ▲" : "展開完整內容 ▼"}
+            {full ? "Collapse full content ▲" : "Expand full content ▼"}
           </Button>
         )}
       </div>
@@ -104,9 +104,9 @@ function ActivityRow({ tool, index }: { tool: TimelineRow["activities"][number];
         <>
           <p className="text-[11px] text-ink-soft mt-1">
             {needsExcerpt && !full
-              ? `以下為截斷節錄（args 前 ${ARGS_EXCERPT_LEN} 字元，共 ${args.length}）`
-              : "以下為 RunDetail 回傳之完整 args 欄位"}
-            {red.masked && " · 含顯示層憑證遮罩"}
+              ? `Truncated excerpt — first ${ARGS_EXCERPT_LEN} of ${args.length} args characters`
+              : "Full args field as returned by RunDetail"}
+            {red.masked && " · display-layer credential masking applied"}
           </p>
           <pre className="whitespace-pre-wrap break-all text-ink mt-1 max-h-48 overflow-auto">{red.text}</pre>
         </>
@@ -130,10 +130,10 @@ function TimelineRowView({ row }: { row: TimelineRow }) {
         </span>
         <StatusChip status={row.status} />
         {row.timeMissing && (
-          <span className="chip" title="stage.started 為 null 或無法解析">時間未提供</span>
+          <span className="chip" title="stage.started is null or unparseable">Time not provided</span>
         )}
         <span className="text-xs text-ink-soft break-words min-w-0">
-          開始 {row.started ? fmtTime(row.started) : "—"} ／ 結束 {row.ended ? fmtTime(row.ended) : "—"}
+          Start {row.started ? fmtTime(row.started) : "—"} / End {row.ended ? fmtTime(row.ended) : "—"}
         </span>
         <span className="ml-auto text-xs text-ink-soft" aria-hidden>{open ? "▲" : "▼"}</span>
       </button>
@@ -141,24 +141,24 @@ function TimelineRowView({ row }: { row: TimelineRow }) {
         <div className="px-3 pb-3 flex flex-col gap-2 pt-2" style={{ borderTop: "var(--border-1) solid var(--color-border)" }}>
           {(row.model || row.sessionId) && (
             <p className="text-xs text-ink-soft">
-              {row.model && <>model：<code className="font-mono text-ink">{row.model}</code>{" · "}</>}
-              {row.sessionId && <>worker session：<code className="font-mono text-ink truncate-1 inline-block align-bottom"
+              {row.model && <>model: <code className="font-mono text-ink">{row.model}</code>{" · "}</>}
+              {row.sessionId && <>worker session: <code className="font-mono text-ink truncate-1 inline-block align-bottom"
                             title={row.sessionId}>{shortId(row.sessionId)}</code></>}
             </p>
           )}
           {row.goalExcerpt && (
             <div>
-              <p className="text-xs font-semibold text-ink-soft">目標節錄</p>
+              <p className="text-xs font-semibold text-ink-soft">Goal excerpt</p>
               <p className="text-sm text-ink whitespace-pre-wrap">{row.goalExcerpt}</p>
             </div>
           )}
           <div>
             {/* N is tools_total — the full count, not the capped array (blade-6 honesty) */}
             <p className="text-xs font-semibold text-ink-soft">
-              活動（tools）— 回傳 {row.activities.length} 筆／共 {row.toolsTotal} 筆
+              Activity / tools — {row.activities.length} of {row.toolsTotal} returned
             </p>
             {row.activities.length === 0 ? (
-              <p className="text-xs text-ink-soft mt-1">目前來源未提供此活動層資料。</p>
+              <p className="text-xs text-ink-soft mt-1">The current source does not provide activity-level data.</p>
             ) : (
               <ul className="flex flex-col gap-1 mt-1.5">
                 {row.activities.map((t, i) => <ActivityRow key={i} tool={t} index={i} />)}
@@ -167,7 +167,7 @@ function TimelineRowView({ row }: { row: TimelineRow }) {
             {row.toolsTruncated && (
               <p className="text-xs text-ink mt-1">
                 <span aria-hidden className="inline-block w-2 h-2 rounded-full bg-warning mr-1.5" />
-                僅顯示前 {row.activities.length} 筆（共 {row.toolsTotal}）——其餘超出回傳上限。
+                Showing the first {row.activities.length} of {row.toolsTotal} — the rest exceed the return cap.
               </p>
             )}
           </div>
@@ -185,7 +185,7 @@ function TimelineList({ detail }: { detail: RunDetailData }) {
     <ol className="flex flex-col gap-2">
       {rows.length === 0 && (
         <li className="card p-3 text-sm text-ink-soft">
-          目前來源未提供此類資料——此 run 沒有階段記錄。
+          The current source does not provide this data — this run has no stage records.
         </li>
       )}
       {rows.map((r) => <TimelineRowView key={r.key} row={r} />)}
@@ -230,10 +230,10 @@ function EventRow({ event }: { event: CanonicalEvent }) {
         <div className="px-3 pb-3 pt-2 flex flex-col gap-1"
              style={{ borderTop: "var(--border-1) solid var(--color-border)" }}>
           <p className="text-xs text-ink card band-muted px-2 py-1">
-            {prev.truncated ? "以下為截斷節錄（完整 payload 請由事件端點分頁取得）" : "以下為完整 payload"}
+            {prev.truncated ? "Truncated excerpt — get the full payload via the events endpoint pages" : "Full payload below"}
           </p>
           <p className="text-xs text-ink-soft">
-            {prev.masked ? "內容經顯示層遮罩（憑證格式）" : "未偵測到常見憑證格式——顯示原文"}
+            {prev.masked ? "Content masked by the display layer — credential patterns" : "No common credential pattern detected — showing raw text"}
           </p>
           <pre className="whitespace-pre-wrap break-all band-muted rounded p-2 max-h-64 overflow-auto text-ink">{prev.maskedText}</pre>
         </div>
@@ -267,15 +267,15 @@ function EventsSection({ ds, runId }: { ds: DataSourceEntry; runId: string }) {
   useEffect(() => { void fetchPage(undefined); }, [fetchPage]);
 
   return (
-    <section aria-label="事件流" data-testid="events-page" className="card p-4 flex flex-col gap-2">
-      <h2 className="font-semibold text-ink">事件流（Events）</h2>
+    <section aria-label="Event stream" data-testid="events-page" className="card p-4 flex flex-col gap-2">
+      <h2 className="font-semibold text-ink">Event stream</h2>
       <p className="text-xs text-ink-soft">
-        事實流分頁檢視——kind／狀態為 canonical 原值；展開列＝該事件 payload（顯示層遮罩後）。右側為 raw_ref 來源指標。
+        The factual stream, paged — kind / status are canonical verbatim values; an expanded row is that event's payload after display-layer masking. Right column: raw_ref source pointers.
       </p>
-      {error && <p className="text-sm text-error" role="alert">事件載入失敗：{error}</p>}
-      {loading && !loaded && <p className="text-sm text-ink-soft">載入中…</p>}
+      {error && <p className="text-sm text-error" role="alert">Event load failed: {error}</p>}
+      {loading && !loaded && <p className="text-sm text-ink-soft">Loading…</p>}
       {loaded && items.length === 0 && (
-        <p className="text-sm text-ink-soft">此 run 尚無 canonical 事件可列。</p>
+        <p className="text-sm text-ink-soft">No canonical events to list for this run yet.</p>
       )}
       <ul className="flex flex-col gap-2">
         {items.map((e) => <EventRow key={e.event_id} event={e} />)}
@@ -283,7 +283,7 @@ function EventsSection({ ds, runId }: { ds: DataSourceEntry; runId: string }) {
       {nextAfterSeq !== null && (
         <Button variant="secondary" className="self-start px-3"
                 disabled={loading} onClick={() => void fetchPage(nextAfterSeq)}>
-          {loading ? "載入中…" : "載入下一頁 ▼"}
+          {loading ? "Loading…" : "Load next page ▼"}
         </Button>
       )}
     </section>
@@ -297,7 +297,7 @@ function Overview({ detail, evidenceCount }:
   const models = [...new Set(detail.stages.map((s) => s.worker?.model).filter((m): m is string => Boolean(m)))];
   const hasTitle = Boolean(detail.title?.trim());
   return (
-    <section aria-label="Run 總覽" className="card p-4 flex flex-col gap-2">
+    <section aria-label="Run overview" className="card p-4 flex flex-col gap-2">
       <h1 className="text-lg font-bold text-ink clamp-2 max-w-[70ch]"
           title={fullValueTitle(hasTitle ? detail.title : null)}>
         {hasTitle ? detail.title : UNTITLED}
@@ -311,24 +311,24 @@ function Overview({ detail, evidenceCount }:
         <NoDevActivityChip devActivity={detail.dev_activity} />
       </div>
       <div className="text-xs text-ink-soft flex flex-wrap gap-x-4 gap-y-1">
-        <span>開始：{timing.started ? fmtTime(timing.started) : "目前來源未提供此類資料"}</span>
+        <span>Start: {timing.started ? fmtTime(timing.started) : "Not provided by the current source"}</span>
         {timing.ended ? (
           <>
-            <span>結束：{fmtTime(timing.ended)}</span>
-            {timing.durationText && <span>期間：{timing.durationText}</span>}
+            <span>End: {fmtTime(timing.ended)}</span>
+            {timing.durationText && <span>Duration: {timing.durationText}</span>}
           </>
         ) : timing.partial ? (
-          <span>結束時間：來源未齊全（尚有階段未結束）</span>
+          <span>End time: source incomplete — stages are still open</span>
         ) : (
-          <span>結束：目前來源未提供此類資料</span>
+          <span>End: not provided by the current source</span>
         )}
       </div>
       <p className="text-xs text-ink-soft">
-        runtime／datasource：
+        runtime / datasource:
         {models.length > 0
-          ? <> worker model <code className="font-mono text-ink">{models.join("、")}</code>
-              {" · "}worker session {detail.stages.filter((s) => s.worker?.session_id).length}/{detail.stages.length} 個階段有記錄</>
-          : " 來源未提供"}
+          ? <> worker model <code className="font-mono text-ink">{models.join(", ")}</code>
+              {" · "}worker session recorded on {detail.stages.filter((s) => s.worker?.session_id).length}/{detail.stages.length} stages</>
+          : " Not provided by source"}
       </p>
       <div className="flex items-center gap-2 min-w-0">
         {/* run_id = identifier: one line + ellipsis; the FULL value rides
@@ -396,7 +396,7 @@ export default function RunDetail({ runId, invalidateSignal, datasourceEndpoint 
   }, [invalidateSignal]);
 
   if (error) return <ErrorPanel message={error} onRetry={() => void load()} />;
-  if (loading && !detail) return <p className="text-sm text-ink-soft">載入中…</p>;
+  if (loading && !detail) return <p className="text-sm text-ink-soft">Loading…</p>;
   if (!detail) return null;
 
   // THE split (Review Focus 4): keyed on the presence of the additive
@@ -410,7 +410,7 @@ export default function RunDetail({ runId, invalidateSignal, datasourceEndpoint 
 
   return (
     <div className="flex flex-col gap-4">
-      <a href="#/" className="btn btn-secondary self-start">← 回到 Runs</a>
+      <a href="#/" className="btn btn-secondary self-start">← Back to Runs</a>
 
       {/* zone 1 — Run Overview (four badges, T4) */}
       <Overview detail={detail} evidenceCount={interp?.current?.evidence.length} />
@@ -428,10 +428,10 @@ export default function RunDetail({ runId, invalidateSignal, datasourceEndpoint 
               location.hash and a fragment jump unmounts the view). */}
           <details id="fact-stream" className="card p-3">
             <summary className="min-h-[40px] font-semibold text-ink cursor-pointer">
-              事實流（執行時間軸）
+              Factual stream — run timeline
             </summary>
             <p className="text-xs text-ink-soft mt-1 mb-2">
-              節點＝階段（依開始時間排序；無法解析時間者排尾並標「時間未提供」，不造假時間戳）；展開＝該 worker 的活動列。
+              Nodes = stages, sorted by start time; unparseable times sort last, tagged "Time not provided" — never a fabricated timestamp. Expand a node for that worker's activity rows.
             </p>
             <TimelineList detail={detail} />
           </details>
@@ -439,7 +439,7 @@ export default function RunDetail({ runId, invalidateSignal, datasourceEndpoint 
       ) : (
         <>
           {recCard && (
-            <section aria-label="辨識狀態" className="card p-3 flex flex-col gap-2">
+            <section aria-label="Recognition status" className="card p-3 flex flex-col gap-2">
               <div className="flex flex-wrap items-center gap-2">
                 <span aria-hidden className="w-2 h-2 rounded-full bg-neutral" />
                 <span className="chip font-mono">
@@ -450,11 +450,11 @@ export default function RunDetail({ runId, invalidateSignal, datasourceEndpoint 
               {/* 辨識解釋＝陳列實際命中的證據（rule hits 列），不畫假
                   stage；證據為空時如實說未觀察到，不補猜。 */}
               <p className="text-xs text-ink-soft">
-                無法歸屬的原因由下列已觀察到的證據列說明——數量不構成完成證據：
+                The observed evidence rows below explain why attribution is impossible — counts are never completion evidence:
               </p>
               <div className="flex flex-wrap gap-1.5" data-testid="recognition-evidence">
                 {(interp?.current?.evidence ?? []).length === 0
-                  ? <span className="text-xs text-ink-soft">未觀察到任何方法論證據事件</span>
+                  ? <span className="text-xs text-ink-soft">No methodology evidence events observed</span>
                   : interp?.current?.evidence.map((e, i) => (
                       <span key={`${e.ref}:${i}`} className="chip font-mono max-w-full" title={e.value}>
                         <span className="truncate-1">{e.value}</span>
@@ -465,11 +465,11 @@ export default function RunDetail({ runId, invalidateSignal, datasourceEndpoint 
           )}
 
           {/* zone 2 — Execution Timeline (stage rows; activities nest inside each) */}
-          <section aria-label="執行時間軸" className="flex flex-col gap-2">
-            <h2 className="font-semibold text-ink">執行時間軸</h2>
+          <section aria-label="Run timeline" className="flex flex-col gap-2">
+            <h2 className="font-semibold text-ink">Run timeline</h2>
             <p className="text-xs text-ink-soft">
-              節點＝階段（依開始時間排序；無法解析時間者排尾並標「時間未提供」，不造假時間戳）；展開＝該 worker 的活動列。
-              {methodologyState(detail.methodology) === "unrecognized" && "（methodology 未識別——時間軸僅陳列事實）"}
+              Nodes = stages, sorted by start time; unparseable times sort last, tagged "Time not provided" — never a fabricated timestamp. Expand a node for that worker's activity rows.
+              {methodologyState(detail.methodology) === "unrecognized" && " — methodology unrecognized; the timeline lists facts only"}
             </p>
             {/* brief §1 (delegation 判斷): delegate activity with ZERO
                 worker-attribution edges — say so, verbatim, never guess. */}

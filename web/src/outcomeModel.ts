@@ -28,21 +28,21 @@ export type OutcomeState =
   | "no-records" | "claimed";
 
 export const OUTCOME_LABELS: Record<OutcomeState, string> = {
-  "evidenced-success": "成功有證據",
-  failed: "失敗（有失敗證據）",
-  partial: "部分驗證",
-  insufficient: "未充分驗證",
-  "no-records": "未觀察到驗證記錄",
-  claimed: "宣稱完成；未觀察到驗證證據",
+  "evidenced-success": "Success with evidence",
+  failed: "Failed with evidence",
+  partial: "Partially verified",
+  insufficient: "Not sufficiently verified",
+  "no-records": "No verification records observed",
+  claimed: "Claimed complete; verification evidence not observed",
 };
 
 export const OUTCOME_NOTES: Record<OutcomeState, string> = {
-  "evidenced-success": "所有可判定檢查均有可追溯的成功結果證據",
-  failed: "存在可追溯的失敗結果證據——失敗證據優先於一切",
-  partial: "通過證據與未觀察到／部分完成並存——尚非充分",
-  insufficient: "無任何可追溯的通過證據；缺證據不等同通過",
-  "no-records": "來源未提供可衍生的驗證記錄——不作任何結果宣稱",
-  claimed: "記錄全部為 Agent 自述（self_reported）——宣稱永不支撐 outcome 徽章",
+  "evidenced-success": "Every decidable check carries traceable success-outcome evidence",
+  failed: "Traceable failure evidence exists — failure evidence outranks everything",
+  partial: "Pass evidence coexists with not-observed / partial rows — not yet sufficient",
+  insufficient: "No traceable pass evidence at all; missing evidence is never a pass",
+  "no-records": "The source provided no derivable verification records — no outcome claim is made",
+  claimed: "All records are agent self-reports — a claim never supports an outcome badge",
 };
 
 export type BadgeToneView =
@@ -116,11 +116,11 @@ export type CompletenessLevel = "high" | "medium" | "low";
 // The EC rule inventory (R12 format: level + rule-ID list, never a
 // percentage). Each rule names the ONE field it reads.
 export const COMPLETENESS_RULES = {
-  EC1: { id: "EC1", what: "辨識規則命中（interpretation 證據列）" },
-  EC2: { id: "EC2", what: "驗證記錄含 confirmed 證據承載" },
-  EC3: { id: "EC3", what: "產物（artifact）事件已觀察" },
-  EC4: { id: "EC4", what: "步驟層觀察到證據事件" },
-  EC5: { id: "EC5", what: "存在 confirmed 關係邊" },
+  EC1: { id: "EC1", what: "Recognition rule hits — interpretation evidence rows" },
+  EC2: { id: "EC2", what: "Verification records carry confirmed evidence" },
+  EC3: { id: "EC3", what: "Artifact events observed" },
+  EC4: { id: "EC4", what: "Evidence events observed at the step layer" },
+  EC5: { id: "EC5", what: "Confirmed relation edges exist" },
 } as const;
 
 export interface CompletenessView {
@@ -172,10 +172,10 @@ export interface BadgeView {
 }
 
 const RUN_STATUS_WORDS: Record<string, { value: string; tone: BadgeToneView }> = {
-  done: { value: "完成", tone: "success" },
-  failed: { value: "失敗", tone: "error" },
-  running: { value: "進行中", tone: "running" },
-  unknown: { value: "未知", tone: "neutral" },
+  done: { value: "Completed", tone: "success" },
+  failed: { value: "Failed", tone: "error" },
+  running: { value: "Running", tone: "running" },
+  unknown: { value: "Unknown", tone: "neutral" },
 };
 
 const RECOGNITION_TONES: Record<string, BadgeToneView> = {
@@ -198,11 +198,11 @@ export function overviewBadges(
   const rec = detail.recognition;
   let recBadge: { value: string; tone: BadgeToneView; note?: string };
   if (rec === undefined) {
-    recBadge = { value: "來源未提供", tone: "neutral",
-                 note: "recognition 欄 absent（舊伺服器）" };
+    recBadge = { value: "Not provided by source", tone: "neutral",
+                 note: "recognition field absent — older server" };
   } else if (rec === null) {
-    recBadge = { value: "未判定", tone: "neutral",
-                 note: "舊記錄（NULL 欄位）——讀取面 derives live" };
+    recBadge = { value: "Not determined", tone: "neutral",
+                 note: "legacy record with NULL column — the read path derives live" };
   } else {
     recBadge = { value: rec, tone: RECOGNITION_TONES[rec] ?? "neutral",
                  note: RECOGNITION_COPY[rec]?.note };
@@ -210,17 +210,17 @@ export function overviewBadges(
   const outcome = deriveOutcome(detail.verifications);
   const completeness = deriveEvidenceCompleteness(detail, opts.ruleHits);
   return [
-    { key: "run-status", caption: "Run 狀態", value: runView.value,
-      tone: runView.tone, source: "stages[].status 經 deriveRunStatus 投影（run 層無 status 欄位）" },
-    { key: "recognition", caption: "方法論辨識", value: recBadge.value,
+    { key: "run-status", caption: "Run Status", value: runView.value,
+      tone: runView.tone, source: "stages[].status via deriveRunStatus — no status field at run level" },
+    { key: "recognition", caption: "Methodology Recognition", value: recBadge.value,
       tone: recBadge.tone, note: recBadge.note,
-      source: "recognition 欄（五態含 ambiguous）" },
-    { key: "outcome", caption: "Outcome 狀態", value: outcome.label,
+      source: "recognition column — five states incl. ambiguous" },
+    { key: "outcome", caption: "Outcome Status", value: outcome.label,
       tone: outcome.tone, note: outcome.note,
-      source: "verifications[].status rollup（deriveOutcome 真值表）" },
-    { key: "completeness", caption: "證據完整度", value: completeness.level,
+      source: "verifications[].status rollup — deriveOutcome truth table" },
+    { key: "completeness", caption: "Evidence Completeness", value: completeness.level,
       tone: completeness.level === "high" ? "info" : "neutral",
-      note: completeness.basis.length > 0 ? completeness.basis.join("、") : "無任何規則命中——不下結論",
-      source: "rule hits + verifications evidence strength + artifacts/steps/relations presence（EC1–EC5，R12）" },
+      note: completeness.basis.length > 0 ? completeness.basis.join(", ") : "No rule hits — no conclusion drawn",
+      source: "rule hits + verifications evidence strength + artifacts/steps/relations presence — EC1–EC5, R12" },
   ];
 }

@@ -39,7 +39,7 @@ import { MethodologyBadge, NoDevActivityChip, fmtTime, Button, Badge } from "./s
 
 // Exported for the literal/glyph pin in runModel.test.ts (fix round F1+F3):
 // brief-verbatim copy, traditional 觀, NO trailing 。 — do not "correct".
-export const HONESTY_SENTENCE = "觀察到某個 Skill 或事件，不代表已證明完整遵循該方法論";
+export const HONESTY_SENTENCE = "Observing a skill or an event does not prove full adherence to the methodology";
 
 // F-T4-R1 tier honesty chip (v0.0.5 fix round): a small persistent label in
 // the evidence area, shown IFF some event of the viewed run carries
@@ -122,19 +122,19 @@ export function EvidenceDrill({ ds, runId, ev, showRaw }:
             keeps the FULL masked value). Wrapping stays ONLY in the pre. */}
         <span className="truncate-1" title={redactString(ev.value).text}>{redactString(ev.value).text}</span>
         <span className="font-mono text-xs text-ink-soft ml-auto truncate-1">{shortId(ev.ref)}</span>
-        <span className="text-xs text-ink-soft">{open ? "收起 ▲" : "查看事件 ▼"}</span>
+        <span className="text-xs text-ink-soft">{open ? "Collapse ▲" : "View events ▼"}</span>
       </Button>
       {open && (
         <div className="mt-1 ml-2 pl-3" style={{ borderLeft: "2px solid var(--color-border)" }}>
-          {state.phase === "loading" && <p className="text-xs text-ink-soft">查證中…</p>}
+          {state.phase === "loading" && <p className="text-xs text-ink-soft">Fetching…</p>}
           {state.phase === "error" && (
-            <p className="text-xs text-error" role="alert">查證失敗：{state.message}</p>
+            <p className="text-xs text-error" role="alert">Verification fetch failed: {state.message}</p>
           )}
           {state.phase === "missing" && (
             <p className="text-xs text-ink">
               <span aria-hidden className="inline-block w-2 h-2 rounded-full bg-warning mr-1.5" />
-              scanned {state.pages} 頁找不到該 event
-              {state.truncated ? `（超過 ${MAX_EVIDENCE_PAGES} 頁上限，...more pages）` : "（可能已被清理）"}
+              Event not found after scanning {state.pages} pages
+              {state.truncated ? ` — beyond the ${MAX_EVIDENCE_PAGES}-page cap, more pages exist` : " — it may have been pruned"}
             </p>
           )}
           {state.phase === "found" && (() => {
@@ -155,13 +155,13 @@ export function EvidenceDrill({ ds, runId, ev, showRaw }:
                      title={state.event.event_id}>{state.event.event_id}</div>
                 {/* truncation banner — never a silent cut */}
                 <p className="text-xs text-ink card band-muted px-2 py-1">
-                  {prev.truncated ? "以下為截斷節錄（完整 payload 請由事件端點分頁取得）" : "以下為完整 payload"}
+                  {prev.truncated ? "Truncated excerpt — get the full payload via the events endpoint pages" : "Full payload below"}
                 </p>
                 {/* masking banner + per-run in-memory raw toggle (state lives in the panel) */}
                 <p className="text-xs text-ink-soft">
-                  {prev.masked ? "內容經顯示層遮罩（憑證格式）" : "未偵測到常見憑證格式——顯示原文"}
+                  {prev.masked ? "Content masked by the display layer — credential patterns" : "No common credential pattern detected — showing raw text"}
                   {" · "}
-                  {showRaw ? "當前顯示：未遮罩原文" : "當前顯示：遮罩後"}
+                  {showRaw ? "Now showing: unmasked raw text" : "Now showing: masked text"}
                 </p>
                 <pre className="whitespace-pre-wrap break-all band-muted rounded p-2 max-h-64 overflow-auto text-ink">
                   {showRaw ? prev.text : prev.maskedText}
@@ -194,7 +194,7 @@ function RecordBody({ ds, runId, rec, showRaw }:
       </div>
       {/* the four methodology states, each in words — no fabricated reasons */}
       {rec.methodology === null && (
-        <p className="text-xs text-ink-soft">methodology 欄為 null——後端未指認，以 unrecognized 顯示。</p>
+        <p className="text-xs text-ink-soft">methodology is null — the backend named nothing; shown as unrecognized.</p>
       )}
       {recCopy && (
         <p className="text-sm text-ink">
@@ -208,20 +208,20 @@ function RecordBody({ ds, runId, rec, showRaw }:
       <p className="text-xs text-ink-soft">produced_by: {rec.produced_by}</p>
 
       <div>
-        <p className="text-xs font-semibold text-ink">證據（{rec.evidence.length} 筆，依來源通道分組）</p>
+        <p className="text-xs font-semibold text-ink">Evidence — {rec.evidence.length} items, grouped by source channel</p>
         <p className="text-xs text-ink-soft mt-0.5">{HONESTY_SENTENCE}</p>
         <ul className="flex flex-col gap-1 mt-1.5">
           {rec.evidence.length === 0 && (
-            <li className="text-xs text-ink-soft">無決定性證據。</li>
+            <li className="text-xs text-ink-soft">No decisive evidence.</li>
           )}
           {fingerprints.length > 0 && (
-            <li className="text-xs font-semibold text-ink-soft pt-1">事件通道（fingerprint——可回溯至 canonical event）</li>
+            <li className="text-xs font-semibold text-ink-soft pt-1">Event channel — fingerprint, traceable to a canonical event</li>
           )}
           {fingerprints.map((ev, i) => (
             <EvidenceDrill key={`fp:${ev.ref}:${i}`} ds={ds} runId={runId} ev={ev} showRaw={showRaw} />
           ))}
           {declareds.length > 0 && (
-            <li className="text-xs font-semibold text-ink-soft pt-1">宣告通道（declared——來自宣告設定，非事件觀察）</li>
+            <li className="text-xs font-semibold text-ink-soft pt-1">Declared channel — from declaration config, not event observation</li>
           )}
           {declareds.map((ev, i) => (
             <EvidenceDrill key={`dc:${ev.ref}:${i}`} ds={ds} runId={runId} ev={ev} showRaw={showRaw} />
@@ -244,17 +244,17 @@ export default function InterpretationPanel({ ds, data, runId, error, onRetry,
 
   if (kind === "error") {
     return (
-      <section id="methodology-analysis" aria-label="方法論分析" className="card rail-error p-4">
+      <section id="methodology-analysis" aria-label="Methodology analysis" className="card rail-error p-4">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="font-semibold text-ink">方法論分析</h2>
+          <h2 className="font-semibold text-ink">Methodology analysis</h2>
           <TierHonestyChip skeleton={skeletonRun} />
         </div>
         <p className="text-sm text-error mt-1" role="alert">
-          解讀記錄載入失敗：{error}
+          Interpretation record failed to load: {error}
         </p>
         {onRetry && (
           <Button variant="primary" onClick={onRetry} className="mt-2 px-4">
-            重試載入
+            Retry load
           </Button>
         )}
       </section>
@@ -263,12 +263,12 @@ export default function InterpretationPanel({ ds, data, runId, error, onRetry,
 
   if (kind === "absent") {
     return (
-      <section id="methodology-analysis" aria-label="方法論分析" className="card p-4">
+      <section id="methodology-analysis" aria-label="Methodology analysis" className="card p-4">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="font-semibold text-ink">方法論分析</h2>
+          <h2 className="font-semibold text-ink">Methodology analysis</h2>
           <TierHonestyChip skeleton={skeletonRun} />
         </div>
-        <p className="text-sm text-ink-soft mt-1">尚未辨識——此 run 尚無解讀記錄。</p>
+        <p className="text-sm text-ink-soft mt-1">Not interpreted yet — this run has no interpretation record.</p>
         <p className="text-xs text-ink-soft mt-1">{HONESTY_SENTENCE}</p>
       </section>
     );
@@ -281,9 +281,9 @@ export default function InterpretationPanel({ ds, data, runId, error, onRetry,
       : a.created_at < b.created_at ? -1 : 1) : [];
 
   return (
-    <section id="methodology-analysis" aria-label="方法論分析與證據" className="card p-4 flex flex-col gap-3">
+    <section id="methodology-analysis" aria-label="Methodology analysis and evidence" className="card p-4 flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="font-semibold text-ink">方法論分析</h2>
+        <h2 className="font-semibold text-ink">Methodology analysis</h2>
         {/* the tier chip stays visible in EVERY panel state — a skeleton run
             with thin (or absent) evidence is exactly where it matters */}
         <TierHonestyChip skeleton={skeletonRun} />
@@ -299,16 +299,16 @@ export default function InterpretationPanel({ ds, data, runId, error, onRetry,
             className="w-4 h-4"
             style={{ accentColor: "var(--color-accent)" }}
           />
-          顯示未遮罩原文
+          Show unmasked raw text
           <span aria-hidden className={`w-2 h-2 rounded-full ${showRaw ? "bg-warning" : "bg-success"}`} />
-          <span className="text-ink-soft">{showRaw ? "目前顯示原始文字" : "目前顯示遮罩後文字"}</span>
+          <span className="text-ink-soft">{showRaw ? "Now showing raw text" : "Now showing masked text"}</span>
         </label>
       </div>
 
       {data?.current ? (
         <RecordBody ds={ds} runId={runId} rec={data.current} showRaw={showRaw} />
       ) : (
-        <p className="text-sm text-ink-soft">current 為 null——僅有歷史版本可查（無最新版本可指認）。</p>
+        <p className="text-sm text-ink-soft">current is null — only history versions exist; no latest version to point at.</p>
       )}
 
       {chain.length > 1 && (
@@ -319,21 +319,21 @@ export default function InterpretationPanel({ ds, data, runId, error, onRetry,
             aria-expanded={showHistory}
             className="px-3"
           >
-            改判歷史（{chain.length} 版）{showHistory ? " ▲" : " ▼"}
+            Reinterpretation history — {chain.length} versions{showHistory ? " ▲" : " ▼"}
           </Button>
           {showHistory && (
-            <ol className="mt-2 flex flex-col" aria-label={`改判歷史：由舊到新（第 1 版最舊，共 ${chain.length} 版）`}>
+            <ol className="mt-2 flex flex-col" aria-label={`Reinterpretation history: oldest to newest, ${chain.length} versions, version 1 is the oldest`}>
               {chain.map((rec, i) => (
                 <li key={rec.interpretation_id}>
                   {i > 0 && (
                     <div className="text-xs text-ink-soft py-1 pl-2">
                       ↓ supersedes {shortId(rec.supersedes ?? chain[i - 1].interpretation_id)}
-                      {rec.supersedes === null && "（此版未帶 supersedes 欄）"}
+                      {rec.supersedes === null && "This version carries no supersedes field"}
                     </div>
                   )}
                   <div className={`card p-3${i === chain.length - 1 ? " border-ink-soft" : ""}`}>
                     <p className="text-xs text-ink-soft mb-1" aria-live="off">
-                      第 {i + 1}/{chain.length} 版（{fmtTime(rec.created_at)}）——由舊到新排序
+                      Version {i + 1}/{chain.length} · {fmtTime(rec.created_at)} · sorted oldest to newest
                     </p>
                     <RecordBody ds={ds} runId={runId} rec={rec} showRaw={showRaw} />
                   </div>

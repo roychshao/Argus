@@ -200,7 +200,8 @@ export interface VerificationRecord {
   /** v0.0.7.1 T3 additive (openapi, ruling R14'): WHY the run reads
    *  not_observed although execution completed — the registered check-
    *  grammar table (argus/check_grammars.py, R15) found no result
-   *  summary to cite: 「命令正常結束，結果未觀察到」. null/absent ==
+   *  summary to cite: "Command finished normally; outcome not observed." (check_
+   *  grammars.NOT_OBSERVED_BASIS). null/absent ==
    *  every other state of the law answered directly. */
   basis?: string | null;
   self_reported: boolean;    // 自述 != verified — never promoted (§3)
@@ -363,11 +364,11 @@ async function request<T>(d: DataSourceEntry, path: string, params?: Record<stri
   try {
     res = await fetch(rel);
   } catch (e) {
-    throw new ApiError("network", `無法連線到資料源（${e instanceof Error ? e.message : String(e)}）`);
+    throw new ApiError("network", `Cannot reach datasource: ${e instanceof Error ? e.message : String(e)}`);
   }
   if (!res.ok) {
     let code = `http-${res.status}`;
-    let message = res.statusText || "請求失敗";
+    let message = res.statusText || "Request failed";
     try {
       const body = await res.json();
       if (body && body.error) {

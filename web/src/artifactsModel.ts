@@ -44,16 +44,16 @@ export const WRITE_CALL_TOOLS: ReadonlySet<string> = new Set([
  *  else event-level records stay queryable. Carries no completeness claim
  *  (stepsModel wording-law guard) and no 宣稱 anywhere. */
 export const WRITE_CALLS_SILENT_TEXT =
-  "此 run 有寫入工具的呼叫、未觀察到檔案事件——可能產生於 v0.0.7 前的匯入，" +
-  "以同 dataset-id 重跑可得（見 docs/collector-install.md）；" +
-  "若重跑後未變，事件級記錄照常可查。";
+  "Write tool calls observed in this run; no file events observed — possibly produced by " +
+  "a pre-v0.0.7 import; rerun under the same dataset-id to recover file evidence, see " +
+  "docs/collector-install.md; if unchanged after a rerun, event-level records stay queryable.";
 
 /** Drawer result words — shorter than the hint trio by design: the lane
  *  row IS about the operation result (成功／失敗／未觀察到, null honest). */
 export function artifactResultText(ok: boolean | null | undefined): string {
-  if (ok === true) return "成功";
-  if (ok === false) return "失敗";
-  return "未觀察到";
+  if (ok === true) return "Success";
+  if (ok === false) return "Failed";
+  return "Not observed";
 }
 
 // ------------------------------------------------------------------ state
@@ -207,7 +207,7 @@ export function buildArtifactLane(
 /** 「第 N 筆」 for repeats only — a first occurrence claims nothing
  *  (stepsModel.ordinalText grammar, renamed for file occurrences). */
 export function ordinalOccurrenceText(index1: number): string | null {
-  return index1 > 1 ? `第 ${index1} 筆` : null;
+  return index1 > 1 ? `Occurrence #${index1}` : null;
 }
 
 export interface StageLineOpts {
@@ -228,14 +228,14 @@ export interface StageLineOpts {
  *  root -> 主 worker. */
 export function stageLineText(occ: ArtifactOccurrence, opts: StageLineOpts): string {
   const worker = occ.worker_id === opts.rootId
-    ? "主 worker"
-    : `委派 worker ${shortId(occ.worker_id)}`;
-  const result = `結果：${artifactResultText(occ.ok)}`;
+    ? "Root worker"
+    : `Delegated worker ${shortId(occ.worker_id)}`;
+  const result = `Result: ${artifactResultText(occ.ok)}`;
   if (occ.stage === null || occ.stage === undefined) {
-    return `階段未觀察到；由 ${worker} 操作，${result}`;
+    return `Stage not observed; operated by ${worker} · ${result}`;
   }
   const span = opts.spanText && opts.spanText.trim() ? opts.spanText : TIME_MISSING_TEXT;
-  return `於 ${occ.stage}（${span}）由 ${worker} 操作，${result}`;
+  return `At ${occ.stage} · ${span} · operated by ${worker} · ${result}`;
 }
 
 // ------------------------------------------------------- path rendering
@@ -257,7 +257,7 @@ export const CROSS_RUN_SCAN_CAP = 200;
  *  counts what was scanned and — when the walk STOPPED at the cap —
  *  says so（未窮盡）. Never a completeness claim either way. */
 export function scanRunsLabel(scanned: number, exhausted: boolean): string {
-  return exhausted ? `已掃描 ${scanned} runs` : `已掃描 ${scanned} runs，未窮盡`;
+  return exhausted ? `Scanned ${scanned} runs` : `Scanned ${scanned} runs — not exhaustive`;
 }
 
 /** F-T3-R3 (ledger): the scanned COUNT — the run whose drawer shows it
@@ -382,18 +382,18 @@ export function verificationTiers(
           verifications?: VerificationRecord[] | undefined },
 ): VerificationTiers {
   const called: ArtifactTier = occ.call_name
-    ? { state: "lit", word: "呼叫過", why: `宣告呼叫 ${occ.call_name}（tool_call 已觀察）` }
-    : { state: "dark", word: "呼叫過", why: "呼叫工具名稱未觀察到——本檔案事件未帶宣告承載" };
+    ? { state: "lit", word: "Called", why: `Declared call ${occ.call_name} — tool_call observed` }
+    : { state: "dark", word: "Called", why: "Call tool name not observed — this file event carries no declaration" };
   const fileObserved: ArtifactTier = {
-    state: "lit", word: "檔案已觀察",
-    why: "artifact 事件＝檔案操作被觀察到（存在性由事件承載，非實時核對）",
+    state: "lit", word: "File observed",
+    why: "artifact event = the file operation was observed — presence rides the event, not a live re-check",
   };
   const edges = (opts.relations ?? []).filter(
     (e) => e.kind === "verified-by" && e.b_type === "artifact" && e.b_id === occ.event_id);
   let resultVerified: ArtifactTier;
   if (edges.length === 0) {
-    resultVerified = { state: "dark", word: "結果已驗證",
-                       why: "未觀察到指向本檔案操作的驗證證據" };
+    resultVerified = { state: "dark", word: "Result verified",
+                       why: "No verification evidence observed pointing at this file operation" };
   } else {
     const recs = opts.verifications ?? [];
     // LIT demands BOTH halves of the claim proven: the RESULT carries
@@ -410,8 +410,8 @@ export function verificationTiers(
             || (rec.tdd.cycle === "red-green" && rec.tdd.strength === "confirmed"));
     });
     if (litEdge) {
-      resultVerified = { state: "lit", word: "結果已驗證",
-                         why: `由驗證記錄 ${litEdge.a_id} 的 confirmed 證據鏈驗證通過` };
+      resultVerified = { state: "lit", word: "Result verified",
+                         why: `Passed via the confirmed evidence chain of verification record ${litEdge.a_id}` };
     } else {
       const okButInferred = edges.find((e) => {
         const rec = recs.find((r) => r.id === e.a_id);
@@ -422,13 +422,13 @@ export function verificationTiers(
       const failedLink = edges.find((e) =>
         recs.some((r) => r.id === e.a_id && r.status === "failed"));
       const why = failedLink
-        ? `關聯記錄 ${failedLink.a_id} 結果為有證據失敗——驗證未通過`
+        ? `Linked record ${failedLink.a_id} reads failed with evidence — verification did not pass`
         : selfRep
-        ? "關聯記錄僅 self_reported（宣稱）——不升級為已驗證"
+        ? "Linked record is self_reported only — a claim — never promoted to verified"
         : okButInferred
-        ? "結果有通過證據，但關聯為推斷（inferred）——不作已驗證標記"
-        : "關聯記錄未觀察到通過結果";
-      resultVerified = { state: "dark", word: "結果已驗證", why };
+        ? "Pass evidence exists for the result, but the link is inferred — no verified mark"
+        : "No passing outcome observed on the linked records";
+      resultVerified = { state: "dark", word: "Result verified", why };
     }
   }
   return { called, fileObserved, resultVerified };

@@ -19,7 +19,7 @@ export default function OverviewBadges({ detail, ruleHits }:
   { detail: RunDetailData; ruleHits?: number }) {
   const badges = overviewBadges(detail, { ruleHits });
   return (
-    <div data-testid="overview-badges" className="ov-badges" aria-label="四元狀態徽章">
+    <div data-testid="overview-badges" className="ov-badges" aria-label="Four-badge overview status">
       {badges.map((b) => (
         <div key={b.key} data-testid={`badge-${b.key}`} className="ov-cell" title={b.source}>
           <p className="ov-cap">{b.caption}</p>

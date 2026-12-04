@@ -123,9 +123,9 @@ export async function findSkeletonTier(
 // coverage (this repo's vitest is node-env — no jsdom): the panel renders
 // exactly what tierChip returns, null -> no DOM at all. Copy conventions per
 // docs/design-system.md (C-T4.1 chip recipe; warning hue rides the dot only).
-export const TIER_CHIP_LABEL = "來源檔次：skeleton（文字證據未擷取）";
+export const TIER_CHIP_LABEL = "source tier: skeleton — text evidence not captured";
 export const TIER_CHIP_TITLE =
-  "此 run 以 skeleton 檔次蒐集：只推結構欄與指紋標記，message/result/goal 文字證據未擷取（檔次設定，非缺漏）；args 面指紋仍成立——每事件 metadata.tier 可查證。";
+  "This run was collected at skeleton tier: only structural fields and fingerprint markers are derived — message/result/goal text evidence not captured — a tier setting, not a gap; args-side fingerprints still hold — every event's metadata.tier is checkable.";
 
 export const tierChip = (skeleton: boolean): { label: string; title: string } | null =>
   skeleton ? { label: TIER_CHIP_LABEL, title: TIER_CHIP_TITLE } : null;

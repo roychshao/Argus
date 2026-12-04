@@ -24,7 +24,7 @@ describe("runRowModel — objective line", () => {
     expect(m.hasTitle).toBe(true);
   });
 
-  it("falls back to (未命名 run) when title is null or blank", () => {
+  it("falls back to Untitled run when title is null or blank", () => {
     expect(runRowModel(row({ title: null })).objective).toBe(UNTITLED);
     expect(runRowModel(row({ title: null })).hasTitle).toBe(false);
     expect(runRowModel(row({ title: "   " })).objective).toBe(UNTITLED);
@@ -72,7 +72,7 @@ describe("runRowModel — status, progress, dev_activity", () => {
     expect(m.progress).toEqual({ done: 3, total: 5, text: "3/5" });
   });
 
-  it("marks only an explicit dev_activity===false as 未觀察到開發活動", () => {
+  it("marks only an explicit dev_activity===false as Not observed開發活動", () => {
     expect(runRowModel(row({ dev_activity: false })).noDevActivity).toBe(true);
     expect(runRowModel(row({ dev_activity: true })).noDevActivity).toBe(false);
     expect(runRowModel(row({ dev_activity: null })).noDevActivity).toBe(false);

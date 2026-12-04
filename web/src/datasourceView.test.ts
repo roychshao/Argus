@@ -13,7 +13,7 @@ import type { DataSourceEntry } from "./api";
 import { fmtTime } from "./views/shared";
 
 const entry = (over: Partial<DataSourceEntry> = {}): DataSourceEntry => ({
-  name: "本機 Argus",
+  name: "Local Argus",
   endpoint: "",
   connection_type: "http",
   auth: null,
@@ -29,9 +29,9 @@ describe("datasourceView — http entries", () => {
       last_checked: "2026-12-01T02:00:00Z",
       dataset_ids: ["live", "snap"],
     }));
-    expect(v.name).toBe("本機 Argus");
-    expect(v.endpointLabel).toBe("（同來源）");
-    expect(v.statusLabel).toBe("上線");
+    expect(v.name).toBe("Local Argus");
+    expect(v.endpointLabel).toBe("Same origin");
+    expect(v.statusLabel).toBe("Online");
     expect(v.statusTone).toBe("success");
     expect(v.kindLabel).toBeNull(); // http needs no kind badge — verbatim elsewhere
     expect(v.lastError).toBeNull();
@@ -47,33 +47,33 @@ describe("datasourceView — http entries", () => {
     expect(v.endpointLabel).toBe("http://192.168.1.10:8230");
   });
 
-  it("offline: 離線 + error tone + verbatim last_error line", () => {
+  it("offline: Offline + error tone + verbatim last_error line", () => {
     const v = datasourceView(entry({
       status: "offline",
-      last_error: "連線逾時（>5 秒）",
+      last_error: "Connection timed out after 5s",
       last_checked: "2026-12-01T02:00:00Z",
     }));
-    expect(v.statusLabel).toBe("離線");
+    expect(v.statusLabel).toBe("Offline");
     expect(v.statusTone).toBe("error");
-    expect(v.lastError).toBe("連線逾時（>5 秒）");
+    expect(v.lastError).toBe("Connection timed out after 5s");
   });
 
-  it("unknown status: 未測試 + neutral — never guessed", () => {
+  it("unknown status: Not tested + neutral — never guessed", () => {
     const v = datasourceView(entry());
-    expect(v.statusLabel).toBe("未測試");
+    expect(v.statusLabel).toBe("Not tested");
     expect(v.statusTone).toBe("neutral");
     expect(v.lastChecked).toBeNull();
   });
 
-  it("never pinged -> datasets Not available（尚未成功測試連線）, not a dash", () => {
+  it("never pinged -> datasets Not available — connection never tested successfully, not a dash", () => {
     const v = datasourceView(entry({ status: "online" })); // online but no cached ids
     expect(v.datasetsText).toContain("Not available");
-    expect(v.datasetsText).toContain("尚未成功測試連線");
+    expect(v.datasetsText).toContain("connection never tested successfully");
   });
 
-  it("an EMPTY dataset list says 無 dataset, distinct from untested", () => {
+  it("an EMPTY dataset list says no datasets, distinct from untested", () => {
     const v = datasourceView(entry({ dataset_ids: [] }));
-    expect(v.datasetsText).toContain("無 dataset");
+    expect(v.datasetsText).toContain("No datasets in this instance");
     expect(v.datasetsText).not.toContain("Not available");
   });
 });
@@ -95,17 +95,17 @@ describe("datasourceView — non-http entries stay observable (audit E)", () => 
 });
 
 describe("page-level honesty lines", () => {
-  it("last-received is ALWAYS Not available（API 未提供）", () => {
-    expect(LAST_RECEIVED_TEXT).toBe("Not available（API 未提供）");
+  it("last-received is ALWAYS Not available — the API exposes no last-received field", () => {
+    expect(LAST_RECEIVED_TEXT).toBe("Not available — the API exposes no last-received field");
     for (const st of ["online", "offline", "unknown"] as const) {
       expect(datasourceView(entry({ status: st })).lastReceivedText)
-        .toBe("Not available（API 未提供）");
+        .toBe("Not available — the API exposes no last-received field");
     }
   });
 
   it("isolation note covers both clauses in one line", () => {
-    expect(ISOLATION_NOTE).toContain("跨 instance");
-    expect(ISOLATION_NOTE).toContain("真隔離");
+    expect(ISOLATION_NOTE).toContain("across instances");
+    expect(ISOLATION_NOTE).toContain("true isolation");
     expect(ISOLATION_NOTE).toContain("dataset");
     expect(ISOLATION_NOTE).not.toContain("\n");
   });

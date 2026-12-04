@@ -53,7 +53,7 @@ describe("datasource registry (localStorage 'argus.datasources')", () => {
   it("CRUD: add / update / remove", () => {
     let es = loadEntries(memStorage());
     es = addEntry(es, entry({ name: "second", endpoint: "http://y" }));
-    expect(es.map((e) => e.name)).toEqual(["本機 Argus", "second"]);
+    expect(es.map((e) => e.name)).toEqual(["Local Argus", "second"]);
     es = updateEntry(es, "second", { status: "online" });
     expect(es.find((e) => e.name === "second")!.status).toBe("online");
     es = removeEntry(es, "second");
@@ -86,7 +86,7 @@ describe("datasource registry (localStorage 'argus.datasources')", () => {
     expect(r).toEqual({ ok: false, error: "boom" });
   });
 
-  it("ping timeout aborts the request (honest 逾時 error)", async () => {
+  it("ping timeout aborts the request (honest timed-out error)", async () => {
     const fetchImpl = (_url: string, init?: { signal?: AbortSignal }) =>
       new Promise<Response>((_res, rej) => {
         init?.signal?.addEventListener("abort", () => {
@@ -97,7 +97,7 @@ describe("datasource registry (localStorage 'argus.datasources')", () => {
       });
     const r = await ping("http://slow", { timeoutMs: 30, fetchImpl: fetchImpl as unknown as typeof fetch });
     expect(r.ok).toBe(false);
-    expect(r.error).toMatch(/逾時/);
+    expect(r.error).toMatch(/timed out/i);
   });
 
   it("pingAndMark persists offline status + error line on failure", async () => {
@@ -154,21 +154,21 @@ describe("datasource registry (localStorage 'argus.datasources')", () => {
     s.setItem(STORAGE_KEY, JSON.stringify([
       { name: "weird", endpoint: "x", connection_type: 42 },
     ]));
-    expect(loadEntries(s)[0].name).toBe("本機 Argus"); // all-malformed -> defaults
+    expect(loadEntries(s)[0].name).toBe("Local Argus"); // all-malformed -> defaults
   });
 
   it("drops malformed elements ('[null]' used to parse and crash render)", () => {
     const s = memStorage();
     s.setItem(STORAGE_KEY, "[null]");
     expect(loadEntries(s)).toHaveLength(1); // all-malformed -> honest defaults
-    expect(loadEntries(s)[0].name).toBe("本機 Argus");
+    expect(loadEntries(s)[0].name).toBe("Local Argus");
 
     s.setItem(STORAGE_KEY, JSON.stringify([null, 42, entry({ name: "kept" })]));
     const mixed = loadEntries(s);
     expect(mixed.map((e) => e.name)).toEqual(["kept"]);
 
     s.setItem(STORAGE_KEY, '[{"name":"no-endpoint"}]'); // endpoint missing -> malformed
-    expect(loadEntries(s)[0].name).toBe("本機 Argus");
+    expect(loadEntries(s)[0].name).toBe("Local Argus");
 
     s.setItem(STORAGE_KEY, "[]"); // legitimately emptied by the user -> stays empty
     expect(loadEntries(s)).toEqual([]);

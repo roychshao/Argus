@@ -19,7 +19,7 @@
 
 import type { RunSummary, RunStatus } from "./api";
 
-export const UNTITLED = "(未命名 run)";
+export const UNTITLED = "Untitled run";
 export const UNRECOGNIZED = "unrecognized";
 
 export type MethodologyState = "recognized" | "unrecognized";
