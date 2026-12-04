@@ -45,3 +45,5 @@
 - T6 implementer DONE（`2cd3b7b`＋`7f0ec1c`）：三層版本＋APP_BASE 重釘、PRODUCED_BY 依「組件零 diff 不 bump」保持 @0.0.7.1、UI 無版本常數（側欄讀 /instance，v0.0.5 陷阱復查空）、carry 六項全落、e2e 5×2 綠 34 證據行、CHECKLIST v0.0.8 0/5 NOT RUN。cosmetic 遗留一处："Non-workflow skills:Not observed" 缺空格（範圍守衛未動→待終審裁）。
 - Controller live smoke（獨立）：/instance version=0.0.8 ✓、stats 16 欄含六新面、payload 零中文、tokens 面 missing_n=11 全 null＝demo 語料無 usage 行時誠實態正確（缺≠0 可視）。factory 名教訓＝build_app/ARGUS_DB（非 make_app），記此備 future brief。
 - Dual-seat FINAL review dispatched：Seat A=T6 task review（range d5e5132..7f0ec1c）、Seat B=whole-branch（refs/tags/v0.0.7.1^{commit}..HEAD）跨層＋全部 F-*-Rn 承載閉環稽核。
+- FINAL dual-seat **APPROVE_WITH_MINORS／零 MANDATORY**：39 findings 全閉環無蒸發；16 对抗突變 14 死（雨個存活者＝新 minor M-B1 命名鍵裝飾釘＋M-B4 外觀裁決＝登 T7）；重放冪等 rejected=0＋seed 0/1 89/89＋紅線 6/6 零。M-B2 crosswalk 計數過時（231→實際復算）。
+- Settlement dispatched（M-B1 test-only 鑑別釘＋M-B2 計數更正＋文件計數一致性＋e2e 34/34 保持）。M-B3（既有 <40px 觸控）與 M-B4（JSX 空白外觀）正式登記、不攔 tag；與 F-T2-R12 同列 v-next 觀察。
