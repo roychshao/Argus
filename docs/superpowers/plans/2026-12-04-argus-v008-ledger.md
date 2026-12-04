@@ -7,3 +7,6 @@
 - F-T1-R1（determinism 釘屬觀察面、sort 可繞全suite綠）→ micro-fixer dispatched（兩 home 反插入序測試；reviewer 已證 clean=DIVERGE 配方）。bounded 結案由 controller 跑 gate＋突變抽驗，不燒 re-review（配方即 reviewer 之 /tmp 實證）。
 - F-T1-R2（usage 漂移語義）三探針要點**更正 implementer 宣稱**：「importer 重跑＝全量回填正門」在 import-first-漂移情態不成立（會永久 id-conflict、留 stale 值）；live-first＋import 重跑＝**同 run 兩筆 run_status facts**（有/無 usage 並存）。→ 承載：**T2 必讀**——stats_view 要定義 terminal run_status 取哪筆（禁雙計、usage-vs-missing 一致性）＋stale-but-present 歸屬規則；CHANGELOG（T6）要按誠實法寫明「usage=首到事實，事後漂移不覆寫」。R1 first-arrival 教義下行為可接受、文件義務 MANDATORY。
 - T1 結算路徑：fixer 綠＋controller 突變抽驗後＝settled，T2 開。
+- T1 **settled**：fixer `5b3b91b`（test-only＋67 行；768+1 盤上復跑）；controller 突變抽驗（合法變體 ORDER BY sid,sid,sid＝ties 落入物理序）→ 新釘獨有紅、difflib 顯示正是 0.6000000000000001 分歧＝修復配方非裝飾。（註：首次探針為無效突變（SyntaxError），未計入證據，已以 compile 斷言重跑。）
+- 首個 shell-heredoc 突變探針教訓照紀律走（純 python 腳本檔＋compile 驗證＋assert 命中），已記。
+- **T2 dispatched**：BASE=5b3b91b；承載 F-T1-R2 原文（terminal run_status 取行規則＋stale-but-present 歸屬＋雙生 facts 併存形態）入 brief §Carry。
