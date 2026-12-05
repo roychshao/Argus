@@ -277,6 +277,11 @@ derive 經純模型（誠實律：只陳述觀察，缺失不虛構），紅線�
   type/enum/required 零動，required-list zero-diff 釘照綠），其餘全為
   '+' 鍵/段；終審結算刀 F-B1 之可達性括號 truth-fix 在此累加視圖
   全走 '+' 面（該括號本生於週期內，對 BASE 無 '-' 可示）。
+- **e2e_v008.py 退役（終審 SEAT A 裁決 M-1／SEAT B F-B2）**：R 週期路由
+  分裂使 T6 舊走查器的 dashboard 選擇子過時＝再跑必給假 RED 閘；
+  裁決＝**退役不翻新**（翻新模式與 e2e_v008_r5.py＋e2e_v5.py 覆蓋重複，
+  DoD ①–⑤ 腿＝歷史刀產物）。原檔本體零改動，僅頭部加 RETIRED 標註塊，
+  如實保留作歷史——不是閘。
 - **盤上（V5 閘刀實測，連續兩輪）**：pytest **854 passed＋1 skipped**
   ／vitest **763 passed**／tsc＋build 綠／e2e `.superpowers/sdd-v008/`
   DoD walker 兩輪全綠；v-before vs v-after 截圖矩陣
