@@ -1,0 +1,92 @@
+// touchLaw.test.ts — v0.0.8 V3 (review §3): the >=40px touch floor is a
+// LAW, carried by the --touch-min token, not per-case magic numbers.
+// These are source-structure pins: each asserts the shipped CSS/JSX
+// carries the law at its control class. Shrinking any min-height back to
+// a raw px (or dropping the token reference) kills exactly one pin here.
+// Values are parsed FROM the shipped files — the 40px number is stated
+// ONCE (tokens.css), never restated per control.
+import { describe, expect, it } from "vitest";
+
+const fsSpec = "node:fs";
+const fs = (await import(fsSpec)) as unknown as {
+  readFileSync(path: URL, encoding: string): string;
+};
+const SRC_DIR = new URL(".", import.meta.url);
+const readSrc = (rel: string): string =>
+  fs.readFileSync(new URL(rel, SRC_DIR), "utf8");
+
+const tokensCss = readSrc("tokens.css");
+const themeCss = readSrc("theme.css");
+
+/** The token floor the law rides (parsed, not restated). */
+const touchMin = tokensCss.match(/--touch-min:\s*([^;]+);/)?.[1]?.trim();
+
+/** One top-level rule block body for a selector (flat blocks only). */
+function block(sel: string): string {
+  const re = new RegExp(
+    sel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\s*\\{([^}]*)\\}",
+  );
+  const m = themeCss.match(re);
+  expect(m, `theme.css must carry a "${sel}" block`).not.toBeNull();
+  return m![1];
+}
+
+describe("V3 touch law — token is the single number", () => {
+  it("--touch-min exists and equals 40px (the law value, stated once)", () => {
+    expect(touchMin, "tokens.css must declare --touch-min").toBe("40px");
+  });
+  it("no sub-40 min-height magic survives in theme.css", () => {
+    // the swept offenders must never come back as raw px floors
+    for (const px of ["min-height: 30px", "min-height: 36px", "min-height: 35px"]) {
+      expect(themeCss, `theme.css still carries "${px}"`).not.toContain(px);
+    }
+  });
+});
+
+describe("V3 touch law — per-control carriers", () => {
+  it(".sidebar-item (brand link + nav, M-B3 #1) rides the token", () => {
+    expect(block(".sidebar-item")).toMatch(/min-height:\s*var\(--touch-min\)/);
+  });
+  it("button.chip (Runs filter-chip dropdowns) rides the token", () => {
+    expect(block("button.chip")).toMatch(/min-height:\s*var\(--touch-min\)/);
+  });
+  it(".field (the shared input/select primitive) rides the token", () => {
+    expect(block(".field")).toMatch(/min-height:\s*var\(--touch-min\)/);
+  });
+  it(".ev-btn-dense (raw-event rows) rides the token", () => {
+    expect(block(".ev-btn-dense")).toMatch(/min-height:\s*var\(--touch-min\)/);
+  });
+  it("the V2 interim .rd-filters .field shrink is retired (no override)", () => {
+    expect(themeCss).not.toMatch(/\.rd-filters\s+\.field\s*\{[^}]*min-height/);
+  });
+});
+
+describe("V3 touch law — timeline hit-area (geometry preserved)", () => {
+  it(".wt-seg hit column is --touch-min tall (transparent ::after)", () => {
+    expect(block(".wt-seg::after")).toMatch(/height:\s*var\(--touch-min\)/);
+  });
+  it(".wt-track keeps the painted bar at --bar-track (hit area is invisible)", () => {
+    const b = block(".wt-track");
+    expect(b).toMatch(/height:\s*var\(--bar-track\)/);
+    // V3 ruling: the track must not CLIP — a clipping ancestor (hidden or
+    // clip) cuts the segments' hit columns; Chromium additionally zeroes
+    // overflow-clip-margin next to border-radius.
+    expect(b).not.toMatch(/overflow:\s*(hidden|clip)/);
+    // the DATA law: nothing may make the bar itself 40px tall
+    expect(b).not.toMatch(/height:\s*var\(--touch-min\)/);
+  });
+});
+
+describe("V3 touch law — JSX carriers", () => {
+  it("SyntheticBanner disclosure carries the 40px floor class", () => {
+    const src = readSrc("views/StatsCards.tsx");
+    const banner = src.slice(src.indexOf("function SyntheticBanner"));
+    expect(banner.slice(0, banner.indexOf("</button>"))).toContain("min-h-[40px]");
+  });
+  it("the fact-stream + verification summaries carry the floor", () => {
+    expect(readSrc("views/RunDetail.tsx")).toMatch(
+      /summary className="min-h-\[40px\]/);
+    expect(readSrc("views/VerificationPanel.tsx")).toMatch(
+      /min-h-\[40px\][^"]*inline-flex/);
+  });
+});

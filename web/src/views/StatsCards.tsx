@@ -468,7 +468,7 @@ function SyntheticBanner({ datasets }: { datasets: string[] }) {
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className="flex items-center gap-2 text-sm text-ink w-full text-left"
+        className="flex items-center gap-2 text-sm text-ink w-full text-left min-h-[40px]"
       >
         <Badge tone="warning" title="synthetic data">
           <span className="min-w-0 whitespace-normal">Demo data — synthetic, through the normal import pipeline</span>
