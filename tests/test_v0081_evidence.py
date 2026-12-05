@@ -305,6 +305,19 @@ def test_contract_path_grammar(path, expected):
     assert bool(ev.SDD_CONTRACT_PATH_RE.search(path)) is expected
 
 
+def test_contract_paths_returns_whole_matched_paths():
+    """F-T1-R2 named pin: contract_paths() returns the WHOLE path
+    occurrences in position order — the union's (brief|report) capture
+    group once made findall leak fragments ([''] / ['brief']); T3
+    fixtures will consume this face."""
+    text = (f"cat {LEDGER} && sed -i x "
+            ".superpowers/sdd/v0081/task-3-brief.md && echo .superpowers/sdd/v0081/notes.md")
+    assert ev.contract_paths(text) == [
+        LEDGER, ".superpowers/sdd/v0081/task-3-brief.md"]
+    assert ev.contract_paths("nothing to see") == []
+    assert ev.contract_paths(None) == []
+
+
 @pytest.mark.parametrize("command,hit", [
     (f"cat >> {LEDGER} <<'EOF'\nTask 1: complete\nEOF", True),
     (f"printf '%s\\n' 'Task 1: complete' >> {LEDGER}", True),
@@ -322,13 +335,25 @@ def test_append_channel_grammar(command, hit):
 
 
 @pytest.mark.parametrize("command,name", [
+    # ---- real INVOCATIONS (argv[0]-class position): positive pins keep
+    # their verdict via the invocation grammar (F-T1-R1 fix round 1)
     ("bash /skills/superpowers/scripts/task-done 3", "task-done"),
     ("python3 scripts/task-brief --task 4 docs/plan.md", "task-brief"),
     ("scripts/task-start 4", "task-start"),
     ("review-package v0081 2", "review-package"),
     ("sdd-workspace v0081", "sdd-workspace"),
+    ("./task-brief 2", "task-brief"),          # bare path lead, no interpreter
     ("pytest -q", None),                        # a normal test command
-    ("git commit -m 'task-done follow-up'", "task-done"),
+    # ---- F-T1-R1 COUNTEREXAMPLES: owner ruling 12/05 — commands
+    # quoting a script name are agent words in costume, not invocations
+    # (RENEWED pin: this asserted the substring-wins wrong behavior,
+    # ("git commit -m 'task-done follow-up'", "task-done"); flipped per
+    # the reviewer's required fix 2)
+    ("git commit -m 'task-done follow-up'", None),   # name inside -m message
+    ("grep -rn task-done .", None),                   # name is the SEARCH TARGET
+    ("cat scripts/task-done.sh", None),               # name is the READ TARGET (cat is not an interpreter)
+    ("git commit -m 'follow-up on task-done 2 leftovers'", None),  # + task_n leak via quoted message
+    ("bash scripts/task-donework 1", None),           # lookalike: the trailing \b carries the boundary (K10-class)
 ])
 def test_script_command_grammar(command, name):
     assert ev.script_of_command(command) == name
@@ -339,6 +364,40 @@ def test_script_task_attribution_grammar():
     assert ev.script_task_n("task-done --task 4", "task-done") == 4
     assert ev.script_task_n("task-done", "task-done") is None   # never 0
     assert ev.script_task_n("sdd-workspace v0081", "sdd-workspace") is None
+
+
+def test_command_costume_never_promotes_to_mechanical():
+    """F-T1-R1 acceptance-law probe (無承載處必標, owner ruling 12/05):
+    a GREEN `git commit -m 'follow-up on task-done 2 leftovers'` is the
+    agent's own words wearing a command costume — no mechanical record,
+    and the prose claim for Task 2 stays not_observed. Under the old
+    substring grammar this shipped Task 2 status=mechanical with
+    task_n=2 leaked out of the quoted message."""
+    s = scene()
+    s.started()
+    nxt = s.bash(1, "git commit -m 'follow-up on task-done 2 leftovers'",
+                 exit_code=0)
+    nxt = s.message(nxt, "Task 2 complete, committed the leftovers.")
+    s.ended(nxt)
+    r = task_records(s.derive())[2]
+    assert r["script_runs"] == []
+    assert r["status"] == "not_observed"
+    assert [l["strength"] for l in r["lines"]] == ["claim-only"]
+
+
+@pytest.mark.parametrize("command", [
+    "grep -rn task-done . | wc -l",     # the name is a search target (run-level under old grammar)
+    "cat scripts/task-done.sh",         # the name is a read target
+])
+def test_search_and_read_commands_declare_nothing(command):
+    """F-T1-R1 counterexample at the derivation face: a green result
+    WITHOUT a script invocation carries no mechanical evidence — the
+    whole run derives NOTHING (no ledger line anywhere)."""
+    s = scene()
+    s.started()
+    nxt = s.bash(1, command, exit_code=0)
+    s.ended(nxt)
+    assert s.derive() == []
 
 
 # ============================== 2. three-tier derivation matrix (pure face)
