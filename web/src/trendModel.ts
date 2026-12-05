@@ -7,12 +7,18 @@
 // chart libraries: the chart is original inline SVG, coordinates computed in
 // code (vector-illustration convention).
 //
-// Honesty law (T2 face contract, binding for the RENDER):
-//   * a null bucket value == carrier-less — NO observation happened in that
-//     bucket. It renders as a GAP in the line + a hollow gap marker; it is
-//     NEVER joined across and NEVER a zero.
-//   * a 0 bucket value == observed zero — a filled point sitting ON the
-//     baseline. Zero and gap must stay visually distinct (brief directive 9).
+// Honesty law — v0.0.8 V-T amendment (design §7.5a OWNER ruling, RETIRES
+// the T5 count-column gap law; per-pin reasons in trendModel.test.ts):
+//   * a 0 bucket value == observed zero — a filled point ON the baseline
+//     (the backend now ships TRUE zeros for every bucket of the count
+//     series — an empty window bucket genuinely started nothing).
+//   * a null bucket value == NO observation of that quantity in the
+//     bucket (legacy count payloads + the token series, whose history
+//     before v0.0.8 is honestly all-null). The line stays VISUALLY
+//     CONTINUOUS: adjacent real points ride a DASHED BRIDGE segment —
+//     visual continuity, NEVER data continuity. A null is never drawn
+//     as a point and never zero-filled; the hollow gap-ring is
+//     RETIRED (the bridge plus its labelled hover carries the gap).
 //   * the granularity word comes from the API field, never inferred here.
 //
 // Division-safety law (classic axis killer, pinned): every emitted
@@ -24,10 +30,26 @@ import type { TrendBucket, TrendsFace } from "./api";
 
 export interface TrendPoint {
   x: number;
-  /** null == carrier-less bucket: no y coordinate exists for it. */
+  /** null == NO observation in this bucket (V-T §7.5a: never drawn as a
+   *  point; a bridge may span it). A 0 is a real observed zero. */
   y: number | null;
   /** raw bucket value (null | number) — the view's title text source. */
   v: number | null;
+}
+
+/** V-T §7.5a: one dashed BRIDGE across an unobserved stretch — from the
+ *  LAST real point before the gap to the FIRST real point after it.
+ *  fromIndex/toIndex are BUCKET indices: the view renders the hover
+ *  title from their labels (the interpolated range — visual only).
+ *  A gap touching the series edge (leading/trailing nulls) has no real
+ *  neighbour on one side and therefore NO bridge — nothing to connect. */
+export interface TrendBridge {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  fromIndex: number;
+  toIndex: number;
 }
 
 export interface TrendSeriesModel {
@@ -41,9 +63,13 @@ export interface TrendSeriesModel {
   showArea: boolean;
   dash: string | null;
   points: TrendPoint[];
-  /** maximal runs of consecutive non-null points — a null breaks the
-   *  polyline; segments are never bridged across a carrier-less bucket. */
+  /** maximal runs of consecutive non-null points — the SOLID line pieces.
+   *  V-T: a null no longer BREAKS the visible line (the bridges below
+   *  carry the connection); segments stay the observed-only runs so the
+   *  view never paints a solid claim across an unobserved bucket. */
   segments: { x: number; y: number }[][];
+  /** V-T §7.5a: the dashed bridges straddling null runs (see above). */
+  bridges: TrendBridge[];
   /** all buckets null -> the series draws nothing and says why. */
   hasData: boolean;
 }
@@ -160,9 +186,24 @@ export function trendChartModel(trends?: TrendsFace | null): TrendChartModel {
       }
     }
     if (run.length) segments.push(run);
+    // V-T §7.5a bridges: connect each null run's REAL neighbours. Only
+    // interior gaps bridge (an edge gap has no neighbour on one side —
+    // inventing a bridge into nowhere would draw an unseen claim).
+    const bridges: TrendBridge[] = [];
+    let lastReal = -1;
+    for (let i = 0; i < points.length; i++) {
+      if (points[i].y !== null) {
+        if (lastReal >= 0 && i - lastReal > 1) {
+          bridges.push({ x1: points[lastReal].x, y1: points[lastReal].y!,
+                         x2: points[i].x, y2: points[i].y!,
+                         fromIndex: lastReal, toIndex: i });
+        }
+        lastReal = i;
+      }
+    }
     return { key: s.key, label: s.label, colorVar: s.colorVar,
              showArea: s.showArea === true, dash: s.dash ?? null,
-             points, segments,
+             points, segments, bridges,
              hasData: points.some((p) => p.v !== null) };
   });
 

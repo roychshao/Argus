@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { TrendBucket, TrendsFace } from "../api";
+import { trendChartModel } from "../trendModel";
 import { TREND_GRANULARITY_WORD, TrendChart } from "./TrendChart";
 
 const bucket = (ts: string, n: number): TrendBucket => ({
@@ -106,13 +107,18 @@ describe("TrendChart — R2 axis face, styles and per-point tooltips", () => {
     expect(html.match(/<polygon/g) ?? []).toHaveLength(0);
   });
   it("per-point native title tooltips: ts + BOTH run counts; null buckets said out loud", () => {
+    // V-T renewal: the ring tooltip ("12-02 — no events observed in
+    // this bucket") died with the gap-ring face; the null stretch now
+    // says itself on the BRIDGE title (range + "nothing observed").
     expect(html).toContain("12-01 · 2 runs · 1 failed");
-    expect(html).toContain("12-02 — no events observed in this bucket");
+    expect(html).toContain("interpolated bridge, nothing observed between");
+    expect(html).toContain("12-01 → 12-03");
     // an OBSERVED ZERO keeps a filled point + a real "0 runs" tooltip:
     expect(html).toContain("12-03 · 0 runs · 0 failed");
     const zero = /<circle[^>]*cy="[^"]*"[^>]*><title>12-03/.test(html);
     expect(zero, "zero point is a real circle").toBe(true);
-    expect(html).toContain('data-testid="trend-gap-marker"');
+    expect(html).not.toContain('data-testid="trend-gap-marker"');
+    expect(html).toContain('data-testid="trend-bridge"');
   });
   it("legend row carries the line styles (solid runs / dashed failed) + swatch words", () => {
     expect(html).toContain('data-testid="trend-legend"');
@@ -132,41 +138,58 @@ describe("TrendChart — R2 axis face, styles and per-point tooltips", () => {
   });
 });
 
-// --------------------- v0.0.8 R2b: honesty-face mutation killers (F-R2-2)
-// The R2 review's mutation trials found two surviving faces: M1 — flipping
-// the gap-ring FILL from var(--color-surface) to the series color passed
-// all 608 pins (the ring then reads IDENTICAL to an observed-zero dot,
-// collapsing the null-vs-zero law); M5 — folding a null failed half into
-// "0 failed" in the combined tooltip also passed (an absent fact dressed as
-// a zero). These pins bind both FACES, not just testids/titles.
-describe("TrendChart — v0.0.8 R2b honesty faces (F-R2-2)", () => {
+// --------------------- v0.0.8 R2b honesty faces — V-T renewal (§7.5a)
+// The R2b pins bound the gap-ring face against mutants M1 (ring painted
+// like a zero dot) and M5 (null folded into "0 failed"). V-T RETIRES the
+// ring for the count series, so the M1 pin is RENEWED onto its successor
+// face: a null draws NOTHING (re-adding any baseline marker at a null x
+// reddens the circle census) and continuity is the dashed bridge's job;
+// the null-vs-zero distinction now lives in "no dot + bridge" vs "dot ON
+// the baseline". M5 survives UNCHANGED in doctrine: the tooltip's null
+// half is still said out loud, only the retired-carrier wording moved.
+describe("TrendChart — v0.0.8 R2b honesty faces (F-R2-2, V-T renewed)", () => {
   const corpus: TrendsFace = {
     granularity: "day",
     buckets: [
       { ts: "2026-12-01T00:00:00+00:00", runs_n: 2, failed_n: 1, tool_calls: 5, tokens_in: null, tokens_out: null },
       { ts: "2026-12-02T00:00:00+00:00", runs_n: null, failed_n: null, tool_calls: null, tokens_in: null, tokens_out: null },
-      // the half-null bucket F-R2-2b demands: runs OBSERVED, failed carrier ABSENT
+      // the half-null bucket F-R2-2b demands: runs OBSERVED, failed value ABSENT
       { ts: "2026-12-03T00:00:00+00:00", runs_n: 3, failed_n: null, tool_calls: 6, tokens_in: null, tokens_out: null },
     ],
   };
   const html = render(corpus);
 
-  it("gap rings are SURFACE-filled, never series-filled — null stays distinct from zero (kills M1)", () => {
-    const rings = [...html.matchAll(/<circle[^>]*data-testid="trend-gap-marker"[^>]*>/g)];
-    expect(rings.length, "the all-null + half-null corpus paints gap rings").toBeGreaterThan(0);
-    for (const tag of rings.map((r) => r[0])) {
-      expect(tag).toMatch(/fill="var\(--color-surface\)"/);
-      const fill = /fill="([^"]+)"/.exec(tag)![1];
-      const stroke = /stroke="([^"]+)"/.exec(tag)![1];
-      // a series-filled ring is pixel-indistinguishable from a filled zero dot:
-      expect(fill, "gap-ring fill must differ from its stroke").not.toBe(stroke);
+  it("a null bucket draws NO point — the bridge alone carries the gap (renewed M1)", () => {
+    // RENEWED (was the surface-fill ring census): with the ring retired,
+    // the ONLY circles that may exist are real-value points. The runs
+    // series has values at x0 and x2 — so across the whole chart there
+    // must be NO circle sitting at the null bucket's x with a baseline
+    // cy. Re-introducing an impostor marker at a null position reddens
+    // this census (the old M1 collapse: null reading like a zero dot).
+    expect(html).not.toContain('data-testid="trend-gap-marker"');
+    const model = trendChartModel(corpus);
+    const parts = html.split('data-testid="trend-series-');
+    for (const s of model.series) {
+      const nullXs = s.points.filter((p) => p.y === null).map((p) => p.x);
+      if (!nullXs.length) continue;
+      const part = parts.find((p) => p.startsWith(`${String(s.key)}"`));
+      if (!part) continue;   // hasData false -> the whole group is absent
+      for (const tag of part.matchAll(/<circle[^>]*>/g)) {
+        const cx = Number(/cx="([^"]+)"/.exec(tag[0])![1]);
+        expect(nullXs.some((x) => Math.abs(x - cx) < 0.01),
+          `no ${s.key} circle may sit at a null bucket's x`).toBe(false);
+      }
     }
+    // and the gap IS connected — the bridge endpoints are the real dots:
+    const runs = model.series.find((s) => s.key === "runs_n")!;
+    expect(runs.bridges).toHaveLength(1);
+    expect(html).toContain('data-testid="trend-bridge"');
   });
 
-  it("the tooltip's null half says 'no carrier failed' — never a dressed '0 failed' (kills M5)", () => {
-    expect(html).toContain("12-03 · 3 runs · no carrier failed");
+  it("the tooltip's null half says 'failed not observed' — never a dressed '0 failed' (M5)", () => {
+    expect(html).toContain("12-03 · 3 runs · failed not observed");
     expect(html).not.toContain("3 runs · 0 failed");
-    // the OBSERVED zero keeps its honest face (control — not everything is null):
+    // the OBSERVED value keeps its honest face (control):
     expect(html).toContain("12-01 · 2 runs · 1 failed");
   });
 });

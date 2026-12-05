@@ -47,6 +47,10 @@ MUTATION KNIVES this file must catch:
   (k) by_tool pairing that grabs the GLOBALLY oldest unanswered call
       ignoring the name (final-review mutant B2b, M-B1) ->
       test_by_tool_pairing_keys_on_name_not_global_oldest RED.
+  (l) v0.0.8 V-T (§7.5a): restoring the carrier-less null-gate on the
+      trend COUNT buckets -> test_trends_empty_bucket_true_zero_kills_
+      carrier_gate + the day-bucket renewal RED; dropping the I-3
+      unbucketed ledger -> test_trends_unbucketed_runs_ledger RED.
 """
 import hashlib
 import json
@@ -773,17 +777,25 @@ def test_trends_hour_buckets_cross_day_boundary(client):
     assert b0 == {"ts": "2026-12-01T23:00:00+00:00", "runs_n": 1,
                   "failed_n": 1, "tool_calls": 0,
                   "tokens_in": None, "tokens_out": None}
-    # the 00:00 bucket HAS an event carrier (the terminal fact at
-    # 00:01:10) -> counts are true zeros; failed rides the START cohort
-    # (bucket = run start), so it stays in b0 and never moves here.
+    # v0.0.8 V-T (§7.5a): every bucket carries TRUE counts — the 00:00
+    # bucket has an event (the terminal fact at 00:01:10) but a start-
+    # cohort EMPTY hour would now also ship 0/0/0, never nulls; failed
+    # rides the START cohort (bucket = run start), so it stays in b0
+    # and never moves here. Tokens stay null: no usage fact observed.
     assert b1 == {"ts": "2026-12-02T00:00:00+00:00", "runs_n": 0,
                    "failed_n": 0, "tool_calls": 0,
                    "tokens_in": None, "tokens_out": None}
 
 
-def test_trends_day_buckets_emit_carrier_less_hours_as_nulls(client):
-    """8-day span -> day granularity; days without ANY event ship with
-    nulls (缺=0 requires an event carrier — 空桶如實出)."""
+def test_trends_day_buckets_carry_true_zeros_under_event_gaps(client):
+    """§7.5a PIN RENEWAL (was: test_trends_day_buckets_emit_carrier_less_
+    hours_as_nulls): the owner ruling retires the carrier-less all-null
+    bucket for the COUNT columns — an event-less day inside the data
+    window is a TRUE ZERO (this corpus genuinely started nothing that
+    day; the cohort is the whole store and sum(runs_n) == totals.runs
+    already held). The TOKEN columns keep null — a 0 there WOULD invent
+    an observation (usage was never pushed pre-0.0.8); the frontend
+    carries that honesty with a dashed bridge, not a number."""
     _run_spanning(client, "d1", "2026-11-01T00:00:00+00:00",
                   "2026-11-01T01:00:00+00:00")
     _run_spanning(client, "d2", "2026-11-09T00:00:00+00:00",
@@ -794,8 +806,59 @@ def test_trends_day_buckets_emit_carrier_less_hours_as_nulls(client):
     assert tr["buckets"][0]["runs_n"] == 1
     empty = tr["buckets"][4]
     assert empty["ts"] == "2026-11-05T00:00:00+00:00"
-    assert empty["runs_n"] is None and empty["tool_calls"] is None
-    assert empty["tokens_in"] is None
+    assert empty["runs_n"] == 0 and empty["tool_calls"] == 0
+    assert empty["failed_n"] == 0
+    assert empty["tokens_in"] is None       # unobserved stays null
+    assert empty["tokens_out"] is None
+    # the identity survives the renewal unchanged:
+    assert sum(b["runs_n"] for b in tr["buckets"]) == 2
+
+
+def test_trends_empty_bucket_true_zero_kills_carrier_gate(client):
+    """V-T mutation knife (l): a same-window corpus with an EMPTY middle
+    hour — the retired gate would null the middle bucket; the §7.5a law
+    ships 0/0/0 counts + null tokens. Restoring the carrier-less branch
+    reddens this pin on the 11:00 bucket."""
+    post_ok(client, batch(
+        mk_event("z1", 0, kind="run_started", payload={},
+                 ts="2026-12-01T10:00:00+00:00"),
+        mk_event("z1", 1, kind="run_status", payload={"status": "done"},
+                 ts="2026-12-01T10:30:00+00:00"),
+        mk_event("z2", 0, kind="run_started", payload={},
+                 ts="2026-12-01T12:00:00+00:00"),
+        mk_event("z2", 1, kind="run_status", payload={"status": "failed"},
+                 ts="2026-12-01T12:10:00+00:00")))
+    buckets = stats(client)["trends"]["buckets"]
+    assert [b["ts"] for b in buckets] == [
+        "2026-12-01T10:00:00+00:00", "2026-12-01T11:00:00+00:00",
+        "2026-12-01T12:00:00+00:00"]
+    assert buckets[1] == {"ts": "2026-12-01T11:00:00+00:00",
+                          "runs_n": 0, "failed_n": 0, "tool_calls": 0,
+                          "tokens_in": None, "tokens_out": None}
+
+
+def test_trends_unbucketed_runs_ledger_closes_identity(client, store):
+    """V-T carry I-3 (V1 review): a run whose START is unparseable CANNOT
+    be bucketed — the old code dropped it silently, falsifying the
+    declared sum(runs_n) == totals.runs. The store-door corpus here
+    (store.put_canonical — /ingest ISO-validates upstream) pins the
+    ledger: no 500, the run is never invented a bucket position, and
+    sum(runs_n) + unbucketed_runs == totals.runs closes. The key is
+    ABSENT for a healthy corpus (absence == not asserted)."""
+    _run_spanning(client, "ok1", "2026-12-01T08:00:00+00:00",
+                  "2026-12-01T09:00:00+00:00")
+    assert "unbucketed_runs" not in stats(client)["trends"]  # healthy: key absent
+    store.put_canonical(mk_event("bad1", 0, kind="run_started",
+                                 payload={"title": "bad1"},
+                                 ts="not-a-timestamp"))
+    body = stats(client)
+    tr = body["trends"]
+    assert body["totals"]["runs"] == 2
+    assert "unbucketed_runs" in tr          # ledger asserted (I-3)
+    assert sum(b["runs_n"] for b in tr["buckets"]) + \
+        tr["unbucketed_runs"] == body["totals"]["runs"]
+    assert tr["unbucketed_runs"] == 1
+    validate("StatsResponse", body)         # additive key passes the schema
 
 
 def test_trends_empty_store_is_hour_empty_buckets(client):

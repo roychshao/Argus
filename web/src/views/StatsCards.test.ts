@@ -522,7 +522,11 @@ describe("v0.0.8 R2 — the four zones render (DOM-shape pins)", () => {
     worker_perf: [{ status_fold: "done", runs_n: 10, p50_ms: 345810, avg_ms: 430711.4 }],
     trends: { granularity: "day", buckets: [
       { ts: "2026-11-01T00:00:00+00:00", runs_n: 2, failed_n: 0, tool_calls: 12, tokens_in: null, tokens_out: null },
-      { ts: "2026-11-02T00:00:00+00:00", runs_n: null, failed_n: null, tool_calls: null, tokens_in: null, tokens_out: null },
+      // V-T (§7.5a) PIN RENEWAL: the second day is a TRUE-ZERO bucket —
+      // the backend ships counts for every bucket; the token columns
+      // stay null (usage never observed). The old all-null count bucket
+      // was the carrier-less face this ruling retires.
+      { ts: "2026-11-02T00:00:00+00:00", runs_n: 0, failed_n: 0, tool_calls: 0, tokens_in: null, tokens_out: null },
     ] },
     failure_facets: { exit_code_hist: {}, failed_verifications: 0, by_stage_kind: {} },
     bottleneck: { slowest_stage_p50: null,
@@ -581,15 +585,19 @@ describe("v0.0.8 R2 — the four zones render (DOM-shape pins)", () => {
     expect(html).toContain("finish → review");
     expect(html).toContain(">×2<");
   });
-  it("trends: null-vs-zero faces + legend + per-point tooltips survive the upgrade", async () => {
+  it("trends: V-T true-zero + bridge legend + per-point tooltips (pin renewal, §7.5a)", async () => {
+    // RENEWED: was the carrier-less gap-ring face ("gap-marker"/"Hollow
+    // ring"). The owner ruling retires the count-column ring — a zero
+    // bucket now says "0 runs" with a baseline dot; the gap face that
+    // remains is the DASHED BRIDGE legend entry (token nulls).
     const html = await render(v008);
-    expect(html).toContain('data-testid="trend-gap-marker"');   // null bucket -> ring
-    expect(html).toContain("Hollow ring — bucket not observed");
+    expect(html).not.toContain('data-testid="trend-gap-marker"');  // face retired
+    expect(html).toContain("Dashed bridge — nothing observed in between");
     expect(html).toContain("Filled dot — observed value, zero sits on the baseline");
     expect(html).toContain('data-testid="trend-legend"');
     expect(html).toContain("11-01");
-    expect(html).toContain("11-01 · 2 runs · 0 failed");         // combined per-point face
-    expect(html).toContain("11-02 — no events observed in this bucket"); // null said out loud
+    expect(html).toContain("11-01 · 2 runs · 0 failed");           // combined per-point face
+    expect(html).toContain("11-02 · 0 runs · 0 failed");           // TRUE zero said out loud
   });
   it("older server (core shape only): band + metrics face render, analytics faces stay silent", async () => {
     const html = await render(full);

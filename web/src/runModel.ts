@@ -185,12 +185,12 @@ export function timelineRows(detail: RunDetail): TimelineRow[] {
 //    artifactsModel's even spread). A stage with a start but NO end rides
 //    open-ended to the window end — the segment says so in its title.
 //    F-R4-R1 fix (v0.0.8 R5): open-ended means ended == null ONLY. A stage
-//    whose end is PRESENT but not after its start (zero span at recording
-//    resolution — routine at second clocks — or a clock-skew end BEFORE the
-//    start) is a measured fact about the span, not an absent end: it lands
-//    as a zero-width tick at the TRUE left (the view's sliver floor makes
-//    it paintable), never "to the window end" — that face belongs solely to
-//    still-running stages and a zero-span bar must not impersonate it
+//    whose end is PRESENT but not after its start is a measured fact
+//    about the span, not an absent end: end == start is a MEASURED ZERO,
+//    end BEFORE start is INVALID (§7.1 three-ledger law, V-T carry N-3) —
+//    both land as a tick at the TRUE left (the view's sliver floor makes
+//    them paintable), never "to the window end" — that face belongs solely
+//    to still-running stages and a zero-span bar must not impersonate it
 //    (the bar's own caption law: width = elapsed).
 
 export interface TrackSegment {
@@ -206,9 +206,15 @@ export interface TrackSegment {
   placeable: boolean; // false == position comes from ORDER, not timestamps
   timeMissing: boolean;
   openEnded: boolean; // start parsed, ended NULL -> extends to window end
-  zeroSpan: boolean;  // F-R4-R1: ended PRESENT but <= start — measured zero
-                      // (or skewed) span: a TICK at leftPct, widthPct 0, never
-                      // open-ended, never negative.
+  zeroSpan: boolean;  // F-R4-R1 + V-T (N-3): ended PRESENT and EXACTLY on
+                      // the start — a MEASURED zero: a TICK at leftPct,
+                      // widthPct 0, never open-ended, never negative.
+  invalidSpan: boolean; // V-T §7.1 law (carry N-3): ended PRESENT but
+                      // chronologically BEFORE the start (clock skew, or a
+                      // mixed-offset raw-lex span) — INVALID: no span is
+                      // claimed. It holds the TRUE start position as a
+                      // tick like the zero face, but is a SEPARATE ledger
+                      // (missing ≠ 0 ≠ invalid) and the title says why.
 }
 
 export interface RunTrack {
@@ -273,20 +279,25 @@ export function timelineTrack(detail: RunDetail): TimelineTrack {
         timeMissing: totalMs === null ? r.timeMissing : true,
         openEnded: false,
         zeroSpan: false,
+        invalidSpan: false,
       };
     }
     const left = ((s - winStart!) / totalMs) * 100;
-    // F-R4-R1 (R5 fix): open-ended == ended NULL, full stop. A present end
-    // that does not clear the start (zero span at recording resolution, or
-    // a skewed end BEFORE the start) is a MEASURED span of zero: it holds
-    // the true left with width 0 — the view's sliver floor renders the
-    // honest tick, and the title carries both timestamps. Stretching it to
-    // the window end would claim "still running to here", which is false.
+    // F-R4-R1 (R5 fix) + v0.0.8 V-T (N-3, design §7.1): open-ended ==
+    // ended NULL, full stop. A present end that does not clear the start
+    // never stretches to the window end (that would claim "still running
+    // to here") and never carries a width. The §7.1 three-ledger law
+    // splits the two faces: end == start is a MEASURED ZERO (a real
+    // observation at clock resolution); end BEFORE start is INVALID
+    // (clock skew / mixed-offset raw-lex spans — steps.py carries the
+    // contract's raw stamps) — position from the true start, NO span
+    // claim, and the title says which ledger it rides.
     const openEnded = e === null;
-    const zeroSpan = e !== null && e <= s;
+    const zeroSpan = e !== null && e === s;
+    const invalidSpan = e !== null && e < s;
     const right = openEnded
       ? 100
-      : zeroSpan
+      : zeroSpan || invalidSpan
         ? left
         : Math.min(((e! - winStart!) / totalMs) * 100, 100);
     return {
@@ -297,6 +308,7 @@ export function timelineTrack(detail: RunDetail): TimelineTrack {
       timeMissing: false,
       openEnded,
       zeroSpan,
+      invalidSpan,
     };
   });
   return {

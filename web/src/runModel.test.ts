@@ -389,7 +389,15 @@ describe("timelineTrack — proportional geometry, timestamps-only derivation", 
     expect(tick2.widthPct).toBe(0);
   });
 
-  it("negative span (skewed end before start): a zero tick, never open-ended, never negative (F-R4-R1)", () => {
+  it("negative span (skewed end before start): INVALID tick, never zero, never open-ended (V-T N-3)", () => {
+    // RENEWED (was "a zero tick ... zeroSpan"): §7.1 three-ledger law —
+    // missing ≠ 0 ≠ INVALID. The R4 face drew a skew as a measured zero;
+    // the owner law (V1 §7.1, N-3 hand-off executed by V-T) splits the
+    // ledgers: a skewed end is its OWN face (invalidSpan) at the TRUE
+    // start position, claiming NO duration. Geometry stays a zero-width
+    // tick (clamp law: no negative width rides the wire of the view);
+    // what changed is the ASSERTION — the segment no longer says "this
+    // span measured zero".
     const t = timelineTrack(detail({
       started: at("02:00:00"),
       stages: [
@@ -397,11 +405,23 @@ describe("timelineTrack — proportional geometry, timestamps-only derivation", 
         stage({ started: at("02:05:00"), ended: at("02:03:00") }), // clock skew
       ],
     }));
-    const skew = t.segments.find((s) => s.zeroSpan)!;
+    const skew = t.segments.find((s) => s.invalidSpan)!;
+    expect(skew.zeroSpan).toBe(false);   // the zero ledger is NOT borrowed
     expect(skew.openEnded).toBe(false);
-    expect(skew.widthPct).toBe(0); // clamp law: negative never rides
+    expect(skew.widthPct).toBe(0);       // clamp law: negative never rides
     expect(skew.leftPct).toBeCloseTo(50, 6); // the TRUE start holds the position
-    expect(skew.ended).not.toBeNull(); // the raw fact passes through to the title
+    expect(skew.ended).not.toBeNull();   // the raw fact passes through to the title
+    // zero stays zero (control — the OTHER ledger):
+    const t0 = timelineTrack(detail({
+      started: at("02:00:00"),
+      stages: [
+        stage({ started: at("02:00:00"), ended: at("02:10:00") }),
+        stage({ started: at("02:05:00"), ended: at("02:05:00") }), // exact zero
+      ],
+    }));
+    const zero = t0.segments.find((s) => s.zeroSpan)!;
+    expect(zero.invalidSpan).toBe(false);
+    expect(zero.widthPct).toBe(0);
   });
 
   it("the run span carries the RAW ISO passthroughs (no Date laundering)", () => {

@@ -14,10 +14,15 @@
 // the pure trendModel.ts transform (vitest-pinned); this file only maps
 // the model to SVG elements. Zero chart libraries (brief directive 9).
 //
-// Null-vs-zero rendering (the T2 bucket contract made visible — UNCHANGED):
-//   * carrier-less bucket  -> the polyline BREAKS at that x and a hollow
-//     gap ring sits on the baseline; no bridge, no zero.
-//   * observed zero        -> a filled dot sitting on the baseline.
+// Null-vs-zero rendering — v0.0.8 V-T amendment (§7.5a owner ruling,
+// RETIRES the T5 gap-ring face; per-pin reasons in TrendChart.test.ts):
+//   * null bucket -> NO point is drawn and the line stays visually
+//     CONTINUOUS via a DASHED BRIDGE between the adjacent real points;
+//     hovering the bridge states the interpolated range — visual
+//     continuity, never a data claim. The hollow gap-ring is retired:
+//     counts arrive true-zero from the backend, and a token gap is
+//     carried by the bridge instead of a baseline impostor.
+//   * observed zero -> a filled dot sitting on the baseline (unchanged).
 // Colors ride tokens.css variables only (theme law; tokens.test.ts keeps
 // hex literals out of views).
 import type { TrendsFace } from "../api";
@@ -33,12 +38,13 @@ export function TrendChart({ trends }: { trends?: TrendsFace | null }) {
   const m: TrendChartModel = trendChartModel(trends);
   const buckets = Array.isArray(trends?.buckets) ? trends!.buckets : [];
   // The anchor's combined per-day tooltip face: ts + the two run counts.
-  // All values arrive VERBATIM from the buckets (null == carrier-less is
-  // said out loud — never folded into a zero).
+  // All values arrive VERBATIM from the buckets (null == not observed is
+  // said out loud — never folded into a zero; V-T keeps this half of the
+  // honesty law even though the backend now ships true-zero counts).
   const bucketTip = (i: number): string => {
     const b = buckets[i];
-    const runs = b.runs_n === null ? "no carrier runs" : `${b.runs_n} runs`;
-    const failed = b.failed_n === null ? "no carrier failed" : `${b.failed_n} failed`;
+    const runs = b.runs_n === null ? "runs not observed" : `${b.runs_n} runs`;
+    const failed = b.failed_n === null ? "failed not observed" : `${b.failed_n} failed`;
     return `${bucketLabel(b.ts, m.granularity)} · ${runs} · ${failed}`;
   };
   if (m.empty) {
@@ -101,22 +107,29 @@ export function TrendChart({ trends }: { trends?: TrendsFace | null }) {
                 {...(s.dash ? { strokeDasharray: s.dash } : {})}
               />
             ))}
-            {s.points.map((p, i) =>
-              p.y === null ? (
-                // carrier-less: hollow gap ring ON the baseline (surface
-                // fill inside the stroke — the anchor's ring treatment)
-                <circle key={i} className="ds-chart-dot" cx={p.x} cy={m.baselineY} r={2.8}
-                        fill="var(--color-surface)" stroke={s.colorVar} strokeWidth={1.2}
-                        data-testid="trend-gap-marker">
-                  <title>{`${bucketLabel(buckets[i].ts, m.granularity)} — no events observed in this bucket`}</title>
-                </circle>
-              ) : (
-                <circle key={i} className="ds-chart-dot" cx={p.x} cy={p.y} r={2.4}
-                        fill={s.colorVar} stroke={s.colorVar} strokeWidth={1.2}>
-                  <title>{s.key === "runs_n" || s.key === "failed_n"
-                    ? bucketTip(i) : `${bucketLabel(buckets[i].ts, m.granularity)} · ${s.label} ${p.v}`}</title>
-                </circle>
-              ))}
+            {/* V-T §7.5a: the dashed BRIDGE — visual continuity across an
+                unobserved stretch. It is a claim about the LINE, never
+                about the DATA: the hover states the interpolated range
+                and the fact that nothing was observed inside it. */}
+            {s.bridges.map((br, i) => (
+              <g key={`bridge:${i}`} data-testid="trend-bridge">
+                <line x1={br.x1} y1={br.y1} x2={br.x2} y2={br.y2}
+                      stroke={s.colorVar} strokeWidth={1.4}
+                      strokeDasharray="3 4" opacity={0.65}>
+                  <title>{`${bucketLabel(buckets[br.fromIndex].ts, m.granularity)} → ${bucketLabel(buckets[br.toIndex].ts, m.granularity)} — ${s.label}: interpolated bridge, nothing observed between`}</title>
+                </line>
+              </g>
+            ))}
+            {s.points.map((p, i) => p.y === null ? null : (
+              // real value (zero included — it sits ON the baseline):
+              // a filled dot; V-T retires the null-bucket ring marker,
+              // the gap face is the bridge itself.
+              <circle key={i} className="ds-chart-dot" cx={p.x} cy={p.y} r={2.4}
+                      fill={s.colorVar} stroke={s.colorVar} strokeWidth={1.2}>
+                <title>{s.key === "runs_n" || s.key === "failed_n"
+                  ? bucketTip(i) : `${bucketLabel(buckets[i].ts, m.granularity)} · ${s.label} ${p.v}`}</title>
+              </circle>
+            ))}
           </g>
         ))}
       </svg>
@@ -138,9 +151,9 @@ export function TrendChart({ trends }: { trends?: TrendsFace | null }) {
           </span>
         ))}
         <span className="inline-flex items-center gap-1.5 text-ink-soft">
-          <span aria-hidden className="w-2 h-2 shrink-0 rounded-full border border-dashed"
-                style={{ borderColor: "var(--color-ink-soft)" }} />
-          Hollow ring — bucket not observed
+          <span aria-hidden className="w-3 h-0.5 shrink-0"
+                style={{ borderTop: "2px dashed var(--color-ink-soft)", height: 0 }} />
+          Dashed bridge — nothing observed in between, visual continuity only
         </span>
         <span className="inline-flex items-center gap-1.5 text-ink-soft">
           <span aria-hidden className="w-1.5 h-1.5 shrink-0 rounded-full"
