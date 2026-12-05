@@ -316,6 +316,16 @@ describe("V4b state audit — RunDetail zones", () => {
     expect(rd).toMatch(/Not provided by the current source/);
     expect(rd).toMatch(/started — not provided by the current source/);
   });
+  it("zone 4: the artifact lane ships all three states (V4b audit)", () => {
+    const lane = stripComments(readSrc("./ArtifactLane.tsx"));
+    // empty: the stated both-absent line; loading: the scan pre-flight;
+    // error: alert + a RETRY affordance on the error face itself.
+    expect(lane).toMatch(/No artifact events and no write-tool calls were observed in this run/);
+    expect(lane).toMatch(/Scanning…/);
+    expect(lane).toMatch(/role="alert">\{hist\.error\}/);
+    expect(lane).toMatch(/Retry scan/);
+    expect(lane).toMatch(/onClick=\{onScan\}/);
+  });
   it("zone 3/4/5 empties stay stated: relations, evidence, verification records", () => {
     expect(rd).toMatch(/No relations observed — the derivation carried no edges for this run\./);
     expect(rd).toMatch(/No methodology evidence events observed/);
