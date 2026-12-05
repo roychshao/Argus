@@ -58,3 +58,5 @@
 - R2 reviewer dispatched（含 vision 缺陷單為 binding findings 輸入）。R3 待 R2 結算後開（共享 views 路徑）。
 - R2 review **APPROVE WITH FIXES**：V1 真（表無 overflow 規則→P50 被相鄰面板壓字，突變釘缺）→R2b；V2 **駁回**（failed 確為虛線 7 polylines，拆 dash 釘紅；單點段+貼基線＝可讀性錯覺，與 anchor 同規）；V3 真但先前存在→R3；V4＝**IA 衝突定性：既有 shell 60% 欄 vs anchor 全寬**——R3 解（Dashboard 全寬路由＋Runs 主介面分離，此為 V1/V5 上游）；V5 合法（ellipsis+title 紀律），隨 V4 自解。F-R2-2＝gap-ring fill 與 null-failed tooltip 兩釘裝飾→加釘。盤上宣稱全數復現（229/114×4、81 tooltips、17 rings/10 dots、字串 byte-equal）。
 - R2b fix dispatched（overflow 規則＋2 釘）。**待 Roy**：Duration 欄 A/B 未回——R3 默認走 A（顯示—），選 B 則補一張 additive 後端子刀。
+- R2b `4e00db3` **bounded 結算**（reviewer recipe＋四突變全殲＋BASE 綠控制組）：fixed-layout containment＋th 寬度預算 100%＋三釘 viewport 獨立（CSS-結構形）。R2 **settled**（8eba872..4e00db3）。
+- **R3 dispatched**（IA 手術：Dashboard 全寬路由／Runs Explorer 獨立＋guidance panel＋V3 chip 断字修＋responsive 矩陣）。Duration 欄按默認 A（—＋tooltip），Roy 若回 B 另開 additive 後端子刀。
