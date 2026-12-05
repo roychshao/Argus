@@ -56,3 +56,5 @@
 - R1 review **APPROVE**（38/38 token 逐字對 anchor、錨點檔 blob 未動、突變復現 7 紅、範圍 6 檔）。3 nits（N-2 phantom class 記 R3 順手清）。
 - R2 implementer DONE `8eba872`（608 vitest）。**Controller vision 覆核（stats-after-1440）**：意圖 1/3/4/5 達；缺陷單：(V1) 工具表 P50 表頭 mid-word 截無 ellipsis＋數值欄整欄切掉 (V2) failed 系列未畫成虛線（legend 說 dashed）、gridlines 過淡無 x 向 (V3) r04 列 "No developme/nt activity observed" 換行斷字且擠到 Stages 行（破 0.0.4.1 截斷法）(V4) 頁面右側大塊空白：sections 只用 60-65% 寬、guidance 浮孤 (V5) rework pill "finish → …" 攔腰截。V1/V3 屬 R2 面（landing strip/表）；V5/V3-runs 列屬 R3 面—— reviewer 裁路由，缺陷單逐字轉遞。
 - R2 reviewer dispatched（含 vision 缺陷單為 binding findings 輸入）。R3 待 R2 結算後開（共享 views 路徑）。
+- R2 review **APPROVE WITH FIXES**：V1 真（表無 overflow 規則→P50 被相鄰面板壓字，突變釘缺）→R2b；V2 **駁回**（failed 確為虛線 7 polylines，拆 dash 釘紅；單點段+貼基線＝可讀性錯覺，與 anchor 同規）；V3 真但先前存在→R3；V4＝**IA 衝突定性：既有 shell 60% 欄 vs anchor 全寬**——R3 解（Dashboard 全寬路由＋Runs 主介面分離，此為 V1/V5 上游）；V5 合法（ellipsis+title 紀律），隨 V4 自解。F-R2-2＝gap-ring fill 與 null-failed tooltip 兩釘裝飾→加釘。盤上宣稱全數復現（229/114×4、81 tooltips、17 rings/10 dots、字串 byte-equal）。
+- R2b fix dispatched（overflow 規則＋2 釘）。**待 Roy**：Duration 欄 A/B 未回——R3 默認走 A（顯示—），選 B 則補一張 additive 後端子刀。
