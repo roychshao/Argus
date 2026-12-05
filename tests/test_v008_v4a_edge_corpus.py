@@ -481,7 +481,7 @@ def test_tool_failure_retry_rework_and_partial_verification(client, store):
     """EDGE (d): a RED then GREEN retry of the SAME command with NO
     change evidence between them -> the v0071 law reads the chain
     red-green-incomplete and the verification status PARTIAL — never a
-    never a quiet pass, never a silent fail. The retry arc is counted in the
+    quiet pass, never a silent fail. The retry arc is counted in the
     tool facets (calls 2 = ok_n 1 + fail_n 1, both spans measured); the
     rework arc (finish -> implement phase drop) rides rework_count AND
     bottleneck.rework_hotspots as a COUNT (4A: no cause words). The

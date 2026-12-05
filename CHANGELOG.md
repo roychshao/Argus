@@ -19,8 +19,12 @@ revision 比較元組——釘選復跑證明）；token 資料走 Event Protoco
 `argus/events.py` 與 `contracts/argus.openapi.yaml` 自本版起由「零 diff」
 改為 **additive-only＋同刀宣告 RE-PIN**（REDLINE_SENTINELS 註解協定，逐刀
 登記）：sentinel 鏈 `5257dbde…`(v0.0.7.1) → `e0f49291…`(T1 usage) →
-`2902ac3c…`(T2 StatsResponse) → `7aba9420…`(T3 語種) → **`68f4c86f…`**
-（T3 fix，現盤）。Event Kind 詞彙表（9 值）永不動；openapi required 清單
+`2902ac3c…`(T2 StatsResponse) → `7aba9420…`(T3 語種) → `68f4c86f…`
+（T3 fix）→ `a7565444…`(R3b duration additive) → `eceb2dca…`(R5 docs
+措辭) → `d2f0ecfe…`(V1 invalid_n) → `8aefca27…`(V-T trends 措辭) →
+**`442e1343…`**（V4a unbucketed_failed_n，現盤；釘值見
+`tests/test_storage_migration_v006.py` REDLINE_SENTINELS，sha256sum
+復算相符）。Event Kind 詞彙表（9 值）永不動；openapi required 清單
 對 `refs/tags/v0.0.7.1^{commit}` 逐元件位元組相同
 （`test_openapi_required_lists_zero_diff_vs_base`）。events.py 對 tag 的
 全部 diff 僅一行 '-'＝run_status frozenset 加 `usage` 的宣告面。
@@ -212,6 +216,63 @@ derive 經純模型（誠實律：只陳述觀察，缺失不虛構），紅線�
 - 基線：pytest **819 passed＋1 skipped**（R3b 後盤不減）／vitest
   **693 passed**（688+5 adds：零跨 tick×2、負跨×1、F-R4-R2 行為語料×1、
   R3b floor 律×1）／tsc＋build 綠。
+
+### 批准後精修刀群 V1–V5（增補 12/05，設計＝design 檔 §7；批准包 v2
+**未批准**，Roy 六類審查意見逐條納入本分支——不升版、不 tag、不 merge、
+不自批，待人審）
+
+- **V1 時間有效性法則（審查 §1）**：判讀層單一法則 `query._duration_state`
+  （`82c7199`）——雙端點可解析且 delta ≥ 0 ⇒ 有效；delta < 0 ⇒ INVALID
+  （clock skew，永不進聚合）；端點缺失/不可解析 ⇒ 前者 UNMEASURED
+  （鍵缺席絕不填 0）、後者 INVALID（controller 12/05 裁定：malformed 與
+  「未完成」分流計數較不誤導，design §7.1 措辭已同步）；zero ⇒ 有效實測。
+  全部修復住讀取/衍生路徑——**原始事件零覆寫**（stats 呼叫前後 canonical
+  列 sha256 逐位元組等值釘）。naive ISO 戳讀取期視同 UTC＝
+  **F-T2-R12 正式收編**（BASE 500／HEAD 200 A/B 實證）。契約觸點＝
+  stats duration facet additive optional 鍵 `invalid_n`（⊆ missing_n，
+  >0 才發，absent 紀律同 R3b）。先前登記 v-next 的「負跨度無守門」
+  （R3b-R3）由 OWNER 指示解阻，本刀修復＝執行非漂移。
+- **V-T trend 連接裁決（§7.5a，owner ruling）**：「不連起來怎麼叫
+  Trend」——count 系（runs_n/failed_n/tool_calls）資料窗內無事件桶改
+  **真 0**（窗為全語料 cohort，sum(runs_n)==totals.runs 恆等式既成——
+  0＝此庫此窗確實無啟動，非虛構）；usage/token 系真未觀察維持 null，
+  斷口以**虛線 bridge** 連接相鄰實點（hover 標注 interpolated range；
+  bridge＝視覺連續非資料連續，edge gap 不跨接）。**此為 metrics
+  definition change——owner 明文授權（Roy 12/05 steer），非實作走樣**；
+  gap-ring 載體與折斷釘依裁決退場/翻新並逐條記理由。恆等式補全＝
+  `unbucketed_runs`＋`unbucketed_failed_n`（VT-N-2，additive optional）。
+- **V2 RunDetail 資訊架構重排（審查 §2）**：閱讀序改六區＝Run Overview
+  （任務/狀態/Duration/Model/Workers）→ Execution Timeline →
+  Methodology（cockpit rail 轉本區載體）→ Artifacts → Verification →
+  **Raw Events 末位**（搜尋＋kind/stage/worker 篩選＋可展開列＋行內
+  inspector 降二級）；首屏密度預算＝區 1–2；觀測性零損失（徽章/五態/
+  缺≠0/evidence drill 全保留）——區拓撲＋閱讀序改變，非粉刷。
+  同刀自現修復：R4 起 `wt-tone-${status}` 模板字串被 Tailwind purge
+  殺光全部 tone 規則＝線上時間軌一直畫空奶油色——靜態 tone 表＋雙向
+  purge 釘修復（V2 fix round `f041bcc`）。
+- **V3 觸控法則＋響應（審查 §3）**：主要互動控制項 ≥40px 觸控高度
+  （M-B3 舊帳兩案結清＋全新高掃）、.wt-seg 透明命中柱（繪製 22px/命中
+  40px）、鍵盤 57 stops 零無環、51 disclosures 全可翻；矩陣 20/20 格
+  零溢出零碰撞。**登記例外（非靜默）**：≤390px wt-seg slivers raw
+  tab_tiny 4 枚（hit-adjusted 閉，鍵盤＋zone-6 篩選覆蓋論證成立）。
+- **V4 邊界語料（審查 §4）**：10k-event bulk（實測 stats 330ms／list
+  83ms／detail 373ms——**NOT an SLO**，覆測 376/97/421ms 同量級如實
+  標）、長時間 run、多 worker fan-out、tool failure/retry/rework、
+  clock skew＋malformed 全面孔 sweep、zero-duration、空語料；缺失
+  不得誤導＝分母＋n/missing_n/invalid_n 逐面誠實。V4b 抓取態審計＝
+  stats Loading+Retry／zone-6 ErrorPanel+Retry／空 registry 不再誤宣
+  「no runs」（absence faces 全表見 `docs/copy-en.md` V-cycle 節）。
+- **usage 使用語義**：首到事實／雙子事實／live-first 三條宣告義務見上
+  「usage 使用語義」節——V 週期零變動，如實沿用。
+- **紅線復述（V 週期全程）**：`argus/events.py`、`collector/`、
+  `storage.py` DDL、raw 平面——全部 V 刀對 `refs/tags/v0.0.7.1^{commit}`
+  位元組零動（各刀 reviewer 獨立復算）；openapi 僅 additive＋同刀
+  RE-PIN，鏈見上「紅線宣告改寫」節（現盤 **`442e1343…`**）。
+- **盤上（V5 閘刀實測，連續兩輪）**：pytest **854 passed＋1 skipped**
+  ／vitest **763 passed**／tsc＋build 綠／e2e `.superpowers/sdd-v008/`
+  DoD walker 兩輪全綠；v-before vs v-after 截圖矩陣
+  `.superpowers/sdd-v008/shots/v-after/`（15 格零溢出＋碰撞 0/0/0）。
+  Docker/GX10 檢查表 **NOT RUN**（照實掛賬，見 docker/CHECKLIST.md）。
 
 ## v0.0.7.1 — Superpowers Observability Deepening — ✅ Roy 12/04 親批交付（五刀 T1–T5）
 

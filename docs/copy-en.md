@@ -265,10 +265,28 @@ in the Settlement note of `.superpowers/sdd-v008/final-review.md` (M-B2)._
 | Unanswered | views/StatsCards.tsx | pending third state — never folded into Failed |
 | Worker performance — ${n} streams | views/StatsCards.tsx | worker streams, main excluded |
 | Trends — ${n} days / hours | views/TrendChart.tsx | granularity word VERBATIM from the API field |
-| Hollow ring — bucket not observed · Filled dot — observed value, zero sits on the baseline | views/TrendChart.tsx | null-vs-zero bucket law made visible |
+| Filled dot — observed value, zero sits on the baseline | views/TrendChart.tsx | null-vs-zero bucket law made visible (hollow gap-ring retired by the V-T owner ruling — see below) |
 | ${label} — no events observed in range | views/TrendChart.tsx | all-null series = stated absence, not a silent legend drop |
 | No events yet — nothing to plot. | views/TrendChart.tsx | empty trends face |
 | Failure facets / Exit codes — result-event counts / Stage kinds — stage_marker counts / Failed verification records | views/FailureFacets.tsx | counts and distributions only, zero cause vocabulary (4A) |
 | Bottleneck — slowest by p50 / Slowest step: / Slowest tool: / Not available — no measurable … | views/FailureFacets.tsx | null == nothing measurable, never a fake slowest |
 | Rework hotspots — sequence-recovery counts / Sequence recovery ${from}→${to} · ${n} observations | views/FailureFacets.tsx | a COUNT, cause never named |
 | Evidence — ${n} items ▼ / ▲ | views/InterpretationPanel.tsx | design §5 progressive disclosure: collapsed by default, count in the header (T4 hierarchy conflict landing) |
+
+
+## v0.0.8 V-cycle additions (absence/cohort faces — EN-native, no zh source)
+
+Owner ruling §7.5a (trend-connect) and the V1/V4b absence law shipped new
+ledger faces. These strings have no zh source; the table below is the
+canonical copy (e2e and the approval package quote it verbatim, neither
+side paraphrases).
+
+| EN copy (shipped) | where | law |
+|---|---|---|
+| `${n} runs counted` · `invalid ${k}` | views/StatsCards.tsx (duration card hint, invalid pill) | §7.1 three ledgers apart: measured n, missing_n, and the optional server key `duration.invalid_n` (present iff > 0) — broken-endpoint runs say their count, never a silent vanish |
+| `${n} runs in buckets \| unbucketed ${m}` · bare `unbucketed ${m}` | views/TrendChart.tsx (runsLedgerText) | identity `sum(runs_n) + unbucketed_runs == totals.runs`; a key the server never asserted adds NO segment (absence == not asserted) |
+| `${n} failed in buckets \| unbucketed failed ${m}` · bare `unbucketed failed ${m}` | views/TrendChart.tsx (runsLedgerText) | symmetric failed-cohort identity (VT-N-2): `sum(failed_n) + unbucketed_failed_n == totals.by_status.failed` |
+| `Dashed bridge — nothing observed in between, visual continuity only` | views/TrendChart.tsx legend | §7.5a: bridge = visual continuity, never a data claim; hover states `${from} → ${to} — ${label}: interpolated bridge, nothing observed between` |
+| `Your search looks like a time. Rows display their clock, but the event clock is not a search field — the searchable text is kind, name, status, seq and raw_ref.` | views/RunDetail.tsx zone 6 (v2-clock-hint) | V2 fix round: clock-shaped zero-hit says why, never a silent empty table |
+| `Event load failed: ${error}` + `Retry` | views/RunDetail.tsx zone 6 ErrorPanel | V4b state audit: a failed page walk is an error panel with a retry affordance, never a bare sentence |
+| `Retry` / `Retry load` / `Retry scan` | views/shared.tsx ErrorPanel, views/InterpretationPanel.tsx, views/ArtifactLane.tsx | every fetch face keeps its retry (loading → stated-error → empty, never a spinner forever) |

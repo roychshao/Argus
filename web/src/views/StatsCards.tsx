@@ -162,7 +162,7 @@ export function statsViewModel(
     label: "Average Duration",
     value: isNum(dur?.avg_ms) ? fmtDuration(dur!.avg_ms) : NOT_AVAILABLE,
     // denominator footnote ONLY when the server asserted a count (missing
-    // object -> no fabricated number next to "runs 計入"). V4b (VT-I-1):
+    // object -> no fabricated number next to "runs counted"). V4b (VT-I-1):
     // the server's optional invalid_n extends the same ledger line —
     // broken-endpoint runs say their count, never a silent vanish.
     hint: isNum(dur?.count)
