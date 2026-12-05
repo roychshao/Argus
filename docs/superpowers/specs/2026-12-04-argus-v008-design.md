@@ -97,4 +97,6 @@
 
 **7.4 Edge corpus（審查 §4）**：大量 events（10k 級，實測表現如實標）、長時間 run、多 worker 並行、tool failure/retry/rework、缺 usage/duration/verification、zero-duration、clock skew、malformed timestamps、empty/loading/error states。総則＝缺失不得產生誤導分析（分母＋n/missing_n/invalid_n 逐面誠實）。
 
+**7.5a Trend 連接裁決（Roy 12/05 steer，V1/V2 在飛時）**：Trend 線必須視覺連續（「不連起來怎麼叫 Trend」）。count 系（runs_n/failed_n/tool_calls）＝資料窗內全桶實數，無事件桶為**真 0**（窗為全語料 cohort，`sum(runs_n)==totals.runs` 恆等式既成——0＝此庫此窗確實無啟動，非虛構；datasource 範圍誠實由頁首 datasource 身分承擔）；usage/token 系＝真未觀察維持 null，斷口以**虛線 bridge** 連接相鄰實點（bridge＝視覺連續、非資料連續，hover 標注 interpolated range；缺≠0 教義在此以虛線承載）。原 carrier-less gap-ring（count 系）與折斷釘退場，`trendModel.test.ts`／pytest trends 釘依裁決翻新並逐條記理由。落點＝V1b＋V2b。
+
 **7.5 品質閘與交付（審查 §5–§6）**：Event contracts 保留；OpenAPI 僅 backward-compatible additive；pytest/vitest/e2e 全綠＋基線零流失；新增 regression tests；各視口實渲染檢查；交付包 v3 含改版前後截圖＋逐條審查意見完成狀態表＋diff/commit 清單＋未解問題如實列。
