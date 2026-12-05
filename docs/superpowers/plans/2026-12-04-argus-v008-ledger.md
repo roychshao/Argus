@@ -65,3 +65,4 @@
 - **Roy 裁決（真指令 12/05）：Duration 欄 = B**——破例授權一張 additive 後端子刀（R3b）：run-list item +optional `duration_ms`（與 stats duration 同一衍生路徑，禁第二套定義；absent＝鍵不出現＝誠實）。design §6「API 零動」約束由 owner 今日裁決局部讓步，CHANGELOG 如實記。
 - R3b implementer DONE `17cd7ae`（10 檔；819+1 盤上復跑）：_run_duration_ms 單法抽取（stats 內聯 4 行 byte-move、雙呼叫點結構釘＋decoy 同移刀）、list=stats 面值一致釘、interrupted=measured／running=absent 態表、契约純 additive（required 不動＋digest 凍結＋RE-PIN 68f4c86f→a7565444 lineage 記）、前端共用 fmtDuration 不另fork（floor 1s 釘 500ms→1s、210000→3m 30s＝steer 裁決 honors）。全量 vitest 依併行修正推遲至 controller 結算交叉門。
 - R3b reviewer dispatched（單法抽取＝既有行為面重構屬判斷型→正常 review，非 bounded）。
+- R3b review **PASS**（7/7 突變全殲含「只有新釘會死」的承載性證明；byte-move 逐行等值復核；三雜湊獨立復算等值；1..999ms 零「0s」實證）。R3b **settled**。承載：R1→R5（floor doctrine 影響 legacy both-ends 路徑的一行釘）、R2（yaml seven/nine 措辭）→R5 文件刀順收；R3 負跨度無守門＝**先前存在之 stats 法屬性**，本刀修復反而＝漂移——登記 v-next 法增補候選（連同 F-T2-R12 觀察群）。
