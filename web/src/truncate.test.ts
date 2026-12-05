@@ -194,8 +194,8 @@ it("V3 law: NoDevActivityChip renders truncate-1, no whitespace/break escape", (
   expect(fn![0]).toMatch(/title="No development activity observed - dev_activity: false"/);
 });
 
-it("R3 Duration cell: the em-dash is a literal face, title carries the pointer", () => {
+it("R3 Duration cell: the em-dash is the absent face; title only without a carrier (R3b ruling B)", () => {
   const list = readSrc("./views/RunsList.tsx");
-  expect(list).toMatch(/data-label="Duration" title=\{DURATION_CELL_TITLE\}/);
+  expect(list).toMatch(/data-label="Duration" title=\{m\.durationText \? undefined : DURATION_CELL_TITLE\}/);
   expect(list).toMatch(/\{durationCellText\(m\.durationText\)\}/);
 });
