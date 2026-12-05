@@ -1390,8 +1390,12 @@ def stats_view(store: Store) -> dict:
         a COUNT, never a causal claim.
       * trends — buckets over the `window` span: <= 7 days = hour,
         > 7 days = day. Runs bucket by START (cohort: sum(runs_n) +
-        unbucketed_runs == totals.runs, sum(failed_n) ==
-        by_status.failed); tool calls and usage facts by their own
+        unbucketed_runs == totals.runs, sum(failed_n) +
+        unbucketed_failed_n == by_status.failed — the V4a VT-N-2 fix
+        gives the FAILED half its own symmetric ledger: a failed run
+        excluded from the cohorts is LEDGED, so the identity never
+        over-claims; both ledgers are optional, present iff > 0);
+        tool calls and usage facts by their own
         event time. Every bucket in range SHIPS. v0.0.8 V-T (§7.5a
         owner ruling): the COUNT columns carry TRUE numbers for every
         bucket — an event-less bucket is an observed zero of this
@@ -1438,13 +1442,23 @@ def stats_view(store: Store) -> dict:
     stage_kind_counts: dict[str, int] = {}  # stage_marker stage_kind -> n
     step_dur_by_id: dict[str, list[int]] = {}
     # v0.0.8 V-T (carry I-3, V1 review): runs whose START cannot be
-    # bucketed (missing or unparseable stamp — reachable only through
-    # the store door; /ingest ISO-validates upstream). They stay OUT of
+    # bucketed (missing or unparseable stamp — reachable through the
+    # store door AND, per the V1 review §3 probe, the /ingest door:
+    # events.py from_dict validates key PRESENCE only). They stay OUT of
     # the cohort lists (never an invented bucket position) but are
     # LEDGED in trends.unbucketed_runs so the §7.5a identity reads
     # sum(runs_n) + unbucketed_runs == totals.runs — the cohort law
     # stays verifiable instead of silently false.
     unbucketed_runs = 0
+    # v0.0.8 V4a (VT-N-2, V-T review): the SAME ledger for the FAILED
+    # half. A failed run whose START is unplaceable is still counted in
+    # totals.by_status.failed, so WITHOUT this sub-ledger the declared
+    # sum(failed_n) == by_status.failed OVER-CLAIMS (the bucket sums
+    # silently miss that run). unbucketed_failed_n counts exactly the
+    # failed runs excluded from the cohorts — a COUNT of exclusions,
+    # never an invented bucket; a subset of unbucketed_runs, emitted
+    # iff > 0.
+    unbucketed_failed_n = 0
     rework_notes: dict[tuple[str, str], int] = {}
     event_times: list[datetime] = []        # every canonical occurred_at
     start_times: list[datetime] = []        # run START cohort
@@ -1481,8 +1495,8 @@ def stats_view(store: Store) -> dict:
             except (TypeError, ValueError):
                 # v0.0.8 V1: an unparseable START cannot be bucketed — the
                 # run stays out of the cohort lists (honest degradation,
-                # never a 500; /ingest stamps are ISO-validated upstream
-                # in practice, store-level writes are the reachable path).
+                # never a 500; from_dict checks key PRESENCE only, so
+                # both the store door and /ingest can carry such stamps.
                 # v0.0.8 V-T (I-3): it is LEDGED, not silently dropped.
                 start_dt = None
             if start_dt is not None:
@@ -1491,10 +1505,17 @@ def stats_view(store: Store) -> dict:
                     failed_start_times.append(start_dt)
             else:
                 unbucketed_runs += 1
+                # V4a (VT-N-2): the FAILED half of the exclusion is
+                # LEDGED too — without it sum(failed_n) under-reports
+                # by_status.failed while the contract claims equality.
+                if f["status"] == "failed":
+                    unbucketed_failed_n += 1
         else:
             # no start stamp at all (a run with zero events — store-door
             # only): unplaceable by the cohort law, ledged for the identity.
             unbucketed_runs += 1
+            if f["status"] == "failed":           # V4a (VT-N-2), same law
+                unbucketed_failed_n += 1
         # worker_perf: EVERY worker group of the run (main excluded —
         # the run's own fold is totals.by_status territory); the status
         # is already the folded last-by-seq worker_status of _facts
@@ -1761,6 +1782,13 @@ def stats_view(store: Store) -> dict:
         # sum(runs_n) + unbucketed_runs == totals.runs closes on
         # store-door corpora; every normal corpus ships no key at all.
         trends["unbucketed_runs"] = unbucketed_runs
+    if unbucketed_failed_n:
+        # V4a VT-N-2 ledger — the symmetric FAILED half (same absent ==
+        # not-asserted discipline): the identity
+        # sum(failed_n) + unbucketed_failed_n == totals.by_status.failed
+        # closes on corpora carrying a failed run with an unplaceable
+        # START; a healthy corpus ships no key at all.
+        trends["unbucketed_failed_n"] = unbucketed_failed_n
     # tokens: the T1 usage facts via the twin selection law (_usage_fact
     # — one contribution per run, double-counted twins impossible).
     token_totals = [usage_sums[k] for k in ("input", "output", "cache_read",
