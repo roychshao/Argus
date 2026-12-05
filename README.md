@@ -215,8 +215,29 @@ Two faces, one release (CHANGELOG v0.0.8, rulings 1B/2A/3A/4A):
   ride the list-invalidate beat, never poll.
 - **Interpretation evidence list** is collapsed behind a disclosure button
   by default (progressive-disclosure directive, Roy 12/04).
-- Acceptance walker: `.superpowers/sdd-v008/e2e_v008.py` (DoD ①–⑤, two
-  consecutive green runs). Release label **0.0.8** (trio;
+- **UI/UX redesign blades R1–R5** (same release; design §6): the app now
+  opens on a **landing that is a route split** — `#/` is the full-width
+  **Dashboard** (KPI band + the four analytics zones, no runs table),
+  `#/runs` is the **Runs Explorer** (search/filter chips, guidance empty
+  panel, ≥1280px master-detail, stacked below), `#/run/:id` stays the
+  **RunDetail** deep link, rebuilt as six zones: summary header with the
+  four-badge strip, a two-track proportional **workflow timeline**
+  (click a stage segment to filter the event stream through the worker-id
+  carrier ONLY — a stage without a worker id states "the stream cannot be
+  narrowed"; a PROVEN zero-duration stage renders an honest tick at its
+  true position, open-ended belongs solely to a missing end), kind-folded
+  event density with an INLINE inspector (no modals), the untouched
+  three-state artifact lane, and the methodology right rail (ladder,
+  verification count table, relations, completeness). All geometry
+  derives from pure models (`web/src/runModel.ts`), responsive from
+  container queries — zero JS width branching; the 3-route ×
+  1440/1280/1000/768/390 matrix measured zero overflow. The old combined
+  "Stats page" content lives on the Dashboard; `/stats` stays a
+  heavy aggregate (ride the list-invalidate beat, never poll).
+- Acceptance walker: `.superpowers/sdd-v008/e2e_v008.py` + the R5 rebuild
+  `e2e_v008_r5.py` (DoD ①–⑤ on the new routes, ⑥ anchor-parity geometry
+  table, ⑦ zero-parenthetical & zero-CJK DOM probe on all three routes;
+  two consecutive green runs). Release label **0.0.8** (trio;
   `contract_version` stays 0.0.3 — additive, ADR-0004).
 
 ### Demo dataset generator (v0.0.4 T4)

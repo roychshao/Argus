@@ -281,5 +281,24 @@ semantic-pipeline 僅 §14 append。本節收只有真機才能關掉的項：
    `.superpowers/sdd-v008/e2e_v008.py` 證據行＋`docs/copy-en.md` 對照
    逐字可驗（語料 demo 中文＝資料，3A，不在掃描面）。
 
-Status：**NOT RUN**（0/5）— 全項待 Roy host 執行；v0.0.7.1 清單（0/5）與
+**v0.0.8-REDESIGN 增補項（R1–R5 刀群，本節追加）：**
+
+6. **路由走查**：真機 `#/`＝Dashboard（全幅四區＋KPI band，無 runs 表格）、
+   `#/runs`＝Runs Explorer（≥1280 master-detail／≤1279 堆疊）、`#/run/:id`
+   六區。stage 點擊過濾**只經 worker 承載**（`trace.worker_id ==`
+   `worker.session_id` 相等，零時間推測）——無承載段必顯示 "the stream
+   cannot be narrowed" 且列數不變；drill-to-events 互動契約（evidence
+   ref→/events 落點）與改造前語義一致。
+7. **響應式矩陣**：3 路由 × 1440/1280/1000/768/390 共 15 格真機截圖＋
+   零水平 overflow 斷言（沙箱盤 `.superpowers/sdd-v008/shots/r5/
+   r5-overflow.json`：15/15 offPageN=0、scrollW==vw）；768 band shell
+   翻 topnav、390 全欄可達。
+8. **timeline 碰撞復測＋零跨面孔**：RunDetail 於 root-width forced
+   379/461＋natural 1440 下，子樹 leaf 文字 bbox 碰撞 pairs 必＝0（沙箱
+   `r5_shots.py` 0/0/0，r4_overlap_probe 同款）；真庫秒級時鐘的
+   zero-span stage（started==ended）必渲染**真位置 micro-tick**（title
+   帶兩個原始時間戳），**不得**拉伸到窗尾——running-to-end 臉僅屬
+   ended 缺席（F-R4-R1 修正律）。
+
+Status：**NOT RUN**（0/8，其中 redesign 增補 3 項）— 全項待 Roy host 執行；v0.0.7.1 清單（0/5）與
 更早各段未閉項照實掛賬，本版不宣稱解掉。

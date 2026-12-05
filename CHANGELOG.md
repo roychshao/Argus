@@ -161,6 +161,58 @@ demo／語料中文＝資料內容，不在轉譯面（裁決 3A）。
   `docker/CHECKLIST.md` v0.0.8 清單 0/5，先前各版未閉項照實掛賬。
 - ROADMAP v0.0.8 ✅ 旗**未翻**——待 Roy 批准（批准門，本刀不代翻）。
 
+### UI/UX 重設計刀群 R1–R5（增補 12/04，設計＝design 檔 §6＋`docs/evidence/v008-redesign/` anchors）
+
+五刀＝R1 設計系統層／R2 Dashboard 四區重建／R3 路由分裂／R3b run-list
+duration additive／R4 Run Detail 六區重建／R5 收尾（本節）。全部前端
+derive 經純模型（誠實律：只陳述觀察，缺失不虛構），紅線檔位元組零動。
+
+- **路由**（R3）：`#/`＝Dashboard（全幅四區，無表格）、`#/runs`＝Runs
+  Explorer（表格主視圖＋≥1280 master-detail）、`#/run/:id`＝RunDetail
+  深鏈（scheme 不動）、`#/datasources` 不動。導航＝Dashboard|Runs|
+  Datasources 三項。
+- **設計系統層**（R1）：tokens.css 新增 typography/spacing/radius/state
+  刻度（anchor 衍生，色值零動——tokens.test.ts 釘）＋theme.css utilities
+  （`.ds-strip/.ds-grid/.ds-panel/.ds-kpi-*/.chip/.tooltip-system` 等）＋
+  Badges/Section/Tooltip 共用元件（focus/disabled 態統一）。
+- **六區 Run Detail**（R4）：zone1 摘要列＋四徽章（restyle-only，
+  OverviewBadges 語義釘復跑）；zone2 雙軌比例時間軸（純模型
+  `runModel.timelineTrack`＋`assignLabelRows` 區間 packing——≤400px Pane
+  零碰撞律由 0/10 實測背書），cockpit rail 留任 companion（keep-as-
+  companion 裁決）；zone3 kind-fold 密度流＋**單承載過濾律**——stage 點
+  擊只經 `trace.worker_id == worker.session_id` 相等（零時間推測，無承載
+  者如實說 cannot be narrowed）；zone4 行內 inspector（零 modal/portal）；
+  zone5 Artifacts 三態軌不動；zone6 右欄 ladder/verification 表/relations/
+  completeness。
+- **誠實面孔**：open-ended＝ended 缺席 ONLY；零持續（started==ended，秒
+  級時鐘常態）渲染為**真位置 micro-tick**（R5 F-R4-R1 修正——R4 盤點時
+  發現零跨段被畫成「到窗尾」，與 running 臉無法區分，違反 bar 自身的
+  width=elapsed 說明）；負跨（skew end<start）同走 tick＋clamp0，title
+  帶兩個原始時間戳。時間不可解析→序數均布桶（timeMissing），不插值。
+- **R3b amendment＋owner ruling B 引用**：run-list item 新增 OPTIONAL
+  `duration_ms`，與 `GET /api/v1/stats` duration **同一衍生路徑**（query.
+  `_run_duration_ms` 單一定義點，decoy 釘證明兩面同移）；absent＝鍵不出
+  現＝誠實（never null/0）。ledger 12/05 ruling B。R5 收尾把契約描述中
+  「BASE seven-property face」誤字改nine（凍結 digest 覆蓋九個 BASE 屬
+  性，required 仍七——docs-only 一行，同刀 RE-PIN
+  `eceb2dca…`）。
+- **響應式矩陣**（R5）：3 路由 × 1440/1280/1000/768/390 共 15 格截圖＋
+  overflow 零斷言（`.superpowers/sdd-v008/shots/r5/r5-overflow.json`——
+  15/15 offPageN=0、scrollW==vw）；timeline 碰撞復測 0 pairs
+  （natural/379/461 root-width forced）。
+- **一致性盤點**（R5 腳本 `r5_consistency.py`）：hex literals＝僅 2 處
+  theme.css 註解內對比度算式（非 declarations，守門釘綠）；raw px＝斷點
+  與 anchor 尺寸（639/719/767/900/1280/379/461、touch 44px、dense 30px、
+  h1 560px、spine 縮排 39px、popover 180/200px）逐一正當化或登記見
+  `r5-report.md`；theme.css R1–R5 append  blocks 跨塊重複 selector＝
+  **0**（無需 merge）。
+- **e2e DoD 重跑**：`.superpowers/sdd-v008/e2e_v008_r5.py`＝原五條更新
+  至新路由＋⑥anchor-parity 幾何表＋⑦三路由零括號/零CJK DOM 全探針，
+  連續兩輪全綠（輸出見 `r5-report.md`）。
+- 基線：pytest **819 passed＋1 skipped**（R3b 後盤不減）／vitest
+  **693 passed**（688+5 adds：零跨 tick×2、負跨×1、F-R4-R2 行為語料×1、
+  R3b floor 律×1）／tsc＋build 綠。
+
 ## v0.0.7.1 — Superpowers Observability Deepening — ✅ Roy 12/04 親批交付（五刀 T1–T5）
 
 - **裁決登記**（本版生效）：**R14′**（Roy 12/03 修訂三層訊號法——exit≠0 必
