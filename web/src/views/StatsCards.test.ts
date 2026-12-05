@@ -701,3 +701,87 @@ describe("v0.0.8 R2b — tool-table containment (F-R2-1)", () => {
     expect(html).toContain(">P50</th>");
   });
 });
+
+// ---- v0.0.8 V4b — VT-I-1: the duration invalid_n face ------------------
+// A run whose endpoints EXIST but are INVALID (clock skew / malformed
+// stamp) contributes nothing to avg/p50/count (§7.1). Before V4b it
+// vanished from the cohort silently; the server's optional
+// duration.invalid_n (present iff > 0) now rides the SAME ledger line as
+// the denominator footnote — established "N runs counted" + "invalid M",
+// no new concept family. MUTATION KNIFE: dropping invalidText from the
+// note/hint join kills the named tests here by name.
+describe("v0.0.8 V4b — duration invalid_n face (VT-I-1)", () => {
+  const withInvalid: StatsResponse = {
+    ...full,
+    duration: { avg_ms: 2746957.6, p50_ms: 1248448, count: 9, invalid_n: 2 },
+  };
+  it("card hint: invalid_n present -> 'N runs counted · invalid M'", () => {
+    expect(byKind(withInvalid, "duration")!.hint).toBe("9 runs counted · invalid 2");
+  });
+  it("key absent -> the SAME hint as before, with NO 'invalid' word", () => {
+    const h = byKind(full, "duration")!.hint!;
+    expect(h).toBe("9 runs counted");
+    expect(h).not.toMatch(/invalid/);
+  });
+  it("durationFace exposes invalidText payload-derived; absent -> null", () => {
+    expect(durationFace(withInvalid).invalidText).toBe("invalid 2");
+    expect(durationFace(full).invalidText).toBeNull();
+    expect(durationFace(null).invalidText).toBeNull();
+  });
+  it("kpi band duration note carries the invalid count between the same · joins", () => {
+    const cell = kpiBandModel(withInvalid).cells.find((c) => c.id === "duration")!;
+    expect(cell.note).toBe("avg 46min · 9 runs counted · invalid 2");
+    // anti-constant knife: flipped invalid count -> flipped rendered number
+    const other: StatsResponse = {
+      ...withInvalid,
+      duration: { ...withInvalid.duration, invalid_n: 7 },
+    };
+    expect(kpiBandModel(other).cells.find((c) => c.id === "duration")!.note)
+      .toBe("avg 46min · 9 runs counted · invalid 7");
+  });
+  it("rendered: the duration KPI cell states the invalid count", async () => {
+    const { createElement } = await import("react");
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    const StatsCards = (await import("./StatsCards")).default;
+    const html = renderToStaticMarkup(
+      createElement(StatsCards as never, { data: withInvalid, error: null }));
+    expect(html).toContain("avg 46min · 9 runs counted · invalid 2");
+    // the note must live INSIDE the duration cell, not somewhere else:
+    expect(/data-testid="kpi-cell-duration"[\s\S]*?invalid 2[\s\S]*?<\/div>\s*<\/div>/.test(html))
+      .toBe(true);
+  });
+});
+
+// ---- v0.0.8 V4b — state audit: stats faces loading + error/retry -------
+describe("v0.0.8 V4b — stats faces: loading states and error retry", () => {
+  const render = async (props: Record<string, unknown>) => {
+    const { createElement } = await import("react");
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    const StatsCards = (await import("./StatsCards")).default;
+    return renderToStaticMarkup(createElement(StatsCards as never, props));
+  };
+  it("loading pre-flight STATES itself (aria-busy Loading…) — never a silent skeleton", async () => {
+    const html = await render({ data: null, error: null, loading: true });
+    expect(html).toContain("stats-loading");
+    expect(html).toContain("Loading…");
+    expect(html).toContain("aria-busy=\"true\"");
+    // and it still claims nothing: no fake-zero note anywhere new
+    expect(html).not.toContain("0 of 0");
+  });
+  it("loaded data + a refetch does NOT stamp the pre-flight line", async () => {
+    const html = await render({ data: full, error: null, loading: true });
+    expect(html).not.toContain("stats-loading");
+  });
+  it("error + onRetry -> the stated failure carries a Retry affordance", async () => {
+    const html = await render({ data: null, error: "boom", onRetry: () => {}, loading: false });
+    expect(html).toContain("Stats failed to load");
+    expect(html).toContain("stats-retry");
+    expect(html).toContain("Retry");
+  });
+  it("error WITHOUT onRetry keeps the byte-equal sentence alone (no dead affordance)", async () => {
+    const html = await render({ data: null, error: "boom", loading: false });
+    expect(html).toContain("Stats failed to load: boom — the dashboard below honestly shows Not available.");
+    expect(html).not.toContain("stats-retry");
+  });
+});
+

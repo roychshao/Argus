@@ -96,6 +96,20 @@ export interface TrendChartModel {
   empty: boolean;
   /** baseline y (value 0) — where observed zeros sit. */
   baselineY: number;
+  /** V4b (VT-I-1): the V-T I-3 cohort ledger. unbucketedRuns is the
+   *  server's optional key (present iff > 0); null == not asserted
+   *  (older server OR no unbucketable starts) -> the view says nothing. */
+  unbucketedRuns: number | null;
+  /** sum of the NUMERIC runs_n buckets. null when any bucket carries a
+   *  null count (legacy pre-V-T payload) — the ledger half would be a
+   *  lie then, so the view renders only the server's own number. */
+  runsInBuckets: number | null;
+  /** v0.0.8 V4a symmetric ledger (V4b carry, V4a-N-2): the FAILED half.
+   *  unbucketedFailedRuns rides trends.unbucketed_failed_n (present iff
+   *  > 0, subset of unbucketedRuns); failedInBuckets sums the numeric
+   *  failed_n buckets, null under the same legacy-null guard. */
+  unbucketedFailedRuns: number | null;
+  failedInBuckets: number | null;
 }
 
 export const CHART_W = 760;
@@ -226,6 +240,23 @@ export function trendChartModel(trends?: TrendsFace | null): TrendChartModel {
     ? [0, yMax / 2, yMax].map((v) => ({ y: yAt(v), label: tickLabel(v) }))
     : [];
 
+  // V4b (VT-I-1): the runs-cohort ledger halves, computed HERE so the
+  // view stays thin. runsInBuckets only sums when EVERY bucket is a
+  // number (true-zero law, V-T); a legacy null count makes the sum an
+  // under-claim, so it goes null and the view renders the bare ledger.
+  const unbucketed = trends?.unbucketed_runs;
+  const unbucketedRuns = isNum(unbucketed) ? unbucketed : null;
+  const runsInBuckets = buckets.every((b) => isNum(b.runs_n))
+    ? buckets.reduce((a, b) => a + (b.runs_n as number), 0)
+    : null;
+  // V4a symmetric ledger (V4b carry V4a-N-2): the failed half, same
+  // presence + legacy-null laws as the runs half.
+  const unbucketedFailed = trends?.unbucketed_failed_n;
+  const unbucketedFailedRuns = isNum(unbucketedFailed) ? unbucketedFailed : null;
+  const failedInBuckets = buckets.every((b) => isNum(b.failed_n))
+    ? buckets.reduce((a, b) => a + (b.failed_n as number), 0)
+    : null;
+
   return {
     width: CHART_W,
     height: CHART_H,
@@ -238,5 +269,9 @@ export function trendChartModel(trends?: TrendsFace | null): TrendChartModel {
     series,
     empty: n === 0,
     baselineY,
+    unbucketedRuns,
+    runsInBuckets,
+    unbucketedFailedRuns,
+    failedInBuckets,
   };
 }

@@ -87,7 +87,10 @@ describe("route ownership (source greps — the Dashboard must not host runs)", 
   });
   it("the Dashboard renders the zones at full width via StatsCards (no master-detail wrapper)", () => {
     expect(dash).toMatch(/import StatsCards from "\.\/StatsCards"/);
-    expect(dash).toMatch(/<StatsCards data=\{stats\} error=\{error\} \/>/);
+    // V4b state audit: the SAME single StatsCards render site, widened by
+    // the loading + retry wiring (the no-wrapper / full-width laws below
+    // are untouched). Pin renewal, not a law change.
+    expect(dash).toMatch(/<StatsCards data=\{stats\} error=\{error\} loading=\{loading\} onRetry=\{\(\) => void load\(\)\} \/>/);
     expect(dash).not.toMatch(/w-\[60%\]|w-\[40%\]|col-span-8/);
   });
   it("nav is exactly Dashboard | Runs | Datasources (anchor L14)", () => {

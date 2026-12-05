@@ -97,7 +97,7 @@ import VerificationPanel, { statusWordV, strengthWord } from "./VerificationPane
 import { Section } from "../components/Section";
 import {
   StatusChip, MethodologyBadge, NoDevActivityChip, Badge, CopyButton, fmtTime, ErrorPanel,
-  Button, Input, Select,
+  Button, Input, Select, NO_DATASOURCE_TEXT,
 } from "./shared";
 
 // Long args render as an explicit excerpt with an expand-to-full control —
@@ -701,7 +701,13 @@ function EventsSection({ ds, runId, stage, onClearStage }:
           <Button variant="secondary" className="px-2 text-xs" onClick={onClearStage}>Show all events ✕</Button>
         </p>
       )}
-      {error && <p className="text-sm text-error" role="alert">Event load failed: {error}</p>}
+      {error && (
+        // V4b state audit: a failed page walk is an ERROR panel with a
+        // retry affordance (the shared ErrorPanel pattern), never a bare
+        // sentence the reader cannot act on — and never a spinner forever.
+        <ErrorPanel message={`Event load failed: ${error}`}
+                    onRetry={() => void fetchPage(undefined)} />
+      )}
       {loading && !loaded && <p className="text-sm text-ink-soft">Loading…</p>}
       {loaded && visible.length === 0 && (
         <p className="text-sm text-ink-soft">
@@ -801,6 +807,16 @@ export default function RunDetail({ runId, invalidateSignal, datasourceEndpoint 
   useEffect(() => { setStageKey(null); }, [runId]);
 
   if (error) return <ErrorPanel message={error} onRetry={() => void load()} />;
+  // V4b state audit: an empty registry would otherwise strand the page in
+  // the loading face forever (load() cannot fire without a datasource).
+  // Stated absence, with the route to the fix — never a spinner-forever.
+  if (!ds[0] && !detail) {
+    return (
+      <p className="card p-6 text-center text-ink-soft" data-testid="no-datasource">
+        {NO_DATASOURCE_TEXT}
+      </p>
+    );
+  }
   if (loading && !detail) return <p className="text-sm text-ink-soft">Loading…</p>;
   if (!detail) return null;
 

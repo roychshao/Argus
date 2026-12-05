@@ -16,6 +16,7 @@ import { useCallback, useEffect, useState } from "react";
 import { getStats, type StatsResponse } from "../api";
 import { useDatasourceEntries } from "../endpointSync";
 import StatsCards from "./StatsCards";
+import { NO_DATASOURCE_TEXT } from "./shared";
 
 /** The pagehead sub-line: the observation window the numbers cover.
  *  Both halves must be present or the line says NOTHING (an absent
@@ -33,21 +34,41 @@ export default function Dashboard({ invalidateSignal, datasourceEndpoint }:
   const ds = datasources[0];
   const [stats, setStats] = useState<StatsResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // V4b state audit: the fetch cadence carries an explicit loading flag —
+  // the pre-flight face is STATED ("Loading…"), never the Not-available
+  // face by accident of an empty initial state.
+  const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
     if (!ds) return;
+    setLoading(true);
     try {
       setStats(await getStats(ds));
       setError(null);
     } catch (e) {
       setStats(null);
       setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setLoading(false);
     }
   }, [ds]);
 
   useEffect(() => {
     void load();
   }, [load, invalidateSignal]);
+
+  if (!ds) {
+    // no datasource at all is an ABSENCE, stated — never a silent
+    // all-Not-available dashboard (V4b state audit).
+    return (
+      <div className="flex flex-col gap-4 min-w-0" data-testid="dashboard-view">
+        <div className="ds-pagehead"><h1>Observability</h1></div>
+        <p className="card p-6 text-center text-ink-soft" data-testid="no-datasource">
+          {NO_DATASOURCE_TEXT}
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-4 min-w-0" data-testid="dashboard-view">
@@ -57,7 +78,7 @@ export default function Dashboard({ invalidateSignal, datasourceEndpoint }:
           <span className="ds-sub">{dashboardWindowNote(stats?.window?.since, stats?.window?.until)}</span>
         )}
       </div>
-      <StatsCards data={stats} error={error} />
+      <StatsCards data={stats} error={error} loading={loading} onRetry={() => void load()} />
     </div>
   );
 }

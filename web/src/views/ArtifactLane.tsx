@@ -429,7 +429,17 @@ function OccurrenceDrawer({ ds, detail, path, kind, occ, occIndex, occurrences,
       {hist?.scanning && <p className="text-sm text-ink-soft">Scanning… cap {CROSS_RUN_SCAN_CAP} runs</p>}
       {hist && !hist.scanning && (
         <>
-          {hist.error && <p className="text-xs text-error" role="alert">{hist.error}</p>}
+          {hist.error && (
+            // V4b state audit: a failed scan must keep its retry — the
+            // pre-flight trigger button only renders while !hist, so the
+            // error face carries its own re-scan affordance.
+            <>
+              <p className="text-xs text-error" role="alert">{hist.error}</p>
+              <Button variant="secondary" className="self-start px-3 mt-1" onClick={onScan}>
+                Retry scan
+              </Button>
+            </>
+          )}
           <p className="text-xs text-ink-soft" title={`scan cap: ${CROSS_RUN_SCAN_CAP} runs`}>
             {scanRunsLabel(hist.scanned, hist.exhausted)}
           </p>

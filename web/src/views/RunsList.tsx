@@ -39,6 +39,7 @@ import RunDetail from "./RunDetail";
 import {
   StatusChip, MethodologyBadge, NoDevActivityChip, CopyButton, fmtTime,
   ErrorPanel, RuntimeChip, Button, Input, Select, Tabs, useViewportWidth,
+  NO_DATASOURCE_TEXT,
 } from "./shared";
 
 const PAGE_SIZE = 25;
@@ -385,8 +386,11 @@ export default function RunsList({ invalidateSignal, datasourceEndpoint }:
       )}
 
       {emptyState === "no-runs" && (
-        <div className="card p-6 text-center text-ink-soft">
-          {NO_RUNS_COPY}
+        <div className="card p-6 text-center text-ink-soft" data-testid="runs-empty-face">
+          {/* V4b state audit: an empty registry is a stated absence with
+              its route to the fix — never the "no runs" claim, which would
+              blame a datasource that does not exist. */}
+          {datasources.length === 0 ? NO_DATASOURCE_TEXT : NO_RUNS_COPY}
         </div>
       )}
 

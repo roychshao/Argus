@@ -40,7 +40,7 @@ import type { RunStatus, StatsResponse, ToolPerfRow, WorkerPerfRow } from "../ap
 import { methodologyTone } from "../runRow";
 import TrendChart from "./TrendChart";
 import FailureFacets from "./FailureFacets";
-import { Badge, type BadgeTone } from "./shared";
+import { Badge, Button, type BadgeTone } from "./shared";
 import { Section } from "../components/Section";
 import { StatusChip, type ChipTone } from "../components/StatusChip";
 import { Tooltip } from "../components/Tooltip";
@@ -162,8 +162,12 @@ export function statsViewModel(
     label: "Average Duration",
     value: isNum(dur?.avg_ms) ? fmtDuration(dur!.avg_ms) : NOT_AVAILABLE,
     // denominator footnote ONLY when the server asserted a count (missing
-    // object -> no fabricated number next to "runs 計入").
-    hint: isNum(dur?.count) ? `${dur!.count} runs counted` : undefined,
+    // object -> no fabricated number next to "runs 計入"). V4b (VT-I-1):
+    // the server's optional invalid_n extends the same ledger line —
+    // broken-endpoint runs say their count, never a silent vanish.
+    hint: isNum(dur?.count)
+      ? `${dur!.count} runs counted${isNum(dur?.invalid_n) ? ` · invalid ${dur!.invalid_n}` : ""}`
+      : undefined,
   };
 
   let segments: MethodologyCell[] | undefined;
@@ -328,6 +332,7 @@ export function rateFace(
  *  p50 key keeps the avg face honest, never a fabricated p50. */
 export function durationFace(data?: StatsResponse | null): {
   p50Text: string; avgText: string | null; countedText: string | null;
+  invalidText: string | null;
 } {
   const dur = data?.duration;
   return {
@@ -335,6 +340,9 @@ export function durationFace(data?: StatsResponse | null): {
     avgText: isNum(dur?.avg_ms) ? `avg ${fmtDuration(dur!.avg_ms)}` : null,
     // the denominator footnote law carries over verbatim from the card:
     countedText: isNum(dur?.count) ? `${dur!.count} runs counted` : null,
+    // V4b (VT-I-1): the §7.1 invalid ledger, same face language as the
+    // card hint; key absent (older server OR zero such runs) -> no line.
+    invalidText: isNum(dur?.invalid_n) ? `invalid ${dur!.invalid_n}` : null,
   };
 }
 
@@ -384,7 +392,7 @@ export function kpiBandModel(data?: StatsResponse | null): {
       { id: "failure-rate", label: "Failure rate", value: fail.value, note: fail.note,
         colClass: "col-span-12 md:col-span-6 lg:col-span-2" },
       { id: "duration", label: "P50 duration", value: dur.p50Text,
-        note: [dur.avgText, dur.countedText].filter(Boolean).join(" · ") || null,
+        note: [dur.avgText, dur.countedText, dur.invalidText].filter(Boolean).join(" · ") || null,
         colClass: "col-span-12 md:col-span-6 lg:col-span-2" },
       { id: "tokens", label: "Tokens", value: tokFace.value, note: tokFace.note,
         colClass: "col-span-12 md:col-span-6 lg:col-span-2" },
@@ -626,8 +634,9 @@ function WorkerPerfCards({ cells }: { cells: WorkerPerfCell[] }) {
 }
 
 export default function StatsCards({
-  data, error,
-}: { data?: StatsResponse | null; error?: string | null }) {
+  data, error, loading, onRetry,
+}: { data?: StatsResponse | null; error?: string | null
+     loading?: boolean; onRetry?: () => void }) {
   // An error payload is the "field absent" case at the whole-request
   // level: the model renders its honest all-Not-available face
   // (data=null), the footnote states WHY — never a skeleton forever,
@@ -657,9 +666,23 @@ export default function StatsCards({
   return (
     <div className="stats-cards flex flex-col gap-2" aria-label="Stats cards">
       {v.banner && <SyntheticBanner datasets={v.banner.datasets} />}
+      {loading && !data && !error && (
+        // V4b state audit: the pre-flight face states that it is WAITING
+        // (the same "Loading…" word the RunDetail page ships) instead of
+        // silently wearing the error face's Not-available look.
+        <p className="text-sm text-ink-soft" aria-busy="true" data-testid="stats-loading">
+          Loading…
+        </p>
+      )}
       {error && (
         <p className="text-xs text-ink-soft">
           Stats failed to load: {error} — the dashboard below honestly shows Not available.
+          {onRetry && (
+            <Button variant="secondary" className="ml-2 px-2 text-xs"
+                    onClick={onRetry} data-testid="stats-retry">
+              Retry
+            </Button>
+          )}
         </p>
       )}
 
