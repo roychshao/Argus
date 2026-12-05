@@ -212,8 +212,27 @@ REDLINE_SENTINELS = {
     # trends object's OPTIONAL properties). Event Protocol, events.py,
     # storage DDL, collector/: zero diff. Re-pin hash = sha256sum of
     # the working file at this commit.
+    # RE-PIN v0.0.8 V4a (this blade, per the protocol above): the ONE
+    # legitimate openapi edit is the VT-N-2 failed-cohort identity fix,
+    # a PURE ADDITIVE touch to the trends object — (a) ONE new OPTIONAL
+    # key trends.`unbucketed_failed_n` (integer, minimum 0, present iff
+    # > 0, the same absence == not-asserted discipline as
+    # unbucketed_runs) and (b) an appended refinement PARAGRAPH to the
+    # trends DESCRIPTION spelling out the full identities
+    # (sum(runs_n) + unbucketed_runs == totals.runs AND sum(failed_n) +
+    # unbucketed_failed_n == totals.by_status.failed). ZERO '-' content
+    # lines: `git diff 636ca1a -- contracts/argus.openapi.yaml | grep
+    # -c '^-[^-]'` == 0 (proved this blade; the bucket item schema,
+    # types, enum and required lists are byte-unchanged —
+    # test_contracts.py::test_stats_response_amendment_is_additive_only
+    # and the trends null/true-zero law pins still hold). The
+    # count-column schema face the V-T block describes is untouched;
+    # this paragraph only documents the ledger that closes the failed
+    # half. Event Protocol, events.py, storage DDL, ingest.py,
+    # collector/: zero diff. Re-pin hash = sha256sum of the working
+    # file at this commit.
     "contracts/argus.openapi.yaml":
-        "8aefca279901b3bb097e859fce407dd70003fa33a5af3daf423f91922ec969a2",
+        "442e13434d277dace5e64e838de57f40304d5955ee7a8c9f353001636a4ca4ae",
     "argus/backend/normalizers/maps/hermes.toml":
         "5c1b33c148a59081d9c8d0768b3bc1cde8a0feae6e0a79c8b2df34334974fe27",
 }
