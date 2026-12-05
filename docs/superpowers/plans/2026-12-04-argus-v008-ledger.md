@@ -53,3 +53,6 @@
 - **R1 dispatched**（design-system 層，views 零遷移）。
 - R1 implementer DONE `c963bdb`（519+/0−，6 檔全 web/）：40 非色 token（anchor 派生＋行號引用）、theme .ds-* 追加塊、三原語、+40 釘（雙載突變 7 紅）、**Stats 前後截圖 SHA-256 等值＝零視覺漂移**。anchor 色差 #d18842 vs token #d18b32→token 勝（零色變規則；mock 端微差登記）。truncate-1 守門在 chip 上咬住一例＝既有防線有效（R2-4 須留意）。
 - R1 reviewer 與 R2 implementer **並行**（路徑互斥：reviewer 釘 worktree 讀 tokens/components；R2 只遷 views）——並行規則見 orchestration 紀律。
+- R1 review **APPROVE**（38/38 token 逐字對 anchor、錨點檔 blob 未動、突變復現 7 紅、範圍 6 檔）。3 nits（N-2 phantom class 記 R3 順手清）。
+- R2 implementer DONE `8eba872`（608 vitest）。**Controller vision 覆核（stats-after-1440）**：意圖 1/3/4/5 達；缺陷單：(V1) 工具表 P50 表頭 mid-word 截無 ellipsis＋數值欄整欄切掉 (V2) failed 系列未畫成虛線（legend 說 dashed）、gridlines 過淡無 x 向 (V3) r04 列 "No developme/nt activity observed" 換行斷字且擠到 Stages 行（破 0.0.4.1 截斷法）(V4) 頁面右側大塊空白：sections 只用 60-65% 寬、guidance 浮孤 (V5) rework pill "finish → …" 攔腰截。V1/V3 屬 R2 面（landing strip/表）；V5/V3-runs 列屬 R3 面—— reviewer 裁路由，缺陷單逐字轉遞。
+- R2 reviewer dispatched（含 vision 缺陷單為 binding findings 輸入）。R3 待 R2 結算後開（共享 views 路徑）。
