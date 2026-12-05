@@ -287,6 +287,13 @@ derive 經純模型（誠實律：只陳述觀察，缺失不虛構），紅線�
   DoD walker 兩輪全綠；v-before vs v-after 截圖矩陣
   `.superpowers/sdd-v008/shots/v-after/`（15 格零溢出＋碰撞 0/0/0）。
   Docker/GX10 檢查表 **NOT RUN**（照實掛賬，見 docker/CHECKLIST.md）。
+- **盤上（終審結算刀復跑，連續兩輪）**：pytest **855 passed／0 skipped**
+  （該 1 skipped＝~400MB scratch 上限測試之環境依賴面，本盤 TMPDIR 寬裕
+  故如實通過＝F-B5 較強數；歷史 854+1 宣告不撤回）／vitest **763 passed**
+  ／tsc＋build 綠；`e2e_v008_r5.py` 44 證據行 ×2、`e2e_v5.py` **23** 證據行
+  ×2 全綠——結算刀為觸控矩陣補 **RunDetail@390** 腿（N-3：raw under-40
+  命中僅得經具名登記面除名＝wt-seg 註冊例外＋label 有效目標，腿內
+  如實報數），非例外路徑為零。觸控法則的例外登記處自此唯一化。
 
 ## v0.0.7.1 — Superpowers Observability Deepening — ✅ Roy 12/04 親批交付（五刀 T1–T5）
 
