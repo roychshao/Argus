@@ -410,7 +410,7 @@ export default function RunDetail({ runId, invalidateSignal, datasourceEndpoint 
 
   return (
     <div className="flex flex-col gap-4">
-      <a href="#/" className="btn btn-secondary self-start">← Back to Runs</a>
+      <a href="#/runs" className="btn btn-secondary self-start">← Back to Runs</a>
 
       {/* zone 1 — Run Overview (four badges, T4) */}
       <Overview detail={detail} evidenceCount={interp?.current?.evidence.length} />

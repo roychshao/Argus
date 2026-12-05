@@ -1042,3 +1042,33 @@ body {
     white-space: nowrap;
   }
 }
+
+/* ---- v0.0.8 R3 — Runs Explorer pieces (APPEND-ONLY) ---------------------
+ * The standalone #/runs page: the anchor's filter chips (mock-runs.html
+ * pagehead + .chip L35) ride the shared .chip recipe; an ACTIVE filter (a
+ * value was picked — not merely the disclosure open) gets the accent
+ * BORDER. Text
+ * stays ink: C-T4.1 reserves hue-as-text for the success/error/info trio,
+ * and the brown-border is the "important interaction" face (color doctrine
+ * untouched). Geometry + border-color only — the tokens census is safe. */
+@layer components {
+  .chip-active { border-color: var(--color-accent); }
+}
+
+/* ---- v0.0.8 R3 — hidden-header cells at the block-collapse band ---------
+ * The <768 rule hides the runs-table head via an absolute 1px clipped
+ * thead, but the TH boxes stayed `display: table-cell`: the six R3 columns
+ * laid out an anonymous header row to 485px right-edge — the page-level
+ * 390 overflow offender R2 carried (review V4 family). Geometry-only fix:
+ * inside the already-clipped head the cells become zero-layout blocks.
+ * (Append-only; no colors, no content removed — the <768 columns keep
+ * their names through the data-label ::before, spec §4.) */
+@media (max-width: 767px) {
+  .runs-table thead th {
+    display: block;
+    width: auto;
+    position: static;
+    padding: 0;
+    border: 0;
+  }
+}

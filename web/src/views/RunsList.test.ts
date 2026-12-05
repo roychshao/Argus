@@ -1,11 +1,18 @@
-// Runs list table/topology tests (v0.0.3.2 T4 Step 2 — red-first pure parts).
-// Design spec §4 rulings (binding):
-//   * table columns exactly: Run / Methodology / Status / Runtime / Started
-//   * >=1280px viewport: master-detail (list 60% + RunDetail component 40%,
-//     SAME component — no second implementation); <1280px: route pages
-//     unchanged (#/run/:id deep links keep working).
-//   * selected row gets the .row-selected utility (accent-soft band, NOT a
-//     saturated full-row highlight).
+// Runs EXPLORER table/topology tests (v0.0.3.2 T4 lineage; RE-PINNED by
+// v0.0.8 R3 per the pin-edit protocol — reasons in r3-report.md).
+// Design spec §6 rulings (binding, R3):
+//   * table columns exactly: Run / Status / Methodology / Runtime /
+//     Duration / Started (six — the anchor mock-runs.html row order; the
+//     old five-column binding listed the DOM-shape ledger records).
+//   * >=1280px viewport: master-detail on the anchor 12-col grid (list
+//     span 8 + RunDetail span 4, SAME component — no second
+//     implementation); <1280px: route pages unchanged (#/run/:id deep
+//     links keep working). Unselected span-4 = guidance panel, never a
+//     blank column.
+//   * selected row gets the .row-selected utility (accent-soft band +
+//     inset rail, NOT a saturated full-row highlight).
+//   * Duration is the honest em-dash: a list row carries no end
+//     timestamp; durations are never derived client-side (ruling A).
 import { describe, expect, it } from "vitest";
 import {
   RUN_TABLE_COLUMNS,
@@ -14,7 +21,19 @@ import {
   selectedRowClass,
   openRunAction,
   runTableCells,
+  durationCellText,
+  DURATION_CELL_TITLE,
+  visibleRuns,
+  hasActiveNarrowing,
+  emptyStateKind,
+  NO_RUNS_COPY,
+  NO_MATCH_COPY,
+  detailPaneMode,
+  inViewLabel,
 } from "./RunsList";
+
+const fsSpec = "node:fs";
+const fs = (await import(fsSpec)) as unknown as { readFileSync(path: URL, encoding: string): string };
 
 describe("runsLayout (viewport -> list topology)", () => {
   const cases: Array<[number, "master-detail" | "list-full"]> = [
@@ -30,10 +49,10 @@ describe("runsLayout (viewport -> list topology)", () => {
   }
 });
 
-describe("table columns (brief Step 2, binding)", () => {
-  it("exactly Run/Methodology/Status/Runtime/Started", () => {
+describe("table columns (R3 brief §7, binding — re-pinned from the v0.0.3.2 five)", () => {
+  it("exactly Run/Status/Methodology/Runtime/Duration/Started", () => {
     expect([...RUN_TABLE_COLUMNS]).toEqual([
-      "Run", "Methodology", "Status", "Runtime", "Started",
+      "Run", "Status", "Methodology", "Runtime", "Duration", "Started",
     ]);
   });
   it("fixed-layout column widths: one % per column, sum 100", () => {
@@ -101,5 +120,109 @@ describe("runTableCells (RunSummary -> the five columns)", () => {
     expect(cells.methodology).toBe("unrecognized");
     expect(cells.runtimeIds).toBeNull();
     expect(cells.started).toBeNull();
+  });
+});
+
+// ------------------------- v0.0.8 R3 — the Explorer models (red-first) ----
+describe("Duration column (ruling A: honest absence, API frozen)", () => {
+  it("a list row's null duration renders the em-dash — never a derived value", () => {
+    expect(durationCellText(null)).toBe("—");
+  });
+  it("if ruling B ever lands a real value, the cell shows it verbatim", () => {
+    expect(durationCellText("21m 04s")).toBe("21m 04s");
+  });
+  it("the pointer wording is 'timing in run view' (brief §7, verbatim)", () => {
+    expect(DURATION_CELL_TITLE).toBe("timing in run view");
+  });
+});
+
+describe("visibleRuns — client-side search over the loaded page", () => {
+  const rows = [
+    { run_id: "demo-42-r01", title: "重构导入管线" },
+    { run_id: "DEMO-42-R02", title: "Fix flaky concurrency test" },
+    { run_id: "demo-42-r03", title: null },
+  ] as never;
+  it("empty/whitespace query is the identity (never filters out)", () => {
+    expect(visibleRuns(rows, "")).toHaveLength(3);
+    expect(visibleRuns(rows, "   ")).toHaveLength(3);
+  });
+  it("matches title OR run_id, case-insensitive", () => {
+    expect(visibleRuns(rows, "concurrency").map((r) => r.run_id)).toEqual(["DEMO-42-R02"]); // id case preserved in output, matched case-insensitively
+    expect(visibleRuns(rows, "DEMO-42-R0").length).toBe(3); // ids lowercased
+  });
+  it("null title never throws — the id still answers", () => {
+    expect(visibleRuns(rows, "r03").map((r) => r.run_id)).toEqual(["demo-42-r03"]);
+  });
+});
+
+describe("hasActiveNarrowing + empty-state kind (brief §5, honest copy)", () => {
+  const f0 = { runtime: "", methodology: "", status: "" };
+  it("no filters, no query: nothing is narrowing", () => {
+    expect(hasActiveNarrowing(f0, "")).toBe(false);
+    expect(hasActiveNarrowing(f0, "  ")).toBe(false);
+  });
+  it("any server filter OR a non-blank query narrows", () => {
+    expect(hasActiveNarrowing({ ...f0, status: "failed" }, "")).toBe(true);
+    expect(hasActiveNarrowing(f0, "fix")).toBe(true);
+  });
+  it("zero rows without narrowing -> the existing 'no runs' copy", () => {
+    expect(emptyStateKind({ error: false, loading: false, serverCount: 0, viewCount: 0, narrowing: false }))
+      .toBe("no-runs");
+  });
+  it("filters exclude all -> 'No runs match the current filters' (verbatim)", () => {
+    expect(emptyStateKind({ error: false, loading: false, serverCount: 0, viewCount: 0, narrowing: true }))
+      .toBe("no-match");
+    expect(emptyStateKind({ error: false, loading: false, serverCount: 5, viewCount: 0, narrowing: true }))
+      .toBe("no-match");
+    expect(NO_MATCH_COPY).toBe("No runs match the current filters");
+  });
+  it("the empty datasource keeps NO_RUNS_COPY verbatim (no new copy war)", () => {
+    expect(NO_RUNS_COPY).toContain("No runs yet");
+  });
+  it("error beats skeleton beats rows", () => {
+    expect(emptyStateKind({ error: true, loading: true, serverCount: 0, viewCount: 0, narrowing: false })).toBe("error");
+    expect(emptyStateKind({ error: false, loading: true, serverCount: 0, viewCount: 0, narrowing: false })).toBe("skeleton");
+    expect(emptyStateKind({ error: false, loading: false, serverCount: 3, viewCount: 3, narrowing: false })).toBe("rows");
+  });
+});
+
+describe("detailPaneMode + inViewLabel (right pane honesty, brief §3)", () => {
+  it("unselected shows the guidance panel — the column is NEVER blank", () => {
+    expect(detailPaneMode(null)).toBe("guidance");
+    expect(detailPaneMode("r-1")).toBe("detail");
+  });
+  it("the counter states the VIEWED rows, after the search", () => {
+    expect(inViewLabel(11)).toBe("11 in view");
+    expect(inViewLabel(0)).toBe("0 in view");
+  });
+});
+
+describe("explorer wiring (source greps — DOM-free pinning)", () => {
+  const src = fs.readFileSync(new URL("./RunsList.tsx", import.meta.url), "utf8");
+  it("the zones moved out: no StatsCards import (Dashboard route owns them)", () => {
+    expect(src).not.toMatch(/import\s+\w+\s+from\s+"\.\/StatsCards"/);
+    expect(src).not.toMatch(/<StatsCards/);
+  });
+  it("the master-detail pair is the anchor grid (span 8 + span 4, 12-col)", () => {
+    expect(src).toMatch(/className="ds-grid items-start"/);
+    expect(src).toMatch(/col-span-8 min-w-0/);
+    expect(src).toMatch(/className="card card-raised detail-panel col-span-4/);
+  });
+  it("the dev-activity chip sits on its OWN flex-col line above Stages (V3 collision law)", () => {
+    const cell = src.match(/<td data-label="Status">[\s\S]*?<\/td>/);
+    expect(cell, "Status cell missing").toBeTruthy();
+    expect(cell![0]).toMatch(/flex flex-col/);
+    const chip = cell![0].match(/<NoDevActivityChip[^>]*\/>/);
+    const stages = cell![0].match(/Stages \{m\.progressText\}/);
+    expect(chip && stages && chip.index! < stages.index!, "chip must not share/precede into the Stages line").toBe(true);
+    // the chip is a direct child of the column — never inside the Stages span
+    expect(cell![0].indexOf("flex flex-col") < chip!.index!).toBe(true);
+  });
+  it("the Duration cell keeps the honest title pointer on the td", () => {
+    expect(src).toMatch(/<td data-label="Duration" title=\{DURATION_CELL_TITLE\}/);
+  });
+  it("keyboard Enter-to-open retained on the row (focusable tr + Enter)", () => {
+    expect(src).toMatch(/tabIndex=\{0\}/);
+    expect(src).toMatch(/if \(e\.key === "Enter"\) \{ e\.preventDefault\(\); onOpen\(m\.runId\); \}/);
   });
 });

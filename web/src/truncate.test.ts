@@ -162,3 +162,36 @@ it("zero bare overflow chips (chip + direct expression child needs truncate-1)",
   }
   expect(offenders, `bare overflow chips: ${offenders.join(" | ")}`).toEqual([]);
 });
+
+// ---------------- v0.0.8 R3 — the V3 chip word-wrap law (re-pinned) --------
+// Review V3: the 'No development activity observed' chip carried
+// `whitespace-normal` and wrapped to 4-5 LINES inside narrow table columns
+// (measured 87x78px box, 151px row) — chrome is not a content area:
+// word-wrap is a content privilege, chips stay SINGLE-LINE (.truncate-1 +
+// the full value on title). No jsdom in this env, so the RENDERED-LINES
+// probe rides the CSS face: .chip declares nowrap+clip (line count 1 is
+// forced by the cascade), and the component ships a .truncate-1 child.
+it("V3 law: .chip is single-line BY CSS (nowrap + clip — the height floor)", () => {
+  const block = themeCss.match(/\.chip\s*{([^}]*)}/);
+  expect(block, ".chip missing from theme.css").toBeTruthy();
+  expect(block![1]).toMatch(/white-space:\s*nowrap/);
+  expect(block![1]).toMatch(/overflow:\s*hidden/);
+});
+
+it("V3 law: NoDevActivityChip renders truncate-1, no whitespace/break escape", () => {
+  const shared = readSrc("./views/shared.tsx");
+  const fn = shared.match(/export function NoDevActivityChip[\s\S]*?\n}/);
+  expect(fn, "NoDevActivityChip missing from shared.tsx").toBeTruthy();
+  expect(fn![0]).toMatch(/min-w-0 truncate-1/);
+  expect(fn![0], "chip text must never re-wrap (whitespace-normal/break-* is the V3 defect)").not.toMatch(
+    /whitespace-normal|break-(words|all)/,
+  );
+  // single-line clipping keeps the FULL sentence reachable on the title
+  expect(fn![0]).toMatch(/title="No development activity observed - dev_activity: false"/);
+});
+
+it("R3 Duration cell: the em-dash is a literal face, title carries the pointer", () => {
+  const list = readSrc("./views/RunsList.tsx");
+  expect(list).toMatch(/data-label="Duration" title=\{DURATION_CELL_TITLE\}/);
+  expect(list).toMatch(/\{durationCellText\(m\.durationText\)\}/);
+});

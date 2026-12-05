@@ -1,5 +1,14 @@
 // Tiny dependency-free hash router (task-6 pin: no react-router).
-// Routes: #/ -> RunsList | #/run/:id -> RunDetail | #/datasources -> registry
+// Routes (v0.0.8 R3 IA surgery — design §6, anchors mock-dashboard/mock-runs):
+//   #/             -> Dashboard (full-width four zones, NO runs table)
+//   #/runs         -> Runs Explorer (table primary + master-detail >=1280)
+//   #/run/:id      -> RunDetail deep link — scheme UNCHANGED (ArtifactLane
+//                     pins runRouteLink; e2e rebuilds ride it)
+//   #/datasources  -> registry
+// The pre-R3 root "#/" showed the list; the blade splits the IA, so the
+// root becomes the Dashboard and the list lives at #/runs — no fragment
+// migration is needed (no shipped artifact deep-links the old root list;
+// the only in-app list pointer, RunDetail's back link, moved to #/runs).
 // The SSE live client lives at App level: one connection per datasource
 // switch; each frame bumps `liveTick`, which the views turn into a refetch
 // (invalidate), never a fake row insert.
@@ -14,6 +23,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import RunsList from "./views/RunsList";
+import Dashboard from "./views/Dashboard";
 import RunDetail from "./views/RunDetail";
 import Datasources from "./views/Datasources";
 import { connectLive, type LiveStatus } from "./live";
@@ -25,8 +35,9 @@ import { useViewportWidth } from "./views/shared";
 export function parseRoute(hash: string): { view: string; param?: string } {
   const path = hash.replace(/^#/, "") || "/";
   if (path.startsWith("/run/")) return { view: "run", param: decodeURIComponent(path.slice("/run/".length)) };
+  if (path === "/runs") return { view: "runs" };
   if (path === "/datasources") return { view: "datasources" };
-  return { view: "runs" };
+  return { view: "dashboard" };
 }
 
 // --- shell topology pure maps (App.test.ts pins the boundaries) -----------
@@ -179,7 +190,8 @@ export default function App() {
   );
   const navLinks = (
     <>
-      <NavLink href="#/" active={route.view !== "datasources"}>Runs</NavLink>
+      <NavLink href="#/" active={route.view === "dashboard"}>Dashboard</NavLink>
+      <NavLink href="#/runs" active={route.view === "runs" || route.view === "run"}>Runs</NavLink>
       <NavLink href="#/datasources" active={route.view === "datasources"}>Datasources</NavLink>
     </>
   );
@@ -189,6 +201,7 @@ export default function App() {
   const datasourceEndpoint = endpoint ?? undefined;
   const view = (
     <>
+      {route.view === "dashboard" && <Dashboard invalidateSignal={liveTick} datasourceEndpoint={datasourceEndpoint} />}
       {route.view === "runs" && <RunsList invalidateSignal={liveTick} datasourceEndpoint={datasourceEndpoint} />}
       {route.view === "run" && <RunDetail key={route.param!} runId={route.param!} invalidateSignal={liveTick} datasourceEndpoint={datasourceEndpoint} />}
       {route.view === "datasources" && <Datasources />}

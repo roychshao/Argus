@@ -1,27 +1,39 @@
-// Runs list (v0.0.3.2 T4 table redesign; information architecture from
-// v0.0.3.1 blade 3): a five-column table — Run / Methodology / Status /
-// Runtime / Started (columns binding per brief). Run cell = objective
-// (title, or the honest (未命名 run) fallback) with run_id as a secondary
-// monospace line + CopyButton (40px target kept). The objective never
-// truncates silently: titles clamp at two lines (.clamp-2), identifiers
-// (run_id/chips) sit on one line with ellipsis (.truncate-1) — the full
-// value always rides title/CopyButton. v0.0.4.1 T1, Roy typography ruling.
-// >=1280px the list pairs with the SAME RunDetail component in a 40% detail
-// column (master-detail; click/Enter selects); below 1280px rows navigate
-// to the existing #/run/<id> route pages, deep links unchanged. <768px the
-// table collapses to labelled blocks via theme.css (data-label), so no
-// column information is hidden.
-// Offline -> ErrorPanel; zero rows -> empty state; first load -> skeleton
-// rows. The fetch/filter/cursor/SSE state machine below is deliberately
-// identical to v0.0.3.1 (no regressions).
+// Runs EXPLORER — the standalone #/runs route (v0.0.8 R3; binding anchor:
+// docs/evidence/v008-redesign/mock-runs.html). The R2/V4 IA surgery moved
+// the observability zones to the Dashboard route: this page is table-first,
+// page-wide, with the anchor pagehead (h1 + "N in view" + search + filter
+// chips) and the master-detail pair at >=1280px (review V4): list on the
+// 12-col span-8, the detail on span-4 — an UNSELECTED run renders the
+// guidance panel, never a blank column.
+//
+// Six columns (brief §7, binding): Run (name + id secondary line) /
+// Status / Methodology / Runtime / Duration / Started. The Duration face
+// is the honest em-dash + title "timing in run view" — a list row carries
+// no end timestamp, and durations are NEVER derived client-side from
+// partial fields (runRow honesty law, pinned in runRow.test.ts).
+//
+// Filters: the SAME server-side params as before (runtime / methodology /
+// status ride listRuns — datasourceTabReset / endpointSync / registry pins
+// stay true). The anchor's filter CHIPS are disclosures wrapping those
+// exact controls; the search box is CLIENT-side over the loaded page
+// (name/id substring) because the listRuns contract has no q param — the
+// API is frozen this blade (design §6 iron law).
+//
+// >=1280px master-detail: click/Enter selects in place; below that the
+// rows navigate the existing #/run/<id> deep links (unchanged scheme —
+// ArtifactLane.test.ts pins runRouteLink). <768px the table collapses to
+// labelled blocks via theme.css (data-label) and the shell is topnav.
+// Offline -> ErrorPanel; zero rows -> "no runs" copy; filters exclude all
+// -> "No runs match the current filters" + clear-filters action; first
+// load -> skeleton rows. The fetch/filter/cursor/SSE state machine below
+// is deliberately identical to v0.0.3.1 (no regressions).
 
-import { useCallback, useEffect, useState } from "react";
-import { getStats, listRuns, type ListRunsParams, type RunSummary, type StatsResponse } from "../api";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { listRuns, type ListRunsParams, type RunSummary } from "../api";
 import { useDatasourceEntries, useDatasourceTab } from "../endpointSync";
 import { runRowModel, type RunRowSource } from "../runRow";
 import { fullValueTitle } from "../truncate";
 import RunDetail from "./RunDetail";
-import StatsCards from "./StatsCards";
 import {
   StatusChip, MethodologyBadge, NoDevActivityChip, CopyButton, fmtTime,
   ErrorPanel, RuntimeChip, Button, Input, Select, Tabs, useViewportWidth,
@@ -30,23 +42,25 @@ import {
 const PAGE_SIZE = 25;
 
 // --- table topology pure maps (views/RunsList.test.ts pins) ---------------
-/** Columns are BINDING (task-4 brief Step 2): exactly these five. */
-export const RUN_TABLE_COLUMNS = ["Run", "Methodology", "Status", "Runtime", "Started"] as const;
+/** Columns are BINDING (v0.0.8 R3 brief §7, moving the v0.0.3.2 five-column
+ *  ruling): exactly these six. The ledger records the 5->6 edit (Duration
+ *  joins, Status moves ahead of Methodology per the anchor row order). */
+export const RUN_TABLE_COLUMNS = ["Run", "Status", "Methodology", "Runtime", "Duration", "Started"] as const;
 
-/** Fixed-layout column widths (%), one per column — CF-6.1 (task-5 review):
- *  sized so the Methodology chip's BOX fits at every shell width (narrowest
- *  list-full now = 768px topnav, content 736px after the CF-T6.1 band flip);
- *  Run keeps the wrap budget, the rest carry chips/dates with no clipping —
- *  shared.tsx chips cap at max-w-full and long values wrap inside. */
-export const RUN_COL_WIDTHS = [32, 18, 16, 16, 18] as const;
+/** Fixed-layout column widths (%), one per column — CF-6.1 sizing law
+ *  carried: sized so the status column's chip BOX fits its longest single
+ *  line at every shell width AND the six uppercase-free headers never
+ *  clip mid-word (R3 vision pass: 7% squeezed 'Duration' to 'Durati').
+ *  Run keeps the wrap budget, Duration stays the narrowest real header. */
+export const RUN_COL_WIDTHS = [24, 20, 16, 11, 12, 17] as const;
 
 /** >=1280px: master-detail (list + RunDetail panel). Below: route pages. */
 export function runsLayout(width: number): "master-detail" | "list-full" {
   return width >= 1280 ? "master-detail" : "list-full";
 }
 
-/** Selected-row class: the .row-selected utility (accent-soft + rail)
- *  applies ONLY in master-detail and ONLY to the matching row. */
+/** Selected-row class: the .row-selected utility (accent-soft + inset
+ *  rail) applies ONLY in master-detail and ONLY to the matching row. */
 export function selectedRowClass(selectedId: string | null, runId: string, masterDetail: boolean): string {
   return masterDetail && selectedId === runId ? " row-selected" : "";
 }
@@ -58,7 +72,7 @@ export function openRunAction(masterDetail: boolean, runId: string):
   return masterDetail ? { kind: "select" } : { kind: "navigate", hash: `#/run/${encodeURIComponent(runId)}` };
 }
 
-/** RunSummary -> the five columns via the SHARED runRow model (line model
+/** RunSummary -> the six columns via the SHARED runRow model (line model
  *  unchanged: duration is never derived from a list row, runtime split
  *  verbatim, untitled fallback honest). */
 export function runTableCells(row: RunRowSource) {
@@ -77,13 +91,69 @@ export function runTableCells(row: RunRowSource) {
   };
 }
 
+// ---------------- Duration column (ruling A: honest absence, API frozen) --
+/** The list rows never carry an end timestamp -> the cell is the em-dash.
+ *  If the controller later rules B (backend ships a duration field), this
+ *  helper renders the real value with zero structural change. */
+export const DURATION_CELL_TITLE = "timing in run view";
+export function durationCellText(durationText: string | null): string {
+  return durationText ?? "—";
+}
+
+// ---------------- search + empty-state pure models ------------------------
+/** Client-side search over the LOADED page (name / id substring, case-
+ *  insensitive). An empty query is the identity — never a filter of
+ *  nothing. Server-side filters have already shaped `runs`. */
+export function visibleRuns(runs: RunSummary[], query: string): RunSummary[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return runs;
+  return runs.filter((r) =>
+    (r.title ?? "").toLowerCase().includes(q) || r.run_id.toLowerCase().includes(q));
+}
+
+/** Any active narrowing (server filters OR the search box)? Drives the
+ *  empty-state choice below. */
+export function hasActiveNarrowing(f: { runtime: string; methodology: string; status: string }, query: string): boolean {
+  return Boolean(f.runtime || f.methodology || f.status || query.trim());
+}
+
+export const NO_RUNS_COPY = "No runs yet — this datasource has no execution records.";
+export const NO_MATCH_COPY = "No runs match the current filters";
+export type ExplorerEmptyState = "skeleton" | "error" | "no-runs" | "no-match" | "rows";
+/** Which face the list area shows (viewCount = AFTER the client search). */
+export function emptyStateKind(opts: {
+  error: boolean; loading: boolean; serverCount: number; viewCount: number; narrowing: boolean;
+}): ExplorerEmptyState {
+  if (opts.error) return "error";
+  if (opts.serverCount === 0 && opts.loading) return "skeleton";
+  if (opts.serverCount === 0) return opts.narrowing ? "no-match" : "no-runs";
+  if (opts.viewCount === 0) return "no-match";
+  return "rows";
+}
+
+/** Right pane of the >=1280 master-detail: guidance until a row is
+ *  picked — the column is NEVER blank (brief §3). */
+export function detailPaneMode(selectedId: string | null): "guidance" | "detail" {
+  return selectedId ? "detail" : "guidance";
+}
+
+/** The pagehead counter phrase — the count AFTER search over the loaded
+ *  rows, never the server total (never claims rows that are not shown). */
+export function inViewLabel(n: number): string {
+  return `${n} in view`;
+}
+
 const TableHead = () => (
   <>
     <colgroup>
       {RUN_COL_WIDTHS.map((w, i) => <col key={RUN_TABLE_COLUMNS[i]} style={{ width: `${w}%` }} />)}
     </colgroup>
     <thead>
-      <tr>{RUN_TABLE_COLUMNS.map((c) => <th key={c} scope="col">{c}</th>)}</tr>
+      {/* R3 header-fit law (vision pass): at the list-full bands the six
+          labels must still print whole — the cell padding steps 12->8
+          below the lg breakpoint (token-equivalent space-3/space-2),
+          buying each narrow column its label's width. */}
+      <tr>{RUN_TABLE_COLUMNS.map((c) => <th key={c} scope="col" className="px-2 lg:px-3">{c}</th>)}</tr>
     </thead>
   </>
 );
@@ -101,10 +171,55 @@ function SkeletonRows() {
           <td><div className="h-4 w-16 rounded band-muted animate-pulse" /></td>
           <td><div className="h-4 w-16 rounded band-muted animate-pulse" /></td>
           <td><div className="h-4 w-12 rounded band-muted animate-pulse" /></td>
+          <td><div className="h-4 w-8 rounded band-muted animate-pulse" /></td>
           <td><div className="h-4 w-24 rounded band-muted animate-pulse" /></td>
         </tr>
       ))}
     </tbody>
+  );
+}
+
+// The anchor's filter chips (mock-runs pagehead): a button chip that
+// DISCLOSES the exact control the v0.0.4 filters used — same aria-labels,
+// same values flowing into listRuns params. `summary` is the current face
+// ("all" when nothing is picked).
+function FilterChip({ kind, summary, active, children }:
+{ kind: string; summary: string; active: boolean; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <span className="relative inline-flex flex-col items-start">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className={`chip${active ? " chip-active" : ""}`}
+        title={`${kind} filter`}
+      >
+        <span className="min-w-0 truncate-1">{kind}: {summary} ▾</span>
+      </button>
+      {open && (
+        <div className="card card-raised absolute mt-1 p-2 flex flex-col gap-1 min-w-[200px]"
+             style={{ zIndex: "var(--z-sticky)" }}>
+          {children}
+        </div>
+      )}
+    </span>
+  );
+}
+
+// The anchor's guidance panel (mock-runs right pane, unselected): centered
+// face — the column is never blank and the copy claims nothing about data.
+function GuidancePanel() {
+  return (
+    <div className="flex flex-col items-center justify-center text-center min-h-[420px] p-4"
+         data-testid="guidance-panel">
+      <div className="card flex items-center justify-center w-11 h-11 text-xl text-ink-soft" aria-hidden>
+        ↗
+      </div>
+      <div className="mt-3 font-semibold text-ink">Select a run</div>
+      <p className="ds-small mt-1">its summary, workflow and evidence appear here.</p>
+      <p className="ds-small mt-1">Shortcut: Enter on a focused row.</p>
+    </div>
   );
 }
 
@@ -121,13 +236,11 @@ export default function RunsList({ invalidateSignal, datasourceEndpoint }:
   const [cursor, setCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // v0.0.4 T4: the stats cards ride the SAME invalidation cadence as the
-  // list (openapi /stats staleness rule: the endpoint is not event-driven,
-  // so "refetch on the list-invalidate cadence" is THE client contract).
-  // Filter changes deliberately do NOT refetch stats — /stats ignores
-  // filters (whole-corpus snapshot, design §3).
-  const [stats, setStats] = useState<StatsResponse | null>(null);
-  const [statsError, setStatsError] = useState<string | null>(null);
+  // R3: the search box is client-side (the listRuns contract carries no q
+  // param — API frozen, design §6). It never touches the fetch machine.
+  const [query, setQuery] = useState("");
+  // R3: the /stats zones moved to the Dashboard route — this view no
+  // longer fetches or renders them (single source, one cadence owner).
   const [filters, setFilters] = useState<{ runtime: string; methodology: string; status: string }>({
     runtime: "", methodology: "", status: "",
   });
@@ -160,17 +273,6 @@ export default function RunsList({ invalidateSignal, datasourceEndpoint }:
     [ds, filters],
   );
 
-  const fetchStats = useCallback(async () => {
-    if (!ds) return;
-    try {
-      setStats(await getStats(ds));
-      setStatsError(null);
-    } catch (e) {
-      setStats(null);
-      setStatsError(e instanceof Error ? e.message : String(e));
-    }
-  }, [ds]);
-
   useEffect(() => {
     void fetchPage(false);
     // fetchPage identity covers mount, filters AND the datasource switch
@@ -178,11 +280,9 @@ export default function RunsList({ invalidateSignal, datasourceEndpoint }:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fetchPage, active]);
 
-  // stats refetch: mount / datasource switch + the SSE invalidation tick —
-  // the same cadence the list refetch uses (see the state comment above).
-  useEffect(() => {
-    void fetchStats();
-  }, [fetchStats, active, invalidateSignal]);
+  // stats refetch: R3 — MOVED OUT with the zones to views/Dashboard.tsx
+  // (mount / datasource switch + the SSE invalidation tick — the same
+  // cadence contract, now owned by one view).
 
   // SSE frame -> invalidate the current page fetch (never a fake row insert).
   // App-level debounce keeps a burst to one refetch; appended "更多" pages
@@ -202,48 +302,75 @@ export default function RunsList({ invalidateSignal, datasourceEndpoint }:
     else window.location.hash = action.hash;
   };
 
-  const listColumn = (
+  const clearFilters = () => {
+    setFilters({ runtime: "", methodology: "", status: "" });
+    setQuery("");
+  };
+
+  const rows = visibleRuns(runs, query);
+  const narrowing = hasActiveNarrowing(filters, query);
+  const emptyState = emptyStateKind({
+    error: Boolean(error), loading, serverCount: runs.length,
+    viewCount: rows.length, narrowing,
+  });
+
+  const explorer = (
     <div className="flex flex-col gap-4 min-w-0">
-      {/* v0.0.4 T4 stats cards — the TOP slot of the list (design §4);
-          all values arrive from /stats via the pure model, never a
-          frontend constant. */}
-      <StatsCards data={stats} error={statsError} />
+      {/* anchor pagehead: h1 + in-view count, then search + filter chips */}
+      <div className="ds-pagehead flex-wrap">
+        <h1>Runs</h1>
+        <span className="ds-sub">{inViewLabel(rows.length)}</span>
+        <div className="ml-auto flex flex-wrap items-center gap-2 min-w-0">
+          <Input
+            aria-label="Search runs"
+            placeholder="Search name, id…"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            className="w-[180px] max-w-full"
+          />
+          <FilterChip kind="status" active={Boolean(filters.status)}
+                      summary={filters.status || "all"}>
+            <Select
+              aria-label="status filter"
+              value={filters.status}
+              onChange={(e) => setFilters((f) => ({ ...f, status: e.target.value }))}
+            >
+              <option value="">All statuses</option>
+              <option value="done">done</option>
+              <option value="failed">failed</option>
+              <option value="running">running</option>
+              <option value="unknown">unknown</option>
+            </Select>
+          </FilterChip>
+          <FilterChip kind="methodology" active={Boolean(filters.methodology)}
+                      summary={filters.methodology || "all"}>
+            <Input
+              aria-label="methodology filter"
+              placeholder="methodology, e.g. superpowers"
+              value={filters.methodology}
+              onChange={(e) => setFilters((f) => ({ ...f, methodology: e.target.value }))}
+            />
+          </FilterChip>
+          <FilterChip kind="runtime" active={Boolean(filters.runtime)}
+                      summary={filters.runtime || "all"}>
+            <Input
+              aria-label="runtime filter"
+              placeholder="runtime, e.g. hermes"
+              value={filters.runtime}
+              onChange={(e) => setFilters((f) => ({ ...f, runtime: e.target.value }))}
+            />
+          </FilterChip>
+        </div>
+      </div>
+
       {datasources.length > 1 && (
         <Tabs items={datasources.map((d) => d.name)} active={active} onChange={setActive}
               ariaLabel="Datasource" controlsId="runs-list" />
       )}
 
-      <div className="grid grid-cols-1 gap-2">
-        <Input
-          aria-label="runtime filter"
-          placeholder="runtime, e.g. hermes"
-          value={filters.runtime}
-          onChange={(e) => setFilters((f) => ({ ...f, runtime: e.target.value }))}
-        />
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          <Input
-            aria-label="methodology filter"
-            placeholder="methodology, e.g. superpowers"
-            value={filters.methodology}
-            onChange={(e) => setFilters((f) => ({ ...f, methodology: e.target.value }))}
-          />
-          <Select
-            aria-label="status filter"
-            value={filters.status}
-            onChange={(e) => setFilters((f) => ({ ...f, status: e.target.value }))}
-          >
-            <option value="">All statuses</option>
-            <option value="done">done</option>
-            <option value="failed">failed</option>
-            <option value="running">running</option>
-            <option value="unknown">unknown</option>
-          </Select>
-        </div>
-      </div>
-
       {error && <ErrorPanel message={error} onRetry={() => void fetchPage(false)} />}
 
-      {!error && runs.length === 0 && loading && (
+      {emptyState === "skeleton" && (
         <div aria-label="Loading" aria-busy="true">
           <table className="runs-table">
             <TableHead />
@@ -252,28 +379,40 @@ export default function RunsList({ invalidateSignal, datasourceEndpoint }:
         </div>
       )}
 
-      {!error && runs.length === 0 && !loading && (
+      {emptyState === "no-runs" && (
         <div className="card p-6 text-center text-ink-soft">
-          No runs yet — this datasource has no execution records.
+          {NO_RUNS_COPY}
         </div>
       )}
 
-      {!error && runs.length > 0 && (
+      {emptyState === "no-match" && (
+        <div className="card p-6 text-center text-ink-soft flex flex-col items-center gap-3"
+             data-testid="no-match-panel">
+          <p>{NO_MATCH_COPY}</p>
+          <Button variant="secondary" className="px-4" onClick={clearFilters}>
+            Clear filters
+          </Button>
+        </div>
+      )}
+
+      {(emptyState === "rows") && (
         <table id="runs-list" className="runs-table">
           <caption className="sr-only">
             Argus run list; {masterDetail ? "select a row to see details in the right pane" : "press Enter or click to open details"}.
           </caption>
           <TableHead />
           <tbody aria-busy={loading}>
-            {runs.map((r) => {
+            {rows.map((r) => {
               // Cells come from the SHARED runRow model (honesty rules live
               // there): durationText is always null in a list row — the
-              // detail page owns end/duration, never a dash here.
+              // Explorer cell renders the em-dash + the timing pointer.
               const m = runTableCells(r);
               const selected = masterDetail && selectedId === m.runId;
-              // v0.0.4.1 T1 (Roy ruling) row typography: Run 欄 title = .clamp-2
-              // (兩行上限，全值在 title), run_id / chips = .truncate-1 單行
-              // ellipsis（全值在 title + CopyButton）; td 由 theme.css 裁行。
+              // v0.0.4.1 T1 (Roy ruling) row typography: Run column title =
+              // .clamp-2 (two lines, full value on title), run_id / chips =
+              // .truncate-1 single line (full value on title + CopyButton);
+              // R3/V3: the dev-activity chip joins that law — no wrapping
+              // chrome inside the Status cell, no Stages-line collision.
               return (
                 <tr
                   key={m.runId}
@@ -295,18 +434,21 @@ export default function RunsList({ invalidateSignal, datasourceEndpoint }:
                       <CopyButton text={m.runId} />
                     </div>
                   </td>
-                  <td data-label="Methodology">
-                    <MethodologyBadge methodology={m.methodology} />
-                  </td>
                   <td data-label="Status">
-                    <div className="flex flex-col gap-1 items-start">
+                    <div className="flex flex-col gap-1 items-start min-w-0">
                       <StatusChip status={m.status} />
                       <NoDevActivityChip devActivity={m.devActivity} />
                       <span className="text-xs text-ink-soft">Stages {m.progressText}</span>
                     </div>
                   </td>
+                  <td data-label="Methodology">
+                    <MethodologyBadge methodology={m.methodology} />
+                  </td>
                   <td data-label="Runtime">
                     {m.runtimeIds && <RuntimeChip ids={m.runtimeIds} />}
+                  </td>
+                  <td data-label="Duration" title={DURATION_CELL_TITLE}>
+                    <span className="font-mono text-ink-soft">{durationCellText(m.durationText)}</span>
                   </td>
                   <td data-label="Started">
                     {m.started && <span className="text-sm text-ink-soft">{fmtTime(m.started)}</span>}
@@ -329,22 +471,22 @@ export default function RunsList({ invalidateSignal, datasourceEndpoint }:
     </div>
   );
 
-  if (!masterDetail) return listColumn;
+  if (!masterDetail) return explorer;
 
-  // >=1280px (spec §4): list 60% / RunDetail component 40% — the SAME
-  // RunDetail, no second implementation; deep-link route pages below 1280
-  // are untouched. Placeholder text claims nothing about data.
+  // >=1280px (R3 anchor parity): the mock's 12-col grid — list span 8,
+  // right pane span 4 (guidance until picked, then the SAME RunDetail
+  // component — no second implementation). The <1280 deep-link route
+  // pages are untouched.
   return (
-    <div className="flex items-start gap-4">
-      <div className="w-[60%]">{listColumn}</div>
-      <aside className="card card-raised detail-panel w-[40%] min-w-0 p-3"
-             aria-label="Run details for the selected row">
-        {selectedId ? (
-          <RunDetail key={selectedId} runId={selectedId} invalidateSignal={invalidateSignal} datasourceEndpoint={datasourceEndpoint} />
+    <div className="ds-grid items-start">
+      <div className="col-span-8 min-w-0">{explorer}</div>
+      <aside className="card card-raised detail-panel col-span-4 min-w-0 p-3"
+             aria-label="Run details for the selected row"
+             data-testid="runs-detail-pane">
+        {detailPaneMode(selectedId) === "detail" ? (
+          <RunDetail key={selectedId!} runId={selectedId!} invalidateSignal={invalidateSignal} datasourceEndpoint={datasourceEndpoint} />
         ) : (
-          <p className="text-sm text-ink-soft p-2">
-            Select any run in the left column — click or Enter — to see its details here.
-          </p>
+          <GuidancePanel />
         )}
       </aside>
     </div>

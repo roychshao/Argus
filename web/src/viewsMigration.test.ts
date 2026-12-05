@@ -25,6 +25,8 @@ const FILES = [
   "views/SuperpowersWorkflow.tsx",
   // v0.0.8 T5: the analytics views join the alias-retirement roster.
   "views/TrendChart.tsx", "views/FailureFacets.tsx",
+  // v0.0.8 R3: the Dashboard route view (the zones moved out of RunsList).
+  "views/Dashboard.tsx",
 ];
 
 describe("alias retirement (v0.0.3.2 T5)", () => {

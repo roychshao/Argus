@@ -101,11 +101,17 @@ export function MethodologyBadge({ methodology }: { methodology: string }) {
 
 // dev_activity === false -> honest chip (warning hue as dot/border only);
 // null/absent/true -> show nothing (not asserted == not claimed).
+// v0.0.8 R3 (review V3): the chip is SHELL CHROME, not a content area —
+// the old `whitespace-normal` let it wrap to 4-5 lines inside narrow table
+// columns (87x78px box, 151px row). Word-wrap is a content privilege; this
+// renders through .truncate-1 (single line + ellipsis, .chip already clips)
+// and the full sentence rides the title.
 export function NoDevActivityChip({ devActivity }: { devActivity?: boolean | null }) {
   if (devActivity !== false) return null;
   return (
-    <Badge tone="warning" title="dev_activity: false" className="border-warning/50">
-      <span className="min-w-0 whitespace-normal">No development activity observed</span>
+    <Badge tone="warning" title="No development activity observed - dev_activity: false"
+           className="border-warning/50">
+      <span className="min-w-0 truncate-1">No development activity observed</span>
     </Badge>
   );
 }
