@@ -49,6 +49,9 @@ body {
     color: var(--color-sidebar-text);
     border-radius: var(--radius-md);
     transition: background-color var(--motion-fast) var(--ease-standard);
+    /* V3 (M-B3 carry): every sidebar item is a link/select — the touch
+       floor rides the token, not per-case padding. */
+    min-height: var(--touch-min);
   }
   .sidebar-item:hover {
     background-color: var(--color-sidebar-surface);
@@ -86,6 +89,14 @@ body {
        (ellipsis + full value on Badge title), never break-* wraps. */
     white-space: nowrap;
     overflow: hidden;
+  }
+  /* V3: a chip that IS a control (the Runs-toolbar filter-chip dropdowns)
+     rides the touch floor; static Badge spans keep their 24px table
+     rhythm — the 40px law covers interactive elements only. */
+  button.chip {
+    min-height: var(--touch-min);
+    padding-top: 0;
+    padding-bottom: 0;
   }
 
   /* ---- T4 (v0.0.3.2) additions ------------------------------------------- *
@@ -1138,8 +1149,12 @@ body {
     height: var(--bar-track);
     border-radius: var(--radius-bar-lg);
     background-color: var(--color-surface-muted);
-    overflow: hidden;
     margin-top: var(--space-2);
+    /* V3: NO overflow clip — Chromium zeroes overflow-clip-margin next to
+       border-radius, and segments can never spill horizontally anyway
+       (left+width are 0-100% by construction). Without a clip ancestor
+       the segments' 40px hit columns below stay alive. */
+    overflow: visible;
   }
   .wt-seg {
     position: absolute;
@@ -1152,12 +1167,28 @@ body {
     cursor: pointer;
   }
   .wt-seg:hover { opacity: 1; }
+  /* V3 touch law: the bar's height is DATA (--bar-track); a 40px-tall
+     bar would falsify the two-track proportion law. The segment's VISUAL
+     box stays the track; its HIT AREA becomes a --touch-min-tall column
+     centred on the bar (transparent ::after — nothing painted,
+     everything clickable). */
+  .wt-seg::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: var(--touch-min);
+    transform: translateY(-50%);
+  }
   .wt-seg-selected { outline: var(--focus-ring); outline-offset: -2px; }
   .wt-tone-done { background-color: var(--color-success); }
   .wt-tone-failed { background-color: var(--color-error); }
   .wt-tone-running { background-color: var(--color-running); }
   .wt-tone-unknown { background-color: var(--color-neutral); }
-  .wt-labels { position: relative; height: 16px; }
+  /* V3: the label layer is decorative (children already pointer-events:
+     none) — the layer itself must not shadow the segments' hit columns. */
+  .wt-labels { position: relative; height: 16px; pointer-events: none; }
   .wt-lab {
     position: absolute;
     top: 2px;
@@ -1188,7 +1219,9 @@ body {
     min-width: 0;
   }
   .ev-btn:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
-  .ev-btn-dense { min-height: 30px; padding: 2px var(--space-2); }
+  /* V3: dense event rows ride the touch floor (the M-B3 sweep) — the
+     30px magic is retired; row density comes from padding, not height. */
+  .ev-btn-dense { min-height: var(--touch-min); padding: 2px var(--space-2); }
   .ev-btn-full { min-height: 44px; padding: var(--space-2); flex-wrap: wrap; }
   .ev-inspect {
     background-color: var(--color-surface-muted);
@@ -1353,7 +1386,8 @@ body {
   }
   .rd-kv-text { font-size: var(--text-ui); color: var(--color-ink); }
   /* zone 6: the search + selects row — primary controls (field face, the
-     shared primitive; the 40px touch law rides the V3 blade). */
+     shared primitive; the 40px touch law rides the .field token floor —
+     the V2 interim 36px override is retired by V3/M-B3). */
   .rd-filters {
     display: flex;
     flex-wrap: wrap;
@@ -1361,7 +1395,6 @@ body {
     align-items: center;
     margin-bottom: var(--space-2);
   }
-  .rd-filters .field { min-height: 36px; }
   .rd-search { flex: 1 1 220px; min-width: 0; }
   /* secondary tier: the inline event inspector under its row */
   .rd-secondary {
