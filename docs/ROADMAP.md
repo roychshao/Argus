@@ -220,6 +220,14 @@ Owner brief v0.0.7.1.1 評估 Kev-0.8B/4B 能否取代決定性規則做證據�
 - **Acceptance**:所有數字可展開到產生它的 raw/canonical events。
 - **增補(Roy 12/04 開工指令)**:本版另含**進行畫面文字改造**——(1) 全站 UI 文案**全英文**(含後端經 API 上屏之衍生字串);(2) **退場過度括號解釋與小型解釋文字**,語意改由 UI 呈現承載,必要之解釋以後以專門文件承接。既有 version 承諾零重排,本條為附加範疇非替換。設計＝`docs/superpowers/specs/2026-12-04-argus-v008-design.md`(待批)。
 
+### v0.0.8.1 — Superpowers 證據落地（依賴 v0.0.8；插版位=.1 慣例）【proposed — Roy 12/05 令「列到 v0.0.8.1，先把 superpowers 做好才行」】
+
+- **動機（Roy 12/05 證據原則）**:「agent 自己講的不算；按 superpowers skill 落地到檔案的才算證據」。verdict/進度宣稱若只存在於聊天文字＝self-reported(恆 not_observed)；存在於 skill 契約產物者＝可對帳之觀察事實。
+- **Scope**:superpowers 兩執行模式（`subagent-driven-development` ∥ `executing-plans`）之 workspace 語法——`.superpowers/sdd/<plan>/` 四件套（brief／report＋fix append／review package／留檔測試輸出）＋ ledger 行語法（`Task N: complete`／`fix round R/5`／`Ruling:`／`parked`／`Final review: self-review`／`minor (deferred)`）；`task-done` 機械完成行（指令＋結果內嵌，失敗不記錄＝最強訊號）辨識；per-phase 證據徽章落 cockpit rail／Methodology 區；每枚章可展開至 raw（寫入事件＋ledger 行本體）。衍生＝決定性語法規則（R15 註冊表紀律，零模型、零工具名硬碼於衍生碼）。
+- **鐵律承接**:self-report 永不升格（ADR-0002/§10-§13 四態不動）；inline 模式 per-task review＝observed-absence 非猜測；宣稱與檔案內容不符時以檔案為準、分歧如實呈現在檔 evidence entry。
+- **Acceptance**:任一 superpowers run 可回答「Task N 號稱完成——支撐它的是哪個檔案的哪一行、由哪個事件觀察到」；無檔案承載處必標 not_observed；mutation 釘（抽樣改 ledger 語法→對應徽章 RED）。
+- **Exit Criteria**:Roy 核准交付（tag 本地，無 remote）。開工前先交設計＋implementation plan 經 Roy 確認（§9 慣例）；本版範圍動 superpowers adapter 描述子＋讀取衍生層，collector/Event Protocol 紅線不動。
+
 ### v1.0.0 — Production-ready Agent Observability Platform
 
 - **Criteria**:穩定獨立部署、**Runtime/Methodology 擴充接縫經測試證明**（至 v1.0.0 現況＝Hermes + superpowers/unrecognized,多源為接縫驗證通過後的擴充,見 v0.0.4/0.0.5 改道）、完整 Trace/Replay、Raw/Canonical 管理、Artifact tracking、Datasource management、基本 Analytics、文件/測試/升級/備份、Integration/Normalizer/Adapter 介面凍結、**Agent→Backend authentication 與權限邊界**。

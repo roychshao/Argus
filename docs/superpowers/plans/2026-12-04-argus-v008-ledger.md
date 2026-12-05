@@ -82,3 +82,4 @@
 - V2 review **APPROVE_WITH_MINORS** 0/2/2（IA 拓撲實證＝真改非粉刷；purge bug 雙腿實錘：pre-V2 bundle tone 規則 0、HEAD 4/4）。MEDIUM-1 clock 不可搜→零命中提示（非 MANDATORY，reviewer 表態）；MEDIUM-2 搜尋 no-op 突變存活＝篩選 literal 無源釘；MINOR purge 釘查 presence 不查 template 殲滅→修復刀（fixer，主樹 web/）三路全收。
 - **V-T trend-connect 刀**開（Roy §7.5a 裁決執行）：後端 count 系真 0＋tokens 系 null 維持＋前端虛線 bridge＋gap-ring 退場＋N-2/N-3/I-3 順帶收編＋釘翻新逐條記理由；worktree v0.0.8-vt，與 fixer（主樹）路徑互斥並行。
 - V2 fix round DONE `f041bcc`（主樹 web/ 四檔）：MEDIUM-1 clock-shaped 零命中提示（純探針 queryLooksLikeClock，F-R4-R2 法不動）、MEDIUM-2 v2 篩選 literal 源釘（no-op 突變現死）、MINOR-1 雙向 purge 釘（template 殲滅形）、MINOR-2 六區全序封閉（Artifacts 源釘＋wedge）。vitest 711→715、tsc 0、四突變全殲。事故如實記：mutation revert 波及未提交編輯一次，以 copy-restore 重驗。
+- **v0.0.8.1 列入 ROADMAP（Roy 12/05 令）**：「Superpowers 證據落地」——skill 契約產物（.superpowers/sdd 四件套＋ledger 行語法＋task-done 機械完成行）＝證據；聊天宣稱＝self-reported 永不升格。範圍僅動 superpowers adapter 描述子＋讀取衍生層；開工前設計＋plan 經 Roy 確認。本 V 週期範圍零變動（加刀請求否掉，改列下版——品質＞收斂速度紀律）。
