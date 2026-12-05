@@ -60,3 +60,5 @@
 - R2b fix dispatched（overflow 規則＋2 釘）。**待 Roy**：Duration 欄 A/B 未回——R3 默認走 A（顯示—），選 B 則補一張 additive 後端子刀。
 - R2b `4e00db3` **bounded 結算**（reviewer recipe＋四突變全殲＋BASE 綠控制組）：fixed-layout containment＋th 寬度預算 100%＋三釘 viewport 獨立（CSS-結構形）。R2 **settled**（8eba872..4e00db3）。
 - **R3 dispatched**（IA 手術：Dashboard 全寬路由／Runs Explorer 獨立＋guidance panel＋V3 chip 断字修＋responsive 矩陣）。Duration 欄按默認 A（—＋tooltip），Roy 若回 B 另開 additive 後端子刀。
+- R3 implementer DONE `e422ea6`（650 vitest、盤上復核 web/-only）：路由三分＋全寬 Dashboard（KPI 帶 1168px=100%，先前 57.6%）、Runs Explorer 六欄含誠實 Duration、V3 chip 131×24 單行修復、附贈 390 溢出根因（隱藏 thead 仍 table-cell）清零 8/8 格。flags：(1) ≤400px 面板 rail 重疊×19→**R4 必修形態** (2) active chip 邊框 vs anchor 文字色（C-T4.1 教義偏離，宣告在案）(3) e2e scratch 路由過時→R5 重建。
+- **R3 reviewer ＋ R4 implementer 並行**（路徑互斥：reviewer 釘 e422ea6 worktree 讀 App/Dashboard/RunsList；R4 只動 RunDetail 系元件）。
