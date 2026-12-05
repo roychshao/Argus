@@ -71,3 +71,6 @@
 - R4 reviewer dispatched（rail 處置裁決＋偏離兩條＋zone2 click-filter 純後端欄宣稱＋honesty 五態表）。
 - R4 review **PASS/endorse**（51 幾何釘覆核、rail 獨立重跑 0×5、byte-proven restyle-only、缺≠0/徽章/誠實清掃全過）。**→R5 承載**：F-R4-R1 MEDIUM＝零跨度階段被畫成開放段（與 running 同形，破 width=elapsed——真缺陷，第二級時鐘常見）、F-R4-R2 MEDIUM＝ts-fallback 提升區域版可繞釘（釘加固＋行為 corpus）。INFO＝geometry 偏離零依賴者、AX 細微與 R3 教義記錄在案。
 - R5 dispatched（收尾＋兩 MEDIUM 修復＋R3b 兩承載＋矩陣/一致性/e2e 重建/CHANGELOG/CHECKLIST）。
+- R5 implementer DONE（3 刀鏈，f92314d→重寫後 790e4ad）：F-R4-R1 零跨度 honest tick（兩臂突變死）、F-R4-R2 結構釘＋相鄰時間戳行為 corpus、R3b 兩承載閉、矩陣 15/15 零溢出＋碰撞 0、一致性體檢（44 raw-px 全有據、重複選擇子 0）、e2e 7 檢 44 證據行×2 綠、CHANGELOG/README/CHECKLIST 落。
+- **metadata 重寫留痕**：R4 commit a0d90c8 缺 Co-authored-by 尾註（Roy commits 紀律）→ commit-tree＋rebase 重寫，樹等值證明（ebec45e0 両邊相同）、突變鏈 790e4ad 起新哈希；舊物件以 _r4old 標籤保留可解析——此前 review 檔引用 a0d90c8/f92314d 等舊 hash 均有效指向同內容。三舊 worktree 已清。
+- 現盤：pytest 819+1／vitest 693。FINAL redesign review（雙席）dispatched。
