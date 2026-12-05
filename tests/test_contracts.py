@@ -314,10 +314,13 @@ def test_run_detail_matches_run_to_dict_shape():
     # v0.0.7.1 T3 (AMENDMENT 2026-12-03c, OWNER-approved, design C3/R11,
     # rulings R14'/R15): the optional READ key `relations` joins them.
     # ANY other drift still fails this exact-equality assert.
+    # v0.0.8.1 T1 (AMENDMENT 2026-12-05, OWNER-approved additive; design
+    # 2026-12-05-argus-v0081 §2.3): the optional READ key `sdd_evidence`
+    # joins them — required list STILL unchanged (R7).
     assert set(props) == ((set(Run("s").to_dict()) - {"session_id"})
                           | {"run_id", "dev_activity", "recognition",
                              "steps", "verification_hints", "artifacts",
-                             "verifications", "relations"})
+                             "verifications", "relations", "sdd_evidence"})
     stage = props["stages"]["items"]
     assert set(stage["properties"]) == set(Stage().to_dict())
     worker = stage["properties"]["worker"]
@@ -546,6 +549,16 @@ BASE_RUN_STATUS_PAYLOAD_SHA256 = (
 #: pre-existing component still zero-diff vs BASE — the re-pinned value is
 #: recomputed FROM BASE itself minus the extended roster).
 V008_R3B_EDITED = {"RunSummary"}
+#: v0.0.8.1 T1 (design 2026-12-05-argus-v0081 §2.3, controller ruling
+#: v0081-T1, OWNER-approved additive): the SDD evidence read-model names
+#: THREE new components — same R7 discipline as the rosters above:
+#: additive, never existed at BASE, join the exclusion WITHOUT
+#: re-pinning the aggregate digest (the digest still proves every
+#: PRE-EXISTING component zero-diff vs BASE 7a91152). The RunDetail
+#: required list is untouched; the Event Protocol is untouched (pure
+#: read plane — this version adds NO event kind anywhere).
+V0081_T1_NEW_COMPONENTS = {"SddTaskEvidence", "SddEvidenceLine",
+                           "SddScriptRun"}
 #: canonical-JSON sha256 of the RunSummary PROPERTIES AT BASE 7a91152
 #: (the pre-amendment face — dev_activity and runtime included): the
 #: additive law proof — only the OPTIONAL duration_ms may join it.
@@ -659,13 +672,15 @@ def test_event_protocol_and_ingest_components_hash_pinned_to_base():
               and n not in V0071_T3_NEW_COMPONENTS
               and n not in V0071_T5_EDITED
               and n not in V008_T1_EDITED
-              and n not in V008_R3B_EDITED}
+              and n not in V008_R3B_EDITED
+              and n not in V0081_T1_NEW_COMPONENTS}
     assert not set(frozen) ^ (set(Schemas) - AMENDED - V007_NEW_COMPONENTS
                               - V0071_NEW_COMPONENTS
                               - V0071_T3_NEW_COMPONENTS
                               - V0071_T5_EDITED
                               - V008_T1_EDITED
-                              - V008_R3B_EDITED)  # roster sanity
+                              - V008_R3B_EDITED
+                              - V0081_T1_NEW_COMPONENTS)  # roster sanity
     agg = hashlib.sha256(_canon(frozen).encode()).hexdigest()
     assert agg == FROZEN_AGGREGATE_SHA256_BASE, (
         "AMENDED-schema-EXCLUSIVE touch detected on the frozen surface — "

@@ -36,11 +36,12 @@ import re
 from .check_grammars import (CHECK_COMMAND_CLASSES, CHECK_SUMMARY_GRAMMARS,
                              FAILURE_SUMMARY_RE, GIT_COMMIT_PROBE,
                              NOT_OBSERVED_BASIS)
+from . import evidence_grammar as _ev
 
 __all__ = ["VERIFICATION_PATTERNS", "extract_markers", "skill_of",
            "derive_steps", "classify_recognition", "derive_verification",
            "derive_verifications", "derive_step_layers", "CHECK_PATTERNS",
-           "SELF_REPORT_RE"]
+           "SELF_REPORT_RE", "derive_sdd_evidence"]
 
 # design §5.3, verbatim — the verification-hint regexes (single source of
 # truth; tests pin the pattern strings). Scanned against RAW FULL TEXT
@@ -1164,3 +1165,290 @@ def derive_verifications(events, raw_sweep, meta_sweep):
                         "strength": "inferred"},
             })
     return records
+
+
+# ------------------------------------------------- derive_sdd_evidence (T1)
+
+# v0.0.8.1 Task 1 (design 2026-12-05-argus-v0081 §2.2 + controller ruling
+# v0081-T1): query-time SDD EVIDENCE derivation for ONE run — a pure view
+# like steps/hints/verifications (never stored, never part of an
+# interpretation revision — the v0.0.6 lesson 「讀 record 必失真」: the
+# record plane would freeze a judgment the facts can re-derive). The
+# derivation carries ZERO methodology vocabulary: every path, line,
+# script and channel grammar is a row of argus/evidence_grammar.py (R15
+# placement law, extended to the evidence plane).
+#
+# EVIDENCE LAW (design §1, owner 12/05 canonical): what an agent SAYS is
+# not evidence; what a superpowers skill LANDS in a contract file is.
+# Three strengths, from the fact stream alone:
+#   mechanical   — registered script invoked (command face) with a GREEN
+#                  result pairing (structured exit_code == 0, else the
+#                  live-arm status "ok") — owner ruling 1A: a `task-done`
+#                  appends its ledger line inside the script, so the
+#                  call+result PAIRING is the carrier plane; no write
+#                  event is invented for what the plane cannot show.
+#   file-landed  — channel 1: a write-semantic tool_call on a contract
+#                  path whose payload CONTENT carries a ledger-line hit;
+#                  channel 2: an append command (cat/tee/printf/echo >>)
+#                  whose VERBATIM bytes target a contract path AND carry a
+#                  ledger-line hit (SDD convention appends ledgers by
+#                  heredoc — this repo's own V-cycle ledger is the proof).
+#                  Redirect to a NON-contract path declares NOTHING.
+#   claim-only   — the same line grammar in assistant prose only:
+#                  self_reported, rides status not_observed, NEVER
+#                  promotes (ADR-0002).
+# Conflict law (owner ruling 4A): claims and ledger lines render DUAL —
+# both ship, graded, in seq order; no cause attribution (4A doctrine).
+# Attribution law (owner ruling 2A): an observation counts in the run
+# whose events carry it; this face sees only THIS run's stream.
+
+#: strength precedence for the dedup of one line seen on several channels
+_STRENGTH_RANK = {"mechanical": 2, "file-landed": 1, "claim-only": 0}
+
+#: per-task status law, the grammar table's mapping (no vocabulary here)
+TASK_STATUS = _ev.TASK_STATUS_LAW
+
+#: sentinel: "caller passed no explicit task attribution"
+_UNSET = object()
+
+
+def _message_text(ev, twin):
+    """The assistant-message text, twin-first (§Full-Text: the canonical
+    text is a 500-char excerpt plane; the raw twin carries the whole)."""
+    payload = ev.get("payload") or {}
+    text = None
+    if twin is not None and _is_row(twin) and "payload" not in twin:
+        text = twin.get("content")
+    elif twin is not None and isinstance(twin.get("payload"), dict):
+        text = twin["payload"].get("text")
+    return text if isinstance(text, str) else payload.get("text")
+
+
+def _call_args_full(ev, twin):
+    """The COMPLETE structured arguments dict of a tool_call, evidence-
+    first exactly like _call_command's command face (row twin's
+    tool_calls[].function.arguments, then the event-shape twin's
+    args_excerpt, then the canonical excerpt). None when no structured
+    args exist — such a call declares NOTHING (不抽不猜; a prose mention is
+    claim territory, never a carrier)."""
+    payload = ev.get("payload") or {}
+    name = str(payload.get("name", ""))
+    if twin is not None and _is_row(twin) and "tool_calls" in twin:
+        try:
+            calls = json.loads(twin["tool_calls"]) \
+                if isinstance(twin["tool_calls"], str) else twin["tool_calls"]
+        except (ValueError, TypeError):
+            return None
+        if isinstance(calls, list):
+            for entry in calls:
+                if not isinstance(entry, dict):
+                    continue
+                fn = entry.get("function")
+                if not isinstance(fn, dict) or fn.get("name") != name:
+                    continue
+                args = fn.get("arguments")
+                if isinstance(args, str):
+                    try:
+                        args = json.loads(args)
+                    except (ValueError, TypeError):
+                        args = None
+                return args if isinstance(args, dict) else None
+        return None
+    if twin is not None and isinstance(twin.get("payload"), dict):
+        args = _parse_jsonish(twin["payload"].get("args_excerpt"))
+        if args is not None:
+            return args
+    return _parse_jsonish(payload.get("args_excerpt"))
+
+
+def _green_of(result, twin_of, meta_of):
+    """The mechanical GREEN test of one paired result (owner ruling 1A):
+    the structured exit_code == 0 wins (single-direction, R9/R14'); a
+    live-arm status carrier answers for the historical twin's absence.
+    True / False / None — None == the outcome was NEVER OBSERVED (missing
+    result or silent carriers): absence is never a default green."""
+    if result is None:
+        return None, None
+    facts = _twin_facts(twin_of(result))
+    ec = facts["exit_code"]
+    if ec is not None:
+        return ec == 0, ec
+    s = meta_of(result).get("status")
+    if isinstance(s, str) and s.lower() in _STATUS_VERDICT:
+        return _STATUS_VERDICT[s.lower()] == "passed", None
+    return None, None
+
+
+def _task_of(hit_text, path):
+    """Evidence attribution by VERBATIM grammar: the Task N named by the
+    line itself wins; else the task-N named by the contract path; else
+    None (run-level). Never a positional guess."""
+    m = _ev.TASK_N_RE.search(hit_text or "")
+    if m:
+        return int(m.group(1))
+    if isinstance(path, str):
+        m = _ev.PATH_TASK_N_RE.search(path)
+        if m:
+            return int(m.group(1))
+    return None
+
+
+def derive_sdd_evidence(events, raw_sweep, meta_sweep):
+    """Per-task SDD evidence records for ONE run — [] when the run
+    carries NO methodology carrier at all (the wire gate: absent !=
+    empty array; absence means nothing was observed).
+
+    Inputs are PLAIN DATA, the same triple derive_verifications consumes
+    (canonical events, the caller's ONE raw-twin sweep, event metadata) —
+    a second raw read is the standing review red-flag (C7 discipline).
+
+    Output, task_n ascending with the run-level (None) record first:
+
+      {task_n, status: mechanical|file-landed|not_observed,
+       lines: [{kind, text, text_digest, strength: file-landed|
+                claim-only, path, event_id, raw_ref, ts}],
+       script_runs: [{script, green: bool|null, exit_code,
+                      event_id, result_event_id, raw_ref, ts}]}
+
+    A line seen on several channels dedups to its STRONGEST observation
+    (first occurrence wins on ties); script_runs ship verbatim, green
+    None meaning the pairing never answered. status law: a green script
+    run -> mechanical; else a file-landed line -> file-landed; else
+    not_observed (claims alone NEVER promote, ADR-0002; red/unanswered
+    runs alone also never promote — 缺資料 != 通過)."""
+    evs = _seq_sorted(events)
+    if not evs:
+        return []
+    root = str(evs[0]["trace"]["run_id"])
+
+    def twin_of(ev):
+        return _twin_of(raw_sweep.get(ev["event_id"]))
+
+    def meta_of(ev):
+        meta = meta_sweep.get(ev["event_id"])
+        return meta if isinstance(meta, dict) else {}
+
+    streams: dict[str, list] = {}
+    for ev in evs:
+        wid = str(ev["trace"].get("worker_id") or root)
+        streams.setdefault(wid, []).append(ev)
+
+    lines: list[dict] = []
+    runs: list[dict] = []
+
+    def add_line(hit, strength, path, ev, task_n=_UNSET):
+        lines.append({
+            "task_n": (_task_of(hit["text"], path) if task_n is _UNSET
+                       else task_n),
+            "kind": hit["kind"], "text": hit["text"],
+            "text_digest": _ev.digest(hit["text"]), "strength": strength,
+            "path": path, "event_id": ev["event_id"],
+            "raw_ref": ev["source"]["raw_ref"], "ts": ev.get("occurred_at"),
+            "_seq": ev["seq"],
+        })
+
+    # ---- command face: script registry (mechanical) + append channel
+    for wid in sorted(streams, key=lambda w: streams[w][0]["seq"]):
+        for slot in _pair_stream(streams[wid], twin_of, meta_of, wid):
+            call = slot["call"]
+            cmd = _call_command(call, twin_of(call))
+            if cmd is None:
+                continue        # no structured command: declares nothing
+            script = _ev.script_of_command(cmd)
+            if script is not None:
+                green, ec = _green_of(slot["result"], twin_of, meta_of)
+                runs.append({
+                    "task_n": _ev.script_task_n(cmd, script),
+                    "script": script, "green": green, "exit_code": ec,
+                    "event_id": call["event_id"],
+                    "result_event_id": (slot["result"]["event_id"]
+                                        if slot["result"] is not None
+                                        else None),
+                    "raw_ref": call["source"]["raw_ref"],
+                    "ts": call.get("occurred_at"), "_seq": call["seq"],
+                })
+            ap = _ev.classify_append(cmd)
+            if ap is not None:      # channel 2: verbatim bytes carry the
+                for hit in _ev.matched_ledger_lines(cmd):
+                    add_line(hit, "file-landed", ap["path"], call)
+
+    # ---- write face, channel 1: contract path + content line hits
+    for ev in evs:
+        if ev["kind"] != "tool_call":
+            continue
+        name = str((ev.get("payload") or {}).get("name", ""))
+        row = next((r for r in _ev.WRITE_CHANNELS if r["tool"] == name),
+                   None)
+        if row is None or not row["path_keys"]:
+            continue            # unknown tool or documented negative
+        args = _call_args_full(ev, twin_of(ev))
+        if args is None:
+            continue
+        path = next((args[k] for k in row["path_keys"]
+                     if isinstance(args.get(k), str) and args[k]), None)
+        if not (isinstance(path, str) and path
+                and _ev.SDD_CONTRACT_PATH_RE.search(path)):
+            continue            # off-contract: declares NOTHING
+        content = "\n".join(args[k] for k in row["content_keys"]
+                            if isinstance(args.get(k), str))
+        for hit in _ev.matched_ledger_lines(content):
+            add_line(hit, "file-landed", path, ev)
+
+    # ---- claim face: assistant prose, COMPLETION-CLASS forms only
+    # (design §3 non-goal 6: no chat NLP — the negative judgment is
+    # 「有宣稱無承載」, never a full-ledger echo); never promotes. A
+    # claim line verbatim-identical to a file-carried line collapses into
+    # that record by digest (strongest wins); a DIFFERENT claim about the
+    # same task renders DUAL beside the file rows (ruling 4A).
+    for ev in evs:
+        if ev["kind"] != "message":
+            continue
+        if (ev.get("payload") or {}).get("role") != "assistant":
+            continue
+        for hit in _ev.matched_claims(_message_text(ev, twin_of(ev))):
+            add_line(hit, "claim-only", None, ev, task_n=hit["task_n"])
+
+    # ---- dedup one line across channels: strongest, then earliest seq
+    best: dict[tuple, dict] = {}
+    for rec in sorted(lines, key=lambda r: r["_seq"]):
+        key = (rec["task_n"], rec["kind"], rec["text_digest"])
+        cur = best.get(key)
+        if cur is None or (_STRENGTH_RANK[rec["strength"]]
+                           > _STRENGTH_RANK[cur["strength"]]):
+            best[key] = rec
+    lines = sorted(best.values(), key=lambda r: r["_seq"])
+    for rec in runs:
+        rec.pop("_seq", None)
+    for rec in lines:
+        rec.pop("_seq", None)
+
+    # ---- per-task records, conflict-law DUAL rendering (ruling 4A).
+    # Absence law: no observation at all -> [] -> the wire key stays
+    # ABSENT (absent != empty array, iron law 2). The methodology gate
+    # (EVIDENCE_METHODOLOGIES, applied by the caller) is what keeps a
+    # run outside the evidence-grammar roster from ever paying this
+    # face — inside a recognized run, prose-only claims DO render,
+    # graded claim-only / status not_observed (design §1: a claim
+    # without a carrier is VISIBLE and believed zero).
+    buckets: dict = {}
+    for rec in lines:
+        buckets.setdefault(rec["task_n"], {"lines": [], "runs": []})
+        buckets[rec["task_n"]]["lines"].append(
+            {k: v for k, v in rec.items() if k != "task_n"})
+    for rec in runs:
+        buckets.setdefault(rec["task_n"], {"lines": [], "runs": []})
+        buckets[rec["task_n"]]["runs"].append(
+            {k: v for k, v in rec.items() if k != "task_n"})
+    out = []
+    for task_n in sorted(buckets, key=lambda t: (t is not None,
+                                                 t if t is not None else 0)):
+        b = buckets[task_n]
+        if any(g["script"] and g["green"] is True for g in b["runs"]):
+            status = TASK_STATUS["mechanical"]
+        elif any(l["strength"] == "file-landed" for l in b["lines"]):
+            status = TASK_STATUS["file-landed"]
+        else:
+            status = TASK_STATUS["claim-only"]
+        out.append({"task_n": task_n, "status": status,
+                    "lines": b["lines"], "script_runs": b["runs"]})
+    return out

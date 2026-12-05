@@ -245,8 +245,29 @@ REDLINE_SENTINELS = {
     # required-list zero-diff law still holds. Event Protocol, events.py,
     # storage DDL, ingest.py, collector/: zero diff. Re-pin hash =
     # sha256sum of the working file at this commit.
+    # storage DDL, ingest.py, collector/: zero diff. Re-pin hash =
+    # sha256sum of the working file at this commit.
+    # RE-PIN v0.0.8.1 T1 (this blade, per the protocol above): the ONLY
+    # legitimate openapi edits are the OWNER-approved SDD-evidence
+    # ADDITIVE touch (design 2026-12-05-argus-v0081 §2.3/§2.5, controller
+    # ruling v0081-T1): RunDetail +`sdd_evidence` (OPTIONAL READ key,
+    # array of the THREE new components SddTaskEvidence/SddEvidenceLine/
+    # SddScriptRun) + the amendment paragraph in the RunDetail
+    # description. required lists UNCHANGED everywhere (R7 — proven by
+    # tests/test_v008_usage.py::test_openapi_required_lists_zero_diff_vs_base);
+    # the three new components joined the frozen-aggregate exclusion
+    # roster as V0081_T1_NEW_COMPONENTS in tests/test_contracts.py
+    # (additive: they never existed at BASE, the aggregate digest is NOT
+    # re-pinned and still proves every pre-existing component
+    # byte-identical vs BASE 7a91152). Pure-additive proof: `git diff
+    # ea8ec66 -- <this file>` carries ZERO '-' content lines (the RunDetail
+    # description insertion point adds one ' ' continuation-context line
+    # in the unified diff but no '-' content). Event Protocol, events.py,
+    # storage DDL, ingest.py, sse.py, collector/, normalizers/: zero
+    # diff — pinned by tests/test_v0081_evidence.py::test_redline_files_
+    # zero_diff_vs_base (red line §2.6: this version is a PURE READ plane).
     "contracts/argus.openapi.yaml":
-        "1a370048ad05f904826c098bda9019579f85ba57e6f9a1daee82846b9edada78",
+        "041871c093e7f4c82f473af0125e0c68f931b842b177fd868fd08d5f96c27854",
     "argus/backend/normalizers/maps/hermes.toml":
         "5c1b33c148a59081d9c8d0768b3bc1cde8a0feae6e0a79c8b2df34334974fe27",
 }
