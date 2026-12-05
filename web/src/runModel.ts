@@ -422,6 +422,15 @@ export function filterRawEvents<
   });
 }
 
+/** v2-review MEDIUM-1: the rows VISIBLY carry timestamps but F-R4-R2 keeps
+ *  the clock out of the searchable fields — a clock-shaped query therefore
+ *  lands on a zero-hit state that reads like a broken search. This pure
+ *  string probe (no time parsing, no clock arithmetic — a regex over the
+ *  typed text only) lets the zero-hit copy say so explicitly. */
+export function queryLooksLikeClock(query: string): boolean {
+  return /\d{1,2}:\d{2}/.test(query);
+}
+
 /** Dropdown option set: the DISTINCT kinds of the loaded events, verbatim,
  *  sorted for a stable list (a display convention, not a derivation). */
 export function distinctEventKinds(events: readonly { kind: string }[]): string[] {

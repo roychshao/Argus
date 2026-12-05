@@ -106,6 +106,16 @@ describe("V2 six-zone reading order (design §7.2 — review §2 canonical)", ()
       expect(at, `Section label ${l} out of order`).toBeGreaterThan(prev);
       prev = at;
     }
+    // v2-review MINOR-2: the Artifacts heading rides the LANE's own face
+    // (laneHeading() in ArtifactLane.tsx), not a Section label here, so the
+    // five-label law left a hole. Belt-and-braces: pin the heading string
+    // at its source and the lane mount's position BETWEEN Methodology and
+    // Verification, closing the total order over all six zones.
+    const lane = stripComments(readSrc("./ArtifactLane.tsx"));
+    expect(lane).toContain('export function laneHeading(): string { return "Artifacts"; }');
+    const laneMount = rd.indexOf("<ArtifactLane");
+    expect(laneMount).toBeGreaterThan(rd.indexOf('label="Methodology"'));
+    expect(laneMount).toBeLessThan(rd.indexOf('label="Verification"'));
     // the events stream testid sits after the verification-zone hook:
     expect(rd.indexOf('data-testid="events-page"')).toBeLessThan(rd.length); // once:
     expect((rd.match(/data-testid="events-page"/g) ?? []).length).toBe(1);
@@ -163,6 +173,10 @@ describe("collision-free shape laws (the MUST-fix <=400px pane, CSS faces)", () 
       expect(rd, `tone literal ${t} missing — it would purge out of the build`).toContain(`"${t}"`);
       expect(theme, `tone rule ${t} missing from theme.css`).toMatch(new RegExp(`\\.${t}\\s*{`));
     }
+    // v2-review MINOR-1: presence alone is not the law — a DYNAMIC
+    // `wt-tone-${x}` template added anywhere in the view would purge even
+    // while the WT_TONE map survives, so the template shape is pinned OUT.
+    expect(rd).not.toMatch(/wt-tone-\$\{/);
   });
   it("narrow containers fold the companion rail into the spine (container clone of the 639px media law)", () => {
     // V2 note: the rail's CONTAINER face is unchanged — it just lives in
@@ -221,6 +235,10 @@ describe("V2 zone-6 search + selects (review §2.6)", () => {
     expect(rd).toContain('data-testid="v2-filter-kind"');
     expect(rd).toContain('data-testid="v2-filter-worker"');
     expect(rd).toMatch(/const visible = filterRawEvents\(shown, v2\);/);
+    // v2-review MEDIUM-2: pin the FILTER LITERAL itself — a mutant
+    // `const v2 = { query: "", … }` (box ships, filters nothing) survived
+    // 711/711 because only the call site was pinned.
+    expect(rd).toMatch(/const v2: RawEventFilter = \{ query, kind: kindFilter, workerId: workerFilter \};/);
     expect(rd).toMatch(/\{visible\.map\(/);
     // stage narrowing composes BEFORE the free-text pass (the pinned
     // carrier line still feeds `shown`):
@@ -231,6 +249,15 @@ describe("V2 zone-6 search + selects (review §2.6)", () => {
     expect(rd).toContain("client-side passes over the loaded pages only");
     expect(rd).toContain("The event clock is not a search field");
     expect((rd.match(/data-testid="v2-filter-scope"/g) ?? []).length).toBe(1);
+  });
+  it("zero hits + a clock-shaped query says so (v2-review MEDIUM-1)", () => {
+    // The law is unchanged — the view adds a DISCLOSURE, never a search:
+    // the hint is gated on the same zero-hit + filtersActive state and
+    // routes through the pure string probe (no Date primitive in the view).
+    expect((rd.match(/data-testid="v2-clock-hint"/g) ?? []).length).toBe(1);
+    expect(rd).toMatch(/visible\.length === 0 && filtersActive &&\s*queryLooksLikeClock\(query\)/);
+    expect(rd).toContain("the event clock is not a search field");
+    expect(rd).not.toMatch(/Date\.parse|new Date|Date\.now/);
   });
   it("the inline inspector is the SECONDARY tier: caption type step + soft ink + accent rule (CSS face)", () => {
     const sec = theme.match(/\.rd-secondary\s*{[^}]*}/)?.[0] ?? "";

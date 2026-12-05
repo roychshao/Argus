@@ -6,7 +6,7 @@
 
 import { describe, it, expect } from "vitest";
 import { deriveRunTiming, deriveRunStatus, distinctEventKinds,
-  distinctEventWorkers, eventSearchText, filterRawEvents, runLevelGoals,
+  distinctEventWorkers, eventSearchText, filterRawEvents, queryLooksLikeClock, runLevelGoals,
   runLevelModels, runLevelWorkers, timelineRows } from "./runModel";
 import { HONESTY_SENTENCE } from "./views/InterpretationPanel";
 import { shortId } from "./evidence";
@@ -551,6 +551,28 @@ describe("filterRawEvents — search + kind + worker passes over loaded pages", 
     expect(distinctEventKinds(evs)).toEqual(["message", "tool_use"]);
     expect(distinctEventWorkers(evs)).toEqual(["w-1", "w-2"]); // null carrier absent
     expect(distinctEventWorkers([])).toEqual([]);
+  });
+});
+
+describe("queryLooksLikeClock — the zero-hit clock probe (v2-review MEDIUM-1)", () => {
+  it("clock-shaped text probes TRUE", () => {
+    expect(queryLooksLikeClock("06:00")).toBe(true);
+    expect(queryLooksLikeClock("6:04")).toBe(true);
+    expect(queryLooksLikeClock("T03:04:05")).toBe(true);
+    expect(queryLooksLikeClock("ran at 12:30 ok")).toBe(true);
+  });
+  it("ordinary field searches probe FALSE (no false alarm)", () => {
+    expect(queryLooksLikeClock("")).toBe(false);
+    expect(queryLooksLikeClock("delegate")).toBe(false);
+    expect(queryLooksLikeClock("seq 3")).toBe(false);
+    expect(queryLooksLikeClock("b.json")).toBe(false);
+    expect(queryLooksLikeClock("w-2")).toBe(false);
+  });
+  it("it CHANGES NO FILTERING — a clock query still matches by searchable text", () => {
+    // The probe is disclosure-only: filterRawEvents stays the single gate.
+    const evs = [v2ev({ seq: 7, kind: "tool_use", payload: { name: "12:30" } })];
+    expect(queryLooksLikeClock("12:30")).toBe(true);
+    expect(filterRawEvents(evs, { query: "12:30", kind: "", workerId: "" })).toHaveLength(1);
   });
 });
 

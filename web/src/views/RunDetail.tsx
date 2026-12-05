@@ -77,6 +77,7 @@ import { useDatasourceEntries } from "../endpointSync";
 import {
   assignLabelRows, deriveRunStatus, deriveRunTiming, distinctEventKinds,
   distinctEventWorkers, eventDensity, eventMatchesStage, filterRawEvents,
+  queryLooksLikeClock,
   runLevelGoals, runLevelModels, runLevelWorkers, stageFilterTally, timelineRows,
   timelineTrack,
   type RawEventFilter, type TimelineRow, type TrackSegment, type TimelineTrack,
@@ -706,6 +707,16 @@ function EventsSection({ ds, runId, stage, onClearStage }:
                 ? "No loaded events match the search / filters — the next pages may carry more."
                 : "No canonical events to list for this run yet."}
         </p>
+      )}
+      {loaded && visible.length === 0 && filtersActive &&
+        queryLooksLikeClock(query) && (
+          // v2-review MEDIUM-1: rows visibly carry timestamps, so the
+          // natural query is the forbidden one — the zero-hit state says
+          // so instead of reading as a broken search. No time-window is
+          // added: F-R4-R2 stands.
+          <p className="text-sm text-ink" role="note" data-testid="v2-clock-hint">
+            Your search looks like a time. Rows display their clock, but the event clock is not a search field — the searchable text is kind, name, status, seq and raw_ref.
+          </p>
       )}
       <ul className="ev-list">
         {visible.map((e) => <EventRow key={e.event_id} event={e} />)}
