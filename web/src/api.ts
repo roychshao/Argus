@@ -350,10 +350,15 @@ export interface BottleneckFace {
 
 export interface TrendBucket {
   ts: string; // bucket start, UTC ISO floored to the granularity
-  /** null == carrier-less bucket (a 0 would claim an observed zero). */
+  /** v0.0.8 V-T (§7.5a): count columns carry TRUE numbers for every
+   *  bucket in range — an event-less bucket is an OBSERVED zero of this
+   *  datasource-window (null stays type-legal for pre-V-T payloads and
+   *  is then rendered as an unobserved gap, never a zero). */
   runs_n: number | null;
   failed_n: number | null;
   tool_calls: number | null;
+  /** tokens keep absent != 0: null == NO usage fact observed — the
+   *  chart bridges across, it never zero-fills. */
   tokens_in: number | null;
   tokens_out: number | null;
 }
@@ -361,6 +366,9 @@ export interface TrendBucket {
 export interface TrendsFace {
   granularity: "hour" | "day"; // span law over the window face (<=7d = hour)
   buckets: TrendBucket[];
+  /** V-T I-3 ledger: runs whose START cannot be bucketed (present iff
+   *  > 0; sum(runs_n) + unbucketed_runs == totals.runs). */
+  unbucketed_runs?: number;
 }
 
 export interface TokensFace {

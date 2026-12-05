@@ -2026,21 +2026,36 @@ components:
             v0.0.8 T2 ADDITIVE — read-time time series over the window
             face's observed span (never wall-clock now): granularity is
             "hour" when span <= 7 days, "day" beyond. EVERY bucket in
-            range ships, including empty ones (empty buckets surface as
-            they are). A bucket containing at least one canonical event
-            carries TRUE counts (0 == observed absence); a carrier-less
-            bucket is all-null — a 0 would claim an observation that
-            never happened. runs_n/failed_n follow the run's START
-            (cohort law: the sums equal totals.runs /
+            range ships, including empty ones. v0.0.8 V-T (§7.5a owner
+            ruling): the COUNT columns (runs_n/failed_n/tool_calls) are
+            TRUE numbers for every bucket — an event-less bucket carries
+            an observed 0 of this datasource-window (the cohort is the
+            whole store and the identity sum(runs_n) +
+            unbucketed_runs == totals.runs holds; datasource scope
+            honesty rides the header's datasource identity). The TOKEN
+            columns keep absent != 0: no usage fact in the bucket is
+            null, never a zero (T1 law — history before v0.0.8 is
+            ALL-null here, which is the CORRECT output; the UI carries
+            the visual continuity with a labelled dashed bridge, which
+            is visual, NOT data, continuity). runs_n/failed_n follow
+            the run's START (cohort law: the sums equal totals.runs /
             totals.by_status.failed); tool_calls and the token columns
-            bucket by the events' OWN time. token columns are null
-            unless a usage-bearing run_status fact lands in the
-            bucket (T1 absent != 0 — history before v0.0.8 is ALL-null
-            here, which is the CORRECT output, not a bug).
+            bucket by the events' OWN time.
           properties:
             granularity:
               type: string
               enum: [hour, day]
+            unbucketed_runs:
+              type: integer
+              minimum: 0
+              description: >-
+                v0.0.8 V-T ADDITIVE (optional — present ONLY when > 0,
+                the absence == not-asserted wire discipline): runs whose
+                START stamp is missing or unparseable and therefore
+                cannot be placed in any bucket (store-door corpora
+                only; /ingest ISO-validates upstream). Completes the
+                cohort identity sum(runs_n) + unbucketed_runs ==
+                totals.runs. Never a silently dropped run.
             buckets:
               type: array
               items:

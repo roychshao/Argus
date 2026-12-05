@@ -145,12 +145,31 @@ function PhaseStatusChip({ status }: { status: RailPhase["status"] }) {
   );
 }
 
-function spanMs(span: RailPhase["span"]): number | null {
-  if (!span || !span.start || !span.end) return null;
+// V-T carry N-3 (design §7.1): the rail's phase span PASSES THROUGH the
+// contract's RAW lexicographic min/max stamps (steps.py is red-line zero-
+// diff) — with MIXED-OFFSET corpora span.end can be chronologically
+// BEFORE span.start. Any duration derived CLIENT-SIDE obeys the same
+// classification law as the backend helper: a NEGATIVE delta is INVALID
+// — never formatted as a negative number, never borrowed as the missing
+// or the zero face (three ledgers: missing ≠ 0 ≠ invalid).
+const SPAN_INVALID_TEXT = "clock skew";
+// exported for V-T pins (component-internal law, same repo pattern as
+// TREND_GRANULARITY_WORD): the rail's duration faces must be testable
+// without rendering the full workflow view.
+export function spanLedger(span: RailPhase["span"]): { ms: number | null; invalid: boolean } {
+  if (!span || !span.start || !span.end) return { ms: null, invalid: false };
   const a = Date.parse(span.start);
   const b = Date.parse(span.end);
-  return Number.isNaN(a) || Number.isNaN(b) ? null : b - a;
+  if (Number.isNaN(a) || Number.isNaN(b)) return { ms: null, invalid: false };
+  return b < a ? { ms: null, invalid: true } : { ms: b - a, invalid: false };
 }
+
+export function pdurBadge(span: RailPhase["span"]): string {
+  const l = spanLedger(span);
+  return l.invalid ? SPAN_INVALID_TEXT : fmtDur(l.ms);
+}
+
+export const SPAN_INVALID_WORD = SPAN_INVALID_TEXT; // pin-visible ledger word
 
 function fmtDur(ms: number | null): string {
   if (ms === null) return TIME_MISSING_TEXT;
@@ -263,7 +282,7 @@ function RailNode({ p, active, onSelect, rootId, isPre }:
       {glyph}
       <span className="sp-col">
         <span className="sp-pname" title={p.phase}>{p.phase}</span>
-        <span className="sp-pdur">{p.phase === BOOTSTRAP_GROUP ? "" : fmtDur(spanMs(p.span))}</span>
+        <span className="sp-pdur">{p.phase === BOOTSTRAP_GROUP ? "" : pdurBadge(p.span)}</span>
         <span className="sp-pword">{statusWord(p.status)}</span>
       </span>
       {skillChips}
@@ -498,7 +517,7 @@ function PhaseDrawer({ ds, detail, row, hints, evidenceTotal, onClose, onJumpEvi
     evidenceTotal?: number; onClose: () => void; onJumpEvidence: () => void; onJumpFactStream: () => void }) {
   const n = row.instances.length;
   const evCount = row.instances.filter((i) => Boolean(i.event_id)).length;
-  const ms = spanMs(row.span);
+  const spanFace = spanLedger(row.span);
   return (
     <>
       <div className="sp-dhead">
@@ -508,9 +527,14 @@ function PhaseDrawer({ ds, detail, row, hints, evidenceTotal, onClose, onJumpEvi
         <button type="button" className="sp-x" aria-label="Close phase details" onClick={onClose}>✕</button>
       </div>
       <p className="sp-dsub">
-        {ms !== null
-          ? <>Span: {row.span?.start ? fmtTime(row.span.start) : TIME_MISSING_TEXT} → {row.span?.end ? fmtTime(row.span.end) : TIME_MISSING_TEXT} · elapsed {fmtDur(ms)}</>
-          : <>Duration: {TIME_MISSING_TEXT}</>}
+        {spanFace.ms !== null
+          ? <>Span: {row.span?.start ? fmtTime(row.span.start) : TIME_MISSING_TEXT} → {row.span?.end ? fmtTime(row.span.end) : TIME_MISSING_TEXT} · elapsed {fmtDur(spanFace.ms)}</>
+          : spanFace.invalid
+            // V-T N-3: the raw-lex span INVERTS chronologically (mixed
+            // offsets) — the stamps are real, the MEASUREMENT is not:
+            // its own honest ledger line, never the missing face.
+            ? <>Span: {fmtTime(row.span!.start)} → {fmtTime(row.span!.end)} — the recorded end precedes the start: clock skew, duration invalid (not measured)</>
+            : <>Duration: {TIME_MISSING_TEXT}</>}
         {n > 0 && ` · ${n} instances observed`}
       </p>
       <h3 className="sp-h3">Instance timeline</h3>

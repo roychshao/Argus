@@ -1,10 +1,14 @@
 // trendModel.test.ts — v0.0.8 T5 pins for the PURE trends transform behind
-// views/TrendChart.tsx (RED-first per plan Task 5 Step 1). The chart axis
-// math's classic killers are pinned here: empty buckets, a single bucket,
-// all-null buckets and all-zero buckets must never emit NaN/Infinity, and
-// the null-vs-zero bucket law (T2 face contract) must survive as GEOMETRY
-// the view only maps: gap + hollow marker for a carrier-less bucket, filled
-// point on the baseline for an observed zero.
+// views/TrendChart.tsx (RED-first per plan Task 5 Step 1), UPDATED by the
+// v0.0.8 V-T blade per design §7.5a OWNER ruling (trend-connect): the
+// count series rides TRUE zeros (no nulls from the backend at all), a
+// null is bridged VISUALLY by a dashed segment between the adjacent real
+// points — never left broken, never zero-filled. Pin renewals carry a
+// per-pin reason comment. The chart axis math's classic killers stay
+// pinned here: empty buckets, a single bucket, all-null buckets and
+// all-zero buckets must never emit NaN/Infinity, and a 0 stays a real
+// point ON the baseline — the null-vs-zero distinction moves from
+// "gap in the line" to "dashed bridge vs filled dot".
 import { describe, expect, it } from "vitest";
 import type { TrendBucket, TrendsFace } from "./api";
 import { trendChartModel, niceCeil, bucketLabel } from "./trendModel";
@@ -57,7 +61,10 @@ describe("trendChartModel — degenerations never divide by zero", () => {
     finite(m);
   });
 
-  it("ALL-NULL buckets -> no segments anywhere, hasData false, finite x", () => {
+  it("ALL-NULL buckets -> no segments, no bridges, hasData false, finite x", () => {
+    // V-T renewal: bridges were born with the ruling; an all-null series
+    // has NO real endpoints to connect, so BOTH face lists stay empty —
+    // a bridge into nowhere would draw an unseen claim.
     const m = trendChartModel({
       granularity: "hour",
       buckets: Array.from({ length: 4 }, (_, i) =>
@@ -67,6 +74,7 @@ describe("trendChartModel — degenerations never divide by zero", () => {
     for (const s of m.series) {
       expect(s.hasData).toBe(false);
       expect(s.segments).toEqual([]);
+      expect(s.bridges).toEqual([]);
       expect(s.points.every((p) => p.y === null)).toBe(true);
     }
     expect(m.yMax).toBe(1); // no observed max -> safe floor, never 0-division
@@ -99,22 +107,51 @@ describe("trendChartModel — degenerations never divide by zero", () => {
   });
 });
 
-describe("trendChartModel — null-vs-zero geometry keeps them distinct", () => {
+describe("trendChartModel — §7.5a: true zeros, bridges, and the null ledger", () => {
   const mixed = trendChartModel({
     granularity: "day",
     buckets: [
       b({ ts: "2026-12-01T00:00:00+00:00", runs_n: 2, tool_calls: 4 }),
       b({ ts: "2026-12-02T00:00:00+00:00", runs_n: 0, tool_calls: 0 }),
-      b({ ts: "2026-12-03T00:00:00+00:00" }), // carrier-less: every value null
+      b({ ts: "2026-12-03T00:00:00+00:00" }), // legacy face: every value null
       b({ ts: "2026-12-04T00:00:00+00:00", runs_n: 3, tool_calls: 9 }),
     ],
   });
 
-  it("a null bucket BREAKS the polyline (segments split, never bridged)", () => {
+  it("a null BREAKS the SOLID segments but the line CONTINUES via a bridge", () => {
+    // RENEWED (was "segments split, never bridged"): §7.5a rules the
+    // trend VISUALLY CONTINUOUS — "不連起來怎麼叫 Trend". Solid segments
+    // stay the observed-only runs (a solid stroke across a null would
+    // claim data that was never seen); the null stretch is carried by
+    // exactly ONE dashed bridge joining the adjacent REAL points.
     const runs = mixed.series.find((s) => s.key === "runs_n")!;
     expect(runs.segments).toHaveLength(2);
     expect(runs.segments[0]).toHaveLength(2);
     expect(runs.segments[1]).toHaveLength(1);
+    expect(runs.bridges).toHaveLength(1);
+    const br = runs.bridges[0];
+    expect(br.fromIndex).toBe(1);   // last real point BEFORE the gap
+    expect(br.toIndex).toBe(3);     // first real point AFTER the gap
+    expect(br.x1).toBe(runs.points[1].x);
+    expect(br.y1).toBe(runs.points[1].y);
+    expect(br.x2).toBe(runs.points[3].x);
+    expect(br.y2).toBe(runs.points[3].y);
+    finite(mixed);
+  });
+
+  it("a null-at-the-edge series bridges nothing (no claim into nowhere)", () => {
+    const edge = trendChartModel({
+      granularity: "day",
+      buckets: [
+        b({ ts: "2026-12-03T00:00:00+00:00" }),
+        b({ ts: "2026-12-04T00:00:00+00:00", tokens_in: 5 }),
+        b({ ts: "2026-12-05T00:00:00+00:00", tokens_in: 8 }),
+      ],
+    });
+    const tin = edge.series.find((s) => s.key === "tokens_in")!;
+    expect(tin.bridges).toEqual([]);
+    expect(tin.segments).toHaveLength(1);
+    expect(tin.segments[0]).toHaveLength(2);
   });
 
   it("null bucket point has y === null; zero bucket has y === baselineY", () => {

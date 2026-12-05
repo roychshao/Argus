@@ -1389,11 +1389,18 @@ def stats_view(store: Store) -> dict:
         rework_hotspots counts order_notes by (from_phase, to_phase) —
         a COUNT, never a causal claim.
       * trends — buckets over the `window` span: <= 7 days = hour,
-        > 7 days = day. Runs bucket by START (cohort: sum(runs_n) ==
-        totals.runs, sum(failed_n) == by_status.failed); tool calls and
-        usage facts by their own event time. Every bucket in range
-        SHIPS; a carrier-less bucket is all-null (a 0 would claim an
-        observed zero).
+        > 7 days = day. Runs bucket by START (cohort: sum(runs_n) +
+        unbucketed_runs == totals.runs, sum(failed_n) ==
+        by_status.failed); tool calls and usage facts by their own
+        event time. Every bucket in range SHIPS. v0.0.8 V-T (§7.5a
+        owner ruling): the COUNT columns carry TRUE numbers for every
+        bucket — an event-less bucket is an observed zero of this
+        corpus-window (0 == genuinely nothing started, the cohort is
+        the whole store); the TOKEN columns keep absent != 0 (no
+        usage fact == null — bridged visually, never zero-filled,
+        client side). unbucketed_runs is optional (present iff > 0):
+        store-door runs whose START cannot be placed (see the cohort
+        ledger above).
       * tokens — the T1 usage rollup via the TWIN SELECTION LAW
         (_usage_fact): one run contributes the LAST-BY-SEQ usage-
         CARRYING run_status fact; usage-less twins neither erase it nor
@@ -1430,6 +1437,14 @@ def stats_view(store: Store) -> dict:
     exit_hist: dict[int, int] = {}          # exit_code -> result-EVENT count
     stage_kind_counts: dict[str, int] = {}  # stage_marker stage_kind -> n
     step_dur_by_id: dict[str, list[int]] = {}
+    # v0.0.8 V-T (carry I-3, V1 review): runs whose START cannot be
+    # bucketed (missing or unparseable stamp — reachable only through
+    # the store door; /ingest ISO-validates upstream). They stay OUT of
+    # the cohort lists (never an invented bucket position) but are
+    # LEDGED in trends.unbucketed_runs so the §7.5a identity reads
+    # sum(runs_n) + unbucketed_runs == totals.runs — the cohort law
+    # stays verifiable instead of silently false.
+    unbucketed_runs = 0
     rework_notes: dict[tuple[str, str], int] = {}
     event_times: list[datetime] = []        # every canonical occurred_at
     start_times: list[datetime] = []        # run START cohort
@@ -1468,11 +1483,18 @@ def stats_view(store: Store) -> dict:
                 # run stays out of the cohort lists (honest degradation,
                 # never a 500; /ingest stamps are ISO-validated upstream
                 # in practice, store-level writes are the reachable path).
+                # v0.0.8 V-T (I-3): it is LEDGED, not silently dropped.
                 start_dt = None
             if start_dt is not None:
                 start_times.append(start_dt)
                 if f["status"] == "failed":
                     failed_start_times.append(start_dt)
+            else:
+                unbucketed_runs += 1
+        else:
+            # no start stamp at all (a run with zero events — store-door
+            # only): unplaceable by the cohort law, ledged for the identity.
+            unbucketed_runs += 1
         # worker_perf: EVERY worker group of the run (main excluded —
         # the run's own fold is totals.by_status territory); the status
         # is already the folded last-by-seq worker_status of _facts
@@ -1610,9 +1632,16 @@ def stats_view(store: Store) -> dict:
                         lo = min(stamps, key=_parse_ts)
                         hi = max(stamps, key=_parse_ts)
                     except (TypeError, ValueError):
-                        continue   # no parseable clock: a GAP, never 0
-                    ms = int(round((_parse_ts(hi) - _parse_ts(lo))
-                                   .total_seconds() * 1000))
+                        continue   # an unparseable clock: a GAP, never 0
+                    # v0.0.8 V-T (carry N-2, V1 review): the delta ROUTES
+                    # THROUGH THE HELPER — this was the one numeric
+                    # end-minus-start site outside _duration_state. The
+                    # min/max makes delta < 0 unreachable BY CONSTRUCTION
+                    # (behaviour is bit-identical), but the law's grep
+                    # surface is now the single symbol everywhere.
+                    s_state, ms = _duration_state(lo, hi)
+                    if s_state != DURATION_VALID:
+                        continue   # defensive only — unreachable via min/max
                     step_durations_ms.append(ms)
                     # bottleneck, slowest_stage_p50: per descriptor step
                     # id over the SAME measurable rows the avg reads (the
@@ -1705,23 +1734,33 @@ def stats_view(store: Store) -> dict:
         while cursor <= last:
             nxt = cursor + step
             bucket = {"ts": cursor.isoformat()}
-            if _count_in(event_times, cursor, nxt):
-                bucket.update({
-                    "runs_n": _count_in(start_times, cursor, nxt),
-                    "failed_n": _count_in(failed_start_times, cursor, nxt),
-                    "tool_calls": _count_in(tool_call_times, cursor, nxt),
-                    "tokens_in": _sum_in(token_in_entries, cursor, nxt),
-                    "tokens_out": _sum_in(token_out_entries, cursor, nxt),
-                })
-            else:
-                # carrier-less bucket: 如實出 (the bucket EXISTS), every
-                # value null — a 0 would claim an OBSERVED zero count.
-                bucket.update({"runs_n": None, "failed_n": None,
-                               "tool_calls": None, "tokens_in": None,
-                               "tokens_out": None})
+            # v0.0.8 V-T (design §7.5a, OWNER RULING — "不連起來怎麼叫
+            # Trend"): the carrier-less gate RETIRES for the COUNT
+            # columns. The window is the WHOLE-corpus cohort and the
+            # identity sum(runs_n) == totals.runs already holds, so an
+            # event-less bucket is a TRUE ZERO — this corpus genuinely
+            # started nothing in this window, not an invented number.
+            # (Datasource-scope honesty rides the header's datasource
+            # identity, not the buckets.) The TOKEN columns keep the
+            # T1 law verbatim: NO usage fact == null (真未觀察) — the
+            # 缺≠0 doctrine is carried by the frontend's dashed bridge
+            # (visual continuity, NOT data continuity).
+            bucket.update({
+                "runs_n": _count_in(start_times, cursor, nxt),
+                "failed_n": _count_in(failed_start_times, cursor, nxt),
+                "tool_calls": _count_in(tool_call_times, cursor, nxt),
+                "tokens_in": _sum_in(token_in_entries, cursor, nxt),
+                "tokens_out": _sum_in(token_out_entries, cursor, nxt),
+            })
             buckets.append(bucket)
             cursor = nxt
         trends = {"granularity": granularity, "buckets": buckets}
+    if unbucketed_runs:
+        # I-3 ledger (ABSENT == NOT ASSERTED, the R3b/V1 wire
+        # discipline): present only when >0 so the identity
+        # sum(runs_n) + unbucketed_runs == totals.runs closes on
+        # store-door corpora; every normal corpus ships no key at all.
+        trends["unbucketed_runs"] = unbucketed_runs
     # tokens: the T1 usage facts via the twin selection law (_usage_fact
     # — one contribution per run, double-counted twins impossible).
     token_totals = [usage_sums[k] for k in ("input", "output", "cache_read",

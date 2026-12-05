@@ -222,6 +222,26 @@ describe("hintRows — phase-span association, Unassociated last", () => {
     const rows = hintRows([h({ event_id: "x" }), h({ event_id: "y" })], null);
     expect(rows.map((r) => [r.hint.event_id, r.phase])).toEqual([["x", null], ["y", null]]);
   });
+  it("V-T N-3: a MIXED-OFFSET inverted span matches NOTHING — never a membership claim", () => {
+    // steps.py ships the contract's RAW lexicographic min/max stamps;
+    // with mixed UTC offsets span.end can be chronologically BEFORE
+    // span.start on the wire (events "13:00:00+00:00" and "20:00:00+08:00"
+    // == 12:00Z: the string MIN is 13:00Z, the string MAX is the
+    // chronologically EARLIER 12:00Z — the span INVERTS). The §7.1 law
+    // says INVALID spans never feed aggregates or ranges; containment
+    // here is CHRONOLOGICAL (Date.parse), so an inverted window is
+    // empty by construction — every hint rides Unassociated, honestly,
+    // and NO ts can be claimed "inside" a broken measurement.
+    const inverted = [phase({
+      phase: "skew", instances: [],
+      span: { start: "2026-12-02T13:00:00+00:00", end: "2026-12-02T20:00:00+08:00" },
+    })];
+    const rows = hintRows([
+      h({ event_id: "a", ts: "2026-12-02T12:30:00+00:00" }), // before both
+      h({ event_id: "b", ts: "2026-12-02T12:15:00+00:00" }), // inside the RAW, not the CHRONOLOGICAL
+    ], inverted);
+    expect(rows.map((r) => r.phase)).toEqual([null, null]);
+  });
 });
 
 // ------------------------------------------------------------ wording greps

@@ -193,8 +193,27 @@ REDLINE_SENTINELS = {
     # Pure-additive proof: `git diff 119c368 -- <this file>` carries
     # ZERO '-' content lines (one '+' block-add). Re-pin hash =
     # sha256sum of the working file at this commit.
+    # RE-PIN v0.0.8 V-T (this blade, per the protocol above): the
+    # legitimate openapi edits are (a) the trends DESCRIPTION rewording
+    # to the §7.5a OWNER trend-connect ruling (ledger 12/05: "openapi
+    # description 用語更新 = additive-safe, type 不動" — the carrier-
+    # less null law for the COUNT columns is RETIRED in prose, TRUE
+    # zeros stated instead) — '-'-line accounting = 10 description
+    # PROSE lines, ZERO schema/enum/example change on the bucket face
+    # (types stay ["integer","null"], required lists untouched); and
+    # (b) ONE new OPTIONAL key trends.`unbucketed_runs` (integer,
+    # minimum 0, present iff > 0 — the I-3 cohort-exclusion ledger,
+    # absent == not asserted per the V1/R3b wire discipline).
+    # StatsResponse is already in the frozen-aggregate exclusion roster,
+    # so NO aggregate digest re-pin;
+    # tests/test_contracts.py::test_stats_response_amendment_is_additive_
+    # only and test_v008_usage.py::test_openapi_required_lists_zero_
+    # diff_vs_base still hold (the required-list law never touched the
+    # trends object's OPTIONAL properties). Event Protocol, events.py,
+    # storage DDL, collector/: zero diff. Re-pin hash = sha256sum of
+    # the working file at this commit.
     "contracts/argus.openapi.yaml":
-        "d2f0ecfe30ead055a0a5dce06954a228c80e42dece6e9eb865b3286d100a4904",
+        "8aefca279901b3bb097e859fce407dd70003fa33a5af3daf423f91922ec969a2",
     "argus/backend/normalizers/maps/hermes.toml":
         "5c1b33c148a59081d9c8d0768b3bc1cde8a0feae6e0a79c8b2df34334974fe27",
 }

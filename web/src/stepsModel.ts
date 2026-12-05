@@ -323,6 +323,10 @@ export function hintRows(
       for (const p of phases) {
         const s = ms(p.span?.start);
         const e = ms(p.span?.end);
+        // V-T (N-3, chronology note): the spans are RAW lexicographic
+        // min/max stamps — with mixed offsets an inverted span (e < s)
+        // matches NOTHING here, which IS the §7.1 law (INVALID never
+        // claims membership); the hint rides 未關聯 honestly.
         if (s !== null && e !== null && t >= s && t <= e) {
           phase = p.phase;
           break;
