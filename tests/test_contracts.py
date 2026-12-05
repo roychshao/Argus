@@ -694,8 +694,21 @@ def test_stats_response_amendment_is_additive_only():
     assert sch["required"] == base_required          # (i) byte-identical
     assert sch["additionalProperties"] is False       # (iii) strictness on
     five = {k: sch["properties"][k] for k in base_required}
+    # v0.0.8 V1 declared additive touch (duration-validity law, design
+    # §7.1, owner review 12/05 §1): the duration facet gains ONE optional
+    # key invalid_n. Same exclusion discipline as R3b's nine-minus-key:
+    # the BASE five-property face is the five with that declared addition
+    # stripped — everything else stays byte-frozen by the digest.
+    dur = sch["properties"]["duration"]
+    assert "invalid_n" not in dur.get("required", []), EDITABLE_EXCUSE
+    five["duration"] = {**dur, "properties": {
+        p: v for p, v in dur["properties"].items() if p != "invalid_n"}}
     assert hashlib.sha256(_canon(five).encode()).hexdigest() \
         == BASE_STATS_FIVE_PROPS_SHA256              # (ii) base five frozen
+    # (iii') the V1 addition is an optional non-negative integer — a
+    # negative or null-typed face would contradict the validity law.
+    v1 = dur["properties"]["invalid_n"]
+    assert v1["type"] == "integer" and v1["minimum"] == 0
     for key in ("runs_with_verification", "verification", "rework_count",
                 "tool_calls_total", "avg_step_duration_ms", "missing"):
         assert key in sch["properties"], key

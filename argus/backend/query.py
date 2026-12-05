@@ -334,24 +334,37 @@ def _runtime_of(f: dict) -> set[str]:
     return {e["source"]["runtime"] for e in f["events"]}
 
 
-def _run_duration_ms(f: dict) -> int | None:
-    """THE ONE RUN-DURATION LAW (v0.0.8 R3b, owner ruling B, ledger 12/05):
-    run start -> the MAIN stage's terminal run_status ts, in whole ms.
-    started == _facts["started"] (run_started ts, else first event);
-    ended == the main group's last TERMINAL run_status event ts — the
-    same value the detail face projects as stages[main].ended
-    (done/failed/interrupted/timed_out are terminal; running/none is
-    NOT). Unmeasurable -> None: the caller OMITS the fact (absent != 0,
-    never null-filled) — identical missingness handling on every face.
-    PURE over the facts dict (zero SQL, zero second sweep). stats_view's
-    durations_ms accumulation and _summary_row's OPTIONAL duration_ms
-    both call HERE — exactly two call sites, pinned by
-    tests/test_v008_r3b_duration.py::test_one_law_single_call_site."""
+def _run_duration_validity(f: dict) -> tuple[str, int | None]:
+    """(state, ms) of THE run-duration law for one facts dict — the
+    classification face the stats duration facet reads for invalid
+    accounting (v0.0.8 V1, design §7.1). Same endpoints as
+    _run_duration_ms: run start -> the MAIN stage's terminal
+    run_status ts. THIS is the single home of the main-stage name check
+    (pin: tests/test_v008_r3b_duration.py::test_one_law_single_call_site
+    greps the module for exactly one such comparison)."""
     main = next((s for s in f["stages"] if s["name"] == "main"), None)
-    if f["started"] and main and main["ended"]:
-        return int(round((_parse_ts(main["ended"])
-                          - _parse_ts(f["started"])).total_seconds() * 1000))
-    return None
+    return _duration_state(f["started"],
+                           main.get("ended") if main else None)
+
+
+def _run_duration_ms(f: dict) -> int | None:
+    """THE ONE RUN-DURATION LAW (v0.0.8 R3b, owner ruling B, ledger 12/05;
+    validity classification folded in by V1, design §7.1, 12/05 owner
+    review §1): run start -> the MAIN stage's terminal run_status ts, in
+    whole ms. started == _facts["started"] (run_started ts, else first
+    event); ended == the main group's last TERMINAL run_status event ts —
+    the same value the detail face projects as stages[main].ended
+    (done/failed/interrupted/timed_out are terminal; running/none is
+    NOT). Unmeasurable -> None via _duration_state: INVALID (clock skew:
+    delta < 0, or existing-but-unparseable endpoints) and UNMEASURED
+    (missing/null endpoints) are BOTH excluded — the caller OMITS the
+    fact (absent != 0, never null-filled; zero is a valid measurement) —
+    identical missingness handling on every face. PURE over the facts
+    dict (zero SQL, zero second sweep). stats_view's durations_ms
+    accumulation and _summary_row's OPTIONAL duration_ms both call HERE —
+    exactly two call sites, pinned by
+    tests/test_v008_r3b_duration.py::test_one_law_single_call_site."""
+    return _run_duration_validity(f)[1]
 
 
 def list_runs_page(store: Store, *, runtime: str | None = None,
@@ -1121,8 +1134,69 @@ def interpretation_view(store: Store, run_id: str) -> dict:
 
 def _parse_ts(value: str) -> datetime:
     """ISO-8601 occurred_at -> aware datetime for ORDERED comparison.
-    Lexicographic string order is NOT timestamp order across offsets."""
-    return datetime.fromisoformat(value)
+    Lexicographic string order is NOT timestamp order across offsets.
+
+    DURATION/TIME VALIDITY LAW (v0.0.8 V1, design §7.1 — the law's ONE
+    documented home; every time consumer in this module reads through
+    HERE):
+      * a NAIVE stamp is UTC at read time (tzinfo absent == +00:00).
+        This dissolves the F-T2-R12 observation: naive/aware mixes and
+        mixed offsets never raise on ORDERED comparison — the returned
+        datetimes are always aware, so every ordering (min/max, bucket
+        membership, until-walk) uses the SAME normalization.
+      * the law is READ-TIME ONLY: stored raw/canonical events are never
+        rewritten (ADR-0001); the fix lives in the derivation path, so
+        every face of one corpus agrees without touching the planes.
+      * duration validity classification (valid ⇔ both endpoints parse
+        AND delta_ms >= 0; delta < 0 == INVALID clock skew; missing /
+        null / unparseable endpoint == UNMEASURED; zero == a VALID
+        real measurement) is the single site _duration_state below —
+        every duration consumer calls IT, none re-derives.
+    Raises TypeError (non-str) / ValueError (unparseable str) — callers
+    classify, never crash a face: an unparseable stamp is absent data.
+    """
+    dt = datetime.fromisoformat(value)
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)     # naive == UTC (law)
+    return dt
+
+
+#: The three outcomes of the validity law — one shared vocabulary.
+DURATION_VALID, DURATION_INVALID, DURATION_UNMEASURED = (
+    "valid", "invalid", "unmeasured")
+
+
+def _duration_state(start, end) -> tuple[str, int | None]:
+    """THE DURATION-VALIDITY CLASSIFICATION (v0.0.8 V1, design §7.1;
+    owner review 12/05 §1 unblocks the negative-span guard registered
+    by the R3b review as a v-next candidate — fixing it now is
+    authorized by instruction, not drift).
+
+    (state, ms) for the span start -> end, endpoints as stored:
+      * VALID        — both endpoints present AND parse AND delta_ms >= 0
+                       (zero is a REAL measurement, never dropped);
+      * INVALID      — both endpoints EXIST but the measurement is broken:
+                       delta_ms < 0 (clock skew) or an existing endpoint
+                       that will not parse. Yields NO number: it never
+                       enters any aggregate list (durations, worker/tool/
+                       step durs, trends, bottleneck, p50/avg) — the
+                       stats duration facet counts it separately as
+                       invalid_n;
+      * UNMEASURED   — an endpoint missing/null/absent: honest absence,
+                       same exclusion, distinct accounting.
+    Never an invented value: INVALID and UNMEASURED both return None ms,
+    and no caller may null-fill or zero-fill them.
+    """
+    if not start or not end:
+        return DURATION_UNMEASURED, None
+    try:
+        delta = _parse_ts(end) - _parse_ts(start)
+    except (TypeError, ValueError):
+        return DURATION_INVALID, None
+    ms = int(round(delta.total_seconds() * 1000))
+    if ms < 0:
+        return DURATION_INVALID, None             # clock skew: never a number
+    return DURATION_VALID, ms
 
 
 def _methodology_bucket(rec: dict | None) -> str:
@@ -1190,13 +1264,15 @@ def _tool_perf_rows(events: list[dict]) -> list[dict]:
                     row = open_rows[0]
                     row["_answered"] = True
                     row["ok"] = bool(ev["payload"].get("ok", False))
-                    try:
-                        span = (_parse_ts(ev["occurred_at"])
-                                - _parse_ts(row["_call_ts"]))
-                        row["dur_ms"] = int(round(
-                            span.total_seconds() * 1000))
-                    except (TypeError, ValueError):
-                        pass                    # no clock: not measurable
+                    # v0.0.8 V1 (design §7.1): the SHARED classification —
+                    # an unparseable clock OR a negative span (result
+                    # stamped BEFORE the call — clock skew) leaves dur_ms
+                    # None: no measurement, never a negative number and
+                    # never 0. The call still counts in `calls`/ok_n.
+                    state, ms = _duration_state(row["_call_ts"],
+                                                ev["occurred_at"])
+                    if state == DURATION_VALID:
+                        row["dur_ms"] = ms
     for r in rows:
         r.pop("_answered", None)
         r.pop("_call_ts", None)
@@ -1327,6 +1403,11 @@ def stats_view(store: Store) -> dict:
     by_status = {"done": 0, "running": 0, "failed": 0, "unknown": 0}
     by_methodology: dict[str, int] = {}
     durations_ms: list[int] = []
+    # v0.0.8 V1 (design §7.1): runs whose duration endpoints EXIST but are
+    # INVALID (negative span / unparseable stamp) — a distinct honest
+    # accounting line in the duration facet (invalid_n); they are ALSO
+    # inside missing_n (missing_n stays runs - count, meaning unchanged).
+    duration_invalid_n = 0
     until: str | None = None
     # v0.0.7.1 T5 accumulators (all additive metrics; 缺資料 != 0 — every
     # scalar ships beside its n/missing_n in the `missing` map).
@@ -1374,14 +1455,24 @@ def stats_view(store: Store) -> dict:
         dur = _run_duration_ms(f)
         if dur is not None:
             durations_ms.append(dur)
+        elif _run_duration_validity(f)[0] == DURATION_INVALID:
+            duration_invalid_n += 1           # present-but-broken (V1 law)
         # ---- v0.0.8 T2: trends cohorts (runs are bucketed by START — a
         # run occupies exactly ONE runs_n/failed_n bucket; tool calls and
         # usage facts bucket by their OWN event time).
         if f["started"]:
-            start_dt = _parse_ts(f["started"])
-            start_times.append(start_dt)
-            if f["status"] == "failed":
-                failed_start_times.append(start_dt)
+            try:
+                start_dt = _parse_ts(f["started"])
+            except (TypeError, ValueError):
+                # v0.0.8 V1: an unparseable START cannot be bucketed — the
+                # run stays out of the cohort lists (honest degradation,
+                # never a 500; /ingest stamps are ISO-validated upstream
+                # in practice, store-level writes are the reachable path).
+                start_dt = None
+            if start_dt is not None:
+                start_times.append(start_dt)
+                if f["status"] == "failed":
+                    failed_start_times.append(start_dt)
         # worker_perf: EVERY worker group of the run (main excluded —
         # the run's own fold is totals.by_status territory); the status
         # is already the folded last-by-seq worker_status of _facts
@@ -1392,10 +1483,12 @@ def stats_view(store: Store) -> dict:
             acc = worker_agg.setdefault(stage["status"],
                                        {"runs_n": 0, "durs": []})
             acc["runs_n"] += 1
-            if stage["started"] and stage["ended"]:
-                acc["durs"].append(int(round(
-                    (_parse_ts(stage["ended"])
-                     - _parse_ts(stage["started"])).total_seconds() * 1000)))
+            # v0.0.8 V1 (design §7.1): the SHARED classification — a
+            # clock-skewed (negative) or unparseable worker stream span
+            # never enters durs; the stream still counts in runs_n.
+            w_state, w_ms = _duration_state(stage["started"], stage["ended"])
+            if w_state == DURATION_VALID:
+                acc["durs"].append(w_ms)
         # by_tool: name-FIFO pairing over the run's groups (see
         # _tool_perf_rows — no seq-adjacency assumption anywhere).
         for row in _tool_perf_rows(f["events"]):
@@ -1414,7 +1507,13 @@ def stats_view(store: Store) -> dict:
         if usage is not None:
             n_runs_with_usage += 1
             usage_ts, usage_map = usage
-            usage_dt = _parse_ts(usage_ts)
+            # v0.0.8 V1: a broken usage-fact stamp never 500s the face —
+            # the SUMS (not time-keyed) still land; the trends bucket
+            # entries (time-keyed) are the part that degrades honestly.
+            try:
+                usage_dt = _parse_ts(usage_ts)
+            except (TypeError, ValueError):
+                usage_dt = None
             for field, key in (("input_tokens", "input"),
                                ("output_tokens", "output"),
                                ("cache_read_tokens", "cache_read"),
@@ -1423,10 +1522,11 @@ def stats_view(store: Store) -> dict:
                 val = usage_map.get(field)
                 if isinstance(val, int) and not isinstance(val, bool):
                     usage_sums[key] = usage_sums.get(key, 0) + val
-                    if key == "input":
-                        token_in_entries.append((usage_dt, val))
-                    elif key == "output":
-                        token_out_entries.append((usage_dt, val))
+                    if usage_dt is not None:
+                        if key == "input":
+                            token_in_entries.append((usage_dt, val))
+                        elif key == "output":
+                            token_out_entries.append((usage_dt, val))
             for field, key in (("estimated_cost_usd", "cost_estimated"),
                                ("actual_cost_usd", "cost_actual")):
                 val = usage_map.get(field)
@@ -1435,13 +1535,22 @@ def stats_view(store: Store) -> dict:
                     usage_sums[key] = usage_sums.get(key, 0) + val
         for ev in f["events"]:
             ts = ev["occurred_at"]
-            parsed = _parse_ts(ts)
-            event_times.append(parsed)
-            if until is None or parsed > _parse_ts(until):
-                until = ts
+            # v0.0.8 V1: an unparseable stamp is ABSENT clock — the event
+            # still contributes its COUNT faces (tool_calls_total,
+            # stage_kind facts); only its time-keyed faces (event_times,
+            # until, trends tool-call buckets) degrade honestly. No 500.
+            try:
+                parsed = _parse_ts(ts)
+            except (TypeError, ValueError):
+                parsed = None
+            if parsed is not None:
+                event_times.append(parsed)
+                if until is None or parsed > _parse_ts(until):
+                    until = ts
             if ev["kind"] == "tool_call":
                 tool_calls_total += 1
-                tool_call_times.append(parsed)
+                if parsed is not None:
+                    tool_call_times.append(parsed)
             elif ev["kind"] == "stage_marker":
                 # failure facets, by_stage_kind: a COUNT distribution over
                 # the stage_kind facts that EXIST (no run-outcome claim,
@@ -1630,12 +1739,24 @@ def stats_view(store: Store) -> dict:
               "cost_actual": usage_sums.get("cost_actual"),
               "n_runs_with_usage": n_runs_with_usage,
               "missing_n": runs - n_runs_with_usage}
+    # v0.0.8 V1 (design §7.1): the duration facet — avg/p50/count keep
+    # their EXACT meaning (count == VALID measurements only). invalid_n
+    # is the single additive OPTIONAL key: present iff > 0 runs carried
+    # EXISTING-but-BROKEN endpoints (negative span / unparseable stamp —
+    # clock skew territory). INVALID ⊆ missing_n (missing_n stays
+    # runs - count, unchanged): a broken measurement is missing from the
+    # aggregate AND separately honest about WHY it is missing. Absent
+    # key == zero observed invalid runs (absence == not asserted, the
+    # R3b duration_ms wire discipline).
+    duration_facet = {"avg_ms": (sum(durations_ms) / n) if n else None,
+                      "p50_ms": durations_ms[(n - 1) // 2] if n else None,
+                      "count": n}
+    if duration_invalid_n:
+        duration_facet["invalid_n"] = duration_invalid_n
     return {
         "totals": {"runs": runs, "by_status": by_status},
         "by_methodology": by_methodology,
-        "duration": {"avg_ms": (sum(durations_ms) / n) if n else None,
-                     "p50_ms": durations_ms[(n - 1) // 2] if n else None,
-                     "count": n},
+        "duration": duration_facet,
         "window": {"since": since, "until": until},
         # honest synthetic probe (design §4): dataset ids in the raw store
         # carrying the `demo:` prefix — listed iff present, never faked.

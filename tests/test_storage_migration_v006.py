@@ -177,8 +177,24 @@ REDLINE_SENTINELS = {
     # aggregate still hold; '-'-line accounting = 1 description word.
     # storage.py, interpretation.py, events.py, ingest.py, sse.py,
     # collector/spool.py and the toml map stay byte-zero.
+    # RE-PIN v0.0.8 V1 (this blade, per the protocol above): the ONLY
+    # legitimate openapi edit is the duration-validity law ADDITIVE
+    # touch (design §7.1, owner review 12/05 §1) — StatsResponse.
+    # duration.properties gains ONE optional key `invalid_n` (integer,
+    # minimum 0, absent == zero invalid runs) with its own description
+    # spelling out INVALID ⊆ missing semantics. The duration facet's
+    # required list, existing three properties, description prose and
+    # every OTHER component face are byte-unchanged — proven by
+    # tests/test_contracts.py::test_stats_response_amendment_is_additive_only
+    # (BASE five-property digest with the declared addition stripped).
+    # StatsResponse is already in the frozen-aggregate exclusion roster
+    # (since v0.0.7.1 T5), so NO aggregate digest re-pin. Event
+    # Protocol, events.py, collector/, storage DDL: zero diff.
+    # Pure-additive proof: `git diff 119c368 -- <this file>` carries
+    # ZERO '-' content lines (one '+' block-add). Re-pin hash =
+    # sha256sum of the working file at this commit.
     "contracts/argus.openapi.yaml":
-        "eceb2dcaf0519f0f50ef8266ca7efa0132b5e0895e827967eac4eb0b8a3c1b89",
+        "d2f0ecfe30ead055a0a5dce06954a228c80e42dece6e9eb865b3286d100a4904",
     "argus/backend/normalizers/maps/hermes.toml":
         "5c1b33c148a59081d9c8d0768b3bc1cde8a0feae6e0a79c8b2df34334974fe27",
 }

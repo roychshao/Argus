@@ -1827,6 +1827,22 @@ components:
             count:
               type: integer
               minimum: 0
+            invalid_n:
+              type: integer
+              minimum: 0
+              description: >-
+                v0.0.8 V1 duration-validity law (design §7.1, additive
+                optional key): runs whose duration endpoints EXIST but
+                are INVALID — a negative span (clock skew) or a stamp
+                that will not parse. Such runs contribute NOTHING to
+                avg_ms/p50_ms/count (never a negative number, never a
+                zero-fill). OPTIONAL — absent == zero such runs. INVALID
+                is a SUBSET of missing: missing_n (the run_duration_ms
+                triplet in `missing`) keeps its EXACT meaning, runs
+                minus count, and simply does not distinguish why a run
+                is missing; invalid_n explains part of that same set.
+                Absent endpoints (unterminated/no status) are missing
+                but NOT invalid.
         window:
           type: object
           additionalProperties: false
