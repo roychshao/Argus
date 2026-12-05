@@ -35,6 +35,11 @@ export interface TrendSeriesModel {
   label: string;
   /** tokens.css variable the stroke/fill rides (never a hex literal). */
   colorVar: string;
+  /** R2 (anchor legend law): the runs series is the ONE area-filled line;
+   *  a null dash = solid stroke, a non-null dash = the dashed second
+   *  series treatment. Style metadata only — never a value source. */
+  showArea: boolean;
+  dash: string | null;
   points: TrendPoint[];
   /** maximal runs of consecutive non-null points — a null breaks the
    *  polyline; segments are never bridged across a carrier-less bucket. */
@@ -74,9 +79,10 @@ const PAD = { left: 48, right: 16, top: 16, bottom: 36 };
 // Series roster (declaration order == legend order). The three count
 // series always render when data exists; the token series ride the T1
 // usage facts — pre-v0.0.8 history is honestly all-null (absent != 0).
-const SERIES: Array<{ key: keyof TrendBucket; label: string; colorVar: string }> = [
-  { key: "runs_n", label: "Runs started", colorVar: "var(--color-accent)" },
-  { key: "failed_n", label: "Failed", colorVar: "var(--color-error)" },
+const SERIES: Array<{ key: keyof TrendBucket; label: string; colorVar: string;
+                      showArea?: boolean; dash?: string }> = [
+  { key: "runs_n", label: "Runs started", colorVar: "var(--color-accent)", showArea: true },
+  { key: "failed_n", label: "Failed", colorVar: "var(--color-error)", dash: "5 4" },
   { key: "tool_calls", label: "Tool calls", colorVar: "var(--color-info)" },
   { key: "tokens_in", label: "Tokens in", colorVar: "var(--color-success)" },
   { key: "tokens_out", label: "Tokens out", colorVar: "var(--color-muted-purple)" },
@@ -154,7 +160,9 @@ export function trendChartModel(trends?: TrendsFace | null): TrendChartModel {
       }
     }
     if (run.length) segments.push(run);
-    return { key: s.key, label: s.label, colorVar: s.colorVar, points, segments,
+    return { key: s.key, label: s.label, colorVar: s.colorVar,
+             showArea: s.showArea === true, dash: s.dash ?? null,
+             points, segments,
              hasData: points.some((p) => p.v !== null) };
   });
 

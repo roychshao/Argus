@@ -991,3 +991,35 @@ body {
   }
   .ds-disabled .ds-dot { background-color: var(--color-neutral); }
 }
+
+/* ---- v0.0.8 R2 — dashboard additions (APPEND-ONLY, recorded in
+ * .superpowers/sdd-v008/r2-report.md). Two utilities, both anchor-derived:
+ * the KPI-band single strip + the chart-point hover face. Colors: var()
+ * token references only (tokens.test.ts census). */
+@layer components {
+  /* KPI band (mock-dashboard kpi-zone): ONE bordered strip whose 1px grid
+     gap lets the BORDER color show through as the cell hairline dividers,
+     so dividers hold correctly in every responsive wrap state. Cells keep
+     the .panel field + the .flat inner rhythm via --space-panel padding
+     (anchor inline 16/18 -> token 14/16, noted in the report). */
+  .ds-strip {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: var(--border-1);
+    background-color: var(--color-border);
+    border: var(--border-1) solid var(--color-border);
+    border-radius: var(--radius-panel);
+  }
+  .ds-strip > * {
+    background-color: var(--color-surface);
+    padding: var(--space-panel-y) var(--space-panel-x);
+    min-width: 0;
+  }
+  /* R2 §6: chart points grow on hover (design-§6 hover-highlight). The
+     global prefers-reduced-motion rule zeroes the transition — invariant. */
+  .ds-chart-dot {
+    cursor: default;
+    transition: r var(--motion-fast) var(--ease-standard);
+  }
+  .ds-chart-dot:hover { r: 4.5px; }
+}

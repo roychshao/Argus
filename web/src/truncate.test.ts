@@ -92,7 +92,12 @@ const CONTENT_ALLOWLIST: Array<{ file: string; re: RegExp; why: string }> = [
   { file: "views/InterpretationPanel.tsx", re: /whitespace-pre-wrap break-all band-muted/, why: "payload pre block" },
   { file: "views/Datasources.tsx", re: /text-xs text-error break-all">Connection failed/, why: "connection error message" },
   { file: "views/StatsCards.tsx", re: /className="font-mono break-all">/, why: "synthetic banner dataset list (expanded content)" },
-  { file: "views/StatsCards.tsx", re: /text-xl font-semibold text-ink break-words/, why: "card numeric value" },
+  // v0.0.8 R2 dashboard rebuild: the card grid became the four zones — the
+  // old "card numeric value" break site is gone; CONTENT wrapping now
+  // lives on the band note (may carry the tokens absent sentence) and the
+  // flow-metrics row value (server-declared reason text).
+  { file: "views/StatsCards.tsx", re: /ds-kpi-note mt-1 break-words/, why: "R2 band note — content sentence face" },
+  { file: "views/StatsCards.tsx", re: /text-ink font-semibold break-words/, why: "R2 flow-metrics row value — server reason text (content value)" },
   { file: "views/shared.tsx", re: /text-sm mt-1 text-ink break-all">\{message\}/, why: "ErrorPanel message text" },
   { file: "views/VerificationPanel.tsx", re: /font-mono text-ink break-all/, why: "v0.0.7.1 verification command text (content value, full on title)" },
 ];

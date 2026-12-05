@@ -1,10 +1,20 @@
-// TrendChart.tsx — v0.0.8 T5 original inline-SVG trend chart. The view is
-// THIN by law: every coordinate, segment and tick arrives from the pure
-// trendModel.ts transform (vitest-pinned); this file only maps the model to
-// SVG elements. Zero chart libraries (brief directive 9; vector-illustration
-// convention — the geometry is computed in code, not configured).
+// TrendChart.tsx — v0.0.8 T5 original inline-SVG trend chart, UPGRADED in
+// R2 to the anchor's axis-complete face (mock-dashboard Trends panel):
+//   * y ticks on DASHED gridlines + solid axis lines (baseline + y axis);
+//   * x date labels under the baseline (trendModel ticks — <=8, always
+//     including the last bucket);
+//   * legend row: the runs series is the solid line + soft area fill, the
+//     failed series the DASHED second line (styling metadata arrives from
+//     trendModel — semantics unchanged, rendering added);
+//   * per-point native title tooltips: "<bucket> · N runs · N failed"
+//     (the mock's combined face; token/tool points keep "<label>: <v>");
+//   * hover highlight via .ds-chart-dot (theme.css, append-only; the
+//     global prefers-reduced-motion law zeroes its transition).
+// The view is THIN by law: every coordinate, segment and tick arrives from
+// the pure trendModel.ts transform (vitest-pinned); this file only maps
+// the model to SVG elements. Zero chart libraries (brief directive 9).
 //
-// Null-vs-zero rendering (the T2 bucket contract made visible):
+// Null-vs-zero rendering (the T2 bucket contract made visible — UNCHANGED):
 //   * carrier-less bucket  -> the polyline BREAKS at that x and a hollow
 //     gap ring sits on the baseline; no bridge, no zero.
 //   * observed zero        -> a filled dot sitting on the baseline.
@@ -12,7 +22,7 @@
 // hex literals out of views).
 import type { TrendsFace } from "../api";
 import type { TrendChartModel } from "../trendModel";
-import { trendChartModel } from "../trendModel";
+import { trendChartModel, bucketLabel } from "../trendModel";
 
 export const TREND_GRANULARITY_WORD: Record<"hour" | "day", string> = {
   hour: "by hour",
@@ -21,10 +31,20 @@ export const TREND_GRANULARITY_WORD: Record<"hour" | "day", string> = {
 
 export function TrendChart({ trends }: { trends?: TrendsFace | null }) {
   const m: TrendChartModel = trendChartModel(trends);
+  const buckets = Array.isArray(trends?.buckets) ? trends!.buckets : [];
+  // The anchor's combined per-day tooltip face: ts + the two run counts.
+  // All values arrive VERBATIM from the buckets (null == carrier-less is
+  // said out loud — never folded into a zero).
+  const bucketTip = (i: number): string => {
+    const b = buckets[i];
+    const runs = b.runs_n === null ? "no carrier runs" : `${b.runs_n} runs`;
+    const failed = b.failed_n === null ? "no carrier failed" : `${b.failed_n} failed`;
+    return `${bucketLabel(b.ts, m.granularity)} · ${runs} · ${failed}`;
+  };
   if (m.empty) {
     return (
-      <div className="card p-4" data-testid="trend-chart">
-        <div className="text-xs text-ink-soft">Trends</div>
+      <div className="min-w-0" data-testid="trend-chart">
+        <div className="ds-kpi-label">Trends</div>
         <p className="text-sm text-ink-soft mt-1">
           No events yet — nothing to plot.
         </p>
@@ -32,52 +52,69 @@ export function TrendChart({ trends }: { trends?: TrendsFace | null }) {
     );
   }
   return (
-    <div className="card p-4" data-testid="trend-chart">
-      <div className="text-xs text-ink-soft">
+    <div className="min-w-0" data-testid="trend-chart">
+      <div className="ds-kpi-label">
         Trends — {m.bucketCount} {m.granularity === "day" ? "days" : "hours"}
       </div>
       <svg
         viewBox={`0 0 ${m.width} ${m.height}`}
         role="img"
         aria-label={`Trend chart — ${TREND_GRANULARITY_WORD[m.granularity]}`}
-        className="w-full h-auto mt-2"
+        className="w-full h-auto mt-2 block"
         data-testid="trend-svg"
       >
-        {/* y grid + labels */}
+        {/* y gridlines (dashed) + tick labels on the ds scale */}
         {m.yTicks.map((t) => (
           <g key={`y:${t.label}`}>
             <line x1={m.plot.left} x2={m.plot.right} y1={t.y} y2={t.y}
-                  stroke="var(--color-border)" strokeWidth={1} />
+                  stroke="var(--color-border)" strokeWidth={1} strokeDasharray="3 3" />
             <text x={m.plot.left - 6} y={t.y + 3} textAnchor="end"
-                  fontSize={10} fill="var(--color-ink-soft)">{t.label}</text>
+                  fill="var(--color-ink-soft)" style={{ fontSize: "var(--text-th)" }}>
+              {t.label}
+            </text>
           </g>
         ))}
-        {/* x tick labels on the baseline */}
+        {/* axis lines: the baseline and the y axis (anchor: solid ink-soft) */}
+        <line x1={m.plot.left} x2={m.plot.right} y1={m.baselineY} y2={m.baselineY}
+              stroke="var(--color-ink-soft)" strokeWidth={1} />
+        <line x1={m.plot.left} x2={m.plot.left} y1={m.plot.top} y2={m.baselineY}
+              stroke="var(--color-ink-soft)" strokeWidth={1} />
+        {/* x date labels under the baseline */}
         {m.xTicks.map((t, i) => (
           <text key={`x:${i}`} x={t.x} y={m.plot.bottom + 14}
-                textAnchor="middle" fontSize={10}
-                fill="var(--color-ink-soft)">{t.label}</text>
+                textAnchor="middle" fill="var(--color-ink-soft)"
+                style={{ fontSize: "var(--text-th)" }}>{t.label}</text>
         ))}
         {m.series.filter((s) => s.hasData).map((s) => (
           <g key={s.key as string} data-testid={`trend-series-${s.key}`}>
+            {/* the anchor's one area fill, under the runs line only */}
+            {s.showArea && s.segments.map((seg, i) => seg.length >= 2 && (
+              <polygon key={`a:${i}`}
+                       points={`${seg[0].x},${m.baselineY} ${seg.map((p) => `${p.x},${p.y}`).join(" ")} ${seg[seg.length - 1].x},${m.baselineY}`}
+                       fill={s.colorVar} opacity={0.12} />
+            ))}
             {s.segments.map((seg, i) => (
               <polyline
                 key={i}
                 points={seg.map((p) => `${p.x},${p.y}`).join(" ")}
-                fill="none" stroke={s.colorVar} strokeWidth={2}
+                fill="none" stroke={s.colorVar} strokeWidth={s.showArea ? 1.6 : 2}
+                {...(s.dash ? { strokeDasharray: s.dash } : {})}
               />
             ))}
             {s.points.map((p, i) =>
               p.y === null ? (
-                // carrier-less: hollow gap ring ON the baseline
-                <circle key={i} cx={p.x} cy={m.baselineY} r={3} fill="none"
-                        stroke={s.colorVar} strokeWidth={1} strokeDasharray="2 2"
+                // carrier-less: hollow gap ring ON the baseline (surface
+                // fill inside the stroke — the anchor's ring treatment)
+                <circle key={i} className="ds-chart-dot" cx={p.x} cy={m.baselineY} r={2.8}
+                        fill="var(--color-surface)" stroke={s.colorVar} strokeWidth={1.2}
                         data-testid="trend-gap-marker">
-                  <title>No events observed in this bucket</title>
+                  <title>{`${bucketLabel(buckets[i].ts, m.granularity)} — no events observed in this bucket`}</title>
                 </circle>
               ) : (
-                <circle key={i} cx={p.x} cy={p.y} r={2} fill={s.colorVar}>
-                  <title>{`${s.label}: ${p.v}`}</title>
+                <circle key={i} className="ds-chart-dot" cx={p.x} cy={p.y} r={2.4}
+                        fill={s.colorVar} stroke={s.colorVar} strokeWidth={1.2}>
+                  <title>{s.key === "runs_n" || s.key === "failed_n"
+                    ? bucketTip(i) : `${bucketLabel(buckets[i].ts, m.granularity)} · ${s.label} ${p.v}`}</title>
                 </circle>
               ))}
           </g>
@@ -85,11 +122,15 @@ export function TrendChart({ trends }: { trends?: TrendsFace | null }) {
       </svg>
       {/* legend — word labels, dual-coded line + name; a series whose
           buckets are ALL null is absent with a stated reason, not hidden */}
-      <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs">
+      <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs" data-testid="trend-legend">
         {m.series.map((s) => (
           <span key={s.key as string} className="inline-flex items-center gap-1.5">
             <span aria-hidden className="w-3 h-0.5 shrink-0"
-                  style={{ background: s.hasData ? s.colorVar : "var(--color-border)" }} />
+                  style={s.hasData
+                    ? (s.dash
+                        ? { borderTop: `2px dashed ${s.colorVar}`, height: 0 }
+                        : { background: s.colorVar })
+                    : { background: "var(--color-border)" }} />
             <span className={s.hasData ? "text-ink" : "text-ink-soft"}>
               {s.label}
               {!s.hasData && " — no events observed in range"}

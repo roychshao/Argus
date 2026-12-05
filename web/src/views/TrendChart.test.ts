@@ -70,3 +70,64 @@ describe("TrendChart — rendered granularity WORD rides the API field (F-T5-R2)
     expect(TREND_GRANULARITY_WORD).toEqual({ hour: "by hour", day: "by day" });
   });
 });
+
+// ------------------------------- v0.0.8 R2: axis/legend/tooltip face pins
+// The upgrade adds RENDERING only (y-tick gridlines, solid axis lines, the
+// area under the runs line, the dashed failed series, combined per-point
+// tooltips, the hover-grow class). Every coordinate still comes from
+// trendModel — these pins prove the face, not the math.
+describe("TrendChart — R2 axis face, styles and per-point tooltips", () => {
+  const mixed: TrendsFace = {
+    granularity: "day",
+    buckets: [
+      { ts: "2026-12-01T00:00:00+00:00", runs_n: 2, failed_n: 1, tool_calls: 5, tokens_in: null, tokens_out: null },
+      { ts: "2026-12-02T00:00:00+00:00", runs_n: null, failed_n: null, tool_calls: null, tokens_in: null, tokens_out: null },
+      { ts: "2026-12-03T00:00:00+00:00", runs_n: 0, failed_n: 0, tool_calls: 2, tokens_in: null, tokens_out: null },
+    ],
+  };
+  const html = render(mixed);
+
+  it("y gridlines are DASHED and the axis lines SOLID ink-soft", () => {
+    expect(html).toContain('stroke-dasharray="3 3"');           // gridlines
+    expect(html).toContain('stroke="var(--color-ink-soft)"');   // axis lines + labels
+  });
+  it("runs series = solid line + the ONE area fill; failed series = dashed", () => {
+    // an area fill needs >= 2 consecutive points — on the ALL-DATA corpus:
+    const solid = render(dayCorpus(3));
+    expect(solid).toContain("<polygon");
+    expect(solid).toContain('opacity="0.12"');
+    const series = html.split('data-testid="trend-series-');
+    const failed = series.find((s) => s.startsWith('failed_n"'));
+    const runs = series.find((s) => s.startsWith('runs_n"'));
+    expect(failed, "failed series renders").toBeDefined();
+    expect(failed).toContain('stroke-dasharray="5 4"');
+    expect(runs).not.toContain('stroke-dasharray="5 4"');
+    // the mixed corpus's null break means NO polygon may span it:
+    expect(html.match(/<polygon/g) ?? []).toHaveLength(0);
+  });
+  it("per-point native title tooltips: ts + BOTH run counts; null buckets said out loud", () => {
+    expect(html).toContain("12-01 · 2 runs · 1 failed");
+    expect(html).toContain("12-02 — no events observed in this bucket");
+    // an OBSERVED ZERO keeps a filled point + a real "0 runs" tooltip:
+    expect(html).toContain("12-03 · 0 runs · 0 failed");
+    const zero = /<circle[^>]*cy="[^"]*"[^>]*><title>12-03/.test(html);
+    expect(zero, "zero point is a real circle").toBe(true);
+    expect(html).toContain('data-testid="trend-gap-marker"');
+  });
+  it("legend row carries the line styles (solid runs / dashed failed) + swatch words", () => {
+    expect(html).toContain('data-testid="trend-legend"');
+    expect(html).toContain("border-top:2px dashed var(--color-error)");
+    expect(html).toContain("Runs started");
+    expect(html).toContain("Failed");
+    // all-null token series: absent WITH the stated reason, never hidden
+    expect(html).toContain("Tokens in — no events observed in range");
+  });
+  it("points are hover-grow-able via the ds chart-dot class (theme.css utility)", () => {
+    expect(html).toContain('class="ds-chart-dot"');
+  });
+  it("empty corpus keeps the honest line, chrome-free (the panel wraps it)", () => {
+    const e = renderToStaticMarkup(createElement(TrendChart as never, { trends: null }));
+    expect(e).toContain("No events yet — nothing to plot.");
+    expect(e).toContain('data-testid="trend-chart"');
+  });
+});

@@ -9,7 +9,7 @@
 // denominator footnote source) and synthetic_datasets (the banner driver).
 import { describe, expect, it } from "vitest";
 import type { StatsResponse } from "../api";
-import { statsViewModel, analyticsModel, NOT_AVAILABLE, TOKENS_ABSENT_LINE } from "./StatsCards";
+import { statsViewModel, analyticsModel, kpiBandModel, rateFace, durationFace, NOT_AVAILABLE, TOKENS_ABSENT_LINE } from "./StatsCards";
 
 const full: StatsResponse = {
   totals: { runs: 11, by_status: { done: 6, running: 1, failed: 3, unknown: 1 } },
@@ -414,5 +414,196 @@ describe("v0.0.8 T5 — first paint of the new analytics sections", () => {
     // a true-zero bucket counts render as 0, nulls never do
     expect(html).toContain("Tool performance — 1 tools");
     expect(html).toContain("11-01"); // day-bucket tick label from the API ts
+  });
+});
+
+// ------------------------------------- v0.0.8 R2: four-zone dashboard pins
+// Layout law (brief §Pins): the KPI band is ONE continuous strip of five
+// unequal cells (span 4/2/2/2/2 at lg), every section is present with its
+// columns, tooltips/legends/empty states carry their anchor strings, and
+// the honesty faces degrade honestly on older payloads. Pure helpers
+// (rateFace/durationFace/kpiBandModel) carry the band's ONLY new math and
+// are anti-constant-pinned; every number rides the payload.
+describe("v0.0.8 R2 — rateFace + durationFace (band-only new math)", () => {
+  it("rate % + 'n of m' from payload; null -> Not available; runs 0 -> em-dash + true '0 of 0'", () => {
+    expect(rateFace(8, 11)).toEqual({ value: "73%", note: "8 of 11" });
+    expect(rateFace(6, null)).toEqual({ value: NOT_AVAILABLE, note: null });
+    expect(rateFace(null, 11)).toEqual({ value: NOT_AVAILABLE, note: null });
+    // an empty corpus is a real 0/0 — the ratio is undefined, never 0%:
+    expect(rateFace(0, 0)).toEqual({ value: "—", note: "0 of 0" });
+  });
+  it("anti-constant knife: doubled done count -> doubled rate", () => {
+    const other = {
+      ...full,
+      totals: { runs: 11, by_status: { done: 12, running: -1, failed: 0, unknown: 0 } },
+    };
+    expect(rateFace(12, 11).value).not.toBe(rateFace(6, 11).value);
+    expect(byKind(other, "total")!.value).toBe("11");
+  });
+  it("duration face: p50 headline + avg note + denominator, each payload-independent", () => {
+    const d = durationFace(full);
+    expect(d.p50Text).toBe("21min");                   // 1248448 ms -> fmtDuration
+    expect(d.avgText).toBe("avg 46min");               // 2746957.6 ms
+    expect(d.countedText).toBe("9 runs counted");      // denominator law kept
+    const cut = structuredClone(full) as unknown as Record<string, unknown>;
+    delete cut.duration;
+    const a = durationFace(cut as unknown as StatsResponse);
+    expect(a.p50Text).toBe(NOT_AVAILABLE);
+    expect(a.avgText).toBeNull();
+    expect(a.countedText).toBeNull();                  // no fabricated denominator
+  });
+  it("older server without the p50 key -> honest Not available, the avg face stays real", () => {
+    const d = durationFace({ ...full, duration: { avg_ms: 60000, count: 3 } as never });
+    expect(d.p50Text).toBe(NOT_AVAILABLE);
+    expect(d.avgText).toBe("avg 60s");
+    expect(d.countedText).toBe("3 runs counted");
+  });
+});
+
+describe("v0.0.8 R2 — kpiBandModel: five unequal cells, honest tokens face", () => {
+  it("exactly five cells, ids + lg spans 4/2/2/2/2", () => {
+    const k = kpiBandModel(full);
+    expect(k.cells.map((c) => c.id)).toEqual(
+      ["total", "success-rate", "failure-rate", "duration", "tokens"]);
+    expect(k.cells.map((c) => (c.colClass.match(/lg:col-span-\d+/) ?? [""])[0]))
+      .toEqual(["lg:col-span-4", "lg:col-span-2", "lg:col-span-2", "lg:col-span-2", "lg:col-span-2"]);
+  });
+  it("rates derive from by_status/totals — anti-constant knife (mutate -> values move)", () => {
+    const a = kpiBandModel(full);
+    const b = kpiBandModel({
+      ...full,
+      totals: { runs: 12, by_status: { done: 10, running: 1, failed: 1, unknown: 0 } },
+    });
+    expect([a.cells[1].value, a.cells[1].note]).toEqual(["55%", "6 of 11"]);
+    expect([b.cells[1].value, b.cells[1].note]).toEqual(["83%", "10 of 12"]);
+    expect(b.cells[2].value).toBe("8%");
+  });
+  it("tokens ABSENT face: em-dash headline + the byte-equal constant line + n x/y", () => {
+    const k = kpiBandModel({ ...full, tokens: {
+      input: null, output: null, cache_read: null, reasoning: null,
+      cost_estimated: null, cost_actual: null, n_runs_with_usage: 0, missing_n: 11,
+    } } as unknown as StatsResponse);
+    const tok = k.cells.find((c) => c.id === "tokens")!;
+    expect(tok.value).toBe("—");
+    expect(tok.note).toContain(TOKENS_ABSENT_LINE);   // the constant VERBATIM
+    expect(tok.note).toContain("n 0/11");
+    expect(kpiBandModel(null).cells.find((c) => c.id === "tokens")!.value)
+      .toBe(NOT_AVAILABLE);                            // key absent == plain Not available
+  });
+  it("tokens PRESENT face: server canonical grand total + the usage triplet", () => {
+    const k = kpiBandModel({ ...full,
+      tokens: { input: 120, output: 30, cache_read: 40, reasoning: 5,
+                cost_estimated: 0.0042, cost_actual: null,
+                n_runs_with_usage: 3, missing_n: 8 },
+      missing: { token: { value: 195, n: 3, missing_n: 8 } },
+    } as unknown as StatsResponse);
+    const tok = k.cells.find((c) => c.id === "tokens")!;
+    expect(tok.value).toBe("195");
+    expect(tok.note).toBe("3 runs with usage | missing 8");
+  });
+  it("error payload (data=null): every cell Not available — never zeros", () => {
+    for (const c of kpiBandModel(null).cells) {
+      expect(c.value).toBe(NOT_AVAILABLE);
+      expect(c.value).not.toMatch(/NaN|undefined/);
+    }
+  });
+});
+
+describe("v0.0.8 R2 — the four zones render (DOM-shape pins)", () => {
+  const render = async (data: StatsResponse | null, error: string | null = null) => {
+    const { createElement } = await import("react");
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    const StatsCards = (await import("./StatsCards")).default;
+    return renderToStaticMarkup(createElement(StatsCards as never, { data, error }));
+  };
+  const v008: StatsResponse = {
+    ...withT5,
+    by_tool: [{ name: "read_file", calls: 3, ok_n: 2, fail_n: 0, p50_ms: 500 }],
+    worker_perf: [{ status_fold: "done", runs_n: 10, p50_ms: 345810, avg_ms: 430711.4 }],
+    trends: { granularity: "day", buckets: [
+      { ts: "2026-11-01T00:00:00+00:00", runs_n: 2, failed_n: 0, tool_calls: 12, tokens_in: null, tokens_out: null },
+      { ts: "2026-11-02T00:00:00+00:00", runs_n: null, failed_n: null, tool_calls: null, tokens_in: null, tokens_out: null },
+    ] },
+    failure_facets: { exit_code_hist: {}, failed_verifications: 0, by_stage_kind: {} },
+    bottleneck: { slowest_stage_p50: null,
+      slowest_tool: { name: "delegate_task", p50_ms: 500 },
+      rework_hotspots: [{ from_phase: "finish", to_phase: "review", rework_n: 2 }] },
+    tokens: { input: 120, output: 30, cache_read: 40, reasoning: 5,
+              cost_estimated: 0.0042, cost_actual: null,
+              n_runs_with_usage: 3, missing_n: 8 },
+    missing: { ...withT5.missing, token: { value: 195, n: 3, missing_n: 8 } },
+  } as unknown as StatsResponse;
+
+  it("zone 1: ONE kpi-band strip with the five cells as its direct children", async () => {
+    const html = await render(v008);
+    expect(html).toContain('class="ds-strip"');
+    const cells = [...html.matchAll(/kpi-cell-(total|success-rate|failure-rate|duration|tokens)/g)];
+    expect(cells).toHaveLength(5);
+    expect(html).toContain("data-testid=\"comp-bar-status\"");
+    // the counts line dual-codes the bar (word + number, never color-only):
+    expect(html).toMatch(/6 Completed · 3 Failed · 1 Running · 1 Unknown/);
+    // the strip appears exactly ONCE (one continuous band, not five cards):
+    expect((html.match(/ds-strip/g) ?? []).length).toBe(1);
+  });
+  it("zones 2-4: each Section present with its anchor columns", async () => {
+    const html = await render(v008);
+    for (const label of [">Trends<", ">Performance<", ">Failure &amp; Flow<"]) {
+      expect(html, `section label missing: ${label}`).toContain(label);
+    }
+    for (const col of ["lg:col-span-8", "lg:col-span-7", "lg:col-span-5",
+                       "lg:col-span-4", "lg:col-span-3"]) {
+      expect(html, `zone column missing: ${col}`).toContain(col);
+    }
+  });
+  it("tool table keeps the per-name FIFO caption + the third-state column", async () => {
+    const html = await render(v008);
+    expect(html).toContain("pairing keys on tool name, FIFO — never sequence adjacency");
+    expect(html).toContain(">Unanswered<");
+    expect(html).toContain("a third state, never a failure");
+    expect(html).toContain('title="3 calls"');          // inline-bar tooltip
+  });
+  it("worker panel keeps BOTH honesty notes (streams-only + interrupted-never-folds)", async () => {
+    const html = await render(v008);
+    expect(html).toContain("Worker streams only");
+    expect(html).toContain("main stream is counted by the Status card");
+    expect(html).toContain("interrupted never folds into done — counts come from status events only");
+  });
+  it("empty exit-code histogram states itself — never blank", async () => {
+    const html = await render(v008);                // exit_code_hist == {}
+    expect(html).toContain("No failed exit codes observed in corpus");
+    expect(html).toContain('data-testid="histogram-empty"');
+  });
+  it("failure headline trio + rework hotspot chips are data-derived", async () => {
+    const html = await render(v008);
+    expect(html).toContain("verifications failed");
+    expect(html).toContain("not observed");
+    expect(html).toContain("runs failed");
+    expect(html).toContain("finish → review");
+    expect(html).toContain(">×2<");
+  });
+  it("trends: null-vs-zero faces + legend + per-point tooltips survive the upgrade", async () => {
+    const html = await render(v008);
+    expect(html).toContain('data-testid="trend-gap-marker"');   // null bucket -> ring
+    expect(html).toContain("Hollow ring — bucket not observed");
+    expect(html).toContain("Filled dot — observed value, zero sits on the baseline");
+    expect(html).toContain('data-testid="trend-legend"');
+    expect(html).toContain("11-01");
+    expect(html).toContain("11-01 · 2 runs · 0 failed");         // combined per-point face
+    expect(html).toContain("11-02 — no events observed in this bucket"); // null said out loud
+  });
+  it("older server (core shape only): band + metrics face render, analytics faces stay silent", async () => {
+    const html = await render(full);
+    expect(html).toContain("kpi-band");
+    expect(html).toContain("Base Metrics");                    // honesty face keeps a home
+    for (const id of ["analytics-by-tool", "analytics-worker-perf", "trend-chart", "failure-facets"]) {
+      expect(html, `older server must not render ${id}`).not.toContain(id);
+    }
+  });
+  it("error state: no distribution bar is painted where nothing was observed", async () => {
+    const html = await render(null, "boom");
+    expect(html).toContain("Stats failed to load");
+    expect(html).not.toContain("comp-bar-status");
+    expect(html).not.toContain("0 of 0");                      // absence, not a fake zero
+    expect(html).toContain(NOT_AVAILABLE);
   });
 });

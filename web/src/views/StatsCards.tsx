@@ -1,31 +1,39 @@
-// v0.0.4 T4 — Runs 頁統計卡 (design spec §4; F1 unblocked by the OWNER
-// 12/01 amendment, /stats endpoint landed T3).
+// v0.0.4 T4 — Runs 頁統計卡 — REBUILT v0.0.8 R2 into the four-zone 12-col
+// observability dashboard (binding anchor:
+// docs/evidence/v008-redesign/mock-dashboard.html + design §6):
 //
-// ALL numbers flow from GET /api/v1/stats through the PURE model below —
-// the frontend never carries a constant count (plan iron law; pinned by
-// StatsCards.test.ts "anti-constant discipline"). Missing field -> the
-// v0.0.3.1 "Not available" word (an absent fact is not a zero and not a
-// skeleton forever); a present 0 renders as a true "0".
+//   Zone 1  KPI BAND   — ONE continuous bordered strip (ds-strip), five
+//            unequal cells span 4/2/2/2/2: Total runs (26px numeral +
+//            10px four-tone composition bar + counts line) | Success rate
+//            | Failure rate | P50 duration (+avg +denominator) | Tokens
+//            (honest two-state, absent face BYTE-EQUAL to query.py).
+//   Zone 2  Trends     — span 8 TrendChart (upgraded in views/TrendChart)
+//            + span 4 panel: Methodology composition bar + legend chips,
+//            Run status bar + counts.
+//   Zone 3  Performance — span 7 tool table (inline calls bar + per-name
+//            FIFO caption) + span 5 worker_perf + span 5 flow metrics.
+//   Zone 4  Failure & Flow — span 5 failure facets (histogram empty state
+//            NEVER blank) + span 4 bottleneck + span 3 rework hotspots.
 //
-// Honesty surfaces the model MUST keep:
+// The PURE models below are UNCHANGED from v0.0.8 T5 — every behavioral/
+// honesty pin in StatsCards.test.ts rides them. The view stays thin: it
+// maps model output to the anchor's ds-* primitives (Section, StatusChip,
+// Tooltip, .ds-strip/.ds-grid/.ds-panel/.ds-kpi-*). Colors: var() tokens
+// only (tokens.test.ts census); numerals tabular via the ds scale.
+//
+// Honesty surfaces the model MUST keep (all still rendered):
 //   * by_status is the FOUR-bucket projection (done/failed/running/
-//     unknown — R-T3-1 footnote); status is dual-coded (dot + word, never
-//     color-only); the unknown chip rides the NEUTRAL tone.
-//   * the duration card always footnotes its denominator ("<n> runs 計入")
-//     — unterminated runs are excluded by the server, never estimated.
-//   * the methodology mini-bar divides by totals.runs with a 0-division
-//     guard (share null -> the segment renders as a badge, never NaN%).
-//   * the demo banner keys off stats.synthetic_datasets ONLY (server-side
-//     `demo:` prefix probe) — click unfolds the honest origin sentence.
-//
-// Layout (spec §4): one row of FOUR cards at >=1280px (xl breakpoint),
-// two-column fold on narrow screens (grid-cols-2 @420px verified by the
-// T4 shots); v0.0.7.1 T5 adds TWO more cards (Verification Evidence /
-// Base Metrics) on the same grid, and v0.0.8 T5 adds the Token & Cost
-// card (seven) plus the analytics sections below the grid (by_tool
-// table, worker perf cards, trends SVG chart, failure facets) — still
-// grid-cols-2 xl:grid-cols-4 (wrapping rows). Card chrome = the shared
-// .card system.
+//     unknown — R-T3-1); every bucket carries a WORD next to its tone —
+//     never color-only (counts line + chips dual-code the bar).
+//   * the duration cell keeps its denominator ("N runs counted") —
+//     unterminated runs are excluded by the server, never estimated.
+//   * methodology shares divide by totals.runs with the 0-division guard
+//     (share null -> equal-width fallback, never NaN%).
+//   * tokens absent -> the single constant line (byte-equal pin), never a
+//     0; an absent fact is never rendered as zero anywhere.
+//   * analytics sections appear ONLY when the server ships the face
+//     (honest absence — no fake-empty panels); true zeros render "0".
+//   * the demo banner keys off stats.synthetic_datasets ONLY.
 
 import { useState } from "react";
 import type { RunStatus, StatsResponse, ToolPerfRow, WorkerPerfRow } from "../api";
@@ -33,6 +41,9 @@ import { methodologyTone } from "../runRow";
 import TrendChart from "./TrendChart";
 import FailureFacets from "./FailureFacets";
 import { Badge, type BadgeTone } from "./shared";
+import { Section } from "../components/Section";
+import { StatusChip, type ChipTone } from "../components/StatusChip";
+import { Tooltip } from "../components/Tooltip";
 
 export const NOT_AVAILABLE = "Not available";
 
@@ -296,6 +307,91 @@ export function statsViewModel(
   };
 }
 
+// ---------------------------------------------------------------- R2 band
+// The KPI-band faces are DERIVED from the pinned card models above (no
+// second source of truth); the two new pure helpers below carry the only
+// NEW math (rate %, p50/avg split) and are pinned anti-constant.
+
+/** whole === null -> honest Not available (no payload, no claim);
+ *  whole === 0 -> no division is possible: the em-dash absence + the true
+ *  "0 of 0" note — a missing ratio is never rendered as 0% (absent != 0). */
+export function rateFace(
+  part: number | null, whole: number | null,
+): { value: string; note: string | null } {
+  if (whole === null || part === null) return { value: NOT_AVAILABLE, note: null };
+  if (whole === 0) return { value: "—", note: "0 of 0" };
+  return { value: `${Math.round((part / whole) * 100)}%`, note: `${part} of ${whole}` };
+}
+
+/** the duration cell's three faces: p50 headline, avg note, denominator.
+ *  Each rides the payload independently — an older server without the
+ *  p50 key keeps the avg face honest, never a fabricated p50. */
+export function durationFace(data?: StatsResponse | null): {
+  p50Text: string; avgText: string | null; countedText: string | null;
+} {
+  const dur = data?.duration;
+  return {
+    p50Text: isNum(dur?.p50_ms) ? fmtDuration(dur!.p50_ms) : NOT_AVAILABLE,
+    avgText: isNum(dur?.avg_ms) ? `avg ${fmtDuration(dur!.avg_ms)}` : null,
+    // the denominator footnote law carries over verbatim from the card:
+    countedText: isNum(dur?.count) ? `${dur!.count} runs counted` : null,
+  };
+}
+
+export interface KpiCell {
+  id: "total" | "success-rate" | "failure-rate" | "duration" | "tokens";
+  label: string;
+  /** the headline string — data-derived, NOT_AVAILABLE is the only filler
+   *  (the em-dash appears ONLY in the tokens/rate zero-denominator faces,
+   *  each paired with its honest note). */
+  value: string;
+  note: string | null;
+  colClass: string;
+}
+
+/** THE band model — every cell's text arrives from statsViewModel /
+ *  rateFace / durationFace; tests import this (StatsCards.test.ts). */
+export function kpiBandModel(data?: StatsResponse | null): {
+  cells: KpiCell[];
+  statuses: StatusCell[];
+  runs: number | null;
+} {
+  const v = statsViewModel(data);
+  const card = (kind: StatsCardModel["kind"]) => v.cards.find((c) => c.kind === kind)!;
+  const statuses = card("status").statuses!;
+  const runs = isNum(data?.totals?.runs) ? data!.totals.runs : null;
+  const part = (s: RunStatus) => statuses.find((x) => x.status === s)!.count;
+  const succ = rateFace(part("done"), runs);
+  const fail = rateFace(part("failed"), runs);
+  const dur = durationFace(data);
+  const tokCard = card("tokens");
+  // the tokens cell: absent face == the byte-equal constant line rides the
+  // NOTE, the headline is the em-dash (anchor); present == grand total +
+  // the server's usage triplet; key absent == plain Not available.
+  const tokFace = tokCard.value === TOKENS_ABSENT_LINE
+    ? { value: "—", note: `${TOKENS_ABSENT_LINE} · n ${isNum(data?.tokens?.n_runs_with_usage)
+        ? data!.tokens!.n_runs_with_usage : 0}/${runs ?? NOT_AVAILABLE}` }
+    : { value: tokCard.value, note: tokCard.hint ?? null };
+  return {
+    statuses,
+    runs,
+    cells: [
+      { id: "total", label: "Total runs", value: card("total").value,
+        note: card("total").hint ?? null,
+        colClass: "col-span-12 md:col-span-6 lg:col-span-4" },
+      { id: "success-rate", label: "Success rate", value: succ.value, note: succ.note,
+        colClass: "col-span-12 md:col-span-6 lg:col-span-2" },
+      { id: "failure-rate", label: "Failure rate", value: fail.value, note: fail.note,
+        colClass: "col-span-12 md:col-span-6 lg:col-span-2" },
+      { id: "duration", label: "P50 duration", value: dur.p50Text,
+        note: [dur.avgText, dur.countedText].filter(Boolean).join(" · ") || null,
+        colClass: "col-span-12 md:col-span-6 lg:col-span-2" },
+      { id: "tokens", label: "Tokens", value: tokFace.value, note: tokFace.note,
+        colClass: "col-span-12 md:col-span-6 lg:col-span-2" },
+    ],
+  };
+}
+
 // ---- v0.0.8 T5: the analytics extension model (by_tool table, worker
 // perf cards). PURE: every number derives from the payload; a key absent
 // == an older server that ships no such face -> null -> NO section at all
@@ -399,23 +495,69 @@ function SyntheticBanner({ datasets }: { datasets: string[] }) {
   );
 }
 
+// ----------------------------------------------- R2 shared zone pieces
+
+/** BadgeTone -> the StatusChip tone space (muted-purple has no chip dot —
+ *  the neutral hue stands in; runtime never routes it here anyway). */
+function chipTone(t: BadgeTone): ChipTone {
+  return t === "muted-purple" ? "neutral" : t;
+}
+
+/** tokens.css fill for a tone — a var() reference table, never a hex. */
+const TONE_FILL: Record<BadgeTone, string> = {
+  success: "var(--color-success)",
+  error: "var(--color-error)",
+  running: "var(--color-running)",
+  neutral: "var(--color-neutral)",
+  info: "var(--color-info)",
+  warning: "var(--color-warning)",
+  "muted-purple": "var(--color-muted-purple)",
+};
+
+/** The anchor composition bar (mock-dashboard .kpi-strip / methodology):
+ *  a 10px four-tone strip; a null share falls back to EQUAL width (no
+ *  denominator -> no fake proportion), the word dual-coding lives in the
+ *  counts line the caller renders next to it. */
+function CompBar({ testId, cells, equal }: {
+  testId: string;
+  cells: Array<{ key: string; share: number | null; tone: BadgeTone }>;
+  equal: boolean;
+}) {
+  return (
+    <div className="ds-bar-comp mt-2" data-testid={testId} aria-hidden="true">
+      {cells.map((c) => (
+        <div key={c.key}
+             style={{ width: `${(equal ? 1 / cells.length : c.share ?? 0) * 100}%`,
+                      background: TONE_FILL[c.tone] }} />
+      ))}
+    </div>
+  );
+}
+
+/** "6 Completed · 3 Failed · 1 Running · 1 Unknown" — the words that
+ *  dual-code the bar; a null count rides NOT_AVAILABLE, never a 0. */
+function countsLine(cells: Array<{ label: string; count: number | null }>): string {
+  return cells.map((c) => `${c.count === null ? NOT_AVAILABLE : c.count} ${c.label}`).join(" · ");
+}
+
 // ------------------------------------------------- v0.0.8 T5 analytics faces
 
 function ToolPerfTable({ rows }: { rows: ToolPerfCell[] }) {
+  const maxCalls = rows.reduce((m, r) => Math.max(m, r.calls), 0);
   return (
-    <div className="card p-4 min-w-0" data-testid="analytics-by-tool">
-      <div className="text-xs text-ink-soft">
+    <div className="ds-panel min-w-0 col-span-12 lg:col-span-7" data-testid="analytics-by-tool">
+      <div className="ds-kpi-label">
         Tool performance — {rows.length} tools
       </div>
       {rows.length === 0 && (
-        <p className="text-sm text-ink-soft mt-1">No tool calls observed.</p>
+        <p className="ds-small mt-1">No tool calls observed.</p>
       )}
       {rows.length > 0 && (
-        <table className="mt-2 w-full text-xs min-w-0">
+        <table className="ds-table mt-2 w-full min-w-0 max-sm:[&_th]:px-1 max-sm:[&_td]:px-1">
           <thead>
-            <tr className="text-left text-ink-soft">
+            <tr>
               <th scope="col">Tool</th>
-              <th scope="col" className="text-right">Calls</th>
+              <th scope="col">Calls</th>
               <th scope="col" className="text-right">Ok</th>
               <th scope="col" className="text-right">Failed</th>
               <th scope="col" className="text-right">Unanswered</th>
@@ -425,8 +567,18 @@ function ToolPerfTable({ rows }: { rows: ToolPerfCell[] }) {
           <tbody>
             {rows.map((r) => (
               <tr key={r.name} data-testid={`by-tool-row-${r.name}`}>
-                <td className="font-mono truncate-1 max-w-[22ch]" title={r.name}>{r.name}</td>
-                <td className="text-right text-ink">{r.calls}</td>
+                <td className="ds-mono truncate-1 max-w-[16ch]" title={r.name}>{r.name}</td>
+                <td>
+                  {/* inline calls bar — width rides the max row; the exact
+                      count lives in the tooltip, never a truncated number */}
+                  <Tooltip text={`${r.calls} calls`}>
+                    <div className="ds-bar"
+                         style={{ background:
+                           `linear-gradient(90deg, var(--color-accent) ` +
+                           `${maxCalls > 0 ? Math.round((r.calls / maxCalls) * 100) : 0}%, ` +
+                           `var(--color-surface-muted) 0%)` }} />
+                  </Tooltip>
+                </td>
                 <td className="text-right text-ink">{r.ok_n}</td>
                 <td className="text-right text-ink">{r.fail_n}</td>
                 <td className="text-right text-ink-soft" title="Calls no result has answered yet — a third state, never a failure">
@@ -438,32 +590,33 @@ function ToolPerfTable({ rows }: { rows: ToolPerfCell[] }) {
           </tbody>
         </table>
       )}
+      <p className="ds-small mt-1">pairing keys on tool name, FIFO — never sequence adjacency</p>
     </div>
   );
 }
 
 function WorkerPerfCards({ cells }: { cells: WorkerPerfCell[] }) {
   return (
-    <div className="card p-4 min-w-0" data-testid="analytics-worker-perf">
-      <div className="text-xs text-ink-soft"
-             title="Worker streams only — the run's own main stream is counted by the Status card">
+    <div className="ds-panel min-w-0 col-span-12 lg:col-span-5" data-testid="analytics-worker-perf">
+      <div className="ds-kpi-label"
+           title="Worker streams only — the run's own main stream is counted by the Status card">
         Worker performance — {cells.reduce((a, c) => a + c.runs_n, 0)} streams
       </div>
       {cells.length === 0 && (
-        <p className="text-sm text-ink-soft mt-1">No delegated worker streams observed.</p>
+        <p className="ds-small mt-1">No delegated worker streams observed.</p>
       )}
       <div className="mt-2 grid grid-cols-2 gap-2">
         {cells.map((c) => (
-          <div key={c.fold} className="band-muted rounded p-2 min-w-0"
-               data-testid={`worker-fold-${c.fold}`}>
-            <Badge tone={c.tone} title={`status_fold: ${c.fold}`}>
-              <span className="min-w-0 whitespace-normal">{c.label}</span>
-            </Badge>
-            <div className="mt-1 text-xl font-semibold text-ink">{c.runs_n}</div>
-            <div className="text-xs text-ink-soft">P50 {c.p50Text} · avg {c.avgText}</div>
+          <div key={c.fold} className="min-w-0"
+               data-testid={`worker-fold-${c.fold}`}
+               title={`status_fold: ${c.fold}`}>
+            <StatusChip tone={chipTone(c.tone)} label={c.label} size="sm" />
+            <div className="ds-kpi-num mt-1" style={{ fontSize: "22px" }}>{c.runs_n}</div>
+            <div className="ds-small">P50 {c.p50Text} · avg {c.avgText}</div>
           </div>
         ))}
       </div>
+      <p className="ds-small mt-2">interrupted never folds into done — counts come from status events only</p>
     </div>
   );
 }
@@ -477,110 +630,149 @@ export default function StatsCards({
   // never zeros.
   const v = statsViewModel(error ? null : data);
   const a = analyticsModel(error ? null : data);
+  const k = kpiBandModel(error ? null : data);
+  const card = (kind: StatsCardModel["kind"]) => v.cards.find((c) => c.kind === kind)!;
+  const statusCard = card("status");
+  const methCard = card("methodology");
+  const verCard = card("verification");
+  const metricsCard = card("metrics");
+  const tokensCard = card("tokens");
+  const runs = k.runs;
+  const statusCells = (statusCard.statuses ?? []).map((s) => ({
+    key: s.status, share: s.count !== null && runs !== null && runs > 0 ? s.count / runs : null,
+    tone: s.tone,
+  }));
+  // No payload at all -> NO bar (honest absence — an equal-width fallback
+  // there would claim a distribution that was never observed); a present
+  // corpus with runs == 0 keeps the pre-existing equal-width law.
+  const statusAbsent = (statusCard.statuses ?? []).every((s) => s.count === null);
+  const statusEqual = runs === null || runs === 0;
+  const trends = !error && data?.trends ? data.trends : null;
+  const zone4 = !!(data?.failure_facets || data?.bottleneck
+    || (!error && data?.verification));
   return (
     <div className="stats-cards flex flex-col gap-2" aria-label="Stats cards">
       {v.banner && <SyntheticBanner datasets={v.banner.datasets} />}
       {error && (
         <p className="text-xs text-ink-soft">
-          Stats failed to load: {error} — the cards below honestly show Not available.
+          Stats failed to load: {error} — the dashboard below honestly shows Not available.
         </p>
       )}
-      <div className="grid grid-cols-2 xl:grid-cols-4 gap-2">
-        {v.cards.map((c) => (
-          <div key={c.kind} className="card p-4 min-w-0" data-testid={`stats-card-${c.kind}`}>
-            <div className="text-xs text-ink-soft">{c.label}</div>
-            <div className="mt-1 text-xl font-semibold text-ink break-words">{c.value}</div>
-            {c.hint && <div className="mt-0.5 text-xs text-ink-soft">{c.hint}</div>}
-            {c.statuses && (
-              <div className="mt-2 flex flex-wrap gap-x-2 gap-y-1">
-                {c.statuses.map((s) => (
-                  <Badge key={s.status} tone={s.tone} title={`${s.status}: ${s.count ?? NOT_AVAILABLE}`}>
-                    <span className="min-w-0 whitespace-normal">
-                      {s.label} {s.count === null ? NOT_AVAILABLE : s.count}
-                    </span>
-                  </Badge>
-                ))}
-              </div>
+
+      {/* ---- Zone 1 — the KPI band: ONE continuous strip, five unequal
+          cells (anchor .kpi-strip). The strip chrome + hairline dividers
+          are theme.css .ds-strip (R2, append-only). ---- */}
+      <div className="ds-strip" data-testid="kpi-band">
+        {k.cells.map((c) => (
+          <div key={c.id} className={`${c.colClass} min-w-0`} data-testid={`kpi-cell-${c.id}`}
+               {...(c.id === "tokens" && tokensCard.rows
+                 ? { title: tokensCard.rows.map((r) => `${r.label} ${r.value}`).join(" · ") }
+                 : {})}>
+            <div className="ds-kpi-label">{c.label}</div>
+            <div className={`ds-kpi-num${c.value === "—" ? " text-ink-soft" : ""}`}>
+              {c.value}
+            </div>
+            {c.id === "total" && (
+              <>
+                {!statusAbsent && <CompBar testId="comp-bar-status" cells={statusCells} equal={statusEqual} />}
+                <div className="ds-small mt-1">{countsLine(statusCard.statuses ?? [])}</div>
+              </>
             )}
-            {c.segments && (
-              <div className="mt-2 flex flex-col gap-1">
-                {/* stacked mini-bar; equal-width fallback when share is
-                    null (no denominator -> no fake proportion) */}
-                {c.segments.length > 0 && (
-                  <div className="flex h-2 rounded overflow-hidden bg-surface-muted"
-                       aria-hidden>
-                    {c.segments.map((s) => (
-                      <div key={s.name}
-                           className={s.name === "superpowers" ? "bg-success"
-                                 : s.name.startsWith("declared:") ? "bg-info"
-                                 : "bg-neutral"}
-                           style={{ width: `${(s.share ?? 1 / (c.segments!.length || 1)) * 100}%` }} />
-                    ))}
-                  </div>
-                )}
-                {c.segments.map((s) => (
-                  <div key={s.name} className="flex items-center gap-1 text-xs min-w-0">
-                    {/* legend label = identifier: single-line truncate-1;
-                        full methodology name rides the Badge title (T1). */}
-                    <Badge tone={methodologyTone(s.name)} title={s.name}>
-                      <span className="font-mono truncate-1">
-                        {s.name}
-                      </span>
-                    </Badge>
-                    <span className="text-ink-soft">
-                      {s.count === null ? NOT_AVAILABLE : s.count}
-                      {s.share !== null && ` · ${Math.round(s.share * 100)}%`}
-                    </span>
-                  </div>
-                ))}
-                {c.segments.length === 0 && (
-                  <span className="text-xs text-ink-soft">No runs yet — no distribution to show.</span>
-                )}
-              </div>
-            )}
-            {c.verifications && (
-              <div className="mt-2 flex flex-wrap gap-x-2 gap-y-1">
-                {c.verifications.map((s) => (
-                  <Badge key={s.status} tone={s.tone} title={`${s.status}: ${s.count ?? NOT_AVAILABLE}`}>
-                    <span className="min-w-0 whitespace-normal">
-                      {s.label} {s.count === null ? NOT_AVAILABLE : s.count}
-                    </span>
-                  </Badge>
-                ))}
-              </div>
-            )}
-            {c.rows && (
-              <div className="mt-2 flex flex-col gap-1">
-                {c.rows.map((r) => (
-                  <div key={r.label} className="text-xs min-w-0"
-                       data-testid={`stats-row-${r.label}`}>
-                    <span className="text-ink">{r.label} </span>
-                    <span className="text-ink font-semibold">{r.value}</span>
-                    {r.hint && (
-                      <span className="text-ink-soft"> · {r.hint}</span>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
+            {c.note && <div className="ds-kpi-note mt-1 break-words">{c.note}</div>}
           </div>
         ))}
       </div>
-      {/* v0.0.8 T5 analytics extension — sections appear ONLY when the
+
+      {/* ---- Zone 2 — Trends: chart span 8 + composition panel span 4 ---- */}
+      <Section label="Trends" id="sect-trends">
+        <div className="ds-grid">
+          {trends && (
+            <div className="ds-panel min-w-0 col-span-12 lg:col-span-8">
+              <TrendChart trends={trends} />
+            </div>
+          )}
+          <div className={`ds-panel min-w-0 ${trends ? "col-span-12 lg:col-span-4" : "col-span-12"}`}
+               data-testid="composition-panel">
+            <div className="ds-kpi-label">{methCard.label}</div>
+            {methCard.segments && methCard.segments.length > 0 && (
+              <>
+                <CompBar testId="comp-bar-methodology" equal={!methCard.segments.some((s) => s.share !== null)}
+                  cells={methCard.segments.map((s) => ({
+                    key: s.name, share: s.share,
+                    tone: methodologyTone(s.name) as BadgeTone,
+                  }))} />
+                <div className="mt-2 flex flex-col gap-1">
+                  {methCard.segments.map((s) => (
+                    <div key={s.name} className="flex items-center gap-2 min-w-0">
+                      <StatusChip tone={chipTone(methodologyTone(s.name))}
+                                  label={s.name} size="sm" title={s.name} />
+                      <span className="ds-small">
+                        {s.count === null ? NOT_AVAILABLE : s.count}
+                        {s.share !== null && ` · ${Math.round(s.share * 100)}%`}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+            {methCard.segments && methCard.segments.length === 0 && (
+              <span className="ds-small">No runs yet — no distribution to show.</span>
+            )}
+            <div className="ds-kpi-label mt-4">Run status</div>
+            {!statusAbsent && <CompBar testId="comp-bar-runstatus" cells={statusCells} equal={statusEqual} />}
+            <div className="ds-small mt-1">{countsLine(statusCard.statuses ?? [])}</div>
+            <div className="mt-2 flex flex-wrap gap-x-2 gap-y-1">
+              {(statusCard.statuses ?? []).map((s) => (
+                <StatusChip key={s.status} tone={chipTone(s.tone)}
+                            label={`${s.label} ${s.count === null ? NOT_AVAILABLE : s.count}`}
+                            title={`${s.status}: ${s.count ?? NOT_AVAILABLE}`} />
+              ))}
+            </div>
+          </div>
+        </div>
+      </Section>
+
+      {/* ---- Zone 3 — Performance: tools span 7 + workers span 5 +
+          flow metrics span 5. The tool/worker panels appear ONLY when the
           server ships the face (key absent == older server == honest
-          silence, never an empty section claiming an observed nothing).
-          Corpus-wide expansion honesty: these faces carry no event ids,
-          so no number here offers a click-to-events expansion — the drill
-          path stays where anchors exist (run detail, evidence rows). */}
-      {(a.tools !== null || a.workers !== null) && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-2 min-w-0">
+          silence); the metrics face always renders with its honest
+          Not-available rows (it is core-shape, like the KPI band). ---- */}
+      <Section label="Performance" id="sect-performance">
+        <div className="ds-grid">
           {a.tools !== null && <ToolPerfTable rows={a.tools} />}
           {a.workers !== null && <WorkerPerfCards cells={a.workers} />}
+          <div className="ds-panel min-w-0 col-span-12 lg:col-span-5"
+               data-testid="stats-card-metrics">
+            <div className="ds-kpi-label">{metricsCard.label}</div>
+            <div className="mt-1 flex flex-col gap-1">
+              {(metricsCard.rows ?? []).map((r) => (
+                <div key={r.label} className="min-w-0 text-xs"
+                     data-testid={`stats-row-${r.label}`}>
+                  <span className="text-ink">{r.label} </span>
+                  <span className="text-ink font-semibold break-words">{r.value}</span>
+                  {r.hint && <span className="ds-small"> · {r.hint}</span>}
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
-      )}
-      {!error && data?.trends && <TrendChart trends={data.trends} />}
-      {!error && (data?.failure_facets || data?.bottleneck) && (
-        <FailureFacets facets={data.failure_facets} bottleneck={data.bottleneck} />
+      </Section>
+
+      {/* ---- Zone 4 — Failure & Flow: facets span 5 + bottleneck span 4 +
+          rework hotspots span 3. Gated on the faces (honest absence),
+          EXCEPT a server that ships only the v0.0.7.1 verification face
+          still gets its evidence panel (no honesty-face regression). ---- */}
+      {zone4 && (
+        <Section label="Failure & Flow" id="sect-failure-flow">
+          <div className="ds-grid">
+            <FailureFacets
+              facets={error ? undefined : data?.failure_facets}
+              bottleneck={error ? undefined : data?.bottleneck}
+              verification={error ? null : verCard}
+              runsFailed={statusCard.statuses?.find((s) => s.status === "failed")?.count ?? null}
+            />
+          </div>
+        </Section>
       )}
     </div>
   );
