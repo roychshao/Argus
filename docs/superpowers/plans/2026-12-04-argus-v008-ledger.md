@@ -62,3 +62,4 @@
 - **R3 dispatched**（IA 手術：Dashboard 全寬路由／Runs Explorer 獨立＋guidance panel＋V3 chip 断字修＋responsive 矩陣）。Duration 欄按默認 A（—＋tooltip），Roy 若回 B 另開 additive 後端子刀。
 - R3 implementer DONE `e422ea6`（650 vitest、盤上復核 web/-only）：路由三分＋全寬 Dashboard（KPI 帶 1168px=100%，先前 57.6%）、Runs Explorer 六欄含誠實 Duration、V3 chip 131×24 單行修復、附贈 390 溢出根因（隱藏 thead 仍 table-cell）清零 8/8 格。flags：(1) ≤400px 面板 rail 重疊×19→**R4 必修形態** (2) active chip 邊框 vs anchor 文字色（C-T4.1 教義偏離，宣告在案）(3) e2e scratch 路由過時→R5 重建。
 - **R3 reviewer ＋ R4 implementer 並行**（路徑互斥：reviewer 釘 e422ea6 worktree 讀 App/Dashboard/RunsList；R4 只動 RunDetail 系元件）。
+- **Roy 裁決（真指令 12/05）：Duration 欄 = B**——破例授權一張 additive 後端子刀（R3b）：run-list item +optional `duration_ms`（與 stats duration 同一衍生路徑，禁第二套定義；absent＝鍵不出現＝誠實）。design §6「API 零動」約束由 owner 今日裁決局部讓步，CHANGELOG 如實記。
