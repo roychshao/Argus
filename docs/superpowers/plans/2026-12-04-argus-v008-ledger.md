@@ -74,3 +74,4 @@
 - R5 implementer DONE（3 刀鏈，f92314d→重寫後 790e4ad）：F-R4-R1 零跨度 honest tick（兩臂突變死）、F-R4-R2 結構釘＋相鄰時間戳行為 corpus、R3b 兩承載閉、矩陣 15/15 零溢出＋碰撞 0、一致性體檢（44 raw-px 全有據、重複選擇子 0）、e2e 7 檢 44 證據行×2 綠、CHANGELOG/README/CHECKLIST 落。
 - **metadata 重寫留痕**：R4 commit a0d90c8 缺 Co-authored-by 尾註（Roy commits 紀律）→ commit-tree＋rebase 重寫，樹等值證明（ebec45e0 両邊相同）、突變鏈 790e4ad 起新哈希；舊物件以 _r4old 標籤保留可解析——此前 review 檔引用 a0d90c8/f92314d 等舊 hash 均有效指向同內容。三舊 worktree 已清。
 - 現盤：pytest 819+1／vitest 693。FINAL redesign review（雙席）dispatched。
+- R5 review APPROVE；FINAL redesign 雙席 **APPROVE 0/0/3INFO**（carry 16/18 閉、2 cosmetic→v-next register：ds-chip-label 幽靈類、"five columns" stale describe）。鏈健康 28/28 尾註＋雙 tree 等值。批准包 v2 出。
