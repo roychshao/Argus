@@ -220,15 +220,8 @@ Two faces, one release (CHANGELOG v0.0.8, rulings 1B/2A/3A/4A):
   **Dashboard** (KPI band + the four analytics zones, no runs table),
   `#/runs` is the **Runs Explorer** (search/filter chips, guidance empty
   panel, ≥1280px master-detail, stacked below), `#/run/:id` stays the
-  **RunDetail** deep link, rebuilt as six zones: summary header with the
-  four-badge strip, a two-track proportional **workflow timeline**
-  (click a stage segment to filter the event stream through the worker-id
-  carrier ONLY — a stage without a worker id states "the stream cannot be
-  narrowed"; a PROVEN zero-duration stage renders an honest tick at its
-  true position, open-ended belongs solely to a missing end), kind-folded
-  event density with an INLINE inspector (no modals), the untouched
-  three-state artifact lane, and the methodology right rail (ladder,
-  verification count table, relations, completeness). All geometry
+  **RunDetail** deep link, rebuilt as six reading-order zones — see
+  "Run Detail — six zones" below. All geometry
   derives from pure models (`web/src/runModel.ts`), responsive from
   container queries — zero JS width branching; the 3-route ×
   1440/1280/1000/768/390 matrix measured zero overflow. The old combined
@@ -239,6 +232,39 @@ Two faces, one release (CHANGELOG v0.0.8, rulings 1B/2A/3A/4A):
   table, ⑦ zero-parenthetical & zero-CJK DOM probe on all three routes;
   two consecutive green runs). Release label **0.0.8** (trio;
   `contract_version` stays 0.0.3 — additive, ADR-0004).
+
+### Run Detail — six zones (v0.0.8 V-cycle)
+
+RunDetail reads top to bottom in a fixed six-zone order. Each zone is a
+header-labelled section; the first viewport carries zones 1 and 2.
+
+1. **Run Overview** — task, status badges, Duration, Model, Workers.
+   Context before detail: a run with no reported model or workers says
+   "Not provided by the current source" per field, never a guess.
+2. **Execution Timeline** — the two-track proportional bar. Click a stage
+   segment to filter the event stream through the worker-id carrier ONLY;
+   a stage without a worker id states "the stream cannot be narrowed".
+   A PROVEN zero-duration stage renders an honest tick at its true
+   position; open-ended belongs solely to a missing end. A negative-span
+   stage is INVALID — it never draws a bar length.
+3. **Methodology** — the methodology-specific layer: ladder, phases,
+   evidence and fit, carried in this zone.
+4. **Artifacts** — the actual outputs, prominent, on the untouched
+   three-state lane. A failed artifact scan keeps a `Retry scan`
+   affordance.
+5. **Verification** — results and evidence, with the collapsed-by-default
+   evidence disclosure.
+6. **Raw Events — last.** Full data: search box, kind/stage/worker
+   filters, expandable rows, and the inline inspector as a secondary
+   tier beside the stream, never a modal.
+
+Absence faces are stated, never blank. A load failure is an error panel
+with `Retry`. A search that looks like a time says the event clock is
+not a search field. An all-empty registry says no runs exist; a filtered
+empty says no runs match, with `Clear filters`. The duration card shows
+`invalid n` only when the server asserted invalid endpoints, and the
+trends ledger shows `unbucketed n` only when runs fell outside every
+bucket — a key the server never asserted adds nothing.
 
 ### Demo dataset generator (v0.0.4 T4)
 
