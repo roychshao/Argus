@@ -836,6 +836,14 @@ components:
         (component StepLayer) — stage rows keep the v0.0.6 four-key
         shape byte-identical, order_notes untouched; required lists
         STILL unchanged everywhere (R7 discipline).
+        Amendment 2026-12-05 (v0.0.8.1 T1, OWNER-approved additive;
+        design 2026-12-05-argus-v0081 §2.3, controller ruling v0081-T1):
+        OPTIONAL READ key `sdd_evidence` (components SddTaskEvidence/
+        SddEvidenceLine/SddScriptRun) joins the field set — the
+        three-tier SDD evidence derivation (contracts/semantic-pipeline
+        .md §15); required list STILL unchanged, the Event Protocol
+        untouched (this blade is a PURE READ-plane move: zero new event
+        kinds, zero storage/ingest/normalizer/collector diff).
       required: [run_id, title, started, methodology, stages]
       properties:
         run_id:
@@ -1073,6 +1081,29 @@ components:
             `basis` states the carrier or the heuristic verbatim.
           items:
             $ref: '#/components/schemas/RelationEdge'
+        sdd_evidence:
+          type: array
+          description: >-
+            AMENDMENT 2026-12-05 (v0.0.8.1 T1, OWNER-approved additive;
+            design 2026-12-05-argus-v0081 §2.3 + controller ruling
+            v0081-T1): the SDD EVIDENCE rail — pure query-time derivation
+            over the run's own event stream (never stored, never part of
+            an interpretation revision, same-pass raw sweep). Three-tier
+            evidence law (contracts/semantic-pipeline.md §15): mechanical
+            (registered SDD script + green result pairing) > file-landed
+            (write-semantic event on a contract path, or an append
+            command whose verbatim bytes carry a ledger line) >
+            claim-only (assistant prose alone — self_reported, status
+            not_observed, NEVER promoted, ADR-0002). Conflicts render
+            DUAL (ruling 4A): claim and file lines ship side by side,
+            graded, no cause attribution. Appears ONLY when the run's
+            methodology resolves to an evidence-grammar registered
+            methodology AND at least one carrier or script invocation was
+            observed — ABSENT == no methodology carrier observed, an
+            empty list never ships (iron law 2). required list and every
+            pre-existing field zero-diff (R7 discipline).
+          items:
+            $ref: '#/components/schemas/SddTaskEvidence'
         stages:
           type: array
           items:
@@ -1443,6 +1474,128 @@ components:
           type: string
           minLength: 1
           description: The carrier or the heuristic, in words (R11).
+
+    SddTaskEvidence:
+      type: object
+      additionalProperties: false
+      description: >-
+        NEW COMPONENT v0.0.8.1 T1 (AMENDMENT 2026-12-05, OWNER-approved
+        additive; design 2026-12-05-argus-v0081 §2.2, controller ruling
+        v0081-T1): the per-task SDD evidence record — the answer to
+        「Task N 號稱完成——支撐它的是哪個檔案哪一行、由哪個事件觀察到」.
+        `task_n` None == run-level evidence (identity header, plan-level
+        ruling rows, task-numberless script invocations). Ordering: the
+        run-level record first, tasks ascending. `status` law (design §1,
+        all-A owner rulings): mechanical == a registered script invocation
+        answered GREEN (structured exit_code == 0, else live-arm status
+        "ok" — owner ruling 1A: the call+result pairing IS the carrier,
+        the ledger append lives INSIDE the script); file-landed == at
+        least one line carried by an observed write/append on a contract
+        path; not_observed == claims only (self_reported NEVER promotes,
+        ADR-0002) or unanswered/red script runs only — 缺資料 != 通過.
+        Conflict law (ruling 4A): a prose claim and the ledger diverging
+        ship DUAL inside `lines`, each graded — no cause attribution.
+        Attribution law (ruling 2A): every entry counts in the run whose
+        events carry it.
+      required: [task_n, status, lines, script_runs]
+      properties:
+        task_n:
+          type: ["integer", "null"]
+          minimum: 0
+        status:
+          type: string
+          enum: [mechanical, file-landed, not_observed]
+        lines:
+          type: array
+          description: >-
+            Ledger-line observations, derivation-deterministic seq order.
+            A line seen on several channels dedups to its STRONGEST
+            observation (first occurrence wins on ties).
+          items:
+            $ref: '#/components/schemas/SddEvidenceLine'
+        script_runs:
+          type: array
+          description: >-
+            Registered SDD script invocations observed in the run's
+            command face, seq order — verbatim observations; `green`
+            null == the pairing never answered (absence, never a
+            default).
+          items:
+            $ref: '#/components/schemas/SddScriptRun'
+
+    SddEvidenceLine:
+      type: object
+      additionalProperties: false
+      description: >-
+        NEW COMPONENT v0.0.8.1 T1: ONE ledger-line observation. `kind` is
+        the registered grammar row (the 7 kinds of
+        argus/evidence_grammar.LEDGER_LINES); `text` is the VERBATIM
+        matched line (never an excerpt — §Full-Text law); `text_digest`
+        is its sha256 hex (stable cross-channel identity); `strength`
+        file-landed == carried by an observed write (channel 1) or
+        append-command byte (channel 2); claim-only == assistant prose
+        ONLY — never promoted. `path` is the contract path the carrier
+        names (null for prose claims); `event_id` + `raw_ref` are the
+        jump-to-Raw-Events anchors (no new ids, R11 discipline).
+      required: [kind, text, text_digest, strength, event_id]
+      properties:
+        kind:
+          type: string
+          enum: [task-complete, fix-round, ruling, parked, final-review,
+                 minor-deferred, ledger-identity]
+        text:
+          type: string
+        text_digest:
+          type: string
+          pattern: "^[0-9a-f]{64}$"
+        strength:
+          type: string
+          enum: [file-landed, claim-only]
+        path:
+          type: ["string", "null"]
+        event_id:
+          type: string
+        raw_ref:
+          type: string
+        ts:
+          type: ["string", "null"]
+
+    SddScriptRun:
+      type: object
+      additionalProperties: false
+      description: >-
+        NEW COMPONENT v0.0.8.1 T1: one observed invocation of a registered
+        SDD script (the 5 names of
+        argus/evidence_grammar.SDD_SCRIPTS — `task-done`, `task-brief`,
+        `task-start`, `review-package`, `sdd-workspace`). Mechanical
+        carrier iff `green` true (owner ruling 1A). `task_n` comes ONLY
+        from the command's task-number grammar — never a positional
+        guess. `result_event_id` null == the call was never answered.
+      required: [script, event_id, green]
+      properties:
+        script:
+          type: string
+          enum: [task-done, task-brief, task-start, review-package,
+                 sdd-workspace]
+        task_n:
+          type: ["integer", "null"]
+          minimum: 0
+        green:
+          type: ["boolean", "null"]
+          description: >-
+            true == exit_code 0 (or live-arm status "ok" when no
+            structured code exists); false == answered NOT-green; null ==
+            outcome never observed (absence, never a default).
+        exit_code:
+          type: ["integer", "null"]
+        event_id:
+          type: string
+        result_event_id:
+          type: ["string", "null"]
+        raw_ref:
+          type: string
+        ts:
+          type: ["string", "null"]
 
     StepLayer:
       type: object

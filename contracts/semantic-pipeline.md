@@ -278,3 +278,76 @@ state→wording 映射法與措辭鐵律（跳過=未觀察到、重試=第 N �
   舊中文轉述與契約宣稱相牴觸之既存矛盾。
 - §1–§9 原文逐字不動（additive-only）；本節為語言增補條款，與 §1–§9 衝突時
   以「法律不變、語種為英文」為準。
+
+---
+
+## 15. §Evidence-Grounding — three-tier evidence law for landed methodology artifacts (v0.0.8.1 T1 amendment, OWNER-approved 12/05; §1–§14 verbatim untouched, this section is pure addition)
+
+**The law (owner 12/05, canonical): what an agent says is not evidence —
+what a superpowers skill LANDS in a contract file is.** The query-time
+derivation `argus.steps.derive_sdd_evidence` (fed the SAME single raw-twin
+sweep as every other read face — zero new raw reads) grades each
+observation into exactly one of three strengths, reusing the existing
+confirmed/inferred vocabulary family and inventing no new concept族
+(§Derivation discipline):
+
+- **mechanical** — a registered SDD script (`argus.evidence_grammar.
+  SDD_SCRIPTS`: task-done / task-brief / task-start / review-package /
+  sdd-workspace) invoked in a command-bearing tool_call, PAIRED with a
+  GREEN result (structured `exit_code == 0`, else the live-arm status
+  "ok"). A `task-done` writes its ledger line only when the tests are
+  green — the strongest signal. Owner ruling 1A: the script call + green
+  result pairing IS the carrier; the ledger append happens INSIDE the
+  script and never surfaces as a separate write event — the derivation
+  invents no observation plane the sources cannot show.
+- **file-landed** — TWO observation channels, per the controller ruling
+  (v0081-T1, ledger 12/05): (1) a WRITE-SEMANTIC tool event
+  (`WRITE_CHANNELS` rows — the same tool set as §Declared artifacts, plus
+  the content keys) whose declared path matches the contract-path grammar
+  and whose payload CONTENT carries a ledger-line hit; (2) an APPEND
+  COMMAND (`cat`/`tee`/`printf`/`echo` redirecting `>>` to, or `tee -a`,
+  a contract path) whose VERBATIM command bytes carry a ledger-line hit —
+  SDD convention appends ledgers by terminal heredoc (this repo's own
+  V-cycle ledger is the existence proof of the channel). This is NOT the
+  v0.0.7 anti-guessing plane: the ARTIFACT multiset (this section's
+  sibling law) stays zero-diff; evidence reads OBSERVED event bytes and
+  invents nothing. Counterexamples are law, not advice: a redirect to a
+  NON-contract path declares NOTHING; prose quoting a ledger line in
+  chat is claim-only, NEVER file-landed.
+- **claim-only** — the same line grammar present ONLY in assistant prose.
+  `self_reported` rides status `not_observed` and NEVER promotes
+  (ADR-0002, §5 ladder untouched). No chat NLP: the judgment is purely
+  the negative 「宣稱有、承載無」against the two carrier channels.
+
+**Conflict law (owner ruling 4A): a claim and the ledger that disagree
+are rendered DUAL** — both ship inside `sdd_evidence[].lines[]`, each
+graded with its own strength; the file tier decides nothing silently and
+the claim is never erased (4A doctrine: no cause attribution). **Per-run
+attribution (ruling 2A): evidence counts in the run whose events carried
+the write/execution**; lines another run appended to the same file are
+context pointers, never double-counted.
+
+**The wire (RunDetail, additive):** OPTIONAL READ key `sdd_evidence` —
+array of per-task records `{task_n, status ∈ {mechanical, file-landed,
+not_observed}, lines[], script_runs[]}`, appearing ONLY for a run whose
+methodology resolves to an evidence-grammar registered methodology AND
+whose stream carries at least one observation — absent == no methodology
+carrier observed, NEVER an empty array or null (iron law 2, §Derivation).
+`text` entries are VERBATIM lines with a sha256 `text_digest` and the
+observing `event_id`/`raw_ref` — the acceptance answer to 「Task N 號稱
+完成——支撐它的是哪個檔案哪一行、由哪個事件觀察到」 is one field walk.
+
+**Grammar placement law (R15, extended):** every path, line, script and
+claim pattern lives in `argus/evidence_grammar.py` (pure data + pure
+matchers, stdlib-only, zero I/O, zero backend imports — the
+artifacts_grammar discipline). The derivation code carries ZERO
+methodology vocabulary (pinned by source scan); an UNLISTED path is not
+recognized (未列路徑＝不認); the extension seam for a future methodology
+is one `EVIDENCE_METHODOLOGIES` row + its grammar rows + its pins.
+
+**Red line (this version's architecture selling point):** pure READ
+plane — `argus/events.py`, `collector/`, storage DDL, ingest, normalizer
+carry ZERO diff; no new event kind is observed, the evidence rides the
+events the fact stream ALREADY ships. The record plane never stores this
+view (v0.0.6 lesson 「讀 record 必失真」): replay-stable derivation over
+the fact stream, builder-check #6 family.

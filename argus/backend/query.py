@@ -39,6 +39,7 @@ from datetime import datetime, timedelta, timezone
 
 from .. import steps
 from ..artifacts_grammar import ARTIFACT_TOOLS, ARTIFACT_KIND_FILE, artifact_candidates
+from ..evidence_grammar import EVIDENCE_METHODOLOGIES
 from . import runtimes_registry as _registry
 from .storage import Store, json_bytes_default
 
@@ -1105,6 +1106,19 @@ def run_detail(store: Store, run_id: str) -> dict:
     relations = _relations_view(f["events"], verifications, pairing)
     if relations:
         detail["relations"] = relations          # absent == zero edges
+    # v0.0.8.1 T1 (design §2.3): additive `sdd_evidence` — query-time SDD
+    # evidence derivation, riding the SAME texts/meta sweeps (no second raw
+    # read). Produced ONLY when the run's methodology resolves to an
+    # evidence-grammar registered methodology (EVIDENCE_METHODOLOGIES
+    # seam); an empty derivation leaves the key ABSENT — absent != empty
+    # array == no methodology carrier observed (builder-check #6: pure
+    # read-time view, never stored, never part of a revision).
+    if f["methodology"] in EVIDENCE_METHODOLOGIES:
+        sdd = steps.derive_sdd_evidence(
+            f["events"], texts,
+            {ev["event_id"]: ev.get("metadata") or {} for ev in f["events"]})
+        if sdd:
+            detail["sdd_evidence"] = sdd
     return detail
 
 
