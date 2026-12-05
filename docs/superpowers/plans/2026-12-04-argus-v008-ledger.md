@@ -66,3 +66,6 @@
 - R3b implementer DONE `17cd7ae`（10 檔；819+1 盤上復跑）：_run_duration_ms 單法抽取（stats 內聯 4 行 byte-move、雙呼叫點結構釘＋decoy 同移刀）、list=stats 面值一致釘、interrupted=measured／running=absent 態表、契约純 additive（required 不動＋digest 凍結＋RE-PIN 68f4c86f→a7565444 lineage 記）、前端共用 fmtDuration 不另fork（floor 1s 釘 500ms→1s、210000→3m 30s＝steer 裁決 honors）。全量 vitest 依併行修正推遲至 controller 結算交叉門。
 - R3b reviewer dispatched（單法抽取＝既有行為面重構屬判斷型→正常 review，非 bounded）。
 - R3b review **PASS**（7/7 突變全殲含「只有新釘會死」的承載性證明；byte-move 逐行等值復核；三雜湊獨立復算等值；1..999ms 零「0s」實證）。R3b **settled**。承載：R1→R5（floor doctrine 影響 legacy both-ends 路徑的一行釘）、R2（yaml seven/nine 措辭）→R5 文件刀順收；R3 負跨度無守門＝**先前存在之 stats 法屬性**，本刀修復反而＝漂移——登記 v-next 法增補候選（連同 F-T2-R12 觀察群）。
+- R3 review **APPROVE** 全七軸 live-probe 復現（route integrity/stats cadence 1x/behavior pins byte-untouched/V3 實測 131×24/a11y 六 columnheader 全在/chip 裁決＝teaching 勝 anchor 且有 4.31 對比度實據）。F-R3-R1（unconditional title）→已由 R3b conditional 形落地＝閉環。R3 **settled**。
+- R4 implementer DONE `a0d90c8`：六區落地＋重疊 27→0（10 格探針表）＋rail keep-as-companion 論證（retire 會殺 ~40 幾何釘＋方法論專屬層）＋兩條 geometry-hygiene 偏離（details/opacity-0 幽靈盒改 display-toggle）。**controller 交叉門**：R3/R3b 縫合紅 1 枚（R3 舊源釘形過時）→ seam commit `d216c83`（條件式形＋突變咬合復現 1 failed）。盤上 pytest 819+1／vitest 688 全綠。
+- R4 reviewer dispatched（rail 處置裁決＋偏離兩條＋zone2 click-filter 純後端欄宣稱＋honesty 五態表）。
