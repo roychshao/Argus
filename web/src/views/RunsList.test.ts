@@ -11,8 +11,11 @@
 //     blank column.
 //   * selected row gets the .row-selected utility (accent-soft band +
 //     inset rail, NOT a saturated full-row highlight).
-//   * Duration is the honest em-dash: a list row carries no end
-//     timestamp; durations are never derived client-side (ruling A).
+//   * Duration (RE-PINNED v0.0.8 R3b — owner ruling B, ledger 12/05): the
+//     server's OPTIONAL duration_ms renders via the SHARED
+//     runRow.fmtDuration; a row WITHOUT the key (unmeasured run) keeps
+//     ruling A's honest em-dash + "timing in run view" pointer. Duration
+//     is still NEVER derived client-side from partial fields.
 import { describe, expect, it } from "vitest";
 import {
   RUN_TABLE_COLUMNS,
@@ -123,13 +126,33 @@ describe("runTableCells (RunSummary -> the five columns)", () => {
   });
 });
 
-// ------------------------- v0.0.8 R3 — the Explorer models (red-first) ----
-describe("Duration column (ruling A: honest absence, API frozen)", () => {
-  it("a list row's null duration renders the em-dash — never a derived value", () => {
+// ---------------- Duration column (R3b: server value + honest absence) ----
+describe("Duration column (v0.0.8 R3b — RE-PINNED: owner ruling B, ledger 12/05)", () => {
+  // Reason for the re-pin: ruling A froze the API and made the em-dash the
+  // ONLY face; B adds the OPTIONAL server duration_ms. The em-dash +
+  // pointer stay the honest ABSENT face; measured runs render the server
+  // number through the SHARED runRow.fmtDuration (display ruling 12/05 —
+  // never raw ms digits).
+  it("a list row's null duration renders the em-dash — the honest absent face", () => {
     expect(durationCellText(null)).toBe("—");
   });
-  it("if ruling B ever lands a real value, the cell shows it verbatim", () => {
-    expect(durationCellText("21m 04s")).toBe("21m 04s");
+  it("a server duration_ms renders the FORMATTED span through runTableCells", () => {
+    const cells = runTableCells({
+      run_id: "r-x", title: "x", started: "2026-12-01T00:00:00Z",
+      methodology: "superpowers", stages_done: 2, stages_total: 2,
+      status: "done", duration_ms: 210000,
+    });
+    expect(cells.durationText).toBe("3m 30s");
+    expect(durationCellText(cells.durationText)).toBe("3m 30s");
+  });
+  it("no duration_ms on the row -> durationText stays null (never derived client-side)", () => {
+    const cells = runTableCells({
+      run_id: "r-y", title: null, started: "2026-12-01T00:00:00Z",
+      methodology: "unrecognized", stages_done: 0, stages_total: 0,
+      status: "running",
+    });
+    expect(cells.durationText).toBeNull();
+    expect(durationCellText(cells.durationText)).toBe("—");
   });
   it("the pointer wording is 'timing in run view' (brief §7, verbatim)", () => {
     expect(DURATION_CELL_TITLE).toBe("timing in run view");
@@ -218,8 +241,10 @@ describe("explorer wiring (source greps — DOM-free pinning)", () => {
     // the chip is a direct child of the column — never inside the Stages span
     expect(cell![0].indexOf("flex flex-col") < chip!.index!).toBe(true);
   });
-  it("the Duration cell keeps the honest title pointer on the td", () => {
-    expect(src).toMatch(/<td data-label="Duration" title=\{DURATION_CELL_TITLE\}/);
+  it("the Duration cell keeps the honest title pointer for the ABSENT face only (R3b re-pin: ruling B renders measured values — the pointer must not claim 'go to the detail' when the number is already here)", () => {
+    expect(src).toMatch(/<td data-label="Duration" title=\{m\.durationText \? undefined : DURATION_CELL_TITLE\}/);
+    // the measured face renders monospace + tabular-nums (ds-scale numerals)
+    expect(src).toMatch(/className="font-mono tabular-nums text-ink-soft"/);
   });
   it("keyboard Enter-to-open retained on the row (focusable tr + Enter)", () => {
     expect(src).toMatch(/tabIndex=\{0\}/);

@@ -3,7 +3,7 @@
 // everything derives from the frozen RunSummary shape (Review Focus 5).
 
 import { describe, it, expect } from "vitest";
-import { runRowModel, methodologyState, methodologyTone, UNTITLED } from "./runRow";
+import { runRowModel, methodologyState, methodologyTone, fmtDuration, UNTITLED } from "./runRow";
 import type { RunSummary } from "./api";
 
 const row = (over: Partial<RunSummary> = {}): RunSummary => ({
@@ -129,5 +129,40 @@ describe("runRowModel — timing", () => {
       row({ started: "2026-12-01T02:00:00Z", ended: "2026-12-01T02:00:38Z" } as never),
     );
     expect(secs.timing.durationText).toBe("38s");
+  });
+});
+
+describe("runRowModel — duration_ms, the server's ONE law (v0.0.8 R3b, owner ruling B)", () => {
+  it("duration_ms renders through the SHARED fmtDuration, never raw ms", () => {
+    expect(runRowModel(row({ duration_ms: 45000 })).timing.durationText).toBe("45s");
+    expect(runRowModel(row({ duration_ms: 1260000 })).timing.durationText).toBe("21m 0s");
+  });
+  it("duration_ms WINS over the client both-ends derivation (anti-second-law)", () => {
+    const m = runRowModel(
+      row({ duration_ms: 45000, ended: "2026-12-01T09:00:00Z" } as never),
+    );
+    expect(m.timing.durationText).toBe("45s"); // 7h clock math never rides
+  });
+  it("absent/null duration_ms falls back honestly (never 0-fills, never derives)", () => {
+    expect(runRowModel(row()).timing.durationText).toBeNull();
+    expect(runRowModel(row({ duration_ms: null } as never)).timing.durationText).toBeNull();
+    expect(runRowModel(row({ duration_ms: NaN })).timing.durationText).toBeNull();
+  });
+});
+
+describe("fmtDuration — THE shared ms->span formatter (controller display ruling 12/05)", () => {
+  // Pins the controller's two exact-output cases against the reused
+  // runRow.fmtDuration (no second formatter forked): the nonzero floor
+  // (Math.max(1, round), StatsCards.tsx:123-129 precedent) and the
+  // minute-scale render.
+  it("500ms floors to a nonzero SECOND render — never '0s' for nonzero ms", () => {
+    expect(fmtDuration(500)).toBe("1s");
+  });
+  it("210000ms renders on the MINUTE scale", () => {
+    expect(fmtDuration(210000)).toBe("3m 30s");
+  });
+  it("honest zero and hour scale stay in the established family shape", () => {
+    expect(fmtDuration(0)).toBe("0s");        // 0 ms == zero, not nonzero
+    expect(fmtDuration(3724000)).toBe("1h 2m");
   });
 });

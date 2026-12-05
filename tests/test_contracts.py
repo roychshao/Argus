@@ -285,16 +285,19 @@ def test_query_component_roster_exists():
 def test_run_summary_matches_summary_row_shape():
     row = Run("s").summary_row()
     props = set(Schemas["RunSummary"]["properties"])
-    # ONE documented ADDITIVE difference (contract amendment 2026-12-01,
-    # Roy): backend-only RunSummary.runtime — trace.py summary_row (plugin
-    # path, frozen) never carries it. ANY other drift fails this exact-
-    # equality assert.
+    # DOCUMENTED ADDITIVE DIFFERENCES (contract amendments): backend-only
+    # RunSummary.runtime (2026-12-01, Roy) and — v0.0.8 R3b (owner ruling
+    # B, ledger 12/05) — backend-only RunSummary.duration_ms (the ONE
+    # run-duration law, query._run_duration_ms; trace.py summary_row, the
+    # frozen plugin path, carries NEITHER). ANY other drift fails this
+    # exact-equality assert.
     assert props == ((set(row) - {"session_id"})
-                     | {"run_id", "dev_activity", "runtime"})
-    # dev_activity and runtime are the two optional additions — everything
-    # else stays required (runtime is NOT in required, wire-compat additive)
-    assert set(Schemas["RunSummary"]["required"]) == props - {"dev_activity",
-                                                              "runtime"}
+                     | {"run_id", "dev_activity", "runtime", "duration_ms"})
+    # dev_activity, runtime and duration_ms are the optional additions —
+    # everything else stays required (NONE of the three is in required —
+    # wire-compat additive)
+    assert set(Schemas["RunSummary"]["required"]) == props - {
+        "dev_activity", "runtime", "duration_ms"}
     status = Schemas["RunSummary"]["properties"]["status"]
     assert status["enum"] == ["done", "failed", "running", "unknown"]  # trace.py 4-value, not EventStatus
 
@@ -529,6 +532,29 @@ BASE_RUN_STATUS_PROPS_SHA256 = (
 #: face — lineage: what the excluded component was before v0.0.8 T1).
 BASE_RUN_STATUS_PAYLOAD_SHA256 = (
     "7fc84803014aebc581f0f3cde0a30220a9939392cc332cb45c3ff3966f4098d9")
+#: v0.0.8 R3b (owner ruling B, ledger entry 12/05 — the run-list Duration
+#: amendment): RunSummary is the second EDIT of a frozen face — one
+#: OPTIONAL `duration_ms` integer (the ONE run-duration law shared with
+#: stats_view via query._run_duration_ms; tests/test_v008_r3b_duration.py
+#: proves list-vs-stats agreement AND that both faces move together under
+#: a helper decoy — the anti-second-definition law). Required STAYS the
+#: BASE seven (never moves), the BASE nine-property face (seven required +
+#: dev_activity + runtime) is byte-frozen by the digest pins below, and
+#: absence == unmeasured is pinned wire-side by test_absent_is_key_absent.
+#: Same discipline as RunStatusPayload above: explicit exclusion,
+#: standalone additive guard, aggregate untouched in MEANING (every OTHER
+#: pre-existing component still zero-diff vs BASE — the re-pinned value is
+#: recomputed FROM BASE itself minus the extended roster).
+V008_R3B_EDITED = {"RunSummary"}
+#: canonical-JSON sha256 of the RunSummary PROPERTIES AT BASE 7a91152
+#: (the pre-amendment face — dev_activity and runtime included): the
+#: additive law proof — only the OPTIONAL duration_ms may join it.
+BASE_RUN_SUMMARY_PROPS_SHA256 = (
+    "5cca59b2ed7c0f19fbbf099581f83d53c25d5308f399eb8d77e47084fd864bcd")
+#: the full RunSummary component AT BASE 7a91152 (pre-amendment face —
+#: lineage: what the excluded component was before v0.0.8 R3b).
+BASE_RUN_SUMMARY_SHA256 = (
+    "f2d7bbf171a996853ba8e7f72c4510167f11bb2b0b94e9bd590b9714071090e5")
 EDITABLE_EXCUSE = ("ledger-R5 amendment 2026-12-02: only these two schemas "
                    "may carry additive READ keys")
 
@@ -563,7 +589,24 @@ def _canon(obj) -> str:
 #: any drift outside the exclusions still reddens. Pre-pin value cd7ac4f3…
 #: (= the same BASE set WITHOUT the RunStatusPayload exclusion) is
 #: preserved as the lineage marker below.
+#: RE-PIN v0.0.8 R3b (this blade, per the update-owner protocol above):
+#: RunSummary joins the EXCLUDED roster — the second EDIT of a frozen
+#: READ component (owner ruling B, ledger 12/05: the run-list Duration
+#: additive amendment). The OPTIONAL `duration_ms` integer is the ONLY
+#: touch; required stays the BASE seven and the BASE nine-property face
+#: is byte-frozen by BASE_RUN_SUMMARY_PROPS_SHA256 above, guarded
+#: standalone by test_run_summary_amendment_is_additive_only; the ONE
+#: derivation law (shared with stats) is pinned by
+#: tests/test_v008_r3b_duration.py. Re-pinned value recomputed FROM BASE
+#: 7a91152 ITSELF (components minus the FULL exclusion roster) — the
+#: "untouched BASE surface" MEANING is preserved: any drift outside the
+#: exclusions still reddens. Pre-pin value d83d8eff… (= the same BASE set
+#: WITHOUT the RunSummary exclusion) is preserved as the marker below.
 FROZEN_AGGREGATE_SHA256_BASE = (
+    "a7bf5b2e232ac438e1e330fc8e4477b820b7056893bc3caa66ae8bcedf19c703")
+#: lineage marker: the v0.0.8-T1 pin (BASE minus roster WITHOUT the
+#: v0.0.8-R3b RunSummary exclusion).
+FROZEN_AGGREGATE_SHA256_BASE_V008_T1 = (
     "d83d8eff079f359837b40749004f98eb3b4e29266fdfb3c728eae279c1a70542")
 #: lineage marker: the v0.0.7.1-T5 pin (BASE minus roster WITHOUT the
 #: v0.0.8-T1 RunStatusPayload exclusion).
@@ -615,12 +658,14 @@ def test_event_protocol_and_ingest_components_hash_pinned_to_base():
               and n not in V0071_NEW_COMPONENTS
               and n not in V0071_T3_NEW_COMPONENTS
               and n not in V0071_T5_EDITED
-              and n not in V008_T1_EDITED}
+              and n not in V008_T1_EDITED
+              and n not in V008_R3B_EDITED}
     assert not set(frozen) ^ (set(Schemas) - AMENDED - V007_NEW_COMPONENTS
                               - V0071_NEW_COMPONENTS
                               - V0071_T3_NEW_COMPONENTS
                               - V0071_T5_EDITED
-                              - V008_T1_EDITED)  # roster sanity
+                              - V008_T1_EDITED
+                              - V008_R3B_EDITED)  # roster sanity
     agg = hashlib.sha256(_canon(frozen).encode()).hexdigest()
     assert agg == FROZEN_AGGREGATE_SHA256_BASE, (
         "AMENDED-schema-EXCLUSIVE touch detected on the frozen surface — "
@@ -701,6 +746,41 @@ def test_run_status_payload_amendment_is_additive_only():
     assert usage["properties"]["cost_source"] == {"type": "string"}
     assert set(usage["properties"]) == set(toks) | {
         "estimated_cost_usd", "actual_cost_usd", "cost_source"}
+
+
+def test_run_summary_amendment_is_additive_only():
+    """v0.0.8 R3b RunSummary exclusion proof (R7 discipline, owner ruling
+    B ledger 12/05) — the standalone guard for the run-list Duration
+    additive touch:
+      (i)   required list BYTE-IDENTICAL vs BASE (the seven, order
+            included — nothing newly required),
+      (ii)  the BASE-era NINE properties (seven + dev_activity + runtime)
+            byte-frozen (digest pin — the pre-amendment face),
+      (iii) `duration_ms` is OPTIONAL (present in properties, absent from
+            required), an integer with minimum 0 (whole ms — never a
+            null-typed union: absence is the ABSENT face, the backend
+            omits the key, pinned wire-side in
+            tests/test_v008_r3b_duration.py::test_absent_is_key_absent),
+      (iv)  additionalProperties:false STAYS on (the wire-contract sync
+            law: a server shipping an undeclared face reddens schema-side).
+    A mutation that flips a BASE property, adds a required key, nulls the
+    type or opens additionalProperties reddens here (the aggregate can't
+    see RunSummary anymore — this is its guard)."""
+    rs = Schemas["RunSummary"]
+    assert rs["required"] == ["run_id", "title", "started", "methodology",
+                              "stages_done", "stages_total", "status"]  # (i)
+    assert rs["additionalProperties"] is False                           # (iv)
+    nine = {k: v for k, v in rs["properties"].items() if k != "duration_ms"}
+    assert hashlib.sha256(_canon(nine).encode()).hexdigest() \
+        == BASE_RUN_SUMMARY_PROPS_SHA256            # (ii) BASE face frozen
+    # (BASE_RUN_SUMMARY_SHA256 is the full-component LINEAGE marker of the
+    # pre-amendment face — the description prose moved with the amendment
+    # note, so the byte-frozen claim lives on the PROPERTIES digest.)
+    dur = rs["properties"]["duration_ms"]
+    assert "duration_ms" not in rs["required"]                           # (iii)
+    assert dur["type"] == "integer"
+    assert dur["minimum"] == 0
+    assert "null" not in str(dur["type"])     # absent != null — type law
 
 
 def test_amendment_required_lists_byte_identical_vs_base():

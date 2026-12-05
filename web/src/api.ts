@@ -41,6 +41,11 @@ export interface RunSummary {
    *  Absent == pre-amendment server. */
   runtime?: string | null;
   dev_activity?: boolean | null; // absent == not asserted — tolerate
+  /** Contract amendment v0.0.8 R3b (owner ruling B, ledger 12/05,
+   *  additive/wire-compatible): whole-ms run duration from the backend's
+   *  ONE duration law (start -> main-stage terminal run_status).
+   *  Absent == unmeasured run (never null, never 0) — tolerate. */
+  duration_ms?: number;
 }
 
 export interface RunListPage {

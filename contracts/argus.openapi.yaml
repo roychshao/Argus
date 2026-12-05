@@ -736,6 +736,12 @@ components:
         List-row projection == argus/trace.py Run.summary_row() shape with
         session_id renamed to run_id (v0.0.2 ruling). status is the trace.py
         4-value projection (storage-policy §5), NOT the 6-value EventStatus.
+        Amendment 2026-12-01 (Roy): OPTIONAL `runtime`. Amendment
+        2026-12-05 (v0.0.8 R3b, OWNER-approved additive, owner
+        ruling B, ledger 12/05): OPTIONAL `duration_ms` (component face of
+        the ONE run-duration law shared with GET /api/v1/stats; absent ==
+        unmeasured, never null/0) — required list UNCHANGED (R7
+        discipline).
       required: [run_id, title, started, methodology, stages_done, stages_total, status]
       properties:
         run_id:
@@ -762,6 +768,25 @@ components:
             comma-joined sorted ids when events span multiple runtimes;
             null when no events (defensive). Contract amendment 2026-12-01
             (Roy) — additive, wire-compatible.
+        duration_ms:
+          type: integer
+          minimum: 0
+          description: >-
+            AMENDMENT 2026-12-05 (v0.0.8 R3b), OWNER-approved additive
+            (owner ruling B, 2026-12-04-argus-v008-ledger.md entry 12/05):
+            the run's whole-millisecond duration — the SAME per-run
+            derivation GET /api/v1/stats duration consumes (ONE law: run
+            start (run_started ts, else first event) -> the MAIN stage's
+            terminal run_status ts; done/failed/interrupted/timed_out end
+            it, running/open does not). OPTIONAL READ key — an
+            unmeasured run OMITS the key entirely (never null, never 0;
+            required list unchanged, consumers MUST tolerate absence).
+            Additive proof: this property block is the file's only shape
+            edit vs the pre-amendment face; the BASE seven-property face
+            is byte-frozen by
+            tests/test_contracts.py::test_run_summary_amendment_is_additive_only
+            and RunSummary joins the frozen-aggregate exclusion roster
+            (declared RE-PIN in tests/test_storage_migration_v006.py).
         dev_activity:
           type: ["boolean", "null"]
           description: >-

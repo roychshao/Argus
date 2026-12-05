@@ -320,11 +320,38 @@ def _summary_row(store: Store, run_id: str, f: dict | None = None) -> dict:
     }
     if f["rec"] is not None:                     # optional field: absent ==
         row["dev_activity"] = f["rec"]["dev_activity"]   # never asserted
+    # v0.0.8 R3b (owner ruling B, ledger 12/05): OPTIONAL duration_ms —
+    # the SAME derivation stats uses (_run_duration_ms, one law); an
+    # unmeasured run OMITS the key entirely (never null, never 0 — the
+    # _summary_row dev_activity precedent: absent == not asserted).
+    dur = _run_duration_ms(f)
+    if dur is not None:
+        row["duration_ms"] = dur
     return row
 
 
 def _runtime_of(f: dict) -> set[str]:
     return {e["source"]["runtime"] for e in f["events"]}
+
+
+def _run_duration_ms(f: dict) -> int | None:
+    """THE ONE RUN-DURATION LAW (v0.0.8 R3b, owner ruling B, ledger 12/05):
+    run start -> the MAIN stage's terminal run_status ts, in whole ms.
+    started == _facts["started"] (run_started ts, else first event);
+    ended == the main group's last TERMINAL run_status event ts — the
+    same value the detail face projects as stages[main].ended
+    (done/failed/interrupted/timed_out are terminal; running/none is
+    NOT). Unmeasurable -> None: the caller OMITS the fact (absent != 0,
+    never null-filled) — identical missingness handling on every face.
+    PURE over the facts dict (zero SQL, zero second sweep). stats_view's
+    durations_ms accumulation and _summary_row's OPTIONAL duration_ms
+    both call HERE — exactly two call sites, pinned by
+    tests/test_v008_r3b_duration.py::test_one_law_single_call_site."""
+    main = next((s for s in f["stages"] if s["name"] == "main"), None)
+    if f["started"] and main and main["ended"]:
+        return int(round((_parse_ts(main["ended"])
+                          - _parse_ts(f["started"])).total_seconds() * 1000))
+    return None
 
 
 def list_runs_page(store: Store, *, runtime: str | None = None,
@@ -1339,13 +1366,14 @@ def stats_view(store: Store) -> dict:
         by_methodology[key] = by_methodology.get(key, 0) + 1
         # duration: ONLY runs with a start AND a TERMINAL main-group end
         # count (§3: 'count' exposes the denominator under totals.runs).
-        # started == the list rows' started (run_started ts, else first
-        # event); ended == main stage's terminal run_status ts (same value
-        # the detail face projects as stages[0].ended).
-        main = next((s for s in f["stages"] if s["name"] == "main"), None)
-        if f["started"] and main and main["ended"]:
-            span = _parse_ts(main["ended"]) - _parse_ts(f["started"])
-            durations_ms.append(int(round(span.total_seconds() * 1000)))
+        # v0.0.8 R3b: the derivation MOVED to _run_duration_ms — the
+        # ONE LAW the /runs list items now share (byte-identical
+        # semantics: started == the list rows' started; ended == main
+        # stage's terminal run_status ts; unmeasured -> excluded, never
+        # estimated).
+        dur = _run_duration_ms(f)
+        if dur is not None:
+            durations_ms.append(dur)
         # ---- v0.0.8 T2: trends cohorts (runs are bucketed by START — a
         # run occupies exactly ONE runs_n/failed_n bucket; tool calls and
         # usage facts bucket by their OWN event time).

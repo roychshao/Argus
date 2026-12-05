@@ -151,8 +151,26 @@ REDLINE_SENTINELS = {
     # description line, ZERO schema/enum/example/required shape change —
     # required-list zero-diff pin and the untouched frozen aggregate
     # still hold; '-'-line accounting = 1 description line.
+    # RE-PIN v0.0.8 R3b (this blade, per the protocol above): the ONLY
+    # legitimate openapi edits are the OWNER ruling B (ledger 12/05)
+    # run-list Duration additive touch — RunSummary +`duration_ms`
+    # (OPTIONAL integer ms, required list UNCHANGED, one description
+    # amendment note on the component + the new property block) — plus
+    # the ledger-declared note lines. RunSummary joins the frozen-
+    # aggregate exclusion roster (tests/test_contracts.py
+    # V008_R3B_EDITED) with its standalone additive-only guard
+    # (test_run_summary_amendment_is_additive_only: BASE seven required
+    # byte-identical, BASE nine-property face digest-frozen, duration_ms
+    # optional integer minimum 0, additionalProperties false stays on).
+    # The ONE duration-law proof (list face == stats face, helper
+    # decoy moves both) lives in tests/test_v008_r3b_duration.py.
+    # Pure-additive proof: `git diff HEAD^ -- <this file>` for this blade
+    # carries ZERO '-' content lines (the edit is '+' block-adds ONLY).
+    # Re-pin hash = sha256sum of the working file at this commit.
+    # storage.py, interpretation.py, events.py, ingest.py, sse.py,
+    # collector/spool.py and the toml map stay byte-zero.
     "contracts/argus.openapi.yaml":
-        "68f4c86fc08308eeb78d948fc7a4e9c89064e3582d3aca882790f27c4f7c1e7a",
+        "a756544473aa5a28e8ac4da9c10a0a4e80a7dccbc9a62713d76424ebd8562f7d",
     "argus/backend/normalizers/maps/hermes.toml":
         "5c1b33c148a59081d9c8d0768b3bc1cde8a0feae6e0a79c8b2df34334974fe27",
 }

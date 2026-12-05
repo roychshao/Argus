@@ -8,9 +8,11 @@
 //
 // Six columns (brief §7, binding): Run (name + id secondary line) /
 // Status / Methodology / Runtime / Duration / Started. The Duration face
-// is the honest em-dash + title "timing in run view" — a list row carries
-// no end timestamp, and durations are NEVER derived client-side from
-// partial fields (runRow honesty law, pinned in runRow.test.ts).
+// (v0.0.8 R3b, owner ruling B 12/05): the server's optional duration_ms
+// renders via the SHARED runRow.fmtDuration; an unmeasured run carries no
+// key -> the honest em-dash + title "timing in run view" (ruling A stays
+// the absent face — durations are NEVER derived client-side from partial
+// fields (runRow honesty law, pinned in runRow.test.ts)).
 //
 // Filters: the SAME server-side params as before (runtime / methodology /
 // status ride listRuns — datasourceTabReset / endpointSync / registry pins
@@ -73,7 +75,8 @@ export function openRunAction(masterDetail: boolean, runId: string):
 }
 
 /** RunSummary -> the six columns via the SHARED runRow model (line model
- *  unchanged: duration is never derived from a list row, runtime split
+ *  unchanged except Duration: v0.0.8 R3b renders the server's duration_ms
+ *  through runRow.fmtDuration — the ONE shared formatter; runtime split
  *  verbatim, untitled fallback honest). */
 export function runTableCells(row: RunRowSource) {
   const m = runRowModel(row);
@@ -85,16 +88,18 @@ export function runTableCells(row: RunRowSource) {
     status: m.status,
     runtimeIds: m.runtimeIds,
     started: m.timing.started, // raw ISO passthrough — fmtTime is the view's job
-    durationText: m.timing.durationText, // always null for list rows (pinned)
+    durationText: m.timing.durationText, // server duration_ms, or null (absent)
     progressText: m.progress.text,
     devActivity: row.dev_activity,
   };
 }
 
-// ---------------- Duration column (ruling A: honest absence, API frozen) --
-/** The list rows never carry an end timestamp -> the cell is the em-dash.
- *  If the controller later rules B (backend ships a duration field), this
- *  helper renders the real value with zero structural change. */
+// ---------------- Duration column (ruling B: server value, honest dash) ---
+/** v0.0.8 R3b (owner ruling B, ledger 12/05): a measured run ships
+ *  duration_ms (the backend's ONE law) -> the cell renders the formatted
+ *  span via the SHARED runRow.fmtDuration (never raw ms digits). An
+ *  unmeasured run carries no key -> ruling A's honest em-dash + timing
+ *  pointer stays the ABSENT face, unchanged. */
 export const DURATION_CELL_TITLE = "timing in run view";
 export function durationCellText(durationText: string | null): string {
   return durationText ?? "—";
@@ -404,8 +409,9 @@ export default function RunsList({ invalidateSignal, datasourceEndpoint }:
           <tbody aria-busy={loading}>
             {rows.map((r) => {
               // Cells come from the SHARED runRow model (honesty rules live
-              // there): durationText is always null in a list row — the
-              // Explorer cell renders the em-dash + the timing pointer.
+              // there): Duration shows the server's formatted duration_ms
+              // when the row carries it — the em-dash + pointer otherwise
+              // (never a client-side derivation).
               const m = runTableCells(r);
               const selected = masterDetail && selectedId === m.runId;
               // v0.0.4.1 T1 (Roy ruling) row typography: Run column title =
@@ -447,8 +453,8 @@ export default function RunsList({ invalidateSignal, datasourceEndpoint }:
                   <td data-label="Runtime">
                     {m.runtimeIds && <RuntimeChip ids={m.runtimeIds} />}
                   </td>
-                  <td data-label="Duration" title={DURATION_CELL_TITLE}>
-                    <span className="font-mono text-ink-soft">{durationCellText(m.durationText)}</span>
+                  <td data-label="Duration" title={m.durationText ? undefined : DURATION_CELL_TITLE}>
+                    <span className="font-mono tabular-nums text-ink-soft">{durationCellText(m.durationText)}</span>
                   </td>
                   <td data-label="Started">
                     {m.started && <span className="text-sm text-ink-soft">{fmtTime(m.started)}</span>}

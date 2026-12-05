@@ -3,11 +3,14 @@
 // a function makes the row semantics testable without a DOM.
 //
 // Honesty rules baked in (Global Constraints / Review Focus 5):
-//  * No new API fields beyond the ONE amendment (runtime, 2026-12-01 Roy).
-//    RunSummary carries no `ended`, so duration is never derivable from a
-//    list row -> durationText stays null -> the view renders NOTHING (a
-//    missing value, not a dash placeholder claiming unavailability; the
-//    detail page owns the "Not available" message).
+//  * Duration: v0.0.8 R3b (owner ruling B, ledger 12/05) — the list row may
+//    now carry the OPTIONAL server field duration_ms (the backend's ONE
+//    duration law); when present it renders via the SHARED fmtDuration
+//    (never raw ms digits, never a client-side derivation of it). An
+//    absent duration_ms == unmeasured run -> durationText stays null ->
+//    the view renders the em-dash pointer (ruling A stays the absent
+//    face). The ended-both-ends derivation remains ONLY for callers that
+//    genuinely have both ends (the list never does).
 //  * Methodology tone follows the SOLE mapping table in tokens.css header:
 //      superpowers -> success | declared-corroborated -> info | unrecognized -> neutral
 //    A recognized-but-not-superpowers value is a declared name, i.e. the
@@ -32,7 +35,9 @@ export type RunRowSource = RunSummary & { ended?: string | null };
 export interface RunRowTiming {
   /** raw ISO passthrough — formatting is the view's job (fmtTime). */
   started: string | null;
-  /** formatted duration, ONLY when both ends exist in the row's data. */
+  /** formatted duration: the SERVER's duration_ms (v0.0.8 R3b) when the
+   *  row carries it, else the both-ends derivation for callers that have
+   *  them; null == unmeasured (absent face — never 0, never null-filled). */
   durationText: string | null;
 }
 
@@ -74,9 +79,14 @@ function parseMs(iso: string | null | undefined): number | null {
   return Number.isNaN(ms) ? null : ms;
 }
 
-function fmtDuration(ms: number): string {
-  const s = Math.floor(ms / 1000);
-  const h = Math.floor(s / 3600);
+/** SHARED ms -> readable-span formatter (v0.0.8 R3b, controller display
+ *  ruling): ONE shape for the run family — s under 90s granularity,
+ *  "Hh Mm"/"Mm Ss" beyond; a nonzero sub-second span floors to 1s and
+ *  never shows "0s" (Math.max(1, round), StatsCards.tsx:123-129
+ *  precedent). Exported so no caller forks a second formatter. */
+export function fmtDuration(ms: number): string {
+  const s = ms > 0 ? Math.max(1, Math.round(ms / 1000)) : 0; // nonzero never
+  const h = Math.floor(s / 3600);                            // renders as 0s
   const m = Math.floor((s % 3600) / 60);
   if (h > 0) return `${h}h ${m}m`;
   if (m > 0) return `${m}m ${s % 60}s`;
@@ -103,9 +113,11 @@ export function runRowModel(row: RunRowSource): RunRowModel {
     timing: {
       started: row.started,
       durationText:
-        startedMs !== null && endedMs !== null && endedMs >= startedMs
-          ? fmtDuration(endedMs - startedMs)
-          : null,
+        row.duration_ms != null && Number.isFinite(row.duration_ms)
+          ? fmtDuration(row.duration_ms)
+          : startedMs !== null && endedMs !== null && endedMs >= startedMs
+            ? fmtDuration(endedMs - startedMs)
+            : null,
     },
     noDevActivity: row.dev_activity === false,
     runId: row.run_id,
