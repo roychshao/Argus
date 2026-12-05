@@ -84,3 +84,17 @@
 **Run Detail**＝六區：Summary／Workflow 雙軌時間比例軌道（run 軌＋stage 段，可點擊過濾）／Events（按 kind 摺疊密度）／Event Inspector（行內展開、禁 modal、evidence 錨點可跳 canonical）／Artifacts 三態軌道／Methodology Analysis（右欄，verification 表格化）。
 **鐵律承接**：後端/storage/事件契約/API schema 零動；指標定義零動；缺≠0 語義零動；EN only；既有行為測試保留（版面釘隨刀翻新须有理由）；三張 anchor 中數值為 demo 實取，實作接真 API。
 **刀路 R1–R5（plan 已增補）**：R1 design-system 層（tokens/theme/共用元件）→ R2 Dashboard → R3 Runs → R4 Run Detail → R5 響應式矩陣＋一致性檢查＋收尾重驗。批准包重出（v0.0.8 含重設計一併批）。
+
+## 7. Post-Review Refinement 增補（Roy 12/05 審查意見＝canonical，刀路 V1–V5）
+
+批准包 v2 未批准；Roy 發六類審查意見，全部納入 v0.0.8 分支（不升版、不 tag、不 merge、不自批）。計畫＝`docs/superpowers/plans/2026-12-05-argus-v008-vcycle.md`。
+
+**7.1 Duration Validity Law（後端，審查 §1）**：判讀層單一法則——雙端點可解析且 delta ≥ 0 ⇒ 有效；delta < 0 ⇒ INVALID（clock skew）；端點 missing/null/不可解析 ⇒ UNMEASURED（鍵缺席，絕不填 0）；zero ⇒ 有效實測。INVALID/UNMEASURED 永不進入任何聚合（duration facet、trends、worker_perf、by_tool、avg_step、list duration_ms、時間軸段寬）。**原始事件零覆寫**（全部修復住讀取衍生路徑，regression 釘＝stats 呼叫前後 canonical 列逐字節等值）；naive ISO 戳讀取期視同 UTC（收編 F-T2-R12）；malformed ⇒ 不造 span、誠實計數、不得 500。契約觸點＝openapi stats facet 純 additive optional 鍵（`duration.invalid_n` ⊆ missing_n——既有鍵語義不動），Event Protocol 零 diff、RE-PIN 慣例。missing ≠ 0 ≠ invalid 三帳分開呈現。
+
+**7.2 Run Detail 資訊架構重排（審查 §2）**：新閱讀序六區＝Run Overview（任務/狀態/Duration/Model/Workers）→ Execution Timeline（雙軌＋碰撞處理保留）→ Methodology（方法論專屬 UI＝cockpit rail 轉為本區載體；階段/證據/符合程度）→ Artifacts（實際產出突顯）→ Verification（結果＋證據，原右欄區塊遷入）→ Raw Events（末位；搜尋＋kind/stage/worker 篩選＋可展開列＋行內 inspector）。主要內容欄 vs 次要 inspector 層級明確；首屏密度預算＝只展開區 1–2；觀測性零損失（徽章/五態/缺≠0/evidence drill 全保留）；**非配色改動**——區拓撲＋閱讀序＋密度為交付物，before/after 截圖證明。
+
+**7.3 Responsive & Accessibility（審查 §3）**：五視口矩陣零溢出閘延續；主要互動控制項觸控高度 ≥40px（清結 M-B3 舊帳×2＋新面同標）；鍵盤全可操作（tab order、focus-visible、Enter/Space、aria-expanded、tooltip/摺疊區免滑鼠路徑）；欄位擠壓/截斷法（0.0.4.1）延續。
+
+**7.4 Edge corpus（審查 §4）**：大量 events（10k 級，實測表現如實標）、長時間 run、多 worker 並行、tool failure/retry/rework、缺 usage/duration/verification、zero-duration、clock skew、malformed timestamps、empty/loading/error states。総則＝缺失不得產生誤導分析（分母＋n/missing_n/invalid_n 逐面誠實）。
+
+**7.5 品質閘與交付（審查 §5–§6）**：Event contracts 保留；OpenAPI 僅 backward-compatible additive；pytest/vitest/e2e 全綠＋基線零流失；新增 regression tests；各視口實渲染檢查；交付包 v3 含改版前後截圖＋逐條審查意見完成狀態表＋diff/commit 清單＋未解問題如實列。
