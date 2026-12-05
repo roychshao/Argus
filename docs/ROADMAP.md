@@ -228,6 +228,19 @@ Owner brief v0.0.7.1.1 評估 Kev-0.8B/4B 能否取代決定性規則做證據�
 - **Acceptance**:任一 superpowers run 可回答「Task N 號稱完成——支撐它的是哪個檔案的哪一行、由哪個事件觀察到」；無檔案承載處必標 not_observed；mutation 釘（抽樣改 ledger 語法→對應徽章 RED）。
 - **Exit Criteria**:Roy 核准交付（tag 本地，無 remote）。開工前先交設計＋implementation plan 經 Roy 確認（§9 慣例）；本版範圍動 superpowers adapter 描述子＋讀取衍生層，collector/Event Protocol 紅線不動。
 
+### v-next — Carry-forward 觀察正式登記（formal register）
+
+- **本節地位（V 週期終審結算刀，12/05 落）**：先前 carry-forward 項只
+  以 ledger 散文行存在（Seat B F-B3／Seat A N-2 點名＝「跨週期脆弱」）。
+  自本節起，v-next 觀察以本節為唯一正式登記處；後續刀開工前必查本節。
+  結案標準同 v0.0.8 紀律：每項收編時以 commit＋test 雙證據從本節除名。
+
+| 編號 | 觀察項 | 現盤落點（已復核存在） | 來源 | 收編方向 |
+|---|---|---|---|---|
+| M-B4 | JSX 空白外觀：`{META_CAPTION}:` 之後值在下一行，JSX 折行使冒號與值無縫相貼（渲染＝"Non-workflow skills:Not observed"） | `web/src/views/SuperpowersWorkflow.tsx:436` | T 週期 FINAL §B6（裁決＝登 T7，ledger L49）；V 週期零觸碰 | 一字修復（`: ` 或 `{" "}`）；順一筆 DOM 探針預期更新同刀 |
+| F-FIN-B1 | `ds-chip-label` 幽靈類：JSX 渲染該 class 但 CSS 零宣告 | `web/src/components/StatusChip.tsx:54` | FINAL redesign 雙席（ledger L77）；V 週期零觸碰 | 移除幽靈 class 或補實體樣式，v-next 面刀順收 |
+| F-FIN-B2 | stale describe 措辭：`runTableCells (RunSummary -> the five columns)`——表已六欄（R3b Duration 欄後） | `web/src/views/RunsList.test.ts:90` | FINAL redesign 雙席（ledger L77）；V 週期零觸碰 | test-only 一行措辭更新 |
+
 ### v1.0.0 — Production-ready Agent Observability Platform
 
 - **Criteria**:穩定獨立部署、**Runtime/Methodology 擴充接縫經測試證明**（至 v1.0.0 現況＝Hermes + superpowers/unrecognized,多源為接縫驗證通過後的擴充,見 v0.0.4/0.0.5 改道）、完整 Trace/Replay、Raw/Canonical 管理、Artifact tracking、Datasource management、基本 Analytics、文件/測試/升級/備份、Integration/Normalizer/Adapter 介面凍結、**Agent→Backend authentication 與權限邊界**。
