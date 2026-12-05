@@ -89,7 +89,7 @@
 
 批准包 v2 未批准；Roy 發六類審查意見，全部納入 v0.0.8 分支（不升版、不 tag、不 merge、不自批）。計畫＝`docs/superpowers/plans/2026-12-05-argus-v008-vcycle.md`。
 
-**7.1 Duration Validity Law（後端，審查 §1）**：判讀層單一法則——雙端點可解析且 delta ≥ 0 ⇒ 有效；delta < 0 ⇒ INVALID（clock skew）；端點 missing/null/不可解析 ⇒ UNMEASURED（鍵缺席，絕不填 0）；zero ⇒ 有效實測。INVALID/UNMEASURED 永不進入任何聚合（duration facet、trends、worker_perf、by_tool、avg_step、list duration_ms、時間軸段寬）。**原始事件零覆寫**（全部修復住讀取衍生路徑，regression 釘＝stats 呼叫前後 canonical 列逐字節等值）；naive ISO 戳讀取期視同 UTC（收編 F-T2-R12）；malformed ⇒ 不造 span、誠實計數、不得 500。契約觸點＝openapi stats facet 純 additive optional 鍵（`duration.invalid_n` ⊆ missing_n——既有鍵語義不動），Event Protocol 零 diff、RE-PIN 慣例。missing ≠ 0 ≠ invalid 三帳分開呈現。
+**7.1 Duration Validity Law（後端，審查 §1）**：判讀層單一法則——雙端點可解析且 delta ≥ 0 ⇒ 有效；delta < 0 ⇒ INVALID（clock skew）；端點 missing/null ⇒ UNMEASURED（鍵缺席，絕不填 0）；**戳在但不可解析（malformed）⇒ INVALID**（controller 裁定 12/05，N-1：malformed 與「未完成」分流計數較不誤導——皆入 invalid_n）；zero ⇒ 有效實測。INVALID/UNMEASURED 永不進入任何聚合（duration facet、trends、worker_perf、by_tool、avg_step、list duration_ms、時間軸段寬）。**原始事件零覆寫**（全部修復住讀取衍生路徑，regression 釘＝stats 呼叫前後 canonical 列逐字節等值）；naive ISO 戳讀取期視同 UTC（收編 F-T2-R12）；malformed ⇒ 不造 span、誠實計數、不得 500。契約觸點＝openapi stats facet 純 additive optional 鍵（`duration.invalid_n` ⊆ missing_n——既有鍵語義不動），Event Protocol 零 diff、RE-PIN 慣例。missing ≠ 0 ≠ invalid 三帳分開呈現。
 
 **7.2 Run Detail 資訊架構重排（審查 §2）**：新閱讀序六區＝Run Overview（任務/狀態/Duration/Model/Workers）→ Execution Timeline（雙軌＋碰撞處理保留）→ Methodology（方法論專屬 UI＝cockpit rail 轉為本區載體；階段/證據/符合程度）→ Artifacts（實際產出突顯）→ Verification（結果＋證據，原右欄區塊遷入）→ Raw Events（末位；搜尋＋kind/stage/worker 篩選＋可展開列＋行內 inspector）。主要內容欄 vs 次要 inspector 層級明確；首屏密度預算＝只展開區 1–2；觀測性零損失（徽章/五態/缺≠0/evidence drill 全保留）；**非配色改動**——區拓撲＋閱讀序＋密度為交付物，before/after 截圖證明。
 
