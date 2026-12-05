@@ -22,7 +22,9 @@ revision 比較元組——釘選復跑證明）；token 資料走 Event Protoco
 `2902ac3c…`(T2 StatsResponse) → `7aba9420…`(T3 語種) → `68f4c86f…`
 （T3 fix）→ `a7565444…`(R3b duration additive) → `eceb2dca…`(R5 docs
 措辭) → `d2f0ecfe…`(V1 invalid_n) → `8aefca27…`(V-T trends 措辭) →
-**`442e1343…`**（V4a unbucketed_failed_n，現盤；釘值見
+`442e1343…`（V4a unbucketed_failed_n）→ **`1a370048…`**（V 週期終審結算
+刀 F-B1：`trends.unbucketed_runs` 描述之可達性括號撤謊改正——僅
+DESCRIPTION 文字 2 行，結構零動；現盤；釘值見
 `tests/test_storage_migration_v006.py` REDLINE_SENTINELS，sha256sum
 復算相符）。Event Kind 詞彙表（9 值）永不動；openapi required 清單
 對 `refs/tags/v0.0.7.1^{commit}` 逐元件位元組相同
@@ -269,11 +271,12 @@ derive 經純模型（誠實律：只陳述觀察，缺失不虛構），紅線�
   全部 V 刀對 **V 週期 BASE `d50fb73`** 位元組零動（各刀 reviewer 獨立
   復算；對 `refs/tags/v0.0.7.1^{commit}` 的 events.py 單行 '-'＝T1 已
   宣告 usage 聲明面）。openapi＝additive-only＋同刀 RE-PIN，鏈見上
-  「紅線宣告改寫」節（現盤 **`442e1343…`**）；V 週期對 BASE 的 openapi
-  diff 中唯一 '-' 區塊＝trends **DESCRIPTION 文字**一段按 §7.5a owner
-  裁決改寫（owner-authorized metrics definition change 的契約措辭面——
+  「紅線宣告改寫」節（現盤 **`1a370048…`**）；V 週期對 BASE 的 openapi
+  diff 之全部 '-' 行（10）均為 trends **DESCRIPTION 文字**一段按 §7.5a
+  owner 裁決改寫（owner-authorized metrics definition change 的契約措辭面——
   type/enum/required 零動，required-list zero-diff 釘照綠），其餘全為
-  '+' 鍵/段。
+  '+' 鍵/段；終審結算刀 F-B1 之可達性括號 truth-fix 在此累加視圖
+  全走 '+' 面（該括號本生於週期內，對 BASE 無 '-' 可示）。
 - **盤上（V5 閘刀實測，連續兩輪）**：pytest **854 passed＋1 skipped**
   ／vitest **763 passed**／tsc＋build 綠／e2e `.superpowers/sdd-v008/`
   DoD walker 兩輪全綠；v-before vs v-after 截圖矩陣

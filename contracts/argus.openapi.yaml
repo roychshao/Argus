@@ -2060,8 +2060,9 @@ components:
                 v0.0.8 V-T ADDITIVE (optional — present ONLY when > 0,
                 the absence == not-asserted wire discipline): runs whose
                 START stamp is missing or unparseable and therefore
-                cannot be placed in any bucket (store-door corpora
-                only; /ingest ISO-validates upstream). Completes the
+                cannot be placed in any bucket (reachable via the store
+                door AND the /ingest door — CanonicalEvent validates key
+                PRESENCE only). Completes the
                 cohort identity sum(runs_n) + unbucketed_runs ==
                 totals.runs. Never a silently dropped run.
             unbucketed_failed_n:

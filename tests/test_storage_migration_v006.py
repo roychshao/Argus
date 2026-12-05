@@ -231,8 +231,22 @@ REDLINE_SENTINELS = {
     # half. Event Protocol, events.py, storage DDL, ingest.py,
     # collector/: zero diff. Re-pin hash = sha256sum of the working
     # file at this commit.
+    # RE-PIN v0.0.8 V-final (settlement blade, F-B1): the ONE legitimate
+    # openapi edit is a DESCRIPTION-TEXT truth-fix inside
+    # trends.`unbucketed_runs`: the false reachability parenthetical
+    # "(store-door corpora only; /ingest ISO-validates upstream)" is
+    # replaced by the same two-door wording its sibling
+    # `unbucketed_failed_n` already states (reachable via the store door
+    # AND the /ingest door — CanonicalEvent validates key PRESENCE
+    # only), because test_v008_v4a_edge_corpus pushes an unparseable
+    # occurred_at through /ingest and asserts 200 + ledgered (seat-B
+    # replay probe corroborates). ZERO structural movement: '-' lines =
+    # 2 description PROSE lines, no type/enum/required/$ref change; the
+    # required-list zero-diff law still holds. Event Protocol, events.py,
+    # storage DDL, ingest.py, collector/: zero diff. Re-pin hash =
+    # sha256sum of the working file at this commit.
     "contracts/argus.openapi.yaml":
-        "442e13434d277dace5e64e838de57f40304d5955ee7a8c9f353001636a4ca4ae",
+        "1a370048ad05f904826c098bda9019579f85ba57e6f9a1daee82846b9edada78",
     "argus/backend/normalizers/maps/hermes.toml":
         "5c1b33c148a59081d9c8d0768b3bc1cde8a0feae6e0a79c8b2df34334974fe27",
 }

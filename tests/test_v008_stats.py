@@ -841,8 +841,9 @@ def test_trends_unbucketed_runs_ledger_closes_identity(client, store):
     """V-T carry I-3 (V1 review): a run whose START is unparseable CANNOT
     be bucketed — the old code dropped it silently, falsifying the
     declared sum(runs_n) == totals.runs. The store-door corpus here
-    (store.put_canonical — /ingest ISO-validates upstream) pins the
-    ledger: no 500, the run is never invented a bucket position, and
+    (store.put_canonical — the /ingest door reaches the same ledger,
+    key-presence-only validation, see test_v008_v4a_edge_corpus) pins
+    the ledger: no 500, the run is never invented a bucket position, and
     sum(runs_n) + unbucketed_runs == totals.runs closes. The key is
     ABSENT for a healthy corpus (absence == not asserted)."""
     _run_spanning(client, "ok1", "2026-12-01T08:00:00+00:00",
