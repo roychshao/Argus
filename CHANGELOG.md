@@ -265,9 +265,15 @@ derive 經純模型（誠實律：只陳述觀察，缺失不虛構），紅線�
 - **usage 使用語義**：首到事實／雙子事實／live-first 三條宣告義務見上
   「usage 使用語義」節——V 週期零變動，如實沿用。
 - **紅線復述（V 週期全程）**：`argus/events.py`、`collector/`、
-  `storage.py` DDL、raw 平面——全部 V 刀對 `refs/tags/v0.0.7.1^{commit}`
-  位元組零動（各刀 reviewer 獨立復算）；openapi 僅 additive＋同刀
-  RE-PIN，鏈見上「紅線宣告改寫」節（現盤 **`442e1343…`**）。
+  `storage.py` DDL、`interpretation.py`、`ingest.py`、`sse.py`、toml 圖——
+  全部 V 刀對 **V 週期 BASE `d50fb73`** 位元組零動（各刀 reviewer 獨立
+  復算；對 `refs/tags/v0.0.7.1^{commit}` 的 events.py 單行 '-'＝T1 已
+  宣告 usage 聲明面）。openapi＝additive-only＋同刀 RE-PIN，鏈見上
+  「紅線宣告改寫」節（現盤 **`442e1343…`**）；V 週期對 BASE 的 openapi
+  diff 中唯一 '-' 區塊＝trends **DESCRIPTION 文字**一段按 §7.5a owner
+  裁決改寫（owner-authorized metrics definition change 的契約措辭面——
+  type/enum/required 零動，required-list zero-diff 釘照綠），其餘全為
+  '+' 鍵/段。
 - **盤上（V5 閘刀實測，連續兩輪）**：pytest **854 passed＋1 skipped**
   ／vitest **763 passed**／tsc＋build 綠／e2e `.superpowers/sdd-v008/`
   DoD walker 兩輪全綠；v-before vs v-after 截圖矩陣
