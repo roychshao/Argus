@@ -202,6 +202,17 @@ describe("hasActiveNarrowing + empty-state kind (brief §5, honest copy)", () =>
   it("the empty datasource keeps NO_RUNS_COPY verbatim (no new copy war)", () => {
     expect(NO_RUNS_COPY).toContain("No runs yet");
   });
+  it("V4b: an EMPTY REGISTRY is its own stated face — never the no-runs claim", () => {
+    // source pin (no-jsdom discipline): the no-runs branch switches on
+    // datasources.length, so a deleted-last-datasource store says "no
+    // datasource", not "this datasource has no execution records".
+    const fsMod = "node:fs";
+    return import(fsMod).then((fs) => {
+      const txt = (fs as unknown as { readFileSync(p: URL, e: string): string })
+        .readFileSync(new URL("./RunsList.tsx", import.meta.url), "utf8");
+      expect(txt).toMatch(/datasources\.length === 0 \? NO_DATASOURCE_TEXT : NO_RUNS_COPY/);
+    });
+  });
   it("error beats skeleton beats rows", () => {
     expect(emptyStateKind({ error: true, loading: true, serverCount: 0, viewCount: 0, narrowing: false })).toBe("error");
     expect(emptyStateKind({ error: false, loading: true, serverCount: 0, viewCount: 0, narrowing: false })).toBe("skeleton");

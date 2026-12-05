@@ -203,3 +203,40 @@ describe("trendChartModel — §7.5a: true zeros, bridges, and the null ledger",
     void top;
   });
 });
+
+// ---- v0.0.8 V4b — VT-I-1: the runs-cohort ledger halves ----------------
+// trends.unbucketed_runs (present iff > 0) has a UI face now; the model
+// exposes it plus the bucket-side sum so the view stays thin. MUTATION
+// KNIFE: dropping unbucketedRuns from the model kills the named test.
+describe("v0.0.8 V4b — cohort ledger: unbucketedRuns + runsInBuckets", () => {
+  it("key present -> the count rides through VERBATIM; sum closes over true-zero buckets", () => {
+    const m = trendChartModel({
+      granularity: "day",
+      buckets: [
+        b({ ts: "2026-11-01T00:00:00+00:00", runs_n: 4 }),
+        b({ ts: "2026-11-02T00:00:00+00:00", runs_n: 0 }),
+        b({ ts: "2026-11-03T00:00:00+00:00", runs_n: 2 }),
+      ],
+      unbucketed_runs: 3,
+    });
+    expect(m.unbucketedRuns).toBe(3);
+    expect(m.runsInBuckets).toBe(6);            // 4 + 0 + 2 — the TRUE zero adds
+  });
+  it("key absent -> null: the view must say NOTHING about unbucketed runs", () => {
+    const m = trendChartModel({ granularity: "day", buckets: [b({ ts: "2026-11-01T00:00:00+00:00", runs_n: 1 })] });
+    expect(m.unbucketedRuns).toBeNull();
+    expect(m.runsInBuckets).toBe(1);
+  });
+  it("legacy payload (null runs_n) -> runsInBuckets goes null, never an under-claim sum", () => {
+    const m = trendChartModel({
+      granularity: "day",
+      buckets: [
+        b({ ts: "2026-11-01T00:00:00+00:00", runs_n: 4 }),
+        b({ ts: "2026-11-02T00:00:00+00:00", runs_n: null }),
+      ],
+      unbucketed_runs: 1,
+    });
+    expect(m.runsInBuckets).toBeNull();         // a partial sum would lie
+    expect(m.unbucketedRuns).toBe(1);            // the server's own number still rides
+  });
+});

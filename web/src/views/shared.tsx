@@ -190,6 +190,11 @@ export function Tabs({
 }
 
 // ------------------------------------------------------------- panels
+/** V4b state audit: an EMPTY registry is a stated absence, never a
+ *  spinner-forever or a silently Not-available dashboard (shared by the
+ *  Dashboard and RunDetail no-datasource guards). */
+export const NO_DATASOURCE_TEXT = "No datasource configured — add one on the Datasources page.";
+
 export function ErrorPanel({ message, onRetry }: { message: string; onRetry: () => void }) {
   return (
     <div className="card rail-error p-4" role="alert">

@@ -284,3 +284,41 @@ describe("V2 zone-1 overview facets (review §2.1)", () => {
       .toBeGreaterThanOrEqual(4);
   });
 });
+
+// ---- v0.0.8 V4b — zone state audit (review §4: empty / loading / error) -
+// Source-structure pins (no-jsdom discipline): every state a fetch-backed
+// zone can sit in must be STATED in the shipped view. Mutation knife:
+// removing the events ErrorPanel retry wiring kills the named test.
+describe("V4b state audit — RunDetail zones", () => {
+  it("page level: error -> ErrorPanel with retry, loading -> stated spinner, never a silent null", () => {
+    expect(rd).toMatch(/if \(error\) return <ErrorPanel/);
+    expect(rd).toMatch(/onRetry=\{\(\) => void load\(\)\}/);
+    expect(rd).toMatch(/if \(loading && !detail\) return <p[^>]*>Loading…<\/p>/);
+  });
+  it("empty registry never strands the page in the loading face — stated no-datasource absence", () => {
+    expect(rd).toMatch(/if \(!ds\[0\] && !detail\)/);
+    expect(rd).toMatch(/NO_DATASOURCE_TEXT/);
+    expect(rd).toMatch(/data-testid="no-datasource"/);
+  });
+  it("zone 6: a failed event walk ships the ErrorPanel retry affordance, not a bare sentence", () => {
+    expect(rd).toMatch(/Event load failed: \$\{error\}/);
+    expect(rd).toMatch(/<ErrorPanel/);
+    expect(rd).toMatch(/onRetry=\{\(\) => void fetchPage\(undefined\)\}/);
+    // the loading face and the honest empty faces ride the same section
+    expect(rd).toMatch(/Loading…/);
+    expect(rd).toMatch(/No canonical events to list for this run yet\./);
+  });
+  it("zone 2 empty: no stage records is a STATED absence, never a blank bar", () => {
+    expect(rd).toMatch(/The current source provides no stage records for this run\./);
+    expect(rd).toMatch(/this run has no stage records\./);
+  });
+  it("zone 1 empty faces: each fact family states its own absence (缺 != 0)", () => {
+    expect(rd).toMatch(/Not provided by the current source/);
+    expect(rd).toMatch(/started — not provided by the current source/);
+  });
+  it("zone 3/4/5 empties stay stated: relations, evidence, verification records", () => {
+    expect(rd).toMatch(/No relations observed — the derivation carried no edges for this run\./);
+    expect(rd).toMatch(/No methodology evidence events observed/);
+    expect(rd).toMatch(/No verification records observed — a missing record is not a zero count\./);
+  });
+});

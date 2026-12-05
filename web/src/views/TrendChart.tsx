@@ -28,6 +28,7 @@
 import type { TrendsFace } from "../api";
 import type { TrendChartModel } from "../trendModel";
 import { trendChartModel, bucketLabel } from "../trendModel";
+import { Tooltip } from "../components/Tooltip";
 
 export const TREND_GRANULARITY_WORD: Record<"hour" | "day", string> = {
   hour: "by hour",
@@ -54,6 +55,14 @@ export function TrendChart({ trends }: { trends?: TrendsFace | null }) {
         <p className="text-sm text-ink-soft mt-1">
           No events yet — nothing to plot.
         </p>
+        {m.unbucketedRuns !== null && (
+          // defensive honesty (V4b): even with no buckets drawn, a server
+          // that asserts unbucketed runs gets its ledger line — the count
+          // must not vanish behind the empty face.
+          <p className="ds-small mt-1" data-testid="trend-run-ledger">
+            unbucketed {m.unbucketedRuns}
+          </p>
+        )}
       </div>
     );
   }
@@ -133,6 +142,19 @@ export function TrendChart({ trends }: { trends?: TrendsFace | null }) {
           </g>
         ))}
       </svg>
+      {/* V4b (VT-I-1): the runs cohort is a CLOSED ledger — the server's
+          optional unbucketed_runs (present iff > 0) rides the established
+          n | missing triplet shape, so runs whose start cannot be
+          bucketed never vanish silently from the trend's cohort. */}
+      {m.unbucketedRuns !== null && (
+        <Tooltip text="Runs with no bucketable start event are counted on their own ledger line">
+          <p className="ds-small mt-1" data-testid="trend-run-ledger">
+            {m.runsInBuckets !== null
+              ? `${m.runsInBuckets} runs in buckets | unbucketed ${m.unbucketedRuns}`
+              : `unbucketed ${m.unbucketedRuns}`}
+          </p>
+        </Tooltip>
+      )}
       {/* legend — word labels, dual-coded line + name; a series whose
           buckets are ALL null is absent with a stated reason, not hidden */}
       <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs" data-testid="trend-legend">

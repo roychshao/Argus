@@ -311,7 +311,9 @@ export interface InterpretationResponse {
 // optional — an older server omits them and the surfaces render NOT_AVAILABLE,
 // never 0-filled). Shapes are VERBATIM from contracts/argus.openapi.yaml:
 // by_tool rows, worker_perf rows, failure_facets, bottleneck, trends buckets
-// (null == carrier-less bucket, 0 == observed zero) and the tokens rollup.
+// (V-T §7.5a: count buckets carry TRUE numbers — an event-less bucket is an
+// observed zero; null stays type-legal for pre-V-T payloads and renders as
+// an unobserved gap bridged in dashed) and the tokens rollup.
 export interface ToolPerfRow {
   name: string;
   /** EVERY call counts; ok_n/fail_n only what a result ANSWERED —
@@ -388,7 +390,16 @@ export interface StatsResponse {
     by_status: { done: number; running: number; failed: number; unknown: number };
   };
   by_methodology: Record<string, number>;
-  duration: { avg_ms: number | null; p50_ms: number | null; count: number };
+  duration: {
+    avg_ms: number | null; p50_ms: number | null; count: number;
+    /** v0.0.8 V1 §7.1 duration-validity law (openapi, additive optional
+     *  key, present iff > 0): runs whose endpoints EXIST but are invalid
+     *  — clock skew or an unparseable stamp. They contribute NOTHING to
+     *  avg/p50/count (never a zero-fill); V4b gives them a UI face so an
+     *  invalid run never vanishes silently from the cohort view.
+     *  INVALID ⊆ missing (runs - count); absent key == none observed. */
+    invalid_n?: number;
+  };
   window: { since: string | null; until: string | null };
   synthetic_datasets: string[];
   // ---- v0.0.7.1 T5 ADDITIVE (openapi StatsResponse): every key optional

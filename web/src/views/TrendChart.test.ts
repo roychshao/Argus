@@ -193,3 +193,45 @@ describe("TrendChart — v0.0.8 R2b honesty faces (F-R2-2, V-T renewed)", () => 
     expect(html).toContain("12-01 · 2 runs · 1 failed");
   });
 });
+
+// ---- v0.0.8 V4b — VT-I-1: the unbucketed_runs face ---------------------
+// The runs cohort line carries the server's ledger when the key is
+// present, in the established "n | missing m" triplet shape. MUTATION
+// KNIFE: dropping the ledger line from the view kills the named test;
+// hardcoding the bucket-side sum dies to the anti-constant knife.
+describe("V4b TrendChart — runs-cohort ledger line (VT-I-1)", () => {
+  const ledgerCorpus = (u?: number): TrendsFace => {
+    const c = dayCorpus(3);                     // runs 1 + 2 + 3 == 6 in buckets
+    if (u !== undefined) (c as { unbucketed_runs?: number }).unbucketed_runs = u;
+    return c;
+  };
+  it("unbucketed_runs present -> the ledger line states both halves", () => {
+    const html = render(ledgerCorpus(2));
+    expect(html).toContain('data-testid="trend-run-ledger"');
+    expect(html).toContain("6 runs in buckets | unbucketed 2");
+  });
+  it("key absent -> NO ledger line at all (absence == not asserted)", () => {
+    const html = render(ledgerCorpus());
+    expect(html).not.toContain("trend-run-ledger");
+    expect(html).not.toContain("unbucketed");
+  });
+  it("anti-constant knife: flipped server count -> flipped rendered count", () => {
+    expect(render(ledgerCorpus(5))).toContain("unbucketed 5");
+    const shifted = ledgerCorpus(2);            // more buckets, same ledger key
+    (shifted as { buckets: TrendBucket[] }).buckets = dayCorpus(4).buckets;
+    expect(render(shifted)).toContain("10 runs in buckets | unbucketed 2");
+  });
+  it("legacy null bucket -> only the server's own number is claimed", () => {
+    const corpus = ledgerCorpus(1);
+    corpus.buckets[1] = { ...corpus.buckets[1], runs_n: null };
+    const html = render(corpus);
+    expect(html).toContain("unbucketed 1");
+    expect(html).not.toContain("runs in buckets");
+  });
+  it("empty buckets + asserted ledger -> the count still surfaces", () => {
+    const html = renderToStaticMarkup(createElement(TrendChart as never, {
+      trends: { granularity: "day", buckets: [], unbucketed_runs: 3 },
+    }));
+    expect(html).toContain("unbucketed 3");
+  });
+});
