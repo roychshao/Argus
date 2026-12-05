@@ -69,3 +69,5 @@
 - R3 review **APPROVE** 全七軸 live-probe 復現（route integrity/stats cadence 1x/behavior pins byte-untouched/V3 實測 131×24/a11y 六 columnheader 全在/chip 裁決＝teaching 勝 anchor 且有 4.31 對比度實據）。F-R3-R1（unconditional title）→已由 R3b conditional 形落地＝閉環。R3 **settled**。
 - R4 implementer DONE `a0d90c8`：六區落地＋重疊 27→0（10 格探針表）＋rail keep-as-companion 論證（retire 會殺 ~40 幾何釘＋方法論專屬層）＋兩條 geometry-hygiene 偏離（details/opacity-0 幽靈盒改 display-toggle）。**controller 交叉門**：R3/R3b 縫合紅 1 枚（R3 舊源釘形過時）→ seam commit `d216c83`（條件式形＋突變咬合復現 1 failed）。盤上 pytest 819+1／vitest 688 全綠。
 - R4 reviewer dispatched（rail 處置裁決＋偏離兩條＋zone2 click-filter 純後端欄宣稱＋honesty 五態表）。
+- R4 review **PASS/endorse**（51 幾何釘覆核、rail 獨立重跑 0×5、byte-proven restyle-only、缺≠0/徽章/誠實清掃全過）。**→R5 承載**：F-R4-R1 MEDIUM＝零跨度階段被畫成開放段（與 running 同形，破 width=elapsed——真缺陷，第二級時鐘常見）、F-R4-R2 MEDIUM＝ts-fallback 提升區域版可繞釘（釘加固＋行為 corpus）。INFO＝geometry 偏離零依賴者、AX 細微與 R3 教義記錄在案。
+- R5 dispatched（收尾＋兩 MEDIUM 修復＋R3b 兩承載＋矩陣/一致性/e2e 重建/CHANGELOG/CHECKLIST）。
