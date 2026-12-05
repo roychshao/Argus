@@ -64,12 +64,16 @@ describe("RunDetail integration — static card replaced, both arms mount", () =
   it("mounts when ds[0] exists (generic AND rail arms share it)", () => {
     const m = rd.match(/\{ds\[0\] && <ArtifactLane[\s\S]*?\}?\s*\}/);
     expect(m, "ds-guarded single mount missing").toBeTruthy();
-    // the mount sits AFTER the rail/generic conditional block closes —
-    // assert ordering: the closing `)}` of the ternary precedes it.
+    // V2 pin-refresh (design §7.2): the R4 order (lane BEFORE
+    // <InterpretationPanel) encoded the old flow-column topology. Review
+    // §2 makes Artifacts its OWN zone AFTER the methodology zone, so the
+    // lane's usage now sits BETWEEN the methodology-zone and
+    // verification-zone hooks. The surviving law: single, ds-guarded,
+    // outside any rail/generic branch.
     const mountAt = rd.indexOf("<ArtifactLane");
-    const ternaryEnd = rd.indexOf("<InterpretationPanel");
     expect(mountAt).toBeGreaterThan(0);
-    expect(mountAt).toBeLessThan(ternaryEnd);
+    expect(mountAt).toBeGreaterThan(rd.indexOf('data-testid="methodology-zone"'));
+    expect(mountAt).toBeLessThan(rd.indexOf('data-testid="verification-zone"'));
   });
 });
 

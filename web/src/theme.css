@@ -1315,3 +1315,60 @@ body {
     border-left: var(--border-1) solid var(--color-canvas);
   }
 }
+
+/* ---- v0.0.8 V2 — six-zone IA faces (APPEND-ONLY, typography/geometry) ---
+ * The page became a single reading column of caps-labelled zones (design
+ * §7.2). These faces carry the two NEW hierarchy laws of the review note:
+ *  (1) zone-1 fact cells ride the type steps (caps-label over value), the
+ *  value tier is the PRIMARY ink — task identity reads first, the badges
+ *  strip and run_id sit below it;
+ *  (2) the zone-6 inline inspector is the page's SECONDARY tier: it moves
+ *  down the type ladder (--text-caption vs --text-ui body) and to soft
+ *  ink, with an accent rule marking it subordinate detail — weight and
+ *  typography, never spacing alone. Colors: var() token references only. */
+@layer components {
+  .rd-kv {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-6);
+    margin-top: var(--space-3);
+    padding-top: var(--space-3);
+    border-top: var(--border-1) solid var(--color-border);
+  }
+  .rd-kv-cell {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+  }
+  .rd-kv-num {
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-ink);
+  }
+  .rd-kv-mono {
+    font-family: var(--font-mono);
+    font-size: var(--text-caption);
+    color: var(--color-ink);
+  }
+  .rd-kv-text { font-size: var(--text-ui); color: var(--color-ink); }
+  /* zone 6: the search + selects row — primary controls (field face, the
+     shared primitive; the 40px touch law rides the V3 blade). */
+  .rd-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    align-items: center;
+    margin-bottom: var(--space-2);
+  }
+  .rd-filters .field { min-height: 36px; }
+  .rd-search { flex: 1 1 220px; min-width: 0; }
+  /* secondary tier: the inline event inspector under its row */
+  .rd-secondary {
+    font-size: var(--text-caption);
+    color: var(--color-ink-soft);
+    margin-left: var(--space-4);
+    border-left: 3px solid var(--color-accent-soft);
+    padding-left: var(--space-3);
+  }
+}

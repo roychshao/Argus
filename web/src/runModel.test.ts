@@ -5,10 +5,12 @@
 // never invented (missing -> null -> the view renders the honest fallback).
 
 import { describe, it, expect } from "vitest";
-import { deriveRunTiming, deriveRunStatus, timelineRows } from "./runModel";
+import { deriveRunTiming, deriveRunStatus, distinctEventKinds,
+  distinctEventWorkers, eventSearchText, filterRawEvents, runLevelGoals,
+  runLevelModels, runLevelWorkers, timelineRows } from "./runModel";
 import { HONESTY_SENTENCE } from "./views/InterpretationPanel";
 import { shortId } from "./evidence";
-import type { RunDetail, RunStage, ToolCall } from "./api";
+import type { RunDetail, RunStage, RunWorker, ToolCall } from "./api";
 
 const tool = (over: Partial<ToolCall> = {}): ToolCall => ({
   name: "read_file",
@@ -493,5 +495,94 @@ describe("assignLabelRows — collision-free label packing (the R4 pane law)", (
   it("zero-width slivers keep the 1.2% floor so touching-at-a-point still packs", () => {
     const rows = assignLabelRows([seg(10, 0), seg(10, 0)]);
     expect(rows).toEqual([0, 1]);
+  });
+});
+
+// ===================== v0.0.8 V2 — zone-6 filters + zone-1 facets (pure) ===
+// The Raw Events search/filter law: substring / equality over SHIPPED
+// fields ONLY — never the clock (the F-R4-R2 no-time-window discipline
+// extends to free text), never similarity heuristics.
+const v2ev = (over: object = {}) => ({
+  seq: 1,
+  kind: "tool_use",
+  payload: { name: "read_file", status: "ok" },
+  source: { runtime: "hermes", native_id: "n1", native_type: "tool_use",
+            raw_ref: "runs/2026-12/t-call-1.json" },
+  trace: { run_id: "run-abc-123", worker_id: "w-1" },
+  occurred_at: "2026-12-01T03:04:05Z",
+  ...over,
+} as any);
+
+describe("filterRawEvents — search + kind + worker passes over loaded pages", () => {
+  const evs = [
+    v2ev({ seq: 1, kind: "tool_use", payload: { name: "read_file", status: "ok" },
+           source: { ...v2ev().source, raw_ref: "runs/dec/a.json" }, trace: { run_id: "r", worker_id: "w-1" } }),
+    v2ev({ seq: 2, kind: "message", payload: { name: "assistant", status: "sent" },
+           source: { ...v2ev().source, raw_ref: "runs/dec/b.json" }, trace: { run_id: "r", worker_id: "w-2" } }),
+    v2ev({ seq: 3, kind: "tool_use", payload: { name: "grep", status: "error" },
+           source: { ...v2ev().source, raw_ref: "runs/dec/c.json" }, trace: { run_id: "r", worker_id: null } }),
+  ];
+  it("empty filter is the identity pass (nothing dropped)", () => {
+    expect(filterRawEvents(evs, { query: "", kind: "", workerId: "" })).toHaveLength(3);
+  });
+  it("query matches kind / name / status / seq / raw_ref, case-insensitive", () => {
+    expect(filterRawEvents(evs, { query: "MESSAGE", kind: "", workerId: "" }).map((e) => e.seq)).toEqual([2]);
+    expect(filterRawEvents(evs, { query: "assistant", kind: "", workerId: "" }).map((e) => e.seq)).toEqual([2]);
+    expect(filterRawEvents(evs, { query: "error", kind: "", workerId: "" }).map((e) => e.seq)).toEqual([3]);
+    expect(filterRawEvents(evs, { query: "b.json", kind: "", workerId: "" }).map((e) => e.seq)).toEqual([2]);
+    expect(filterRawEvents(evs, { query: "seq 3", kind: "", workerId: "" }).map((e) => e.seq)).toEqual([3]);
+  });
+  it("THE CLOCK IS NOT SEARCHABLE: an occurred_at-only substring matches NOTHING", () => {
+    // 03:04:05 exists only in occurred_at on this corpus — F-R4-R2 law.
+    expect(filterRawEvents(evs, { query: "03:04", kind: "", workerId: "" })).toEqual([]);
+    expect(evs.some((e) => eventSearchText(e).includes("03:04"))).toBe(false);
+  });
+  it("kind / worker are VERBATIM exact equality; a null carrier never matches a worker pick", () => {
+    expect(filterRawEvents(evs, { query: "", kind: "tool_use", workerId: "" }).map((e) => e.seq)).toEqual([1, 3]);
+    expect(filterRawEvents(evs, { query: "", kind: "tool", workerId: "" })).toEqual([]); // not a prefix match
+    expect(filterRawEvents(evs, { query: "", kind: "", workerId: "w-2" }).map((e) => e.seq)).toEqual([2]);
+    expect(filterRawEvents(evs, { query: "", kind: "", workerId: "nope" })).toEqual([]);
+  });
+  it("passes compose (query AND kind AND worker)", () => {
+    expect(filterRawEvents(evs, { query: "read", kind: "tool_use", workerId: "w-1" }).map((e) => e.seq)).toEqual([1]);
+    expect(filterRawEvents(evs, { query: "read", kind: "message", workerId: "w-1" })).toEqual([]);
+  });
+  it("option sets: kinds sorted-distinct, workers distinct WITHOUT inventing a carrier", () => {
+    expect(distinctEventKinds(evs)).toEqual(["message", "tool_use"]);
+    expect(distinctEventWorkers(evs)).toEqual(["w-1", "w-2"]); // null carrier absent
+    expect(distinctEventWorkers([])).toEqual([]);
+  });
+});
+
+describe("zone-1 overview facets — direct wire reads, de-duplicated, never fabricated", () => {
+  const worker = (over: Partial<RunWorker> = {}): RunWorker => ({
+    session_id: "sess-1", model: "claude-x", goal: "ship it", summary: null,
+    tools: [], status: "done", tools_total: 0, ...over,
+  });
+  const st = (over: Partial<RunStage> = {}): RunStage =>
+    stage({ worker: worker(), ...over });
+  it("models: distinct, first-seen order; NO carrier -> [] (view shows the honest line)", () => {
+    expect(runLevelModels(detail({ stages: [
+      st({ worker: worker({ model: "a" }) }), st({ worker: worker({ model: "b" }) }),
+      st({ worker: worker({ model: "a" }) })] }))).toEqual(["a", "b"]);
+    expect(runLevelModels(detail({ stages: [st({ worker: null }), st({ worker: worker({ model: null }) })] }))).toEqual([]);
+  });
+  it("workers: distinct session ids + the honesty denominator (recordedOn/totalStages, 缺 != 0)", () => {
+    const r = runLevelWorkers(detail({ stages: [
+      st({ worker: worker({ session_id: "s1" }) }), st({ worker: worker({ session_id: "s2" }) }),
+      st({ worker: worker({ session_id: "s1" }) }), stage(), // no worker at all
+    ] }));
+    expect(r.ids).toEqual(["s1", "s2"]);
+    expect(r.recordedOn).toBe(3);
+    expect(r.totalStages).toBe(4);
+    const empty = runLevelWorkers(detail({ stages: [stage(), stage()] }));
+    expect(empty.ids).toEqual([]);
+    expect(empty.recordedOn).toBe(0); // the ABSENCE arm: view renders the sentence, never "0 workers"
+    expect(empty.totalStages).toBe(2);
+  });
+  it("goals: 0 distinct -> absent; 1 -> the task line; >1 -> never collapsed into one claim", () => {
+    expect(runLevelGoals(detail({ stages: [stage(), st({ worker: worker({ goal: "  " }) })] }))).toEqual([]);
+    expect(runLevelGoals(detail({ stages: [st(), st({ worker: worker({ goal: " ship it " }) })] }))).toEqual(["ship it"]);
+    expect(runLevelGoals(detail({ stages: [st(), st({ worker: worker({ goal: "other" }) })] }))).toEqual(["ship it", "other"]);
   });
 });

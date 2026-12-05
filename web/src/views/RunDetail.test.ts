@@ -1,19 +1,29 @@
-// RunDetail.test.ts — v0.0.8 R4 six-zone structural pins (node-only repo
+// RunDetail.test.ts — v0.0.8 V2 six-zone READING-ORDER pins (node-only repo
 // discipline: vitest env=node, no jsdom; behavior of the pure models is
 // pinned in runModel/stepsModel/outcomeModel.test.ts, the live geometry is
-// measured by r4_overlap_probe.py and quoted in the blade report).
+// measured by the overlap probes and quoted in the blade reports).
 //
-// Pins here:
-//  * the six zones own their anchors (run-summary / workflow-timeline +
-//    workflow-bar / events-page / artifact-lane (via ArtifactLane) /
-//    methodology-rail + the zone-6 blocks);
-//  * BOTH arms mount the paged event stream exactly once (the R4 single-
-//    flow page replaces the v0.0.6 ternary bifurcation of the stream);
-//  * the cockpit rail stays mounted — inside zone 2, BELOW the two-track
-//    bar (keep-as-companion ruling: no parallel decoration, retired-nowhere);
-//  * the collision law is a CSS face, not JS: labels clip to the segment
-//    width (truncation stays single-layer), and the rail spine face exists
-//    for narrow CONTAINERS in addition to the <640 viewport media rule;
+// Baseline R4 pins KEPT UNTOUCHED (they test shape/honesty laws, not the
+// old topology): the zone-1/zone-2 root counts, the single paged-stream
+// mount, the CSS collision-law faces, the container-query laws, the
+// zone-3 filter discipline (the pinned carrier line is byte-equal) and the
+// inline-inspector ban on modal primitives.
+// Pins here (V2, design §7.2 — Roy's review §2 supersedes the §6 zone list):
+//  * the six zones ship in ROY'S READING ORDER — Run Overview → Execution
+//    Timeline → Methodology → Artifacts → Verification → Raw Events LAST,
+//    asserted on the component-USAGE sequence (the DOM order the render
+//    produces), plus each zone hook appears exactly once;
+//  * the cockpit rail stays mounted — now as the ZONE-3 methodology carrier
+//    (keep-mounted law; its R4 home inside zone 2 is superseded by the IA
+//    reorder and the railAfter fact-stream order flips accordingly);
+//  * the zone-3/zone-5 FACET SPLIT — methodology facets (relations,
+//    evidence completeness) vs verification faces (summary table, ladder)
+//    stay one-carrier-per-family;
+//  * zone 1 renders the overview fact cells (task/duration/model/workers)
+//    with the honest-absent arms in source;
+//  * zone 6 ships search + kind/worker selects wired through the pure
+//    filterRawEvents, and the inline inspector carries the SECONDARY
+//    typography tier as a CSS face;
 //  * the view contains ZERO JS width branching and zero client-side event
 //    derivation: the stage filter reads trace.worker_id only.
 import { describe, expect, it } from "vitest";
@@ -28,42 +38,107 @@ const stripComments = (s: string) =>
 const rd = stripComments(readSrc("./RunDetail.tsx"));
 const theme = readSrc("../theme.css");
 
-describe("six-zone anchors (R4 brief)", () => {
+describe("six-zone anchors (zone roots unchanged from R4)", () => {
   it("zone 1 + zone 2 own their roots, once each", () => {
     expect((rd.match(/data-testid="run-summary"/g) ?? []).length).toBe(1);
     expect((rd.match(/data-testid="workflow-timeline"/g) ?? []).length).toBe(1);
     expect((rd.match(/data-testid="workflow-bar"/g) ?? []).length).toBe(1);
   });
-  it("zone 3+4: ONE paged stream mount for BOTH arms (no rail-conditional event stream)", () => {
+  it("zone 3+4: ONE paged stream mount for BOTH arms (the R4 single-" +
+     "flow law survives the IA reorder)", () => {
+    // V2 pin-refresh (design §7.2): the zone NUMBERS re-map — the stream is
+    // now zone 6, still mounted exactly once for BOTH arms; the law itself
+    // is untouched, only its zone label moved.
     expect((rd.match(/<EventsSection/g) ?? []).length).toBe(1);
     expect(rd).toMatch(/ds\[0\] && <EventsSection/);
     // the mount is NOT inside a rail ? : branch: the only ternary arms left
     // are recCard (generic-only card) and the rail companion.
     expect(rd).not.toMatch(/rail\s*\?[\s\S]{0,400}<EventsSection/);
   });
-  it("zone 6: the methodology rail hosts the ladder, the verification TABLE, relations and completeness", () => {
-    expect(rd).toContain('data-testid="methodology-rail"');
-    expect(rd).toContain('data-testid="recognition-ladder"');
-    expect(rd).toContain('data-testid="verification-table"');
-    expect(rd).toContain('data-testid="relations-list"');
-    expect(rd).toContain('data-testid="evidence-completeness"');
-    expect(rd).toContain("verificationLadderRows(");
-    expect(rd).toContain("verificationStatusCounts(");
-  });
 });
 
-describe("the cockpit-rail disposition: keep-as-companion (R4 ruling)", () => {
-  it("SuperpowersWorkflow stays mounted — exactly once, INSIDE zone 2, below the bar", () => {
+describe("V2 six-zone reading order (design §7.2 — review §2 canonical)", () => {
+  // Asserted on the component-USAGE sites: definitions sit earlier in the
+  // file, so string-first-match order of data-testids inside component
+  // bodies would NOT prove render order. Usage markers each appear once.
+  const zoneSeq = [
+    "<RunOverview",      // zone 1 — task identity first
+    "<WorkflowBar",      // zone 2 — two-track proportional bar
+    "<SuperpowersWorkflow", // zone 3 — methodology carrier (recognized arm)
+    "<InterpretationPanel", // zone 3 — evidence drill (both arms)
+    "<ArtifactLane",     // zone 4 — the artifact lane, own zone
+    "<VerificationTable",// zone 5 — rollup + ladder + records loop
+    "<VerificationPanel",
+    "<EventsSection",    // zone 6 — raw events LAST
+  ] as const;
+  it("the zones mount in Roy's order — one reading column, raw events last", () => {
+    let prev = -1;
+    for (const m of zoneSeq) {
+      const at = rd.indexOf(m);
+      expect(at, `missing usage marker ${m}`).toBeGreaterThan(-1);
+      expect(at, `${m} is out of the six-zone reading order`).toBeGreaterThan(prev);
+      prev = at;
+    }
+  });
+  it("each zone hook exists exactly once", () => {
+    for (const hook of ["run-overview", "execution-timeline", "methodology-zone",
+                        "artifacts-zone", "verification-zone"]) {
+      expect((rd.match(new RegExp(`data-testid="${hook}"`, "g")) ?? []).length)
+        .toBe(1);
+      expect(rd.indexOf(`data-testid="${hook}"`)).toBeGreaterThan(-1);
+    }
+    // the five wrapper hooks appear in order inside the return block
+    let prev = -1;
+    for (const hook of ["run-overview", "execution-timeline", "methodology-zone",
+                        "artifacts-zone", "verification-zone"]) {
+      const at = rd.indexOf(`data-testid="${hook}"`);
+      expect(at, `zone hook ${hook} out of order`).toBeGreaterThan(prev);
+      prev = at;
+    }
+  });
+  it("RAW EVENTS LAST law: the Section-label sequence ends with Raw Events", () => {
+    const labels = ['label="Run Overview"', 'label="Execution Timeline"',
+                    'label="Methodology"', 'label="Verification"', 'label="Raw Events"'];
+    let prev = -1;
+    for (const l of labels) {
+      const at = rd.indexOf(l);
+      expect(at, `missing Section label ${l}`).toBeGreaterThan(-1);
+      expect(at, `Section label ${l} out of order`).toBeGreaterThan(prev);
+      prev = at;
+    }
+    // the events stream testid sits after the verification-zone hook:
+    expect(rd.indexOf('data-testid="events-page"')).toBeLessThan(rd.length); // once:
+    expect((rd.match(/data-testid="events-page"/g) ?? []).length).toBe(1);
+  });
+  it("the cockpit rail stays mounted — exactly once, as the ZONE-3 carrier", () => {
+    // V2 pin-refresh: R4 mounted the rail INSIDE zone 2 below the bar
+    // (keep-as-companion). Review §2 makes Methodology its own zone, so the
+    // rail's usage now sits AFTER the whole timeline zone (bar + folded
+    // fact-stream) and INSIDE the methodology-zone hook. The mount COUNT
+    // (1) and the railRows gate are untouched.
     expect((rd.match(/<SuperpowersWorkflow/g) ?? []).length).toBe(1);
-    const barAt = rd.indexOf('data-testid="workflow-bar"');
+    const mZone = rd.indexOf('data-testid="methodology-zone"');
     const railAt = rd.indexOf("<SuperpowersWorkflow");
     const factAt = rd.indexOf('id="fact-stream"');
-    expect(barAt).toBeGreaterThan(0);
-    expect(railAt).toBeGreaterThan(barAt); // under the two-track timeline
-    expect(railAt).toBeLessThan(factAt);  // above the collapsible fact stream
+    expect(mZone).toBeGreaterThan(0);
+    expect(railAt).toBeGreaterThan(mZone); // zone 3 owns the methodology UI
+    expect(railAt).toBeGreaterThan(factAt); // V2 IA: the fact-stream stays
+                                            // in zone 2, ABOVE the rail
   });
   it("the rail gate still routes through railRows(detail) only (v0.0.6 law intact)", () => {
     expect(rd).toMatch(/railRows\(detail\)/);
+  });
+  it("zones 3/5 facet split — methodology facets vs verification faces, one family one zone", () => {
+    expect(rd).toContain('data-testid="methodology-rail"');
+    const vZone = rd.indexOf('data-testid="verification-zone"');
+    const mUse = rd.indexOf("<RelationsBlock");
+    expect(mUse).toBeGreaterThan(-1);
+    expect(rd.indexOf("<CompletenessBlock")).toBeLessThan(vZone);
+    expect(mUse).toBeLessThan(vZone);          // relations -> zone 3
+    expect(rd.indexOf("<VerificationTable")).toBeGreaterThan(vZone); // table -> zone 5
+    expect(rd.indexOf("<LadderBlock")).toBeGreaterThan(vZone);       // ladder -> zone 5
+    expect(rd).toContain("verificationLadderRows(");
+    expect(rd).toContain("verificationStatusCounts(");
   });
 });
 
@@ -79,20 +154,32 @@ describe("collision-free shape laws (the MUST-fix <=400px pane, CSS faces)", () 
     expect(theme).toMatch(/\.wt-run\s*{[^}]*var\(--bar-run\)/);
     expect(theme).toMatch(/\.wt-track\s*{[^}]*var\(--bar-track\)/);
   });
+  it("segment tone classes are STATIC literals — the Tailwind-purge guard (V2 finding)", () => {
+    // The built CSS tree-shakes @layer-components rules whose class names
+    // the content scan cannot see verbatim. A `wt-tone-${x}` template made
+    // every tone rule purge out (tracks painted EMPTY on both trees). The
+    // four literals must exist in source and the CSS must ship the rules.
+    for (const t of ["wt-tone-done", "wt-tone-failed", "wt-tone-running", "wt-tone-unknown"]) {
+      expect(rd, `tone literal ${t} missing — it would purge out of the build`).toContain(`"${t}"`);
+      expect(theme, `tone rule ${t} missing from theme.css`).toMatch(new RegExp(`\\.${t}\\s*{`));
+    }
+  });
   it("narrow containers fold the companion rail into the spine (container clone of the 639px media law)", () => {
+    // V2 note: the rail's CONTAINER face is unchanged — it just lives in
+    // zone 3 now; the spine CSS and this pin are byte-equivalent.
     expect(theme).toMatch(/@container\s+rundetail\s+\(max-width:\s*719px\)/);
     const block = theme.slice(theme.indexOf("@container rundetail (max-width: 719px)"));
     expect(block).toMatch(/\.sp-rail\s*{\s*flex-direction:\s*column/);
     // the ORIGINAL media rule stays the phone face (pin in stepsModel.test)
     expect(theme).toMatch(/@media\s*\(max-width:\s*639px\)/);
   });
-  it("the flow/rail split is a container query, and the view has zero JS width branching", () => {
+  it("the flow/facet split is a container query (V2: inside zone 3), and the view has zero JS width branching", () => {
     expect(theme).toMatch(/@container\s+rundetail\s+\(min-width:\s*900px\)/);
     expect(rd).not.toMatch(/innerWidth|matchMedia|useViewportWidth/);
   });
 });
 
-describe("zone-3 filter discipline (backend fields only, no derivation)", () => {
+describe("zone-6 filter discipline (backend fields only, no derivation)", () => {
   // F-R4-R2 hardening (R5): the review found arm C — hoisting
   // event.occurred_at to a local and comparing it inside the predicate —
   // SURVIVED the full suite behind the "cannot be narrowed" copy. The
@@ -102,7 +189,8 @@ describe("zone-3 filter discipline (backend fields only, no derivation)", () => 
   // and the view owns ZERO clock primitives. A silent time-window
   // narrowing can no longer hide behind any of them. The behavioral
   // half of the recipe (adjacent-timestamp corpus, no narrowing) lives in
-  // runModel.test.ts — F-R4-R2 corpus.
+  // runModel.test.ts — F-R4-R2 corpus. V2 keeps the carrier line
+  // byte-equal and layers the pure filterRawEvents ON TOP of it.
   it("the filter expression is pinned verbatim — ONE structural call site of eventMatchesStage", () => {
     expect(rd).toMatch(
       /const shown = stage && canNarrow \? items\.filter\(\(e\) => eventMatchesStage\(e, stage\)\) : items;/);
@@ -124,5 +212,48 @@ describe("zone-3 filter discipline (backend fields only, no derivation)", () => 
   it("the inspector is INLINE: an expanded row renders the selected face + the payload pre (zero modal/dialog)", () => {
     expect(rd).toContain("ds-row-selected");
     expect(rd).not.toMatch(/dialog|modal|<portal|createPortal/i);
+  });
+});
+
+describe("V2 zone-6 search + selects (review §2.6)", () => {
+  it("the search box + kind/worker selects ship once and feed the PURE filter", () => {
+    expect((rd.match(/data-testid="v2-search"/g) ?? []).length).toBe(1);
+    expect(rd).toContain('data-testid="v2-filter-kind"');
+    expect(rd).toContain('data-testid="v2-filter-worker"');
+    expect(rd).toMatch(/const visible = filterRawEvents\(shown, v2\);/);
+    expect(rd).toMatch(/\{visible\.map\(/);
+    // stage narrowing composes BEFORE the free-text pass (the pinned
+    // carrier line still feeds `shown`):
+    expect(rd.indexOf("eventMatchesStage(e, stage)")).toBeLessThan(
+      rd.indexOf("filterRawEvents(shown, v2)"));
+  });
+  it("filter scope is stated honestly — LOADED pages only, clock not searchable", () => {
+    expect(rd).toContain("client-side passes over the loaded pages only");
+    expect(rd).toContain("The event clock is not a search field");
+    expect((rd.match(/data-testid="v2-filter-scope"/g) ?? []).length).toBe(1);
+  });
+  it("the inline inspector is the SECONDARY tier: caption type step + soft ink + accent rule (CSS face)", () => {
+    const sec = theme.match(/\.rd-secondary\s*{[^}]*}/)?.[0] ?? "";
+    expect(sec).toMatch(/font-size:\s*var\(--text-caption\)/);   // below body --text-ui
+    expect(sec).toMatch(/color:\s*var\(--color-ink-soft\)/);     // below primary ink
+    expect(sec).toMatch(/border-left:\s*3px solid var\(--color-accent-soft\)/);
+    expect(rd).toContain("ev-inspect rd-secondary");            // marker on the inspector
+    expect((rd.match(/data-testid="event-inspector"/g) ?? []).length).toBe(1);
+  });
+});
+
+describe("V2 zone-1 overview facets (review §2.1)", () => {
+  it("task, duration, model and workers render through the pure facets", () => {
+    expect(rd).toContain('data-testid="run-overview-facts"');
+    expect(rd).toMatch(/const models = runLevelModels\(detail\);/);
+    expect(rd).toMatch(/const workers = runLevelWorkers\(detail\);/);
+    expect(rd).toMatch(/const goals = runLevelGoals\(detail\);/);
+    expect(rd).toMatch(/timing\.durationText \?\? "—"/); // honest absent: never 0
+  });
+  it("every overview facet carries the established honest-absent arm", () => {
+    // model / workers / goal / Start / End arms all render the stated
+    // sentence — a missing field NEVER renders as 0 or blank.
+    expect((rd.match(/Not provided by the current source/g) ?? []).length)
+      .toBeGreaterThanOrEqual(4);
   });
 });

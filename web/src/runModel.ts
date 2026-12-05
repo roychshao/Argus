@@ -384,3 +384,87 @@ export function stageFilterTally(
   }
   return t;
 }
+
+// ============== v0.0.8 V2 — zone-6 raw-event filters + zone-1 facets (pure)
+// The Raw Events zone narrows the LOADED pages client-side (the cursor
+// pagination walk is untouched). The search text covers ONLY the identity
+// fields the row face already surfaces: kind verbatim, payload.name,
+// payload.status (verbatim when present), seq as digits, source.raw_ref.
+// occurred_at is deliberately NOT searched: the F-R4-R2 discipline extends
+// to the search box — a filter that can quietly read the clock could hide
+// a time-window narrowing behind free text. No text similarity, no
+// derivation: substring / equality over shipped fields.
+export interface RawEventFilter {
+  query: string;     // case-insensitive substring; "" disables the text pass
+  kind: string;      // verbatim equality; "" == all kinds
+  workerId: string;  // exact trace.worker_id equality; "" == all workers
+}
+
+export function eventSearchText(
+  e: { seq: number; kind: string; payload: Record<string, unknown>;
+       source: { raw_ref: string } },
+): string {
+  const name = typeof e.payload.name === "string" ? e.payload.name : "";
+  const status = typeof e.payload.status === "string" ? e.payload.status : "";
+  return `${e.kind} ${name} ${status} seq ${e.seq} ${e.source.raw_ref}`.toLowerCase();
+}
+
+export function filterRawEvents<
+  T extends { seq: number; kind: string; payload: Record<string, unknown>;
+              source: { raw_ref: string }; trace?: { worker_id?: string | null } },
+>(events: T[], f: RawEventFilter): T[] {
+  const q = f.query.trim().toLowerCase();
+  return events.filter((e) => {
+    if (f.kind !== "" && e.kind !== f.kind) return false;
+    if (f.workerId !== "" && e.trace?.worker_id !== f.workerId) return false;
+    if (q !== "" && !eventSearchText(e).includes(q)) return false;
+    return true;
+  });
+}
+
+/** Dropdown option set: the DISTINCT kinds of the loaded events, verbatim,
+ *  sorted for a stable list (a display convention, not a derivation). */
+export function distinctEventKinds(events: readonly { kind: string }[]): string[] {
+  return [...new Set(events.map((e) => e.kind))].sort();
+}
+/** DISTINCT worker ids carried by the loaded events (events without the
+ *  carrier simply never match a worker selection — no attribution is
+ *  invented for them, the same iron law as eventMatchesStage). */
+export function distinctEventWorkers(
+  events: readonly { trace?: { worker_id?: string | null } }[],
+): string[] {
+  const ids = new Set<string>();
+  for (const e of events) if (e.trace?.worker_id) ids.add(e.trace.worker_id);
+  return [...ids];
+}
+
+// Zone-1 overview facets: direct reads of shipped fields, de-duplicated by
+// insertion order — no arithmetic, no inference. An EMPTY result is the
+// honest-absent signal the view renders with the established wording.
+export function runLevelModels(detail: RunDetail): string[] {
+  return [...new Set(
+    detail.stages.map((s) => s.worker?.model).filter((m): m is string => Boolean(m)),
+  )];
+}
+export interface RunWorkerRoster {
+  ids: string[];         // distinct worker session ids on the wire
+  recordedOn: number;    // stages that carry a session id
+  totalStages: number;   // all stages — the honesty denominator (缺 on stages)
+}
+export function runLevelWorkers(detail: RunDetail): RunWorkerRoster {
+  const ids = new Set<string>();
+  let recordedOn = 0;
+  for (const s of detail.stages) {
+    const id = s.worker?.session_id;
+    if (id) { ids.add(id); recordedOn += 1; }
+  }
+  return { ids: [...ids], recordedOn, totalStages: detail.stages.length };
+}
+/** Distinct non-empty worker goals (wire field). 0 == absent -> honest
+ *  line; 1 == the run's task goal; >1 == per-stage goals, never collapsed
+ *  into one "the goal" claim. */
+export function runLevelGoals(detail: RunDetail): string[] {
+  return [...new Set(
+    detail.stages.map((s) => s.worker?.goal?.trim()).filter((g): g is string => Boolean(g)),
+  )];
+}
