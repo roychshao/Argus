@@ -131,3 +131,42 @@ describe("TrendChart — R2 axis face, styles and per-point tooltips", () => {
     expect(e).toContain('data-testid="trend-chart"');
   });
 });
+
+// --------------------- v0.0.8 R2b: honesty-face mutation killers (F-R2-2)
+// The R2 review's mutation trials found two surviving faces: M1 — flipping
+// the gap-ring FILL from var(--color-surface) to the series color passed
+// all 608 pins (the ring then reads IDENTICAL to an observed-zero dot,
+// collapsing the null-vs-zero law); M5 — folding a null failed half into
+// "0 failed" in the combined tooltip also passed (an absent fact dressed as
+// a zero). These pins bind both FACES, not just testids/titles.
+describe("TrendChart — v0.0.8 R2b honesty faces (F-R2-2)", () => {
+  const corpus: TrendsFace = {
+    granularity: "day",
+    buckets: [
+      { ts: "2026-12-01T00:00:00+00:00", runs_n: 2, failed_n: 1, tool_calls: 5, tokens_in: null, tokens_out: null },
+      { ts: "2026-12-02T00:00:00+00:00", runs_n: null, failed_n: null, tool_calls: null, tokens_in: null, tokens_out: null },
+      // the half-null bucket F-R2-2b demands: runs OBSERVED, failed carrier ABSENT
+      { ts: "2026-12-03T00:00:00+00:00", runs_n: 3, failed_n: null, tool_calls: 6, tokens_in: null, tokens_out: null },
+    ],
+  };
+  const html = render(corpus);
+
+  it("gap rings are SURFACE-filled, never series-filled — null stays distinct from zero (kills M1)", () => {
+    const rings = [...html.matchAll(/<circle[^>]*data-testid="trend-gap-marker"[^>]*>/g)];
+    expect(rings.length, "the all-null + half-null corpus paints gap rings").toBeGreaterThan(0);
+    for (const tag of rings.map((r) => r[0])) {
+      expect(tag).toMatch(/fill="var\(--color-surface\)"/);
+      const fill = /fill="([^"]+)"/.exec(tag)![1];
+      const stroke = /stroke="([^"]+)"/.exec(tag)![1];
+      // a series-filled ring is pixel-indistinguishable from a filled zero dot:
+      expect(fill, "gap-ring fill must differ from its stroke").not.toBe(stroke);
+    }
+  });
+
+  it("the tooltip's null half says 'no carrier failed' — never a dressed '0 failed' (kills M5)", () => {
+    expect(html).toContain("12-03 · 3 runs · no carrier failed");
+    expect(html).not.toContain("3 runs · 0 failed");
+    // the OBSERVED zero keeps its honest face (control — not everything is null):
+    expect(html).toContain("12-01 · 2 runs · 1 failed");
+  });
+});

@@ -607,3 +607,89 @@ describe("v0.0.8 R2 — the four zones render (DOM-shape pins)", () => {
     expect(html).toContain(NOT_AVAILABLE);
   });
 });
+
+// ---- v0.0.8 R2b — F-R2-1: tool-table containment (viewport-INDEPENDENT) --
+// The review proved the old offStatsN viewport probe is STRUCTURALLY BLIND
+// here: the table bled 415px min-content into a 396px .ds-panel at 1440
+// while scrollWidth == viewport (the adjacent worker panel PAINTS OVER the
+// P50 column — no overflow, no scroll, just overwritten glyphs). jsdom/
+// node cannot measure paint, so these pins bind the MECHANISM instead,
+// truncate.test.ts theme-pin style: (1) theme.css carries the containment
+// rule (fixed layout + ellipsis faces); (2) the shipped header carries a
+// 100% column budget with full-value titles on the wide th. Deleting or
+// loosening either half re-opens the paint-over and reddens here at ANY
+// viewport. (theme.css read at module top level — truncate.test.ts pattern;
+// vitest collection callbacks are synchronous.)
+const themeCss = await (async () => {
+  const fsSpec = "node:fs";
+  const fs = (await import(fsSpec)) as unknown as {
+    readFileSync(path: URL, encoding: string): string;
+  };
+  return fs.readFileSync(new URL("../theme.css", import.meta.url), "utf8");
+})();
+
+describe("v0.0.8 R2b — tool-table containment (F-R2-1)", () => {
+  it("theme.css: .ds-panel .ds-table is table-layout fixed (min-content cannot widen the table)", () => {
+    const rule = themeCss.match(/\.ds-panel\s+\.ds-table\s*(?:,\s*[^{]*)?{([^}]*)}/);
+    expect(rule, "F-R2-1 containment rule missing from theme.css").toBeTruthy();
+    expect(rule![1]).toMatch(/table-layout:\s*fixed/);
+  });
+  it("theme.css: panel table cells clip WITH the ellipsis face (never a mid-glyph paint-over)", () => {
+    const rule = themeCss.match(
+      /\.ds-panel\s+\.ds-table\s+th,\s*\.ds-panel\s+\.ds-table\s+td\s*{([^}]*)}/);
+    expect(rule, "F-R2-1 cell clip rule missing from theme.css").toBeTruthy();
+    expect(rule![1]).toMatch(/overflow:\s*hidden/);
+    expect(rule![1]).toMatch(/text-overflow:\s*ellipsis/);
+  });
+
+  const render = async (data: StatsResponse) => {
+    const { createElement } = await import("react");
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    const StatsCards = (await import("./StatsCards")).default;
+    return renderToStaticMarkup(createElement(StatsCards as never, { data, error: null }));
+  };
+  const withTools: StatsResponse = {
+    ...full,
+    by_tool: [
+      { name: "read_file", calls: 3, ok_n: 2, fail_n: 0, p50_ms: 500 },
+      { name: "delegate_task", calls: 9, ok_n: 6, fail_n: 1, p50_ms: 61000 },
+    ],
+  } as unknown as StatsResponse;
+
+  it("Unanswered column stays the DERIVED third state (calls-ok-fail), never a failure fold", async () => {
+    // pin-edit ledger (R2b): the old toContain("a third state, never a failure")
+    // rides UNCHANGED (zone-3 test above); this ADDS the numeric face — the
+    // visible word alone is honest only if the number beside it is derived.
+    const html = await render(withTools);
+    const cells = [...html.matchAll(/<td class="text-right text-ink-soft" title="Calls no result[\s\S]*?>(\d+)<\/td>/g)];
+    // rows sorted calls-desc by analyticsModel: delegate_task(9-6-1), read_file(3-2-0)
+    expect(cells.map((c) => c[1]), "one Unanswered cell per row").toEqual(["2", "1"]);
+    // anti-constant knife: same rows, read_file calls 4/0/0 -> the OTHER arithmetic
+    const other = structuredClone(withTools);
+    (other as any).by_tool[0] = { name: "read_file", calls: 4, ok_n: 0, fail_n: 0, p50_ms: 500 };
+    const h2 = await render(other);
+    const cells2 = [...h2.matchAll(/<td class="text-right text-ink-soft" title="Calls no result[\s\S]*?>(\d+)<\/td>/g)];
+    expect(cells2.map((c) => c[1])).toEqual(["2", "4"]);
+  });
+
+  it("tool table header: six budgeted columns summing to 100%, each carrying its full value as title", async () => {
+    const html = await render(withTools);
+    const thead = /data-testid="analytics-by-tool"[\s\S]*?<thead>([\s\S]*?)<\/thead>/.exec(html);
+    expect(thead, "tool table thead not rendered").toBeTruthy();
+    const ths = [...thead![1].matchAll(/<th[^>]*>([^<]*)<\/th>/g)];
+    expect(ths.map((t) => t[1])).toEqual(["Tool", "Calls", "Ok", "Failed", "Unanswered", "P50"]);
+    let budget = 0;
+    for (const t of thead![1].matchAll(/<th[^>]*/g)) {
+      const w = /style="width:\s*([\d.]+)%"/.exec(t[0]);
+      expect(w, `<th ${t[0]}> lacks a column-width budget`).toBeTruthy();
+      budget += Number(w![1]);
+      const clipped = /title="([^"]*)"/.exec(t[0]);
+      expect(clipped, `<th ${t[0]}> clipped text must keep its full value on title`).toBeTruthy();
+    }
+    expect(budget, "column budget must sum to the panel width").toBe(100);
+  });
+  it("P50 header face is pinned (the column the paint-over used to erase)", async () => {
+    const html = await render(withTools);
+    expect(html).toContain(">P50</th>");
+  });
+});

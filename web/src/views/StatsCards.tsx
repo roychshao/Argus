@@ -555,13 +555,17 @@ function ToolPerfTable({ rows }: { rows: ToolPerfCell[] }) {
       {rows.length > 0 && (
         <table className="ds-table mt-2 w-full min-w-0 max-sm:[&_th]:px-1 max-sm:[&_td]:px-1">
           <thead>
+            {/* F-R2-1: the column budget rides table-layout:fixed (theme.css
+                .ds-panel .ds-table) — sums to 100% so the table can never
+                exceed the panel; every header carries its full value on
+                title for the ellipsis face at narrow widths. */}
             <tr>
-              <th scope="col">Tool</th>
-              <th scope="col">Calls</th>
-              <th scope="col" className="text-right">Ok</th>
-              <th scope="col" className="text-right">Failed</th>
-              <th scope="col" className="text-right">Unanswered</th>
-              <th scope="col" className="text-right">P50</th>
+              <th scope="col" style={{ width: "22%" }} title="Tool">Tool</th>
+              <th scope="col" style={{ width: "14%" }} title="Calls">Calls</th>
+              <th scope="col" className="text-right" style={{ width: "8%" }} title="Ok">Ok</th>
+              <th scope="col" className="text-right" style={{ width: "14%" }} title="Failed">Failed</th>
+              <th scope="col" className="text-right" style={{ width: "20%" }} title="Unanswered">Unanswered</th>
+              <th scope="col" className="text-right" style={{ width: "22%" }} title="P50">P50</th>
             </tr>
           </thead>
           <tbody>

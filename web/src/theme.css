@@ -1023,3 +1023,22 @@ body {
   }
   .ds-chart-dot:hover { r: 4.5px; }
 }
+
+/* ---- v0.0.8 R2b — table containment (F-R2-1, APPEND-ONLY) ---------------
+ * The tool table's min-content (415px at 1440, driven by the uppercase
+ * "UNANSWERED" th) pushed past the 396px .ds-panel with no overflow rule —
+ * the adjacent worker panel then PAINTED OVER the P50 column (review V1).
+ * Fixed layout + the views' 100% column-width budget make the panel the
+ * hard edge: min-content can never widen the table. Clipped cell/header
+ * text gets the ellipsis face (the truncate law: full value stays on the
+ * title attribute — pinned in StatsCards.test.ts). No colors: geometry
+ * only, so the tokens.test.ts census is untouched. */
+@layer components {
+  .ds-panel .ds-table { table-layout: fixed; }
+  .ds-panel .ds-table th,
+  .ds-panel .ds-table td {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
