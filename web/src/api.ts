@@ -371,6 +371,11 @@ export interface TrendsFace {
   /** V-T I-3 ledger: runs whose START cannot be bucketed (present iff
    *  > 0; sum(runs_n) + unbucketed_runs == totals.runs). */
   unbucketed_runs?: number;
+  /** v0.0.8 V4a ledger (VT-N-2, present iff > 0): FAILED runs excluded
+   *  from every failed_n bucket — a subset of unbucketed_runs. Closes
+   *  the symmetric identity sum(failed_n) + unbucketed_failed_n ==
+   *  totals.by_status.failed. Shapes are VERBATIM from the openapi. */
+  unbucketed_failed_n?: number;
 }
 
 export interface TokensFace {

@@ -35,6 +35,28 @@ export const TREND_GRANULARITY_WORD: Record<"hour" | "day", string> = {
   day: "by day",
 };
 
+/** V4b (VT-I-1 + V4a carry V4a-N-2): the cohort ledger LINE — pure text
+ *  over the model's four halves, in the established "n | missing m"
+ *  triplet shape, one " · " segment per cohort. A legacy null count
+ *  drops that segment's bucket-side sum (an under-claim would lie); a
+ *  key the server never asserted adds NO segment (absence == not
+ *  asserted — nothing is invented, nothing silently vanishes). */
+export function runsLedgerText(m: Pick<TrendChartModel,
+  "runsInBuckets" | "unbucketedRuns" | "failedInBuckets" | "unbucketedFailedRuns">): string {
+  const seg: string[] = [];
+  if (m.unbucketedRuns !== null) {
+    seg.push(m.runsInBuckets !== null
+      ? `${m.runsInBuckets} runs in buckets | unbucketed ${m.unbucketedRuns}`
+      : `unbucketed ${m.unbucketedRuns}`);
+  }
+  if (m.unbucketedFailedRuns !== null) {
+    seg.push(m.failedInBuckets !== null
+      ? `${m.failedInBuckets} failed in buckets | unbucketed failed ${m.unbucketedFailedRuns}`
+      : `unbucketed failed ${m.unbucketedFailedRuns}`);
+  }
+  return seg.join(" · ");
+}
+
 export function TrendChart({ trends }: { trends?: TrendsFace | null }) {
   const m: TrendChartModel = trendChartModel(trends);
   const buckets = Array.isArray(trends?.buckets) ? trends!.buckets : [];
@@ -55,12 +77,12 @@ export function TrendChart({ trends }: { trends?: TrendsFace | null }) {
         <p className="text-sm text-ink-soft mt-1">
           No events yet — nothing to plot.
         </p>
-        {m.unbucketedRuns !== null && (
+        {(m.unbucketedRuns !== null || m.unbucketedFailedRuns !== null) && (
           // defensive honesty (V4b): even with no buckets drawn, a server
           // that asserts unbucketed runs gets its ledger line — the count
           // must not vanish behind the empty face.
           <p className="ds-small mt-1" data-testid="trend-run-ledger">
-            unbucketed {m.unbucketedRuns}
+            {runsLedgerText(m)}
           </p>
         )}
       </div>
@@ -146,12 +168,10 @@ export function TrendChart({ trends }: { trends?: TrendsFace | null }) {
           optional unbucketed_runs (present iff > 0) rides the established
           n | missing triplet shape, so runs whose start cannot be
           bucketed never vanish silently from the trend's cohort. */}
-      {m.unbucketedRuns !== null && (
+      {(m.unbucketedRuns !== null || m.unbucketedFailedRuns !== null) && (
         <Tooltip text="Runs with no bucketable start event are counted on their own ledger line">
           <p className="ds-small mt-1" data-testid="trend-run-ledger">
-            {m.runsInBuckets !== null
-              ? `${m.runsInBuckets} runs in buckets | unbucketed ${m.unbucketedRuns}`
-              : `unbucketed ${m.unbucketedRuns}`}
+            {runsLedgerText(m)}
           </p>
         </Tooltip>
       )}

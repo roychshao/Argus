@@ -235,3 +235,31 @@ describe("V4b TrendChart — runs-cohort ledger line (VT-I-1)", () => {
     expect(html).toContain("unbucketed 3");
   });
 });
+
+// ---- v0.0.8 V4b carry (V4a-N-2): the failed-side ledger segment ----------
+describe("V4b carry V4a-N-2 — TrendChart failed-cohort ledger segment", () => {
+  it("both ledgers -> two · segments in the same triplet language", () => {
+    const c = dayCorpus(3);
+    c.buckets = c.buckets.map((bk, i) => ({ ...bk, failed_n: i }));  // 0+1+2 == 3
+    (c as { unbucketed_runs?: number }).unbucketed_runs = 2;
+    (c as { unbucketed_failed_n?: number }).unbucketed_failed_n = 1;
+    const html = render(c);
+    expect(html).toContain(
+      "6 runs in buckets | unbucketed 2 · 3 failed in buckets | unbucketed failed 1");
+  });
+  it("failed key absent -> NO failed segment (runs line unchanged)", () => {
+    const c = dayCorpus(3);
+    (c as { unbucketed_runs?: number }).unbucketed_runs = 2;
+    expect(render(c)).not.toContain("unbucketed failed");
+    expect(render(c)).toContain("6 runs in buckets | unbucketed 2");
+  });
+  it("anti-constant knife: flipped failed ledger -> flipped rendered count", () => {
+    const c = dayCorpus(2);
+    (c as { unbucketed_runs?: number }).unbucketed_runs = 1;
+    (c as { unbucketed_failed_n?: number }).unbucketed_failed_n = 4;
+    // dayCorpus failed_n are all 0 -> the bucket side says the TRUE zero.
+    expect(render(c)).toContain("0 failed in buckets | unbucketed failed 4");
+    (c as { unbucketed_failed_n?: number }).unbucketed_failed_n = 5;
+    expect(render(c)).toContain("0 failed in buckets | unbucketed failed 5");
+  });
+});

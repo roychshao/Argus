@@ -104,6 +104,12 @@ export interface TrendChartModel {
    *  null count (legacy pre-V-T payload) — the ledger half would be a
    *  lie then, so the view renders only the server's own number. */
   runsInBuckets: number | null;
+  /** v0.0.8 V4a symmetric ledger (V4b carry, V4a-N-2): the FAILED half.
+   *  unbucketedFailedRuns rides trends.unbucketed_failed_n (present iff
+   *  > 0, subset of unbucketedRuns); failedInBuckets sums the numeric
+   *  failed_n buckets, null under the same legacy-null guard. */
+  unbucketedFailedRuns: number | null;
+  failedInBuckets: number | null;
 }
 
 export const CHART_W = 760;
@@ -243,6 +249,13 @@ export function trendChartModel(trends?: TrendsFace | null): TrendChartModel {
   const runsInBuckets = buckets.every((b) => isNum(b.runs_n))
     ? buckets.reduce((a, b) => a + (b.runs_n as number), 0)
     : null;
+  // V4a symmetric ledger (V4b carry V4a-N-2): the failed half, same
+  // presence + legacy-null laws as the runs half.
+  const unbucketedFailed = trends?.unbucketed_failed_n;
+  const unbucketedFailedRuns = isNum(unbucketedFailed) ? unbucketedFailed : null;
+  const failedInBuckets = buckets.every((b) => isNum(b.failed_n))
+    ? buckets.reduce((a, b) => a + (b.failed_n as number), 0)
+    : null;
 
   return {
     width: CHART_W,
@@ -258,5 +271,7 @@ export function trendChartModel(trends?: TrendsFace | null): TrendChartModel {
     baselineY,
     unbucketedRuns,
     runsInBuckets,
+    unbucketedFailedRuns,
+    failedInBuckets,
   };
 }

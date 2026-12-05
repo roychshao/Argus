@@ -240,3 +240,39 @@ describe("v0.0.8 V4b — cohort ledger: unbucketedRuns + runsInBuckets", () => {
     expect(m.unbucketedRuns).toBe(1);            // the server's own number still rides
   });
 });
+
+// ---- v0.0.8 V4b carry (V4a-N-2): the FAILED-side symmetric ledger -------
+describe("V4b carry V4a-N-2 — unbucketedFailedRuns + failedInBuckets", () => {
+  it("key present -> VERBATIM; sum over true-zero failed buckets", () => {
+    const m = trendChartModel({
+      granularity: "day",
+      buckets: [
+        b({ ts: "2026-11-01T00:00:00+00:00", runs_n: 4, failed_n: 2 }),
+        b({ ts: "2026-11-02T00:00:00+00:00", runs_n: 0, failed_n: 0 }),
+      ],
+      unbucketed_runs: 3, unbucketed_failed_n: 1,
+    });
+    expect(m.unbucketedFailedRuns).toBe(1);
+    expect(m.failedInBuckets).toBe(2);
+    expect(m.unbucketedRuns).toBe(3);
+    expect(m.runsInBuckets).toBe(4);
+  });
+  it("key absent -> null ledger half (absence == not asserted)", () => {
+    const m = trendChartModel({
+      granularity: "day",
+      buckets: [b({ ts: "2026-11-01T00:00:00+00:00", runs_n: 1, failed_n: 1 })],
+      unbucketed_runs: 1,
+    });
+    expect(m.unbucketedFailedRuns).toBeNull();
+    expect(m.failedInBuckets).toBe(1);          // sum still real; no segment needs it
+  });
+  it("legacy null failed_n -> failedInBuckets null, the server number still rides", () => {
+    const m = trendChartModel({
+      granularity: "day",
+      buckets: [b({ ts: "2026-11-01T00:00:00+00:00", failed_n: null })],
+      unbucketed_failed_n: 2,
+    });
+    expect(m.failedInBuckets).toBeNull();
+    expect(m.unbucketedFailedRuns).toBe(2);
+  });
+});
