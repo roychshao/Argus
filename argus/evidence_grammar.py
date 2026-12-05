@@ -15,8 +15,10 @@ words are not evidence; only what a superpowers skill lands in a contract
 file is):
 
   mechanical    — a run carries a command-class tool_call whose STRUCTURED
-                  command names a registered SDD script (SDD_SCRIPTS rows)
-                  and the paired tool_result is GREEN (structured
+                  command INVOKES a registered SDD script (SDD_SCRIPTS
+                  rows — argv[0]-class position: the script name at a
+                  segment lead, optionally led by an interpreter and/or a
+                  path; F-T1-R1) and the paired tool_result is GREEN (structured
                   exit_code == 0, else the live-arm status "ok"). A
                   `task-done` appends its ledger line only when tests are
                   green — the strongest signal. Owner ruling 1A: the
@@ -169,32 +171,51 @@ LEDGER_LINES = (
 
 #: the 5-script registry (design §2.1: 「5 個 scripts/* 名」, R15 style —
 #: the command grammar rows live HERE, not in the derivation). `pattern`
-#: matches the STRUCTURED command string; the script name is exact — a
-#: lookalike word in prose never reaches this face (the derivation feeds
-#: only _call_command's structured command, 不抽不猜).
+#: matches the STRUCTURED command string at the INVOCATION POSITION
+#: (F-T1-R1, reviewer 12/06): command start or a shell segment separator
+#: ([;&|]), an OPTIONAL interpreter lead (bash/sh/zsh/python/python3/
+#: uv run), an OPTIONAL path prefix, then the exact script name (+
+#: optional .sh) at a word boundary. The script name QUOTED inside
+#: another command's arguments is agent words in costume (owner ruling
+#: 12/05 evidence law) — `git commit -m 'task-done ...'`, `grep -rn
+#: task-done .`, `cat scripts/task-done.sh` declare NO mechanical
+#: evidence; under-declaration stays the safe direction (`make
+#: task-done`, `bash -x scripts/task-done` do not match, accepted). The
+#: derivation feeds only _call_command's structured command, 不抽不猜.
+_SCRIPT_LEAD = r"(?:^|[;&|]\s*)(?:(?:bash|sh|zsh|python3?|uv run)\s+)?"
+
+
+def _invokes(name, sh):
+    """Compile the F-T1-R1 invocation-position pattern for one registered
+    script name (R15: the names themselves stay the rows; this builds
+    only the shared position grammar around them)."""
+    return re.compile(_SCRIPT_LEAD + r"(?:[\w./-]*/)?" + re.escape(name) +
+                      (r"(?:\.sh)?" if sh else "") + r"\b")
+
+
 SDD_SCRIPTS = (
     {"name": "task-done",
-     "pattern": re.compile(r"(?:scripts/)?task-done(?:\.sh)?\b"),
+     "pattern": _invokes("task-done", sh=True),
      "task_arg": re.compile(r"task-done(?:\.sh)?\s+(?:--task[= ])?(\d+)"),
      "cite": "SKILL.md scripts bullet: task-done appends the Task N "
              "complete ledger line iff tests are green"},
     {"name": "task-brief",
-     "pattern": re.compile(r"(?:scripts/)?task-brief(?:\.sh)?\b"),
+     "pattern": _invokes("task-brief", sh=True),
      "task_arg": re.compile(r"task-brief(?:\.sh)?\s+(?:--task[= ])?(\d+)"),
      "cite": "SKILL.md scripts bullet: task-brief extracts task-N-brief."
              "md from the plan (binding directives land in a file)"},
     {"name": "task-start",
-     "pattern": re.compile(r"(?:scripts/)?task-start(?:\.sh)?\b"),
+     "pattern": _invokes("task-start", sh=True),
      "task_arg": re.compile(r"task-start(?:\.sh)?\s+(?:--task[= ])?(\d+)"),
      "cite": "SKILL.md scripts bullet: task-start marks the ledger's "
              "dispatch row for Task N"},
     {"name": "review-package",
-     "pattern": re.compile(r"(?:scripts/)?review-package\b"),
+     "pattern": _invokes("review-package", sh=False),
      "task_arg": re.compile(r"review-package\s+(?:--task[= ])?(\d+)"),
      "cite": "SKILL.md review-package bullet: the diff package the "
              "reviewer reads (output never enters controller context)"},
     {"name": "sdd-workspace",
-     "pattern": re.compile(r"(?:scripts/)?sdd-workspace\b"),
+     "pattern": _invokes("sdd-workspace", sh=False),
      "task_arg": None,
      "cite": "SKILL.md workspace bullet: sdd-workspace creates "
              "mkdir -p <repo>/.superpowers/sdd (+ gitignore)"},
@@ -264,9 +285,12 @@ def digest(text):
 
 def contract_paths(text):
     """Every contract-path occurrence in a VERBATIM text (heredoc command
-    bytes, an args dict dumped to JSON, ...): the list of regex hits —
-    '' when the text carries none. Pure findall over the compiled union."""
-    return SDD_CONTRACT_PATH_RE.findall(text) if isinstance(text, str) else []
+    bytes, an args dict dumped to JSON, ...): the list of WHOLE matched
+    paths in position order — [] when the text carries none. F-T1-R2:
+    finditer/group(0), NOT findall (the union's (brief|report) capture
+    group made findall return fragments like [''] / ['brief'])."""
+    return ([m.group(0) for m in SDD_CONTRACT_PATH_RE.finditer(text)]
+            if isinstance(text, str) else [])
 
 
 def classify_append(command):

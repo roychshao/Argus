@@ -324,8 +324,9 @@ are rendered DUAL** — both ship inside `sdd_evidence[].lines[]`, each
 graded with its own strength; the file tier decides nothing silently and
 the claim is never erased (4A doctrine: no cause attribution). **Per-run
 attribution (ruling 2A): evidence counts in the run whose events carried
-the write/execution**; lines another run appended to the same file are
-context pointers, never double-counted.
+the write/execution**; lines another run appended to the same file never
+appear in this run's records — they count for the run that actually
+carried the write (計入實際寫入它的 run; no pointer affordance ships).
 
 **The wire (RunDetail, additive):** OPTIONAL READ key `sdd_evidence` —
 array of per-task records `{task_n, status ∈ {mechanical, file-landed,
