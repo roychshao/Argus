@@ -2041,6 +2041,14 @@ components:
             the run's START (cohort law: the sums equal totals.runs /
             totals.by_status.failed); tool_calls and the token columns
             bucket by the events' OWN time.
+            v0.0.8 V4a ADDITIVE refinement (VT-N-2, V-T review): when
+            the optional ledgers below are PRESENT the two identities
+            read in FULL: sum(runs_n) + unbucketed_runs == totals.runs
+            and sum(failed_n) + unbucketed_failed_n ==
+            totals.by_status.failed — a run whose START cannot be
+            placed rides a ledger, never a silent gap. With both
+            ledgers ABSENT (every placeable-START corpus) the simple
+            sums equal the totals face exactly, as above.
           properties:
             granularity:
               type: string
@@ -2056,6 +2064,21 @@ components:
                 only; /ingest ISO-validates upstream). Completes the
                 cohort identity sum(runs_n) + unbucketed_runs ==
                 totals.runs. Never a silently dropped run.
+            unbucketed_failed_n:
+              type: integer
+              minimum: 0
+              description: >-
+                v0.0.8 V4a ADDITIVE (VT-N-2, V-T review; optional —
+                present ONLY when > 0, the same absence == not-asserted
+                discipline as unbucketed_runs): the count of FAILED
+                runs excluded from every failed_n bucket because their
+                START is missing or unparseable (reachable via the
+                store door AND the /ingest door — CanonicalEvent
+                validates key PRESENCE only). Closes the failed half
+                of the cohort identity: sum(failed_n) +
+                unbucketed_failed_n == totals.by_status.failed. A
+                COUNT of exclusions, never an invented bucket; this
+                population is a subset of unbucketed_runs.
             buckets:
               type: array
               items:
