@@ -29,7 +29,8 @@
 import type {
   Recognition, RunDetail, StepLayer, StepPhase, VerificationHint, WorkflowSteps,
 } from "./api";
-import { shortId } from "./evidence";
+import { shortId, isDeclaredRef } from "./evidence";
+import { methodologyState } from "./runRow";
 
 export type { Recognition, StepInstance, StepLayer, StepPhase, VerificationHint, WorkflowSteps } from "./api";
 
@@ -239,6 +240,54 @@ export function workerLinkUnconfirmed(
  *  cause is claimed — the note names the phases, nothing else. */
 export function orderNoteText(note: { from_phase: string; to_phase: string }): string {
   return `Sequence: ${note.from_phase}→${note.to_phase} — sequence recovery`;
+}
+
+// ----------------------------------------------------- R4 zone-6 ladder
+// The verification LADDER (brief zone 6: recognition state + the adapter
+// evidence channels, tiered). Four TIERS, each answering its own question
+// from ONE carrier — counts never promote a tier (the same law rides the
+// fourth row's copy). Copy strings live HERE (single literal source
+// discipline); the rail view renders these rows verbatim.
+export interface LadderRow {
+  tier: "recognized" | "fingerprint" | "declared" | "counts";
+  label: string;
+  note: string;
+  /** evidence VALUES shown as chips (the view applies the display-layer
+   *  masking); empty array == the row states its absence, never a
+   *  fabricated list. */
+  values: string[];
+}
+
+export function verificationLadderRows(
+  detail: Pick<RunDetail, "recognition" | "methodology">,
+  evidence: { type: string; ref: string; value: string }[] | undefined,
+): LadderRow[] {
+  const ev = evidence ?? [];
+  const fps = ev.filter((e) => !isDeclaredRef(e)).map((e) => e.value);
+  const dcl = ev.filter((e) => isDeclaredRef(e)).map((e) => e.value);
+  const rec = detail.recognition;
+  const recWord = rec === undefined || rec === null
+    ? "Not provided by source"
+    : String(rec);
+  return [
+    { tier: "recognized",
+      label: "Methodology recognized",
+      note: recognitionCopy(rec)?.note ?? "recognition field absent — older server",
+      values: [recWord, ...(methodologyState(detail.methodology) === "recognized"
+        ? [detail.methodology] : [])] },
+    { tier: "fingerprint",
+      label: "Event channel — fingerprint",
+      note: "traceable to a canonical event; adapter markers observed on the event surface",
+      values: fps },
+    { tier: "declared",
+      label: "Declared channel",
+      note: "from declaration config, not event observation",
+      values: dcl },
+    { tier: "counts",
+      label: "Evidence lines listed",
+      note: `${ev.length} interpretation evidence lines — counts are never completion evidence`,
+      values: [] },
+  ];
 }
 
 // ----------------------------------------------------------------- hintRows

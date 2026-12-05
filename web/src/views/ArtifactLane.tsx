@@ -219,9 +219,11 @@ export default function ArtifactLane({ ds, detail }:
   const counts = entries ? sectionKindCounts(entries) : { files: 0, occurrences: 0 };
 
   return (
-    <section aria-label={laneAriaLabel()} data-testid="artifact-lane"
-             className="card p-4 flex flex-col gap-2">
-      <h2 className="font-semibold text-ink">{laneHeading()}</h2>
+    <section aria-label={laneAriaLabel()} data-testid="artifact-lane">
+      {/* v0.0.8 R4 zone 5: the heading moves onto the Section caps-label
+          face (design §6 — same label string via laneHeading(), the
+          three-state semantics and every selector below UNTOUCHED). */}
+      <h2 className="ds-sect">{laneHeading()}</h2>
 
       {state !== "data" && <ZeroState state={state} writeNames={write.names} />}
 

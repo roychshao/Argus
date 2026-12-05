@@ -21,7 +21,8 @@
 import { describe, expect, it } from "vitest";
 import {
   OUTCOME_LABELS, COMPLETENESS_RULES, deriveEvidenceCompleteness,
-  deriveOutcome, overviewBadges, type BadgeView,
+  deriveOutcome, overviewBadges, VERIFICATION_STATUS_ORDER,
+  verificationStatusCounts, type BadgeView,
 } from "./outcomeModel";
 import type {
   RunDetail, VerificationRecord, StepPhase, WorkflowSteps,
@@ -273,5 +274,22 @@ describe("overviewBadges — four independent sources; mutate one -> one cell", 
     const b = badge(overviewBadges(d, {}), "recognition");
     expect(b.value).toBe("Not provided by source");
     expect(b.tone).toBe("neutral");
+  });
+});
+
+// --------------------------------------------- v0.0.8 R4 zone-6 verification TABLE
+describe("verificationStatusCounts — the five-state count rollup (R4 zone 6)", () => {
+  it("absent / empty records -> null: the table never renders five zeroes for absence (缺 != 0)", () => {
+    expect(verificationStatusCounts(undefined)).toBeNull();
+    expect(verificationStatusCounts(null)).toBeNull();
+    expect(verificationStatusCounts([])).toBeNull();
+  });
+  it("counts are exact over the .status field, fixed enum order, self_reported rows ride not_observed", () => {
+    const c = verificationStatusCounts([
+      verif(), verif({ id: "v2", status: "not_observed", self_reported: true }),
+      verif({ id: "v3", status: "failed" }), verif({ id: "v4", status: "not_applicable" }),
+    ]);
+    expect(c).toEqual({ passed: 1, failed: 1, partial: 0, not_observed: 1, not_applicable: 1 });
+    expect(Object.keys(c!)).toEqual([...VERIFICATION_STATUS_ORDER]);
   });
 });

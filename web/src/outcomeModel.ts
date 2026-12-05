@@ -158,6 +158,28 @@ export function deriveEvidenceCompleteness(
   return { level, basis };
 }
 
+// ------------------------------------------------ zone-6 verification TABLE
+// v0.0.8 R4 (brief §6 zone 6): the five wire statuses as a COUNT TABLE —
+// the rollup reads ONLY .status (the same field deriveOutcome ranks on;
+// one tally, two faces, zero divergence). ABSENT/empty records -> null:
+// the table must never render five zeroes for a run whose records were not
+// observed (缺 != 0 law). Row ORDER is the fixed enum order below.
+export const VERIFICATION_STATUS_ORDER: readonly VerificationRecord["status"][] =
+  ["passed", "failed", "partial", "not_observed", "not_applicable"];
+
+export function verificationStatusCounts(
+  verifications: readonly VerificationRecord[] | undefined | null,
+): Record<VerificationRecord["status"], number> | null {
+  const v = verifications ?? [];
+  if (v.length === 0) return null;
+  const counts = Object.fromEntries(
+    VERIFICATION_STATUS_ORDER.map((s) => [s, 0])) as Record<VerificationRecord["status"], number>;
+  for (const r of v) {
+    if (r.status in counts) counts[r.status] += 1;
+  }
+  return counts;
+}
+
 // ------------------------------------------------------------ the four
 export interface BadgeView {
   key: "run-status" | "recognition" | "outcome" | "completeness";
