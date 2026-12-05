@@ -22,7 +22,7 @@ import {
   RECOGNITION_COPY, BOOTSTRAP_NOTE, UNASSOCIATED_LABEL, delegationText,
   DELEGATE_TOOL_NAME, WORKER_LINK_UNCONFIRMED_TEXT, workerLinkUnconfirmed,
   hintRows, ordinalText, orderNoteText, railRows, recognitionCopy,
-  stepRowDisplay, stepStatusWord,
+  stepRowDisplay, stepStatusWord, verificationLadderRows,
   type VerificationHint,
 } from "./stepsModel";
 import type { RelationEdge, RunDetail, RunStage, StepPhase, WorkflowSteps } from "./api";
@@ -577,5 +577,34 @@ describe("workerLinkUnconfirmed — brief §1 delegation honesty line (FB-v0071-
       expect((src.match(/data-testid="worker-link-note"/g) ?? []).length).toBe(1);
       expect(src).toMatch(/workerLinkUnconfirmed\(detail\)/);  // single gate
     }
+  });
+});
+
+// ============================= v0.0.8 R4 — zone-6 verification LADDER (pure)
+// Four tiers, each answering from ONE carrier; the counts tier never
+// promotes anything (「計數不是完成證據」 law rides its note verbatim).
+describe("verificationLadderRows — the zone-6 ladder (R4)", () => {
+  const fp = (i: number) => ({ type: "fingerprint", ref: `0194f1c2-7a3d-7abc-8def-00000000000${i}`, value: `marker-${i}` });
+  it("four tiers in fixed order", () => {
+    const rows = verificationLadderRows({ recognition: "recognized", methodology: "superpowers" }, []);
+    expect(rows.map((r) => r.tier)).toEqual(["recognized", "fingerprint", "declared", "counts"]);
+  });
+  it("fingerprint vs declared split uses the SAME channel law as the drill (isDeclaredRef)", () => {
+    const rows = verificationLadderRows(
+      { recognition: "recognized", methodology: "superpowers" },
+      [fp(1), { type: "declared", ref: "config://x", value: "declared-1" }]);
+    expect(rows[1].values).toEqual(["marker-1"]);
+    expect(rows[2].values).toEqual(["declared-1"]);
+  });
+  it("no evidence -> empty value rows + the counts row states the zero honestly (缺 wording intact)", () => {
+    const rows = verificationLadderRows({ recognition: "unrecognized", methodology: "unrecognized" }, undefined);
+    expect(rows[1].values).toEqual([]);
+    expect(rows[2].values).toEqual([]);
+    expect(rows[3].note).toBe("0 interpretation evidence lines — counts are never completion evidence");
+  });
+  it("absent recognition (old server) renders the honest Not-provided word, methodology unrecognized omits the name", () => {
+    const rows = verificationLadderRows({ recognition: undefined, methodology: "unrecognized" }, []);
+    expect(rows[0].values).toEqual(["Not provided by source"]);
+    expect(rows[0].note).toBe("recognition field absent — older server");
   });
 });

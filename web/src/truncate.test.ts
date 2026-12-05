@@ -137,7 +137,11 @@ it("run titles render through .clamp-2 (two lines max, title keeps full)", () =>
   const detail = readSrc("./views/RunDetail.tsx");
   expect(list).toMatch(/className="font-semibold text-ink clamp-2"/);
   expect(list).toMatch(/fullValueTitle\(m\.hasTitle \? r\.title : null\)/);
-  expect(detail).toMatch(/clamp-2 max-w-\[70ch\]/);
+  // v0.0.8 R4 zone-1 (DOM-shape pin refresh, ledger-recorded): the Run
+  // Detail title moves from the two-line clamp face to the anchor's ONE
+  // truncated line — brief §6: truncate-1 + full value on title, the
+  // max-width rides the anchor h1 inline 560px. The LIST rows keep clamp-2.
+  expect(detail).toMatch(/truncate-1 max-w-\[560px\]/);
 });
 
 // F-T4-R1 (v0.0.7.1 T5) — 截斷只准一層: a .chip CLIPS (theme.css: nowrap +

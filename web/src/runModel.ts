@@ -172,3 +172,191 @@ export function timelineRows(detail: RunDetail): TimelineRow[] {
   });
   return [...timed, ...untimed];
 }
+
+// ============================ v0.0.8 R4 — zone-2 two-track timeline (pure)
+// The geometry view renders EXACTLY this model. The two iron laws the model
+// carries (brief §6 zone 2 / ruling A discipline):
+//  * width = elapsed — percentages derive ONLY from the stage `started` /
+//    `ended` values already on the wire (and the deriveRunTiming window).
+//    Nothing is interpolated, no duration is invented;
+//  * a stage whose start cannot be parsed is NOT placed on the time axis —
+//    it lands in the sequence-ordered even-spread bucket, tagged
+//    timeMissing (same discipline as timelineRows' missing-time bucket and
+//    artifactsModel's even spread). A stage with a start but no end rides
+//    open-ended to the window end — the segment says so in its title.
+
+export interface TrackSegment {
+  key: string;        // TimelineRow key (stable React key + filter identity)
+  label: string;      // TimelineRow label verbatim
+  kind: string;       // stage.kind verbatim
+  status: RunStatus;
+  sessionId: string | null; // worker.session_id == the events' trace.worker_id carrier
+  started: string | null;   // raw ISO passthrough
+  ended: string | null;
+  leftPct: number;    // 0..100 (open-ended segments may run to the window edge)
+  widthPct: number;   // >= 0; the VIEW applies the visual sliver floor, the model keeps the fact
+  placeable: boolean; // false == position comes from ORDER, not timestamps
+  timeMissing: boolean;
+  openEnded: boolean; // start parsed, no usable end -> extends to window end
+}
+
+export interface RunTrack {
+  /** run window from deriveRunTiming (started) + the max parseable stage end.
+   *  null == no usable window: every segment falls into the even-spread face. */
+  totalMs: number | null;
+  start: string | null; // raw ISO passthrough
+  end: string | null;   // raw ISO passthrough (window edge used for placement)
+  endProven: boolean;   // true == deriveRunTiming could prove a terminal end
+}
+
+export interface TimelineTrack {
+  run: RunTrack;
+  segments: TrackSegment[];
+}
+
+export function timelineTrack(detail: RunDetail): TimelineTrack {
+  const timing = deriveRunTiming(detail);
+  const rows = timelineRows(detail);
+  const winStart = parseMs(timing.started);
+  // window end for PLACEMENT: the proven terminal end when deriveRunTiming
+  // can name it, else the max parseable stage end (still a real timestamp,
+  // just not a "the run ended" claim). Never a guessed clock value.
+  let winEnd = parseMs(timing.ended);
+  if (winEnd === null) {
+    for (const s of detail.stages) {
+      const e = parseMs(s.ended);
+      if (e !== null && (winEnd === null || e > winEnd)) winEnd = e;
+    }
+  }
+  // include starts too: a stage may have ended later than any `ended`… no:
+  // winEnd must cover every segment start, or a 0..negative width would
+  // silently clip a fact — widen honestly to the latest start when needed.
+  for (const s of detail.stages) {
+    const t = parseMs(s.started);
+    if (t !== null && (winEnd === null || t > winEnd)) winEnd = t;
+  }
+  const totalMs = winStart !== null && winEnd !== null && winEnd > winStart
+    ? winEnd - winStart
+    : null;
+
+  const unplaceable = rows.filter((r) => parseMs(r.started) === null);
+  let unIdx = 0;
+  let seqIdx = 0; // no-window face: order-based slot over ALL rows
+  const segments: TrackSegment[] = rows.map((r) => {
+    const s = parseMs(r.started);
+    const e = parseMs(r.ended);
+    const base = {
+      key: r.key, label: r.label, kind: r.kind, status: r.status,
+      sessionId: r.sessionId, started: r.started, ended: r.ended,
+    };
+    if (s === null || totalMs === null) {
+      // no parseable start (or no usable window at all): sequence spread.
+      const n = totalMs === null ? Math.max(rows.length, 1) : Math.max(unplaceable.length, 1);
+      const i = totalMs === null ? seqIdx++ : unIdx++;
+      const slot = (100 / n) * 0.92;
+      return {
+        ...base,
+        leftPct: i * (100 / n),
+        widthPct: slot,
+        placeable: false,
+        timeMissing: totalMs === null ? r.timeMissing : true,
+        openEnded: false,
+      };
+    }
+    const left = ((s - winStart!) / totalMs) * 100;
+    const openEnded = e === null || e <= s;
+    const right = openEnded ? 100 : Math.min(((e! - winStart!) / totalMs) * 100, 100);
+    return {
+      ...base,
+      leftPct: clamp0(left),
+      widthPct: clamp0(right - left),
+      placeable: true,
+      timeMissing: false,
+      openEnded,
+    };
+  });
+  return {
+    run: {
+      totalMs,
+      start: timing.started,
+      end: timing.ended,
+      endProven: timing.ended !== null,
+    },
+    segments,
+  };
+}
+
+// index helpers kept local: even-spread slots are counters, geometry math is
+// done once in timelineTrack above.
+function clamp0(v: number): number { return v < 0 ? 0 : v > 100 ? 100 : v; }
+
+// ------------------------------------------------- label-row packing (pure)
+// Stage spans may OVERLAP in time (the root worker spans the whole run; the
+// delegated workers nest inside it — a backend FACT, never smoothed away).
+// Labels under the track therefore pack into ROWS: labels are processed in
+// LEFT-ASCENDING order (timelineRows' ordering) and each takes the first
+// row whose current right edge clears the new box's left edge by the 3%
+// gutter. Pure and deterministic — the collision-free guarantee is
+// model-computable (vitest), and the view places top = row * 14px.
+export function assignLabelRows(segments: TrackSegment[]): number[] {
+  const GUTTER = 1.5; // percent shaved off each label box's right edge — the
+  //                     whitespace rhythm; also what makes touching spans
+  //                     pack on the SAME row instead of stacking.
+  const rightEdges: number[] = []; // per-row current right extent
+  return segments.map((seg) => {
+    const left = seg.leftPct;
+    const right = left + Math.max(Math.max(seg.widthPct, 1.2) - GUTTER, 0.6);
+    for (let i = 0; i < rightEdges.length; i++) {
+      if (left >= rightEdges[i]) {
+        rightEdges[i] = right;
+        return i;
+      }
+    }
+    rightEdges.push(right);
+    return rightEdges.length - 1;
+  });
+}
+
+// ------------------------------------------------- zone-3 kind density law
+// tool-plane kinds ride ONE compact line (the mock's dense rows); message /
+// status / milestone kinds BREATHE (two-line face). A prefix test on the
+// canonical kind string — kinds render VERBATIM regardless of density.
+export type EventDensity = "compact" | "full";
+export function eventDensity(kind: string): EventDensity {
+  return kind.startsWith("tool") ? "compact" : "full";
+}
+
+// ------------------------------------------------ zone-2 -> zone-3 filter
+// The ONLY honest stage->event carrier on the wire is the worker id: the
+// backend builds RunStage.worker.session_id from the SAME trace.worker_id
+// that stamps every canonical event (query.py stage projection: "the
+// contract's one session_id", root worker == run_id). No client-side time
+// guessing, no text similarity: a stage without a session id CANNOT narrow
+// the stream and the view says so.
+export function eventMatchesStage(
+  e: { trace?: { worker_id?: string | null } },
+  row: Pick<TimelineRow, "sessionId">,
+): boolean {
+  return Boolean(row.sessionId) && e.trace?.worker_id === row.sessionId;
+}
+
+export interface StageFilterTally {
+  matched: number;
+  otherWorker: number;   // loaded events carrying a DIFFERENT worker
+  noCarrier: number;     // loaded events without any worker carrier
+}
+/** Honesty tally for the filter banner: counts the LOADED pages only — the
+ *  pagination walk is unchanged, so the copy must never claim the whole
+ *  stream is shaped this way. */
+export function stageFilterTally(
+  events: { trace?: { worker_id?: string | null } }[],
+  row: Pick<TimelineRow, "sessionId">,
+): StageFilterTally {
+  const t: StageFilterTally = { matched: 0, otherWorker: 0, noCarrier: 0 };
+  for (const e of events) {
+    if (!e.trace?.worker_id) t.noCarrier += 1;
+    else if (e.trace.worker_id === row.sessionId) t.matched += 1;
+    else t.otherWorker += 1;
+  }
+  return t;
+}

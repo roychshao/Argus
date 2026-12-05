@@ -1072,3 +1072,228 @@ body {
     border: 0;
   }
 }
+
+/* ---- v0.0.8 R4 — Run Detail six-zone geometry (APPEND-ONLY) ------------
+ * The six-zone page adapts to ITS OWN width (master-detail panes 379/461px
+ * vs the full ~1240px span-8 route) through a size container on .rd-root:
+ * pure CSS, zero JS width branching in the views (doctrine carried from
+ * v0.0.6/v0.0.8 R1-R3). Colors: var() token references only. */
+@layer components {
+  .rd-root {
+    container-type: inline-size;
+    container-name: rundetail;
+  }
+  /* zones 3-6: flow column + methodology rail; single column below the
+     container breakpoint (the R3 8/4 ratio survives at width). */
+  .rd-cols {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-grid);
+    align-items: start;
+  }
+  @container rundetail (min-width: 900px) {
+    .rd-cols { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+  }
+  .rd-rail { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+  .rd-rail-block { display: flex; flex-direction: column; gap: var(--space-2); }
+  .vf-num {
+    text-align: right;
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* zone 1: the four-badge strip as ONE compact row of labelled cells
+     (semantics untouched — same model-driven cells, face only). */
+  .rd-badges .ov-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-4);
+  }
+  .rd-badges .ov-cell {
+    flex-direction: row;
+    align-items: baseline;
+    gap: var(--space-2);
+    border: 0;
+    background: none;
+    padding: 0;
+  }
+  .rd-badges .ov-cap { white-space: nowrap; }
+  .rd-badges .ov-note { flex: 1 1 100%; }
+  .wt-dur { font-size: var(--text-pagehead); }
+
+  /* zone 2: the two-track proportional bar (anchor mock-rundetail: run
+     track 10px, stage track 22px, canvas border-right = boundaries,
+     9-10.5px labels UNDER the track, full values on title). Label boxes
+     are clipped to the segment width — collision-free by construction at
+     every container width (the MUST-fix <=400px pane law). */
+  .wt-wrap { position: relative; margin-top: var(--space-3); }
+  .wt-run {
+    height: var(--bar-run);
+    border-radius: var(--radius-bar-lg);
+    background-color: var(--color-surface-muted);
+    overflow: hidden;
+  }
+  .wt-track {
+    position: relative;
+    height: var(--bar-track);
+    border-radius: var(--radius-bar-lg);
+    background-color: var(--color-surface-muted);
+    overflow: hidden;
+    margin-top: var(--space-2);
+  }
+  .wt-seg {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    padding: 0;
+    border: 0;
+    border-right: var(--border-1) solid var(--color-canvas);
+    opacity: 0.92;
+    cursor: pointer;
+  }
+  .wt-seg:hover { opacity: 1; }
+  .wt-seg-selected { outline: var(--focus-ring); outline-offset: -2px; }
+  .wt-tone-done { background-color: var(--color-success); }
+  .wt-tone-failed { background-color: var(--color-error); }
+  .wt-tone-running { background-color: var(--color-running); }
+  .wt-tone-unknown { background-color: var(--color-neutral); }
+  .wt-labels { position: relative; height: 16px; }
+  .wt-lab {
+    position: absolute;
+    top: 2px;
+    font-size: var(--text-th);
+    color: var(--color-ink-soft);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    pointer-events: none;
+  }
+  .wt-rail-companion { margin-top: var(--space-6); display: flex; flex-direction: column; gap: var(--space-2); }
+
+  /* zone 3/4: the events stream rows — density faces + the inline
+     inspector panel (never a modal). */
+  .ev-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+  .ev-row { border-bottom: var(--border-1) solid var(--color-border); min-width: 0; }
+  .ev-btn {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    width: 100%;
+    text-align: left;
+    background: none;
+    border: 0;
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+    min-width: 0;
+  }
+  .ev-btn:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
+  .ev-btn-dense { min-height: 30px; padding: 2px var(--space-2); }
+  .ev-btn-full { min-height: 44px; padding: var(--space-2); flex-wrap: wrap; }
+  .ev-inspect {
+    background-color: var(--color-surface-muted);
+    border: var(--border-1) solid var(--color-border);
+    border-radius: var(--radius-panel);
+    padding: var(--space-panel-y) var(--space-panel-x);
+    min-width: 0;
+  }
+}
+
+/* R4 narrow-pane face: inside a <720px RunDetail container (the master-
+ * detail right pane) the methodology companion rail folds into the SAME
+ * vertical spine the <640px media query ships for phones — same glyphs,
+ * same connector grammar, CSS-only (the v0.0.6 spine law extended to
+ * containers; the media rule below stays untouched and the stepsModel
+ * spine pin keeps its literal home). */
+@container rundetail (max-width: 719px) {
+  .sp-hero { padding-bottom: var(--space-4); }
+  .sp-rail-shell { padding-top: var(--space-1); }
+  .sp-arcs { display: none; }
+  .sp-rail { flex-direction: column; align-items: stretch; }
+  .sp-node-wrap {
+    flex: 0 0 auto;
+    justify-content: flex-start;
+    position: relative;
+    padding-bottom: var(--space-3);
+  }
+  .sp-link { display: none; }
+  .sp-node-wrap-spine::before {
+    content: "";
+    position: absolute;
+    left: 22px;
+    top: 40px;
+    bottom: 0;
+    width: 2px;
+    background-color: var(--color-success);
+  }
+  .sp-node-wrap-spine-dashed::before {
+    width: 0;
+    background: none;
+    border-left: 2px dashed var(--color-border);
+  }
+  .sp-node-wrap:last-of-type { padding-bottom: 0; }
+  .sp-node-wrap:last-of-type::before { display: none; }
+  .sp-node {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px var(--space-3);
+    text-align: left;
+    padding: var(--space-1) var(--space-2);
+    width: 100%;
+  }
+  .sp-node .sp-col {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+  .sp-badges { position: static; margin: 0; flex-direction: row; align-items: center; }
+  .sp-skills {
+    position: static;
+    transform: none;
+    opacity: 1;
+    pointer-events: auto;
+    width: auto;
+    max-width: 100%;
+    flex: 1 1 100%;
+    margin-left: 0;
+    padding-left: 39px;
+    justify-content: flex-start;
+  }
+}
+
+/* ---- v0.0.8 R4 — closed-details geometry (APPEND-ONLY, geometry only) ---
+ * Chromium hides closed <details> content through content-visibility, which
+ * keeps LAST-SIZE layout boxes alive: a collision probe (and any
+ * getBoundingClientRect consumer) measures invisible rows. One explicit
+ * display:none face restores the law 'what is collapsed has no geometry'
+ * across engines; it paints nothing new and removes nothing visible. */
+@layer components {
+  details:not([open]) > :not(summary) {
+    display: none;
+  }
+}
+
+/* ---- v0.0.8 R4 — skill popover geometry hygiene (APPEND-ONLY) -----------
+ * .sp-skills rides opacity:0 until hover/focus/selection — invisible but
+ * STILL LAYOUT-CARRYING, which reads as a collision to every geometry
+ * probe (and to any future elementFromPoint hit logic). visibility flips
+ * WITH the existing opacity disclosure (transition-safe: visibility is
+ * discrete, the fade stays) and the two spine faces show it inline, so
+ * they must opt back in explicitly. Disclosure selectors unchanged. */
+@layer components {
+  .sp-skills { display: none; }
+  .sp-node-wrap:hover .sp-skills,
+  .sp-node:focus-visible .sp-skills,
+  .sp-node[aria-current="true"] .sp-skills { display: flex; }
+}
+/* the two vertical-spine faces render the chips INLINE (they already
+   override position/opacity there) — give them the layout back. */
+@media (max-width: 639px) {
+  .sp-skills { display: flex; }
+}
+@container rundetail (max-width: 719px) {
+  .sp-skills { display: flex; }
+}

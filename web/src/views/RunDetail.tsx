@@ -1,43 +1,46 @@
-// RunDetail — v0.0.3.1 blade-4 information architecture. Five zones, top to
-// bottom, over the FROZEN RunDetail API shape (no new fields — Review Focus 5):
-//   1. Run Overview    objective + full run_id w/ copy, status chip DERIVED
-//                      from stages, runtime/datasource from what workers
-//                      actually carry, started + ended/duration ONLY when
-//                      deriveRunTiming can prove them (partial -> 來源未齊全).
-//   2. Execution Timeline  timelineRows(): stages ordered by started, the
-//                      missing-time bucket appended in seq order tagged
-//                      時間未提供; each row expands to the worker's tool
-//                      (activity) rows — stage/activity stay separate layers.
-//   3./4. Methodology Analysis + Evidence Drill-down  -> InterpretationPanel.
-//   5. Outcome / Verification  static honest card — the API carries no
-//                      test/build/commit data; nothing is invented.
-// Honesty rules carried from v0.0.3: 'Tools (N)' uses tools_total (never the
-// capped array length); stage kinds shown verbatim; null/absent fields render
-// the stated fallback, never a placeholder claiming data exists.
-// v0.0.3.2 T5: colors are token-backed utilities/names only (.card/.chip/
-// .band-muted + real-token tailwind classes; the transitional alias block is
-// retired). Narrow master-detail column reading is handled by flex-wrap +
-// break rules — the component itself has zero width-branching code.
-// v0.0.6 T4 (design §5.5) — methodology-specific split, keyed PURELY on the
-// presence of the additive `steps` key (railRows() == null otherwise;
-// Review Focus 4): recognized+descriptor runs render the SuperpowersWorkflow
-// rail as PRIMARY with the old timeline folded into a 「事實流」 section
-// (structure preserved; the drawer's delegation buttons open it via
-// details.open + scrollIntoView — never an href hash, F-T4-R1); every
-// other run —
-// unrecognized / insufficient-evidence / unknown / ambiguous (v0.0.7.1 T1:
-// the one recognition-keyed split, inside railRows — generic view even
-// when steps is present) / recognized-without-
-// descriptor / old server — keeps the generic view and gains a paged 「事件
-// 流」 section (data-testid="events-page") and the recognition wording
-// card. Absent additive fields == degrade to the CURRENT view, never a
-// blank page.
-// v0.0.7 T3 (design §3.4): the static artifact empty card is RETIRED —
-// both arms mount the event-driven ArtifactLane (data-testid="artifact-
-// lane") after the split block; its state (data | write-calls-silent |
-// empty — FB-07-1 three-state fix) keys off the additive `artifacts` key
-// and the run's WRITE tool rows — never off a guess, never off a server
-// release label (a label can't proxy the store era).
+// RunDetail — v0.0.8 R4 six-zone Execution Explorer (design §6 binding;
+// anchor docs/evidence/v008-redesign/mock-rundetail.html — CSS/structure
+// read before this blade landed). The six zones:
+//   1. Run Summary header  — title (single line, full value on title),
+//      status chip (dual-coded) + methodology chip, the big duration from
+//      deriveRunTiming's PROVEN window only (no carrier -> '—', ruling A
+//      discipline: never client-fabricated math beyond existing stage
+//      start/end timestamps), started, and the compact four-badge strip
+//      (OverviewBadges — semantics untouched, restyled into one row).
+//   2. Workflow Timeline   — the TWO-TRACK proportional bar (top = run
+//      span, bottom = stage segments, boundaries, labels under, title
+//      tooltips) from the pure runModel.timelineTrack geometry model; a
+//      stage click filters zone 3 through the worker carrier
+//      (trace.worker_id == stage worker.session_id — the contract's one
+//      session id, no time guessing, no text similarity). The v0.0.6
+//      cockpit rail stays mounted for the rail arm as the zone-2
+//      methodology COMPANION below the bar (R4 ruling: keep-as-companion,
+//      never a parallel decoration — the two-track bar is the single
+//      horizontal geometry view for every run; the rail carries the
+//      phase/step/hint/drawer layer only methodology-recognized runs can
+//      have, with the recycle-arc order notes intact).
+//   3. Execution Events    — kind-folded density (tool rows single-line,
+//      message/status rows breathe), pagination UNCHANGED (the same
+//      listRunEvents cursor walk), rows are native buttons (keyboard).
+//   4. Event Inspector     — INLINE expansion row (never a modal): the
+//      masked payload + the evidence line (canonical #seq · shortId with
+//      the full id on title · raw_ref pointer + copy — the same paged
+//      /events drill semantics). Selected row rides .ds-row-selected.
+//   5. Artifacts           — the existing three-state ArtifactLane
+//      re-hosted under its caps-label; lane semantics UNTOUCHED.
+//   6. Methodology rail    — the interpretation panel (recognition copy +
+//      evidence drill) plus the verification COUNT TABLE (five wire
+//      states, counts right-aligned, not-observed carries the warning dot
+//      — dual-coded), the verification ladder with adapter evidence, the
+//      relations list (confirmed/inferred + basis) and the evidence
+//      completeness line — all fed by the pinned pure models.
+// Honesty laws carried unchanged: 'Tools (N)' via tools_total; stage kinds
+// verbatim; null/absent fields render the stated fallback; 缺 != 0; the
+// ladder is a PARTIAL view; unobserved is never a failure claim; the
+// four badges are independent and never collapse into one green.
+// Narrow master-detail panes: EVERY responsive face here is CSS
+// (container queries on .rd-root + the existing media rules) — the
+// component has zero JS width-branching code.
 import { useCallback, useEffect, useState } from "react";
 import {
   getRunDetail as fetchRunDetail,
@@ -47,20 +50,26 @@ import {
   type RunDetail as RunDetailData,
 } from "../api";
 import { useDatasourceEntries } from "../endpointSync";
-import { deriveRunTiming, timelineRows, type TimelineRow } from "../runModel";
+import {
+  assignLabelRows, deriveRunStatus, deriveRunTiming, eventDensity, eventMatchesStage,
+  stageFilterTally, timelineRows, timelineTrack,
+  type TimelineRow, type TrackSegment, type TimelineTrack,
+} from "../runModel";
+import { overviewBadges, VERIFICATION_STATUS_ORDER, verificationStatusCounts } from "../outcomeModel";
 import { UNTITLED, methodologyState } from "../runRow";
 import { shortId, findSkeletonTier, payloadPreview } from "../evidence";
-import { redactedExcerpt } from "../redact";
+import { redactedExcerpt, redactString } from "../redact";
 import { fullValueTitle } from "../truncate";
-import { recognitionCopy, railRows, workerLinkUnconfirmed,
-  WORKER_LINK_UNCONFIRMED_TEXT } from "../stepsModel";
+import { recognitionCopy, railRows, verificationLadderRows,
+  workerLinkUnconfirmed, WORKER_LINK_UNCONFIRMED_TEXT } from "../stepsModel";
 import InterpretationPanel from "./InterpretationPanel";
 import SuperpowersWorkflow from "./SuperpowersWorkflow";
 import ArtifactLane from "./ArtifactLane";
 import OverviewBadges from "./OverviewBadges";
-import VerificationPanel from "./VerificationPanel";
+import VerificationPanel, { statusWordV, strengthWord } from "./VerificationPanel";
+import { Section } from "../components/Section";
 import {
-  StatusChip, NoDevActivityChip, CopyButton, fmtTime, ErrorPanel,
+  StatusChip, MethodologyBadge, NoDevActivityChip, Badge, CopyButton, fmtTime, ErrorPanel,
   Button,
 } from "./shared";
 
@@ -102,7 +111,7 @@ function ActivityRow({ tool, index }: { tool: TimelineRow["activities"][number];
       </div>
       {args && (
         <>
-          <p className="text-[11px] text-ink-soft mt-1">
+          <p className="text-xs text-ink-soft mt-1">
             {needsExcerpt && !full
               ? `Truncated excerpt — first ${ARGS_EXCERPT_LEN} of ${args.length} args characters`
               : "Full args field as returned by RunDetail"}
@@ -177,8 +186,10 @@ function TimelineRowView({ row }: { row: TimelineRow }) {
   );
 }
 
-// The timeline <ol> — shared by BOTH views: the generic zone-2 section and
-// the workflow view's collapsed 「事實流」 details (structure preserved).
+// The timeline <ol> — the zone-2 fact stream (structure and honesty copy
+// preserved from v0.0.3.1; the SuperpowersWorkflow drawer's delegation
+// buttons open THIS block via details.open + scrollIntoView — never an
+// href hash, F-T4-R1).
 function TimelineList({ detail }: { detail: RunDetailData }) {
   const rows = timelineRows(detail);
   return (
@@ -193,42 +204,295 @@ function TimelineList({ detail }: { detail: RunDetailData }) {
   );
 }
 
-// ------------------------------------------------- v0.0.6 generic events page
+// ------------------------------------------------- zone 2 — the two-track bar
+// Segment faces: the SHAPE/CSS carries geometry, the tone table below is
+// the StatusChip family's hues moved onto a bar face (done -> success …),
+// unknown/neutral never borrows a failure hue. The 1.2% sliver floor is a
+// VISUAL minimum for hit-ability; the elapsed fact stays in the title.
+const SLIVER_MIN_PCT = 1.2;
+
+function segTitle(seg: TrackSegment): string {
+  const times = seg.placeable
+    ? `${seg.started ? fmtTime(seg.started) : "start not provided"} → ${seg.ended ? fmtTime(seg.ended) : "end not provided"}`
+    : "Time not provided — placed by sequence order";
+  return `${seg.label} · ${seg.kind} · ${seg.status} · ${times}`;
+}
+
+function WorkflowBar({ track, runStatus, selectedKey, onSelect }:
+  { track: TimelineTrack; runStatus: string; selectedKey: string | null; onSelect: (key: string) => void }) {
+  const labelRows = assignLabelRows(track.segments);
+  const maxLabelRow = labelRows.reduce((a, r) => (r > a ? r : a), 0);
+  return (
+    <div className="wt-wrap" data-testid="workflow-bar">
+      <div className={`wt-run wt-tone-${["done", "failed", "running", "unknown"].includes(runStatus) ? runStatus : "unknown"}`}
+           role="img"
+           aria-label="Run span track"
+           title={`run span · ${track.run.start ? fmtTime(track.run.start) : "start not provided"} → ${track.run.end ? fmtTime(track.run.end) : "end not proven by the source"}`} />
+      <div className="wt-track" role="group" aria-label="Stage segments track">
+        {track.segments.map((seg) => (
+          <button key={seg.key} type="button"
+                  className={`wt-seg wt-tone-${seg.status}${selectedKey === seg.key ? " wt-seg-selected" : ""}`}
+                  style={{ left: `${seg.leftPct}%`, width: `${Math.max(seg.widthPct, SLIVER_MIN_PCT)}%` }}
+                  aria-pressed={selectedKey === seg.key}
+                  aria-label={`Filter events by stage ${seg.label}`}
+                  title={segTitle(seg)}
+                  onClick={() => onSelect(seg.key)} />
+        ))}
+      </div>
+      {/* labels ride the segment width — overflow-clipped, so text can
+          never collide with a neighbour at any container width (the R4
+          <=400px pane law; the full value rides the title). Overlapping
+          stage spans (the root worker nesting the delegated ones — a
+          backend fact) pack into label ROWS via the pure
+          runModel.assignLabelRows interval coloring. */}
+      <div className="wt-labels" aria-hidden
+           style={{ height: `${16 + maxLabelRow * 14}px` }}>
+        {track.segments.map((seg, i) => (
+          <span key={`${seg.key}:lab`} className="wt-lab"
+                style={{ left: `${seg.leftPct}%`, width: `${Math.max(seg.widthPct, SLIVER_MIN_PCT)}%`,
+                         top: `${2 + labelRows[i] * 14}px` }}
+                title={seg.label}>{seg.label}</span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function trackCaption(track: TimelineTrack): string {
+  const n = track.segments.length;
+  if (n === 0) return "The current source provides no stage records for this run.";
+  const tally: Record<string, number> = { done: 0, failed: 0, running: 0, unknown: 0 };
+  for (const s of track.segments) tally[s.status] = (tally[s.status] ?? 0) + 1;
+  const parts = Object.entries(tally).filter(([, c]) => c > 0).map(([k, c]) => `${c} ${k}`);
+  const missing = track.segments.filter((s) => !s.placeable).length;
+  return `${n} stages · ${parts.join(" · ")} — interrupted never folds into done`
+    + (missing > 0 ? ` · ${missing} without usable timestamps placed in sequence order` : "")
+    + (track.run.totalMs === null ? " · timestamps do not form a usable window — the bar shows sequence order, not elapsed time" : "");
+}
+
+// ------------------------------------------------- zone 6 rail blocks
+function VerificationTable({ detail }: { detail: RunDetailData }) {
+  const counts = verificationStatusCounts(detail.verifications);
+  return (
+    <section className="ds-panel rd-rail-block" aria-label="Verification summary"
+             data-testid="verification-table">
+      <h3 className="ds-kpi-label">Verification</h3>
+      {counts === null ? (
+        <p className="ds-small">No verification records observed — a missing record is not a zero count.</p>
+      ) : (
+        <table className="ds-table">
+          <tbody>
+            {VERIFICATION_STATUS_ORDER.map((s) => (
+              <tr key={s}>
+                <td>
+                  <span aria-hidden
+                        className={`w-2 h-2 rounded-full mr-1.5 inline-block ${
+                          s === "not_observed" ? "bg-warning"
+                          : s === "passed" ? "bg-success"
+                          : s === "failed" ? "bg-error" : "bg-neutral"}`} />
+                  {statusWordV(s)}
+                </td>
+                <td className="vf-num">{counts[s]}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </section>
+  );
+}
+
+function LadderBlock({ detail, evidence }:
+  { detail: RunDetailData; evidence: InterpretationResponse | null }) {
+  const rows = verificationLadderRows(detail, evidence?.current?.evidence);
+  return (
+    <section className="ds-panel rd-rail-block" aria-label="Verification ladder"
+             data-testid="recognition-ladder">
+      <h3 className="ds-kpi-label">Methodology ladder — adapter evidence</h3>
+      <ul className="vp-steps list-none m-0 p-0">
+        {rows.map((r) => (
+          <li key={r.tier} className="text-xs flex flex-col gap-1 py-1">
+            <span className="flex flex-wrap items-center gap-2 min-w-0">
+              <span aria-hidden className={`w-2 h-2 shrink-0 rounded-full ${r.tier === "recognized" ? "bg-success" : r.tier === "counts" ? "bg-neutral" : "bg-info"}`} />
+              <span className="font-semibold text-ink">{r.label}</span>
+            </span>
+            <span className="text-ink-soft">{r.note}</span>
+            {r.values.length > 0 && (
+              <span className="flex flex-wrap gap-1.5 min-w-0">
+                {r.values.map((v, i) => (
+                  <span key={`${r.tier}:${i}`} className="chip font-mono max-w-full" title={redactString(v).text}>
+                    <span className="truncate-1">{redactString(v).text}</span>
+                  </span>
+                ))}
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function RelationsBlock({ detail }: { detail: RunDetailData }) {
+  const edges = detail.relations ?? [];
+  return (
+    <section className="ds-panel rd-rail-block" aria-label="Relations"
+             data-testid="relations-list">
+      <h3 className="ds-kpi-label">Relations</h3>
+      {edges.length === 0 ? (
+        <p className="ds-small">No relations observed — the derivation carried no edges for this run.</p>
+      ) : (
+        <ul className="vp-steps list-none m-0 p-0">
+          {edges.map((e, i) => (
+            <li key={`${e.kind}:${e.a_id}:${e.b_id}:${i}`}
+                className="text-xs flex flex-wrap items-center gap-1.5 py-1 min-w-0">
+              <span aria-hidden className={`w-2 h-2 shrink-0 rounded-full ${e.strength === "confirmed" ? "bg-success" : "bg-info"}`} />
+              <span className="font-mono text-ink">{e.kind}</span>
+              <span className="text-ink-soft truncate-1" title={`${e.a_type}: ${e.a_id}`}>{e.a_type} {shortId(e.a_id)}</span>
+              <span aria-hidden className="text-ink-soft">→</span>
+              <span className="text-ink-soft truncate-1" title={`${e.b_type}: ${e.b_id}`}>{e.b_type} {shortId(e.b_id)}</span>
+              <span className="text-ink font-semibold">{strengthWord(e.strength)}</span>
+              {e.basis && <span className="text-ink-soft truncate-1 max-w-full" title={e.basis}>· {e.basis}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function CompletenessBlock({ detail, ruleHits }:
+  { detail: RunDetailData; ruleHits?: number }) {
+  // The SAME model output the zone-1 badge renders (single derivation,
+  // two faces) — no new copy table, no restated wording law.
+  const badge = overviewBadges(detail, { ruleHits })[3];
+  return (
+    <section className="ds-panel rd-rail-block" aria-label="Evidence completeness"
+             data-testid="evidence-completeness">
+      <h3 className="ds-kpi-label">Evidence completeness</h3>
+      {/* The model's state WORD renders through redactString like every
+          other channel face (CF-T5.1 discipline; masking is a no-op on
+          the enum words). */}
+      <p className="text-xs text-ink flex flex-wrap items-center gap-2">
+        <Badge tone={badge.tone} title={badge.source}>
+          <span className="font-mono truncate-1">{redactString(badge.value).text}</span>
+        </Badge>
+        {badge.note && <span className="text-ink-soft truncate-1 max-w-full" title={badge.note}>{badge.note}</span>}
+      </p>
+    </section>
+  );
+}
+
+// ------------------------------------------------------------ zone 1 header
+function SummaryHeader({ detail, evidenceCount }:
+  { detail: RunDetailData; evidenceCount?: number }) {
+  const timing = deriveRunTiming(detail);
+  // runtime line: ONLY what the stages' workers actually carry.
+  const models = [...new Set(detail.stages.map((s) => s.worker?.model).filter((m): m is string => Boolean(m)))];
+  const hasTitle = Boolean(detail.title?.trim());
+  const durTitle = timing.durationText
+    ? "duration derives from proven stage terminal timestamps"
+    : timing.partial
+      ? "end time: source incomplete — stages are still open"
+      : "no provable end timestamp on the source — duration stays unrendered";
+  return (
+    <section aria-label="Run summary" data-testid="run-summary" className="ds-panel">
+      <div className="flex flex-wrap items-start gap-x-6 gap-y-2">
+        <div className="min-w-0 flex-1">
+          <h1 className="text-xl font-bold text-ink truncate-1 max-w-[560px]"
+              title={fullValueTitle(hasTitle ? detail.title : null)}>
+            {hasTitle ? detail.title : UNTITLED}
+          </h1>
+          <div className="flex flex-wrap items-center gap-2 mt-1.5">
+            <StatusChip status={deriveRunStatus(detail)} />
+            <MethodologyBadge methodology={detail.methodology} />
+            <NoDevActivityChip devActivity={detail.dev_activity} />
+          </div>
+        </div>
+        <div className="shrink-0 md:text-right ml-auto">
+          <div className="ds-kpi-num wt-dur" title={durTitle}>{timing.durationText ?? "—"}</div>
+          <p className="ds-small">{timing.started ? `started ${fmtTime(timing.started)}` : "started — not provided by the current source"}</p>
+        </div>
+      </div>
+      {/* four independent badges (run / recognition / outcome / evidence) —
+          law: never a single green; the strip is ONE compact row now (the
+          cells stay the same model-driven faces). */}
+      <div className="rd-badges mt-3">
+        <OverviewBadges detail={detail} ruleHits={evidenceCount} />
+      </div>
+      <div className="text-xs text-ink-soft flex flex-wrap gap-x-4 gap-y-1 mt-2">
+        <span>Start: {timing.started ? fmtTime(timing.started) : "Not provided by the current source"}</span>
+        {timing.ended ? (
+          <>
+            <span>End: {fmtTime(timing.ended)}</span>
+            {timing.durationText && <span>Duration: {timing.durationText}</span>}
+          </>
+        ) : timing.partial ? (
+          <span>End time: source incomplete — stages are still open</span>
+        ) : (
+          <span>End: not provided by the current source</span>
+        )}
+      </div>
+      <p className="text-xs text-ink-soft">
+        runtime / datasource:
+        {models.length > 0
+          ? <> worker model <code className="font-mono text-ink">{models.join(", ")}</code>
+              {" · "}worker session recorded on {detail.stages.filter((s) => s.worker?.session_id).length}/{detail.stages.length} stages</>
+          : " Not provided by source"}
+      </p>
+      <div className="flex items-center gap-2 min-w-0 mt-1">
+        {/* run_id = identifier: one line + ellipsis; the FULL value rides
+            title AND the CopyButton (v0.0.4.1 T1). */}
+        <p className="text-xs text-ink-soft font-mono truncate-1" title={detail.run_id}>{detail.run_id}</p>
+        <CopyButton text={detail.run_id} />
+      </div>
+    </section>
+  );
+}
+
+// ------------------------------------------------ zone 3+4 — events stream
 // Paged GET /runs/{id}/events walk (existing api.ts listRunEvents), loaded
-// on demand with a 「載入下一頁」 cursor — no fabricated windowing. kind /
-// 狀態 columns show the CANONICAL values verbatim; the row expands to the
-// event payload through the same payloadPreview masking discipline as the
-// evidence drill (masked by default; raw ride the panel's toggle, not here).
+// on demand with a 「load next page」 cursor — no fabricated windowing.
+// kind / 狀態 columns show the CANONICAL values verbatim; the row expands
+// INLINE (zone 4) into the payload through the same payloadPreview masking
+// discipline as the evidence drill (masked by default; raw ride the
+// panel's toggle, not here).
 const EVENTS_PAGE_SIZE = 50;
 
 function eventStatusText(e: CanonicalEvent): string {
   const s = e.payload.status;
   return typeof s === "string" && s !== "" ? s : "—";
 }
+function eventNameText(e: CanonicalEvent): string | null {
+  const s = e.payload.name;
+  return typeof s === "string" && s !== "" ? s : null;
+}
 
 function EventRow({ event }: { event: CanonicalEvent }) {
   const [open, setOpen] = useState(false);
   const prev = payloadPreview(event.payload);
+  const dense = eventDensity(event.kind) === "compact";
+  const name = eventNameText(event);
   return (
-    <li className="card">
-      <button
-        onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
-        className="w-full text-left min-h-[44px] px-3 py-2 flex flex-wrap items-center gap-2"
+    <li className="ev-row">
+      <button type="button"
+              onClick={() => setOpen((v) => !v)}
+              aria-expanded={open}
+              className={`ev-btn${dense ? " ev-btn-dense" : " ev-btn-full"}${open ? " ds-row-selected" : ""}`}
       >
-        <span className="chip font-mono max-w-full" title={event.kind}>
+        <span className="ds-mono shrink-0">{fmtTime(event.occurred_at)}</span>
+        <span className="chip font-mono max-w-full shrink-0" title={event.kind}>
           <span className="truncate-1">{event.kind}</span>
         </span>
-        <span className="font-mono text-xs text-ink-soft">seq {event.seq}</span>
-        <span className="text-xs text-ink-soft">{fmtTime(event.occurred_at)}</span>
-        <span className="text-xs text-ink">{eventStatusText(event)}</span>
+        {name && <span className="font-mono text-ink truncate-1 min-w-0" title={name}>{name}</span>}
+        {!dense && <span className="font-mono text-xs text-ink-soft">seq {event.seq}</span>}
+        <span className="text-xs text-ink truncate-1 min-w-0">{eventStatusText(event)}</span>
         <span className="ml-auto font-mono text-xs text-ink-soft truncate-1 max-w-[45%]"
               title={event.source.raw_ref}>{event.source.raw_ref}</span>
-        <span className="text-xs text-ink-soft" aria-hidden>{open ? "▲" : "▼"}</span>
+        <span className="text-xs text-ink-soft shrink-0" aria-hidden>{open ? "▾" : "▸"}</span>
       </button>
       {open && (
-        <div className="px-3 pb-3 pt-2 flex flex-col gap-1"
-             style={{ borderTop: "var(--border-1) solid var(--color-border)" }}>
+        <div className="ev-inspect mt-1 mb-2 flex flex-col gap-1">
           <p className="text-xs text-ink card band-muted px-2 py-1">
             {prev.truncated ? "Truncated excerpt — get the full payload via the events endpoint pages" : "Full payload below"}
           </p>
@@ -236,13 +500,25 @@ function EventRow({ event }: { event: CanonicalEvent }) {
             {prev.masked ? "Content masked by the display layer — credential patterns" : "No common credential pattern detected — showing raw text"}
           </p>
           <pre className="whitespace-pre-wrap break-all band-muted rounded p-2 max-h-64 overflow-auto text-ink">{prev.maskedText}</pre>
+          {/* evidence line: canonical event anchor + raw pointer — the
+              drill path to the /events pages stays the payloadPreview
+              walk above; nothing new is claimed. */}
+          <p className="text-xs flex flex-wrap items-center gap-2 min-w-0">
+            <span className="ds-kpi-label">evidence</span>
+            <span className="font-mono text-ink truncate-1" title={event.event_id}>
+              canonical #{event.seq} · {shortId(event.event_id)}
+            </span>
+            <code className="font-mono text-ink truncate-1 max-w-[45%]" title={event.source.raw_ref}>{event.source.raw_ref}</code>
+            <CopyButton text={event.source.raw_ref} />
+          </p>
         </div>
       )}
     </li>
   );
 }
 
-function EventsSection({ ds, runId }: { ds: DataSourceEntry; runId: string }) {
+function EventsSection({ ds, runId, stage, onClearStage }:
+  { ds: DataSourceEntry; runId: string; stage: TimelineRow | null; onClearStage: () => void }) {
   const [items, setItems] = useState<CanonicalEvent[]>([]);
   const [nextAfterSeq, setNextAfterSeq] = useState<number | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -266,22 +542,42 @@ function EventsSection({ ds, runId }: { ds: DataSourceEntry; runId: string }) {
 
   useEffect(() => { void fetchPage(undefined); }, [fetchPage]);
 
+  const canNarrow = Boolean(stage?.sessionId);
+  const shown = stage && canNarrow ? items.filter((e) => eventMatchesStage(e, stage)) : items;
+  const tally = stage ? stageFilterTally(items, stage) : null;
+
   return (
-    <section aria-label="Event stream" data-testid="events-page" className="card p-4 flex flex-col gap-2">
-      <h2 className="font-semibold text-ink">Event stream</h2>
-      <p className="text-xs text-ink-soft">
-        The factual stream, paged — kind / status are canonical verbatim values; an expanded row is that event's payload after display-layer masking. Right column: raw_ref source pointers.
+    <section aria-label="Event stream" data-testid="events-page">
+      <p className="text-xs text-ink-soft mb-2">
+        The factual stream, paged — kind / status are canonical verbatim values; an expanded row is that event's payload after display-layer masking. Right column: raw_ref source pointers. Rows fold by kind: tool-plane rows ride one compact line, message / status rows breathe.
       </p>
+      {stage && (
+        <p className="text-xs text-ink mb-2 flex flex-wrap items-center gap-2" data-testid="stage-filter-note">
+          <span aria-hidden className="w-2 h-2 rounded-full bg-info" />
+          <span>Filtered by stage <span className="font-semibold">{stage.label}</span></span>
+          {canNarrow && tally && (
+            <span className="text-ink-soft">
+              — {tally.matched} of {items.length} loaded events carry this worker id; {tally.otherWorker} belong to other workers, {tally.noCarrier} have no worker carrier. Pagination walks the full stream.
+            </span>
+          )}
+          {!canNarrow && (
+            <span className="text-ink-soft">— this stage carries no worker id: the stream cannot be narrowed.</span>
+          )}
+          <Button variant="secondary" className="px-2 text-xs" onClick={onClearStage}>Show all events ✕</Button>
+        </p>
+      )}
       {error && <p className="text-sm text-error" role="alert">Event load failed: {error}</p>}
       {loading && !loaded && <p className="text-sm text-ink-soft">Loading…</p>}
-      {loaded && items.length === 0 && (
-        <p className="text-sm text-ink-soft">No canonical events to list for this run yet.</p>
+      {loaded && shown.length === 0 && (
+        <p className="text-sm text-ink-soft">
+          {stage ? "No loaded events match this stage — the next pages may carry more." : "No canonical events to list for this run yet."}
+        </p>
       )}
-      <ul className="flex flex-col gap-2">
-        {items.map((e) => <EventRow key={e.event_id} event={e} />)}
+      <ul className="ev-list">
+        {shown.map((e) => <EventRow key={e.event_id} event={e} />)}
       </ul>
       {nextAfterSeq !== null && (
-        <Button variant="secondary" className="self-start px-3"
+        <Button variant="secondary" className="self-start px-3 mt-2"
                 disabled={loading} onClick={() => void fetchPage(nextAfterSeq)}>
           {loading ? "Loading…" : "Load next page ▼"}
         </Button>
@@ -290,56 +586,7 @@ function EventsSection({ ds, runId }: { ds: DataSourceEntry; runId: string }) {
   );
 }
 
-function Overview({ detail, evidenceCount }:
-  { detail: RunDetailData; evidenceCount?: number }) {
-  const timing = deriveRunTiming(detail);
-  // runtime/datasource line: ONLY what the stages' workers actually carry.
-  const models = [...new Set(detail.stages.map((s) => s.worker?.model).filter((m): m is string => Boolean(m)))];
-  const hasTitle = Boolean(detail.title?.trim());
-  return (
-    <section aria-label="Run overview" className="card p-4 flex flex-col gap-2">
-      <h1 className="text-lg font-bold text-ink clamp-2 max-w-[70ch]"
-          title={fullValueTitle(hasTitle ? detail.title : null)}>
-        {hasTitle ? detail.title : UNTITLED}
-      </h1>
-      {/* v0.0.7.1 T4 (brief §6 / Review Focus 5): FOUR independent badges
-          — run status / methodology recognition / outcome rollup /
-          evidence completeness — each driven by ONE source field, never
-          a single green badge. The dev_activity anomaly chip rides on. */}
-      <OverviewBadges detail={detail} ruleHits={evidenceCount} />
-      <div className="flex flex-wrap gap-2 items-center">
-        <NoDevActivityChip devActivity={detail.dev_activity} />
-      </div>
-      <div className="text-xs text-ink-soft flex flex-wrap gap-x-4 gap-y-1">
-        <span>Start: {timing.started ? fmtTime(timing.started) : "Not provided by the current source"}</span>
-        {timing.ended ? (
-          <>
-            <span>End: {fmtTime(timing.ended)}</span>
-            {timing.durationText && <span>Duration: {timing.durationText}</span>}
-          </>
-        ) : timing.partial ? (
-          <span>End time: source incomplete — stages are still open</span>
-        ) : (
-          <span>End: not provided by the current source</span>
-        )}
-      </div>
-      <p className="text-xs text-ink-soft">
-        runtime / datasource:
-        {models.length > 0
-          ? <> worker model <code className="font-mono text-ink">{models.join(", ")}</code>
-              {" · "}worker session recorded on {detail.stages.filter((s) => s.worker?.session_id).length}/{detail.stages.length} stages</>
-          : " Not provided by source"}
-      </p>
-      <div className="flex items-center gap-2 min-w-0">
-        {/* run_id = identifier: one line + ellipsis; the FULL value rides
-            title AND the CopyButton (v0.0.4.1 T1). */}
-        <p className="text-xs text-ink-soft font-mono truncate-1" title={detail.run_id}>{detail.run_id}</p>
-        <CopyButton text={detail.run_id} />
-      </div>
-    </section>
-  );
-}
-
+// ------------------------------------------------------------------ zone 1
 export default function RunDetail({ runId, invalidateSignal, datasourceEndpoint }:
   { runId: string; invalidateSignal?: number; datasourceEndpoint?: string }) {
   // v0.0.6.1: endpoint change -> fresh registry snapshot; `load`'s [ds] dep
@@ -353,6 +600,9 @@ export default function RunDetail({ runId, invalidateSignal, datasourceEndpoint 
   // probe POSITIVELY saw metadata.tier == "skeleton" (see load below).
   const [skeletonRun, setSkeletonRun] = useState(false);
   const [loading, setLoading] = useState(true);
+  // zone-2 stage selection (the ONLY new state): a key into timelineRows;
+  // zone 3 filters through the worker carrier. Reset with the run identity.
+  const [stageKey, setStageKey] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!ds[0]) return;
@@ -360,7 +610,7 @@ export default function RunDetail({ runId, invalidateSignal, datasourceEndpoint 
     setError(null);
     try {
       // CT2: the interpretation fetch failure is KEPT, not swallowed —
-      // the panel shows '解讀記錄載入失敗' + retry instead of pretending
+      // the panel shows the load-failure face + retry instead of pretending
       // the run has no records. The run detail itself still renders.
       // F-T4-R1 tier probe: no chip == full tier is the STATED rule — the
       // live collector stamps metadata.tier ("full"|"skeleton") on every
@@ -394,6 +644,9 @@ export default function RunDetail({ runId, invalidateSignal, datasourceEndpoint 
     if (invalidateSignal) void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [invalidateSignal]);
+  // run switch -> drop a stale stage selection (the host keys this component
+  // by runId, so this effect is the belt-and-braces half).
+  useEffect(() => { setStageKey(null); }, [runId]);
 
   if (error) return <ErrorPanel message={error} onRetry={() => void load()} />;
   if (loading && !detail) return <p className="text-sm text-ink-soft">Loading…</p>;
@@ -408,104 +661,115 @@ export default function RunDetail({ runId, invalidateSignal, datasourceEndpoint 
   // nothing — the existing view already states what it observed).
   const recCard = rail ? null : recognitionCopy(detail.recognition);
 
+  const rows = timelineRows(detail);
+  const track = timelineTrack(detail);
+  const selectedRow = rows.find((r) => r.key === stageKey) ?? null;
+  const evidenceCount = interp?.current?.evidence.length;
+
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4 min-w-0 rd-root">
       <a href="#/runs" className="btn btn-secondary self-start">← Back to Runs</a>
 
-      {/* zone 1 — Run Overview (four badges, T4) */}
-      <Overview detail={detail} evidenceCount={interp?.current?.evidence.length} />
+      {/* zone 1 — Run Summary header (four badges, compact row, T4 law) */}
+      <SummaryHeader detail={detail} evidenceCount={evidenceCount} />
 
-      {rail ? (
-        <>
-          {/* methodology-specific PRIMARY view (design §5.5 R6 cockpit rail) */}
-          {ds[0] && <SuperpowersWorkflow ds={ds[0]} detail={detail}
-                                         evidenceTotal={interp?.current?.evidence.length} />}
-
-          {/* the generic timeline, demoted to a collapsible fact stream —
-              structure preserved, honesty intact; the drawer's delegation
-              rows are BUTTONS that set details.open + scrollIntoView on
-              this id (F-T4-R1: NEVER an href hash — this app routes on
-              location.hash and a fragment jump unmounts the view). */}
-          <details id="fact-stream" className="card p-3">
-            <summary className="min-h-[40px] font-semibold text-ink cursor-pointer">
-              Factual stream — run timeline
-            </summary>
-            <p className="text-xs text-ink-soft mt-1 mb-2">
-              Nodes = stages, sorted by start time; unparseable times sort last, tagged "Time not provided" — never a fabricated timestamp. Expand a node for that worker's activity rows.
+      {/* zone 2 — Workflow Timeline: the two-track proportional bar is the
+          single horizontal geometry view for EVERY run; the cockpit rail
+          stays beneath it as the methodology companion (rail arm only),
+          never as a parallel decoration. */}
+      <section aria-label="Workflow timeline" data-testid="workflow-timeline" className="ds-panel">
+        <div className="flex flex-wrap items-baseline gap-2">
+          <span className="ds-kpi-label">Workflow timeline</span>
+          <span className="ds-small ml-auto">width = elapsed · top track: run · bottom: stages · click a stage to filter events</span>
+        </div>
+        {!rail && workerLinkUnconfirmed(detail) && (
+          <p className="text-xs text-ink" data-testid="worker-link-note">
+            {WORKER_LINK_UNCONFIRMED_TEXT}
+          </p>
+        )}
+        {recCard && (
+          <div className="flex flex-wrap items-center gap-2 mt-2" aria-label="Recognition status">
+            <span aria-hidden className="w-2 h-2 rounded-full bg-neutral" />
+            <span className="chip font-mono">
+              <span className="truncate-1">{recCard.label}</span>
+            </span>
+            <span className="text-sm text-ink">{recCard.note}</span>
+            {/* 辨識解釋＝陳列實際命中的證據（rule hits 列），不畫假
+                stage；證據為空時如實說未觀察到，不補猜。 */}
+            <p className="text-xs text-ink-soft w-full">
+              The observed evidence rows below explain why attribution is impossible — counts are never completion evidence:
             </p>
-            <TimelineList detail={detail} />
-          </details>
-        </>
-      ) : (
-        <>
-          {recCard && (
-            <section aria-label="Recognition status" className="card p-3 flex flex-col gap-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <span aria-hidden className="w-2 h-2 rounded-full bg-neutral" />
-                <span className="chip font-mono">
-                  <span className="truncate-1">{recCard.label}</span>
-                </span>
-                <span className="text-sm text-ink">{recCard.note}</span>
-              </div>
-              {/* 辨識解釋＝陳列實際命中的證據（rule hits 列），不畫假
-                  stage；證據為空時如實說未觀察到，不補猜。 */}
-              <p className="text-xs text-ink-soft">
-                The observed evidence rows below explain why attribution is impossible — counts are never completion evidence:
-              </p>
-              <div className="flex flex-wrap gap-1.5" data-testid="recognition-evidence">
-                {(interp?.current?.evidence ?? []).length === 0
-                  ? <span className="text-xs text-ink-soft">No methodology evidence events observed</span>
-                  : interp?.current?.evidence.map((e, i) => (
-                      <span key={`${e.ref}:${i}`} className="chip font-mono max-w-full" title={e.value}>
-                        <span className="truncate-1">{e.value}</span>
-                      </span>
-                    ))}
-              </div>
-            </section>
-          )}
+            <span className="flex flex-wrap gap-1.5" data-testid="recognition-evidence">
+              {(interp?.current?.evidence ?? []).length === 0
+                ? <span className="text-xs text-ink-soft">No methodology evidence events observed</span>
+                : interp?.current?.evidence.map((e, i) => (
+                    <span key={`${e.ref}:${i}`} className="chip font-mono max-w-full" title={e.value}>
+                      <span className="truncate-1">{e.value}</span>
+                    </span>
+                  ))}
+            </span>
+          </div>
+        )}
+        <WorkflowBar track={track} runStatus={deriveRunStatus(detail)} selectedKey={stageKey}
+                     onSelect={(k) => setStageKey((cur) => (cur === k ? null : k))} />
+        <p className="ds-small mt-4">{trackCaption(track)}</p>
+        {methodologyState(detail.methodology) === "unrecognized" && !rail && (
+          <p className="ds-small mt-1">methodology unrecognized — the timeline lists facts only</p>
+        )}
 
-          {/* zone 2 — Execution Timeline (stage rows; activities nest inside each) */}
-          <section aria-label="Run timeline" className="flex flex-col gap-2">
-            <h2 className="font-semibold text-ink">Run timeline</h2>
-            <p className="text-xs text-ink-soft">
-              Nodes = stages, sorted by start time; unparseable times sort last, tagged "Time not provided" — never a fabricated timestamp. Expand a node for that worker's activity rows.
-              {methodologyState(detail.methodology) === "unrecognized" && " — methodology unrecognized; the timeline lists facts only"}
-            </p>
-            {/* brief §1 (delegation 判斷): delegate activity with ZERO
-                worker-attribution edges — say so, verbatim, never guess. */}
-            {workerLinkUnconfirmed(detail) && (
-              <p className="text-xs text-ink" data-testid="worker-link-note">
-                {WORKER_LINK_UNCONFIRMED_TEXT}
-              </p>
-            )}
-            <TimelineList detail={detail} />
-          </section>
+        {rail && ds[0] && (
+          <div className="wt-rail-companion">
+            <span className="ds-kpi-label">Methodology rail — phases, steps and recovery order</span>
+            {/* methodology-specific companion view (design §5.5 R6 doctrine
+                carried; R4 keeps it MOUNTED — the step layer, phase drawer,
+                verification hints and recycle arcs stay pinned and live). */}
+            <SuperpowersWorkflow ds={ds[0]} detail={detail} evidenceTotal={evidenceCount} />
+          </div>
+        )}
 
-          {/* v0.0.6 generic-view addition: the paged fact-stream page.
-              (The v0.0.6 static artifact empty card that used to sit here
-              is REPLACED by the event-driven ArtifactLane below — both
-              arms — v0.0.7 T3 / design §3.4.) */}
-          {ds[0] && <EventsSection ds={ds[0]} runId={runId} />}
-        </>
-      )}
+        <details id="fact-stream" className="card p-3">
+          <summary className="min-h-[40px] font-semibold text-ink cursor-pointer">
+            Factual stream — run timeline
+          </summary>
+          <p className="text-xs text-ink-soft mt-1 mb-2">
+            Nodes = stages, sorted by start time; unparseable times sort last, tagged "Time not provided" — never a fabricated timestamp. Expand a node for that worker's activity rows.
+          </p>
+          <TimelineList detail={detail} />
+        </details>
+      </section>
 
-      {/* v0.0.7 T3: the artifact lane — ONE mount, OUTSIDE the rail/generic
-          ternary so BOTH arms render it (design §3.4); it decides its own
-          state (data | write-calls-silent | empty) from the RunDetail
-          `artifacts` key + WRITE rows (FB-07-1: no release-label proxy). */}
-      {ds[0] && <ArtifactLane ds={ds[0]} detail={detail} />}
+      {/* zones 3-6: events + artifacts on the flow column, the methodology
+          rail on the right (>=900px container) — CSS container query, the
+          component has zero width branching. */}
+      <div className="rd-cols">
+        <div className="min-w-0 flex flex-col gap-4">
+          <Section label="Execution events" id="execution-events">
+            {ds[0] && <EventsSection ds={ds[0]} runId={runId} stage={selectedRow}
+                                      onClearStage={() => setStageKey(null)} />}
+          </Section>
 
-      {/* zones 3+4 — Methodology Analysis + Evidence Drill-down (both views) */}
-      {ds[0] && <InterpretationPanel ds={ds[0]} runId={runId} data={interp}
-                                     error={interpError}
-                                     skeletonRun={skeletonRun}
-                                     onRetry={() => void load()} />}
+          {/* zone 5 — the artifact lane: state machine UNTOUCHED (data |
+              write-calls-silent | empty), re-hosted under its caps-label. */}
+          {ds[0] && <ArtifactLane ds={ds[0]} detail={detail} />}
 
-      {/* v0.0.7.1 T4 — zone 5 (Verification) is now the independent
-          VerificationPanel mounted ONCE for BOTH arms (design C7: the
-          derive runs for every run); the v0.0.6 static generic card is
-          retired — its honesty sentence rides the panel's empty arm. */}
-      <VerificationPanel detail={detail} />
+          {/* the full verification RECORDS loop stays on the flow column
+              (mount law carried: outside any rail/generic branch, after
+              ArtifactLane — the rail's table is the rollup face). */}
+          <VerificationPanel detail={detail} />
+        </div>
+
+        {/* zone 6 — Methodology Analysis right rail */}
+        <aside className="rd-rail" aria-label="Methodology analysis rail" data-testid="methodology-rail">
+          {ds[0] && <InterpretationPanel ds={ds[0]} runId={runId} data={interp}
+                                         error={interpError}
+                                         skeletonRun={skeletonRun}
+                                         onRetry={() => void load()} />}
+          <LadderBlock detail={detail} evidence={interp} />
+          <VerificationTable detail={detail} />
+          <RelationsBlock detail={detail} />
+          <CompletenessBlock detail={detail} ruleHits={evidenceCount} />
+        </aside>
+      </div>
     </div>
   );
 }

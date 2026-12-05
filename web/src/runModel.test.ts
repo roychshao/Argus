@@ -264,3 +264,151 @@ describe("CF-T4.1 timelineRows.goalExcerpt masks before slicing", () => {
     expect(rows[0].goalExcerpt).toBe(goal.slice(0, 80) + "…");
   });
 });
+
+// ====================================================== v0.0.8 R4 — zone 2/3
+// The two-track geometry model, the kind-density law and the stage->event
+// filter carrier (brief §6 zone 2: 'stage click filters zone-3 events';
+// the ONLY honest carrier on the wire is the worker id: query.py builds
+// RunStage.worker.session_id from the same _worker_groups wid that stamps
+// every canonical event's trace.worker_id — no stage_id, no time bucket,
+// no text similarity).
+import { assignLabelRows, timelineTrack, eventDensity, eventMatchesStage, stageFilterTally, type TrackSegment } from "./runModel";
+
+describe("timelineTrack — proportional geometry, timestamps-only derivation", () => {
+  const ISO = "2026-12-01T";
+  const at = (hhmmss: string) => `${ISO}${hhmmss}Z`;
+
+  it("done stages map start/end to left/width percentages over the run window", () => {
+    const t = timelineTrack(detail({
+      started: at("02:00:00"),
+      stages: [
+        stage({ started: at("02:00:00"), ended: at("02:04:00") }),
+        stage({ started: at("02:04:00"), ended: at("02:06:05") }),
+      ],
+    }));
+    expect(t.run.totalMs).toBe(365_000);
+    expect(t.run.endProven).toBe(true);
+    expect(t.segments[0].leftPct).toBeCloseTo(0, 6);
+    expect(t.segments[0].widthPct).toBeCloseTo(240_000 / 365_000 * 100, 6);
+    expect(t.segments[1].leftPct).toBeCloseTo(240_000 / 365_000 * 100, 6);
+    expect(t.segments[1].widthPct).toBeCloseTo(125_000 / 365_000 * 100, 6);
+    for (const s of t.segments) {
+      expect(s.placeable).toBe(true);
+      expect(s.leftPct).toBeGreaterThanOrEqual(0);
+      expect(s.leftPct + s.widthPct).toBeLessThanOrEqual(100 + 1e-9);
+    }
+  });
+
+  it("MUTATION ARM: a stage started at 50% of the window lands at 50%", () => {
+    const t = timelineTrack(detail({
+      started: at("02:00:00"),
+      stages: [stage({ started: at("02:05:00"), ended: at("02:10:00") })],
+    }));
+    expect(t.segments[0].leftPct).toBeCloseTo(50, 6);
+    expect(t.segments[0].widthPct).toBeCloseTo(50, 6);
+  });
+
+  it("unparseable start -> NOT placed by time: sequence-even spread + timeMissing", () => {
+    const t = timelineTrack(detail({
+      stages: [
+        stage({ started: "not-a-time", ended: null }),
+        stage({ started: at("02:00:00"), ended: at("02:10:00") }),
+      ],
+    }));
+    const junk = t.segments.find((s) => s.timeMissing)!;
+    expect(junk.placeable).toBe(false);
+    expect(junk.leftPct).toBeGreaterThanOrEqual(0);
+    expect(junk.leftPct + junk.widthPct).toBeLessThanOrEqual(100 + 1e-9);
+    expect(junk.label).toBeTruthy(); // the label/tooltip carrier survives the unplaced face
+  });
+
+  it("started without an end rides OPEN-ENDED to the window edge, never a fake end", () => {
+    const t = timelineTrack(detail({
+      started: at("02:00:00"),
+      stages: [
+        stage({ started: at("02:00:00"), ended: at("02:10:00") }),
+        stage({ status: "running", started: at("02:05:00"), ended: null }),
+      ],
+    }));
+    const open = t.segments.find((s) => s.openEnded)!;
+    expect(open.leftPct).toBeCloseTo(50, 6);
+    expect(open.leftPct + open.widthPct).toBeCloseTo(100, 6);
+    expect(open.ended).toBeNull(); // the absence rides through untouched
+  });
+
+  it("no usable window at all: sequence-order spread, flagged, nothing invented", () => {
+    const t = timelineTrack(detail({
+      started: null,
+      stages: [
+        stage({ started: "junk", ended: null }),
+        stage({ started: "junk2", ended: null }),
+      ],
+    }));
+    expect(t.run.totalMs).toBeNull();
+    expect(t.segments.every((s) => !s.placeable)).toBe(true);
+    expect(t.segments[1].leftPct).toBeGreaterThan(t.segments[0].leftPct);
+  });
+
+  it("the run span carries the RAW ISO passthroughs (no Date laundering)", () => {
+    const t = timelineTrack(detail({ started: at("02:00:00"), stages: [stage()] }));
+    expect(t.run.start).toBe(at("02:00:00"));
+    expect(t.run.end).toBe(at("02:10:00"));
+  });
+});
+
+describe("eventDensity — kind-fold law (zone 3)", () => {
+  it("tool-plane kinds ride the compact single line", () => {
+    expect(eventDensity("tool_call")).toBe("compact");
+    expect(eventDensity("tool_result")).toBe("compact");
+  });
+  it("message / status / milestone kinds breathe", () => {
+    for (const k of ["message", "run_started", "run_status", "worker_spawned", "worker_status", "weird-kind"]) {
+      expect(eventDensity(k)).toBe("full");
+    }
+  });
+});
+
+describe("stage filter — the worker-id carrier ONLY (zone 2 -> zone 3)", () => {
+  const ev = (wid: string | null | undefined) => ({ trace: { worker_id: wid } });
+  const row = (sessionId: string | null) => ({ sessionId });
+
+  it("eventMatchesStage: equality on the contract carrier", () => {
+    expect(eventMatchesStage(ev("w-1"), row("w-1"))).toBe(true);
+    expect(eventMatchesStage(ev("w-2"), row("w-1"))).toBe(false);
+    expect(eventMatchesStage(ev("w-1"), row(null))).toBe(false); // unattributed stage filters nothing
+    expect(eventMatchesStage(ev(null), row("w-1"))).toBe(false); // run-level event
+    expect(eventMatchesStage(ev(undefined), row("w-1"))).toBe(false);
+  });
+
+  it("stageFilterTally: the three buckets always sum to the loaded count", () => {
+    const events = [ev("w-1"), ev("w-1"), ev("w-2"), ev(null)];
+    const t = stageFilterTally(events, row("w-1"));
+    expect(t).toEqual({ matched: 2, otherWorker: 1, noCarrier: 1 });
+    expect(t.matched + t.otherWorker + t.noCarrier).toBe(events.length);
+    const noSid = stageFilterTally(events, row(null));
+    expect(noSid.matched + noSid.otherWorker + noSid.noCarrier).toBe(events.length);
+  });
+});
+
+describe("assignLabelRows — collision-free label packing (the R4 pane law)", () => {
+  const seg = (leftPct: number, widthPct: number) =>
+    ({ leftPct, widthPct } as TrackSegment);
+  it("the nested root span does NOT share a label row with its children", () => {
+    // demo-42-r01 shape: main covers the whole window, workers nest inside.
+    const rows = assignLabelRows([
+      seg(0, 100), seg(17.2, 13.1), seg(34.4, 2.2), seg(51.6, 6.1),
+      seg(68.8, 16.3), seg(86.0, 14.0),
+    ]);
+    expect(rows[0]).toBe(0);
+    expect(new Set(rows.slice(1)).size).toBe(1); // workers land on ONE shared second row
+    expect(rows[1]).toBe(1);
+  });
+  it("sequential stages pack on a single row", () => {
+    const rows = assignLabelRows([seg(0, 25), seg(25, 25), seg(50, 25), seg(75, 25)]);
+    expect(rows).toEqual([0, 0, 0, 0]);
+  });
+  it("zero-width slivers keep the 1.2% floor so touching-at-a-point still packs", () => {
+    const rows = assignLabelRows([seg(10, 0), seg(10, 0)]);
+    expect(rows).toEqual([0, 1]);
+  });
+});
