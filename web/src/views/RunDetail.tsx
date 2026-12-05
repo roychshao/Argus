@@ -213,7 +213,12 @@ const SLIVER_MIN_PCT = 1.2;
 
 function segTitle(seg: TrackSegment): string {
   const times = seg.placeable
-    ? `${seg.started ? fmtTime(seg.started) : "start not provided"} → ${seg.ended ? fmtTime(seg.ended) : "end not provided"}`
+    ? seg.zeroSpan
+      // zeroSpan implies ended != null (the model only sets it on a PARSED
+      // end), so the end timestamp always rides the title — zero and
+      // negative spans stay measurable, not just describable.
+      ? `${seg.started ? fmtTime(seg.started) : "start not provided"} → ${fmtTime(seg.ended!)} — the recorded end is at or before the start: zero elapsed span, shown as a tick`
+      : `${seg.started ? fmtTime(seg.started) : "start not provided"} → ${seg.ended ? fmtTime(seg.ended) : "end not provided"}`
     : "Time not provided — placed by sequence order";
   return `${seg.label} · ${seg.kind} · ${seg.status} · ${times}`;
 }
@@ -231,7 +236,7 @@ function WorkflowBar({ track, runStatus, selectedKey, onSelect }:
       <div className="wt-track" role="group" aria-label="Stage segments track">
         {track.segments.map((seg) => (
           <button key={seg.key} type="button"
-                  className={`wt-seg wt-tone-${seg.status}${selectedKey === seg.key ? " wt-seg-selected" : ""}`}
+                  className={`wt-seg wt-tone-${seg.status}${seg.zeroSpan ? " wt-seg-tick" : ""}${selectedKey === seg.key ? " wt-seg-selected" : ""}`}
                   style={{ left: `${seg.leftPct}%`, width: `${Math.max(seg.widthPct, SLIVER_MIN_PCT)}%` }}
                   aria-pressed={selectedKey === seg.key}
                   aria-label={`Filter events by stage ${seg.label}`}

@@ -349,6 +349,59 @@ describe("timelineTrack — proportional geometry, timestamps-only derivation", 
     expect(t.segments[1].leftPct).toBeGreaterThan(t.segments[0].leftPct);
   });
 
+  it("zero-span stage (started == ended) is a TICK at the true left, never open-ended (F-R4-R1)", () => {
+    // The F-R4-R1 face: a PROVEN zero duration must not render "to the
+    // window end" — that claim belongs to ended == null. MUTATION ARM:
+    // restoring `openEnded = e === null || e <= s` makes BOTH segments
+    // below stretch to the edge (leftPct+widthPct == 100, openEnded true)
+    // and this test reddens.
+    const t = timelineTrack(detail({
+      started: at("02:00:00"),
+      stages: [
+        stage({ started: at("02:00:00"), ended: at("02:10:00") }),
+        stage({ started: at("02:05:00"), ended: at("02:05:00") }), // mid-window tick
+        stage({ status: "running", started: at("02:07:00"), ended: null }), // the ONLY open-ended one
+      ],
+    }));
+    expect(t.segments.filter((s) => s.openEnded).map((s) => s.label)).toHaveLength(1);
+    const open = t.segments.find((s) => s.openEnded)!;
+    expect(open.ended).toBeNull();
+    const tick = t.segments.find((s) => s.zeroSpan)!;
+    expect(tick.openEnded).toBe(false);
+    expect(tick.placeable).toBe(true);
+    expect(tick.leftPct).toBeCloseTo(50, 6);
+    expect(tick.widthPct).toBe(0); // the model keeps the fact; the view floors it
+    // start-of-window zero span: the stretch-to-edge mutation is UNMASKED
+    // here (left 0 + width 100 == the old face), so the tick must hold
+    // width 0 at left 0 — visually distinct from a running-to-end bar.
+    const t2 = timelineTrack(detail({
+      started: at("02:00:00"),
+      stages: [
+        stage({ started: at("02:00:00"), ended: at("02:00:00") }),
+        stage({ started: at("02:00:00"), ended: at("02:10:00") }),
+      ],
+    }));
+    const tick2 = t2.segments.find((s) => s.zeroSpan)!;
+    expect(tick2.openEnded).toBe(false);
+    expect(tick2.leftPct).toBeCloseTo(0, 6);
+    expect(tick2.widthPct).toBe(0);
+  });
+
+  it("negative span (skewed end before start): a zero tick, never open-ended, never negative (F-R4-R1)", () => {
+    const t = timelineTrack(detail({
+      started: at("02:00:00"),
+      stages: [
+        stage({ started: at("02:00:00"), ended: at("02:10:00") }),
+        stage({ started: at("02:05:00"), ended: at("02:03:00") }), // clock skew
+      ],
+    }));
+    const skew = t.segments.find((s) => s.zeroSpan)!;
+    expect(skew.openEnded).toBe(false);
+    expect(skew.widthPct).toBe(0); // clamp law: negative never rides
+    expect(skew.leftPct).toBeCloseTo(50, 6); // the TRUE start holds the position
+    expect(skew.ended).not.toBeNull(); // the raw fact passes through to the title
+  });
+
   it("the run span carries the RAW ISO passthroughs (no Date laundering)", () => {
     const t = timelineTrack(detail({ started: at("02:00:00"), stages: [stage()] }));
     expect(t.run.start).toBe(at("02:00:00"));
@@ -387,6 +440,36 @@ describe("stage filter — the worker-id carrier ONLY (zone 2 -> zone 3)", () =>
     expect(t.matched + t.otherWorker + t.noCarrier).toBe(events.length);
     const noSid = stageFilterTally(events, row(null));
     expect(noSid.matched + noSid.otherWorker + noSid.noCarrier).toBe(events.length);
+  });
+
+  it("F-R4-R2 behavioral corpus: timestamps ADJACENT to a worker-less stage never open a time channel", () => {
+    // The review recipe: events from OTHER workers whose occurred_at sits
+    // inside / abutting the worker-less stage's window. The carrier law
+    // must reject every one of them (and ACCEPT nothing by time), so the
+    // view's Boolean(sessionId) gate renders the stream UNFILTERED — any
+    // ts-proximity fallback (arm A) or hoisted-occurred_at comparison
+    // (arm C, see the RunDetail.test.ts single-call-site pin) reddens.
+    const at = (hhmmss: string) => `2026-12-01T${hhmmss}Z`;
+    const stageNoWorker = { sessionId: null };
+    const adjacent = [
+      { trace: { worker_id: "w-1" }, occurred_at: at("02:00:01") }, // inside the span
+      { trace: { worker_id: "w-1" }, occurred_at: at("02:05:00") }, // mid span
+      { trace: { worker_id: "w-2" }, occurred_at: at("02:04:59") }, // abutting end
+      { trace: { worker_id: "w-2" }, occurred_at: at("02:00:00") }, // abutting start
+      { trace: {}, occurred_at: at("02:03:00") },                   // no carrier at all
+    ];
+    expect(adjacent.every((e) => !eventMatchesStage(e, stageNoWorker))).toBe(true);
+    // a session-carrying stage: matches follow carrier equality ONLY —
+    // the temporal-adjacent w-2 rows stay OUT even though they sit inside
+    // the stage's [02:00, 02:05] window, and every w-1 row is IN whenever
+    // it occurred (out-of-window included).
+    const stageW1 = { sessionId: "w-1" };
+    const lateW1 = { trace: { worker_id: "w-1" }, occurred_at: at("03:00:00") };
+    expect(eventMatchesStage(lateW1, stageW1)).toBe(true); // out-of-window still IN (carrier only)
+    expect(adjacent.filter((e) => eventMatchesStage(e, stageW1))).toHaveLength(2);
+    const tally = stageFilterTally(adjacent, stageNoWorker);
+    expect(tally.matched).toBe(0); // nothing is "matched" without a carrier
+    expect(tally.matched + tally.otherWorker + tally.noCarrier).toBe(adjacent.length);
   });
 });
 

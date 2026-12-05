@@ -167,10 +167,18 @@ REDLINE_SENTINELS = {
     # Pure-additive proof: `git diff HEAD^ -- <this file>` for this blade
     # carries ZERO '-' content lines (the edit is '+' block-adds ONLY).
     # Re-pin hash = sha256sum of the working file at this commit.
+    # RE-PIN v0.0.8 R5 (this blade, per the protocol above): the ONLY
+    # legitimate openapi edit is a DOCS-WORDING correction inside the
+    # RunSummary.duration_ms description — "BASE seven-property face" ->
+    # "nine-property" (the frozen digest covers the nine BASE PROPERTIES,
+    # seven of them required; the sentinel-comment and test-contracts
+    # wording already say nine). ZERO schema/enum/example/required shape
+    # change — required-list zero-diff pin and the untouched frozen
+    # aggregate still hold; '-'-line accounting = 1 description word.
     # storage.py, interpretation.py, events.py, ingest.py, sse.py,
     # collector/spool.py and the toml map stay byte-zero.
     "contracts/argus.openapi.yaml":
-        "a756544473aa5a28e8ac4da9c10a0a4e80a7dccbc9a62713d76424ebd8562f7d",
+        "eceb2dcaf0519f0f50ef8266ca7efa0132b5e0895e827967eac4eb0b8a3c1b89",
     "argus/backend/normalizers/maps/hermes.toml":
         "5c1b33c148a59081d9c8d0768b3bc1cde8a0feae6e0a79c8b2df34334974fe27",
 }

@@ -1297,3 +1297,21 @@ body {
 @container rundetail (max-width: 719px) {
   .sp-skills { display: flex; }
 }
+
+/* ---- v0.0.8 R5 — zero-span tick face (F-R4-R1 fix, APPEND-ONLY) ---------
+ * A stage whose recorded end does not clear its start (zero span at
+ * second resolution, or a skewed end BEFORE the start) is a MEASURED span
+ * of zero: runModel.timelineTrack now keeps widthPct 0 at the TRUE left
+ * (open-ended means ended NULL only). The view's sliver floor makes that
+ * fact paintable; this face marks it as a TICK — canvas hairlines on both
+ * edges separate it from any neighbouring sliver, full opacity and the
+ * smaller bar radius give it a distinct honest silhouette vs the wide
+ * running-to-window-end face it must never impersonate. The two timestamps
+ * ride the segment title verbatim (segTitle zeroSpan branch). */
+@layer components {
+  .wt-seg-tick {
+    opacity: 1;
+    border-radius: var(--radius-bar);
+    border-left: var(--border-1) solid var(--color-canvas);
+  }
+}

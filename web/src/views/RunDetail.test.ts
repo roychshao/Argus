@@ -93,14 +93,33 @@ describe("collision-free shape laws (the MUST-fix <=400px pane, CSS faces)", () 
 });
 
 describe("zone-3 filter discipline (backend fields only, no derivation)", () => {
-  it("the stream filter calls eventMatchesStage — no Date math on events in the view", () => {
-    expect(rd).toContain("eventMatchesStage(");
-    expect(rd).toContain("stageFilterTally(");
-    expect(rd).not.toMatch(/Date\.parse\(\s*event|occurred_at\s*[<>]/);
+  // F-R4-R2 hardening (R5): the review found arm C — hoisting
+  // event.occurred_at to a local and comparing it inside the predicate —
+  // SURVIVED the full suite behind the "cannot be narrowed" copy. The
+  // pin is therefore STRUCTURAL: the filter expression itself is pinned
+  // verbatim, eventMatchesStage has exactly ONE call site, occurred_at
+  // occurs exactly ONCE in the whole file (the EventRow clock display),
+  // and the view owns ZERO clock primitives. A silent time-window
+  // narrowing can no longer hide behind any of them. The behavioral
+  // half of the recipe (adjacent-timestamp corpus, no narrowing) lives in
+  // runModel.test.ts — F-R4-R2 corpus.
+  it("the filter expression is pinned verbatim — ONE structural call site of eventMatchesStage", () => {
+    expect(rd).toMatch(
+      /const shown = stage && canNarrow \? items\.filter\(\(e\) => eventMatchesStage\(e, stage\)\) : items;/);
+    expect((rd.match(/eventMatchesStage\(/g) ?? []).length).toBe(1);
+    expect((rd.match(/stageFilterTally\(/g) ?? []).length).toBe(1);
+    expect(rd).toContain("eventMatchesStage(e, stage)");
+  });
+  it("occurred_at exists in the view exactly ONCE — as the EventRow clock display", () => {
+    expect((rd.match(/occurred_at/g) ?? []).length).toBe(1);
+    expect(rd).toContain("fmtTime(event.occurred_at)");
+    expect(rd).not.toMatch(/Date\.parse|new Date|Date\.now/);
   });
   it("a stage without the worker carrier states the inability to narrow (no silent filter)", () => {
     expect(rd).toMatch(/data-testid="stage-filter-note"/);
     expect(rd).toContain("the stream cannot be narrowed");
+    // the narrowing gate is the carrier boolean — nothing else branches it
+    expect(rd).toContain("const canNarrow = Boolean(stage?.sessionId);");
   });
   it("the inspector is INLINE: an expanded row renders the selected face + the payload pre (zero modal/dialog)", () => {
     expect(rd).toContain("ds-row-selected");

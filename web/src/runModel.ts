@@ -182,8 +182,16 @@ export function timelineRows(detail: RunDetail): TimelineRow[] {
 //  * a stage whose start cannot be parsed is NOT placed on the time axis —
 //    it lands in the sequence-ordered even-spread bucket, tagged
 //    timeMissing (same discipline as timelineRows' missing-time bucket and
-//    artifactsModel's even spread). A stage with a start but no end rides
+//    artifactsModel's even spread). A stage with a start but NO end rides
 //    open-ended to the window end — the segment says so in its title.
+//    F-R4-R1 fix (v0.0.8 R5): open-ended means ended == null ONLY. A stage
+//    whose end is PRESENT but not after its start (zero span at recording
+//    resolution — routine at second clocks — or a clock-skew end BEFORE the
+//    start) is a measured fact about the span, not an absent end: it lands
+//    as a zero-width tick at the TRUE left (the view's sliver floor makes
+//    it paintable), never "to the window end" — that face belongs solely to
+//    still-running stages and a zero-span bar must not impersonate it
+//    (the bar's own caption law: width = elapsed).
 
 export interface TrackSegment {
   key: string;        // TimelineRow key (stable React key + filter identity)
@@ -197,7 +205,10 @@ export interface TrackSegment {
   widthPct: number;   // >= 0; the VIEW applies the visual sliver floor, the model keeps the fact
   placeable: boolean; // false == position comes from ORDER, not timestamps
   timeMissing: boolean;
-  openEnded: boolean; // start parsed, no usable end -> extends to window end
+  openEnded: boolean; // start parsed, ended NULL -> extends to window end
+  zeroSpan: boolean;  // F-R4-R1: ended PRESENT but <= start — measured zero
+                      // (or skewed) span: a TICK at leftPct, widthPct 0, never
+                      // open-ended, never negative.
 }
 
 export interface RunTrack {
@@ -261,11 +272,23 @@ export function timelineTrack(detail: RunDetail): TimelineTrack {
         placeable: false,
         timeMissing: totalMs === null ? r.timeMissing : true,
         openEnded: false,
+        zeroSpan: false,
       };
     }
     const left = ((s - winStart!) / totalMs) * 100;
-    const openEnded = e === null || e <= s;
-    const right = openEnded ? 100 : Math.min(((e! - winStart!) / totalMs) * 100, 100);
+    // F-R4-R1 (R5 fix): open-ended == ended NULL, full stop. A present end
+    // that does not clear the start (zero span at recording resolution, or
+    // a skewed end BEFORE the start) is a MEASURED span of zero: it holds
+    // the true left with width 0 — the view's sliver floor renders the
+    // honest tick, and the title carries both timestamps. Stretching it to
+    // the window end would claim "still running to here", which is false.
+    const openEnded = e === null;
+    const zeroSpan = e !== null && e <= s;
+    const right = openEnded
+      ? 100
+      : zeroSpan
+        ? left
+        : Math.min(((e! - winStart!) / totalMs) * 100, 100);
     return {
       ...base,
       leftPct: clamp0(left),
@@ -273,6 +296,7 @@ export function timelineTrack(detail: RunDetail): TimelineTrack {
       placeable: true,
       timeMissing: false,
       openEnded,
+      zeroSpan,
     };
   });
   return {

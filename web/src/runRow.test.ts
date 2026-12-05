@@ -130,6 +130,10 @@ describe("runRowModel — timing", () => {
     );
     expect(secs.timing.durationText).toBe("38s");
   });
+
+  it("the legacy both-ends path rides the SAME nonzero floor doctrine (R3b carry, one line)", () => {
+    expect(runRowModel(row({ started: "2026-12-01T02:00:00Z", ended: "2026-12-01T02:00:00.500Z" } as never)).timing.durationText).toBe("1s"); // nonzero never renders 0s — no per-path floor dialect
+  });
 });
 
 describe("runRowModel — duration_ms, the server's ONE law (v0.0.8 R3b, owner ruling B)", () => {
