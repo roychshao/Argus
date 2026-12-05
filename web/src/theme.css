@@ -661,6 +661,7 @@ body {
       flex: 1 1 auto;
     }
     .sp-badges { position: static; margin: 0; flex-direction: row; align-items: center; }
+    .sp-ev { margin-left: auto; flex: 0 1 auto; min-width: 0; }
     .sp-skills {
       position: static;
       transform: none;
@@ -1283,6 +1284,7 @@ body {
     flex: 1 1 auto;
   }
   .sp-badges { position: static; margin: 0; flex-direction: row; align-items: center; }
+  .sp-ev { margin-left: auto; flex: 0 1 auto; min-width: 0; }
   .sp-skills {
     position: static;
     transform: none;
@@ -1404,4 +1406,36 @@ body {
     border-left: 3px solid var(--color-accent-soft);
     padding-left: var(--space-3);
   }
+
+  /* ---- v0.0.8.1 T2 — SDD EVIDENCE tier chips (APPEND-ONLY) ----------
+   * Rail-node chip band + drawer tier chips. The SHAPE (solid anchor /
+   * hollow anchor / warning-outline triangle, drawn in TierGlyph) is the
+   * primary code and the WORD beside it the second channel — never
+   * color-only; hues ride token vars only. Evidence chips live in their
+   * OWN carriers (.sp-ev under the node, .sdd-tier in the drawer): no
+   * rule here touches .sp-glyph/.chip status faces (four-badge
+   * independence). Non-interactive spans — the touch law governs the
+   * drawer's drill buttons, which ride the existing .ev-btn-dense face. */
+  .sp-ev {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px;
+    justify-content: center;
+    max-width: 100%;
+  }
+  .sdd-tier {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    border: var(--border-1) solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background-color: var(--color-surface);
+    padding: 1px var(--space-1);
+    font-size: var(--text-label);
+    color: var(--color-ink);
+  }
+  .sdd-tier-glyph { width: 13px; height: 13px; display: block; flex: 0 0 auto; }
+  .sdd-tier-word { white-space: nowrap; }
+  .sdd-tier-more { white-space: nowrap; }
+  .sdd-group { font-weight: 600; }
 }

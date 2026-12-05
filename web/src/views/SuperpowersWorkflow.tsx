@@ -37,7 +37,7 @@
 // Colors: var(--color-*) / token-backed utilities only; StatusChip keeps the
 // SOLE tone table for done/failed/running chips (design-system §1-2).
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { KeyboardEvent as ReactKeyboardEvent } from "react";
+import type { KeyboardEvent as ReactKeyboardEvent, ReactElement } from "react";
 import type { DataSourceEntry, RunDetail as RunDetailData } from "../api";
 import type { RunStatus } from "../api";
 import {
@@ -52,6 +52,12 @@ import {
 import { shortId } from "../evidence";
 import { EvidenceDrill } from "./InterpretationPanel";
 import { StatusChip, fmtTime } from "./shared";
+import {
+  SDD_EMPTY_LIST_TEXT, SDD_EMPTY_TEXT, SDD_RUN_LEVEL_LABEL,
+  SDD_SECTION_LABEL, SDD_TIER_WORDS, SDD_UNATTRIBUTED_WORD,
+  chipsForPhase, sddEvidenceView, sddOutcomeWord, sddStatusTier,
+  sddStatusWord, type SddRow, type SddTier, type SddView,
+} from "../sddEvidenceModel";
 
 // Node/legend status WORDS (the dual-coding half of C4). done/failed/running
 // mirror the STATUS_STYLE labels inside shared.tsx's StatusChip (the sole
@@ -107,6 +113,46 @@ function StatusGlyph({ status }: { status: RailPhase["status"] }) {
     <svg className="sp-glyph sp-glyph-unknown" viewBox="0 0 30 30" aria-hidden="true">
       <circle cx="15" cy="15" r="13" fill="var(--color-surface-muted)" stroke="var(--color-neutral)" strokeWidth="1.6" />
       <text x="15" y="20" textAnchor="middle" fontSize="13" fill="var(--color-ink-soft)">?</text>
+    </svg>
+  );
+}
+
+// v0.0.8.1 T2 — the EVIDENCE tier glyph (design §2.4, owner ruling 3A):
+// one shape per tier, DUAL-CODED (shape is the primary code — solid vs
+// hollow vs triangle survives any color table; the chip/legend WORD is
+// the second channel). This glyph NEVER doubles as a phase/step status
+// badge (four-badge independence law): it lives in its own .sdd-tier
+// carrier, never inside .sp-glyph or StatusChip.
+export function TierGlyph({ tier }: { tier: SddTier }) {
+  if (tier === "mechanical") {
+    // SOLID anchor: filled ring, heavy stroke — a script answered green.
+    return (
+      <svg className="sdd-tier-glyph sdd-tier-mechanical" viewBox="0 0 16 16" aria-hidden="true">
+        <circle cx="8" cy="2.9" r="1.9" fill="var(--color-success)" />
+        <path d="M8 4.6v9.2" stroke="var(--color-success)" strokeWidth="2.2" strokeLinecap="round" />
+        <path d="M3.4 8H1.9a6.1 6.1 0 0 0 12.2 0h-1.5" stroke="var(--color-success)" strokeWidth="2.2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    );
+  }
+  if (tier === "file-landed") {
+    // HOLLOW anchor: same geometry, unfilled — content landed on a
+    // contract path, observable but not a mechanical completion act.
+    return (
+      <svg className="sdd-tier-glyph sdd-tier-file" viewBox="0 0 16 16" aria-hidden="true">
+        <circle cx="8" cy="2.9" r="1.9" fill="none" stroke="var(--color-info)" strokeWidth="1.4" />
+        <path d="M8 4.6v9.2" stroke="var(--color-info)" strokeWidth="1.4" strokeLinecap="round" />
+        <path d="M3.4 8H1.9a6.1 6.1 0 0 0 12.2 0h-1.5" stroke="var(--color-info)" strokeWidth="1.4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    );
+  }
+  // CLAIM-ONLY: warning OUTLINE triangle (anomaly slot per the token
+  // table) — a prose claim with no carrier; outline shape + warning hue
+  // + the word, never hue alone.
+  return (
+    <svg className="sdd-tier-glyph sdd-tier-claim" viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M8 1.6L15 14H1Z" fill="none" stroke="var(--color-warning)" strokeWidth="1.5" strokeLinejoin="round" />
+      <path d="M8 6v4" stroke="var(--color-warning)" strokeWidth="1.6" strokeLinecap="round" />
+      <circle cx="8" cy="12" r="0.9" fill="var(--color-warning)" />
     </svg>
   );
 }
@@ -221,8 +267,15 @@ function drawArcs(shell: HTMLDivElement, notes: { from_phase: string; to_phase: 
 }
 
 // One rail node (C4: glyph + label + word; NO stacked extra status dot).
-function RailNode({ p, active, onSelect, rootId, isPre }:
-  { p: RailPhase; active: boolean; onSelect: (phase: string) => void; rootId: string; isPre: boolean }) {
+// v0.0.8.1 T2: the node ALSO carries the evidence chips the window law
+// attributes to it — a SEPARATE .sp-ev band under the status word, never
+// inside the status glyph box (four-badge independence: an evidence chip
+// must not double as a status badge). Non-interactive spans: the tier
+// WORD rides alongside the shape (dual encoding), the verbatim line and
+// the drawer detail ride title/aria.
+function RailNode({ p, active, onSelect, rootId, isPre, chips }:
+  { p: RailPhase; active: boolean; onSelect: (phase: string) => void
+    rootId: string; isPre: boolean; chips?: { shown: SddRow[]; overflow: SddRow[] } }) {
   const n = p.instances.length;
   const workers = [...new Set(p.instances.map((i) => i.worker_id))];
   const skills = [...new Set(p.instances.map((i) => i.skill))];
@@ -258,6 +311,27 @@ function RailNode({ p, active, onSelect, rootId, isPre }:
       ))}
     </span>
   );
+  const evChips = chips && chips.shown.length > 0 ? (
+    <span className="sp-ev" data-testid="sdd-rail-chips">
+      {chips.shown.map((r, i) => {
+        const word = r.tier === null ? r.kind : SDD_TIER_WORDS[r.tier];
+        return (
+          <span key={`${r.eventId}:${i}`} className="sdd-tier" role="img"
+                aria-label={`SDD evidence: ${word}`}
+                title={`${word} — ${r.kind}: ${r.text}`}>
+            {r.tier !== null && <TierGlyph tier={r.tier} />}
+            <span className="sdd-tier-word">{word}</span>
+          </span>
+        );
+      })}
+      {chips.overflow.length > 0 && (
+        <span className="sp-pdur sdd-tier-more"
+              title={`${chips.overflow.length} more: ${chips.overflow.map((r) => (r.tier === null ? r.kind : SDD_TIER_WORDS[r.tier])).join(", ")} — full list in the phase details`}>
+          +{chips.overflow.length}
+        </span>
+      )}
+    </span>
+  ) : null;
   if (isPre) {
     // bootstrap = pre-node, dimmed + dashed: the methodology's launch
     // source, not a judgeable phase (design §5.1/§5.2) -> role=note, never
@@ -270,6 +344,7 @@ function RailNode({ p, active, onSelect, rootId, isPre }:
           <span className="sp-pname">{p.phase}</span>
           <span className="sp-pnote">{BOOTSTRAP_NOTE}</span>
         </span>
+        {evChips}
         {skillChips}
       </span>
     );
@@ -285,6 +360,7 @@ function RailNode({ p, active, onSelect, rootId, isPre }:
         <span className="sp-pdur">{p.phase === BOOTSTRAP_GROUP ? "" : pdurBadge(p.span)}</span>
         <span className="sp-pword">{statusWord(p.status)}</span>
       </span>
+      {evChips}
       {skillChips}
     </button>
   );
@@ -301,6 +377,10 @@ export default function SuperpowersWorkflow({ ds, detail, evidenceTotal }:
   const meta = rows ? splitRail(rows).meta : [];
   const notes = detail.steps?.order_notes ?? [];
   const hints: HintRow[] = useMemo(() => hintRows(detail.verification_hints, rows), [detail, rows]);
+  // v0.0.8.1 T2: the SDD evidence view rides the SAME phase rows the rail
+  // renders (window law = stepsModel.phaseForTs, the hint lane's carrier)
+  // — one attribution implementation, zero new time guessing.
+  const sdd: SddView = useMemo(() => sddEvidenceView(detail, workflow), [detail, workflow]);
   const openRow = workflow.find((p) => p.phase === openPhase) ?? null;
 
   const close = useCallback((returnFocus: boolean) => {
@@ -403,7 +483,8 @@ export default function SuperpowersWorkflow({ ds, detail, evidenceTotal }:
                     {i > 0 && <span className={`sp-link ${linkClass(workflow[i - 1], p)}`} aria-hidden="true" />}
                     <div className={`sp-node-wrap${i < workflow.length - 1 ? (p.status === "done" && workflow[i + 1].status === "done" ? " sp-node-wrap-spine" : " sp-node-wrap-spine sp-node-wrap-spine-dashed") : ""}`}>
                       <RailNode p={p} active={openPhase === p.phase} onSelect={select}
-                                rootId={detail.run_id} isPre={p.phase === BOOTSTRAP_GROUP} />
+                                rootId={detail.run_id} isPre={p.phase === BOOTSTRAP_GROUP}
+                                chips={sdd.present ? chipsForPhase(sdd.byPhase.get(p.phase) ?? []) : undefined} />
                     </div>
                   </Fragment>
                 ))}
@@ -430,6 +511,15 @@ export default function SuperpowersWorkflow({ ds, detail, evidenceTotal }:
                 <span className="sp-legend-item"><span aria-hidden className="sp-link sp-link-solid sp-legend-line" />Completed→Completed — solid</span>
                 <span className="sp-legend-item"><span aria-hidden className="sp-link sp-link-dashed sp-legend-line" />Any other continuation — dashed, claims nothing</span>
                 <span className="sp-legend-item"><span aria-hidden className="sp-arc-dot" />Dotted arc = sequence recovery</span>
+                {/* v0.0.8.1 T2 (ruling 3A): the evidence-tier legend rides
+                    the SAME legend row, shown ONLY when the wire carries
+                    sdd_evidence — a quiet rail never advertises a concept
+                    it cannot show. */}
+                {sdd.present && (["mechanical", "file-landed", "claim-only"] as const).map((t) => (
+                  <span key={t} className="sp-legend-item" data-testid={`sdd-legend-${t}`}>
+                    <TierGlyph tier={t} />{SDD_TIER_WORDS[t]}
+                  </span>
+                ))}
               </span>
               {meta.length > 0 && (
                 <span className="sp-metafoot">
@@ -442,6 +532,7 @@ export default function SuperpowersWorkflow({ ds, detail, evidenceTotal }:
 
           <aside className="sp-drawer" aria-label="Phase details" hidden={openRow === null} key={openPhase ?? "closed"}>
             {openRow && <PhaseDrawer ds={ds} detail={detail} row={openRow} hints={hints}
+                                      sdd={sdd}
                                       evidenceTotal={evidenceTotal}
                                       onClose={() => close(true)}
                                       onJumpEvidence={jumpToEvidence}
@@ -512,8 +603,93 @@ function StepLayerList({ row, ds, detail }:
 }
 
 // ------------------------------------------------------------------ drawer
-function PhaseDrawer({ ds, detail, row, hints, evidenceTotal, onClose, onJumpEvidence, onJumpFactStream }:
+// v0.0.8.1 T2 (owner ruling 3A chip+drawer, 4A dual-render): the SDD
+// evidence section of the phase drawer. The WIRE order passes through
+// untouched — run-level record first, tasks ascending, each stream in
+// derivation seq order; this component groups ONLY on task transitions,
+// it NEVER re-sorts. Conflict law 4A: claim-only and file-landed rows of
+// the same task ship DUAL side by side — the list renders every row it
+// receives, no merge, no dedup, no cause attribution. Every row jumps to
+// the raw event through the EXISTING carrier (EvidenceDrill, fingerprint
+// by event_id — the same hop the instance/hint/step rows ride), as a
+// button, never an href hash (F-T4-R1).
+// exported for V-T-style DOM pins (component-internal law, same repo
+// precedent as pdurBadge/stepRowDisplay): SuperpowersSdd.test.ts renders
+// this directly with synthetic views — drawer-open state is unreachable
+// through renderToStaticMarkup (no event loop), the law lives here.
+export function SddEvidenceList({ ds, detail, view }:
+  { ds: DataSourceEntry; detail: RunDetailData; view: SddView }) {
+  if (!view.present) {
+    // recognized run, ZERO evidence observations (key absent on the
+    // wire): the honest quiet line — never an error, never a guess.
+    return <p className="sp-hintline" data-testid="sdd-empty">{SDD_EMPTY_TEXT}</p>;
+  }
+  if (view.rows.length === 0) {
+    // defensive face ONLY (iron law 2 says a conforming server never
+    // ships []): distinct copy so absent-vs-empty can never conflate.
+    return <p className="sp-hintline" data-testid="sdd-empty-list">{SDD_EMPTY_LIST_TEXT}</p>;
+  }
+  const out: ReactElement[] = [];
+  let prevKey: string | null = null;
+  view.rows.forEach((r, i) => {
+    const key = `${r.runLevel ? "run" : `task:${r.taskN}`}`;
+    if (key !== prevKey) {
+      prevKey = key;
+      out.push(
+        <div className="sp-irow sdd-group" key={`g:${key}`}
+             data-testid={r.runLevel ? "sdd-runlevel-strip" : `sdd-task-${r.taskN}`}>
+          <span className="sp-pname">{r.runLevel ? SDD_RUN_LEVEL_LABEL : `Task ${r.taskN}`}</span>
+          <span className="sdd-tier" data-sdd-tier={sddStatusTier(r.status)}>
+            <TierGlyph tier={sddStatusTier(r.status)} />
+            <span className="sdd-tier-word">{sddStatusWord(r.status)}</span>
+          </span>
+          {r.runLevel && (
+            <span className="sp-ord">— evidence without a task number, listed first and never dropped</span>
+          )}
+        </div>,
+      );
+    }
+    const outcome = r.tier === null ? sddOutcomeWord(r.green) : null;
+    out.push(
+      <div className="sp-irow" key={`r:${r.eventId}:${i}`} data-testid="sdd-row"
+           data-sdd-strength={r.tier ?? "none"}>
+        <span className="sp-it font-mono truncate-1" title={r.ts ?? TIME_MISSING_TEXT}>
+          {r.ts ? fmtTime(r.ts) : TIME_MISSING_TEXT}
+        </span>
+        <span className="sp-iv">
+          {r.tier !== null && (
+            <span className="sdd-tier" data-sdd-tier={r.tier}>
+              <TierGlyph tier={r.tier} />
+              <span className="sdd-tier-word">{SDD_TIER_WORDS[r.tier]}</span>
+            </span>
+          )}
+          <span className="sp-marker chip font-mono max-w-full" title={r.kind}>
+            <span className="truncate-1">{r.kind}</span>
+          </span>
+          <span className="sp-marker chip font-mono max-w-full" title={r.text}>
+            <span className="truncate-1">{r.text}</span>
+          </span>
+          {r.path !== null && (
+            <span className="sp-marker chip font-mono max-w-full sdd-path" title={r.path}>
+              <span className="truncate-1">{r.path}</span>
+            </span>
+          )}
+          {outcome !== null && <span className="sp-ord">{outcome}</span>}
+          <span className="sp-ord">· {r.phase ?? SDD_UNATTRIBUTED_WORD}</span>
+          <ul className="w-full list-none mt-1">
+            <EvidenceDrill ds={ds} runId={detail.run_id} showRaw={false}
+                           ev={{ type: "fingerprint", ref: r.eventId, value: r.text }} />
+          </ul>
+        </span>
+      </div>,
+    );
+  });
+  return <>{out}</>;
+}
+
+function PhaseDrawer({ ds, detail, row, hints, sdd, evidenceTotal, onClose, onJumpEvidence, onJumpFactStream }:
   { ds: DataSourceEntry; detail: RunDetailData; row: RailPhase; hints: HintRow[];
+    sdd: SddView;
     evidenceTotal?: number; onClose: () => void; onJumpEvidence: () => void; onJumpFactStream: () => void }) {
   const n = row.instances.length;
   const evCount = row.instances.filter((i) => Boolean(i.event_id)).length;
@@ -620,6 +796,14 @@ function PhaseDrawer({ ds, detail, row, hints, evidenceTotal, onClose, onJumpEvi
           </div>
         ))
       )}
+      {/* v0.0.8.1 T2 (design §2.4, rulings 3A+4A): the SDD evidence
+          detail — per-task rows in wire order, run-level strip first,
+          each carrying kind + tier chip + timestamp + the raw-event
+          drill hop. Absent key renders the honest quiet line ONLY. */}
+      <h3 className="sp-h3">{SDD_SECTION_LABEL}</h3>
+      <div data-testid="sdd-evidence">
+        <SddEvidenceList ds={ds} detail={detail} view={sdd} />
+      </div>
       <h3 className="sp-h3">Evidence</h3>
       <p className="sp-dsub">
         This phase holds {evCount} event-level evidence items — marker to canonical event, traceable.
