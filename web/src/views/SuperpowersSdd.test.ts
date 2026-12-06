@@ -13,6 +13,7 @@ import {
   SDD_UNATTRIBUTED_WORD, chipsForPhase, sddEvidenceView, sddOverflowTitle,
 } from "../sddEvidenceModel";
 import type { SddView } from "../sddEvidenceModel";
+import { hintRows, railRows, splitRail } from "../stepsModel";
 import type {
   DataSourceEntry, RunDetail, SddEvidenceLine, SddScriptRun, SddTaskEvidence,
 } from "../api";
@@ -119,6 +120,40 @@ describe("rail tier chips — attribution drives placement", () => {
     const rail = renderRail({ ...detail(records),
       steps: { phases: withMeta, order_notes: [] } } as RunDetail);
     expect(rail).not.toMatch(/data-testid="sdd-rail-chips/);
+  });
+  it("T2g carrier pin: a meta-window ts rides the REAL rows path (railRows) into BOTH lanes and the drawer", () => {
+    // The F4 test above feeds sddEvidenceView a HAND-BUILT phases array —
+    // a mutant could pass it while the COMPONENT passed the meta-stripped
+    // pool. This pin forbids that lie: the phases come from railRows() on
+    // a WIRE-SHAPED detail (the component's own rows construction,
+    // stepsModel.ts railRows = steps.phases passthrough), and the ONE
+    // returned `rows` value is fed to BOTH sddEvidenceView and hintRows,
+    // exactly as SuperpowersWorkflow.tsx does. A synthesized ts inside
+    // the meta span must therefore say '· meta' in the rendered drawer.
+    const wire = {
+      ...detail(),
+      steps: {
+        phases: [...phases, { phase: "meta", status: "done" as const,
+          span: { start: T(40), end: T(50) }, instances: [] }],
+        order_notes: [],
+      },
+      sdd_evidence: [rec({ task_n: 5, status: "not_observed",
+        lines: [line({ event_id: "g-meta", ts: T(45), strength: "claim-only",
+                       path: null, text: "Task 5 done — meta session note." })] })],
+    } as RunDetail;
+    const rows = railRows(wire);
+    expect(rows).not.toBeNull();
+    expect(rows!.some((p) => p.phase === "meta")).toBe(true); // passthrough keeps meta
+    const v = sddEvidenceView(wire, rows);                    // evidence lane
+    expect(v.rows[0].phase).toBe("meta");
+    const h = hintRows([{ hint: "git log", event_id: "g-hint", ts: T(45), ok: true }], rows);
+    expect(h[0].phase).toBe("meta");                         // hints lane, SAME value
+    // The pre-T2f gap, kept as the semantic witness: the meta-stripped
+    // half alone answers NULL for this ts — that pool must reach neither lane.
+    expect(sddEvidenceView(wire, splitRail(rows!).workflow).rows[0].phase).toBeNull();
+    const html = renderList(wire, v);
+    expect(html).toContain("· meta");
+    expect(html).not.toContain(SDD_UNATTRIBUTED_WORD);
   });
   it("CHIP TIER SWAP knife: a file-landed row never paints the mechanical class", () => {
     const html = renderRail(detail([rec({ lines: [line()], status: "file-landed" })]));
