@@ -100,6 +100,12 @@ const CONTENT_ALLOWLIST: Array<{ file: string; re: RegExp; why: string }> = [
   { file: "views/StatsCards.tsx", re: /text-ink font-semibold break-words/, why: "R2 flow-metrics row value — server reason text (content value)" },
   { file: "views/shared.tsx", re: /text-sm mt-1 text-ink break-all">\{message\}/, why: "ErrorPanel message text" },
   { file: "views/VerificationPanel.tsx", re: /font-mono text-ink break-all/, why: "v0.0.7.1 verification command text (content value, full on title)" },
+  // v0.0.9 H2 task hierarchy: task titles are SOURCE PROSE (goal_excerpt/
+  // stage_name) — §2.3 "long task names wrap safely" is the content
+  // privilege; identities stay truncate-1 on the same rows.
+  { file: "views/TaskHierarchy.tsx", re: /th-title[^"]*break-words/, why: "H2 task title (tree row + list table) — source prose" },
+  { file: "views/TaskHierarchy.tsx", re: /block min-w-0 break-words/, why: "H2 containment value sentence — wraps in the stacked mobile list face" },
+  { file: "views/TaskHierarchy.tsx", re: /text-ink-soft break-words min-w-0/, why: "H2 edge basis / anomaly detail / timing line — server-stated sentences" },
 ];
 
 it("zero break-* outside the CONTENT allowlist (identifier containers clean)", () => {

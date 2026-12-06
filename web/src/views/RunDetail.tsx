@@ -92,6 +92,7 @@ import { recognitionCopy, railRows, verificationLadderRows,
 import InterpretationPanel from "./InterpretationPanel";
 import SuperpowersWorkflow from "./SuperpowersWorkflow";
 import ArtifactLane from "./ArtifactLane";
+import TaskHierarchy from "./TaskHierarchy";
 import OverviewBadges from "./OverviewBadges";
 import VerificationPanel, { statusWordV, strengthWord } from "./VerificationPanel";
 import { Section } from "../components/Section";
@@ -894,6 +895,14 @@ export default function RunDetail({ runId, invalidateSignal, datasourceEndpoint 
           R4 page shipped (CSS only, zero JS width branching). */}
       <div data-testid="methodology-zone">
         <Section label="Methodology" id="methodology-heading">
+          {/* v0.0.9 H2 (audit amendment F-1): the Task Hierarchy section
+              mounts on the fact-gated `tasks` KEY — OUTSIDE the rail
+              branch, on BOTH arms — so an unrecognized run with task
+              facts renders its tree exactly like a recognized one. The
+              empty/partial states are the component's own honest faces. */}
+          <div className="mb-3">
+            <TaskHierarchy detail={detail} />
+          </div>
           {recCard && (
             <div className="ds-panel p-3 mb-3" aria-label="Recognition status" data-testid="recognition-status">
               <div className="flex flex-wrap items-center gap-2">

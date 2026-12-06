@@ -332,3 +332,46 @@ describe("V4b state audit — RunDetail zones", () => {
     expect(rd).toMatch(/No verification records observed — a missing record is not a zero count\./);
   });
 });
+
+// ---------------------------------------------------------------- v0.0.9 H2
+// Task Hierarchy — the fact-gated section (generic-face audit amendment
+// F-1: unrecognized runs ship task facts on the wire; the face MUST mount
+// on the `tasks` KEY, never under the rail/steps methodology branch).
+// These are STRUCTURAL pins on the RunDetail source; every rendered face
+// (empty, partial, tree, list, anomalies) is pinned in TaskHierarchy.test.ts.
+describe("H2 task hierarchy — fact gate, not methodology gate", () => {
+  it("the section is used EXACTLY once and sits in zone 3, before the rail carrier", () => {
+    expect((rd.match(/<TaskHierarchy/g) ?? []).length).toBe(1);
+    const use = rd.indexOf("<TaskHierarchy");
+    expect(use, "TaskHierarchy usage missing").toBeGreaterThan(-1);
+    expect(use).toBeGreaterThan(rd.indexOf('data-testid="methodology-zone"'));
+    // inside zone 3 and ABOVE the rail branch (beside the generic recCard)
+    expect(use).toBeLessThan(rd.indexOf("<SuperpowersWorkflow"));
+  });
+  it("the mount is NOT behind the rail/steps branch — the fact key decides", () => {
+    // no ternary/&& arm keyed on rail/steps may wrap the usage
+    expect(rd).not.toMatch(/rail\s*\?[\s\S]{0,400}<TaskHierarchy/);
+    expect(rd).not.toMatch(/rail\s*&&[\s\S]{0,200}<TaskHierarchy/);
+    expect(rd).not.toMatch(/steps[\s\S]{0,200}&&\s*<TaskHierarchy/);
+    // the component reads detail ONLY (the tasks key is its internal gate)
+    expect(rd).toMatch(/<TaskHierarchy detail=\{detail\} \/>/);
+  });
+  it("the section source reads the tasks KEY — no methodology input at all", () => {
+    const th = stripComments(readSrc("./TaskHierarchy.tsx"));
+    expect(th).toContain("buildTaskTree(detail.tasks)");
+    expect(th).not.toMatch(/\bsteps\b/);
+    expect(th).not.toMatch(/\brailRows\b/);
+    expect(th).not.toMatch(/recognition/);
+    expect(th).not.toMatch(/sdd_evidence/);
+    // zero JS width branching (the doctrine runs through this blade)
+    expect(th).not.toMatch(/innerWidth|matchMedia|useViewportWidth/);
+  });
+  it("the H2 CSS face exists: token floors + the nested-list container clamp", () => {
+    expect(theme).toMatch(/\.th-btn\s*{[^}]*var\(--touch-min\)/);
+    expect(theme).toMatch(/@container\s+rundetail\s+\(max-width:\s*719px\)/);
+    const band = theme.slice(theme.lastIndexOf("@container rundetail (max-width: 719px)"));
+    expect(band).toMatch(/\.th-line\s*{\s*--th-indent/);
+    // deep trees never outrun the clamp — no horizontal overflow channel
+    expect(theme).toMatch(/\.th-line\s*{[^}]*min\(/);
+  });
+});

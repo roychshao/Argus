@@ -90,3 +90,14 @@ describe("V3 touch law — JSX carriers", () => {
       /min-h-\[40px\][^"]*inline-flex/);
   });
 });
+
+describe("v0.0.9 H2 touch law — task hierarchy carriers", () => {
+  it(".th-btn (tree row + subtree toggle buttons) rides the token floor", () => {
+    expect(block(".th-btn")).toMatch(/min-height:\s*var\(--touch-min\)/);
+  });
+  it("the Tree|List mode buttons ride the shared .btn primitive face", () => {
+    // no bespoke smaller floor in the TaskHierarchy source: the buttons
+    // are Button primitives (.btn), the 40px law lives in theme.css once.
+    expect(readSrc("views/TaskHierarchy.tsx")).not.toMatch(/min-h-\[\d+px\]/);
+  });
+});
