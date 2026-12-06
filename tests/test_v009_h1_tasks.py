@@ -791,15 +791,33 @@ def test_openapi_diff_vs_base_is_pure_additive():
 
 def test_redline_files_zero_diff_vs_base():
     """instruction §2 / design §2: events, collector, storage, ingest,
-    normalizers, sse, steps carry ZERO diff — this blade is a PURE READ
-    move over query.py + one new derivation module + the additive wire."""
+    normalizers, sse carry ZERO diff — this blade is a PURE READ
+    move over query.py + one new derivation module + the additive wire.
+
+    DECLARED AMENDMENT v0.0.9 K1 (12/06, same-branch blade): K1 lifts
+    one keyword-only, default-OFF attempt_trace parameter into
+    argus/steps.py (the classify_recognition `conflicts` precedent —
+    every existing call site byte-identical, pinned by
+    tests/test_v009_k1_rework.py + the full v0.0.8.1 goldens). steps.py
+    therefore moves from ZERO-diff to ADDITIVE-ONLY proof here (same
+    discipline this file applies to the openapi): the ONLY pre-existing
+    line K1 rewrites is the derive_verifications signature (the
+    keyword-only parameter join — the removed form is allowed EXACTLY,
+    anything else deleted still reddens)."""
     changed = subprocess.run(
         ["git", "-C", str(ROOT), "diff", "--name-only", BASE_REF, "--",
          "argus/events.py", "argus/backend/storage.py",
          "argus/backend/ingest.py", "argus/backend/sse.py",
-         "argus/backend/normalizers", "argus/steps.py", "collector/"],
+         "argus/backend/normalizers", "collector/"],
         capture_output=True, text=True, check=True).stdout.split()
     assert changed == [], changed
+    diff = subprocess.run(
+        ["git", "-C", str(ROOT), "diff", BASE_REF, "--", "argus/steps.py"],
+        capture_output=True, text=True, check=True).stdout
+    minus = [ln for ln in diff.splitlines()
+             if ln.startswith("-") and not ln.startswith("---")]
+    assert minus == ["-def derive_verifications(events, raw_sweep,"
+                     " meta_sweep):"], minus
 
 
 def test_register_documents_the_dependency_instrumentation_gap():

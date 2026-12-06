@@ -945,13 +945,28 @@ def _project_status_local(payload_status):
         payload_status, "unknown")
 
 
-def derive_verifications(events, raw_sweep, meta_sweep):
+def derive_verifications(events, raw_sweep, meta_sweep, *,
+                        attempt_trace=False):
     """Verification derivation v2 (brief §3 / design C1+C6, ruling R9) for
     ONE run — a pure query-time view like steps/hints (never stored, never
     part of a revision). Inputs are PLAIN DATA: canonical event dicts, the
     event_id -> raw-twin-text sweep the caller ALREADY makes for markers
     and hints (zero second raw read — the review red-flag), and the
     event_id -> canonical metadata map.
+
+    v0.0.9 K1 (instruction §3, rework derivation): keyword-only
+    ``attempt_trace`` — when True, EVERY per-target record gains the
+    OPTIONAL key ``attempt_trace``: the record's check-candidate
+    OCCURRENCES in seq order, each {seq, worker, verdict, command, check,
+    tool, call_event_id, call_raw_ref, result_event_id, occurred_at} —
+    the same in-memory occurrence rows the red->green chain law already
+    walks, surfaced for the rework attempt-sequence re-aim
+    (argus/rework.py). The parameter is keyword-only and defaults to
+    False: every pre-existing call site returns byte-identical v0.0.7.1
+    values (the classify_recognition ``conflicts`` precedent — 翻案只准加態
+    不准改舊態判定). The self-reported prose record carries NO trace (a
+    claim stream is not an attempt sequence, §3.1). NO second raw sweep:
+    the trace is assembled from the slots this derivation already built.
 
     One Verification record per (check class, command) observed in the
     run's tool_call/tool_result streams, seq-first-occurrence order, plus
@@ -1124,6 +1139,22 @@ def derive_verifications(events, raw_sweep, meta_sweep):
             "links": {"step": None, "artifacts": links_artifacts},
             "tdd": tdd,
         })
+        if attempt_trace:
+            # K1: the SAME occurrence rows this derive already walked,
+            # surfaced in seq order — the attempt sequence the rework
+            # projection re-aims (no new scan, no verdict re-derivation).
+            records[-1]["attempt_trace"] = [
+                {"seq": occ["seq"], "worker": occ["worker"],
+                 "verdict": occ["verdict"], "command": cmd, "check": check,
+                 "tool": str((occ["call"].get("payload") or {}).get(
+                     "name", "")) or None,
+                 "call_event_id": occ["call"]["event_id"],
+                 "call_raw_ref": occ["call"]["source"]["raw_ref"],
+                 "result_event_id": (occ["result"]["event_id"]
+                                     if occ["result"] is not None else None),
+                 "occurred_at": occ["call"].get("occurred_at")}
+                for occ in sorted(occs, key=lambda o: (o["seq"],
+                                                       o["call"]["event_id"]))]
 
     # ---- self-reported prose claims: a SEPARATE never-promoted record,
     # and only when the run carries NO test-outcome evidence at all.

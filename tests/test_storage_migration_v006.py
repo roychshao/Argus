@@ -282,8 +282,30 @@ REDLINE_SENTINELS = {
     # collector/, normalizers/: ZERO diff — this blade is a PURE READ-plane
     # move (semantic-pipeline §16 red line), pinned by
     # tests/test_v009_h1_tasks.py::test_redline_files_zero_diff_vs_base.
+    # RE-PIN v0.0.9 K1 (this blade, per the protocol above): the ONLY
+    # legitimate openapi edits are the instruction-authorized ADDITIVE
+    # rework touch (instruction 2026-12-06 §3; design
+    # 2026-12-06-argus-v009 §0 Rework row / §2 contract estimate):
+    # RunDetail +`rework` (OPTIONAL READ key, required list untouched —
+    # R7, proven by
+    # tests/test_v008_usage.py::test_openapi_required_lists_zero_diff_vs_base
+    # and the amendment guards in tests/test_contracts.py) + the three
+    # NEW components ReworkInstance/ReworkAttempt/ReworkSummary (join
+    # the frozen-aggregate exclusion roster as V009_K1_NEW_COMPONENTS —
+    # additive defs, absent at BASE, aggregate digest NOT re-pinned) +
+    # the RunDetail description amendment paragraph. Pure-additive
+    # proof: `git diff f6b1a31 -- <this file>` carries ZERO '-' content
+    # lines. Event Protocol, events.py, storage DDL, ingest.py, sse.py,
+    # collector/, normalizers/: ZERO diff — this blade is a PURE
+    # READ-plane move (semantic-pipeline §17 red line). steps.py carries
+    # a DECLARED ADDITIVE-only change (keyword-only attempt_trace,
+    # default False — every existing call site byte-identical, the
+    # classify_recognition `conflicts` precedent; pinned by
+    # tests/test_v009_k1_rework.py + the full v0.0.8.1 goldens), so the
+    # H1 blade's steps.py zero-diff assert moved to the same
+    # additive-only discipline there.
     "contracts/argus.openapi.yaml":
-        "f2d3aaaca3aa83976d79bc3b00a11c6593593342e4bf32693663474195f4de87",
+        "bfea40b99ea4e57d8f5cb1df9742d2ddcacff69228f4a0ec216bf4f9a181ec3b",
     "argus/backend/normalizers/maps/hermes.toml":
         "5c1b33c148a59081d9c8d0768b3bc1cde8a0feae6e0a79c8b2df34334974fe27",
 }
