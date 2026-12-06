@@ -704,3 +704,26 @@ edges INTO `argus/profiles/`. Shipped-code reads of
 registration doors (runtimes_registry), the adaptation point
 (steps._evidence_view), and the profiles package's own accessors — a
 test enforces the roster.
+
+**Runtime-neutrality law (owner 2026-12-07, mid-M2): a Profile must not
+depend on a runtime.** Every matcher-bearing profile field keys on
+RUNTIME-NEUTRAL canonical surfaces only — marker TEXT, file paths,
+ledger-line shapes, COMMAND text, prose forms, abstract evidence-class
+roles. A per-runtime tool name (`write_file`, `skill_view`,
+`execute_code`, the sqlite row shapes) may never gate a profile
+observation: the runtime coupling lives EXCLUSIVELY in (a) the runtime
+slice (the registry carrier contract — which runtime's reader feeds the
+stream) and (b) the read-path vocabulary mapping the §15/§16 derivation
+already owns (`WRITE_CHANNELS` tool rows, `_call_command`'s arg keys —
+v0.0.6 law). Cite/provenance strings are legal history, not matchers.
+One profile must serve EVERY runtime that produces the canonical
+shapes. Enforcement artifact: the dual-arm portability golden —
+`tests/test_v010_m2_port.py::test_portability_dual_arm_identical_
+profile_observations` (same corpus through the live /ingest arm and the
+importer/state.db arm → IDENTICAL profile-observation multisets, the
+fullflow dual-arm precedent extended to the evidence plane) plus
+`test_portability_identity_marker_is_runtime_arm_agnostic` (identity
+hit under a foreign-shaped runtime event) and the static matcher-field
+audit `test_portability_audit_zero_runtime_tokens_in_matcher_fields`.
+Portability is a CONFORMANCE-VERIFIED property of the profile data,
+never a carrier-specific code path.

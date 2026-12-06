@@ -29,7 +29,8 @@ Covers contracts/semantic-pipeline.md §20 and the mandatory M2 items:
      re-exports + the rewriter functions); single-PROFILES-read roster.
 """
 import copy
-import json
+import json  # noqa: E401
+from collections import Counter
 import re
 import subprocess
 import warnings
@@ -52,6 +53,14 @@ PORT_PROFILE = P.get("superpowers")
 def _spec(**kw):
     return registry.RuntimeSpec(runtime_id=kw.pop("runtime_id", "m2-carrier"),
                                 canonicalize=lambda raw: [], **kw)
+
+
+@pytest.fixture
+def store(tmp_path):
+    from argus.backend.storage import Store
+    st = Store(tmp_path / "m2.db")
+    yield st
+    st.close()
 
 
 @pytest.fixture
@@ -495,3 +504,197 @@ def test_golden_manifest_is_committed():
     assert manifest.exists(), "run docs/evidence/v010-m2/golden_wire.py " \
         "before/after and commit the byte-equal manifest"
     assert re.fullmatch(r"[0-9a-f]{64}\n", manifest.read_text())
+
+
+# ------------------------------------------- 7. OWNER LAW 12/07 — the
+# ------------------------------------------- profile is RUNTIME-NEUTRAL --
+# "Profile 不能依賴於 runtime — 同一個 profile 不能只有 hermes 能跑通."
+# Every matcher-bearing field of the profile keys on runtime-neutral
+# canonical surfaces: marker TEXT, file paths, ledger-line shapes,
+# COMMAND text, assistant prose. Per-runtime tool names (write_file,
+# skill_view, tool_calls row shapes) live EXCLUSIVELY where they already
+# lived — the runtime slice + the read-path vocabulary mapping (v0.0.6
+# law; WRITE_CHANNELS rows in the grammar module) — never in a profile
+# row. The cite/provenance STRING fields are legal history and are not
+# matchers (spec §3: profiles carry no judgment).
+
+_RUNTIME_TOKENS = (r"\bskill_view\b|\bdelegate_task\b|\bexecute_code\b"
+                   r"|\bwrite_file\b|\bterminal\b|args_excerpt"
+                   r"|tool_calls|worker_id|session_id|state\.db|\bhermes\b")
+
+
+def _matcher_fields():
+    """(label, value) for EVERY field the derivation can match with."""
+    p = PORT_PROFILE
+    out = []
+    for i, r in enumerate(p.identity.fingerprints):
+        out += [(f"identity.fingerprints[{i}].{k}", str(v))
+                for k, v in r.items() if k != "cite"]
+    for slot in ("contract_paths", "lines", "scripts", "claims", "checks"):
+        for i, r in enumerate(getattr(p.grammar, slot)):
+            out += [(f"grammar.{slot}[{i}].{k}", str(v))
+                    for k, v in r.items()
+                    if k != "cite"]
+    for skill, steps in p.workflow.skill_steps.items():
+        for st in steps:
+            out.append((f"workflow.skill_steps[{skill}].evidence",
+                        " ".join(st["evidence"])))
+    out.append(("workflow.phase_order", " ".join(p.workflow.phase_order)))
+    out.append(("workflow.evidence_classes",
+                " ".join(p.workflow.evidence_classes)))
+    return out
+
+
+def test_portability_audit_zero_runtime_tokens_in_matcher_fields():
+    hits = [(label, v) for label, v in _matcher_fields()
+            if re.search(_RUNTIME_TOKENS, v, re.IGNORECASE)]
+    assert not hits, (
+        "owner law 12/07 violated — runtime-bound matcher field:", hits)
+
+
+def test_portability_identity_marker_is_runtime_arm_agnostic(store):
+    """A CLAUDE-CODE-shaped event (foreign runtime id, its own arg
+    surface) carrying the same marker TEXT hits the SAME identity —
+    the profile's fingerprints key on text, not on any Hermes tool
+    name. (Identity-plane law unchanged: fingerprint/declared only.)"""
+    from argus.backend import ingest, interpretation
+    eid = events_new_id()
+    ev = {"event_id": eid, "occurred_at": "2026-12-07T00:00:00+00:00",
+          "source": {"runtime": "claudecode", "native_id": "cc-1",
+                     "native_type": "tool_use",
+                     "raw_ref": f"raw://live/{eid}"},
+          "trace": {"run_id": "cc-portable-1"}, "seq": 0,
+          "kind": "tool_call",
+          "payload": {"name": "LoadSkill",
+                      "args_excerpt": '{"skill": "superpowers:brainstorming"}'}}
+    status, body = ingest.ingest_events(store, {"events": [ev],
+                                               "origin": "live"})
+    assert status == 200, body
+    interpretation.scan_run(store, "cc-portable-1", {})   # idempotent door
+    rec = store.latest_interpretation("cc-portable-1")
+    assert rec is not None
+    assert rec["methodology"] == "superpowers"
+    assert any(e["type"] == "fingerprint" and
+               e["value"] == "superpowers:brainstorming"
+               for e in rec["evidence"])
+
+
+def _sdd_multiset(store):
+    """(task_n, status, lines, script_runs) over every run's read-time
+    sdd face — path-independent by construction (no event ids, no raw
+    refs, no timestamps in a key; the fullflow dual-arm precedent)."""
+    from argus.backend.query import run_detail
+    ms = Counter()
+    for run_id in store.run_ids():
+        for rec in run_detail(store, run_id).get("sdd_evidence", []):
+            ms[(rec["task_n"], rec["status"],
+                tuple(sorted((l["kind"], l["text"], l["strength"],
+                              l["path"] or "") for l in rec["lines"])),
+                tuple(sorted((g["script"], str(g["green"]))
+                             for g in rec["script_runs"])))] += 1
+    return ms
+
+
+def test_portability_dual_arm_identical_profile_observations(tmp_path):
+    """THE portability golden (owner law 12/07): the same superpowers
+    corpus lands through BOTH doors — the live /ingest shape (payload
+    twins) and the importer shape (state.db rows) — and the PROFILE-
+    served observations are IDENTICAL multisets. The profile rows are
+    arm-blind because they match canonical surfaces only."""
+    from argus.backend import ingest
+    from argus.backend.importer import import_home
+    from argus.backend.storage import Store
+    from conftest import (assistant, call, make_real_format_home,
+                          user)   # shared REAL-format builder
+
+    ledger = "Task 1: complete (commits aa11bb2..cc33dd4, review clean)."
+    path = ".superpowers/sdd/p2p/progress.md"
+    args = {"path": path, "content": ledger}
+
+    # ---------------- live arm: canonical events, payload raw twins
+    live = Store(tmp_path / "p2p-live.db")
+    def ev(seq, kind, payload, eid):
+        return {"event_id": eid,
+                "occurred_at": f"2026-12-07T00:00:{seq:02d}+00:00",
+                "source": {"runtime": "xrun", "native_id": f"L{seq}",
+                           "native_type": "message",
+                           "raw_ref": f"raw://live/{eid}"},
+                "trace": {"run_id": "p2p-live"}, "seq": seq,
+                "kind": kind, "payload": payload}
+    live_events = [
+        ev(0, "run_started", {"title": "p2p live"},
+           "01a229f1-2800-700b-8000-000000000001"),
+        ev(1, "tool_call",
+           {"name": "LoadSkill",
+            "args_excerpt": '{"skill": "superpowers:brainstorming"}'},
+           "01a229f1-2800-700b-8000-000000000002"),
+        ev(2, "tool_call", {"name": "write", "args_excerpt":
+            json.dumps(args)}, "01a229f1-2800-700b-8000-000000000003"),
+        ev(3, "tool_call", {"name": "run_command", "args_excerpt":
+            json.dumps({"command": "bash scripts/task-brief 2"})},
+           "01a229f1-2800-700b-8000-000000000004"),
+        ev(4, "message", {"role": "assistant",
+                          "text": "Task 2 done, I believe"},
+           "01a229f1-2800-700b-8000-000000000005"),
+        ev(5, "run_status", {"status": "done"},
+           "01a229f1-2800-700b-8000-000000000006"),
+    ]
+    status, body = ingest.ingest_events(live, {"events": live_events,
+                                              "origin": "live"})
+    assert status == 200, body
+    assert sum(1 for x in body["results"]
+               if x["disposition"] == "rejected") == 0
+
+    # ---------------- importer arm: same LOGICAL stream, real-format
+    # ---------------- home (sqlite rows as raw twins, different shapes)
+    home = make_real_format_home(tmp_path / "p2p-home", sessions=[
+        {"id": "p2p-sess", "started_at": 1764460800.0,
+         "ended_at": 1764460860.0, "end_reason": "cli_close",
+         "title": "p2p import",
+         "messages": [
+             user("kick off", ts=1764460801.0),
+             assistant(None, ts=1764460810.0,
+                       calls=[call("LoadSkill",
+                                   arguments={"skill":
+                                            "superpowers:brainstorming"},
+                                   result=None, id="c-1"),
+                              call("write", arguments=args, result=None,
+                                   id="c-2"),
+                              call("run_command",
+                                   arguments={"command":
+                                            "bash scripts/task-brief 2"},
+                                   result=None, id="c-3")]),
+             assistant("Task 2 done, I believe", ts=1764460820.0),
+         ]}])
+    imp = Store(tmp_path / "p2p-imp.db")
+    r = import_home(imp, home, dataset_id="p2p")
+    assert r["rejected"] == 0 and r["accepted"] > 0, r
+
+    ms_live, ms_imp = _sdd_multiset(live), _sdd_multiset(imp)
+    assert sum(ms_live.values()) > 0, "corpus produced no sdd records"
+    assert ms_live == ms_imp, (
+        "owner law 12/07 — profile observations are arm-dependent:\n"
+        f"live-only: {ms_live - ms_imp}\nimport-only: {ms_imp - ms_live}")
+    live.close(); imp.close()
+
+
+def events_new_id():
+    from argus import events as _ev
+    return _ev.new_event_id()
+
+
+def test_portability_runtime_coupling_lives_in_the_slice():
+    """The complement of the neutrality law: the RUNTIME-VOCABULARY
+    face (WRITE_CHANNELS tool rows) is module data reached through the
+    read path, NOT a profile row — the profile grammar has no channels
+    slot at all (§19 roster); a hermes-shaped tool name can therefore
+    never gate a foreign-runtime observation."""
+    assert not any(
+        re.search(r"\bwrite_file\b|\bpatch\b", str(r.get(k, "")))
+        for slot in ("contract_paths", "lines", "scripts", "claims",
+                     "checks")
+        for r in getattr(PORT_PROFILE.grammar, slot)
+        for k in r if k != "cite")
+    import dataclasses
+    assert "channels" not in {f.name for f in
+                              dataclasses.fields(PORT_PROFILE.grammar)}
