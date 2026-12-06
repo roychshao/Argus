@@ -911,13 +911,13 @@
     }
    },
    {
-    "event_id": "01a229f1-c828-7010-b5f8-91e41e03a5d8",
-    "occurred_at": "2026-11-30T00:54:01+00:00",
+    "event_id": "01a229f1-cc10-7010-b5f8-91e41e03a5d8",
+    "occurred_at": "2026-11-30T00:54:02+00:00",
     "source": {
      "runtime": "hermes",
      "native_id": "n01a229f1",
      "native_type": "tool_call",
-     "raw_ref": "raw://live/01a229f1-c828-7010-b5f8-91e41e03a5d8"
+     "raw_ref": "raw://live/01a229f1-cc10-7010-b5f8-91e41e03a5d8"
     },
     "trace": {
      "run_id": "v0081-famB"
@@ -925,107 +925,23 @@
     "seq": 16,
     "kind": "tool_call",
     "payload": {
-     "name": "patch",
-     "args_excerpt": "{\"path\": \".superpowers/sdd/v0081-e2e/task-6-diff-notes.md\", \"old_string\": \"x\", \"new_string\": \"git diff --stat base..head\\nTask 6: minor (deferred): diff noise.\"}"
+     "name": "terminal",
+     "args_excerpt": "{\"command\": \"printf 'Task 8: minor (deferred): review notes attached\\\\n' >> .superpowers/sdd/v0081-e2e/task-8-review.md\"}"
     }
    },
    {
-    "event_id": "01a229f1-ca1c-7011-88df-92de7fab739b",
-    "occurred_at": "2026-11-30T00:54:01+00:00",
+    "event_id": "01a229f1-ce04-7011-88df-92de7fab739b",
+    "occurred_at": "2026-11-30T00:54:02+00:00",
     "source": {
      "runtime": "hermes",
      "native_id": "n01a229f1",
      "native_type": "tool_result",
-     "raw_ref": "raw://live/01a229f1-ca1c-7011-88df-92de7fab739b"
+     "raw_ref": "raw://live/01a229f1-ce04-7011-88df-92de7fab739b"
     },
     "trace": {
      "run_id": "v0081-famB"
     },
     "seq": 17,
-    "kind": "tool_result",
-    "payload": {
-     "name": "patch",
-     "ok": true,
-     "text_excerpt": "wrote"
-    },
-    "metadata": {
-     "status": "ok"
-    }
-   },
-   {
-    "event_id": "01a229f1-eb50-7012-a545-4cd85cf84556",
-    "occurred_at": "2026-11-30T00:54:10+00:00",
-    "source": {
-     "runtime": "hermes",
-     "native_id": "n01a229f1",
-     "native_type": "tool_call",
-     "raw_ref": "raw://live/01a229f1-eb50-7012-a545-4cd85cf84556"
-    },
-    "trace": {
-     "run_id": "v0081-famB"
-    },
-    "seq": 18,
-    "kind": "tool_call",
-    "payload": {
-     "name": "execute_code",
-     "args_excerpt": "{\"code\": \"open('.superpowers/sdd/v0081-e2e/progress.md','a').write('Task 7: complete (x).')\"}"
-    }
-   },
-   {
-    "event_id": "01a229f1-ed44-7013-97b1-0f0ab5c17bac",
-    "occurred_at": "2026-11-30T00:54:10+00:00",
-    "source": {
-     "runtime": "hermes",
-     "native_id": "n01a229f1",
-     "native_type": "tool_result",
-     "raw_ref": "raw://live/01a229f1-ed44-7013-97b1-0f0ab5c17bac"
-    },
-    "trace": {
-     "run_id": "v0081-famB"
-    },
-    "seq": 19,
-    "kind": "tool_result",
-    "payload": {
-     "name": "execute_code",
-     "ok": true,
-     "text_excerpt": "wrote"
-    },
-    "metadata": {
-     "status": "ok"
-    }
-   },
-   {
-    "event_id": "01a229f1-ef38-7014-bbc6-39602c12857d",
-    "occurred_at": "2026-11-30T00:54:11+00:00",
-    "source": {
-     "runtime": "hermes",
-     "native_id": "n01a229f1",
-     "native_type": "tool_call",
-     "raw_ref": "raw://live/01a229f1-ef38-7014-bbc6-39602c12857d"
-    },
-    "trace": {
-     "run_id": "v0081-famB"
-    },
-    "seq": 20,
-    "kind": "tool_call",
-    "payload": {
-     "name": "terminal",
-     "args_excerpt": "{\"command\": \"echo 'Task 7: complete (claims so)' >> /tmp/not-contract/progress.md\"}"
-    }
-   },
-   {
-    "event_id": "01a229f1-f12c-7015-a21b-8867d1f92935",
-    "occurred_at": "2026-11-30T00:54:11+00:00",
-    "source": {
-     "runtime": "hermes",
-     "native_id": "n01a229f1",
-     "native_type": "tool_result",
-     "raw_ref": "raw://live/01a229f1-f12c-7015-a21b-8867d1f92935"
-    },
-    "trace": {
-     "run_id": "v0081-famB"
-    },
-    "seq": 21,
     "kind": "tool_result",
     "payload": {
      "name": "terminal",
@@ -1037,13 +953,97 @@
     }
    },
    {
-    "event_id": "01a229f1-f320-7016-8c14-e325d9eadaaa",
-    "occurred_at": "2026-11-30T00:54:12+00:00",
+    "event_id": "01a229f1-c828-7012-a545-4cd85cf84556",
+    "occurred_at": "2026-11-30T00:54:01+00:00",
     "source": {
      "runtime": "hermes",
      "native_id": "n01a229f1",
      "native_type": "tool_call",
-     "raw_ref": "raw://live/01a229f1-f320-7016-8c14-e325d9eadaaa"
+     "raw_ref": "raw://live/01a229f1-c828-7012-a545-4cd85cf84556"
+    },
+    "trace": {
+     "run_id": "v0081-famB"
+    },
+    "seq": 18,
+    "kind": "tool_call",
+    "payload": {
+     "name": "patch",
+     "args_excerpt": "{\"path\": \".superpowers/sdd/v0081-e2e/task-6-diff-notes.md\", \"old_string\": \"x\", \"new_string\": \"git diff --stat base..head\\nTask 6: minor (deferred): diff noise.\"}"
+    }
+   },
+   {
+    "event_id": "01a229f1-ca1c-7013-97b1-0f0ab5c17bac",
+    "occurred_at": "2026-11-30T00:54:01+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f1",
+     "native_type": "tool_result",
+     "raw_ref": "raw://live/01a229f1-ca1c-7013-97b1-0f0ab5c17bac"
+    },
+    "trace": {
+     "run_id": "v0081-famB"
+    },
+    "seq": 19,
+    "kind": "tool_result",
+    "payload": {
+     "name": "patch",
+     "ok": true,
+     "text_excerpt": "wrote"
+    },
+    "metadata": {
+     "status": "ok"
+    }
+   },
+   {
+    "event_id": "01a229f1-eb50-7014-bbc6-39602c12857d",
+    "occurred_at": "2026-11-30T00:54:10+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f1",
+     "native_type": "tool_call",
+     "raw_ref": "raw://live/01a229f1-eb50-7014-bbc6-39602c12857d"
+    },
+    "trace": {
+     "run_id": "v0081-famB"
+    },
+    "seq": 20,
+    "kind": "tool_call",
+    "payload": {
+     "name": "execute_code",
+     "args_excerpt": "{\"code\": \"open('.superpowers/sdd/v0081-e2e/progress.md','a').write('Task 7: complete (x).')\"}"
+    }
+   },
+   {
+    "event_id": "01a229f1-ed44-7015-a21b-8867d1f92935",
+    "occurred_at": "2026-11-30T00:54:10+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f1",
+     "native_type": "tool_result",
+     "raw_ref": "raw://live/01a229f1-ed44-7015-a21b-8867d1f92935"
+    },
+    "trace": {
+     "run_id": "v0081-famB"
+    },
+    "seq": 21,
+    "kind": "tool_result",
+    "payload": {
+     "name": "execute_code",
+     "ok": true,
+     "text_excerpt": "wrote"
+    },
+    "metadata": {
+     "status": "ok"
+    }
+   },
+   {
+    "event_id": "01a229f1-ef38-7016-8c14-e325d9eadaaa",
+    "occurred_at": "2026-11-30T00:54:11+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f1",
+     "native_type": "tool_call",
+     "raw_ref": "raw://live/01a229f1-ef38-7016-8c14-e325d9eadaaa"
     },
     "trace": {
      "run_id": "v0081-famB"
@@ -1052,17 +1052,17 @@
     "kind": "tool_call",
     "payload": {
      "name": "terminal",
-     "args_excerpt": "{\"command\": \"python3 -c 'open(\\\"' + PLAN + '/progress.md\\\",\\\"a\\\")'\"}"
+     "args_excerpt": "{\"command\": \"echo 'Task 7: complete (claims so)' >> /tmp/not-contract/progress.md\"}"
     }
    },
    {
-    "event_id": "01a229f1-f514-7017-add7-da0bd5ac0e83",
-    "occurred_at": "2026-11-30T00:54:12+00:00",
+    "event_id": "01a229f1-f12c-7017-add7-da0bd5ac0e83",
+    "occurred_at": "2026-11-30T00:54:11+00:00",
     "source": {
      "runtime": "hermes",
      "native_id": "n01a229f1",
      "native_type": "tool_result",
-     "raw_ref": "raw://live/01a229f1-f514-7017-add7-da0bd5ac0e83"
+     "raw_ref": "raw://live/01a229f1-f12c-7017-add7-da0bd5ac0e83"
     },
     "trace": {
      "run_id": "v0081-famB"
@@ -1079,13 +1079,13 @@
     }
    },
    {
-    "event_id": "01a229f2-1260-7018-aa43-f659eb88d4d0",
-    "occurred_at": "2026-11-30T00:54:20+00:00",
+    "event_id": "01a229f1-f320-7018-aa43-f659eb88d4d0",
+    "occurred_at": "2026-11-30T00:54:12+00:00",
     "source": {
      "runtime": "hermes",
-     "native_id": "n01a229f2",
+     "native_id": "n01a229f1",
      "native_type": "tool_call",
-     "raw_ref": "raw://live/01a229f2-1260-7018-aa43-f659eb88d4d0"
+     "raw_ref": "raw://live/01a229f1-f320-7018-aa43-f659eb88d4d0"
     },
     "trace": {
      "run_id": "v0081-famB"
@@ -1094,22 +1094,64 @@
     "kind": "tool_call",
     "payload": {
      "name": "terminal",
-     "args_excerpt": "{\"command\": \"bash scripts/task-start.sh --task 5\"}"
+     "args_excerpt": "{\"command\": \"python3 -c 'open(\\\"' + PLAN + '/progress.md\\\",\\\"a\\\")'\"}"
     }
    },
    {
-    "event_id": "01a229f2-3970-7019-abaa-a4c5fa59a6ea",
-    "occurred_at": "2026-11-30T00:54:30+00:00",
+    "event_id": "01a229f1-f514-7019-abaa-a4c5fa59a6ea",
+    "occurred_at": "2026-11-30T00:54:12+00:00",
     "source": {
      "runtime": "hermes",
-     "native_id": "n01a229f2",
-     "native_type": "message",
-     "raw_ref": "raw://live/01a229f2-3970-7019-abaa-a4c5fa59a6ea"
+     "native_id": "n01a229f1",
+     "native_type": "tool_result",
+     "raw_ref": "raw://live/01a229f1-f514-7019-abaa-a4c5fa59a6ea"
     },
     "trace": {
      "run_id": "v0081-famB"
     },
     "seq": 25,
+    "kind": "tool_result",
+    "payload": {
+     "name": "terminal",
+     "ok": true,
+     "text_excerpt": "ran"
+    },
+    "metadata": {
+     "status": "ok"
+    }
+   },
+   {
+    "event_id": "01a229f2-1260-701a-8f35-f8fd1eb04c80",
+    "occurred_at": "2026-11-30T00:54:20+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f2",
+     "native_type": "tool_call",
+     "raw_ref": "raw://live/01a229f2-1260-701a-8f35-f8fd1eb04c80"
+    },
+    "trace": {
+     "run_id": "v0081-famB"
+    },
+    "seq": 26,
+    "kind": "tool_call",
+    "payload": {
+     "name": "terminal",
+     "args_excerpt": "{\"command\": \"bash scripts/task-start.sh --task 5\"}"
+    }
+   },
+   {
+    "event_id": "01a229f2-3970-701b-8a7f-74f42b4078e5",
+    "occurred_at": "2026-11-30T00:54:30+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f2",
+     "native_type": "message",
+     "raw_ref": "raw://live/01a229f2-3970-701b-8a7f-74f42b4078e5"
+    },
+    "trace": {
+     "run_id": "v0081-famB"
+    },
+    "seq": 27,
     "kind": "message",
     "payload": {
      "role": "assistant",
@@ -1117,18 +1159,18 @@
     }
    },
    {
-    "event_id": "01a229f4-3540-701a-8f35-f8fd1eb04c80",
+    "event_id": "01a229f4-3540-701c-91e6-d23d65477f2e",
     "occurred_at": "2026-11-30T00:56:40+00:00",
     "source": {
      "runtime": "hermes",
      "native_id": "n01a229f4",
      "native_type": "message",
-     "raw_ref": "raw://live/01a229f4-3540-701a-8f35-f8fd1eb04c80"
+     "raw_ref": "raw://live/01a229f4-3540-701c-91e6-d23d65477f2e"
     },
     "trace": {
      "run_id": "v0081-famB"
     },
-    "seq": 26,
+    "seq": 28,
     "kind": "run_status",
     "payload": {
      "status": "done"

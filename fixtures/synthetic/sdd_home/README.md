@@ -15,7 +15,7 @@ Online proof: `.superpowers/sdd-v0081/e2e_v0081.py`.
 | run_id | family | the evidence face it proves |
 |---|---|---|
 | `v0081-famA` | **full-mechanical** | all 5 scripts answer green; ledger lines on contract paths; a claim that agrees with the carriers |
-| `v0081-famB` | **file-landed-only** | carriers WITHOUT promotion: costume commands, a red run, an unanswered call, both append channels, path-attrition, every documented negative |
+| `v0081-famB` | **file-landed-only** | carriers WITHOUT promotion: costume commands, a red run, an unanswered call, both append channels, path-attrition, the `.*review.*` path row's positive face (`task-8-review.md` append), every documented negative |
 | `v0081-famC` | **claim-only trap + conflict pair** | prose claims Task 3 done while the ledger is silent (status stays `not_observed`); Task 2 claim-vs-ledger disagreement rendered DUAL (ruling 4A); a claim inside a META-step window (the F4 dual-source face) |
 | `v0081-famD` | honest empty — non-superpowers | zero marker bytes → the wire gate never opens → `sdd_evidence` ABSENT (the same bytes that carry in A/B declare nothing here) |
 | `v0081-famE` | honest empty — recognized, silent | superpowers markers, ZERO observations → key ABSENT; UI answers "No SDD evidence recorded for this run" |
@@ -29,7 +29,7 @@ Online proof: `.superpowers/sdd-v0081/e2e_v0081.py`.
 |---|---|
 | `progress.md` | famA `cat >> …/progress.md` heredoc; famB `printf >> ` + `tee -a`; famC conflict append |
 | `task-\d+-(brief\|report)\.md` | famA `write_file task-1-brief.md`; famB `tee -a task-6-report.md` (PATH_TASK_N attrition) |
-| `.*review.*` | famA heredoc `Final review:` lands on `progress.md`; the late-file `task-9-late-review.md` is the **off-channel** case (git lead, declares nothing) |
+| `.*review.*` | famB `printf >> …/task-8-review.md` (POSITIVE face — the row's evidence line lands file-landed through the review path, F-T3-R1); famA heredoc `Final review:` lands on `progress.md`; the late-file `task-9-late-review.md` is the **off-channel** case (git lead, declares nothing) |
 | `.*diff.*` | famA `write` → `task-1-diff-pkg.md`; famB `patch` → `task-6-diff-notes.md` |
 | `.*test.*out.*` | famA `edit` → `task-1-test-output.txt` |
 | unlisted path = not recognized | famB `echo >> /tmp/not-contract/progress.md`; famD `/tmp/notes/progress.md` |
@@ -42,7 +42,7 @@ Online proof: `.superpowers/sdd-v0081/e2e_v0081.py`.
 | `ruling` | famA heredoc `Ruling: 1A 2A 3A 4A`; famA diff pkg `Ruling:` | — |
 | `parked` | famA `Task 1: complete (review clean, 1 parked).` | famB/famC prose `parked the car` (verb form declares nothing) |
 | `final-review` | famA heredoc `Final review: self-review`; famB tee line | famD prose never reaches it (gate closed) |
-| `minor-deferred` | famA `Task 3: minor (deferred)`; famB `Task 6: minor (deferred)` | — |
+| `minor-deferred` | famA `Task 3: minor (deferred)`; famB `Task 6: minor (deferred)`; famB `Task 8: minor (deferred)` (the review-path positive face) | — |
 | `ledger-identity` | famA `write_file` + heredoc header `# SDD ledger — plan:` | — |
 
 ### `SDD_SCRIPTS` (5 names + the F-T1-R1 costume law)

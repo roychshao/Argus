@@ -187,6 +187,13 @@ def family_b():
     # tee-append channel; NO Task N in the text -> PATH_TASK_N_RE (task-6)
     s.cmd("printf 'Final review: self-review — memory attached\\n' "
           f"| tee -a {PLAN}/task-6-report.md", 40)
+    # F-T3-R1: the `.*review.*` PATH ROW positive face — an append-channel
+    # command ONTO a review path (the row's only earlier corpus face was
+    # famA's `git log >` counterexample, which declares nothing). The
+    # minor-deferred line lands as file-landed under Task 8; the review
+    # path row earns an evidence line WITHOUT any promotion.
+    s.cmd(f"printf 'Task 8: minor (deferred): review notes attached\\n' "
+          f">> {PLAN}/task-8-review.md", 42)
     # channel 1 (patch/new_string) + the .*diff.* path row
     s.tool("patch", {"path": f"{PLAN}/task-6-diff-notes.md",
                      "old_string": "x",
@@ -309,6 +316,12 @@ def check():
                          for r in b[4]["script_runs"]))
     want("B/T6-path-attr", b[6]["status"] == "file-landed", b[6].get("status"))
     want("B/T7-absent", 7 not in b, "off-contract/execute_code declared")
+    want("B/T8-review-path",
+         8 in b and b[8]["status"] == "file-landed"
+         and any(l["kind"] == "minor-deferred"
+                 and "task-8-review.md" in (l.get("path") or "")
+                 for l in b[8]["lines"]),
+         b.get(8, {}).get("status"))
     want("B/T5-unanswered",
          any(r["green"] is None for r in b[5]["script_runs"])
          and b[5]["status"] == "not_observed", b[5]["status"])
