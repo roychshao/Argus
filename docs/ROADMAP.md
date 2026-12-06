@@ -35,7 +35,7 @@ Argus 是一個 **Standalone、Local-first、Agent-Agnostic 的 Observability Pl
 
 ## 目前階段
 
-**目前＝v0.0.6 ✅ ＋ v0.0.6.1 ✅ ＋ v0.0.7 ✅ ＋ v0.0.7.1 ✅（Roy 12/04 親批 tag；此前 v0.0.6/v0.0.6.1 12/03 親批，v0.0.7 以指令書「以 v0.0.7 為基準」措辭視同批准→`c6d9da9`）**（v0.0.7 盤上 614 pytest＋1 skip／417 vitest、e2e_v006（翻轉後）＋e2e_v007 全綠。v0.0.6＝方法論可觀察度深化：step-level／三態／cockpit-rail／驗證線索；v0.0.6.1＝datasource 快捷切換＋讀端窄 CORS；v0.0.7.1＝Superpowers 可觀察度深化：ambiguous 第 5 態／verification 衍生 v2／分級 relations／四徽章 UI／analytics＋e2e_v0071（DoD 10 條）全綠，盤上 734 pytest＋1 skip／495 vitest）。歷版細目見下方版本路線各節（v0.0.1→v0.0.7 全部 ✅）。（細目見「開發管理要求」插版條目）；下一主軸 v0.0.8 Advanced Observability。**未結（非沙箱）**：`docker/CHECKLIST.md` v0.0.3.2／v0.0.4／v0.0.5／v0.0.6／v0.0.7／v0.0.7.1 六段全部 NOT RUN＝Roy host 動作。
+**目前＝v0.0.1→v0.0.8.1 全部 ✅（v0.0.8／v0.0.8.1 Roy 12/06 親批 tag；此前 v0.0.6/6.1 12/03、v0.0.7/7.1 12/04 親批）**（v0.0.7 盤上 614 pytest＋1 skip／417 vitest、e2e_v006（翻轉後）＋e2e_v007 全綠。v0.0.6＝方法論可觀察度深化：step-level／三態／cockpit-rail／驗證線索；v0.0.6.1＝datasource 快捷切換＋讀端窄 CORS；v0.0.7.1＝Superpowers 可觀察度深化：ambiguous 第 5 態／verification 衍生 v2／分級 relations／四徽章 UI／analytics＋e2e_v0071（DoD 10 條）全綠，盤上 734 pytest＋1 skip／495 vitest）。歷版細目見下方版本路線各節（v0.0.1→v0.0.7 全部 ✅）。（細目見「開發管理要求」插版條目）；現行主軸 v0.0.9（in development；v0.0.8=全站英文化＋Advanced Observability 交付後親批）。**未結（非沙箱）**：`docker/CHECKLIST.md` v0.0.3.2／v0.0.4／v0.0.5／v0.0.6／v0.0.7／v0.0.7.1／v0.0.8／v0.0.8.1 八段全部 NOT RUN＝Roy host 動作。
 
 ## 版本路線
 
@@ -213,14 +213,14 @@ Argus 是一個 **Standalone、Local-first、Agent-Agnostic 的 Observability Pl
 
 Owner brief v0.0.7.1.1 評估 Kev-0.8B/4B 能否取代決定性規則做證據判讀。全 360 題（`eval/v00711/` @ `111ffcb`，law-aligned 修訂盤）實測：**RULES 360/360 = 1.000；Kev-0.8B 138/360 = 0.383**，且分歧矩陣 `kev✓rules✗` **= 0**（模型答對集是規則答對集的嚴格子集——零加分），p≥0.8 的自信答 40.6% 錯（不可閾值化），8 題 fabric eslint/tsc banner 全被 prose 騙答 `passed`（reward-hacking 實證）。Kev-4B 本沙箱 INFEASIBLE（bf16 8.3GB>5GB；Q4 投影 ~273h）**未測**，公開發表 .817/.756 亦低於 .90 標竿（引用非實測）。依 brief §3 整合規則落「兩者未達」分支。**裁決＝維持 Deterministic Rules；Kev 不整合；4B 未測登記**——成文化於 ADR-0005（含三條再評估觸發條件）。授權面非阻因：kev repo／權重／Qwen3.5 基座皆 Apache-2.0（已驗）。細目＝`docs/adr/0005-system-one-decision-model-evaluation.md` ＋ `.superpowers/kev-eval/FINAL-REPORT.md`。
 
-### v0.0.8 — Advanced Observability(依賴 v0.0.7)
+### v0.0.8 — Advanced Observability(依賴 v0.0.7)【✅ 已完成 — Roy 12/06 親批，tag `v0.0.8`】
 
 - **Scope**:run duration、token usage(來源有提供時)、tool usage 統計、worker performance、failure analysis、瓶頸辨識、歷史趨勢（跨 runtime 比較連同多 runtime 本體一併延後,見 v0.0.4 改道）。
 - **鐵律**:每項統計標示資料來源與可用性,缺失不虛構。
 - **Acceptance**:所有數字可展開到產生它的 raw/canonical events。
 - **增補(Roy 12/04 開工指令)**:本版另含**進行畫面文字改造**——(1) 全站 UI 文案**全英文**(含後端經 API 上屏之衍生字串);(2) **退場過度括號解釋與小型解釋文字**,語意改由 UI 呈現承載,必要之解釋以後以專門文件承接。既有 version 承諾零重排,本條為附加範疇非替換。設計＝`docs/superpowers/specs/2026-12-04-argus-v008-design.md`(待批)。
 
-### v0.0.8.1 — Superpowers 證據落地（依賴 v0.0.8；插版位=.1 慣例）【proposed — Roy 12/05 令「列到 v0.0.8.1，先把 superpowers 做好才行」】
+### v0.0.8.1 — Superpowers 證據落地（依賴 v0.0.8；插版位=.1 慣例）【✅ 已完成 — Roy 12/06 親批，tag `v0.0.8.1`】
 
 - **動機（Roy 12/05 證據原則）**:「agent 自己講的不算；按 superpowers skill 落地到檔案的才算證據」。verdict/進度宣稱若只存在於聊天文字＝self-reported(恆 not_observed)；存在於 skill 契約產物者＝可對帳之觀察事實。
 - **Scope**:superpowers 兩執行模式（`subagent-driven-development` ∥ `executing-plans`）之 workspace 語法——`.superpowers/sdd/<plan>/` 四件套（brief／report＋fix append／review package／留檔測試輸出）＋ ledger 行語法（`Task N: complete`／`fix round R/5`／`Ruling:`／`parked`／`Final review: self-review`／`minor (deferred)`）；`task-done` 機械完成行（指令＋結果內嵌，失敗不記錄＝最強訊號）辨識；per-phase 證據徽章落 cockpit rail／Methodology 區；每枚章可展開至 raw（寫入事件＋ledger 行本體）。衍生＝決定性語法規則（R15 註冊表紀律，零模型、零工具名硬碼於衍生碼）。

@@ -4,7 +4,7 @@ All versions ship as local annotated tags on branch history (no remote);
 detail per blade lives in `docs/ROADMAP.md` and
 `docs/superpowers/plans/*-ledger.md`.
 
-## v0.0.8.1 — Superpowers Evidence Grounding — 刀群 T1–T3＋微刀 T2f/T2g＋收尾刀 T4（實作完成，待 Roy 批）
+## v0.0.8.1 — Superpowers Evidence Grounding — ✅ Roy 12/06 親批交付（刀群 T1–T3＋微刀 T2f/T2g＋收尾刀 T4）
 
 owner 12/05 核心法則：**agent 自己講的不算證據——superpowers skill 落地在
 contract 檔案裡的才算**。本版＝純 READ 面：query-time 三級證據衍生
@@ -147,7 +147,7 @@ scan 邏輯零變動（derive_sdd_evidence＝query-time 純視圖，不觸 recor
 - ROADMAP v0.0.8 **＋** v0.0.8.1 ✅ 旗**均未翻**——皆待 Roy 批准
   （批准門，本刀不代翻、不 tag、不 merge）。
 
-## v0.0.8 — Advanced Observability ＋ 全站英文化 — 五刀 T1–T5＋收尾刀 T6（實作完成，待 Roy 批）
+## v0.0.8 — Advanced Observability ＋ 全站英文化 — ✅ Roy 12/06 親批交付（五刀 T1–T5＋收尾刀 T6）
 
 統計深化（T2 範圍項逐一補齊）＋全站 UI 文案英文化（前端＋後端上屏字串，
 零括號解釋）；範圍裁決見設計書 §4（Roy 12/04：**1B 2A 3A 4A**）。全部新
