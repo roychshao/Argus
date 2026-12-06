@@ -228,3 +228,114 @@ describe("rail + lanes coexist (§4.1 one model)", () => {
     expect(html).toContain("sp-node");
   });
 });
+
+// ------------------------------------------------- U1 refinement pins
+// v0.0.9 U1 (closing W1 review P3-b/c/d): the honest captions and the
+// dense fan. These are RENDERED pins — the laws live in workflowView,
+// the face must say them in the exact shipped words.
+describe("U1 P3-b — laneless markers are stated by WHY they are laneless", () => {
+  it("a windowless verification_retry gets the laneless sentence, not the ledger one", () => {
+    const html = render(detail({
+      steps: steps([phase("implement", "done", [inst({ seq: 10, event_id: "ev-10", worker_id: "w-impl" })])]),
+      rework: {
+        instances: [{
+          id: "rw-wn0000001", signal: "verification_retry" as const, linkage: "confirmed" as const,
+          target: { check: "test" as const, command: "pytest -q" },
+          attempt_count: 2, first_seq: 2, last_seq: 3,
+          attempts: [at({ seq: 2, event_id: "ev-2", worker_id: "w-ghost" }), at({ seq: 3, event_id: "ev-3", worker_id: "w-ghost" })],
+          evidence: [{ event_id: "ev-3", seq: 3 }],
+        }],
+        summary: { instances: 1, by_signal: { phase_regression: 0, ledger_fix_round: 0, verification_retry: 1 }, confirmed_n: 1, inferred_n: 0 },
+      },
+    }));
+    // attaches to no lane chip, yet the face states it (P3-b was: invisible)
+    expect(html).not.toContain("wf-marker-rw-wn0000001");
+    expect(html).toContain("wf-marker-laneless");
+    expect(html).toContain("1 rework instance does not land on a phase lane from their recorded facts — listed in the Rework section below.");
+    // the ledger sentence is NOT borrowed for it
+    expect(html).not.toContain("wf-marker-runlevel");
+  });
+  it("ledger and laneless markers state in TWO truthful sentences when both ship", () => {
+    const html = render(detail({
+      rework: {
+        instances: [
+          {
+            id: "rw-lf00000002", signal: "ledger_fix_round" as const, linkage: "confirmed" as const,
+            target: { task_n: 3 },
+            attempt_count: 2, first_seq: 1, last_seq: 4,
+            attempts: [at({ seq: 2, event_id: "ev-2" })],
+            evidence: [{ event_id: "ev-2", seq: 2 }],
+          },
+          {
+            id: "rw-wn0000002", signal: "verification_retry" as const, linkage: "inferred" as const,
+            target: { check: "test" as const, command: "pytest -q" },
+            attempt_count: 2, first_seq: 20, last_seq: 21,
+            attempts: [at({ seq: 20, event_id: "ev-20", worker_id: "w-ghost" }), at({ seq: 21, event_id: "ev-21", worker_id: "w-ghost" })],
+            evidence: [{ event_id: "ev-21", seq: 21 }],
+          },
+        ],
+        summary: { instances: 2, by_signal: { phase_regression: 0, ledger_fix_round: 1, verification_retry: 1 }, confirmed_n: 1, inferred_n: 1 },
+      },
+    }));
+    expect(html).toContain("wf-marker-runlevel");
+    expect(html).toContain("1 rework instance attach to task identity, not to a phase lane");
+    expect(html).toContain("wf-marker-laneless");
+    expect(html).toContain("1 rework instance does not land on a phase lane from their recorded facts");
+  });
+});
+
+describe("U1 P3-c — root-stream overlap never reads as parallel workers", () => {
+  const wStage = (name: string, sid: string, a: number, b: number) => ({
+    name, kind: "other" as const, status: "done" as const,
+    started: T(a), ended: T(b),
+    worker: { session_id: sid, model: null, goal: null, summary: null, tools: [], status: "done" as const, tools_total: 0 },
+  });
+  it("run-vs-worker overlap states the interval fact only; worker-vs-worker keeps the parallel sentence", () => {
+    const html = render(detail({
+      stages: [
+        { name: "main", kind: "other", status: "done", started: T(0), ended: T(60), worker: null },
+        wStage("w2", "w2", 30, 90),
+        wStage("w3", "w3", 40, 110),
+      ],
+    }));
+    // run-1 pairs with BOTH workers → stated as overlap, not parallel
+    expect((html.match(/wf-overlap-run-note/g) ?? []).length).toBe(2);
+    expect(html).toContain("Recorded intervals overlap between the run stream and w2");
+    expect(html).toContain("stated as interval overlap, not as parallel workers");
+    // w2 vs w3 are peers → the parallel sentence stays theirs
+    expect(html).toContain("wf-parallel-note");
+    expect(html).toContain("Parallel work observed: w2 and w3 — their recorded intervals overlap.");
+    // the run id never rides the parallel sentence
+    expect(html).not.toMatch(/Parallel work observed: run-1/);
+    expect(html).not.toMatch(/Parallel work observed: .* and run-1/);
+  });
+});
+
+describe("U1 P3-d — clamped dense nodes keep separate hit targets", () => {
+  // seq 1 and 2 both clamp to left 17% (pct 0 and 11): the rear node
+  // must NOT sit inside the front node's box.
+  const dense = render(detail({
+    steps: steps([phase("plan", "done", [
+      inst({ seq: 1, event_id: "ev-1" }),
+      inst({ seq: 2, event_id: "ev-2" }),
+      inst({ seq: 10, event_id: "ev-10" }),
+    ])]),
+  }));
+  it("equal-edge siblings fan vertically in seq order, the lone node keeps its seat", () => {
+    expect(dense).toContain("top:calc(50% - 23px)");
+    expect(dense).toContain("top:calc(50% + 23px)");
+    // the seq-10 node sits alone at its edge — no top override
+    expect(dense).toContain('left:83%"');
+    expect((dense.match(/wf-node-slot/g) ?? []).length).toBe(3);
+  });
+  it("the track grows to hold the fan and the clamped lefts stay truthful", () => {
+    expect(dense).toContain("min-height:92px");
+    // two siblings still read left 17 — placement untouched, only the stack fans
+    expect((dense.match(/left:17%(?:;|")/g) ?? []).length).toBe(2);
+  });
+  it("a non-dense lane draws NO fan (zero style churn for readable rows)", () => {
+    const plain = render(detail({}));
+    expect(plain).not.toContain("top:calc");
+    expect(plain).not.toContain("min-height:92px");
+  });
+});

@@ -216,6 +216,26 @@ describe("retry/rework sequence — linkage grading rides the wire (§4.2)", () 
     expect(v.markers[0].phases).toEqual([]);
     expect(v.unattachedMarkerIds).toEqual(["rw-d"]);
   });
+  it("U1 (P3-b): a verification_retry whose attempts land in NO lane window is laneless too", () => {
+    // Both attempts ride stream w9, which never appears on the rail:
+    // the window law says nothing — the marker must ride the run-level
+    // set so the caption states it, never an invented attach.
+    const v = buildWorkflowView(detail({
+      steps: steps([phase("implement", "done", [inst({ seq: 10, event_id: "ev-10", worker_id: "w2" })])]),
+      rework: { instances: [rw({
+        id: "rw-e", signal: "verification_retry", linkage: "confirmed",
+        target: { check: "test", command: "pytest u" },
+        attempts: [
+          { seq: 2, event_id: "ev-2", worker_id: "w9", outcome: "failed", detail: { check: "test", command: "pytest u", tool: "terminal" } },
+          { seq: 3, event_id: "ev-3", worker_id: "w9", outcome: "passed", detail: { check: "test", command: "pytest u", tool: "terminal" } },
+        ],
+      })], summary: { instances: 1, by_signal: { phase_regression: 0, ledger_fix_round: 0, verification_retry: 1 }, confirmed_n: 1, inferred_n: 0 } },
+    }));
+    expect(v.markers[0].phases).toEqual([]);
+    expect(v.unattachedMarkerIds).toEqual(["rw-e"]);
+    // no lane carries a marker chip for it either
+    expect(v.markers[0]).toMatchObject({ signal: "verification_retry" });
+  });
 });
 
 // ----------------------------------------------------------- task link

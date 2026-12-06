@@ -100,3 +100,86 @@ describe("M-B4 — meta footnote label/value spacing (rendered text)", () => {
     expect(text).toContain(`${META_CAPTION}: Not observed; Completed —`);
   });
 });
+
+// ------------------------------------------- U1 (P3-a): drawer blocks pins
+// The two W1 drawer blocks (PhaseReworkRow / PhaseTasksRow) shipped with
+// ZERO rendered assertions (W1 review P3-a). Exported component-direct
+// pins, SddEvidenceList precedent — the disclaimer copy and the honest
+// empties are component law and must fail a revert.
+import { PhaseReworkRow, PhaseTasksRow } from "./SuperpowersWorkflow";
+import { buildWorkflowView } from "../workflowView";
+import type { WfMarker, WorkflowView } from "../workflowView";
+import type { TaskNode } from "../api";
+
+const mkMarker = (over: Partial<WfMarker> & { id: string }): WfMarker => ({
+  signal: "phase_regression", linkage: "confirmed", attemptCount: 2,
+  targetText: { from: "implement", to: "plan" }, phases: ["plan"],
+  resolution: undefined, ...over,
+});
+
+describe("PhaseReworkRow — the drawer's rework block (rendered)", () => {
+  const draw = (markers: WfMarker[]) =>
+    renderToStaticMarkup(createElement(PhaseReworkRow, { markers, onJumpRework: () => undefined }));
+  it("states the observed absence when the phase carries no marker", () => {
+    expect(draw([])).toContain("No rework instance observed on this phase.");
+  });
+  it("a named-pair marker renders word, count, phases, grade and the jump control", () => {
+    const html = draw([mkMarker({ id: "rw-a" })]);
+    expect(html).toContain('data-testid="sp-rework-rw-a"');
+    expect(html).toContain("Phase regression ×2");
+    expect(html).toContain("implement→plan");
+    expect(html).toContain("Linkage confirmed");
+    expect(html).toContain("Open the Rework section");
+    expect(html).not.toContain("rw-inferred");
+  });
+  it("a window-attached retry (no phase pair) says run-level target, never invents one", () => {
+    const html = draw([mkMarker({ id: "rw-b", targetText: null })]);
+    expect(html).toContain("run-level target");
+  });
+  it("an inferred chain states its grade and muted grammar", () => {
+    const html = draw([mkMarker({ id: "rw-c", linkage: "inferred" })]);
+    expect(html).toContain("rw-inferred");
+    expect(html).toContain("Linkage inferred");
+  });
+});
+
+describe("PhaseTasksRow — the drawer's related-tasks block (rendered)", () => {
+  const base = buildWorkflowView({
+    run_id: "run-1", title: "R", started: "2026-12-06T00:00:00+00:00",
+    methodology: "superpowers", recognition: "recognized", stages: [],
+  } as unknown as RunDetail);
+  const wfWith = (laneTasks: string[]): WorkflowView => ({
+    ...base,
+    lanes: [{
+      phase: "plan", isBootstrap: false, status: "done", span: null,
+      nodes: [], workers: [], timingObserved: true, partial: false,
+      relatedTaskIds: laneTasks,
+    }],
+  });
+  const draw = (detailArg: RunDetail, wf: WorkflowView) =>
+    renderToStaticMarkup(createElement(PhaseTasksRow, { detail: detailArg, wf, phase: "plan" }));
+
+  it("no tasks key -> the run-level honest absence", () => {
+    expect(draw({ run_id: "run-1" } as unknown as RunDetail, wfWith([])))
+      .toContain("No task data observed for this run.");
+  });
+  it("tasks exist but none land in the window -> the stated window-empty", () => {
+    const html = draw({ run_id: "run-1", tasks: { items: [], containment_edges: [] } } as unknown as RunDetail,
+      wfWith([]));
+    expect(html).toContain('data-testid="sp-phase-tasks-empty"');
+    expect(html).toContain("worker windows");
+  });
+  it("a linked task renders its status word, title and the placement disclaimer — never a dependency claim", () => {
+    const t: TaskNode = {
+      task_id: "worker:wa", source_kind: "worker_spawned", run_id: "run-1",
+      status: "done", evidence: [{ event_id: "te-1", run_id: "run-1", seq: 3 }],
+      title: "Draft the plan",
+    };
+    const html = draw({ run_id: "run-1", tasks: { items: [t], containment_edges: [] } } as unknown as RunDetail,
+      wfWith(["worker:wa"]));
+    expect(html).toContain('data-testid="sp-phase-task-worker:wa"');
+    expect(html).toContain("Draft the plan");
+    expect(html).toContain("Timing Not observed");
+    expect(html).toContain("it is not a dependency, and hierarchy comes only from the Task hierarchy section");
+  });
+});

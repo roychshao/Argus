@@ -57,7 +57,7 @@ describe("six-zone anchors (zone roots unchanged from R4)", () => {
   });
 });
 
-describe("V2 six-zone reading order (design §7.2 — review §2 canonical)", () => {
+describe("six-zone reading order (v0.0.9 §5.2: rework+verification before artifacts)", () => {
   // Asserted on the component-USAGE sites: definitions sit earlier in the
   // file, so string-first-match order of data-testids inside component
   // bodies would NOT prove render order. Usage markers each appear once.
@@ -66,9 +66,10 @@ describe("V2 six-zone reading order (design §7.2 — review §2 canonical)", ()
     "<WorkflowBar",      // zone 2 — two-track proportional bar
     "<SuperpowersWorkflow", // zone 3 — methodology carrier (recognized arm)
     "<InterpretationPanel", // zone 3 — evidence drill (both arms)
-    "<ArtifactLane",     // zone 4 — the artifact lane, own zone
-    "<VerificationTable",// zone 5 — rollup + ladder + records loop
+    "<ReworkSection",    // zone 4 — rework + verification outcome evidence
+    "<VerificationTable",
     "<VerificationPanel",
+    "<ArtifactLane",     // zone 5 — the artifact lane, own zone
     "<EventsSection",    // zone 6 — raw events LAST
   ] as const;
   it("the zones mount in Roy's order — one reading column, raw events last", () => {
@@ -82,7 +83,7 @@ describe("V2 six-zone reading order (design §7.2 — review §2 canonical)", ()
   });
   it("each zone hook exists exactly once", () => {
     for (const hook of ["run-overview", "execution-timeline", "methodology-zone",
-                        "artifacts-zone", "verification-zone"]) {
+                        "verification-zone", "artifacts-zone"]) {
       expect((rd.match(new RegExp(`data-testid="${hook}"`, "g")) ?? []).length)
         .toBe(1);
       expect(rd.indexOf(`data-testid="${hook}"`)).toBeGreaterThan(-1);
@@ -90,7 +91,7 @@ describe("V2 six-zone reading order (design §7.2 — review §2 canonical)", ()
     // the five wrapper hooks appear in order inside the return block
     let prev = -1;
     for (const hook of ["run-overview", "execution-timeline", "methodology-zone",
-                        "artifacts-zone", "verification-zone"]) {
+                        "verification-zone", "artifacts-zone"]) {
       const at = rd.indexOf(`data-testid="${hook}"`);
       expect(at, `zone hook ${hook} out of order`).toBeGreaterThan(prev);
       prev = at;
@@ -109,13 +110,14 @@ describe("V2 six-zone reading order (design §7.2 — review §2 canonical)", ()
     // v2-review MINOR-2: the Artifacts heading rides the LANE's own face
     // (laneHeading() in ArtifactLane.tsx), not a Section label here, so the
     // five-label law left a hole. Belt-and-braces: pin the heading string
-    // at its source and the lane mount's position BETWEEN Methodology and
-    // Verification, closing the total order over all six zones.
+    // at its source and the lane mount's position BETWEEN Verification and
+    // Raw Events — v0.0.9 §5.2 moves the outcome-evidence family ABOVE the
+    // lane, closing the total order over all six zones.
     const lane = stripComments(readSrc("./ArtifactLane.tsx"));
     expect(lane).toContain('export function laneHeading(): string { return "Artifacts"; }');
     const laneMount = rd.indexOf("<ArtifactLane");
-    expect(laneMount).toBeGreaterThan(rd.indexOf('label="Methodology"'));
-    expect(laneMount).toBeLessThan(rd.indexOf('label="Verification"'));
+    expect(laneMount).toBeGreaterThan(rd.indexOf('label="Verification"'));
+    expect(laneMount).toBeLessThan(rd.indexOf('label="Raw Events"'));
     // the events stream testid sits after the verification-zone hook:
     expect(rd.indexOf('data-testid="events-page"')).toBeLessThan(rd.length); // once:
     expect((rd.match(/data-testid="events-page"/g) ?? []).length).toBe(1);
@@ -138,15 +140,15 @@ describe("V2 six-zone reading order (design §7.2 — review §2 canonical)", ()
   it("the rail gate still routes through railRows(detail) only (v0.0.6 law intact)", () => {
     expect(rd).toMatch(/railRows\(detail\)/);
   });
-  it("zones 3/5 facet split — methodology facets vs verification faces, one family one zone", () => {
+  it("zones 3/4 facet split — methodology facets vs verification faces, one family one zone", () => {
     expect(rd).toContain('data-testid="methodology-rail"');
     const vZone = rd.indexOf('data-testid="verification-zone"');
     const mUse = rd.indexOf("<RelationsBlock");
     expect(mUse).toBeGreaterThan(-1);
     expect(rd.indexOf("<CompletenessBlock")).toBeLessThan(vZone);
     expect(mUse).toBeLessThan(vZone);          // relations -> zone 3
-    expect(rd.indexOf("<VerificationTable")).toBeGreaterThan(vZone); // table -> zone 5
-    expect(rd.indexOf("<LadderBlock")).toBeGreaterThan(vZone);       // ladder -> zone 5
+    expect(rd.indexOf("<VerificationTable")).toBeGreaterThan(vZone); // table -> zone 4
+    expect(rd.indexOf("<LadderBlock")).toBeGreaterThan(vZone);       // ladder -> zone 4
     expect(rd).toContain("verificationLadderRows(");
     expect(rd).toContain("verificationStatusCounts(");
   });

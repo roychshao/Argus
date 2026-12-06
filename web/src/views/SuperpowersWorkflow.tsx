@@ -651,7 +651,12 @@ function StepLayerList({ row, ds, detail }:
 // step evidence, stated in words as placement, never as a dependency or
 // a containment edge (§2.1/§4.1 red lines; the tasksModel tree stays the
 // sole containment face).
-function PhaseReworkRow({ markers, onJumpRework }:
+// exported for U1 DOM pins (closing W1 review P3-a; SddEvidenceList /
+// pdurBadge precedent): the drawer's rendered copy — the rework rows,
+// the disclaimer sentence and the honest empties — is component law,
+// pinned here directly because drawer-open state is unreachable
+// through renderToStaticMarkup (no event loop).
+export function PhaseReworkRow({ markers, onJumpRework }:
   { markers: WfMarker[]; onJumpRework: () => void }) {
   if (markers.length === 0) {
     return <p className="sp-hintline">No rework instance observed on this phase.</p>;
@@ -678,7 +683,7 @@ function PhaseReworkRow({ markers, onJumpRework }:
   );
 }
 
-function PhaseTasksRow({ detail, wf, phase }:
+export function PhaseTasksRow({ detail, wf, phase }:
   { detail: RunDetailData; wf: WorkflowView; phase: string }) {
   const lane = [...wf.lanes, ...wf.meta].find((l) => l.phase === phase);
   if (!detail.tasks) {

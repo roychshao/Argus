@@ -66,14 +66,14 @@ describe("RunDetail integration — static card replaced, both arms mount", () =
     expect(m, "ds-guarded single mount missing").toBeTruthy();
     // V2 pin-refresh (design §7.2): the R4 order (lane BEFORE
     // <InterpretationPanel) encoded the old flow-column topology. Review
-    // §2 makes Artifacts its OWN zone AFTER the methodology zone, so the
-    // lane's usage now sits BETWEEN the methodology-zone and
-    // verification-zone hooks. The surviving law: single, ds-guarded,
+    // §2 makes Artifacts its OWN zone. v0.0.9 §5.2 pin-refresh: the
+    // outcome-evidence (rework + verification) family now reads BEFORE
+    // the artifact lane, so the lane's usage sits AFTER the
+    // verification-zone hook. The surviving law: single, ds-guarded,
     // outside any rail/generic branch.
     const mountAt = rd.indexOf("<ArtifactLane");
     expect(mountAt).toBeGreaterThan(0);
-    expect(mountAt).toBeGreaterThan(rd.indexOf('data-testid="methodology-zone"'));
-    expect(mountAt).toBeLessThan(rd.indexOf('data-testid="verification-zone"'));
+    expect(mountAt).toBeGreaterThan(rd.indexOf('data-testid="verification-zone"'));
   });
 });
 
