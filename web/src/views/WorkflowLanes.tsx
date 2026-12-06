@@ -35,6 +35,10 @@ import {
 import { StatusChip } from "./shared";
 import { shortId } from "../evidence";
 
+// One stacked fan row, in px: the node chip floor is --touch-min (40px)
+// plus 6px breathing room so equal-edge siblings never share a box.
+const NODE_FAN_STEP = 46;
+
 // The §4.2 states as SHAPES (shape + the existing WORD — color is never
 // the sole channel; interrupted / timed-out / unanswered never fold into
 // the other faces, §5.3 wording law).
@@ -127,6 +131,27 @@ function LaneRow({ lane, view, selectedPhase, onSelect }:
   { lane: WfLane; view: WorkflowView; selectedPhase: string | null; onSelect: (p: string) => void }) {
   const laneMarkers = view.markers.filter((m) => m.phases.includes(lane.phase));
   const min = view.minSeq; const max = view.maxSeq;
+  // U1 (W1 review P3-d): several dense seq clusters clamp to the SAME
+  // left edge; a flat stack lets the front slot's subtree swallow the
+  // rear buttons' hit targets. Nodes sharing a clamped edge therefore
+  // stagger VERTICALLY, in seq order — positions on the sequence axis
+  // stay exactly the truth (the clamp is untouched), only equal-edge
+  // siblings fan out so every chip keeps its own clickable box. The
+  // track grows to hold the fan; collision stays 0.
+  const placed = lane.nodes.map((n) => ({
+    n, left: Math.min(Math.max(seqPct(n.seq, min, max), 17), 83),
+  }));
+  const totals: Record<number, number> = {};
+  for (const p of placed) {
+    totals[p.left] = (totals[p.left] ?? 0) + 1;
+  }
+  const fan = placed.map((p, i) => {
+    const k = totals[p.left] ?? 1;
+    // index inside the shared-edge bucket, in seq order
+    const j = placed.slice(0, i).filter((q) => q.left === p.left).length;
+    return { ...p, dy: k > 1 ? (j - ((k - 1) / 2)) * NODE_FAN_STEP : 0 };
+  });
+  const fanTallest = placed.reduce((m, p) => Math.max(m, totals[p.left] ?? 1), 1);
   return (
     <div className={`wf-lane${selectedPhase === lane.phase ? " wf-lane-selected" : ""}${lane.isBootstrap ? " wf-lane-dim" : ""}`}
          data-testid={`wf-lane-${lane.phase}`} role="group" aria-label={`Phase lane ${lane.phase}`}>
@@ -135,21 +160,16 @@ function LaneRow({ lane, view, selectedPhase, onSelect }:
         <span className="wf-lane-name truncate-1" title={lane.phase}>{lane.phase}</span>
         {lane.status === "unobserved" && <span className="wf-lane-word">{PHASE_UNOBSERVED_TEXT}</span>}
       </div>
-      <div className="wf-lane-track">
+      <div className="wf-lane-track"
+           style={fanTallest > 1 ? { minHeight: `${fanTallest * NODE_FAN_STEP}px` } : undefined}>
         <span aria-hidden className="wf-seq-line" />
-        {lane.nodes.map((n) => {
-          const pct = seqPct(n.seq, min, max);
-          // Edge clamp into the chip box: a slot is at most 34% of the
-          // track (theme cap) and center-anchored, so left in [17,83]
-          // keeps every node fully painted inside the track. Order is
-          // preserved — a clamp is monotone, never a re-derivation.
-          const left = Math.min(Math.max(pct, 17), 83);
-          return (
-            <span key={n.event_id} className="wf-node-slot" style={{ left: `${left}%` }}>
-              <NodeChip node={n} selected={selectedPhase === n.phase} onSelect={onSelect} />
-            </span>
-          );
-        })}
+        {fan.map(({ n, left, dy }) => (
+          <span key={n.event_id} className="wf-node-slot"
+                style={{ left: `${left}%`,
+                         ...(dy !== 0 ? { top: `calc(50% ${dy > 0 ? "+" : "-"} ${Math.abs(dy)}px)` } : {}) }}>
+            <NodeChip node={n} selected={selectedPhase === n.phase} onSelect={onSelect} />
+          </span>
+        ))}
         {lane.nodes.length === 0 && (
           <span className="wf-lane-none" data-testid={`wf-lane-empty-${lane.phase}`}>
             {lane.isBootstrap ? BOOTSTRAP_NOTE : "No marker observations on this lane"}
@@ -188,6 +208,12 @@ export default function WorkflowLanes({ detail, selectedPhase, onSelect }:
   if (!view.observed || !railRows(detail)) return null; // honest: no flow fabricated
 
   const timedWorkers = view.workerLanes.filter((l) => l.timed);
+  // U1 (W1 review P3-c): the RUN stream overlaps every worker stream
+  // that ran during it — factual, but "parallel work observed: root and
+  // worker" reads like containment or a false parallel claim. Root-side
+  // pairs therefore state the interval overlap only; two NON-root
+  // workers keep the parallel sentence (their streams are peers).
+  const rootWorkers = new Set(view.workerLanes.filter((l) => l.isRoot).map((l) => l.worker));
   const spanStarts = timedWorkers.flatMap((l) => l.bars.map((b) => b.started).filter(Boolean) as string[]);
   const spanEnds = timedWorkers.flatMap((l) => l.bars.map((b) => b.ended ?? b.started).filter(Boolean) as string[]);
   const t0 = spanStarts.length ? Math.min(...spanStarts.map((s) => Date.parse(s))) : null;
@@ -281,11 +307,18 @@ export default function WorkflowLanes({ detail, selectedPhase, onSelect }:
           Parallelism not established — worker rows are listed in chronological order without parallel lanes.
         </p>
       )}
-      {view.parallelPairs.map((p) => (
-        <p className="wf-cap" key={`${p.a}:${p.b}`} data-testid="wf-parallel-note">
-          Parallel work observed: {shortId(p.a)} and {shortId(p.b)} — their recorded intervals overlap.
-        </p>
-      ))}
+      {view.parallelPairs.map((p) => {
+        const withRoot = rootWorkers.has(p.a) || rootWorkers.has(p.b);
+        return withRoot ? (
+          <p className="wf-cap" key={`${p.a}:${p.b}`} data-testid="wf-overlap-run-note">
+            Recorded intervals overlap between the run stream and {shortId(rootWorkers.has(p.a) ? p.b : p.a)} — stated as interval overlap, not as parallel workers.
+          </p>
+        ) : (
+          <p className="wf-cap" key={`${p.a}:${p.b}`} data-testid="wf-parallel-note">
+            Parallel work observed: {shortId(p.a)} and {shortId(p.b)} — their recorded intervals overlap.
+          </p>
+        );
+      })}
       <div className="wf-workers">
         {view.workerLanes.map((l) => (
           <div className="wf-wo-lane" key={l.worker} data-testid={`wf-worker-${l.worker}`}>
@@ -313,13 +346,31 @@ export default function WorkflowLanes({ detail, selectedPhase, onSelect }:
         ))}
       </div>
 
-      {/* the run-level markers the lanes cannot place (ledger fix rounds
-          name task numbers, not phases) — stated, never hidden */}
-      {view.unattachedMarkerIds.length > 0 && (
-        <p className="wf-cap" data-testid="wf-marker-runlevel">
-          {view.unattachedMarkerIds.length} rework instance{view.unattachedMarkerIds.length === 1 ? "" : "s"} attach to task identity, not to a phase lane — listed in the Rework section below.
-        </p>
-      )}
+      {/* the run-level markers the lanes cannot place — stated, never
+          hidden. U1 (W1 review P3-b) splits the truth by WHY they are
+          laneless: ledger fix rounds name a task identity; every other
+          laneless marker records no attempt window inside any lane. */}
+      {(() => {
+        const byId = new Map(view.markers.map((m) => [m.id, m]));
+        const ledgerN = view.unattachedMarkerIds.filter(
+          (id) => byId.get(id)?.signal === "ledger_fix_round").length;
+        const otherN = view.unattachedMarkerIds.length - ledgerN;
+        const plural = (n: number) => `${n} rework instance${n === 1 ? "" : "s"}`;
+        return (
+          <>
+            {ledgerN > 0 && (
+              <p className="wf-cap" data-testid="wf-marker-runlevel">
+                {plural(ledgerN)} attach to task identity, not to a phase lane — listed in the Rework section below.
+              </p>
+            )}
+            {otherN > 0 && (
+              <p className="wf-cap" data-testid="wf-marker-laneless">
+                {plural(otherN)} {otherN === 1 ? "does" : "do"} not land on a phase lane from their recorded facts — listed in the Rework section below.
+              </p>
+            )}
+          </>
+        );
+      })()}
 
       <div className="wf-legend" aria-label="Workflow lanes legend">
         <span className="sp-legend-item"><span aria-hidden className="wf-seq-line wf-legend-line" />Sequence continuation — order only</span>

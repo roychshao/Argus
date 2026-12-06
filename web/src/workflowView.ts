@@ -118,7 +118,14 @@ export interface WorkflowView {
   lanes: WfLane[];             // workflow lanes, rail order (bootstrap rides first, dimmed)
   meta: WfLane[];              // reserved meta rows, outside order
   markers: WfMarker[];         // rail-attaching rework markers, wire order
-  unattachedMarkerIds: string[]; // lane-1 markers: run-level face only
+  /** markers NO lane can place from their own recorded facts — a
+   *  ledger fix round names a task number, never a phase, and a
+   *  verification_retry whose attempt windows land outside every
+   *  stream's lane windows attaches nowhere. U1 (W1 review P3-b): the
+   *  set covers ALL laneless markers so the run-level caption can be
+   *  truthful on both arms; the instances still ride the run-level
+   *  Rework face, never a lane. */
+  unattachedMarkerIds: string[];
   workerLanes: WfWorkerLane[]; // from the stage face's worker attribution
   parallelPairs: WfParallelPair[]; // OVERLAPPING OBSERVED intervals only
   parallelismStated: boolean;  // worker lanes exist
@@ -231,9 +238,12 @@ export function buildWorkflowView(detail: RunDetail): WorkflowView {
       }
       phases = [...hits];
     }
-    // lane 1 (ledger fix rounds) names a task number, never a phase:
-    // it attaches nowhere here and rides the run-level face.
-    if (phases.length === 0 && inst.signal === "ledger_fix_round") {
+    // U1 (W1 review P3-b): ANY marker that lands on no lane rides the
+    // run-level caption — the ledger round (names a task number, never
+    // a phase) AND a verification_retry whose attempts fall in no
+    // window AND a regression whose named phases the rail does not
+    // have. Nothing is hidden on the lanes face, nothing is invented.
+    if (phases.length === 0) {
       unattachedMarkerIds.push(inst.id);
     }
     markers.push({

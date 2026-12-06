@@ -130,9 +130,10 @@ describe("structure / DOM anchors", () => {
   it("RunDetail mounts the panel OUTSIDE the rail/generic ternary (both arms)", () => {
     const code = stripComments(readSrc("../views/RunDetail.tsx"));
     expect((code.match(/<VerificationPanel detail=\{detail\} \/>/g) ?? []).length).toBe(1);
-    // the mount sits AFTER the ArtifactLane mount (both are below/outside
-    // the ternary) and is never conditioned on `rail`:
-    expect(code.indexOf("<VerificationPanel")).toBeGreaterThan(
+    // v0.0.9 §5.2 pin-refresh: the mount sits BEFORE the ArtifactLane
+    // mount (outcome evidence reads above the outputs lane; both stay
+    // below/outside the ternary) and is never conditioned on `rail`:
+    expect(code.indexOf("<VerificationPanel")).toBeLessThan(
       code.indexOf("<ArtifactLane"));
     expect(code).not.toMatch(/rail && <VerificationPanel|!rail && <VerificationPanel/);
     // the retired static zone-5 card is GONE (the panel replaces it):

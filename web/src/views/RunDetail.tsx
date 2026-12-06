@@ -954,18 +954,12 @@ export default function RunDetail({ runId, invalidateSignal, datasourceEndpoint 
         </Section>
       </div>
 
-      {/* zone 4 — Artifacts: its OWN zone now (R4 shipped it as a sub-block
-          of the events flow column — review §2: actual outputs get real
-          prominence). The lane's ds-sect heading IS the zone label: one
-          heading carrier, and the three-state machine is UNTOUCHED. */}
-      <div data-testid="artifacts-zone">
-        {ds[0] && <ArtifactLane ds={ds[0]} detail={detail} />}
-      </div>
-
-      {/* zone 5 — Verification: results + evidence in ONE family — the
-          five-state rollup TABLE and the adapter-evidence ladder relocate
-          from the old methodology rail, beside the records loop. Each face
-          reads its own pinned model; no fact family renders twice.
+      {/* zone 4 — Verification: v0.0.9 §5.2 reading order places the
+          rework/verification outcome-evidence family BEFORE artifacts.
+          Results + evidence stay ONE family — the five-state rollup
+          TABLE and the adapter-evidence ladder ride beside the records
+          loop. Each face reads its own pinned model; no fact family
+          renders twice.
           v0.0.9 W1 (§3.3, routed by the H2-ledger F-2 note): the run-level
           Rework section rides THIS family — verification and rework are
           one outcome-evidence story, and the section is fact-gated on the
@@ -980,6 +974,16 @@ export default function RunDetail({ runId, invalidateSignal, datasourceEndpoint 
             <VerificationPanel detail={detail} />
           </div>
         </Section>
+      </div>
+
+      {/* zone 5 — Artifacts: its OWN zone (R4 shipped it as a sub-block
+          of the events flow column — review §2: actual outputs get real
+          prominence). The lane's ds-sect heading IS the zone label: one
+          heading carrier, and the three-state machine is UNTOUCHED.
+          v0.0.9 §5.2: the lane reads AFTER the rework/verification
+          evidence — outputs are the detail layer, outcomes the story. */}
+      <div data-testid="artifacts-zone">
+        {ds[0] && <ArtifactLane ds={ds[0]} detail={detail} />}
       </div>
 
       {/* zone 6 — Raw Events LAST: the bottom-layer fact stream (paged

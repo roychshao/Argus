@@ -1,0 +1,88 @@
+Argus v0.0.9 knife U1 — §5 UI refinement + W1 P3 closes: RENDERED evidence
+Generated: 2026-12-06, deterministic rerun of
+  docs/evidence/v009-u1/u1_shots.py (in the U1 worktree)
+
+Commit pins
+  Base: a6a7db3 (branch base = v0.0.8 + v0.0.8.1 + the D/H/N/W1 ships).
+  AFTER pass: v0.0.9-u1 @ the U1 commit — web/dist built from THIS tree
+  (npm run build green: tsc clean, vitest 962 passed = baseline 948 + 14
+  new pins, zero pin loss). Scope web/ ONLY: git diff a6a7db3 -- argus/
+  contracts/ tests/ == 0 lines (zero backend diff; the wire never moved).
+  Branch: v0.0.9-u1 (never merged, no tags, no approval flags flipped).
+
+Harness pattern: the established blade one (w1_shots.py / n1_shots.py) —
+real uvicorn on the worktree code, demo seed 42, the sdd_home corpus
+through the real /ingest door, the built dist. The three U1 probe runs
+ride the ingest DOOR function with the K1 wire recipe (canonical events +
+_raw_twins exit-code twins — _raw_twins is a private door key by contract
+R-G, never a wire field). /tmp is at capacity on this host: ALL scratch
+(serve.py, argus.db, browser TMPDIR) lives under /workspace/.u1-live.
+
+Data (seed 42 + sdd_home + 3 probes):
+  hierarchy+workflow run  demo-42-r01 (recognized superpowers; tasks 5;
+                            rework 1 phase_regression; 6 stages)
+  empty-rework run        demo-42-r02 (steps, no rework key -> "No rework
+                            observed." face; "Parallelism not established")
+  ledger-caption run      v0081-famA (1 ledger_fix_round -> the UNCHANGED
+                            "attach to task identity" sentence, pin intact)
+  probe u1-laneless       failed->re-run pytest pair BEFORE the run's
+                            first marker -> the verification_retry lands
+                            in NO lane window -> the NEW laneless caption
+                            "1 rework instance does not land on a phase
+                            lane from their recorded facts" (W1 review
+                            P3-b close; the ledger WHY never borrowed).
+  probe u1-para           two PEER worker streams with strictly
+                            overlapping recorded intervals -> "Parallel
+                            work observed: w-a and w-b" (true peers) while
+                            each root-vs-worker pair reads ONLY "Recorded
+                            intervals overlap between the run stream and
+                            w-a" (W1 review P3-c close; the parallel
+                            sentence never names the run id).
+  probe u1-dense          four same-phase marker occurrences clamped to
+                            left 17% -> they FAN vertically in seq order
+                            (-69/-23/+23/+69px, track grows to 184px);
+                            pairwise node-box collision 0; ALL five dense
+                            chips open the phase drawer by real MOUSE
+                            clicks (W1 review P3-d close).
+
+The §5.4 seven-face matrix (instruction 2026-12-06 §5.4):
+  face 1 dashboard desktop + mobile  u1-01-dashboard-1440.png,
+                                     u1-01b-dashboard-390.png
+  face 2 Run Detail hierarchy+workflow  u1-02-rundetail-1440.png
+  face 3 expanded task detail/provenance  u1-03-task-provenance-1440.png
+  face 4 expanded rework attempt sequence  u1-04-rework-expanded-1440.png
+        (u1-04b-drawer-1440.png — phase drawer with the W1 blocks)
+  face 5 workflow parallel work + dependencies  u1-05-parallel-lanes-1440.png
+        (u1-05b-dense-fan-1440.png — the P3-d vertical fan)
+  face 6 partial/empty states  u1-06-laneless-caption-1440.png,
+                               u1-07-empty-partial-1440.png
+  face 7 narrow mobile layout  u1-07-narrow-390.png, u1-07b-narrow-360.png
+  width matrix on demo-42-r01  u1-08-all_{1440,1024,768,390,360}.png
+
+Vision review (the §5.4 "review screenshots" leg): the P3-d dense fan
+(u1-05b) and the P3-b laneless caption (u1-06) were additionally read
+back by the vision channel — no overlapping chips, the clamped chips
+stack vertically with readable separation, the standing sentences quote
+verbatim, and the only truncation is the single-layer ellipsis law
+(never a collision). The two dashboard/Run-Detail full-page reads timed
+out at the vision endpoint (external flakiness, not a page problem);
+their geometry claims stand on the machine legs below.
+
+Legs (facts_u1.json): 60 PASS, 0 RED. Machine assertions include:
+  §5.2 reading order: zone y(m) < y(v) < y(a) < y(raw) on the live page;
+  §5.3 zero horizontal overflow at 1440/1024/768/390/360 (document +
+  lanes/rework/hierarchy zones, truncate-1 spans and the documented rail
+  sub-40px exception band excluded by rule); 40px touch floor outside
+  the exception band; the list face carries 390/360 with the lane band
+  hidden (zero JS width branches); a11y node focus/Enter/Escape cycle;
+  P3-b: the laneless caption renders its exact sentence, the ledger
+  sentence is never borrowed, the retry claims no lane chip, and famA's
+  ledger caption ships byte-identical (zero pin loss); P3-c: 1 peer
+  parallel note + 2 run-overlap notes, the parallel sentence never names
+  the run id; P3-d: 5 dense nodes, 0 overlapping pairs, 5/5 mouse-click
+  drawer opens.
+
+Files
+  u1_shots.py                       the rerunnable harness
+  facts_u1.json                     machine-readable legs (red == [])
+  u1-0*.png / u1-05b / u1-08-all_*  the §5.4 matrix (named above)
