@@ -329,13 +329,68 @@ describe("U1 P3-d — clamped dense nodes keep separate hit targets", () => {
     expect((dense.match(/wf-node-slot/g) ?? []).length).toBe(3);
   });
   it("the track grows to hold the fan and the clamped lefts stay truthful", () => {
-    expect(dense).toContain("min-height:92px");
+    // U1 fix round (P3-2): the height rides a CLASS + custom property so
+    // the stacked-mobile CSS override can win — never an inline min-height.
+    expect(dense).toContain("wf-lane-track-fan");
+    expect(dense).toContain("--wf-fan-rows:2");
+    expect(dense).not.toContain("min-height:92px");
     // two siblings still read left 17 — placement untouched, only the stack fans
     expect((dense.match(/left:17%(?:;|")/g) ?? []).length).toBe(2);
   });
   it("a non-dense lane draws NO fan (zero style churn for readable rows)", () => {
     const plain = render(detail({}));
     expect(plain).not.toContain("top:calc");
-    expect(plain).not.toContain("min-height:92px");
+    expect(plain).not.toContain("wf-lane-track-fan");
+    expect(plain).not.toContain("--wf-fan-rows");
+  });
+});
+
+describe("U1 fix round P2-1 — the fan buckets on PROXIMITY, not exact edge equality", () => {
+  // The demo-42-r01 shape: four NEAR-edge siblings (22/30/32/35 — deltas
+  // 8/2/3, none EXACTLY equal) in one lane. v0.0.9-U1 fanned only bit-equal
+  // clamped edges and these 18-collision-pair boxes shipped; the law is now
+  // one chip footprint (NODE_FAN_NEAR_PCT = 34% = the .wf-node-slot
+  // max-width cap), so a near-edge cluster fans on separate rows.
+  const near = render(detail({
+    steps: steps([phase("plan", "done", [
+      inst({ seq: 10, event_id: "ev-10" }),
+      inst({ seq: 13, event_id: "ev-13" }),
+      inst({ seq: 14, event_id: "ev-14" }),
+      inst({ seq: 15, event_id: "ev-15" }),
+      // a far node (delta >= 34 to every cluster member) shares row 0
+      inst({ seq: 30, event_id: "ev-30" }),
+    ])]),
+  }));
+  it("near-edge siblings with UNEQUAL lefts still fan apart vertically", () => {
+    // one proximity cluster, 4 first-fit rows, seq-ordered and centred:
+    // dy = -69/-23/+23/+69 — every row appears in the shipped markup.
+    expect(near).toContain("top:calc(50% - 69px)");
+    expect(near).toContain("top:calc(50% - 23px)");
+    expect(near).toContain("top:calc(50% + 23px)");
+    expect(near).toContain("top:calc(50% + 69px)");
+  });
+  it("no two nodes sharing a row sit within one chip footprint of each other", () => {
+    // The collision-free law per PAIR: separated on at least one axis —
+    // >= 34% on the sequence axis (the slot max-width cap, so the boxes
+    // cannot touch at ANY width) or >= 46px on the vertical (row step).
+    const slots = [...near.matchAll(/class="wf-node-slot" style="left:(\d+)%(?:;top:calc\(50% ([+-]) (\d+)px\))?"/g)]
+      .map((m) => ({ left: Number(m[1]), dy: m[2] ? Number(m[3]) * (m[2] === "-" ? -1 : 1) : 0 }));
+    expect(slots.length).toBe(5);
+    for (let i = 0; i < slots.length; i++)
+      for (let j = i + 1; j < slots.length; j++)
+        expect(
+          Math.abs(slots[i].left - slots[j].left) >= 34
+          || Math.abs(slots[i].dy - slots[j].dy) >= 46,
+        ).toBe(true);
+  });
+  it("a node a full footprint clear of the cluster keeps its seat — no fan rows invented", () => {
+    // seq 30 sits left 83 (clamped), delta 58 to the cluster head: its own
+    // singleton cluster, dy 0, at the vertical centre like every readable row.
+    const slots = [...near.matchAll(/class="wf-node-slot" style="left:(\d+)%(?:;top:calc\(50% ([+-]) (\d+)px\))?"/g)]
+      .map((m) => ({ left: Number(m[1]), dy: m[2] ? Number(m[3]) * (m[2] === "-" ? -1 : 1) : 0 }));
+    const far = slots.find((s) => s.left === 83)!;
+    expect(far.dy).toBe(0); // no top override — the plain seat
+    expect(near).toContain("wf-lane-track-fan");
+    expect(near).toContain("--wf-fan-rows:4");
   });
 });

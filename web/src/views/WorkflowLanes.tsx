@@ -22,7 +22,7 @@
 //    links. Keyboard: every node and row is a real button. Narrow and
 //    dense layouts degrade through CSS — the zero-JS-width-branch rule
 //    holds; nothing here measures the viewport.
-import { useMemo } from "react";
+import { useMemo, type CSSProperties } from "react";
 import type { RunDetail as RunDetailData } from "../api";
 import type { WorkflowView, WfGlyph, WfLane, WfNode } from "../workflowView";
 import { buildWorkflowView, seqPct, wfPhaseGlyph } from "../workflowView";
@@ -36,8 +36,15 @@ import { StatusChip } from "./shared";
 import { shortId } from "../evidence";
 
 // One stacked fan row, in px: the node chip floor is --touch-min (40px)
-// plus 6px breathing room so equal-edge siblings never share a box.
+// plus 6px breathing room so siblings sharing space never share a box.
 const NODE_FAN_STEP = 46;
+// The fan threshold in placement units (track %): .wf-node-slot is capped
+// at max-width 34% (theme.css), so a chip reaches at most 17% on either
+// side of its centre — two centres at least this far apart CANNOT overlap
+// at ANY viewport. Proximity, not exact edge equality: demo-42-r01 (U1
+// review P2-1) showed near-edge clusters 2-12% apart colliding on one
+// row. Zero JS width branching: the law is the CSS cap, never a measure.
+const NODE_FAN_NEAR_PCT = 34;
 
 // The §4.2 states as SHAPES (shape + the existing WORD — color is never
 // the sole channel; interrupted / timed-out / unanswered never fold into
@@ -131,27 +138,43 @@ function LaneRow({ lane, view, selectedPhase, onSelect }:
   { lane: WfLane; view: WorkflowView; selectedPhase: string | null; onSelect: (p: string) => void }) {
   const laneMarkers = view.markers.filter((m) => m.phases.includes(lane.phase));
   const min = view.minSeq; const max = view.maxSeq;
-  // U1 (W1 review P3-d): several dense seq clusters clamp to the SAME
-  // left edge; a flat stack lets the front slot's subtree swallow the
-  // rear buttons' hit targets. Nodes sharing a clamped edge therefore
-  // stagger VERTICALLY, in seq order — positions on the sequence axis
-  // stay exactly the truth (the clamp is untouched), only equal-edge
-  // siblings fan out so every chip keeps its own clickable box. The
-  // track grows to hold the fan; collision stays 0.
+  // U1 fix round (review P2-1): the W1 fan bucketed on EXACT equal
+  // clamped edges, so demo-42-r01's near-edge clusters (plan 22/30/32/35)
+  // still collided 18 boxes deep. The bucket law is now PROXIMITY: a node
+  // chains into its seq-neighbour's cluster while the left delta is under
+  // one chip footprint (NODE_FAN_NEAR_PCT), and inside a cluster a greedy
+  // first-fit keeps every chip's box to itself. Positions on the sequence
+  // axis stay exactly the truth (the clamp is untouched); only crowded
+  // siblings fan out. The track grows to hold the fan; pairwise node-box
+  // collision stays 0 — now measured on the flagship run itself.
   const placed = lane.nodes.map((n) => ({
     n, left: Math.min(Math.max(seqPct(n.seq, min, max), 17), 83),
   }));
-  const totals: Record<number, number> = {};
-  for (const p of placed) {
-    totals[p.left] = (totals[p.left] ?? 0) + 1;
+  const fan = placed.map((p) => ({ ...p, dy: 0 }));
+  let fanTallest = 1;
+  {
+    // proximity clusters over seq-adjacent deltas (lane.nodes is seq-ordered)
+    const clusters: number[][] = placed.length ? [[0]] : [];
+    for (let i = 1; i < placed.length; i++) {
+      const c = clusters[clusters.length - 1];
+      if (placed[i].left - placed[c[c.length - 1]].left >= NODE_FAN_NEAR_PCT) clusters.push([i]);
+      else c.push(i);
+    }
+    for (const c of clusters) {
+      const rows: number[][] = [];
+      const rowOf: number[] = [];
+      for (const i of c) {
+        let r = 0;
+        while (r < rows.length
+               && rows[r].some((L) => Math.abs(placed[i].left - L) < NODE_FAN_NEAR_PCT)) r++;
+        (rows[r] ??= []).push(placed[i].left);
+        rowOf[i] = r;
+      }
+      fanTallest = Math.max(fanTallest, rows.length);
+      if (rows.length > 1) // a lone node keeps its seat at 50%
+        for (const i of c) fan[i].dy = (rowOf[i] - (rows.length - 1) / 2) * NODE_FAN_STEP;
+    }
   }
-  const fan = placed.map((p, i) => {
-    const k = totals[p.left] ?? 1;
-    // index inside the shared-edge bucket, in seq order
-    const j = placed.slice(0, i).filter((q) => q.left === p.left).length;
-    return { ...p, dy: k > 1 ? (j - ((k - 1) / 2)) * NODE_FAN_STEP : 0 };
-  });
-  const fanTallest = placed.reduce((m, p) => Math.max(m, totals[p.left] ?? 1), 1);
   return (
     <div className={`wf-lane${selectedPhase === lane.phase ? " wf-lane-selected" : ""}${lane.isBootstrap ? " wf-lane-dim" : ""}`}
          data-testid={`wf-lane-${lane.phase}`} role="group" aria-label={`Phase lane ${lane.phase}`}>
@@ -160,8 +183,8 @@ function LaneRow({ lane, view, selectedPhase, onSelect }:
         <span className="wf-lane-name truncate-1" title={lane.phase}>{lane.phase}</span>
         {lane.status === "unobserved" && <span className="wf-lane-word">{PHASE_UNOBSERVED_TEXT}</span>}
       </div>
-      <div className="wf-lane-track"
-           style={fanTallest > 1 ? { minHeight: `${fanTallest * NODE_FAN_STEP}px` } : undefined}>
+      <div className={`wf-lane-track${fanTallest > 1 ? " wf-lane-track-fan" : ""}`}
+           style={fanTallest > 1 ? ({ "--wf-fan-rows": String(fanTallest) } as CSSProperties) : undefined}>
         <span aria-hidden className="wf-seq-line" />
         {fan.map(({ n, left, dy }) => (
           <span key={n.event_id} className="wf-node-slot"

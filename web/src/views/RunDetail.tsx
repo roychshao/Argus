@@ -33,14 +33,15 @@
 //      anchors) and the rail's facets (Relations + Evidence completeness)
 //      relocate here — the facet sub-column uses the SAME container-query
 //      split face (>=900px flow | rail) the R4 page shipped.
-//   4. Artifacts          — the three-state ArtifactLane (data | write-
-//      calls-silent | empty) is its OWN zone now (state machine UNTOUCHED,
-//      its ds-sect heading IS the zone label — one heading carrier).
-//   5. Verification       — results + evidence together: the rail's
+//   4. Verification       — results + evidence together: the rail's
 //      five-state verification TABLE (rollup face) and the ladder
 //      (adapter-evidence face) relocate here beside the records loop
 //      (VerificationPanel — every fact family keeps ONE derivation, the
-//      three faces read the same pinned models).
+//      three faces read the same pinned models). U1 §5.2: this zone and
+//      the rework section ride ABOVE the artifacts zone.
+//   5. Artifacts          — the three-state ArtifactLane (data | write-
+//      calls-silent | empty) is its OWN zone now (state machine UNTOUCHED,
+//      its ds-sect heading IS the zone label — one heading carrier).
 //   6. Raw Events         — LAST: the full paged fact stream with (a) a
 //      client-side search box over the identity fields the row model
 //      ALREADY surfaces (kind / payload.name / payload.status / seq /

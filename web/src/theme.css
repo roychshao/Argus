@@ -1463,6 +1463,11 @@ body {
   .wf-lane-name { font-size: var(--text-ui); font-weight: 600; color: var(--color-ink); min-width: 0; }
   .wf-lane-word { font-size: var(--text-label); color: var(--color-ink-soft); }
   .wf-lane-track { position: relative; min-height: var(--touch-min); min-width: 0; }
+  /* U1 fix round (P3-2): the fan height rides a CLASS + a per-lane
+     custom property, never an inline min-height — an inline style would
+     beat the stacked-mobile override below and strand 92-184px of
+     whitespace in the list fallback. Same law, cascade-respecting. */
+  .wf-lane-track-fan { min-height: calc(var(--wf-fan-rows, 2) * 46px); }
   /* sequence connector: a plain thin rule behind the nodes — ORDER, and
      visually distinct from the wire's only explicit-relation grammar (the
      containment rail glyph in the hierarchy face). No dependency line
@@ -1530,12 +1535,14 @@ body {
   @container rundetail (max-width: 719px) {
     .wf-lane { grid-template-columns: minmax(0, 1fr); }
     .wf-lane-track { min-height: var(--touch-min); }
+    .wf-lane-track-fan { min-height: var(--touch-min); } /* U1 fix P3-2: stacked face wins */
     .wf-node-slot { position: static; transform: none; display: inline-block; max-width: 100%; margin: 2px; }
     .wf-seq-line { display: none; }
     .wf-wo-lane { grid-template-columns: minmax(0, 1fr); }
   }
   @media (max-width: 639px) {
     .wf-lane { grid-template-columns: minmax(0, 1fr); }
+    .wf-lane-track-fan { min-height: var(--touch-min); } /* U1 fix P3-2, same law */
     .wf-node-slot { position: static; transform: none; display: inline-block; max-width: 100%; margin: 2px; }
     .wf-seq-line { display: none; }
     .wf-wo-lane { grid-template-columns: minmax(0, 1fr); }

@@ -29,6 +29,26 @@
   "u1-dense": {
    "nodes": 5,
    "pairs": 0
+  },
+  "demo-42-r01@1440": {
+   "nodes": 20,
+   "pairs": 0
+  },
+  "demo-42-r01@1024": {
+   "nodes": 20,
+   "pairs": 0
+  },
+  "demo-42-r01@768": {
+   "nodes": 20,
+   "pairs": 0
+  },
+  "demo-42-r01@390": {
+   "nodes": 0,
+   "pairs": 0
+  },
+  "demo-42-r01@360": {
+   "nodes": 0,
+   "pairs": 0
   }
  }
 }

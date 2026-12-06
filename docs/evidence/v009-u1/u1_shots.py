@@ -23,6 +23,11 @@ door function is the same producer path the importer uses):
                -> the vertical fan: every chip keeps its own hit target,
                pairwise node-box collision stays 0 (W1 review P3-d face).
 
+U1 FIX ROUND (review P2-1): the fan buckets on PROXIMITY (one chip
+footprint, 34% of the track = the .wf-node-slot max-width law), not on
+exact clamped-edge equality — and the collision legs run against
+demo-42-r01 ITSELF at all five widths, not only the crafted probe.
+
 The §5.4 matrix (instruction 2026-12-06 §5.4) — seven named faces:
   dashboard desktop + mobile          u1-01-dashboard-1440/390.png
   Run Detail hierarchy + workflow     u1-02-rundetail-1440.png
@@ -427,6 +432,24 @@ try:
             pg.goto(f"{base}/#/run/demo-42-r01", wait_until="domcontentloaded")
             pg.wait_for_selector("[data-testid='wf-lanes']", timeout=15000)
             pg.wait_for_selector("#rework-section", timeout=15000)
+            # U1 fix round (review P2-1): the §5.3 no-overlap law MEASURED
+            # ON THE FLAGSHIP — pairwise node-box collision count on
+            # demo-42-r01 at every width (the crafted u1-dense probe alone
+            # half-closed it). Hidden faces report zero visible boxes.
+            dboxes = pg.evaluate(
+                "() => [...document.querySelectorAll('[data-testid=' + String.fromCharCode(39) + 'wf-lanes' + String.fromCharCode(39) + '] .wf-node')]"
+                ".map(n => { const r = n.getBoundingClientRect();"
+                " return [r.left, r.top, r.right, r.bottom]; })"
+                ".filter(b => b[2] > b[0] && b[3] > b[1])")
+            doverlap = 0
+            for i in range(len(dboxes)):
+                for j in range(i + 1, len(dboxes)):
+                    a, b = dboxes[i], dboxes[j]
+                    if a[0] < b[2] - 1 and b[0] < a[2] - 1 and a[1] < b[3] - 1 and b[1] < a[3] - 1:
+                        doverlap += 1
+            leg(f"p2-1.collision.{w}.demo-42-r01-zero", doverlap == 0,
+                f"{len(dboxes)} demo nodes at {w}px, {doverlap} overlapping pairs")
+            FACTS["collision"][f"demo-42-r01@{w}"] = {"nodes": len(dboxes), "pairs": doverlap}
             js_probe = (
                 "() => {"
                 " const out = { doc: document.documentElement.scrollWidth <="
