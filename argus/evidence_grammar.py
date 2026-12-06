@@ -39,7 +39,16 @@ file is):
                       proof of channel reality) whose VERBATIM command
                       bytes carry a LEDGER_LINES hit.
                   Redirect to a NON-contract path declares NOTHING
-                  (pinned counterexample).
+                  (pinned counterexample). COSTUME LAW (v0.0.8.1 T5,
+                  F-A1/F-A2 12/06): both command channels match on the
+                  _mask_shell_text SYNTAX view — a separator or `>>`
+                  living inside quotes / a heredoc body is words, not
+                  syntax. LANDING LAW (same knife, F-A3 owner ruling A):
+                  a write/append whose PAIRED result is structured-RED
+                  declares NOTHING (lines dropped, never demoted);
+                  green-or-unanswered keeps file-landed. file-landed
+                  still certifies auditable LANDING, not content truth
+                  (F-A4 design-sanctioned residual).
   claim-only    — the same line grammar found ONLY in assistant prose
                   (message events): self_reported -> status
                   not_observed, NEVER promoted (ADR-0002 iron law). Prose
@@ -169,6 +178,96 @@ LEDGER_LINES = (
              "em-dash is verbatim contract text)"},
 )
 
+#: ---------------------------------------------------------------------
+#: v0.0.8.1 T5 costume-closure knife (F-A1 + F-A2, owner ruling 12/06 —
+#: seat-A final audit .superpowers/sdd-v0081/final-A.md): the command
+#: plane must see the shell STRUCTURE of a command, not its raw bytes.
+#: F-T1-R1 closed the SUBSTRING costume (the name merely quoted as an
+#: argument); the hole that stayed open was the SEPARATOR costume: a
+#: `;`/`&&`/`>>` typed INSIDE a quoted string or a heredoc body is agent
+#: words wearing shell syntax (「agent 自己講的不算」), not syntax at all.
+#: `_mask_shell_text` returns a same-LENGTH view of the command with
+#: every depth-0 single/double-quoted region and every heredoc BODY
+#: blanked to spaces (quote chars and line structure kept, so spans stay
+#: aligned); script_of_command / script_task_n / classify_append search
+#: THAT view. Genuine segment leads (`a; bash scripts/task-done 2`,
+#: `true && task-done 2`) and genuine redirects are unmasked bytes and
+#: keep matching verbatim; a path or name that only exists inside
+#: quotes/heredoc prose declares NOTHING. Weird quoting degrades toward
+#: under-declaration — the safe direction (design §1). R15-safe: this is
+#: a pure byte view; the registry rows stay data. F-A3 was closed in the
+#: SAME knife by owner ruling A (2026-12-06): a RED paired result makes
+#: the write/append channels declare nothing — enforced at the pairing
+#: carrier in steps.derive_sdd_evidence, not in this grammar (the grammar
+#: stays context-free: it only says which bytes are syntax).
+_HEREDOC_MARKER_RE = re.compile(r'''<<-?[ \t]*(["']?)([A-Za-z_]\w*)\1''')
+
+
+def _mask_shell_text(command):
+    """Pure, same-length quote/heredoc mask for the COMMAND PLANE ONLY
+    (F-A1/F-A2). Blanks: depth-0 quoted regions (single: verbatim;
+    double: honoring backslash escapes) and heredoc bodies up to and
+    including their delimiter line. Backslash-escaped chars outside
+    quotes are blanked too (`\\;` is not a separator). Known
+    simplifications, all UNDER-declaring: an unterminated quote blanks
+    to end of string; multiple heredoc markers on one line take the
+    first; `<<` that is not a word/quoted delimiter (e.g. `<<<`,
+    `2<<file`) is left as-is."""
+    chars = list(command)
+    n = len(chars)
+    markers = []
+    i = 0
+    while i < n:
+        c = chars[i]
+        if c == "\\":                       # escaped char: not syntax
+            if i + 1 < n and chars[i + 1] != "\n":
+                chars[i + 1] = " "
+            i += 2
+            continue
+        if c in "'\"":
+            j = i + 1
+            while j < n and chars[j] != c:
+                if c == '"' and chars[j] == "\\":
+                    chars[j] = " "
+                    if j + 1 < n and chars[j + 1] != "\n":
+                        chars[j + 1] = " "
+                    j += 2
+                    continue
+                chars[j] = " "              # quoted newlines blank too:
+                j += 1                      # a region is words, not lines
+            i = j + 1
+            continue
+        if (c == "<" and i + 1 < n and chars[i + 1] == "<"
+                and not (i and chars[i - 1] == "<")):
+            m = _HEREDOC_MARKER_RE.match(command, i)
+            if m is not None:
+                markers.append((m.end(), m.group(2), m.group(0)[2:3] == "-"))
+                i = m.end()
+            else:
+                i += 2                      # <<< herestring etc.: not a body
+            continue
+        i += 1
+    blanked_to = 0
+    for start, delim, strip_tabs in markers:
+        if start < blanked_to:
+            continue                        # marker inside a masked body
+        nl = command.find("\n", start)
+        if nl == -1:
+            continue
+        pos = nl + 1
+        while pos < n:
+            end = command.find("\n", pos)
+            last = end == -1
+            end = n if last else end
+            for k in range(pos, end):
+                chars[k] = " "
+            if command[pos:end].strip() == delim:
+                break
+            pos = end + 1
+        blanked_to = pos
+    return "".join(chars)
+
+
 #: the 5-script registry (design §2.1: 「5 個 scripts/* 名」, R15 style —
 #: the command grammar rows live HERE, not in the derivation). `pattern`
 #: matches the STRUCTURED command string at the INVOCATION POSITION
@@ -181,6 +280,8 @@ LEDGER_LINES = (
 #: task-done .`, `cat scripts/task-done.sh` declare NO mechanical
 #: evidence; under-declaration stays the safe direction (`make
 #: task-done`, `bash -x scripts/task-done` do not match, accepted). The
+#: pattern runs on the _mask_shell_text VIEW (F-A1, 12/06): a separator
+#: that lives inside quotes or a heredoc body is not a segment lead. The
 #: derivation feeds only _call_command's structured command, 不抽不猜.
 _SCRIPT_LEAD = r"(?:^|[;&|]\s*)(?:(?:bash|sh|zsh|python3?|uv run)\s+)?"
 
@@ -297,11 +398,18 @@ def classify_append(command):
     """One command string -> the APPEND_CHANNELS hit
     {channel, path} whose target matches the contract grammar, else None.
     FIRST hit wins (deterministic, seq-of-findall order); a redirect to a
-    NON-contract path declares nothing and is NOT a hit."""
+    NON-contract path declares nothing and is NOT a hit. F-A2 (12/06):
+    the patterns run on the _mask_shell_text view — a `>>` that lives
+    inside a quoted string or a heredoc PROSE is words in costume, not
+    a redirect. The captured path spans unmasked bytes only (the capture
+    classes exclude quote chars), so the masked view yields the exact
+    real path; a contract path written ONLY quoted (`echo x >> "$F"`)
+    stops declaring — under-declaration, the pinned safe direction."""
     if not isinstance(command, str):
         return None
+    view = _mask_shell_text(command)
     for row in APPEND_CHANNELS:
-        m = row["pattern"].search(command)
+        m = row["pattern"].search(view)
         if m is not None and SDD_CONTRACT_PATH_RE.search(m.group(1)):
             return {"channel": row["name"], "path": m.group(1)}
     return None
@@ -356,11 +464,15 @@ def matched_claims(text):
 def script_of_command(command):
     """A structured command -> the SDD_SCRIPTS row name it invokes, or
     None. Exact registered names only (R15: the derivation iterates,
-    never names)."""
+    never names). F-A1 (12/06): the invocation-position test runs on
+    the _mask_shell_text view — a segment lead that exists only inside
+    a quoted string (`git commit -m 'fixed typo; task-done 5 ...'`) or
+    a heredoc body is agent words in costume and declares NOTHING."""
     if not isinstance(command, str):
         return None
+    view = _mask_shell_text(command)
     for row in SDD_SCRIPTS:
-        if row["pattern"].search(command):
+        if row["pattern"].search(view):
             return row["name"]
     return None
 
@@ -368,12 +480,14 @@ def script_of_command(command):
 def script_task_n(command, name):
     """The Task N a script command names (owner ruling: evidence counts
     where it was WRITTEN/EXECUTED); None when the row has no task-arg
-    grammar or the command carries no number — never a guessed 0."""
+    grammar or the command carries no number — never a guessed 0. Runs
+    on the same F-A1 masked view: a number visible only inside quoted
+    costume bytes never leaks a task_n."""
     for row in SDD_SCRIPTS:
         if row["name"] != name:
             continue
         if row["task_arg"] is None or not isinstance(command, str):
             return None
-        m = row["task_arg"].search(command)
+        m = row["task_arg"].search(_mask_shell_text(command))
         return int(m.group(1)) if m else None
     return None
