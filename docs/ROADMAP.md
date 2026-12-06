@@ -233,6 +233,8 @@ Owner brief v0.0.7.1.1 評估 Kev-0.8B/4B 能否取代決定性規則做證據�
 - **本節地位（V 週期終審結算刀，12/05 落）**：先前 carry-forward 項只
   以 ledger 散文行存在（Seat B F-B3／Seat A N-2 點名＝「跨週期脆弱」）。
   自本節起，v-next 觀察以本節為唯一正式登記處；後續刀開工前必查本節。
+- **P-091（owner 12/06 排定）**：grammar_scoped 閘拓寬＋Profile loader 代碼階段——實裝 ADR-0006/§18 裁決2（unrecognized run 依註冊 grammar 呈現觀測欄），細目=`docs/architecture/methodology-migration.md` §7(a)/§8。排程＝v0.0.9 結算（W1→U1→F1）之後的插版（.1 慣例，版本號定案待 owner）；首發外部 Profile（Q6）定案與否則不阻塞 loader 本體。
+
   結案標準同 v0.0.8 紀律：每項收編時以 commit＋test 雙證據從本節除名。
 
 | 編號 | 觀察項 | 現盤落點（已復核存在） | 來源 | 收編方向 |
@@ -284,3 +286,5 @@ Owner brief v0.0.7.1.1 評估 Kev-0.8B/4B 能否取代決定性規則做證據�
 - **Acceptance**:指令 §1-§5 各 Acceptance 小節逐條＋§6 驗證矩陣＋§7 交付報告十一點。
 - **刀路**:N1∥H1→H2∥K1→W1→U1→F1(雙席)。Docker/GX10 照指令 NOT RUN。
 - **Exit Criteria**:交付報告產出、等 Roy——不翻旗、不 tag、不 merge。
+
+<!-- ledger-insert v-next P-091 2026-12-06 -->
