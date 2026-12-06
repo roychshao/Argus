@@ -93,6 +93,7 @@ import InterpretationPanel from "./InterpretationPanel";
 import SuperpowersWorkflow from "./SuperpowersWorkflow";
 import ArtifactLane from "./ArtifactLane";
 import TaskHierarchy from "./TaskHierarchy";
+import ReworkSection from "./ReworkSection";
 import OverviewBadges from "./OverviewBadges";
 import VerificationPanel, { statusWordV, strengthWord } from "./VerificationPanel";
 import { Section } from "../components/Section";
@@ -964,10 +965,16 @@ export default function RunDetail({ runId, invalidateSignal, datasourceEndpoint 
       {/* zone 5 — Verification: results + evidence in ONE family — the
           five-state rollup TABLE and the adapter-evidence ladder relocate
           from the old methodology rail, beside the records loop. Each face
-          reads its own pinned model; no fact family renders twice. */}
+          reads its own pinned model; no fact family renders twice.
+          v0.0.9 W1 (§3.3, routed by the H2-ledger F-2 note): the run-level
+          Rework section rides THIS family — verification and rework are
+          one outcome-evidence story, and the section is fact-gated on the
+          `rework` key, so it renders on both the recognized and generic
+          arms. The dashboard keeps its hotspots; no metric is duplicated. */}
       <div data-testid="verification-zone">
         <Section label="Verification" id="verification-heading">
           <div className="flex flex-col gap-4">
+            {ds[0] && <ReworkSection ds={ds[0]} detail={detail} />}
             <VerificationTable detail={detail} />
             <LadderBlock detail={detail} evidence={interp} />
             <VerificationPanel detail={detail} />

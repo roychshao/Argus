@@ -52,6 +52,10 @@ import {
 import { shortId } from "../evidence";
 import { EvidenceDrill } from "./InterpretationPanel";
 import { StatusChip, fmtTime } from "./shared";
+import WorkflowLanes from "./WorkflowLanes";
+import { buildWorkflowView, type WorkflowView, type WfMarker } from "../workflowView";
+import { REWORK_LINKAGE_COPY, REWORK_SIGNAL_WORDS } from "../reworkModel";
+import { TASK_TIME_ABSENT_TEXT, fmtDuration, taskStatusView, taskTiming } from "../tasksModel";
 import {
   SDD_EMPTY_LIST_TEXT, SDD_EMPTY_TEXT, SDD_RUN_LEVEL_LABEL,
   SDD_SECTION_LABEL, SDD_TIER_WORDS, SDD_UNATTRIBUTED_WORD,
@@ -381,6 +385,10 @@ export default function SuperpowersWorkflow({ ds, detail, evidenceTotal }:
     [rows],
   );
   const notes = detail.steps?.order_notes ?? [];
+  // v0.0.9 W1: the lanes face reads the SAME projection (one derivation,
+  // two faces — the dashboard law mirrored at section scale). The drawer
+  // answers rework markers + related tasks from it.
+  const wfView: WorkflowView = useMemo(() => buildWorkflowView(detail), [detail]);
   const hints: HintRow[] = useMemo(() => hintRows(detail.verification_hints, rows), [detail, rows]);
   // v0.0.8.1 T2 (T2f F4): the SDD evidence view attributes through the
   // SAME carrier the hint lane reads — the FULL rail rows `rows` (meta
@@ -442,6 +450,16 @@ export default function SuperpowersWorkflow({ ds, detail, evidenceTotal }:
   const jumpToEvidence = useCallback(() => {
     const s = document.getElementById("methodology-analysis");
     s?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, []);
+  // v0.0.9 W1: the drawer's rework rows jump to the run-level Rework
+  // section — a button-driven scroll (the hash-router law F-T4-R1: an
+  // href would unmount this view mid-read).
+  const jumpToRework = useCallback(() => {
+    const s = document.getElementById("rework-section");
+    if (s) {
+      s.scrollIntoView({ behavior: "smooth", block: "start" });
+      s.querySelector<HTMLButtonElement>(".rw-btn")?.focus();
+    }
   }, []);
 
   if (!rows) return null; // gate lives in RunDetail; defensive double-check
@@ -545,13 +563,23 @@ export default function SuperpowersWorkflow({ ds, detail, evidenceTotal }:
           <aside className="sp-drawer" aria-label="Phase details" hidden={openRow === null} key={openPhase ?? "closed"}>
             {openRow && <PhaseDrawer ds={ds} detail={detail} row={openRow} hints={hints}
                                       sdd={sdd}
+                                      wf={wfView}
                                       evidenceTotal={evidenceTotal}
                                       onClose={() => close(true)}
                                       onJumpEvidence={jumpToEvidence}
-                                      onJumpFactStream={jumpToFactStream} />}
+                                      onJumpFactStream={jumpToFactStream}
+                                      onJumpRework={jumpToRework} />}
           </aside>
         </div>
       </div>
+      {/* v0.0.9 W1 §4.2: the stage-lane face of the SAME steps projection,
+          mounted under the rail hero — the rail itself is untouched
+          (keep-mounted law); this is the second readable face. */}
+      {wfView.observed && (
+        <div className="mt-3">
+          <WorkflowLanes detail={detail} selectedPhase={openPhase} onSelect={select} />
+        </div>
+      )}
     </section>
   );
 }
@@ -615,6 +643,86 @@ function StepLayerList({ row, ds, detail }:
 }
 
 // ------------------------------------------------------------------ drawer
+// v0.0.9 W1 drawer blocks. PhaseReworkRow lists ONLY the markers the K1
+// wire attached to this lane (phase pair named / attempt window hit) —
+// never a marker inferred from rail adjacency. PhaseTasksRow lists the
+// task identities whose evidence events land inside this phase's own
+// worker-stream windows — the SAME window law argus/steps.py uses for
+// step evidence, stated in words as placement, never as a dependency or
+// a containment edge (§2.1/§4.1 red lines; the tasksModel tree stays the
+// sole containment face).
+function PhaseReworkRow({ markers, onJumpRework }:
+  { markers: WfMarker[]; onJumpRework: () => void }) {
+  if (markers.length === 0) {
+    return <p className="sp-hintline">No rework instance observed on this phase.</p>;
+  }
+  return (
+    <ul className="vp-steps list-none m-0 p-0" aria-label="Rework markers on this phase">
+      {markers.map((m) => (
+        <li key={m.id} className="sp-irow" data-testid={`sp-rework-${m.id}`}>
+          <span className="sp-iv">
+            <span className={`chip max-w-full${m.linkage === "inferred" ? " rw-inferred" : ""}`}
+                  title={`${REWORK_LINKAGE_COPY[m.linkage].label} — observed repetition, cause not inferred`}>
+              <span aria-hidden className={`w-2 h-2 shrink-0 rounded-full ${m.linkage === "inferred" ? "bg-info" : "bg-success"}`} />
+              <span className="truncate-1">{REWORK_SIGNAL_WORDS[m.signal]} ×{m.attemptCount}</span>
+            </span>
+            <span className="sp-ord">{m.targetText ? `${m.targetText.from}→${m.targetText.to}` : "run-level target"}</span>
+            <span className="sp-ord">{REWORK_LINKAGE_COPY[m.linkage].label}</span>
+            <button type="button" className="sp-linkbtn" onClick={onJumpRework}>
+              Open the Rework section
+            </button>
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function PhaseTasksRow({ detail, wf, phase }:
+  { detail: RunDetailData; wf: WorkflowView; phase: string }) {
+  const lane = [...wf.lanes, ...wf.meta].find((l) => l.phase === phase);
+  if (!detail.tasks) {
+    return <p className="sp-hintline">No task data observed for this run.</p>;
+  }
+  const ids = lane?.relatedTaskIds ?? [];
+  if (ids.length === 0) {
+    return (
+      <p className="sp-hintline" data-testid="sp-phase-tasks-empty">
+        No task facts observed inside this phase&apos;s worker windows.
+      </p>
+    );
+  }
+  const byId = new Map(detail.tasks.items.map((t) => [t.task_id, t]));
+  return (
+    <>
+      <ul className="vp-steps list-none m-0 p-0" aria-label="Tasks observed in this phase window">
+        {ids.map((id) => {
+          const t = byId.get(id);
+          if (!t) return null;
+          const s = taskStatusView(t.status);
+          const timing = taskTiming(t);
+          return (
+            <li key={id} className="sp-irow" data-testid={`sp-phase-task-${id}`}>
+              <span className="sp-iv">
+                <span className="chip max-w-full" title={`task status: ${t.status}`}>
+                  <span aria-hidden className={`w-2 h-2 shrink-0 rounded-full ${s.tone === "success" ? "bg-success" : s.tone === "error" ? "bg-error" : s.tone === "warning" ? "bg-warning" : "bg-neutral"}`} />
+                  <span className="truncate-1">{s.label}</span>
+                </span>
+                <span className="sp-marker chip max-w-full" title={t.task_id}>
+                  <span className="truncate-1">{t.title?.trim() ? t.title : id}</span>
+                </span>
+                <span className="sp-ord">{timing.durationMs === null ? TASK_TIME_ABSENT_TEXT : fmtDuration(timing.durationMs)}</span>
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="sp-hintline">
+        Placement reads the recorded evidence windows — it is not a dependency, and hierarchy comes only from the Task hierarchy section.
+      </p>
+    </>
+  );
+}
 // v0.0.8.1 T2 (owner ruling 3A chip+drawer, 4A dual-render): the SDD
 // evidence section of the phase drawer. The WIRE order passes through
 // untouched — run-level record first, tasks ascending, each stream in
@@ -704,10 +812,11 @@ export function SddEvidenceList({ ds, detail, view }:
   return <>{out}</>;
 }
 
-function PhaseDrawer({ ds, detail, row, hints, sdd, evidenceTotal, onClose, onJumpEvidence, onJumpFactStream }:
+function PhaseDrawer({ ds, detail, row, hints, sdd, wf, evidenceTotal, onClose, onJumpEvidence, onJumpFactStream, onJumpRework }:
   { ds: DataSourceEntry; detail: RunDetailData; row: RailPhase; hints: HintRow[];
     sdd: SddView;
-    evidenceTotal?: number; onClose: () => void; onJumpEvidence: () => void; onJumpFactStream: () => void }) {
+    wf: WorkflowView;
+    evidenceTotal?: number; onClose: () => void; onJumpEvidence: () => void; onJumpFactStream: () => void; onJumpRework: () => void }) {
   const n = row.instances.length;
   const evCount = row.instances.filter((i) => Boolean(i.event_id)).length;
   const spanFace = spanLedger(row.span);
@@ -781,6 +890,15 @@ function PhaseDrawer({ ds, detail, row, hints, sdd, evidenceTotal, onClose, onJu
           unobserved-lookalike; EMPTY steps array == stage-direct (the
           skills declare no numbered steps — nothing invented); absent
           key == pre-amendment server row（來源未提供）. */}
+      {/* v0.0.9 W1 §4.2 interaction law: the lane facts touching THIS
+          phase — rework markers with their linkage grade, and the task
+          identities whose evidence lands in the phase's own worker
+          windows (placement by evidence, stated as NOT a dependency). */}
+      <h3 className="sp-h3">Rework on this phase</h3>
+      <PhaseReworkRow markers={wf.markers.filter((m) => m.phases.includes(row.phase))}
+                      onJumpRework={onJumpRework} />
+      <h3 className="sp-h3">Related tasks — observed window</h3>
+      <PhaseTasksRow detail={detail} wf={wf} phase={row.phase} />
       <h3 className="sp-h3">Steps — the Step layer</h3>
       <StepLayerList row={row} ds={ds} detail={detail} />
       <h3 className="sp-h3">Verification hints</h3>
