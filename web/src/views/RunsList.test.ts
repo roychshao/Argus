@@ -87,7 +87,7 @@ describe("row activation (click/Enter)", () => {
   });
 });
 
-describe("runTableCells (RunSummary -> the five columns)", () => {
+describe("runTableCells (RunSummary -> the six columns)", () => {
   it("amendment row: runtime ids verbatim; started raw ISO passthrough", () => {
     const cells = runTableCells({
       run_id: "run-1",
