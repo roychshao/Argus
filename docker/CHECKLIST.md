@@ -336,3 +336,43 @@ normalizers 位元組零動（對 lineage base `ea8ec66`）。本節收只有真
 
 Status：**NOT RUN**（0/5）— 全項待 Roy host 執行；v0.0.8 清單（0/8）與
 更早各段未閉項照實掛賬，本版不宣稱解掉。
+
+
+## v0.0.9 後續驗證清單（產出未執行 — Docker/GX10 NOT RUN by directive）
+
+本版改動：純 READ 面——read-time tasks 投影（`argus/tasks.py`，包含邊
+＝session-FK only）＋rework 衍生（`argus/rework.py` 三決定性訊號）＋
+RunDetail additive `tasks`／`rework` 鍵（openapi RE-PIN 鏈
+`f2d3aaac…`→`bfea40b9…`，required 清單零動）＋workflow lanes／Task
+Hierarchy／Rework 三個 UI 面＋§5.2 閱讀序＋release trio 0.0.9；
+events／collector／storage／interpretation／ingest／sse／normalizers
+對 `refs/tags/v0.0.8.1` 位元組零動。本節收只有真機才能關掉的項：
+
+1. **版號抽審**：`docker compose -f docker/compose.yml up --build` →
+   側欄 InstanceInfo 顯示 **0.0.9**、`contract_version` 仍 **0.0.3**
+   （additive 不升約——ADR-0004）、interpretation `produced_by` 仍
+   `argus-backend/interpretation@0.0.7.1`（本版新增＝讀取期衍生，
+   scan 邏輯零動——裁決由來見 CHANGELOG v0.0.9 release-trio 節；
+   非版號漂移）。
+2. **真 home task 樹面**：host 真 Hermes home（含實際 `delegate_task`
+   spawn 的 run）經正門匯入 → 包含邊與 session-FK 實態一致、依賴站立
+   句在場、generic（非方法論）run 有 task 事實仍出樹面（fact 閘而非
+   方法論閘——真機語料才能關此面）；無 task 事實 run＝誠實空態。
+3. **rework 真語料回歸**：真 ledger 帶 `Task N: fix round R/5` 行的
+   run → instance 計數與 ledger 行逐條對帳、attempt 序列可展開到 raw
+   event 逐字；verification-retry 車道（kwarg 預 OFF）對既有呼叫位元組
+   等值抽查（真庫同款 re-runs 不得因本版改臉）。
+4. **重放冪等真機面**：同 dataset-id 重匯 → `tasks`／`rework` face
+   逐位元組等值、canonical rows digest 穩定（沙箱 E 腿的真機同款）。
+5. **UI 真渲染面**：lanes/fan 幾何於 1440/1024/768/390/360 五視窗復測
+   （碰撞 0／overflow 0）＋40px touch 地板＋drawer 鍵盤開合；真資料
+   RunDetail 閱讀序（§5.2）桌面＋手機截圖各一屏存證——§5.4 矩陣
+   65 legs 是沙箱語料面，只能由此項在真語料上重現。
+6. **A-1 豁免邊界真料面**：owner 12/07 裁決 A＝探針對
+   `task-node`／`task-edges` 兩資料載體結構性豁免（沙箱
+   e2e_v008_r5 已 44/44 全綠，`7d6df37`）。真機項＝以 host 真語料 run
+   重跑同款 ②/⑦ 探針，確認豁免範疇不多不少——chrome 全幅仍零 CJK、
+   僅語料資料面豁免（3A 血統邊界在此項關）。
+
+Status：**NOT RUN**（0/6）— 全項待 Roy host 執行；v0.0.8.1 清單（0/5）、
+v0.0.8 清單（0/8）與更早各段未閉項照實掛賬，本版不宣稱解掉。

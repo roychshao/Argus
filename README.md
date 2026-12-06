@@ -310,6 +310,54 @@ acceptance walker: `.superpowers/sdd-v0081/e2e_v0081.py` (two
 consecutive byte-identical green runs). Release label **0.0.8.1** (trio;
 `contract_version` stays 0.0.3 — additive, ADR-0004).
 
+### Task hierarchy, rework analysis & workflow lanes (v0.0.9)
+
+Everything here is derived purely from facts already in the store:
+three new read-time views, zero new events, zero storage or interpretation-plane
+movement (CHANGELOG v0.0.9; the interpretation stamp deliberately stays
+`@0.0.7.1` — no scan logic moved, the v0.0.8.1 precedent verbatim).
+
+- **Task hierarchy** (`argus/tasks.py` → OPTIONAL `tasks` key on
+  RunDetail, fact-gated): a run's plan tasks and delegated workers render
+  as a tree — but a containment edge exists ONLY where the session FK
+  (`worker_spawned` → parent worker) records one. Task-level parents and
+  ALL dependency edges have no carrier in the event model and say
+  "Not observed" as a standing line, never a drawn connector. Cycles,
+  duplicate ids, conflicting or missing targets surface honestly with
+  provenance; nothing is silently repaired. Tree/List toggle, 360px list
+  face, keyboard navigable; per-task provenance expands to the events
+  that carry it.
+- **Rework analysis** (`argus/rework.py` → OPTIONAL `rework` key):
+  observed repetition counted ONLY from three deterministic signals —
+  the `Task N: fix round R/5` ledger grammar (same table as v0.0.8.1
+  evidence law), `order_notes` phase-rank regression (equal to the
+  dashboard's hotspot unit), and a verification failed→re-run chain
+  (opt-in kwarg; every pre-existing call site stays byte-identical).
+  Each instance expands to its attempt sequence — chronological,
+  status/worker/tool/gap where the timestamps support it, each attempt
+  linking into the Raw Events inspector. Counts, never rates (no honest
+  denominator exists); the standing note says
+  "Observed repetition; cause not inferred."
+- **Workflow lanes** (`web/src/workflowView.ts`): the rail's second face
+  — stage lanes with node chips placed by recorded sequence, worker
+  lanes where intervals provably overlap, rework markers only on
+  wire-carried facts. Solid connector = explicit fact; timeline position
+  = sequence ONLY; a connector never implies causality. Dense same-slot
+  nodes fan vertically by a proximity law pinned to the CSS slot cap;
+  zero pairwise collisions measured on demo-42-r01 itself at all five
+  widths.
+- **v-next cleared** (blade N1): M-B4 colon-spacing, F-FIN-B1 ghost
+  class (removed, plus a primitive-wide class guard), F-FIN-B2 stale
+  test description — each closed with commit + test/rendered evidence;
+  the wt-seg and zone-6 documented exceptions were re-reviewed and KEEP,
+  not erased. Run Detail reads in instruction §5.2 order (rework +
+  verification now above artifacts; zone numbering truthful).
+- Rendered §5.4 matrix: `docs/evidence/v009-u1/` (65 legs, seven named
+  faces × five widths, zero RED); acceptance walkers unchanged
+  (`e2e_v0081.py` 30 legs ×2 + `e2e_v5.py` 23 legs ×2, byte-identical).
+  Release label **0.0.9** (trio; `contract_version` stays 0.0.3 —
+  additive, ADR-0004).
+
 ### Demo dataset generator (v0.0.4 T4)
 
 `python -m argus.demo seed [--store PATH] [--count N] [--seed S]`
@@ -661,8 +709,11 @@ interpretation-state classifier). As of **v0.0.3.1**: **286 passed** +
 (438 collected) + 289 vitest; as of **v0.0.6**: **545 passed + 1
 environmental skip** + **332 vitest**; as of **v0.0.7**: **614 passed + 1
 environmental skip** + **429 vitest**; as of **v0.0.7.1**: **734 passed +
-1 environmental skip** + **489 vitest** (see the per-version CHANGELOG
-sections for what grew).
+1 environmental skip** + **489 vitest**; as of **v0.0.8**: **855 passed** +
+**801 vitest**; as of **v0.0.8.1**: **935 passed + 1 environmental skip** +
+**812 vitest**; as of **v0.0.9**: **1039 passed** (0 skips on a scratch-
+sufficient host — see CHANGELOG v0.0.9) + **971 vitest** (see the
+per-version CHANGELOG sections for what grew).
 
 The suite covers the trace model, probe, sources, superpowers adapter, API
 router (via TestClient), and live headless-chromium render checks

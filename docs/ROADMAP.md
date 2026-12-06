@@ -299,7 +299,7 @@ Owner brief v0.0.7.1.1 評估 Kev-0.8B/4B 能否取代決定性規則做證據�
 
 ### v0.0.9 — Task Hierarchy · Rework Analysis · Workflow Visualization · UI Refinement(依賴 v0.0.8.1)【實作完成待批 — Roy 12/06 指令書＝範圍 canonical:docs/instructions/2026-12-06-argus-v009-instruction.txt；收尾刀 T4 12/07——不翻旗、不 tag、不 merge，批准門在 Roy】
 
-- **Scope(指令五群組,逐字映射=設計 `2026-12-06-argus-v009-design.md`)**:①v-next register 清帳(M-B4/F-FIN-B1/B2＋wt-seg/zone-6 複審条款);②Task Hierarchy——read-time 投影,包含邊**只認 session-FK**(worker_spawned.parent_worker_id),task-level 父邊/依賴邊無顯式事件＝**Not observed**(缺口如實登記,不做假欄位);③Rework——三決定性訊號(ledger `fix round` 語法 v0.0.8.1／order_notes 退位／failed→re-run 鏈),attempt-sequence 可展開、禁同名单純重複計數、無分母不造 rate;④Workflow visualization——lane/平行/序列/依賴連接詞法(實線=顯式、虛線=不可證、永不由順序造因果);⑤UI refinement——閱讀序 §5.2、360px、渲染截圖覆核。
+- **Scope(指令五群組,逐字映射=設計 `2026-12-06-argus-v009-design.md`)**:①v-next register 清帳(M-B4/F-FIN-B1/B2＋wt-seg/zone-6 複審條款);②Task Hierarchy——read-time 投影,包含邊**只認 session-FK**(worker_spawned.parent_worker_id),task-level 父邊/依賴邊無顯式事件＝**Not observed**(缺口如實登記,不做假欄位);③Rework——三決定性訊號(ledger `fix round` 語法 v0.0.8.1／order_notes 退位／failed→re-run 鏈),attempt-sequence 可展開、禁同名單純重複計數、無分母不造 rate;④Workflow visualization——lane/平行/序列/依賴連接詞法(實線=顯式、虛線=不可證、永不由順序造因果);⑤UI refinement——閱讀序 §5.2、360px、渲染截圖覆核。
 - **紅線**:collector/Event Protocol 零動(全憑既有事實)、openapi additive＋RE-PIN、三分離/缺失四態/三級證據/無 LLM/視覺身分全部承接、既有 v0.0.8/0.0.8.1 釘零流失。
 - **Acceptance**:指令 §1-§5 各 Acceptance 小節逐條＋§6 驗證矩陣＋§7 交付報告十一點。
 - **刀路**:N1∥H1→H2∥K1→W1→U1→F1(雙席)。Docker/GX10 照指令 NOT RUN。

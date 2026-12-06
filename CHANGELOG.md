@@ -4,6 +4,159 @@ All versions ship as local annotated tags on branch history (no remote);
 detail per blade lives in `docs/ROADMAP.md` and
 `docs/superpowers/plans/*-ledger.md`.
 
+## v0.0.9 — Task Hierarchy · Rework Analysis · Workflow Visualization · UI Refinement — 實作完成待批（刀群 N1/H1/H2/K1/W1/U1/F1＋設計刀 D1/D2；本節＝收尾刀 T4）
+
+owner 12/06 指令書（`docs/instructions/2026-12-06-argus-v009-instruction.txt`
+＝範圍 canonical）五群組：v-next register 清帳、Task hierarchy、Rework
+analysis、Workflow visualization、UI refinement。分支自 v0.0.8.1 tip
+`686cc89` 切出（該兩版 Roy 12/06 親批 tag 在血統內）。**純 READ 面**：
+新增資料全部為讀取期純衍生（`argus/tasks.py`、`argus/rework.py` 兩個新
+模組＋`steps.derive_verifications` 的 keyword-only `attempt_trace`），
+不入 storage、不入 revision 比較元組（R-B 鐵律沿用 v0.0.6「讀 record
+必失真」教訓）；零新事件種、collector/Event Protocol 零動——全憑既有
+事實衍生。
+
+### 法（本版新立，逐條）
+
+- **包含邊只認 FK**：task 樹的 parent 邊唯一來源＝`worker_spawned` 的
+  trace worker→parent_worker_id（normalizer session-FK walk，決定性
+  引用非推論）；task-level 父邊與**一切依賴邊**在現行事件模型無承載
+  ＝恆 `Not observed`（站立句，非缺席）。名稱相似、時間相鄰、spawn
+  順序、同 run、散文宣言**永不**生成邊（反推論六式突變實證）。
+- **缺失目標不修復只表態**：環／重複 id／缺目標／衝突父邊照實渲染
+  unresolved＋data-quality 警示，provenance 保留，不靜默重排成假階層。
+- **rework 三決定性訊號**（其餘一律不計）：①ledger `Task N: fix round
+  R/5` 行語法（v0.0.8.1 LEDGER_LINES 同表同源——`FIX_ROUND_RE` 住
+  `evidence_grammar`，下游零重_parse_，R15 延伸）；②`order_notes`
+  phase-rank 退位（＝dashboard hotspot 同單位，等值釘）；③failed→
+  re-run 鏈（kwarg 預 OFF，既有呼叫位元組等值）。linkage 分級
+  confirmed/inferred；無分母不造 rate、因由永不推（「Observed
+  repetition; cause not inferred.」standing note）。
+- **連接詞法**：實線＝顯式事實；序列只走時間軸定位；平行只在區間
+  重疊可證處宣稱；永不由相鄰造因果邊。lanes 面＝steps 投影的第二面
+  （rail 原樣）；task 身份屬 lane1 不掛道→run-level 面承列。
+- **fact 閘**：`tasks` 鍵 presence＝該 run 有 task 事實（非方法論閘）；
+  rail/evidence/order_notes 屬方法論語意層維持方法論閘——generic-face
+  audit（16 shots/DOM dumps）逐欄定讞。
+
+### 紅線與契約
+
+`argus/events.py`、`collector/`、`storage.py`、`interpretation.py`、
+`ingest.py`、`sse.py`、`normalizers/` 對 `refs/tags/v0.0.8.1` 位元組零動
+（純 READ 面自證；本版 diff 97 檔全在 read/web/docs 面）。
+openapi＝**純 additive RE-PIN** 鏈 `041871c0…`(v0.0.8.1)→
+`f2d3aaac…`(H1 `tasks` 面)→**`bfea40b9…`**(K1 `rework` 面，現盤；
+REDLINE_SENTINELS 釘值復算相符）——required 清單零動、'-' 內容行
+逐刀為 0（W1/U1/F1 零後端 diff＝零 RE-PIN）。`semantic-pipeline.md`
+§16（task 衍生法）§17（rework 三車道法）純 append。
+
+### 刀群與 review 結算
+
+- **N1**（register 清帳刀 `a7aeef4`+`27c31b1`+`b9580f3`+`4aaca15`+
+  `6b4d480`）：M-B4（`{" "}` 載體＋渲染文字釘×2）、F-FIN-B1（幽靈
+  class **刪除**＋全域 class-guard 防線——順帶浮出 ds-section／
+  ds-tooltip 兩個 documented-negative，列 owner 可選項未擅動）、
+  F-FIN-B2（describe five→six）除名（commit＋test/渲染雙證據）；
+  wt-seg ≤390 slivers 例外＋zone-6 +10px trade-off 複審**維持登記**
+  （不收編理由有渲染證據，非靜默）。review PASS。
+- **H1** `9d3ae07`：read-time tasks 投影＋RunDetail additive `tasks`＋
+  fixture 矩陣（單父多子／嵌套／依賴無包含／獨立／缺目標／重 id／
+  環／四態／跨 worker）。review PASS（4 獨立突變如設計死）。
+- **K1** `1ac4f3f`：rework 衍生三車道＋additive `rework` wire＋
+  sentinel `bfea40b9`。review PASS（四態結局、gap_ms 走 V1 法、
+  dashboard 等值釘、4 突變死）。
+- **H2** `8be7c85`：Task Hierarchy UI（Tree|List、360px list 面、
+  dependency 恆 Not observed 站立句、fact 鍵掛樹 F-1 法）。review
+  PASS；M2 發現（雙 **task-kind** parent 衝突 fixture 覆蓋缺口）＝
+  **P-093 入 ROADMAP 正式登記表**（代碼正確，`>=1` 突變綠屬 fixture 面）。
+- **W1** `7680e1c`＋fixups→`94a85af`：workflow lanes＋run-level
+  Rework 區（§3.3 掛 Verification 家族 fact 閘＝F-2 路由）＋node
+  drawer 加 rework/tasks 行。review PASS（47 legs 雙臂綠、10 法律
+  突變全死、vitest 對帳 0 失）；4 筆 P3 路由 U1。
+- **U1** `53a3e7c`＋修復刀 `4baea76`：§5.2 閱讀序落地（rework＋
+  verification 移 artifacts 上、六-zone 釘出處註）＋W1 P3 全閉。
+  覆核 **PASS WITH FOLLOW-UP**：P2-1（dense fan 精確同邊分桶→
+  demo-42-r01 上 18 重疊框）修復＝**proximity 分桶**（閾 34%＝
+  .wf-node-slot max-width 律推論可證零碰撞），demo 碰撞 18→0、
+  碰撞 legs 改打 demo 本體入矩陣；§5.4 矩陣 65 legs 0 RED。
+- **F1** `f1f0d2b`（結算刀）：雙席終審 Seat B 0B/1MAJ/1MED/3MIN——
+  MAJOR-1（fan 閾值無源釘）閉＝源釘 literal 34∪CSS 等值釘＋對抗
+  幾何 fixture 6 測入冊（突變 34→20 三面打紅＝牙在）；A-2（e2e_v5
+  死 wt-v5 pin）閉＝root 回退鏈重釘 23 legs ×2；A-4/MINOR-3＝
+  **P-093/P-094 入正式登記表**；MINOR-2＝git 歷史 sentinel 加
+  `.git` skip 守門（實查 8 檔非 7，無 git 副本 8 skipped 0 error）。
+  **A-1 照紅留案＝owner 待裁**（嗣後 12/07 owner 裁決 A 閉——見下
+  「A-1 結算」條與交付報告點 9）。
+- **A-1 結算（owner 12/07 裁決 A，T4 在刀間收編——steering 如實記）**：
+  chrome 探針加**結構性豁免**，範疇恰為 task 資料載體
+  （`[data-testid="task-node"]`／`[data-testid="task-edges"]`；⑦ DATA
+  清單同款加寬）＝裁決 3A（run 標題＝語料資料）血統延伸，**非逐字串
+  豁免**；其餘 chrome/文案面照掃。`e2e_v008_r5` 現行 **44 legs ALL
+  GREEN**（walker 改動＋裁決原文入冊 `7d6df37`，
+  `docs/instructions/2026-12-06-v009-owner-decisions.txt` 末段逐字）。
+
+### review 措辭更正
+
+- **sentinel 定義澄清（K1 review）**：REDLINE_SENTINELS 釘的是**檔案
+  內容雜湊**非 commit 指針——「RE-PIN 生效」的宣稱自此一律以
+  `sha256sum` 復算相符為準（本節鏈值即按此復算）。
+- **pytest 計數基準漂移歸 F1 如實報（H1/H2 review）**：途中各刀回報
+  「1008+1」「812+57」等計法不一（describe 改名、skip 環境差）；
+  F1 定讞＝**1039 passed＋0 skipped**（本盤 scratch 充足），
+  `test_backend_storage.py` 掛 skip 分派環境差註記一行（A-3）。
+- **「1035+4」非代碼紅（W1）**：三跑皆 /tmp 512M tmpfs 殘渣（profile-
+  lock 共用車間＋basetemp 吃滿），單檔重跑即綠——定讞由 reviewer
+  代跑留檔，不以環境說結案（教訓已入 ledger）。
+- **ledger 句語法保留（U1 修復刀）**：「1 rework instance attach(s)…」
+  原樣不動——reviewer 明文 both-or-neither＋wire byte-identity 律，
+  本刀無修訂授權（理由入 u1-fix-report.md，非疏漏）。
+- **RunDetail 表頭 zone 編號改回真相（U1 修復刀 P3）**：Verification
+  ＝4、Artifacts＝5（§5.2 閱讀序為呈現順序不是區號）。
+- **ROADMAP v0.0.9 Scope 條兩字簡轉修正（T4 opencc 清掃）**：「複審
+  条款」→「複審條款」、「禁同名单」→「禁同名單」——12/06 開工行
+  殘留，非語義改動，依零簡轉律就地修正並如實登記。
+
+### release trio 0.0.9（版本字串紅線例外協定，同刀）
+
+`query.RELEASE_VERSION`＋`app.py FastAPI version`＋`test_backend_api`
+釘三層齊動；`tests/test_extensibility_fake_runtime.py` APP_BASE hash
+同刀復釘 `1c6d4c99…`→
+`d1d73847ae30ff4f230a712ac01f62f6af9c1d7135f1943a9679106e5cd19590`
+（app.py 全 diff vs tag＝version 行＋兩行註解）。`CONTRACT_VERSION` 留
+**0.0.3**（additive 不升約——ADR-0004）、openapi info.version 留 0.0.2、
+**`interpretation.PRODUCED_BY` 刻意留 `@0.0.7.1`**：v0.0.9 新增的是
+**讀取期衍生**（tasks 投影 H1、rework K1），interpretation **scan
+邏輯零變動**——`interpretation.py`/`storage.py` 對 tag 位元組零動、
+`steps.py` 唯一 diff 是 `derive_verifications` 的 keyword-only
+`attempt_trace`（預 False＝既有呼叫位元組等值；且 scan 路徑唯一
+steps 入口 `classify_recognition` 零動）。與 v0.0.8.1
+`derive_sdd_evidence` 完全同案——「stamp 跟 scan 邏輯走，不跟 release label」先例逐字照用（v0.0.7/0.0.8/0.0.8.1），**不 bump**。UI 顯示層
+無第四版本常數（側欄讀 `/api/v1/instance`）。
+
+### 盤上（T4 收尾刀實測）
+
+- pytest **1039 passed＋0 skipped**（本盤定讞；vitest 鏈
+  812→869（H2 +51 對帳 0 失）→948（W1 +79）→962（U1 +14）→965
+  （修復 +3）→**971**（F1 +6 對抗幾何）——只增不減零流失）／tsc 0
+  ／build 綠 **423.16 kB**（F1 前後同尺寸）。
+- e2e＝`.superpowers/sdd-v0081/e2e_v0081.py` **30 legs ×2 全綠位元組
+  等值**＋`.superpowers/sdd-v008/e2e_v5.py`（F1 重釘後）**23 legs
+  ×2 全綠**（run1==run2；唯一差＝每跑 event-id 雜湊，掩蓋後逐字
+  同——digest caveat 見交付報告點 7）。
+- §5.4 渲染矩陣（`docs/evidence/v009-u1/`）65 legs 0 RED；
+  before/after 截圖鏈＝`v008-redesign`→`v-before`→`v009-w1`→
+  `v009-u1`。
+- **A-1＝已閉（owner 12/07 裁決 A，非本版引入之缺陷）**：
+  `.superpowers/sdd-v008/e2e_v008_r5.py` 曾 41/44——3 紅皆 ②/⑦ chrome
+  探針命中 5 個 demo 語料 `goal_excerpt` task 標題＝**源數據渲染**。
+  owner 裁 A＝探針對 task-node／task-edges 兩資料載體結構性豁免
+  （3A 血統）→ **44/44 ALL GREEN ×2**（`7d6df37`；T4 本刀復跑留檔）。
+- Docker/GX10 **NOT RUN**——`docker/CHECKLIST.md` v0.0.9 段 0/6，
+  先前各版未閉項照實掛賬。
+- ROADMAP v0.0.9 節轉「實作完成待批」＋**不翻旗、不 tag、不 merge**
+  ——批准門在 Roy（指令 §0/§7）。P-091/P-092 維持凍結待 MEP 裁決；
+  P-093/P-094 登記表開著。
+
 ## v0.0.8.1 — Superpowers Evidence Grounding — ✅ Roy 12/06 親批交付（刀群 T1–T3＋微刀 T2f/T2g＋收尾刀 T4）
 
 owner 12/05 核心法則：**agent 自己講的不算證據——superpowers skill 落地在

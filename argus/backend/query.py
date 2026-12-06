@@ -123,7 +123,23 @@ CONTRACT_VERSION = "0.0.3"
 #: derive_sdd_evidence is a query-time view (steps.py, never stored,
 #: never part of a revision comparison tuple), so the "stamp rides the
 #: scan logic" precedent applies verbatim.
-RELEASE_VERSION = "0.0.8.1"
+#: v0.0.9 T4 (this blade): 0.0.8.1 -> 0.0.9; contract key STAYS 0.0.3
+#: (RunDetail +`tasks` (H1) and +`rework` (K1) are pure ADDITIVE-optional
+#: READ keys — openapi RE-PIN chain `f2d3aa31…`(H1) -> `bfea40b9…`(K1,
+#: live), required lists byte-identical — ADR-0004). storage.py AND
+#: interpretation.py carry ZERO diff vs refs/tags/v0.0.8.1^{commit}
+#: (git-diff proof cited in the CHANGELOG v0.0.9 section) ->
+#: PRODUCED_BY deliberately STAYS
+#: @0.0.7.1: v0.0.9 moved NO interpretation scan logic — the tasks
+#: projection (argus/tasks.py) and the rework derivation (argus/rework.py)
+#: are query-time pure views, exactly the v0.0.8.1 derive_sdd_evidence
+#: precedent (never stored, never part of a revision comparison tuple;
+#: steps.py's only v0.0.9 diff is the keyword-only attempt_trace on
+#: derive_verifications, default False = pre-existing call sites
+#: byte-identical, and interpretation.py's sole steps entry point is
+#: classify_recognition — untouched). "The stamp rides the scan logic,
+#: not the release label" (v0.0.6/0.0.7.1/0.0.8/0.0.8.1) applies verbatim.
+RELEASE_VERSION = "0.0.9"
 
 #: raw_ref grammar, storage-policy §1/§2
 _RAWREF_PREFIX = "raw://"
