@@ -237,9 +237,24 @@ Owner brief v0.0.7.1.1 評估 Kev-0.8B/4B 能否取代決定性規則做證據�
 
 | 編號 | 觀察項 | 現盤落點（已復核存在） | 來源 | 收編方向 |
 |---|---|---|---|---|
-| M-B4 | JSX 空白外觀：`{META_CAPTION}:` 之後值在下一行，JSX 折行使冒號與值無縫相貼（渲染＝"Non-workflow skills:Not observed"） | `web/src/views/SuperpowersWorkflow.tsx:436` | T 週期 FINAL §B6（裁決＝登 T7，ledger L49）；V 週期零觸碰 | 一字修復（`: ` 或 `{" "}`）；順一筆 DOM 探針預期更新同刀 |
-| F-FIN-B1 | `ds-chip-label` 幽靈類：JSX 渲染該 class 但 CSS 零宣告 | `web/src/components/StatusChip.tsx:54` | FINAL redesign 雙席（ledger L77）；V 週期零觸碰 | 移除幽靈 class 或補實體樣式，v-next 面刀順收 |
-| F-FIN-B2 | stale describe 措辭：`runTableCells (RunSummary -> the five columns)`——表已六欄（R3b Duration 欄後） | `web/src/views/RunsList.test.ts:90` | FINAL redesign 雙席（ledger L77）；V 週期零觸碰 | test-only 一行措辭更新 |
+| — | （本表現行無未結項；除名記錄見下） | | | |
+
+- **除名記錄（v0.0.9 刀 N1，12/06，branch `v0.0.9-n1`）**——結案標準 commit＋test/渲染雙證據逐項核實後除名：
+  - **M-B4** 除名：修復 `a7aeef4`（`{" "}` 載體＋註解）；測試 `web/src/views/SuperpowersWorkflow.test.ts`
+    （renderToStaticMarkup 渲染文字釘×2，抽掉 `{" "}` 即 RED＝實測）；渲染實證
+    `docs/evidence/v009-n1/n1-01-mb4-rail-foot-1440.png`（innerText 逐字＝"…skills: Not observed…"）。
+  - **F-FIN-B1** 除名：裁決＝幽靈類**不需要**→移除 class（未補無意義 CSS，指令 B 紅條）`27c31b1`；
+    測試 `web/src/components/components.test.ts` F-FIN-B1 段：primitives 全 ds-* token 掃描（theme.css
+    宣告或缺引 allowlist，ds-section/ds-tooltip＝R1 在案無樣式 hook 引註豁免）＋幽靈復歸即 RED（實測 3 釘斃）；
+    全 chip 變體（6 tone×sm/md+disabled）雙編碼釘綠；evidence-tier chips 走 `.sdd-tier`，零觸碰。
+  - **F-FIN-B2** 除名：`b9580f3`（describe 措辭 five→six，`RUN_TABLE_COLUMNS`=6 核對）；鄰近斷言復核＝
+    Duration 面已由同檔 R3b 重釘段覆蓋，無殘留 stale，未擴大戰區（指令 C）。
+  - **1.D wt-seg ≤390 slivers 例外＝複審後維持登記（非除名、非靜默）**：`4aaca15`＋
+    `docs/evidence/v009-n1/`（facts.json＝0 紅：盤上 6 枚 <24px slivers 重現、≥24px 段 40px 命中柱
+    elementFromPoint 零失、鍵盤聚焦＋Enter 翻 aria-pressed 實測）。不收編理由＝無靶修可加寬命中而不致
+    段間互搶（後 DOM 兄弟勝重疊）＝破無碰撞保證；例外文本存 `.superpowers/sdd-v008/v3-exceptions.json`。
+  - **1.D zone-6 行高 +10px 決策＝複審後維持原 trade-off（非除名）**：同 commit 實測 dense 列
+    min=max=40px×20、390/360 hscroll=0、可聚焦——V3 密度註記無回歸證據，維持不動。
 
 ### v1.0.0 — Production-ready Agent Observability Platform
 
