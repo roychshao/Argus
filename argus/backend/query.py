@@ -39,6 +39,7 @@ from datetime import datetime, timedelta, timezone
 
 from .. import steps
 from .. import tasks as _tasks
+from .. import rework as _rework
 from ..artifacts_grammar import ARTIFACT_TOOLS, ARTIFACT_KIND_FILE, artifact_candidates
 from ..evidence_grammar import EVIDENCE_METHODOLOGIES
 from . import runtimes_registry as _registry
@@ -1131,6 +1132,8 @@ def run_detail(store: Store, run_id: str) -> dict:
             {ev["event_id"]: ev.get("metadata") or {} for ev in f["events"]})
         if sdd:
             detail["sdd_evidence"] = sdd
+    else:
+        sdd = None
     # v0.0.9 H1 (instruction §2, design §0 H1 row): the read-time TASK
     # projection — pure over the SAME f["events"] list (zero new SQL, zero
     # raw reads: the containment edges ride the canonical trace fields).
@@ -1143,6 +1146,24 @@ def run_detail(store: Store, run_id: str) -> dict:
     tasks_view = _tasks.derive_tasks(f["events"])
     if tasks_view is not None:
         detail["tasks"] = tasks_view
+    # v0.0.9 K1 (instruction §3, design §0 Rework row): the read-time
+    # REWORK attempt-sequence projection — pure over the SAME events/
+    # texts/meta the assembly already built (zero new SQL, zero second
+    # raw sweep; lane 3 rides a second PURE pass of derive_verifications
+    # with attempt_trace=True over the in-memory sweep — interpretation
+    # unchanged, the raw plane is read once, builder-check #6 family).
+    # The three deterministic signals are the ONLY lanes counted
+    # (semantic-pipeline §17); the phase-regression lane keeps the
+    # dashboard's order_notes law byte-compatible (rework_count == the
+    # sum of by_signal.phase_regression across runs with a rail).
+    # Appears ONLY when at least one instance was observed — absent
+    # key == "No rework observed." (never null, never empty array).
+    rework_view = _rework.derive_rework(
+        f["events"], texts,
+        {ev["event_id"]: ev.get("metadata") or {} for ev in f["events"]},
+        steps_view=steps_view, sdd_records=sdd)
+    if rework_view is not None:
+        detail["rework"] = rework_view
     return detail
 
 

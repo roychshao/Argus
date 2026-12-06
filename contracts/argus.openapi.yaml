@@ -854,6 +854,20 @@ components:
         the stream already ships: containment edges ride
         trace.parent_worker_id ONLY; no dependency field can exist —
         the event model carries no dependency carrier, §16).
+        Amendment 2026-12-06 (v0.0.9 K1, OWNER-approved additive per the
+        12/06 instruction §3 + design 2026-12-06-argus-v009 §0 Rework
+        row): OPTIONAL READ key `rework` (components ReworkInstance/
+        ReworkAttempt/ReworkSummary) joins the field set — the
+        read-time REWORK attempt-sequence projection over the three
+        deterministic signals (ledger fix-round lines / steps
+        order_notes / verification failed→re-run chains; contracts
+        /semantic-pipeline.md §17); required list STILL unchanged, the
+        Event Protocol STILL untouched (pure read plane: lane 2 REUSES
+        the steps projection's order_notes byte-for-byte — the
+        dashboard's rework_count law is untouched, this face is the
+        per-run INSPECTION layer, not a competing metric), and NO rate
+        field ships (§3.2: no defensible denominator exists — counts
+        only, cause never named).
       required: [run_id, title, started, methodology, stages]
       properties:
         run_id:
@@ -1208,6 +1222,47 @@ components:
                     type: array
                     items:
                       type: string
+        rework:
+          type: object
+          additionalProperties: false
+          description: >-
+            AMENDMENT 2026-12-06 (v0.0.9 K1, OWNER-approved additive per
+            the 12/06 instruction §3 + design §0 Rework row): the
+            read-time REWORK attempt-sequence projection over the run's
+            own canonical stream (`argus/rework.py:derive_rework`, pure,
+            zero new SQL, zero second raw sweep — the builder-check #6
+            family; semantic-pipeline §17). An INSTANCE is an observed
+            recurrence on one of exactly THREE deterministic signal
+            lanes — `ledger_fix_round` (landed `Task N: fix round R/5`
+            ledger lines; prose claims NEVER count), `phase_regression`
+            (the steps projection's order_notes, one instance per note:
+            byte-compatible with the dashboard rework_count/hotspots —
+            not a competing metric), `verification_retry` (a failed
+            check followed by a NEW execution of the same identifiable
+            target, linked by command equality [confirmed] or the R9
+            chain's similarity/cross arms [inferred]). A rework count
+            is NEVER proof of why (§3.1): no cause vocabulary anywhere
+            on this face. NO RATE FIELD SHIPS — no defensible
+            denominator exists (§3.2, counts only). Appears ONLY when
+            at least one instance was observed — ABSENT == "No rework
+            observed." (never null, never an empty outer object, iron
+            law 2). Repeated activity whose attempts could not be
+            reliably linked rides `linkage: inferred` or stays unlisted
+            per the forbidden-inference list — it is never silently
+            upgraded to confirmed (mutation-pinned).
+          required: [instances, summary]
+          properties:
+            instances:
+              type: array
+              minItems: 1
+              description: >-
+                Observed rework instances in derivation order (first
+                attempt seq, then id) — attempts chronological,
+                deterministic under replay/shuffle/hash-seed.
+              items:
+                $ref: '#/components/schemas/ReworkInstance'
+            summary:
+              $ref: '#/components/schemas/ReworkSummary'
         stages:
           type: array
           items:
@@ -1851,6 +1906,346 @@ components:
             source.raw_ref of the carrying event (iron law 3 pointer
             into the Raw Store) — the jump-off target for evidence
             inspection.
+
+    ReworkInstance:
+      type: object
+      additionalProperties: false
+      description: >-
+        NEW COMPONENT v0.0.9 K1 (AMENDMENT 2026-12-06, OWNER-approved
+        additive per the 12/06 instruction §3 + design §0 Rework row):
+        ONE observed rework instance — a recurrence supported by one
+        of the THREE deterministic signal lanes and NOTHING else
+        (semantic-pipeline §17). `linkage` grades the attempt link
+        with the R9 chain's OWN vocabulary: confirmed == the link is
+        an explicit recorded fact (command equality on one worker
+        stream; a landed ledger line; the rail law's phase-rank
+        decrease); inferred == the chain's similarity/cross arms
+        (target-token overlap, cross-stream command equality) —
+        visible, never counted as confirmed repetition (§3.4).
+        `resolution` states ONLY what a later observed fact said
+        (resolved/unresolved); key ABSENT == the answer was never
+        observed — never defaulted. No cause field can exist (§3.1
+        no-blame law).
+      required: [id, signal, linkage, target, attempt_count, first_seq,
+                 last_seq, attempts, evidence]
+      properties:
+        id:
+          type: string
+          pattern: '^rw-[0-9a-f]{12}$'
+          description: >-
+            Deterministic identity: sha1(run|signal|lane-key) — stable
+            across replays of the same batch, distinct per instance.
+        signal:
+          type: string
+          enum: [phase_regression, ledger_fix_round, verification_retry]
+          description: >-
+            The ONE deterministic signal that supports this instance
+            (argus/rework.py REWORK_SIGNALS).
+        linkage:
+          type: string
+          enum: [confirmed, inferred]
+          description: >-
+            The R9 chain's existing grade vocabulary, re-aimed at
+            attempt sequences (§17).
+        target:
+          type: object
+          additionalProperties: false
+          minProperties: 1
+          description: >-
+            WHAT was revisited, per lane: ledger_fix_round -> task_n;
+            phase_regression -> phases{from,to}; verification_retry ->
+            check/command (+tool where the call named one;
+            linked_from_command on a similarity-linked cross-target
+            chain). Identity fields ONLY — no display prose.
+          properties:
+            task_n:
+              type: integer
+              minimum: 0
+            phases:
+              type: object
+              additionalProperties: false
+              required: [from, to]
+              properties:
+                from:
+                  type: string
+                to:
+                  type: string
+            check:
+              type: string
+              enum: [build, lint, review, test]
+            command:
+              type: string
+            tool:
+              type: ["string", "null"]
+            linked_from_command:
+              type: string
+              description: >-
+                Lane 3 similarity arm: the DIFFERENT command whose
+                failed observation links into this sequence (the chain's
+                pool law — an observed command fact, never a paraphrase).
+        attempt_count:
+          type: integer
+          minimum: 1
+          description: >-
+            OBSERVED recurrences: landed fix-round lines (lane 1); to-
+            phase executions of the revisited phase (lane 2 — the rail
+            law's own unit); attempts in the sequence (lane 3). A COUNT
+            of observations, never a rate (§3.2: no denominator).
+        first_seq:
+          type: integer
+          minimum: 0
+        last_seq:
+          type: integer
+          minimum: 0
+        workers:
+          type: array
+          minItems: 1
+          items:
+            type: string
+          description: >-
+            Distinct worker streams seen on the attempts (sorted); root
+            stream under its run id (the trace law). ABSENT == every
+            attempt's trace was silent (never a guessed attribution).
+        resolution:
+          type: string
+          enum: [resolved, unresolved]
+          description: >-
+            What a LATER fact said: lane 1 == a landed task-complete
+            line for the SAME Task N after the last round; lane 2 ==
+            the to-phase's existing status fold done/failed (REWORK_-
+            PHASE_LAW — markers never establish status, only the
+            status projection is read); lane 3 == the sequence's LAST
+            answered outcome passed/failed. Key ABSENT == the outcome
+            was never stated by the facts (an unanswered last attempt
+            rides summary.unanswered_instance_ids, §3.2). NEVER
+            defaulted.
+        attempts:
+          type: array
+          minItems: 1
+          description: >-
+            The observed attempt SEQUENCE, chronological (seq, then
+            event_id) — deterministic under input shuffle and replay.
+          items:
+            $ref: '#/components/schemas/ReworkAttempt'
+        evidence:
+          type: array
+          minItems: 1
+          description: >-
+            The provenance hop union behind the sequence (every
+            carrying/answering event, deduped, seq order) — the jump-
+            off anchors for the Raw Events inspector (§3.3: each
+            attempt links to its underlying events).
+          items:
+            type: object
+            additionalProperties: false
+            required: [event_id, seq]
+            properties:
+              event_id:
+                type: string
+                pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+              seq:
+                type: integer
+                minimum: 0
+              occurred_at:
+                type: string
+                description: >-
+                  Event clock verbatim where the carrier has one; ABSENT
+                  == no clock observed (Not observed, never null, never
+                  zero).
+              raw_ref:
+                type: string
+                description: >-
+                  source.raw_ref pointer into the Raw Store where the
+                  carrier exposes one; ABSENT == hop derived from a
+                  projection row without a twin ref of its own.
+
+    ReworkAttempt:
+      type: object
+      additionalProperties: false
+      description: >-
+        NEW COMPONENT v0.0.9 K1: ONE observed attempt inside a rework
+        instance — the event that executed/landed the revisited item,
+        its clock and worker WHERE CARRIED, plus the lane-specific
+        `detail`. `outcome` exists ONLY where a carrier ANSWERED (lane
+        3 verdicts: passed/failed/unanswered/not_observed — the chain's
+        own outcome vocabulary); lanes 1/2 attempts carry NO outcome
+        field: the underlying fact records a ROUND or an OCCURRENCE,
+        never a verdict, and absence renders as "Not observed", never a
+        guessed success (§3.3). `gap_ms` == elapsed whole milliseconds
+        since the PREVIOUS attempt's clock where BOTH parse and the
+        delta is non-negative (v0.0.8 V1 validity law mirrored; absent
+        == timing not observed).
+      required: [seq, event_id]
+      properties:
+        seq:
+          type: integer
+          minimum: 0
+          description: >-
+            The attempt carrier's canonical seq (fact-stream order —
+            the one ordering this face trusts).
+        event_id:
+          type: string
+          pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+          description: >-
+            The attempt's carrying event — lane 3: the tool_call; lane
+            1: the write/append that landed the line; lane 2: the
+            marker observation.
+        raw_ref:
+          type: string
+        occurred_at:
+          type: string
+          description: >-
+            Attempt clock verbatim; ABSENT == no clock observed (Not
+            observed, never zero).
+        worker_id:
+          type: string
+          description: >-
+            The attempt's worker stream (trace law); ABSENT == never
+            attributed.
+        outcome:
+          type: string
+          enum: [passed, failed, unanswered, not_observed]
+          description: >-
+            Lane 3 only — the occurrence verdict in the chain's own
+            vocabulary: unanswered == the call has no answering carrier
+            (absence is not failure and not success, §3.2). ABSENT on
+            lanes whose fact states no verdict.
+        gap_ms:
+          type: integer
+          minimum: 0
+          description: >-
+            Elapsed ms since the previous attempt's clock (both
+            endpoints parsed, non-negative); ABSENT == timing not
+            observed or clock invalid (never zero-filled, never
+            negative).
+        detail:
+          type: object
+          additionalProperties: false
+          minProperties: 1
+          description: >-
+            The lane-specific observation, verbatim from the fact it
+            rides (never a paraphrase): lane 1 path/text_digest/
+            strength/round/of; lane 2 phase/skill/marker/ordinal/
+            phase_status; lane 3 check/command/tool/result_event_id.
+          properties:
+            path:
+              type: string
+            text_digest:
+              type: string
+            strength:
+              type: string
+              enum: [file-landed]
+              description: >-
+                Lane 1: landed ledger lines only — claim-only lines
+                are NEVER attempts (§3.1: prose is a claim, not proof).
+            round:
+              type: integer
+              minimum: 0
+              description: >-
+                The OBSERVED round number R of the landed fix-round
+                line (FIX_ROUND_RE group 1 — shape read, verdict-
+                content never interpreted).
+            of:
+              type: integer
+              minimum: 1
+            phase:
+              type: string
+            skill:
+              type: string
+            marker:
+              type: string
+              description: >-
+                Verbatim fingerprint hit (semantic-pipeline §Evidence).
+            ordinal:
+              type: integer
+              minimum: 1
+              description: >-
+                The descriptor's "Nth occurrence" fact (steps §5.2
+                repeats law).
+            phase_status:
+              type: string
+              enum: [done, failed, running, unknown, unobserved]
+              description: >-
+                The phase row's EXISTING fold (Roy amendment 1 — read,
+                never re-derived here).
+            check:
+              type: string
+              enum: [build, lint, review, test]
+            command:
+              type: string
+            tool:
+              type: ["string", "null"]
+            result_event_id:
+              type: string
+              description: >-
+                The answering tool_result of this occurrence (lane 3);
+                ABSENT == the call was never answered (the chain's own
+                pairing law) — the attempt rides outcome unanswered.
+
+    ReworkSummary:
+      type: object
+      additionalProperties: false
+      description: >-
+        NEW COMPONENT v0.0.9 K1: the run-level roll-up behind the
+        compact summary view (§3.3: summary first, expansion into
+        `instances`). COUNTS only — no rate, no denominator, no cause.
+        by_signal.phase_regression == the run's contribution to the
+        dashboard rework_count (the SAME order_notes summed — count
+        consistency is mutation-pinned, §3.4). The linkage split
+        states how much of the total is inferred.
+      required: [instances, by_signal, confirmed_n, inferred_n]
+      properties:
+        instances:
+          type: integer
+          minimum: 1
+          description: >-
+            Total observed rework instances of THIS run (==
+            len(instances)).
+        by_signal:
+          type: object
+          additionalProperties: false
+          required: [phase_regression, ledger_fix_round,
+                     verification_retry]
+          properties:
+            phase_regression:
+              type: integer
+              minimum: 0
+            ledger_fix_round:
+              type: integer
+              minimum: 0
+            verification_retry:
+              type: integer
+              minimum: 0
+        confirmed_n:
+          type: integer
+          minimum: 0
+        inferred_n:
+          type: integer
+          minimum: 0
+          description: >-
+            Weakly-LINKED sequences (§3.4: repeated activity that
+            could not be reliably linked stays inferred — never folded
+            into a confirmed count, never hidden).
+        unresolved_instance_ids:
+          type: array
+          minItems: 1
+          items:
+            type: string
+          description: >-
+            Instances whose LAST observed outcome fact is a failure
+            (resolution unresolved) — repeated attempts that remain
+            unresolved (§3.2). Present iff non-empty; absent == none
+            observed unresolved (NOT proof none exists).
+        unanswered_instance_ids:
+          type: array
+          minItems: 1
+          items:
+            type: string
+          description: >-
+            Instances whose last attempt was called but never answered
+            (outcome unanswered, no resolution fact) — the fourth
+            state, distinct from unresolved (§3.2). Present iff
+            non-empty.
 
     StepLayer:
       type: object

@@ -80,7 +80,8 @@ import re
 
 __all__ = [
     "SDD_PLAN_ROOT", "SDD_CONTRACT_FILES", "SDD_CONTRACT_PATH_RE",
-    "LEDGER_LINES", "SDD_SCRIPTS", "WRITE_CHANNELS", "APPEND_CHANNELS",
+    "LEDGER_LINES", "FIX_ROUND_RE", "SDD_SCRIPTS", "WRITE_CHANNELS",
+    "APPEND_CHANNELS",
     "TASK_N_RE", "PATH_TASK_N_RE", "EVIDENCE_STRENGTHS", "TASK_STATUS_LAW",
     "EVIDENCE_METHODOLOGIES", "CLAIMS",
     "digest", "contract_paths", "matched_ledger_lines", "matched_claims",
@@ -178,6 +179,15 @@ LEDGER_LINES = (
              "docs/superpowers/plans/2026-11-30-argus-v001.md' — the "
              "em-dash is verbatim contract text)"},
 )
+
+#: v0.0.9 K1 (rework): the fix-round ROUND-NUMBER capture — the SAME
+#: line shape as the LEDGER_LINES fix-round row (shape equality pinned
+#: 1:1 in tests/test_v009_k1_rework.py); group(1) is the OBSERVED round
+#: number R of the bounded-close form 'Task N: fix round R/5', group(2)
+#: the denominator. Grammar placement law (R15 extended): the regex is
+#: a row of THIS table's plane, never re-declared downstream —
+#: argus/rework.py reads the number here and re-parses NOTHING.
+FIX_ROUND_RE = re.compile(r"\bfix round\s+(\d+)/(\d+)\b")
 
 #: ---------------------------------------------------------------------
 #: v0.0.8.1 T5 costume-closure knife (F-A1 + F-A2, owner ruling 12/06 —

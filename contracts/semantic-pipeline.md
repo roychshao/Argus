@@ -428,3 +428,87 @@ the honest zero-record statement, not a degradation.
 ZERO diff; no new event kind; the wire change is ADDITIVE-optional on
 RunDetail with the required list byte-frozen (R7/ADR-0004 feature-probe
 discipline).
+
+## 17. §Rework — three-signal attempt-sequence derivation law (v0.0.9 K1 amendment, OWNER-approved 12/06; §1–§16 verbatim untouched, this section is pure addition)
+
+**The projection.** RunDetail gains the OPTIONAL READ key `rework`: a
+query-time attempt-sequence projection over the run's OWN canonical
+event stream (`argus/rework.py:derive_rework`, pure stdlib, zero I/O —
+the steps/verifications/sdd_evidence/tasks builder-check #6 family).
+NEVER stored, NEVER part of a revision tuple, replay-deterministic
+(shuffled input order and PYTHONHASHSEED flips yield byte-identical
+output — pinned). Zero new SQL, zero second raw sweep: lane 3 rides the
+SAME caller sweep through `derive_verifications(..., attempt_trace=True)`.
+Appears ONLY when at least one instance was observed — ABSENT == "No
+rework observed." (never null, never an empty outer object, iron law 2).
+
+**The count law (§3.1). A rework INSTANCE is counted ONLY on one of
+three deterministic signal lanes** — each an observable, recorded
+recurrence with per-attempt provenance; NOTHING else:
+
+1. `ledger_fix_round` — the §15 evidence grammar's LANDED `fix-round`
+   ledger lines (`Task N: fix round R/5`: the skill contract explicitly
+   recording a repeat round). Reuse, not re-parse: lines arrive through
+   `derive_sdd_evidence` (classified, deduped, task-attributed); the
+   round NUMBER is read via `evidence_grammar.FIX_ROUND_RE` (grammar
+   plane, R15 placement law extended). Only LANDED lines count — a
+   fix-round sentence in agent prose is claim-only and NEVER forms an
+   instance (§15 tier law + instruction §3.1: 「I will retry」is a claim,
+   not proof; mutation-pinned wire-side too).
+2. `phase_regression` — the §Derivation rail law's `order_notes` (a
+   phase-rank decrease in seq order; 「兩實例照列」). One instance per
+   note: `by_signal.phase_regression` per run SUMS to the dashboard
+   `rework_count`/`rework_hotspots` — the SAME notes counted, the COUNT
+   law byte-compatible, this face the per-run INSPECTION layer, never a
+   second competing metric (§3.3).
+3. `verification_retry` — a FAILED check observation followed by a NEW
+   execution of the SAME identifiable target. The R9 chain's linkage law
+   RE-AIMED at attempt sequences: command equality on one worker stream
+   == linkage `confirmed`; the chain's similarity arm (same-worker
+   target-token overlap) and cross arm (cross-stream command equality)
+   == linkage `inferred`. Nearest-predecessor selection mirrors the
+   chain's max-seq law. The verdicts, pairing, and token grammar are
+   the chain's OWN machinery (attempt_trace surfaces the occurrence
+   rows — zero re-derivation, zero second implementation).
+
+**FORBIDDEN inferences (mutation-pinned, §3.1):** same TOOL NAME twice
+is not rework; temporal proximity links nothing; the same file touched
+without a recorded relationship counts nothing; an agent SAYING it
+retried counts nothing; a later success UNLINKABLE to a failure is not
+a rework instance; passed→passed repetition has no failed→re-run signal
+and stays uncounted.
+
+**Linkage grading is first-class data (§3.2/§3.4).** Weakly linked
+sequences ride `linkage: inferred` — VISIBLE, never folded into a
+confirmed count, never hidden. `resolution` states ONLY what a later
+fact said (lane 1: landed task-complete for the SAME Task N after the
+last round; lane 2: the to-phase's EXISTING status fold via
+REWORK_PHASE_LAW; lane 3: the sequence's LAST ANSWERED outcome). Key
+ABSENT == never answered; the unanswered fourth state rides
+`summary.unanswered_instance_ids` — missing, invalid, unanswered, and
+zero stay four distinct states.
+
+**Per-attempt surface (§3.2).** seq + carrier event + clock and worker
+WHERE CARRIED + lane-specific `detail` verbatim from the fact it rides;
+`gap_ms` between consecutive clocks only when BOTH parse and the delta
+is non-negative (the v0.0.8 V1 duration-validity law mirrored — absent
+== timing not observed, never zero-filled, never negative). `evidence`
+is the provenance hop union (event_id + seq + raw_ref where the carrier
+exposes one) — the Raw Events inspector jump anchors (§3.3).
+
+**No rate, no cause (§3.2 + ruling 4A wording law).** The event model
+offers no defensible denominator — this face ships COUNTS only; a
+rework count is an observed recurrence, never proof of why. No cause,
+reason, blame, or rate field can exist on `rework`
+(additionalProperties false; a shape-scan test forbids the vocabulary).
+
+**Red line (this blade's architecture invariant).** Pure READ plane:
+`argus/events.py`, `collector/`, storage DDL, ingest, sse, normalizers
+carry ZERO diff; no new event kind; openapi ADDITIVE-optional (required
+lists byte-frozen; ReworkInstance/ReworkAttempt/ReworkSummary join the
+frozen-aggregate exclusion roster as additive defs). `argus/steps.py`
+carries a DECLARED additive-only touch — one keyword-only parameter
+(`attempt_trace`, default OFF: every pre-existing call site
+byte-identical, the §10 `conflicts` precedent; the removed signature
+line is allowed EXACTLY by the red-line test).
+
