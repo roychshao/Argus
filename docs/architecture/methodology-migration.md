@@ -120,7 +120,7 @@ R-10 雙臂語法漂移——遷移每一刀開工前重讀該表；profile 文�
 
 1. **Q1（契約）**：`evidence[].type` 兩型法是否明文凍結為身分平面專屬（拒絕 grammar 成為第三型）？——研究報告強烈建議「是」（§8 規則 1）。**→ 已裁（裁決 1）**：「Identity: accept only Deterministic Fingerprint or Explicit Declaration.」兩型法凍結為身分平面專屬，grammar 永不入身分。
 2. **Q2（閘門）**：`observation_gate=grammar_scoped` 的 §18 amendment 是否批准立約？（不批則 Path B 全併入 Path A：外部方法論必先宣告才有觀測欄。）**→ 已裁（裁決 2）**：「Observation: allow "grammar_scoped", not restricted by whether Identity is confirmed.」批准立約且明文解除身分綁定；代碼閘門拓寬的落地衝擊見 §7(a)。
-3. **Q3（欠帳）**：ADR-0003 顯示剖面欄現仍零實現——是否以 profile `meta` 段作為其唯一合法形態，並登記「前端 hard-code 移除」為 P3 驗收項？**→ 主問已裁（裁決 3）**：統一註冊單元採納，「blocks modular, optional, independently versioned」——profile `meta` 段即顯示剖面欄唯一合法形態。**仍開放（殘留）**：本問後半「登記『前端 hard-code 移除』為 P3 驗收項」——裁決 3 定的是剖面註冊單元的形狀（registration unit + blocks 法律），未裁「驗收項登記在何載體、以何形式驗收」；本檔 §1⑤ 與 M-7 已如實盤點 hard-code 分散點，但將其升格為驗收項的登記動作仍需 owner 另示（或併入未來實作刀的 CHECKLIST 慣例由 owner 認可）。
+3. **Q3（欠帳）**：ADR-0003 顯示剖面欄現仍零實現——是否以 profile `meta` 段作為其唯一合法形態，並登記「前端 hard-code 移除」為 P3 驗收項？**→ 主問已裁（裁決 3）**：統一註冊單元採納，「blocks modular, optional, independently versioned」——profile `meta` 段即顯示剖面欄唯一合法形態。**殘留已裁（owner 12/06「Q3可動」）**：「前端 hard-code 移除」升格為 P3（profile 化階段）驗收項，登記載體依 CHECKLIST 慣例（每驗收項＝commit＋test 雙證據，從本節除名）；本檔 §1⑤ 與 M-7 盤點的分散點即驗收清單來源。
 4. **Q4（措辭）**：`unrecognized`∧觀測欄在的雙態同屏，UI 主文案怎麼寫才不暗示「身分失敗＝資料失敗」？（§10「UI 措辭非契約」條文下這是呈現層決定，但值得先立慣例。）**→ 已裁原則（裁決 5）**：身分與觀測證據明確分欄、部分證據永不得呈現為方法論服從成功；慣例句法已有（§18「身分未辨識，但這些落盤被觀察到了」），逐字文案屬 P3 呈現層，受裁決 5 約束定案。現行文案審計結果見 §7(b)（乾淨）。
 5. **Q5（衝突法）**：兩個 grammar-only profile 命中同一位元組時，觀測面要不要類比 `ambiguous` 的彙總態，還是永遠僅靠出處並列？**→ 已裁（裁決 4）**：「multiple profiles may render in parallel; keep provenance; no automatic arbitration」——出處並列、零自動仲裁、不引入觀測面彙總態；與 §18 co-occurrence law 逐字一致。
 6. **Q6（首發）**：P2 的第一個外部 profile 選誰——Kiro 式 SDD（研究報告示範）、GitHub Spec Kit（`.specify/` 語法）、還是 owner 自己工作流裡真實出現的某個？**→ 已裁方法（裁決 6）**：「prioritize researching SDD methodologies with actually obtainable data; evaluate Spec Kit and OpenSpec; do not fabricate evidence」——首發改採資料驅動評估，Spec Kit 與 OpenSpec 評估初版見 `docs/architecture/methodology-evidence-profile.md` §8；**仍開放（殘留）**：「P2 首發選誰」的最終定案待 owner 對該評估背書（本刀依「名氣不換覆蓋」規則 §4.3 不自裁）。
@@ -176,7 +176,7 @@ R-10 雙臂語法漂移——遷移每一刀開工前重讀該表；profile 文�
 1. **profile loader＋第六片**：`argus/profiles/` 模組慣例（stdlib-only、零 I/O）＋ `runtimes_registry.RuntimeSpec` 加 `profile` 片＋註冊即 lint（profile 規格 §4.1-4.2）。
 2. **閘門拓寬**：§7(a) 的 grammar_scoped 分支進 `query.py` 呼叫側＋`test_wire_absent_for_non_superpowers_run` 改述＋降級矩陣新 case（§18 條文轉正的契約刀同步）。
 3. **superpowers 平移基準**（Path C）：五處散落 → 一本六段 profile，驗收＝wire byte-identical（§3 M-1/M-3 金剛全部沿用）。
-4. **第一個 Path B 剖面**：依 `methodology-evidence-profile.md` §8 評估結果由 owner 定案（Q6 殘留）＋前端 `meta.view_hints` 分叉（P3，含 Q3 殘留的 hard-code 移除驗收登記）。
+4. **第一個 Path B 剖面**：依 `methodology-evidence-profile.md` §8 評估結果由 owner 定案（Q6 殘留）＋前端 `meta.view_hints` 分叉（P3，hard-code 移除驗收登記已裁 12/06）。
 5. **術語／目錄正名**（§7(d) 裁決的代碼面）：`argus/adapters/` 之名與其實（registry 分派的決定性 Translator）不符——改名或併入 `argus/profiles/` 形制屬**未來代碼刀**，須伴 goldens；docs-only 階段零代碼移動。
 
 **Q7（新增，owner 12/06 追問暴露）**：grammar 模組五槽（contract_paths/lines/scripts/claims/checks）全以「標準載體」為前提——零標準產物的方法論只剩 Canonical Event 序列可觀測，但 sequence 規則目前無槽位。是否在 grammar 段增 `sequences`（事件類偏序規則，載體＝我們自己的事件協定）？影響面：profile contract rev＋§18 措辭＋loader 校驗器；不影響身分平面法律。
