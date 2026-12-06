@@ -1,0 +1,416 @@
+Argus v0.0.9 — Development Instruction
+Task Hierarchy · Rework Analysis · Workflow Visualization · UI Refinement
+Version: 0.0.9
+Status: Development instruction only — do not treat this as release approval.
+
+============================================================
+0. EXECUTION RULES
+============================================================
+
+Develop Argus v0.0.9 on top of the current repository state containing the v0.0.8 and v0.0.8.1 work.
+
+This release has exactly five scope groups:
+1. v-next registered fixes
+2. Task hierarchy
+3. Rework analysis
+4. Workflow visualization
+5. UI refinement
+
+Do not add unrelated features, integrations, new agent frameworks, LLM-based decision models, or broad architecture rewrites.
+
+Before changing code:
+- Inspect the actual repository, current ROADMAP, CHANGELOG, contracts, architecture docs, tests, and the v0.0.8 + v0.0.8.1 reports.
+- Confirm the current branch, commit, working tree, version strings, existing API contracts, event kinds, and current implementation of tasks, workers, stages, artifacts, verification, and evidence.
+- Map each requested feature to existing event/data sources. Clearly distinguish what can be derived from existing facts from what would require new instrumentation.
+- Write a short implementation plan and update the roadmap for v0.0.9 before implementation.
+- Do not assume that a field, relationship, or event exists just because its UI would benefit from it.
+
+Preserve existing architectural invariants:
+- Raw / Canonical / Interpretation separation.
+- Canonical events remain the source of facts; interpretations are derived and revisionable.
+- Prefer read-time derivation for new views and analytics. Do not persist duplicated or speculative derived state.
+- Do not mutate historical raw events or silently rewrite canonical facts.
+- Missing, invalid, unanswered, and zero are distinct states. Absence is not zero and is not success.
+- Never infer causality, parent-child relationships, task completion, failure reasons, or methodology from weak evidence.
+- Agent prose is a claim, not proof. Preserve the v0.0.8.1 evidence tiers and their semantics.
+- Keep existing API and event contracts backward-compatible. Any unavoidable contract change must be justified, additive where possible, documented, and tested.
+- Do not introduce an LLM or probabilistic classifier to decide task relationships or workflow structure. Use explicit event evidence and deterministic rules.
+- Do not break current Hermes Agent + Superpowers support. Do not expand framework scope in this release.
+- Keep the existing visual identity: white/light surfaces, restrained Gruvbox-inspired brown/gray/olive accents, clear typography, compact information density, and progressive disclosure. Do not revert to generic blue SaaS styling or oversized hero panels.
+
+Do not flip approval flags, create release tags, merge, or declare v0.0.9 approved. Report findings and leave approval to the owner.
+
+============================================================
+1. V-NEXT REGISTERED FIXES
+============================================================
+
+Resolve the existing v-next items recorded in the v0.0.8 + v0.0.8.1 report and docs/ROADMAP.md. Inspect the canonical v-next section first; do not create a second competing list.
+
+A. M-B4 — SuperpowersWorkflow.tsx:436
+- Fix the JSX text formatting issue where a line break causes the label and value to render without spacing, e.g. "Non-workflow skills:Not observed".
+- Ensure labels, separators, and values render with intentional spacing.
+- Add a regression test that asserts the visible text is correctly separated.
+
+B. F-FIN-B1 — StatusChip.tsx:54
+- Resolve the ds-chip-label class that is emitted by JSX but has no corresponding CSS declaration.
+- Decide whether the class is required. If required, define its intended styling in the correct stylesheet; if redundant, remove the class and update tests.
+- Do not add a meaningless CSS rule just to silence the finding.
+- Verify all status-chip variants, including the v0.0.8.1 evidence tiers, remain visually and semantically correct.
+
+C. F-FIN-B2 — RunsList.test.ts:90
+- Update the stale test description that says five columns when the current table has six.
+- Review nearby assertions for stale assumptions, but do not broaden this into unrelated test rewriting.
+
+D. Existing registered UI considerations
+- Review the <=390px wt-seg slivers exception already documented in M5. Do not silently erase or relabel the exception. Fix it only if a targeted change can preserve the 40px touch target and existing keyboard behavior.
+- Review the zone-6 row-height +10px decision recorded in V3. Preserve the documented trade-off unless evidence shows a real regression.
+- Keep the existing 40px minimum touch target, keyboard accessibility, disclosure behavior, and no-overflow/no-collision guarantees.
+
+Acceptance:
+- Each registered item is closed with a test or reproducible visual evidence.
+- Update the single canonical v-next register and mark each item with its actual status.
+- Do not claim closure based on code inspection alone where rendered behavior is relevant.
+
+============================================================
+2. TASK HIERARCHY
+============================================================
+
+Goal:
+Make the structure of an Agent's work understandable: a parent task, its child tasks, dependencies, and their execution state. Users should be able to answer:
+- What is the overall task?
+- What work was split out of it?
+- Which tasks depend on other tasks?
+- Which tasks are complete, active, failed, interrupted, or not observed?
+- Which worker or run is associated with each task?
+
+2.1 Evidence and relationship rules
+
+First inspect the current event model and Hermes event payloads. Reuse explicit task identifiers and explicit parent/dependency references if they are already present.
+
+Only create a parent-child edge when the source explicitly establishes that relationship, for example:
+- a task event contains an explicit parent_task_id / parent reference;
+- a structured delegation event explicitly identifies the delegated task and its parent;
+- an existing contract provides an equivalent unambiguous relationship.
+
+Only create a dependency edge when an event or structured artifact explicitly records that dependency.
+
+Do not infer hierarchy from:
+- task names that look similar;
+- temporal proximity;
+- worker spawn order;
+- shared run IDs alone;
+- prose such as "I will split this into three tasks";
+- file names, branch names, or arbitrary tool-call sequences.
+
+If explicit relationship evidence is unavailable:
+- show the task as a standalone task or as an unlinked item;
+- label the relationship as "Not observed" where appropriate;
+- do not invent a root task or dependency;
+- do not display a misleading tree that implies relationships that were not recorded.
+
+If current Hermes instrumentation does not emit enough structured information, document the exact missing fields/events and propose the smallest additive instrumentation requirement. Do not fabricate those fields in the collector or backend.
+
+2.2 Data model and derivation
+
+- Define a read-time Task projection from existing canonical facts.
+- Keep task identity separate from display title. Use stable source identifiers where available.
+- Represent parent-child and dependency relationships as separate concepts; a dependency is not automatically a child relationship.
+- Support multiple children, multiple dependencies, and tasks without a known parent.
+- Detect and safely handle malformed relationships, duplicate identifiers, missing referenced tasks, and cycles. Do not crash or silently repair them into a false hierarchy.
+- Preserve provenance for each displayed relationship: source event / artifact reference, run, worker, and sequence or timestamp where available.
+- Do not write derived hierarchy back into the canonical event store.
+- Keep task status semantics aligned with existing status projection rules. In particular, interrupted must not be folded into completed.
+- Distinguish "no tasks observed" from "tasks observed but no hierarchy relationship recorded".
+
+2.3 UI deliverable
+
+Add a Task Hierarchy view or a clearly scoped section within the relevant Run Detail view.
+
+Recommended layout:
+- A compact hierarchy/tree panel as the primary representation.
+- Parent task at the top, child tasks indented beneath it.
+- Dependency relationships shown separately from containment, using a distinct connector style or a dependency indicator.
+- Each task row shows: task title, status, associated worker (if observed), and concise duration/timing where available.
+- Clicking a task opens its detail/provenance, or navigates to the corresponding existing timeline/evidence location.
+- Long task names wrap safely; deep trees can collapse/expand; large task lists must remain usable.
+- Provide a compact list/table alternative if a graph would become too dense.
+- On narrow screens, prioritize readable nested rows over a miniature graph. No horizontal page overflow.
+
+Status must use text and shape as well as color. Reuse existing Argus status semantics and visual tokens; do not invent a new status vocabulary.
+
+Empty and partial states:
+- No task facts: "No task data observed for this run."
+- Tasks exist but no explicit hierarchy: show the tasks as unlinked/standalone and state that hierarchy was not observed.
+- Missing parent/dependency target: show an unresolved relationship state with provenance; do not hide it.
+- Invalid/cyclic relationship: surface a restrained data-quality warning and preserve the underlying facts for inspection.
+
+2.4 Tests
+Add deterministic fixtures for:
+- one parent with multiple children;
+- nested hierarchy;
+- dependency without parent-child relationship;
+- standalone tasks;
+- missing relationship target;
+- duplicate task identifier;
+- cyclic relationship;
+- interrupted / failed / unanswered / completed task states;
+- no task facts versus tasks with no hierarchy evidence;
+- cross-worker task execution where explicitly linked.
+
+Test both derived data and rendered UI. Assert that no relationship is created from temporal proximity or similar task names.
+
+============================================================
+3. REWORK ANALYSIS
+============================================================
+
+Goal:
+Help users understand when work had to be repeated or revisited, how often it happened, and where it occurred — without pretending to know why it happened.
+
+The v0.0.8 dashboard already includes rework hotspots as counts. v0.0.9 should make this information inspectable at run/workflow level and connect it to the relevant observed steps, tools, tasks, or verification events.
+
+3.1 Definition and evidence
+
+Before implementation, inspect the current rework-hotspot definition and all available canonical event fields. Reuse the existing deterministic definition where possible and document it.
+
+A rework instance may be counted only when an observable, deterministic signal supports it, such as:
+- an explicitly recorded retry or repeat relationship;
+- the same identifiable task/step being executed again after a prior attempt;
+- an explicit revision/revisit event;
+- a failed verification followed by a new execution of the same identifiable work item, if the event model establishes that linkage.
+
+Do not count as rework merely because:
+- two tool calls have the same tool name;
+- two events are close in time;
+- the same file is touched more than once without a defined relationship;
+- an agent says "I fixed it" or "I will retry";
+- a later successful event happens after a failure when the two cannot be reliably linked.
+
+Do not infer root cause or blame. A rework count is an observed recurrence, not proof of why it occurred.
+
+3.2 Required analysis
+
+For each supported rework instance, derive and expose:
+- affected task or step identity, if available;
+- attempt/revisit count;
+- sequence of observed attempts;
+- outcome of each attempt, using existing status semantics;
+- associated worker/tool where available;
+- elapsed time between attempts where timestamps support it;
+- provenance links to the underlying events.
+
+Provide useful aggregations:
+- rework count by run;
+- rework count by task/step where identity is reliable;
+- rework hotspots by stage or tool only where the existing event model supports attribution;
+- repeated attempts that remain unresolved or unanswered.
+
+Do not manufacture a "rework rate" denominator. If a rate is introduced, define its denominator precisely and expose missing/unavailable data honestly. Prefer counts in this release unless a defensible denominator already exists.
+
+3.3 UI deliverable
+
+- Add a Rework section to the relevant Run Detail / workflow inspection experience.
+- Show a compact summary first: observed rework instances and affected tasks/steps.
+- Allow users to expand an instance to inspect its attempt sequence.
+- Present attempts in chronological order with status, worker/tool, duration, and event provenance where available.
+- Link each attempt to the existing Raw Events inspector or timeline anchor.
+- Make unresolved/unknown outcomes visually distinct from successful or failed outcomes.
+- Include a clear note such as "Observed repetition; cause not inferred."
+- Reuse the dashboard's existing rework hotspot concept; avoid duplicating the same metric in multiple competing cards.
+
+Empty states:
+- No rework evidence: "No rework observed."
+- Insufficient linkage: "Repeated activity observed, but attempts could not be reliably linked." Only show this if such activity is actually observed.
+- Missing timing or status: display "Not observed", not zero or success.
+
+3.4 Tests
+Cover:
+- explicit retry / repeat sequence;
+- failed attempt followed by linked successful attempt;
+- repeated activity without sufficient linkage (must not be counted as confirmed rework);
+- repeated tool calls unrelated to the same task (must not be counted);
+- unresolved and unanswered attempts;
+- multiple workers where explicit links exist;
+- missing timestamps;
+- duplicate ingestion / replay idempotency;
+- provenance links and count consistency.
+
+============================================================
+4. WORKFLOW VISUALIZATION
+============================================================
+
+Goal:
+Turn the existing workflow/stage/timeline information into a coherent view of how work progressed, while keeping facts, inferred structure, and missing information clearly separated.
+
+This is not a request for a decorative flowchart. The visualization must help users inspect sequence, parallel work, dependencies, retries, stage transitions, and outcomes.
+
+4.1 Data and semantics
+
+- Start from the existing workflow reconstruction and stage projection. Do not create a second competing workflow model.
+- Reuse canonical event ordering and existing stage semantics.
+- Show temporal sequence only where timestamps or sequence numbers support it.
+- Show parallelism only when overlapping intervals or explicit concurrency evidence supports it.
+- Show dependency connectors only when an explicit dependency is available.
+- Do not turn simple temporal adjacency into a causal edge.
+- Keep methodology evidence and the v0.0.8.1 three-tier evidence model intact. Methodology classification must not be inferred from the visual layout.
+- Preserve the existing distinction between Activity (what happened), Workflow (how activities are organized), and Methodology (which methodology is evidenced).
+
+4.2 Visualization design
+
+Provide a primary workflow view with:
+- stage/phase lanes in the established order;
+- task or step nodes within the relevant stage when identity is available;
+- a readable chronological axis or sequence;
+- explicit status encoding for success, failure, interrupted, pending/unanswered, and not observed;
+- worker lanes or labels where worker attribution is available;
+- retry/rework markers connected to the corresponding task/step only when linkage is supported;
+- explicit dependency lines visually distinct from sequence connectors;
+- event/provenance access from each node.
+
+Use a restrained visual grammar:
+- solid connectors for relationships explicitly supported by the data;
+- timeline ordering for sequence only;
+- dashed or muted treatment for unavailable/uncertain information, with a text label explaining the meaning;
+- never use a connector that visually implies causality when only order is known.
+
+Interaction:
+- Selecting a node highlights its related task/step and relevant events.
+- Provide a details panel or drawer with status, timing, worker/tool, evidence level (where applicable), and source-event links.
+- Support zoom/scroll or stage grouping without making the full workflow unreadable.
+- Provide a list/timeline fallback for dense or narrow layouts.
+- Preserve existing Raw Events inspection and evidence drawer navigation.
+
+Empty / partial states:
+- No workflow structure: show the existing honest empty state; do not fabricate a flow.
+- Partial workflow: render observed stages/nodes and visibly identify missing relationships.
+- Parallelism not established: show chronological order without parallel lanes.
+- No task identity: retain stage/timeline information without inventing task nodes.
+
+4.3 Tests
+Add fixtures for:
+- linear workflow;
+- parallel workers with supported overlapping intervals;
+- explicit dependency;
+- sequence without dependency;
+- retry/rework sequence;
+- interrupted run;
+- missing timestamps;
+- partially observed workflow;
+- no workflow structure;
+- dense workflow and narrow viewport behavior.
+
+Assert that the renderer never invents dependency or causal edges from event order alone.
+
+============================================================
+5. UI REFINEMENT
+============================================================
+
+Goal:
+Make the new information understandable without increasing visual noise or overwhelming the user. Refine the existing Argus interface rather than replacing its visual identity.
+
+5.1 Design direction
+
+Keep:
+- white/light dominant surfaces;
+- Gruvbox-inspired muted brown, warm gray, olive, and restrained accent colors;
+- clear typography and strong information hierarchy;
+- compact, precise labels;
+- progressive disclosure;
+- shape + text status encoding;
+- consistent spacing, borders, radii, and interaction states.
+
+Avoid:
+- generic blue SaaS styling;
+- large hero banners or promotional blocks;
+- excessive cards inside cards;
+- oversized charts that displace useful information;
+- color-only status indicators;
+- displaying every technical detail by default.
+
+5.2 Information architecture
+
+Refine Run Detail so the reading order is clear:
+1. Run identity and high-level outcome.
+2. Workflow overview / stage progression.
+3. Task hierarchy and delegation context.
+4. Rework and verification/outcome evidence.
+5. Artifacts and relevant details.
+6. Raw Events / provenance as the deeper inspection layer.
+
+Do not force every section into the first viewport. Use collapsible sections, tabs, drawers, or progressive disclosure where appropriate. Keep important status and navigation visible.
+
+The dashboard should remain a summary, not become a second Run Detail page. Avoid duplicate metrics and competing summaries.
+
+5.3 Interaction and responsive behavior
+
+- Maintain keyboard navigation and visible focus states.
+- Maintain at least 40px effective touch targets for primary controls.
+- Test at 1440px, 1024px, 768px, 390px, and 360px widths.
+- No horizontal page overflow, overlapping labels, clipped status chips, or inaccessible controls.
+- Dense hierarchy/workflow views must degrade to readable nested lists or timelines on mobile.
+- Ensure drawers and disclosures can be opened, closed, and navigated by keyboard.
+- Keep empty, loading, partial, invalid, and error states visually distinct.
+- Use consistent wording for "Not observed", "Pending", "Interrupted", and other existing statuses. Do not conflate them.
+
+5.4 Required visual review
+
+Capture real rendered screenshots for:
+- dashboard at desktop and mobile;
+- Run Detail with hierarchy and workflow;
+- expanded task detail / provenance;
+- expanded rework attempt sequence;
+- workflow with parallel work and dependencies;
+- partial / empty states;
+- narrow mobile layout.
+
+Review screenshots for hierarchy, spacing, readability, status semantics, and interaction affordances. Do not claim UI completion from component tests alone.
+
+============================================================
+6. VALIDATION AND REGRESSION
+============================================================
+
+Run the existing full backend and frontend test suites and all relevant type checks/builds. Add targeted tests for every new derivation rule and UI state.
+
+Required validation:
+- Existing v0.0.8 and v0.0.8.1 tests remain green.
+- Existing API response shapes remain compatible unless an explicitly approved additive contract change is documented.
+- Raw/canonical storage remains unchanged by read-time derived views.
+- Re-ingesting/replaying the same event batch remains idempotent.
+- Existing evidence tiers and Superpowers behavior remain unchanged.
+- New relationships and rework counts are deterministic and traceable to source facts.
+- No task hierarchy, dependency, causal edge, or rework instance is created from unsupported inference.
+- Responsive and keyboard interaction checks pass at the required viewports.
+- Update tests and documentation to reflect actual behavior, not intended behavior.
+
+Do not run Docker or GX10 deployment validation as part of this instruction. Keep those items explicitly marked NOT RUN / outstanding in the roadmap and report. Do not imply that local tests replace deployment validation.
+
+============================================================
+7. DOCUMENTATION AND DELIVERY
+============================================================
+
+Update:
+- docs/ROADMAP.md — v0.0.9 scope, milestones, acceptance criteria, remaining debt, and the canonical v-next register.
+- CHANGELOG.md — actual implemented changes and any contract changes.
+- Architecture / semantic pipeline documentation — only where the new task, rework, or workflow semantics require it.
+- API/OpenAPI documentation — only if an API change is necessary.
+- Tests and fixtures — include provenance and evidence assumptions.
+- Screenshots/evidence report — real rendered evidence for the new UI.
+
+At completion, provide a concise delivery report containing:
+
+1. Version and commit information.
+2. Implemented scope mapped to the five groups in this instruction.
+3. Files/modules changed and why.
+4. Data sources used for task hierarchy, dependencies, rework, and workflow visualization.
+5. Explicit list of unsupported cases and why they remain "Not observed".
+6. API/event contract changes, or confirmation that none were required.
+7. Backend tests, frontend tests, type checks, and build results.
+8. Responsive/keyboard validation results and screenshot paths.
+9. Known defects and deferred work.
+10. Docker/GX10 validation status: NOT RUN.
+11. Updated roadmap and changelog references.
+
+Do not mark any feature complete unless its acceptance criteria and tests are satisfied. If source events do not contain enough information to implement a requested relationship truthfully, deliver the honest partial state, document the instrumentation gap, and do not fabricate data.
+
+Do not flip approval flags, create tags, merge, or declare the release approved. Stop after producing the delivery report and wait for owner review.
+
+END OF INSTRUCTION
