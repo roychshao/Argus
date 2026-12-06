@@ -106,6 +106,12 @@ SDD_PLAN_ROOT = ".superpowers/sdd/"
 #: ONLY for a run whose methodology resolves to one of these ids — a
 #: non-superpowers run never pays the scan and the key stays ABSENT
 #: (honest empty state; extension = one row here + its pin, v0.0.9+).
+#: SINCE v0.0.10 M2 this constant is COMPATIBILITY ONLY: the wire seam
+#: reads the profile table instead (contracts §20 — an id has an
+#: evidence face exactly while a REGISTERED profile with a grammar
+#: block claims it; argus/profiles/superpowers.py carries the
+#: superpowers rows). The frozen set stays for import compat and the
+#: §15 contract-text pin; nothing on a read path consults it.
 EVIDENCE_METHODOLOGIES = frozenset({"superpowers"})
 
 #: filename alternatives of the contract-path grammar, WITH provenance
@@ -426,7 +432,7 @@ def contract_paths(text):
             if isinstance(text, str) else [])
 
 
-def classify_append(command):
+def classify_append(command, contract_re=SDD_CONTRACT_PATH_RE):
     """One command string -> the APPEND_CHANNELS hit
     {channel, path} whose target matches the contract grammar, else None.
     FIRST hit wins (deterministic, seq-of-findall order); a redirect to a
@@ -442,12 +448,12 @@ def classify_append(command):
     view = _mask_shell_text(command)
     for row in APPEND_CHANNELS:
         m = row["pattern"].search(view)
-        if m is not None and SDD_CONTRACT_PATH_RE.search(m.group(1)):
+        if m is not None and contract_re.search(m.group(1)):
             return {"channel": row["name"], "path": m.group(1)}
     return None
 
 
-def matched_ledger_lines(text):
+def matched_ledger_lines(text, lines=LEDGER_LINES):
     """Line-wise LEDGER_LINES scan of VERBATIM text: the list of
     {"kind", "text"} dicts in document order, one hit per (line, kind)
     (a line matching two kinds ships twice — kinds are orthogonal).
@@ -456,7 +462,7 @@ def matched_ledger_lines(text):
     if not isinstance(text, str):
         return out
     for line in text.splitlines():
-        for row in LEDGER_LINES:
+        for row in lines:
             if row["pattern"].search(line):
                 out.append({"kind": row["kind"], "text": line})
     return out
@@ -478,14 +484,14 @@ CLAIMS = (
 )
 
 
-def matched_claims(text):
+def matched_claims(text, claims=CLAIMS):
     """Line-wise CLAIMS scan -> [{"kind", "text", "task_n"}] in document
     order; non-string -> []."""
     out = []
     if not isinstance(text, str):
         return out
     for line in text.splitlines():
-        for row in CLAIMS:
+        for row in claims:
             m = row["pattern"].search(line)
             if m:
                 out.append({"kind": row["kind"], "text": line,
@@ -493,7 +499,7 @@ def matched_claims(text):
     return out
 
 
-def script_of_command(command):
+def script_of_command(command, scripts=SDD_SCRIPTS):
     """A structured command -> the SDD_SCRIPTS row name it invokes, or
     None. Exact registered names only (R15: the derivation iterates,
     never names). F-A1 (12/06): the invocation-position test runs on
@@ -503,19 +509,19 @@ def script_of_command(command):
     if not isinstance(command, str):
         return None
     view = _mask_shell_text(command)
-    for row in SDD_SCRIPTS:
+    for row in scripts:
         if row["pattern"].search(view):
             return row["name"]
     return None
 
 
-def script_task_n(command, name):
+def script_task_n(command, name, scripts=SDD_SCRIPTS):
     """The Task N a script command names (owner ruling: evidence counts
     where it was WRITTEN/EXECUTED); None when the row has no task-arg
     grammar or the command carries no number — never a guessed 0. Runs
     on the same F-A1 masked view: a number visible only inside quoted
     costume bytes never leaks a task_n."""
-    for row in SDD_SCRIPTS:
+    for row in scripts:
         if row["name"] != name:
             continue
         if row["task_arg"] is None or not isinstance(command, str):

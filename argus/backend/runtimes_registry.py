@@ -71,6 +71,7 @@ ValueError — import cannot invent rows it has no reader for.
 """
 import re
 import tomllib
+import warnings
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Iterable
@@ -260,10 +261,14 @@ _TOOL_MAP_CACHE: dict[str, tuple[dict[str, str], str]] = {}
 def register(spec: RuntimeSpec) -> None:
     """Public registration API — the ONLY way a runtime joins the pipeline
     (built-ins and third parties call this SAME function). Re-registering a
-    runtime_id replaces the spec atomically: the old fingerprint slice is
-    withdrawn first, the map cache entry dropped, then the new slice merged.
-    Raises ValueError on a fingerprint id owned by a DIFFERENT pattern
-    outside that replacement flow."""
+    runtime_id replaces the spec atomically: every slice is validated
+    first (fingerprints/workflows conflict roster, then the profiles
+    slice: argus.profiles.validate + key/meta.id match + shadowing
+    refusal — a malformed profile raises BEFORE any mutation), the old
+    slices are withdrawn second (IDENTITY-GUARDED pops, contracts §20:
+    an entry a foreign door took over stays and warns), then the new
+    slices merge. Raises ValueError on a fingerprint/workflow/profile id
+    owned by a DIFFERENT object outside that replacement flow."""
     prior = RUNTIMES.get(spec.runtime_id)
     for adapter_id, pattern in spec.fingerprints.items():
         existing = _FINGERPRINTS.get(adapter_id)
@@ -310,6 +315,10 @@ def register(spec: RuntimeSpec) -> None:
     for adapter_id, wf in spec.workflows.items():
         _WORKFLOWS[adapter_id] = wf
     for profile_id, profile in spec.profiles.items():
+        # trust-after-register presumes the frozen slots (§19/§20): the
+        # direct door freezes inside profiles.register(); this door
+        # freezes here, after the validate above already passed.
+        _profiles_pkg.freeze(profile)
         _PROFILES[profile_id] = profile
 
 
@@ -328,19 +337,58 @@ def unregister(runtime_id: str) -> RuntimeSpec | None:
     return spec
 
 
+def _owned_elsewhere(slice_attr: str, key: str, obj) -> bool:
+    """M-C: a co-carrier still names this exact object in its slice —
+    the withdrawing spec is not the entry's only owner, so the table
+    entry must survive (spec is already out of RUNTIMES on the
+    unregister path; on the replacement path the merge loop re-writes
+    the entry right after, so skipping is invisible either way)."""
+    return any(key in getattr(other, slice_attr)
+               and getattr(other, slice_attr)[key] is obj
+               for other in RUNTIMES.values())
+
+
+def _withdraw_slice(spec: RuntimeSpec, table: dict, slice_attr: str,
+                    kind: str) -> None:
+    """THE withdraw law (contracts §20), shared by all three slices —
+    closing M-C AND M-D: pop only when (a) the live table still maps the
+    key to THIS object (identity guard: a door-cross replacement leaves
+    the foreign entry and warns — M-D), and (b) no other registered
+    spec carries the same object under the same key (co-owner guard: a
+    shared-object slice's other carrier keeps the entry — M-C)."""
+    for key, obj in getattr(spec, slice_attr).items():
+        if table.get(key) is not obj:
+            if key in table:
+                _warn_withdraw(kind, key, spec.runtime_id)
+            continue
+        if _owned_elsewhere(slice_attr, key, obj):
+            continue
+        table.pop(key, None)
+
+
 def _withdraw_fingerprints(spec: RuntimeSpec) -> None:
-    for adapter_id in spec.fingerprints:
-        _FINGERPRINTS.pop(adapter_id, None)
+    _withdraw_slice(spec, _FINGERPRINTS, "fingerprints", "fingerprint")
 
 
 def _withdraw_workflows(spec: RuntimeSpec) -> None:
-    for adapter_id in spec.workflows:
-        _WORKFLOWS.pop(adapter_id, None)
+    _withdraw_slice(spec, _WORKFLOWS, "workflows", "workflow")
 
 
 def _withdraw_profiles(spec: RuntimeSpec) -> None:
-    for profile_id in spec.profiles:
-        _PROFILES.pop(profile_id, None)
+    _withdraw_slice(spec, _PROFILES, "profiles", "profile")
+
+
+def _warn_withdraw(slice_kind: str, key: str, runtime_id: str) -> None:
+    """The §20 withdraw-law channel: loud, deterministic, never fatal —
+    an entry under a foreign object survives and the table stays honest
+    about who owns it (mirrors the pipeline's 'refusals are logged,
+    never swallowed' discipline)."""
+    warnings.warn(
+        f"runtimes_registry: {slice_kind} slice withdraw for runtime "
+        f"{runtime_id!r} skipped key {key!r} — the live table holds a "
+        f"DIFFERENT object under that key (door-cross replacement); the "
+        f"entry stays registered to its current owner",
+        stacklevel=3)
 
 
 def _owner_of(adapter_id: str) -> str | None:
@@ -406,6 +454,17 @@ def profiles() -> dict:
     return _PROFILES
 
 
+def superpowers_profile():
+    """Bridge accessor (M2 port): the canonical superpowers Profile
+    object, defined by ``argus/profiles/superpowers.py`` — the ONE
+    crossing of the registry into a profile MODULE (the §19 import law:
+    the registry holds the only legal edge into ``argus/profiles/``; a
+    normalizer's RuntimeSpec carries the slice by reference to THIS
+    object, never by re-importing the module)."""
+    from ..profiles import superpowers as _superpowers_profile_module
+    return _superpowers_profile_module.PROFILE
+
+
 # --------------------------------------------------------------- activity map
 
 def read_map_file(path: Path, *, default_version: str) -> tuple[dict[str, str], str]:
@@ -450,4 +509,34 @@ def tool_map_for(runtime_id: str) -> tuple[dict[str, str], str] | None:
 # self-register at their tail through the PUBLIC register() above; this line
 # merely triggers that module (no registry-internal names, no wiring here —
 # the WHY of self-registration is documented at module top).
-from . import normalizers as _normalizers  # noqa: E402,F401
+from . import normalizers as _normalizers  # noqa: E402
+
+# -------------------------------------------- built-in PROFILE seam (M2) ---
+# The first full profile rides the built-in carrier's 6th slice. The
+# wiring lives in THIS file, at the module tail, because
+# argus/backend/normalizers/ is the permanent pure-read-plane red line
+# (profile spec §7.4; test_v0081_evidence::test_redline_files_zero_diff_vs_base)
+# — a registration knife may not edit it — and the registry is the one
+# module holding the legal edge into argus/profiles/ (§19). The merge
+# replays the 6th-slice door EXACTLY as register() would for a runtime-
+# declared slice: lint, key/meta.id match, identity-guarded ownership
+# recorded on the spec slice (withdraw on unregister works the §20 law),
+# freeze, store into the ONE table.
+from ..profiles import superpowers as _builtin_profile_module  # noqa: E402
+
+
+def _wire_builtin_profile(runtime_id: str = "hermes") -> None:
+    spec = RUNTIMES.get(runtime_id)
+    if spec is None:
+        return                       # carrier absent: honest skip
+    profile = _builtin_profile_module.PROFILE
+    _profiles_pkg.validate(profile)
+    if profile.meta.id in spec.profiles and \
+            spec.profiles[profile.meta.id] is profile:
+        return                       # already wired (idempotent tail)
+    _profiles_pkg.freeze(profile)
+    spec.profiles[profile.meta.id] = profile      # ownership for withdraw
+    _PROFILES[profile.meta.id] = profile          # THE one table
+
+
+_wire_builtin_profile()

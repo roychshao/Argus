@@ -37,11 +37,18 @@ from .check_grammars import (CHECK_COMMAND_CLASSES, CHECK_SUMMARY_GRAMMARS,
                              FAILURE_SUMMARY_RE, GIT_COMMIT_PROBE,
                              NOT_OBSERVED_BASIS)
 from . import evidence_grammar as _ev
+# v0.0.10 M2 (contracts §20): the evidence-row resolution for a
+# METHODOLOGY lives at ONE adaptation point — _evidence_view below, the
+# single shipped-code read of the live profile table
+# (argus.profiles.PROFILES — the very object the registry's 6th slice
+# merges into). The derivation iterates profile ROWS; source vocabulary
+# law R15 holds: no methodology name appears in this module.
+from . import profiles as _profiles
 
 __all__ = ["VERIFICATION_PATTERNS", "extract_markers", "skill_of",
            "derive_steps", "classify_recognition", "derive_verification",
            "derive_verifications", "derive_step_layers", "CHECK_PATTERNS",
-           "SELF_REPORT_RE", "derive_sdd_evidence"]
+           "SELF_REPORT_RE", "derive_sdd_evidence", "evidence_plane_open"]
 
 # design §5.3, verbatim — the verification-hint regexes (single source of
 # truth; tests pin the pattern strings). Scanned against RAW FULL TEXT
@@ -1239,6 +1246,72 @@ _STRENGTH_RANK = {"mechanical": 2, "file-landed": 1, "claim-only": 0}
 #: per-task status law, the grammar table's mapping (no vocabulary here)
 TASK_STATUS = _ev.TASK_STATUS_LAW
 
+# ------------------------------------------------- THE adaptation point ---
+# contracts §20 (v0.0.10 M2): methodology-keyed evidence rows are read
+# from the LIVE PROFILE TABLE at exactly ONE place — _evidence_view
+# below. The legacy view (no explicit methodology — every pre-port call
+# site) binds THE SAME module-table objects steps always used, so the
+# default path is byte-identical by construction. A methodology with NO
+# registered profile gets NO view — NEVER the legacy rows: silent
+# global grammar inheritance is forbidden (M1 review risk item; §15
+# stays the safe-direction law; the channel/matcher MECHANISM is shared
+# by migration §1(2), the ROWS are not).
+
+_LEGACY_EVIDENCE_VIEW = {
+    "path_re": _ev.SDD_CONTRACT_PATH_RE,
+    "lines": _ev.LEDGER_LINES,
+    "scripts": _ev.SDD_SCRIPTS,
+    "claims": _ev.CLAIMS,
+    "write_channels": _ev.WRITE_CHANNELS,
+}
+
+
+def _evidence_view(methodology):
+    """methodology -> the evidence-grammar ROW SET, or None when the
+    plane is closed for that methodology. None methodology == the legacy
+    module-table view (the byte-identical default of every existing
+    call)."""
+    if methodology is None:
+        return _LEGACY_EVIDENCE_VIEW
+    prof = _profiles.PROFILES.get(methodology)
+    if prof is None or prof.grammar is None:
+        return None
+    g = prof.grammar
+    return {
+        "path_re": re.compile(
+            "(?:" + "|".join("(?:" + r["pattern"] + ")"
+                             for r in g.contract_paths) + ")"),
+        "lines": tuple({"kind": r["kind"], "pattern": re.compile(r["pattern"])}
+                       for r in g.lines),
+        "scripts": tuple(
+            {"name": r["name"], "pattern": re.compile(r["invoke_pattern"]),
+             "task_arg": (re.compile(r["task_arg"])
+                          if "task_arg" in r else None)}
+            for r in g.scripts),
+        "claims": tuple({"kind": r["kind"],
+                        "pattern": re.compile(r["pattern"])}
+                       for r in g.claims),
+        # channels are the cross-profile CARRIER mechanism (migration
+        # §1(2)) — same module rows for every view, by ruling.
+        "write_channels": _ev.WRITE_CHANNELS,
+    }
+
+
+def evidence_plane_open(methodology):
+    """The wire gate face (contracts §20): True exactly when a REGISTERED
+    profile with a grammar block claims this methodology id — the
+    profile-table successor of the old identity-membership seam (for the
+    identity-carried methodology: behavior byte-preserving, proven by
+    the docs/evidence/v010-m2/ golden; a profile-less methodology keeps
+    today's no-grammar default). An ABSENT methodology (None —
+    unrecognized) is CLOSED, exactly as the old seam's membership test
+    answered; the legacy default view exists for the pre-port DIRECT
+    call sites only (derive's parameter default), never as a gate."""
+    if methodology is None:
+        return False
+    return _evidence_view(methodology) is not None
+
+
 #: sentinel: "caller passed no explicit task attribution"
 _UNSET = object()
 
@@ -1324,7 +1397,7 @@ def _task_of(hit_text, path):
     return None
 
 
-def derive_sdd_evidence(events, raw_sweep, meta_sweep):
+def derive_sdd_evidence(events, raw_sweep, meta_sweep, *, methodology=None):
     """Per-task SDD evidence records for ONE run — [] when the run
     carries NO methodology carrier at all (the wire gate: absent !=
     empty array; absence means nothing was observed).
@@ -1332,6 +1405,15 @@ def derive_sdd_evidence(events, raw_sweep, meta_sweep):
     Inputs are PLAIN DATA, the same triple derive_verifications consumes
     (canonical events, the caller's ONE raw-twin sweep, event metadata) —
     a second raw read is the standing review red-flag (C7 discipline).
+
+    METHODOLOGY PARAMETERIZATION (v0.0.10 M2, contracts §20): the
+    grammar rows this derivation iterates are resolved by methodology id
+    at THE single adaptation point (_evidence_view). The default None
+    keeps today's byte behavior — the module-table rows, exactly as
+    every pre-port call site saw. A caller that passes an explicit id
+    gets that profile's rows (a registered profile claims its grammar;
+    an unregistered/grammar-less methodology gets NO rows and this face
+    yields [] — NEVER another methodology's rows).
 
     Output, task_n ascending with the run-level (None) record first:
 
@@ -1350,6 +1432,10 @@ def derive_sdd_evidence(events, raw_sweep, meta_sweep):
     evs = _seq_sorted(events)
     if not evs:
         return []
+    view = _evidence_view(methodology)
+    if view is None:
+        return []        # closed plane: no profile claims this id — this
+        # face renders NOTHING (iron law 2), never foreign rows.
     root = str(evs[0]["trace"]["run_id"])
 
     def twin_of(ev):
@@ -1394,10 +1480,11 @@ def derive_sdd_evidence(events, raw_sweep, meta_sweep):
             green, ec = _green_of(slot["result"], twin_of, meta_of)
             cmd = _call_command(call, twin_of(call))
             if cmd is not None:
-                script = _ev.script_of_command(cmd)
+                script = _ev.script_of_command(cmd, view["scripts"])
                 if script is not None:
                     runs.append({
-                        "task_n": _ev.script_task_n(cmd, script),
+                        "task_n": _ev.script_task_n(cmd, script,
+                                             view["scripts"]),
                         "script": script, "green": green, "exit_code": ec,
                         "event_id": call["event_id"],
                         "result_event_id": (slot["result"]["event_id"]
@@ -1406,17 +1493,18 @@ def derive_sdd_evidence(events, raw_sweep, meta_sweep):
                         "raw_ref": call["source"]["raw_ref"],
                         "ts": call.get("occurred_at"), "_seq": call["seq"],
                     })
-                ap = _ev.classify_append(cmd)
+                ap = _ev.classify_append(cmd, view["path_re"])
                 if ap is not None and green is not False:
                     # channel 2: verbatim bytes carry the ledger lines
                     # (masked-out costume redirects never reached here —
                     # classify_append runs on the F-A2 syntax view)
-                    for hit in _ev.matched_ledger_lines(cmd):
+                    for hit in _ev.matched_ledger_lines(
+                            cmd, view["lines"]):
                         add_line(hit, "file-landed", ap["path"], call)
             # ---- write face, channel 1: contract path + content hits
             name = str((call.get("payload") or {}).get("name", ""))
-            row = next((r for r in _ev.WRITE_CHANNELS if r["tool"] == name),
-                       None)
+            row = next((r for r in view["write_channels"]
+                       if r["tool"] == name), None)
             if row is None or not row["path_keys"] or green is False:
                 continue        # unknown tool, documented negative, or
                                 # F-A3: the landing attempt was RED
@@ -1426,11 +1514,11 @@ def derive_sdd_evidence(events, raw_sweep, meta_sweep):
             path = next((args[k] for k in row["path_keys"]
                          if isinstance(args.get(k), str) and args[k]), None)
             if not (isinstance(path, str) and path
-                    and _ev.SDD_CONTRACT_PATH_RE.search(path)):
+                    and view["path_re"].search(path)):
                 continue            # off-contract: declares NOTHING
             content = "\n".join(args[k] for k in row["content_keys"]
                                 if isinstance(args.get(k), str))
-            for hit in _ev.matched_ledger_lines(content):
+            for hit in _ev.matched_ledger_lines(content, view["lines"]):
                 add_line(hit, "file-landed", path, call)
 
     # ---- claim face: assistant prose, COMPLETION-CLASS forms only
@@ -1444,7 +1532,8 @@ def derive_sdd_evidence(events, raw_sweep, meta_sweep):
             continue
         if (ev.get("payload") or {}).get("role") != "assistant":
             continue
-        for hit in _ev.matched_claims(_message_text(ev, twin_of(ev))):
+        for hit in _ev.matched_claims(_message_text(ev, twin_of(ev)),
+                                      view["claims"]):
             add_line(hit, "claim-only", None, ev, task_n=hit["task_n"])
 
     # ---- dedup one line across channels: strongest, then earliest seq
@@ -1464,9 +1553,11 @@ def derive_sdd_evidence(events, raw_sweep, meta_sweep):
     # ---- per-task records, conflict-law DUAL rendering (ruling 4A).
     # Absence law: no observation at all -> [] -> the wire key stays
     # ABSENT (absent != empty array, iron law 2). The methodology gate
-    # (EVIDENCE_METHODOLOGIES, applied by the caller) is what keeps a
-    # run outside the evidence-grammar roster from ever paying this
-    # face — inside a recognized run, prose-only claims DO render,
+    # (steps.evidence_plane_open, applied by the caller over the
+    # profile table — contracts §20; successor of the old identity-
+    # membership seam) is what keeps a run outside the evidence-grammar
+    # roster from ever paying this face — inside a recognized run,
+    # prose-only claims DO render,
     # graded claim-only / status not_observed (design §1: a claim
     # without a carrier is VISIBLE and believed zero).
     buckets: dict = {}

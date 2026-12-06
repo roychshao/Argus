@@ -1,4 +1,5 @@
-"""Methodology Evidence Profiles — the registration mechanism (v0.0.10 M1).
+"""Methodology Evidence Profiles — the registration mechanism (v0.0.10 M1;
+first full profile: superpowers, M2).
 
 What this package is
 --------------------
@@ -24,27 +25,44 @@ iron law 2). ``meta`` absent means the profile has no id and MUST NOT be
 registered (spec §2).
 
 Carrier ruling (owner 12/07): pure-Python modules
-``argus/profiles/<profile-id>.py`` — stdlib-only, zero I/O, zero backend
-imports, the same discipline as the three existing grammar modules.
-No YAML/TOML loader and NO runtime schema validator until an external
-author exists (phase-2 report §7 item 2; the tests-only-jsonschema
-separation of tests/test_contracts.py is load-bearing). In M1 this
-package ships the MECHANISM only; the first full profile (superpowers)
-lands in M2.
+``argus/profiles/<profile-id>.py`` — stdlib imports plus the EXTRACTION
+edge §20 legalizes: a ported profile may import the pure grammar leaves
+(``argus.evidence_grammar`` / ``argus.check_grammars``) to derive its
+grammar rows (extraction, not duplication — no second source of truth
+for the same values); zero I/O; MUST NOT import ``argus.backend``/
+``argus.runtimes``/``argus.adapters`` (the lint's closed roster — an
+``argus.steps`` import from a profile module would PASS the lint and is
+forbidden only by this sentence; M1 review minor 4). No YAML/TOML loader
+and NO runtime schema validator until an external author exists (phase-2
+report §7 item 2; the tests-only-jsonschema separation of
+tests/test_contracts.py is load-bearing). M1 shipped the MECHANISM; M2
+lands the first full profile (``argus/profiles/superpowers.py``), whose
+six blocks are EXTRACTED from the five scattered sources
+(docs/architecture/methodology-migration.md §1).
 
 Registration-time validation ("註冊即 lint", spec §4 rule 2) raises
 ValueError at ``register()`` — the house precedent is
 ``runtimes_registry.register`` refusing shadowed fingerprints. After a
 successful registration, read faces trust the table: nothing validates
-at query time.
+at query time. Trust implies FROZEN: ``register()`` (and the registry's
+6th-slice door) run ``freeze()`` right after the lint passes, replacing
+every block slot with a read-only view of the SAME data (slot rebind and
+row rebind through the Profile raise; the module-level grammar tables
+the rows were extracted from stay governed by their own verbatim pins —
+§20). The conformance block's test_id EXISTENCE law (spec §4 rule 2's
+last clause) is enforced at pytest collection time by the conformance
+suite (tests/test_v010_m2_port.py), not by register() — I/O at register
+time would break the pure-carrier ruling (M1 review minor 1 deferral,
+scoped here per the §20 append).
 """
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields as _fields
+from types import MappingProxyType
 
 __all__ = [
     "MetaBlock", "IdentityBlock", "GrammarBlock", "WorkflowBlock",
     "ConformanceBlock", "GatingBlock", "Profile", "OBSERVATION_GATES",
-    "STABILITIES", "validate", "register", "unregister", "get",
+    "STABILITIES", "validate", "freeze", "register", "unregister", "get",
     "profile_ids", "PROFILES",
 ]
 
@@ -146,8 +164,9 @@ class WorkflowBlock:
 @dataclass(frozen=True)
 class ConformanceBlock:
     """一致性釘段：每語法行↔每 pin test（TCK 式 coverage）、每規則≥1條
-    近反例、逐字抽取出處。test_id 之 pytest 收集期存在性校驗細則留實作刀
-    （spec §4 rule 2 末項）；本刀釘結構面。"""
+    近反例、逐字抽取出處。test_id 的 pytest 收集期存在性校驗（spec §4
+    rule 2 末項）由 conformance 套件在收集期執行（M1 review minor 1 的
+    deferral scope，經 §20 明文）——register() 保持零 I/O。"""
     version: int
     pins: tuple = ()                  # rows: {grammar_row, test_id}
     counterexamples: tuple = ()       # rows: {rule, test_id}
@@ -196,7 +215,10 @@ def _check_rows(block_name: str, slot: str, rows) -> None:
             f"profile block {block_name!r}.{slot}: rows must be a tuple "
             f"of dicts, got {type(rows).__name__}")
     for i, row in enumerate(rows):
-        if not isinstance(row, dict):
+        if not isinstance(row, (dict, MappingProxyType)):
+            # M2 freeze law: re-validating an ALREADY-REGISTERED profile
+            # (the registry door replays the lint on every spec merge)
+            # sees the frozen read-only VIEWS — same values, same law.
             raise ValueError(
                 f"profile {block_name}.{slot}[{i}]: row must be a dict, "
                 f"got {type(row).__name__}")
@@ -278,7 +300,8 @@ def validate(profile: Profile) -> None:
     if profile.workflow is not None:
         blk = profile.workflow
         _require_int_version("workflow", blk.version)
-        if not isinstance(blk.phases, dict):
+        if not isinstance(blk.phases, (dict, MappingProxyType)):
+            # frozen-view tolerance, same law as _check_rows rows
             raise ValueError(
                 f"profile {meta.id!r} workflow.phases must be a dict "
                 f"{{name: description}}, got {type(blk.phases).__name__}")
@@ -303,7 +326,51 @@ def validate(profile: Profile) -> None:
                 f"got {blk.observation_gate!r}")
 
 
-# ----------------------------------------------------------- the registry ---
+# ------------------------------------------------------------- freeze ------
+# Trust-after-register (contracts §19) presumes the registered object is
+# actually immutable where it matters: every block slot becomes a
+# read-only VIEW of the same data (M1 review minor 3, closed here). No
+# copies of grammar row dicts — MappingProxyType wraps the ORIGINAL dict,
+# so the extraction's single-source law holds (the values seen through
+# the profile are literally the values in the module tables); slot
+# rebind and row rebind through the Profile raise TypeError. Lists in
+# tuple slots convert to tuples (an immutable sequence of the same
+# elements); lists nested INSIDE shared row dicts are module data,
+# governed by their own verbatim pin tests. Idempotent.
+
+def _freeze_value(v):
+    if isinstance(v, MappingProxyType):
+        return v                            # already frozen (idempotent)
+    if isinstance(v, dict):
+        return MappingProxyType(v)          # a view, not a copy
+    if isinstance(v, list):
+        return tuple(v)
+    if isinstance(v, tuple):
+        return tuple(_freeze_value(x) for x in v)
+    return v
+
+
+def freeze(profile: Profile) -> Profile:
+    """Replace every block slot with a read-only view (§19 trust law /
+    contracts §20; run by BOTH registration doors right after the lint).
+    Returns the SAME Profile object — object identity across doors is
+    the M1 seam law and must not be disturbed."""
+    if not isinstance(profile, Profile):
+        raise ValueError(
+            f"freeze() takes a Profile, got {type(profile).__name__}")
+    for blk in (profile.meta, profile.identity, profile.grammar,
+                profile.workflow, profile.conformance, profile.gating):
+        if blk is None:
+            continue
+        for f in _fields(blk):
+            current = getattr(blk, f.name)
+            frozen = _freeze_value(current)
+            if frozen is not current:
+                object.__setattr__(blk, f.name, frozen)
+    return profile
+
+
+# ------------------------------------------------------------ the registry ---
 
 #: profile id -> Profile. THE live table (same object across accessor
 #: calls — same binding mechanics as _FINGERPRINTS/_WORKFLOWS in
@@ -322,9 +389,13 @@ def register(profile: Profile, *, runtime_id: str | None = None) -> None:
     from fingerprints/workflows, spec §4 rule 1; the registry's slice
     path carries the richer owner-attribution message).
 
+    VALIDATE -> FREEZE -> STORE (the §19 order: a defect raises before the
+    object is touched; a stored profile is always frozen).
+
     ``runtime_id`` is a provenance stamp in the error text only — the
     id is the single key, the carrier runtime is never a second axis."""
     validate(profile)
+    freeze(profile)
     pid = profile.meta.id
     existing = PROFILES.get(pid)
     if existing is not None and existing is not profile:

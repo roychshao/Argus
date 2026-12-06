@@ -619,3 +619,88 @@ stdlib only and MUST NOT import `argus.backend.*`, `argus.runtimes.*`, or
 `argus.adapters.*` — enforced AST-wise by `tests/test_import_direction.py`
 (the existing lint family, extended, not replaced). The registry's crossing
 into the package is the single legal edge in that direction.
+
+## 20. §Profile-Read-Law — the superpowers port: read faces through the profile table (v0.0.10 M2 amendment, pure addition; §1–§19 verbatim untouched)
+
+**The port fact.** The superpowers methodology is now carried as one
+complete Methodology Evidence Profile (`argus/profiles/superpowers.py`,
+six blocks, every row EXTRACTED from the scattered sources of §1's
+inventory of `docs/architecture/methodology-migration.md` — derivation
+expressions over `argus/evidence_grammar.py` / `argus/check_grammars.py`
+tables, verbatim moves for the descriptor tables; zero restated values).
+`argus/adapters/superpowers.py` RETIRES to a compatibility shim: its
+descriptive DATA is re-exported from the profile (import identity across
+the registry crossing — the M-1/M-3 pin law — is exactly what a plain
+re-export preserves); the module keeps ONLY the deterministic run->run
+rewriter FUNCTIONS, which are identity-plane code, not profile data.
+
+**The single adaptation point (M-6).** Methodology-keyed evidence rows
+enter the derivation at exactly ONE place: `argus/steps.py::_evidence_view`
+(resolving a methodology id to its profile's grammar rows, or None).
+`derive_sdd_evidence` and the `steps.py:1327` matcher family take an
+explicit `methodology` parameter; the DEFAULT (`None`) preserves the
+pre-port module-table byte behavior exactly — every existing call site
+keeps its contract. The wire path (`query.run_detail`) passes the run's
+resolved methodology. A methodology with NO registered profile, or with
+a profile whose `grammar` block is absent, gets NO evidence face at all
+— there is NO silent global fallback to the legacy rows (the M1 review
+risk item, closed; §15's safe-direction law stands unchanged for
+profile-less methodologies).
+
+**The gate successor.** `EVIDENCE_METHODOLOGIES` (the §15 identity-
+membership seam) becomes COMPATIBILITY data only: the wire seam is now
+`steps.evidence_plane_open(methodology)` — true exactly when a
+registered profile with a grammar block claims that id. For superpowers
+this is behavior-preserving (`gating.observation_gate = identity_scoped`,
+§18: "changes NOTHING" for identity-carried methodologies — proven by
+the byte-golden of this knife, `docs/evidence/v010-m2/`). The
+`grammar_scoped` branch of §7(a) (migration doc) is NOT wired here — it
+belongs to the P-091 knife with its own wire additions and RE-PIN.
+
+**Built-in carrier wiring.** normalizers/ stays byte-zero (spec §7.4 red
+line): the built-in profile rides the hermes carrier's 6th slice with
+the wiring executed at the runtimes_registry module tail — the same
+door register() replays for a runtime-declared slice (lint, id match,
+ownership recorded on the spec slice, freeze, store into
+`argus.profiles.PROFILES`), so unregistering the carrier withdraws the
+profile exactly like the fingerprint and workflow slices.
+
+**Withdraw law (M1 review minors 1–2, closed).** All three registry
+slice withdrawals (`_withdraw_fingerprints`, `_withdraw_workflows`,
+`_withdraw_profiles`) pop a key ONLY while the live table still maps it
+to the SAME OBJECT the withdrawing spec carries; an entry a different
+door replaced stays registered to its current owner and the withdraw
+warns (honest degradation — never a silent spec-slice↔table drift).
+
+**Freeze law (M1 review minor 3, closed).** Trust-after-register
+presumes immutability: BOTH doors run `argus.profiles.freeze()` right
+after the lint passes — every block slot becomes a read-only VIEW of
+the same data (`MappingProxyType` over the ORIGINAL dicts: rows seen
+through a registered Profile are literally the rows extracted, single
+source preserved); lists in tuple slots convert to tuples. Row mutation
+through a registered Profile raises. The module-level grammar tables
+the rows derive from remain governed by their own verbatim pin tests.
+
+**Deferral, scoped (M1 review minor 1).** The conformance block's
+test_id EXISTENCE check (profile spec §4 rule 2's last clause) runs at
+PYTEST COLLECTION time in the conformance suite
+(`tests/test_v010_m2_port.py::test_conformance_test_ids_exist`), not
+inside `register()` — register-time I/O would break the pure-carrier
+ruling. The coverage-matrix law itself is NOT deferred: every grammar
+row names its pin test in `conformance.pins`, and the matrix's
+completeness (one pin per row, one counterexample per detection rule)
+is asserted by that suite on every run.
+
+**Extraction edges (the §19 import law, read exactly).** §19's
+"imports stdlib only" sentence is about the package's DEFENSIVE edge —
+profiles MUST NOT import `argus.backend`/`argus.runtimes`/`argus.adapters`
+(the lint roster, unchanged, plus the docstring's stricter prose).
+Ported profiles MAY import the pure grammar leaves (`evidence_grammar`,
+`check_grammars`) because extraction over those tables IS the single
+source — the owner ruling 12/07「抽取而非複製」; and the shim re-export
+(`adapters -> profiles`) plus the registry's bridges are the only other
+edges INTO `argus/profiles/`. Shipped-code reads of
+`argus.profiles.PROFILES` live at exactly three sites: this table's
+registration doors (runtimes_registry), the adaptation point
+(steps._evidence_view), and the profiles package's own accessors — a
+test enforces the roster.

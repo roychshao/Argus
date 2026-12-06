@@ -828,8 +828,33 @@ def test_redline_files_zero_diff_vs_base():
         capture_output=True, text=True, check=True).stdout
     minus = [ln for ln in diff.splitlines()
              if ln.startswith("-") and not ln.startswith("---")]
-    assert minus == ["-def derive_verifications(events, raw_sweep,"
-                     " meta_sweep):"], minus
+    # DECLARED AMENDMENT v0.0.10 M2 (12/07, same-branch port knife —
+    # the K1 precedent above applies again): the derivator
+    # parameterization (migration §1.1 / contracts §20) rewrites the
+    # 14 lines enumerated here — the derive_sdd_evidence signature +
+    # its _ev-row reads (now view-routed at THE single adaptation
+    # point) + the __all__ join + the gate comment. Every one keeps
+    # its call/behavior byte-equivalent (proven: docs/evidence/v010-m2
+    # golden == pre-port tip byte-equal, + test_v010_m2_port corpus
+    # equivalence). ANY OTHER removed line still reddens.
+    assert minus == [
+        "-           \"SELF_REPORT_RE\", \"derive_sdd_evidence\"]",
+        "-def derive_verifications(events, raw_sweep, meta_sweep):",
+        "-def derive_sdd_evidence(events, raw_sweep, meta_sweep):",
+        "-                script = _ev.script_of_command(cmd)",
+        "-                        \"task_n\": _ev.script_task_n(cmd, script),",
+        "-                ap = _ev.classify_append(cmd)",
+        "-                    for hit in _ev.matched_ledger_lines(cmd):",
+        "-            row = next((r for r in _ev.WRITE_CHANNELS "
+        "if r[\"tool\"] == name),",
+        "-                       None)",
+        "-                    and _ev.SDD_CONTRACT_PATH_RE.search(path)):",
+        "-            for hit in _ev.matched_ledger_lines(content):",
+        "-        for hit in _ev.matched_claims(_message_text(ev, twin_of(ev))):",
+        "-    # (EVIDENCE_METHODOLOGIES, applied by the caller) is what keeps a",
+        "-    # run outside the evidence-grammar roster from ever paying this",
+        "-    # face — inside a recognized run, prose-only claims DO render,",
+    ], minus
 
 
 def test_register_documents_the_dependency_instrumentation_gap():
