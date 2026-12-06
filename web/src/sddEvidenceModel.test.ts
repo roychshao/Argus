@@ -21,8 +21,8 @@ import type {
 } from "./api";
 import {
   RAIL_CHIP_CAP, SDD_EMPTY_LIST_TEXT, SDD_EMPTY_TEXT, SDD_NOT_GREEN_TEXT,
-  SDD_OUTCOME_UNOBSERVED_TEXT, SDD_RUN_LEVEL_LABEL,
-  chipsForPhase, sddEvidenceView, sddOutcomeWord, sddScriptTier,
+  SDD_OUTCOME_UNOBSERVED_TEXT, SDD_OVERFLOW_TAIL, SDD_RUN_LEVEL_LABEL,
+  chipsForPhase, sddEvidenceView, sddOverflowTitle, sddOutcomeWord, sddScriptTier,
   sddStatusTier, sddStatusWord,
 } from "./sddEvidenceModel";
 import type { RailPhase } from "./stepsModel";
@@ -198,6 +198,30 @@ describe("wire order passthrough — never re-sorted, never re-timeline", () => 
   });
 });
 
+describe("overflow title — the +N face is copy-table-owned (T2f F5a)", () => {
+  it("counts every overflow row and names its tier WORD, ending in the fixed tail", () => {
+    const v = sddEvidenceView(detail([rec({
+      lines: Array.from({ length: RAIL_CHIP_CAP + 2 },
+                        (_, i) => line({ event_id: `x${i}`, ts: T(5),
+                          strength: i === 0 ? "claim-only" : "file-landed",
+                          path: i === 0 ? null : ".superpowers/sdd/v0081/progress.md" })),
+    })]), phases);
+    const c = chipsForPhase(v.rows);
+    expect(sddOverflowTitle(c.overflow)).toBe(
+      `2 more: File-landed, File-landed — ${SDD_OVERFLOW_TAIL}`);
+  });
+  it("a no-tier row in overflow (defensive: chips filter tiers, the title law still holds) names its KIND", () => {
+    const v = sddEvidenceView(detail([rec({ script_runs: [
+      ...Array.from({ length: RAIL_CHIP_CAP }, () => run({ green: null })),
+      run({ green: false, script: "review-package" }),
+    ] })]), phases);
+    // tier filter: NONE of the not-observed/not-green runs chip — zero overflow
+    const c = chipsForPhase(v.rows);
+    expect(c.overflow.length).toBe(0);
+    expect(sddOverflowTitle([])).toBe(`0 more:  — ${SDD_OVERFLOW_TAIL}`);
+  });
+});
+
 // ----------------------------------------------------------- presence law
 describe("presence law — absent != empty != zero (iron law 2)", () => {
   it("key ABSENT: present=false — the honest quiet state, no rows, no buckets", () => {
@@ -214,6 +238,17 @@ describe("presence law — absent != empty != zero (iron law 2)", () => {
     // the two faces carry DIFFERENT copy — a mutant routing [] to the
     // absent line dies on this inequality
     expect(SDD_EMPTY_TEXT).not.toBe(SDD_EMPTY_LIST_TEXT);
+  });
+});
+
+describe("attribution carrier (T2f F4) — the hint lane's rows, meta included", () => {
+  it("a ts inside the META group window attributes to meta (identical to phaseForTs on hints)", () => {
+    const withMeta: RailPhase[] = [...phases, { phase: "meta", status: "done",
+      span: { start: T(40), end: T(50) }, instances: [] }];
+    const v = sddEvidenceView(detail([rec({ lines: [line({ ts: T(45) })] })]), withMeta);
+    expect(v.rows[0].phase).toBe("meta");
+    expect(v.unattributed.length).toBe(0);
+    expect(v.byPhase.get("meta")?.length).toBe(1);
   });
 });
 
