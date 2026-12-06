@@ -42,8 +42,9 @@ file is):
                   (pinned counterexample). COSTUME LAW (v0.0.8.1 T5,
                   F-A1/F-A2 12/06): both command channels match on the
                   _mask_shell_text SYNTAX view — a separator or `>>`
-                  living inside quotes / a heredoc body is words, not
-                  syntax. LANDING LAW (same knife, F-A3 owner ruling A):
+                  living inside quotes / a heredoc body / a word-start
+                  `#` comment is words, not syntax (comment channel:
+                  T5b, F-B5). LANDING LAW (same knife, F-A3 owner ruling A):
                   a write/append whose PAIRED result is structured-RED
                   declares NOTHING (lines dropped, never demoted);
                   green-or-unanswered keeps file-landed. file-landed
@@ -187,10 +188,14 @@ LEDGER_LINES = (
 #: `;`/`&&`/`>>` typed INSIDE a quoted string or a heredoc body is agent
 #: words wearing shell syntax (「agent 自己講的不算」), not syntax at all.
 #: `_mask_shell_text` returns a same-LENGTH view of the command with
-#: every depth-0 single/double-quoted region and every heredoc BODY
-#: blanked to spaces (quote chars and line structure kept, so spans stay
-#: aligned); script_of_command / script_task_n / classify_append search
-#: THAT view. Genuine segment leads (`a; bash scripts/task-done 2`,
+#: every depth-0 single/double-quoted region, every heredoc BODY, and
+#: every word-start `#` COMMENT to end-of-line blanked to spaces (quote
+#: chars, line structure, and mid-word `#` kept as syntax, so spans stay
+#: aligned); script_of_command /
+#: script_task_n / classify_append search THAT view. T5b (F-B5, 12/06)
+#: added the comment channel: bash runs NOTHING after a word-start `#`,
+#: so comment text is the third words-in-costume channel and declares
+#: no badge. Genuine segment leads (`a; bash scripts/task-done 2`,
 #: `true && task-done 2`) and genuine redirects are unmasked bytes and
 #: keep matching verbatim; a path or name that only exists inside
 #: quotes/heredoc prose declares NOTHING. Weird quoting degrades toward
@@ -207,12 +212,18 @@ def _mask_shell_text(command):
     """Pure, same-length quote/heredoc mask for the COMMAND PLANE ONLY
     (F-A1/F-A2). Blanks: depth-0 quoted regions (single: verbatim;
     double: honoring backslash escapes) and heredoc bodies up to and
-    including their delimiter line. Backslash-escaped chars outside
+    including their delimiter line, AND comment text: from any depth-0
+    `#` at a word start (start of string or preceded by whitespace) to
+    end of line (F-B5, T5b — bash executes NOTHING after a word-start
+    `#`; a mid-word `#` like `a#b` is literal syntax, not a comment).
+    Backslash-escaped chars outside
     quotes are blanked too (`\\;` is not a separator). Known
     simplifications, all UNDER-declaring: an unterminated quote blanks
     to end of string; multiple heredoc markers on one line take the
-    first; `<<` that is not a word/quoted delimiter (e.g. `<<<`,
-    `2<<file`) is left as-is."""
+    first; `2<<file` captures `file` as a spurious heredoc delimiter —
+    the effect is extra blanking (comment corrected per F-B6, same safe
+    direction); a `<<` later on a comment line registers no marker
+    because the comment blank already covers it."""
     chars = list(command)
     n = len(chars)
     markers = []
@@ -236,6 +247,17 @@ def _mask_shell_text(command):
                 chars[j] = " "              # quoted newlines blank too:
                 j += 1                      # a region is words, not lines
             i = j + 1
+            continue
+        if c == "#" and (i == 0 or command[i - 1] in " \t\n;&|"):
+            # F-B5 (T5b): a word-start `#` opens a COMMENT — bash runs
+            # nothing to end of line, so comment text declares NOTHING
+            # on the command plane. Mid-word `#` (`a#b`) stays syntax
+            # (B-N3 control). `;`/`&`/`|` are word ends in bash too.
+            j = i
+            while j < n and chars[j] != "\n":
+                chars[j] = " "
+                j += 1
+            i = j
             continue
         if (c == "<" and i + 1 < n and chars[i + 1] == "<"
                 and not (i and chars[i - 1] == "<")):

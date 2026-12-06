@@ -110,6 +110,12 @@ SddTaskEvidence/SddEvidenceLine/SddScriptRun 進 `V0081_T1_NEW_COMPONENTS`
   claim-only，11 controls 逐條如昔），並整批永久釘進
   `tests/test_v0081_attacks.py`（新增 25 釘，含 F-A3 三態：紅→零行、
   未答→保留、綠→保留）。
+- **T5b 註解變裝微刀（seat-B addendum F-B5）**：`_mask_shell_text` 補第三
+  變裝通道——深度 0、詞首（行首／空白／`;`&`|` 後）之 `#` 起空白化至行末
+  （bash 於詞首 `#` 後不執行任何事）；詞中 `#`（`a#b`）照舊是語法、引號內
+  `#` 不開註解、真語法在 `#` 前／下一行照舊宣告。B-N1／B-N2 兩條 breaches
+  翻為零宣告，`tests/test_v0081_attacks.py` 新增 6 釘（3 攻擊＋3 雙向
+  control），gate 963＋4 skipped。
 
 ### release trio 0.0.8.1（版本字串紅線例外協定，同刀）
 
