@@ -43,3 +43,60 @@ describe("spanLedger / pdurBadge — V-T N-3 duration-validity law, client side"
     expect(pdurBadge(null)).toBe("Time not provided");
   });
 });
+
+// ------------------------------------------------- M-B4 (v-next close)
+// v0.0.9 N1 (register item M-B4, FINAL §B6): the meta footnote rendered
+// "Non-workflow skills:Not observed" — JSX folds the newline between the
+// caption's ':' text and the value expression into NOTHING. Fix: an
+// explicit {" "} carrier. Pin: the RENDERED text (renderToStaticMarkup,
+// the repo's no-jsdom DOM discipline) keeps the separation. Drop the
+// {" "} and the first assertion goes red on the glued colon.
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import SuperpowersWorkflow from "./SuperpowersWorkflow";
+import { META_CAPTION, META_GROUP } from "../stepsModel";
+import type { DataSourceEntry, RunDetail } from "../api";
+
+describe("M-B4 — meta footnote label/value spacing (rendered text)", () => {
+  const ds: DataSourceEntry = {
+    name: "Local", endpoint: "", connection_type: "http",
+    auth: null, status: "unknown", last_checked: null,
+  };
+  const T = (s: number) => `2026-12-06T00:00:${String(s).padStart(2, "0")}+00:00`;
+  const detail = {
+    run_id: "root", title: null, started: T(0), methodology: "superpowers",
+    recognition: "recognized", stages: [],
+    steps: {
+      phases: [
+        { phase: "plan", status: "done", span: { start: T(0), end: T(10) },
+          instances: [{ marker: "superpowers:writing-plans:1", skill: "writing-plans",
+                        event_id: "p1", seq: 1, ts: T(0), worker_id: "root", ordinal: 1 }] },
+        { phase: META_GROUP, status: "unobserved", span: null, instances: [] },
+      ],
+      order_notes: [],
+    },
+  } as unknown as RunDetail;
+  const visible = (html: string) => html.replace(/<[^>]*>/g, "");
+
+  it("colon and value keep one intentional space in the rendered text", () => {
+    const text = visible(renderToStaticMarkup(
+      createElement(SuperpowersWorkflow, { ds, detail })));
+    expect(text).toContain(`${META_CAPTION}: Not observed`);
+    expect(text).not.toMatch(new RegExp(`${META_CAPTION}:N`)); // glued = M-B4 relapse
+  });
+  it("the separator law holds for multiple values too", () => {
+    const many = {
+      ...detail,
+      steps: {
+        phases: [
+          ...(detail as never as { steps: { phases: unknown[] } }).steps.phases,
+          { phase: META_GROUP, status: "done", span: null, instances: [] },
+        ],
+        order_notes: [],
+      },
+    } as unknown as RunDetail;
+    const text = visible(renderToStaticMarkup(
+      createElement(SuperpowersWorkflow, { ds, detail: many })));
+    expect(text).toContain(`${META_CAPTION}: Not observed; Completed —`);
+  });
+});

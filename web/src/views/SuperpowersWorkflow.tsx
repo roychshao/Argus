@@ -532,7 +532,10 @@ export default function SuperpowersWorkflow({ ds, detail, evidenceTotal }:
               </span>
               {meta.length > 0 && (
                 <span className="sp-metafoot">
-                  <span className="font-mono">{META_GROUP}</span> — {META_CAPTION}:
+                  {/* M-B4: {" "} is load-bearing — JSX folds a newline between
+                      the ':' text and the value expression into NOTHING,
+                      which rendered "Non-workflow skills:Not observed". */}
+                  <span className="font-mono">{META_GROUP}</span> — {META_CAPTION}:{" "}
                   {meta.map((p) => statusWord(p.status)).join("; ")} — excluded from rail order semantics.
                 </span>
               )}
