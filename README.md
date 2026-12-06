@@ -286,7 +286,13 @@ strengths and ships them as the OPTIONAL `sdd_evidence` face of RunDetail:
 - **file-landed** — a write tool or an append command (`cat`/`tee`/
   `printf`/`echo >>`, `tee -a`) whose target matches a contract path and
   whose VERBATIM bytes carry a ledger line (`Task N: complete`,
-  `fix round 1/5`, `Ruling:`, `Final review: self-review`, …).
+  `fix round 1/5`, `Ruling:`, `Final review: self-review`, …). Both
+  channels match on the shell SYNTAX view — a `>>` or separator living
+  inside quotes / a heredoc body is words, not a redirect — and the
+  landing attempt must not be answered RED: a paired result with
+  `exit_code != 0` (else live-arm status verdict) declares NOTHING
+  (lines dropped, never demoted); green-or-unanswered stands. It
+  certifies auditable landing, never content truth.
 - **claim-only** — the same shape found ONLY in assistant prose: rendered
   visibly, graded `not observed`, never promoted (ADR-0002).
 

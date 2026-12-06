@@ -91,6 +91,25 @@ SddTaskEvidence/SddEvidenceLine/SddScriptRun 進 `V0081_T1_NEW_COMPONENTS`
   實態現一致；「後端 `_artifact_stage` 孿生」降格為誠實措辭＝**hint-lane
   律逐字重用（僅 containment）**——evidence rows 在線上無 worker_id 載體，
   client 端套不了第二道 ownership 閘（`web/src/stepsModel.ts` 註解已改）。
+- **T5 變裝收尾刀（final-A 審計，owner 12/06 三裁決同刀）**：
+  **F-A1＋F-A2**——命令面改在 `_mask_shell_text` 語法視圖上匹配（同長度
+  遮罩：深度 0 引號區與 heredoc 本檔空白化，引號字元與行結構保留）：
+  引號／heredoc 內的 `;`、`&&`、`>>` 是 agent 的話穿 shell 外衣，不再是
+  段首或重導向——`git commit -m '…; task-done 5 …'`、heredoc 教條本檔、
+  `echo "…>> ledger …" > /dev/null` 全部**零宣告**；真語法（`a; bash
+  scripts/task-done 2`、`true && task-done 2`、`cat >> ledger <<'EOF'`）
+  逐字照舊。引用路徑（`>> "$F"`）連帶降為低宣告＝安全方向，已註明。
+  **F-A3＝裁決 A**：file-landed 補「落地確認」面——寫入／append 之**配對
+  結果結構性紅**（exit_code≠0，或 live-arm status 裁決字彙）→**零宣告**
+  （行直接丟棄，不降格 claim-only；與 1A 對稱），**綠或未答（無第三資料
+  來源）→ file-landed 照舊**。_pair_stream 是唯一配對載體（複用不另起
+  律）；寫面自「只掃 tool_call」升級為帶配對結果的 slot 迴掃——wire
+  形狀零變動（無新欄位、無新枚舉，openapi 未動、無 RE-PIN）。
+  **F-A4 不变**：file-landed 證明可稽核的落地，不證明內容為真。
+  Seat A 攻擊矩陣 18 條 probe 全收斂（7 條 BREACHED 行翻為 no-evidence／
+  claim-only，11 controls 逐條如昔），並整批永久釘進
+  `tests/test_v0081_attacks.py`（新增 25 釘，含 F-A3 三態：紅→零行、
+  未答→保留、綠→保留）。
 
 ### release trio 0.0.8.1（版本字串紅線例外協定，同刀）
 

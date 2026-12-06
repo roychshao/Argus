@@ -1347,52 +1347,60 @@ def derive_sdd_evidence(events, raw_sweep, meta_sweep):
             "_seq": ev["seq"],
         })
 
-    # ---- command face: script registry (mechanical) + append channel
+    # ---- command face (script registry -> mechanical; append channel ->
+    # ---- file-landed channel 2) AND write face (channel 1), on the ONE
+    # pairing carrier (_pair_stream slots). F-A3 owner ruling A (12/06):
+    # a write/append whose PAIRED result is structured-RED (green is
+    # False: exit_code != 0, else live-arm status verdict) declares
+    # NOTHING — the lines are dropped, counted nowhere, never demoted to
+    # claim-only (symmetry with 1A: the pairing is the carrier for the
+    # landing channels too). green-or-unanswered (True/None) keeps
+    # file-landed: absence of an answer is not a red, and this stays
+    # today's live-arm behavior. Promotion law unchanged: 缺資料 != 通過.
     for wid in sorted(streams, key=lambda w: streams[w][0]["seq"]):
         for slot in _pair_stream(streams[wid], twin_of, meta_of, wid):
             call = slot["call"]
+            green, ec = _green_of(slot["result"], twin_of, meta_of)
             cmd = _call_command(call, twin_of(call))
-            if cmd is None:
-                continue        # no structured command: declares nothing
-            script = _ev.script_of_command(cmd)
-            if script is not None:
-                green, ec = _green_of(slot["result"], twin_of, meta_of)
-                runs.append({
-                    "task_n": _ev.script_task_n(cmd, script),
-                    "script": script, "green": green, "exit_code": ec,
-                    "event_id": call["event_id"],
-                    "result_event_id": (slot["result"]["event_id"]
-                                        if slot["result"] is not None
-                                        else None),
-                    "raw_ref": call["source"]["raw_ref"],
-                    "ts": call.get("occurred_at"), "_seq": call["seq"],
-                })
-            ap = _ev.classify_append(cmd)
-            if ap is not None:      # channel 2: verbatim bytes carry the
-                for hit in _ev.matched_ledger_lines(cmd):
-                    add_line(hit, "file-landed", ap["path"], call)
-
-    # ---- write face, channel 1: contract path + content line hits
-    for ev in evs:
-        if ev["kind"] != "tool_call":
-            continue
-        name = str((ev.get("payload") or {}).get("name", ""))
-        row = next((r for r in _ev.WRITE_CHANNELS if r["tool"] == name),
-                   None)
-        if row is None or not row["path_keys"]:
-            continue            # unknown tool or documented negative
-        args = _call_args_full(ev, twin_of(ev))
-        if args is None:
-            continue
-        path = next((args[k] for k in row["path_keys"]
-                     if isinstance(args.get(k), str) and args[k]), None)
-        if not (isinstance(path, str) and path
-                and _ev.SDD_CONTRACT_PATH_RE.search(path)):
-            continue            # off-contract: declares NOTHING
-        content = "\n".join(args[k] for k in row["content_keys"]
-                            if isinstance(args.get(k), str))
-        for hit in _ev.matched_ledger_lines(content):
-            add_line(hit, "file-landed", path, ev)
+            if cmd is not None:
+                script = _ev.script_of_command(cmd)
+                if script is not None:
+                    runs.append({
+                        "task_n": _ev.script_task_n(cmd, script),
+                        "script": script, "green": green, "exit_code": ec,
+                        "event_id": call["event_id"],
+                        "result_event_id": (slot["result"]["event_id"]
+                                           if slot["result"] is not None
+                                           else None),
+                        "raw_ref": call["source"]["raw_ref"],
+                        "ts": call.get("occurred_at"), "_seq": call["seq"],
+                    })
+                ap = _ev.classify_append(cmd)
+                if ap is not None and green is not False:
+                    # channel 2: verbatim bytes carry the ledger lines
+                    # (masked-out costume redirects never reached here —
+                    # classify_append runs on the F-A2 syntax view)
+                    for hit in _ev.matched_ledger_lines(cmd):
+                        add_line(hit, "file-landed", ap["path"], call)
+            # ---- write face, channel 1: contract path + content hits
+            name = str((call.get("payload") or {}).get("name", ""))
+            row = next((r for r in _ev.WRITE_CHANNELS if r["tool"] == name),
+                       None)
+            if row is None or not row["path_keys"] or green is False:
+                continue        # unknown tool, documented negative, or
+                                # F-A3: the landing attempt was RED
+            args = _call_args_full(call, twin_of(call))
+            if args is None:
+                continue
+            path = next((args[k] for k in row["path_keys"]
+                         if isinstance(args.get(k), str) and args[k]), None)
+            if not (isinstance(path, str) and path
+                    and _ev.SDD_CONTRACT_PATH_RE.search(path)):
+                continue            # off-contract: declares NOTHING
+            content = "\n".join(args[k] for k in row["content_keys"]
+                                if isinstance(args.get(k), str))
+            for hit in _ev.matched_ledger_lines(content):
+                add_line(hit, "file-landed", path, call)
 
     # ---- claim face: assistant prose, COMPLETION-CLASS forms only
     # (design §3 non-goal 6: no chat NLP — the negative judgment is
