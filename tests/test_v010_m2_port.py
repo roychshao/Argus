@@ -346,14 +346,24 @@ def test_freeze_is_idempotent_and_keeps_object_identity(clean_table):
 
 
 def test_registry_door_freezes_slice_profiles(clean_table):
+    # M2 review MINOR: the old probe passed lines=() — a tuple already, so
+    # deleting the door's freeze() stayed GREEN (vacuous pin). Rows carry
+    # MUTABLE inner dicts: only the door's freeze actually makes them
+    # read-only, so removing freeze now goes RED.
     prof = P.Profile(
         meta=P.MetaBlock(version=1, id="m2-slice"),
-        grammar=P.GrammarBlock(version=1, lines=()))
+        grammar=P.GrammarBlock(version=1,
+                               contract_paths=({"pattern": "^m2-slice/",
+                                                "cite": "suite probe"},),
+                               lines=()))
     registry.register(_spec(profiles={"m2-slice": prof}))
     try:
-        assert type(P.get("m2-slice").grammar.lines).__name__ == "tuple"
+        stored = P.get("m2-slice")
+        assert type(stored.grammar.lines).__name__ == "tuple"
         with pytest.raises(AttributeError):
-            P.get("m2-slice").grammar.lines.append({})
+            stored.grammar.lines.append({})
+        with pytest.raises(TypeError):      # proves the DOOR froze it
+            stored.grammar.contract_paths[0]["pattern"] = "evil"
     finally:
         registry.unregister("m2-carrier")
 
