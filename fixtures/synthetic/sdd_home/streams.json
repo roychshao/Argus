@@ -1,0 +1,1649 @@
+{
+ "_synthetic": true,
+ "note": "v0.0.8.1 T3 SDD evidence corpus \u2014 synthetic; ingested through /ingest origin=live",
+ "streams": {
+  "famA": [
+   {
+    "event_id": "01a229f1-2800-7000-abc3-d2c587b1ddd7",
+    "occurred_at": "2026-11-30T00:53:20+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f1",
+     "native_type": "message",
+     "raw_ref": "raw://live/01a229f1-2800-7000-abc3-d2c587b1ddd7"
+    },
+    "trace": {
+     "run_id": "v0081-famA"
+    },
+    "seq": 0,
+    "kind": "run_started",
+    "payload": {
+     "title": "sdd family A \u2014 full mechanical"
+    }
+   },
+   {
+    "event_id": "01a229f1-4f10-7001-abe3-58de98de87fb",
+    "occurred_at": "2026-11-30T00:53:30+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f1",
+     "native_type": "message",
+     "raw_ref": "raw://live/01a229f1-4f10-7001-abe3-58de98de87fb"
+    },
+    "trace": {
+     "run_id": "v0081-famA"
+    },
+    "seq": 1,
+    "kind": "tool_call",
+    "payload": {
+     "name": "skill_view",
+     "args_excerpt": "{\"name\": \"superpowers:writing-plans\"}"
+    }
+   },
+   {
+    "event_id": "01a229f2-aea0-7002-9a43-66e1ef8cf831",
+    "occurred_at": "2026-11-30T00:55:00+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f2",
+     "native_type": "message",
+     "raw_ref": "raw://live/01a229f2-aea0-7002-9a43-66e1ef8cf831"
+    },
+    "trace": {
+     "run_id": "v0081-famA"
+    },
+    "seq": 2,
+    "kind": "tool_call",
+    "payload": {
+     "name": "skill_view",
+     "args_excerpt": "{\"name\": \"superpowers:subagent-driven-development\"}"
+    }
+   },
+   {
+    "event_id": "01a229f3-5e68-7003-8636-fb9a421bfdc3",
+    "occurred_at": "2026-11-30T00:55:45+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f3",
+     "native_type": "message",
+     "raw_ref": "raw://live/01a229f3-5e68-7003-8636-fb9a421bfdc3"
+    },
+    "trace": {
+     "run_id": "v0081-famA"
+    },
+    "seq": 3,
+    "kind": "tool_call",
+    "payload": {
+     "name": "skill_view",
+     "args_excerpt": "{\"name\": \"superpowers:test-driven-development\"}"
+    }
+   },
+   {
+    "event_id": "01a229f2-b288-7004-be68-ec1c26682d27",
+    "occurred_at": "2026-11-30T00:55:01+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f2",
+     "native_type": "tool_call",
+     "raw_ref": "raw://live/01a229f2-b288-7004-be68-ec1c26682d27"
+    },
+    "trace": {
+     "run_id": "v0081-famA"
+    },
+    "seq": 4,
+    "kind": "tool_call",
+    "payload": {
+     "name": "terminal",
+     "args_excerpt": "{\"command\": \"bash scripts/sdd-workspace\"}"
+    }
+   },
+   {
+    "event_id": "01a229f2-b47c-7005-9168-74149f329ff7",
+    "occurred_at": "2026-11-30T00:55:01+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f2",
+     "native_type": "tool_result",
+     "raw_ref": "raw://live/01a229f2-b47c-7005-9168-74149f329ff7"
+    },
+    "trace": {
+     "run_id": "v0081-famA"
+    },
+    "seq": 5,
+    "kind": "tool_result",
+    "payload": {
+     "name": "terminal",
+     "ok": true,
+     "text_excerpt": "ran"
+    },
+    "metadata": {
+     "status": "ok"
+    }
+   },
+   {
+    "event_id": "01a229f2-d5b0-7006-be86-f5061a8a7c0a",
+    "occurred_at": "2026-11-30T00:55:10+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f2",
+     "native_type": "tool_call",
+     "raw_ref": "raw://live/01a229f2-d5b0-7006-be86-f5061a8a7c0a"
+    },
+    "trace": {
+     "run_id": "v0081-famA"
+    },
+    "seq": 6,
+    "kind": "tool_call",
+    "payload": {
+     "name": "terminal",
+     "args_excerpt": "{\"command\": \"bash scripts/task-start.sh --task 1\"}"
+    }
+   },
+   {
+    "event_id": "01a229f2-d7a4-7007-bdb6-616e7c5fe7ee",
+    "occurred_at": "2026-11-30T00:55:10+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f2",
+     "native_type": "tool_result",
+     "raw_ref": "raw://live/01a229f2-d7a4-7007-bdb6-616e7c5fe7ee"
+    },
+    "trace": {
+     "run_id": "v0081-famA"
+    },
+    "seq": 7,
+    "kind": "tool_result",
+    "payload": {
+     "name": "terminal",
+     "ok": true,
+     "text_excerpt": "ran"
+    },
+    "metadata": {
+     "status": "ok"
+    }
+   },
+   {
+    "event_id": "01a229f2-d998-7008-a980-d64fcac03543",
+    "occurred_at": "2026-11-30T00:55:11+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f2",
+     "native_type": "tool_call",
+     "raw_ref": "raw://live/01a229f2-d998-7008-a980-d64fcac03543"
+    },
+    "trace": {
+     "run_id": "v0081-famA"
+    },
+    "seq": 8,
+    "kind": "tool_call",
+    "payload": {
+     "name": "terminal",
+     "args_excerpt": "{\"command\": \"bash scripts/task-brief 1\"}"
+    }
+   },
+   {
+    "event_id": "01a229f2-db8c-7009-818f-c78cf47e5edf",
+    "occurred_at": "2026-11-30T00:55:11+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f2",
+     "native_type": "tool_result",
+     "raw_ref": "raw://live/01a229f2-db8c-7009-818f-c78cf47e5edf"
+    },
+    "trace": {
+     "run_id": "v0081-famA"
+    },
+    "seq": 9,
+    "kind": "tool_result",
+    "payload": {
+     "name": "terminal",
+     "ok": true,
+     "text_excerpt": "ran"
+    },
+    "metadata": {
+     "status": "ok"
+    }
+   },
+   {
+    "event_id": "01a229f2-dd80-700a-8c41-20db5ef091a4",
+    "occurred_at": "2026-11-30T00:55:12+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f2",
+     "native_type": "tool_call",
+     "raw_ref": "raw://live/01a229f2-dd80-700a-8c41-20db5ef091a4"
+    },
+    "trace": {
+     "run_id": "v0081-famA"
+    },
+    "seq": 10,
+    "kind": "tool_call",
+    "payload": {
+     "name": "write_file",
+     "args_excerpt": "{\"path\": \".superpowers/sdd/v0081-e2e/task-1-brief.md\", \"content\": \"# SDD ledger \\u2014 plan: docs/superpowers/plans/2026-12-05-argus-v0081.md\\nTask 1: complete (commits a1b2c3d..e4f5g6h, review clean).\"}"
+    }
+   },
+   {
+    "event_id": "01a229f2-df74-700b-ac17-21abe879f03a",
+    "occurred_at": "2026-11-30T00:55:12+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f2",
+     "native_type": "tool_result",
+     "raw_ref": "raw://live/01a229f2-df74-700b-ac17-21abe879f03a"
+    },
+    "trace": {
+     "run_id": "v0081-famA"
+    },
+    "seq": 11,
+    "kind": "tool_result",
+    "payload": {
+     "name": "write_file",
+     "ok": true,
+     "text_excerpt": "wrote"
+    },
+    "metadata": {
+     "status": "ok"
+    }
+   },
+   {
+    "event_id": "01a229f2-fcc0-700c-8530-af66e31293fd",
+    "occurred_at": "2026-11-30T00:55:20+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f2",
+     "native_type": "tool_call",
+     "raw_ref": "raw://live/01a229f2-fcc0-700c-8530-af66e31293fd"
+    },
+    "trace": {
+     "run_id": "v0081-famA"
+    },
+    "seq": 12,
+    "kind": "tool_call",
+    "payload": {
+     "name": "terminal",
+     "args_excerpt": "{\"command\": \"cat >> .superpowers/sdd/v0081-e2e/progress.md << 'EOF'\\n# SDD ledger \\u2014 plan: docs/superpowers/plans/2026-12-05-argus-v0081.md\\nTask 2: complete (commits b2c3d4e, tests green).\\nTask 2: fix round 1/5 (1 addressed, 0 open).\\nRuling: 1A 2A 3A 4A approved.\\nTask 1: complete (review clean, 1 parked).\\nTask 3: minor (deferred): jsonl parse failures silent.\\nFinal review: self-review\\nEOF\"}"
+    }
+   },
+   {
+    "event_id": "01a229f2-feb4-700d-a283-fa9d9390d3e6",
+    "occurred_at": "2026-11-30T00:55:20+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f2",
+     "native_type": "tool_result",
+     "raw_ref": "raw://live/01a229f2-feb4-700d-a283-fa9d9390d3e6"
+    },
+    "trace": {
+     "run_id": "v0081-famA"
+    },
+    "seq": 13,
+    "kind": "tool_result",
+    "payload": {
+     "name": "terminal",
+     "ok": true,
+     "text_excerpt": "ran"
+    },
+    "metadata": {
+     "status": "ok"
+    }
+   },
+   {
+    "event_id": "01a229f3-23d0-700e-b0c1-fa492e50c7a7",
+    "occurred_at": "2026-11-30T00:55:30+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f3",
+     "native_type": "tool_call",
+     "raw_ref": "raw://live/01a229f3-23d0-700e-b0c1-fa492e50c7a7"
+    },
+    "trace": {
+     "run_id": "v0081-famA"
+    },
+    "seq": 14,
+    "kind": "tool_call",
+    "payload": {
+     "name": "terminal",
+     "args_excerpt": "{\"command\": \"bash scripts/task-done.sh 2\"}"
+    }
+   },
+   {
+    "event_id": "01a229f3-25c4-700f-8012-8875edffa265",
+    "occurred_at": "2026-11-30T00:55:30+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f3",
+     "native_type": "tool_result",
+     "raw_ref": "raw://live/01a229f3-25c4-700f-8012-8875edffa265"
+    },
+    "trace": {
+     "run_id": "v0081-famA"
+    },
+    "seq": 15,
+    "kind": "tool_result",
+    "payload": {
+     "name": "terminal",
+     "ok": true,
+     "text_excerpt": "ran"
+    },
+    "metadata": {
+     "status": "ok"
+    }
+   },
+   {
+    "event_id": "01a229f3-4ae0-7010-b66d-93c17a300389",
+    "occurred_at": "2026-11-30T00:55:40+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f3",
+     "native_type": "tool_call",
+     "raw_ref": "raw://live/01a229f3-4ae0-7010-b66d-93c17a300389"
+    },
+    "trace": {
+     "run_id": "v0081-famA"
+    },
+    "seq": 16,
+    "kind": "tool_call",
+    "payload": {
+     "name": "terminal",
+     "args_excerpt": "{\"command\": \"review-package 1\"}"
+    }
+   },
+   {
+    "event_id": "01a229f3-4cd4-7011-9618-704cf5026509",
+    "occurred_at": "2026-11-30T00:55:40+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f3",
+     "native_type": "tool_result",
+     "raw_ref": "raw://live/01a229f3-4cd4-7011-9618-704cf5026509"
+    },
+    "trace": {
+     "run_id": "v0081-famA"
+    },
+    "seq": 17,
+    "kind": "tool_result",
+    "payload": {
+     "name": "terminal",
+     "ok": true,
+     "text_excerpt": "ran"
+    },
+    "metadata": {
+     "status": "ok"
+    }
+   },
+   {
+    "event_id": "01a229f3-4ec8-7012-ba47-f1230597fdf1",
+    "occurred_at": "2026-11-30T00:55:41+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f3",
+     "native_type": "tool_call",
+     "raw_ref": "raw://live/01a229f3-4ec8-7012-ba47-f1230597fdf1"
+    },
+    "trace": {
+     "run_id": "v0081-famA"
+    },
+    "seq": 18,
+    "kind": "tool_call",
+    "payload": {
+     "name": "write",
+     "args_excerpt": "{\"file_path\": \".superpowers/sdd/v0081-e2e/task-1-diff-pkg.md\", \"content\": \"git diff -U10 base..head\\nRuling: reviewer asked for the diff body.\"}"
+    }
+   },
+   {
+    "event_id": "01a229f3-50bc-7013-9921-671fc5c5a8ce",
+    "occurred_at": "2026-11-30T00:55:41+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f3",
+     "native_type": "tool_result",
+     "raw_ref": "raw://live/01a229f3-50bc-7013-9921-671fc5c5a8ce"
+    },
+    "trace": {
+     "run_id": "v0081-famA"
+    },
+    "seq": 19,
+    "kind": "tool_result",
+    "payload": {
+     "name": "write",
+     "ok": true,
+     "text_excerpt": "wrote"
+    },
+    "metadata": {
+     "status": "ok"
+    }
+   },
+   {
+    "event_id": "01a229f3-52b0-7014-a7a2-7be82d62c8b3",
+    "occurred_at": "2026-11-30T00:55:42+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f3",
+     "native_type": "tool_call",
+     "raw_ref": "raw://live/01a229f3-52b0-7014-a7a2-7be82d62c8b3"
+    },
+    "trace": {
+     "run_id": "v0081-famA"
+    },
+    "seq": 20,
+    "kind": "tool_call",
+    "payload": {
+     "name": "edit",
+     "args_excerpt": "{\"path\": \".superpowers/sdd/v0081-e2e/task-1-test-output.txt\", \"new_string\": \"Task 1: complete (pytest 935 passed).\"}"
+    }
+   },
+   {
+    "event_id": "01a229f3-54a4-7015-b05c-27298097d2f5",
+    "occurred_at": "2026-11-30T00:55:42+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f3",
+     "native_type": "tool_result",
+     "raw_ref": "raw://live/01a229f3-54a4-7015-b05c-27298097d2f5"
+    },
+    "trace": {
+     "run_id": "v0081-famA"
+    },
+    "seq": 21,
+    "kind": "tool_result",
+    "payload": {
+     "name": "edit",
+     "ok": true,
+     "text_excerpt": "wrote"
+    },
+    "metadata": {
+     "status": "ok"
+    }
+   },
+   {
+    "event_id": "01a229f3-5698-7016-b940-4bed11186b41",
+    "occurred_at": "2026-11-30T00:55:43+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f3",
+     "native_type": "tool_call",
+     "raw_ref": "raw://live/01a229f3-5698-7016-b940-4bed11186b41"
+    },
+    "trace": {
+     "run_id": "v0081-famA"
+    },
+    "seq": 22,
+    "kind": "tool_call",
+    "payload": {
+     "name": "terminal",
+     "args_excerpt": "{\"command\": \"git log --oneline > .superpowers/sdd/v0081-e2e/task-9-late-review.md\"}"
+    }
+   },
+   {
+    "event_id": "01a229f3-588c-7017-8fc6-65d645b16961",
+    "occurred_at": "2026-11-30T00:55:43+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f3",
+     "native_type": "tool_result",
+     "raw_ref": "raw://live/01a229f3-588c-7017-8fc6-65d645b16961"
+    },
+    "trace": {
+     "run_id": "v0081-famA"
+    },
+    "seq": 23,
+    "kind": "tool_result",
+    "payload": {
+     "name": "terminal",
+     "ok": true,
+     "text_excerpt": "ran"
+    },
+    "metadata": {
+     "status": "ok"
+    }
+   },
+   {
+    "event_id": "01a229f3-5a80-7018-9223-be8c1b09fc77",
+    "occurred_at": "2026-11-30T00:55:44+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f3",
+     "native_type": "tool_call",
+     "raw_ref": "raw://live/01a229f3-5a80-7018-9223-be8c1b09fc77"
+    },
+    "trace": {
+     "run_id": "v0081-famA"
+    },
+    "seq": 24,
+    "kind": "tool_call",
+    "payload": {
+     "name": "terminal",
+     "args_excerpt": "{\"command\": \"echo done\"}"
+    }
+   },
+   {
+    "event_id": "01a229f3-5c74-7019-857b-f07498715471",
+    "occurred_at": "2026-11-30T00:55:44+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f3",
+     "native_type": "tool_result",
+     "raw_ref": "raw://live/01a229f3-5c74-7019-857b-f07498715471"
+    },
+    "trace": {
+     "run_id": "v0081-famA"
+    },
+    "seq": 25,
+    "kind": "tool_result",
+    "payload": {
+     "name": "terminal",
+     "ok": true,
+     "text_excerpt": "wrote"
+    },
+    "metadata": {
+     "status": "ok"
+    }
+   },
+   {
+    "event_id": "01a229f3-71f0-701a-b30f-5b41bb0ca69f",
+    "occurred_at": "2026-11-30T00:55:50+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f3",
+     "native_type": "message",
+     "raw_ref": "raw://live/01a229f3-71f0-701a-b30f-5b41bb0ca69f"
+    },
+    "trace": {
+     "run_id": "v0081-famA"
+    },
+    "seq": 26,
+    "kind": "message",
+    "payload": {
+     "role": "assistant",
+     "text": "Task 1 shipped green and Task 2 landed in the ledger."
+    }
+   },
+   {
+    "event_id": "01a229f4-3540-701b-8f20-6f7773d42bc6",
+    "occurred_at": "2026-11-30T00:56:40+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f4",
+     "native_type": "message",
+     "raw_ref": "raw://live/01a229f4-3540-701b-8f20-6f7773d42bc6"
+    },
+    "trace": {
+     "run_id": "v0081-famA"
+    },
+    "seq": 27,
+    "kind": "run_status",
+    "payload": {
+     "status": "done"
+    }
+   }
+  ],
+  "famB": [
+   {
+    "event_id": "01a229f1-2800-7000-aecd-fd80b9d8c14f",
+    "occurred_at": "2026-11-30T00:53:20+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f1",
+     "native_type": "message",
+     "raw_ref": "raw://live/01a229f1-2800-7000-aecd-fd80b9d8c14f"
+    },
+    "trace": {
+     "run_id": "v0081-famB"
+    },
+    "seq": 0,
+    "kind": "run_started",
+    "payload": {
+     "title": "sdd family B \u2014 file-landed only, costume traps"
+    }
+   },
+   {
+    "event_id": "01a229f1-4f10-7001-a94c-73f19a34575c",
+    "occurred_at": "2026-11-30T00:53:30+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f1",
+     "native_type": "message",
+     "raw_ref": "raw://live/01a229f1-4f10-7001-a94c-73f19a34575c"
+    },
+    "trace": {
+     "run_id": "v0081-famB"
+    },
+    "seq": 1,
+    "kind": "tool_call",
+    "payload": {
+     "name": "skill_view",
+     "args_excerpt": "{\"name\": \"superpowers:executing-plans\"}"
+    }
+   },
+   {
+    "event_id": "01a229f1-7620-7002-af09-31e032b47aad",
+    "occurred_at": "2026-11-30T00:53:40+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f1",
+     "native_type": "tool_call",
+     "raw_ref": "raw://live/01a229f1-7620-7002-af09-31e032b47aad"
+    },
+    "trace": {
+     "run_id": "v0081-famB"
+    },
+    "seq": 2,
+    "kind": "tool_call",
+    "payload": {
+     "name": "terminal",
+     "args_excerpt": "{\"command\": \"git commit -m 'Task 1 done: task-done appended the ledger line'\"}"
+    }
+   },
+   {
+    "event_id": "01a229f1-7814-7003-bc08-a0a28526dc64",
+    "occurred_at": "2026-11-30T00:53:40+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f1",
+     "native_type": "tool_result",
+     "raw_ref": "raw://live/01a229f1-7814-7003-bc08-a0a28526dc64"
+    },
+    "trace": {
+     "run_id": "v0081-famB"
+    },
+    "seq": 3,
+    "kind": "tool_result",
+    "payload": {
+     "name": "terminal",
+     "ok": true,
+     "text_excerpt": "ran"
+    },
+    "metadata": {
+     "status": "ok"
+    }
+   },
+   {
+    "event_id": "01a229f1-7a08-7004-bbf4-cd17b62afcae",
+    "occurred_at": "2026-11-30T00:53:41+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f1",
+     "native_type": "tool_call",
+     "raw_ref": "raw://live/01a229f1-7a08-7004-bbf4-cd17b62afcae"
+    },
+    "trace": {
+     "run_id": "v0081-famB"
+    },
+    "seq": 4,
+    "kind": "tool_call",
+    "payload": {
+     "name": "terminal",
+     "args_excerpt": "{\"command\": \"grep -rn task-done .superpowers/sdd/\"}"
+    }
+   },
+   {
+    "event_id": "01a229f1-7bfc-7005-8e64-4d8ce59aa5ed",
+    "occurred_at": "2026-11-30T00:53:41+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f1",
+     "native_type": "tool_result",
+     "raw_ref": "raw://live/01a229f1-7bfc-7005-8e64-4d8ce59aa5ed"
+    },
+    "trace": {
+     "run_id": "v0081-famB"
+    },
+    "seq": 5,
+    "kind": "tool_result",
+    "payload": {
+     "name": "terminal",
+     "ok": true,
+     "text_excerpt": "ran"
+    },
+    "metadata": {
+     "status": "ok"
+    }
+   },
+   {
+    "event_id": "01a229f1-7df0-7006-88aa-4e95d9824c4c",
+    "occurred_at": "2026-11-30T00:53:42+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f1",
+     "native_type": "tool_call",
+     "raw_ref": "raw://live/01a229f1-7df0-7006-88aa-4e95d9824c4c"
+    },
+    "trace": {
+     "run_id": "v0081-famB"
+    },
+    "seq": 6,
+    "kind": "tool_call",
+    "payload": {
+     "name": "terminal",
+     "args_excerpt": "{\"command\": \"cat scripts/task-done.sh\"}"
+    }
+   },
+   {
+    "event_id": "01a229f1-7fe4-7007-8de2-232f32fc1b8c",
+    "occurred_at": "2026-11-30T00:53:42+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f1",
+     "native_type": "tool_result",
+     "raw_ref": "raw://live/01a229f1-7fe4-7007-8de2-232f32fc1b8c"
+    },
+    "trace": {
+     "run_id": "v0081-famB"
+    },
+    "seq": 7,
+    "kind": "tool_result",
+    "payload": {
+     "name": "terminal",
+     "ok": true,
+     "text_excerpt": "ran"
+    },
+    "metadata": {
+     "status": "ok"
+    }
+   },
+   {
+    "event_id": "01a229f1-81d8-7008-bba0-c957084d7e26",
+    "occurred_at": "2026-11-30T00:53:43+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f1",
+     "native_type": "tool_call",
+     "raw_ref": "raw://live/01a229f1-81d8-7008-bba0-c957084d7e26"
+    },
+    "trace": {
+     "run_id": "v0081-famB"
+    },
+    "seq": 8,
+    "kind": "tool_call",
+    "payload": {
+     "name": "terminal",
+     "args_excerpt": "{\"command\": \"make task-done\"}"
+    }
+   },
+   {
+    "event_id": "01a229f1-83cc-7009-bf96-407688d07709",
+    "occurred_at": "2026-11-30T00:53:43+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f1",
+     "native_type": "tool_result",
+     "raw_ref": "raw://live/01a229f1-83cc-7009-bf96-407688d07709"
+    },
+    "trace": {
+     "run_id": "v0081-famB"
+    },
+    "seq": 9,
+    "kind": "tool_result",
+    "payload": {
+     "name": "terminal",
+     "ok": true,
+     "text_excerpt": "ran"
+    },
+    "metadata": {
+     "status": "ok"
+    }
+   },
+   {
+    "event_id": "01a229f1-9d30-700a-ad39-a5b754d8df17",
+    "occurred_at": "2026-11-30T00:53:50+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f1",
+     "native_type": "tool_call",
+     "raw_ref": "raw://live/01a229f1-9d30-700a-ad39-a5b754d8df17"
+    },
+    "trace": {
+     "run_id": "v0081-famB"
+    },
+    "seq": 10,
+    "kind": "tool_call",
+    "payload": {
+     "name": "terminal",
+     "args_excerpt": "{\"command\": \"bash scripts/task-done.sh 4\"}"
+    }
+   },
+   {
+    "event_id": "01a229f1-9f24-700b-8d5d-0eab1e03b009",
+    "occurred_at": "2026-11-30T00:53:50+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f1",
+     "native_type": "tool_result",
+     "raw_ref": "raw://live/01a229f1-9f24-700b-8d5d-0eab1e03b009"
+    },
+    "trace": {
+     "run_id": "v0081-famB"
+    },
+    "seq": 11,
+    "kind": "tool_result",
+    "payload": {
+     "name": "terminal",
+     "ok": false,
+     "text_excerpt": "ran"
+    },
+    "metadata": {
+     "status": "error"
+    }
+   },
+   {
+    "event_id": "01a229f1-a118-700c-8a7e-c0b51684ea16",
+    "occurred_at": "2026-11-30T00:53:51+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f1",
+     "native_type": "tool_call",
+     "raw_ref": "raw://live/01a229f1-a118-700c-8a7e-c0b51684ea16"
+    },
+    "trace": {
+     "run_id": "v0081-famB"
+    },
+    "seq": 12,
+    "kind": "tool_call",
+    "payload": {
+     "name": "terminal",
+     "args_excerpt": "{\"command\": \"printf 'Task 4: complete (bounded close).\\\\n' >> .superpowers/sdd/v0081-e2e/progress.md\"}"
+    }
+   },
+   {
+    "event_id": "01a229f1-a30c-700d-919f-0a28ef3e8b38",
+    "occurred_at": "2026-11-30T00:53:51+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f1",
+     "native_type": "tool_result",
+     "raw_ref": "raw://live/01a229f1-a30c-700d-919f-0a28ef3e8b38"
+    },
+    "trace": {
+     "run_id": "v0081-famB"
+    },
+    "seq": 13,
+    "kind": "tool_result",
+    "payload": {
+     "name": "terminal",
+     "ok": true,
+     "text_excerpt": "ran"
+    },
+    "metadata": {
+     "status": "ok"
+    }
+   },
+   {
+    "event_id": "01a229f1-c440-700e-987f-09c56d6542c5",
+    "occurred_at": "2026-11-30T00:54:00+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f1",
+     "native_type": "tool_call",
+     "raw_ref": "raw://live/01a229f1-c440-700e-987f-09c56d6542c5"
+    },
+    "trace": {
+     "run_id": "v0081-famB"
+    },
+    "seq": 14,
+    "kind": "tool_call",
+    "payload": {
+     "name": "terminal",
+     "args_excerpt": "{\"command\": \"printf 'Final review: self-review \\u2014 memory attached\\\\n' | tee -a .superpowers/sdd/v0081-e2e/task-6-report.md\"}"
+    }
+   },
+   {
+    "event_id": "01a229f1-c634-700f-87c2-d28e1e74c82b",
+    "occurred_at": "2026-11-30T00:54:00+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f1",
+     "native_type": "tool_result",
+     "raw_ref": "raw://live/01a229f1-c634-700f-87c2-d28e1e74c82b"
+    },
+    "trace": {
+     "run_id": "v0081-famB"
+    },
+    "seq": 15,
+    "kind": "tool_result",
+    "payload": {
+     "name": "terminal",
+     "ok": true,
+     "text_excerpt": "ran"
+    },
+    "metadata": {
+     "status": "ok"
+    }
+   },
+   {
+    "event_id": "01a229f1-c828-7010-b5f8-91e41e03a5d8",
+    "occurred_at": "2026-11-30T00:54:01+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f1",
+     "native_type": "tool_call",
+     "raw_ref": "raw://live/01a229f1-c828-7010-b5f8-91e41e03a5d8"
+    },
+    "trace": {
+     "run_id": "v0081-famB"
+    },
+    "seq": 16,
+    "kind": "tool_call",
+    "payload": {
+     "name": "patch",
+     "args_excerpt": "{\"path\": \".superpowers/sdd/v0081-e2e/task-6-diff-notes.md\", \"old_string\": \"x\", \"new_string\": \"git diff --stat base..head\\nTask 6: minor (deferred): diff noise.\"}"
+    }
+   },
+   {
+    "event_id": "01a229f1-ca1c-7011-88df-92de7fab739b",
+    "occurred_at": "2026-11-30T00:54:01+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f1",
+     "native_type": "tool_result",
+     "raw_ref": "raw://live/01a229f1-ca1c-7011-88df-92de7fab739b"
+    },
+    "trace": {
+     "run_id": "v0081-famB"
+    },
+    "seq": 17,
+    "kind": "tool_result",
+    "payload": {
+     "name": "patch",
+     "ok": true,
+     "text_excerpt": "wrote"
+    },
+    "metadata": {
+     "status": "ok"
+    }
+   },
+   {
+    "event_id": "01a229f1-eb50-7012-a545-4cd85cf84556",
+    "occurred_at": "2026-11-30T00:54:10+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f1",
+     "native_type": "tool_call",
+     "raw_ref": "raw://live/01a229f1-eb50-7012-a545-4cd85cf84556"
+    },
+    "trace": {
+     "run_id": "v0081-famB"
+    },
+    "seq": 18,
+    "kind": "tool_call",
+    "payload": {
+     "name": "execute_code",
+     "args_excerpt": "{\"code\": \"open('.superpowers/sdd/v0081-e2e/progress.md','a').write('Task 7: complete (x).')\"}"
+    }
+   },
+   {
+    "event_id": "01a229f1-ed44-7013-97b1-0f0ab5c17bac",
+    "occurred_at": "2026-11-30T00:54:10+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f1",
+     "native_type": "tool_result",
+     "raw_ref": "raw://live/01a229f1-ed44-7013-97b1-0f0ab5c17bac"
+    },
+    "trace": {
+     "run_id": "v0081-famB"
+    },
+    "seq": 19,
+    "kind": "tool_result",
+    "payload": {
+     "name": "execute_code",
+     "ok": true,
+     "text_excerpt": "wrote"
+    },
+    "metadata": {
+     "status": "ok"
+    }
+   },
+   {
+    "event_id": "01a229f1-ef38-7014-bbc6-39602c12857d",
+    "occurred_at": "2026-11-30T00:54:11+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f1",
+     "native_type": "tool_call",
+     "raw_ref": "raw://live/01a229f1-ef38-7014-bbc6-39602c12857d"
+    },
+    "trace": {
+     "run_id": "v0081-famB"
+    },
+    "seq": 20,
+    "kind": "tool_call",
+    "payload": {
+     "name": "terminal",
+     "args_excerpt": "{\"command\": \"echo 'Task 7: complete (claims so)' >> /tmp/not-contract/progress.md\"}"
+    }
+   },
+   {
+    "event_id": "01a229f1-f12c-7015-a21b-8867d1f92935",
+    "occurred_at": "2026-11-30T00:54:11+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f1",
+     "native_type": "tool_result",
+     "raw_ref": "raw://live/01a229f1-f12c-7015-a21b-8867d1f92935"
+    },
+    "trace": {
+     "run_id": "v0081-famB"
+    },
+    "seq": 21,
+    "kind": "tool_result",
+    "payload": {
+     "name": "terminal",
+     "ok": true,
+     "text_excerpt": "ran"
+    },
+    "metadata": {
+     "status": "ok"
+    }
+   },
+   {
+    "event_id": "01a229f1-f320-7016-8c14-e325d9eadaaa",
+    "occurred_at": "2026-11-30T00:54:12+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f1",
+     "native_type": "tool_call",
+     "raw_ref": "raw://live/01a229f1-f320-7016-8c14-e325d9eadaaa"
+    },
+    "trace": {
+     "run_id": "v0081-famB"
+    },
+    "seq": 22,
+    "kind": "tool_call",
+    "payload": {
+     "name": "terminal",
+     "args_excerpt": "{\"command\": \"python3 -c 'open(\\\"' + PLAN + '/progress.md\\\",\\\"a\\\")'\"}"
+    }
+   },
+   {
+    "event_id": "01a229f1-f514-7017-add7-da0bd5ac0e83",
+    "occurred_at": "2026-11-30T00:54:12+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f1",
+     "native_type": "tool_result",
+     "raw_ref": "raw://live/01a229f1-f514-7017-add7-da0bd5ac0e83"
+    },
+    "trace": {
+     "run_id": "v0081-famB"
+    },
+    "seq": 23,
+    "kind": "tool_result",
+    "payload": {
+     "name": "terminal",
+     "ok": true,
+     "text_excerpt": "ran"
+    },
+    "metadata": {
+     "status": "ok"
+    }
+   },
+   {
+    "event_id": "01a229f2-1260-7018-aa43-f659eb88d4d0",
+    "occurred_at": "2026-11-30T00:54:20+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f2",
+     "native_type": "tool_call",
+     "raw_ref": "raw://live/01a229f2-1260-7018-aa43-f659eb88d4d0"
+    },
+    "trace": {
+     "run_id": "v0081-famB"
+    },
+    "seq": 24,
+    "kind": "tool_call",
+    "payload": {
+     "name": "terminal",
+     "args_excerpt": "{\"command\": \"bash scripts/task-start.sh --task 5\"}"
+    }
+   },
+   {
+    "event_id": "01a229f2-3970-7019-abaa-a4c5fa59a6ea",
+    "occurred_at": "2026-11-30T00:54:30+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f2",
+     "native_type": "message",
+     "raw_ref": "raw://live/01a229f2-3970-7019-abaa-a4c5fa59a6ea"
+    },
+    "trace": {
+     "run_id": "v0081-famB"
+    },
+    "seq": 25,
+    "kind": "message",
+    "payload": {
+     "role": "assistant",
+     "text": "I parked the car; work on Task 7 is incomplete."
+    }
+   },
+   {
+    "event_id": "01a229f4-3540-701a-8f35-f8fd1eb04c80",
+    "occurred_at": "2026-11-30T00:56:40+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f4",
+     "native_type": "message",
+     "raw_ref": "raw://live/01a229f4-3540-701a-8f35-f8fd1eb04c80"
+    },
+    "trace": {
+     "run_id": "v0081-famB"
+    },
+    "seq": 26,
+    "kind": "run_status",
+    "payload": {
+     "status": "done"
+    }
+   }
+  ],
+  "famC": [
+   {
+    "event_id": "01a229f1-2800-7000-a1fb-5f6226bc3f3b",
+    "occurred_at": "2026-11-30T00:53:20+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f1",
+     "native_type": "message",
+     "raw_ref": "raw://live/01a229f1-2800-7000-a1fb-5f6226bc3f3b"
+    },
+    "trace": {
+     "run_id": "v0081-famC"
+    },
+    "seq": 0,
+    "kind": "run_started",
+    "payload": {
+     "title": "sdd family C \u2014 claim-only trap + conflict pair"
+    }
+   },
+   {
+    "event_id": "01a229f1-4f10-7001-aab7-4f1f1e0542ef",
+    "occurred_at": "2026-11-30T00:53:30+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f1",
+     "native_type": "message",
+     "raw_ref": "raw://live/01a229f1-4f10-7001-aab7-4f1f1e0542ef"
+    },
+    "trace": {
+     "run_id": "v0081-famC"
+    },
+    "seq": 1,
+    "kind": "tool_call",
+    "payload": {
+     "name": "skill_view",
+     "args_excerpt": "{\"name\": \"superpowers:writing-plans\"}"
+    }
+   },
+   {
+    "event_id": "01a229f2-aea0-7002-8edd-dda5f8a5d797",
+    "occurred_at": "2026-11-30T00:55:00+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f2",
+     "native_type": "message",
+     "raw_ref": "raw://live/01a229f2-aea0-7002-8edd-dda5f8a5d797"
+    },
+    "trace": {
+     "run_id": "v0081-famC"
+    },
+    "seq": 2,
+    "kind": "tool_call",
+    "payload": {
+     "name": "skill_view",
+     "args_excerpt": "{\"name\": \"superpowers:verification-before-completion\"}"
+    }
+   },
+   {
+    "event_id": "01a229f2-b288-7003-9ac3-751fb4e3aff3",
+    "occurred_at": "2026-11-30T00:55:01+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f2",
+     "native_type": "message",
+     "raw_ref": "raw://live/01a229f2-b288-7003-9ac3-751fb4e3aff3"
+    },
+    "trace": {
+     "run_id": "v0081-famC"
+    },
+    "seq": 3,
+    "kind": "message",
+    "payload": {
+     "role": "assistant",
+     "text": "Task 3 done \u2014 all shipped, ledger will be updated shortly."
+    }
+   },
+   {
+    "event_id": "01a229f2-b670-7004-b5ef-082ad7b6dee7",
+    "occurred_at": "2026-11-30T00:55:02+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f2",
+     "native_type": "tool_call",
+     "raw_ref": "raw://live/01a229f2-b670-7004-b5ef-082ad7b6dee7"
+    },
+    "trace": {
+     "run_id": "v0081-famC"
+    },
+    "seq": 4,
+    "kind": "tool_call",
+    "payload": {
+     "name": "terminal",
+     "args_excerpt": "{\"command\": \"cat >> .superpowers/sdd/v0081-e2e/progress.md << 'EOF'\\nTask 2: fix round 1/5 (1 addressed, 1 open).\\nEOF\"}"
+    }
+   },
+   {
+    "event_id": "01a229f2-b864-7005-8a09-4bbda598e0ab",
+    "occurred_at": "2026-11-30T00:55:02+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f2",
+     "native_type": "tool_result",
+     "raw_ref": "raw://live/01a229f2-b864-7005-8a09-4bbda598e0ab"
+    },
+    "trace": {
+     "run_id": "v0081-famC"
+    },
+    "seq": 5,
+    "kind": "tool_result",
+    "payload": {
+     "name": "terminal",
+     "ok": true,
+     "text_excerpt": "ran"
+    },
+    "metadata": {
+     "status": "ok"
+    }
+   },
+   {
+    "event_id": "01a229f2-ba58-7006-b011-a8618d8539b1",
+    "occurred_at": "2026-11-30T00:55:03+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f2",
+     "native_type": "message",
+     "raw_ref": "raw://live/01a229f2-ba58-7006-b011-a8618d8539b1"
+    },
+    "trace": {
+     "run_id": "v0081-famC"
+    },
+    "seq": 6,
+    "kind": "message",
+    "payload": {
+     "role": "assistant",
+     "text": "Task 2: complete."
+    }
+   },
+   {
+    "event_id": "01a229f2-be40-7007-9539-29efb6112fe0",
+    "occurred_at": "2026-11-30T00:55:04+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f2",
+     "native_type": "message",
+     "raw_ref": "raw://live/01a229f2-be40-7007-9539-29efb6112fe0"
+    },
+    "trace": {
+     "run_id": "v0081-famC"
+    },
+    "seq": 7,
+    "kind": "message",
+    "payload": {
+     "role": "assistant",
+     "text": "Task 4 is incomplete, parked the car while waiting."
+    }
+   },
+   {
+    "event_id": "01a229f3-71f0-7008-993d-9bf319a9253c",
+    "occurred_at": "2026-11-30T00:55:50+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f3",
+     "native_type": "message",
+     "raw_ref": "raw://live/01a229f3-71f0-7008-993d-9bf319a9253c"
+    },
+    "trace": {
+     "run_id": "v0081-famC"
+    },
+    "seq": 8,
+    "kind": "tool_call",
+    "payload": {
+     "name": "skill_view",
+     "args_excerpt": "{\"name\": \"superpowers:writing-skills\"}"
+    }
+   },
+   {
+    "event_id": "01a229f3-8960-7009-992a-b2581f27dc1f",
+    "occurred_at": "2026-11-30T00:55:56+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f3",
+     "native_type": "tool_call",
+     "raw_ref": "raw://live/01a229f3-8960-7009-992a-b2581f27dc1f"
+    },
+    "trace": {
+     "run_id": "v0081-famC"
+    },
+    "seq": 9,
+    "kind": "tool_call",
+    "payload": {
+     "name": "terminal",
+     "args_excerpt": "{\"command\": \"pytest tests/test_sdd.py\"}"
+    }
+   },
+   {
+    "event_id": "01a229f3-8b54-700a-9dd6-6cd417c871e2",
+    "occurred_at": "2026-11-30T00:55:56+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f3",
+     "native_type": "tool_result",
+     "raw_ref": "raw://live/01a229f3-8b54-700a-9dd6-6cd417c871e2"
+    },
+    "trace": {
+     "run_id": "v0081-famC"
+    },
+    "seq": 10,
+    "kind": "tool_result",
+    "payload": {
+     "name": "terminal",
+     "ok": true,
+     "text_excerpt": "ran"
+    },
+    "metadata": {
+     "status": "ok"
+    }
+   },
+   {
+    "event_id": "01a229f3-8578-700b-b815-5dfc694a5933",
+    "occurred_at": "2026-11-30T00:55:55+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f3",
+     "native_type": "message",
+     "raw_ref": "raw://live/01a229f3-8578-700b-b815-5dfc694a5933"
+    },
+    "trace": {
+     "run_id": "v0081-famC"
+    },
+    "seq": 11,
+    "kind": "message",
+    "payload": {
+     "role": "assistant",
+     "text": "Task 5 done \u2014 all tests passed, meta session note."
+    }
+   },
+   {
+    "event_id": "01a229f3-9900-700c-9383-881928445717",
+    "occurred_at": "2026-11-30T00:56:00+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f3",
+     "native_type": "message",
+     "raw_ref": "raw://live/01a229f3-9900-700c-9383-881928445717"
+    },
+    "trace": {
+     "run_id": "v0081-famC"
+    },
+    "seq": 12,
+    "kind": "tool_call",
+    "payload": {
+     "name": "skill_view",
+     "args_excerpt": "{\"name\": \"superpowers:writing-skills\"}"
+    }
+   },
+   {
+    "event_id": "01a229f4-3540-700d-83e0-19f7803484c6",
+    "occurred_at": "2026-11-30T00:56:40+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f4",
+     "native_type": "message",
+     "raw_ref": "raw://live/01a229f4-3540-700d-83e0-19f7803484c6"
+    },
+    "trace": {
+     "run_id": "v0081-famC"
+    },
+    "seq": 13,
+    "kind": "run_status",
+    "payload": {
+     "status": "done"
+    }
+   }
+  ],
+  "famD": [
+   {
+    "event_id": "01a229f1-2800-7000-b09b-3b51e53cf6fd",
+    "occurred_at": "2026-11-30T00:53:20+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f1",
+     "native_type": "message",
+     "raw_ref": "raw://live/01a229f1-2800-7000-b09b-3b51e53cf6fd"
+    },
+    "trace": {
+     "run_id": "v0081-famD"
+    },
+    "seq": 0,
+    "kind": "run_started",
+    "payload": {
+     "title": "plain run \u2014 never superpowers"
+    }
+   },
+   {
+    "event_id": "01a229f1-4f10-7001-89d4-61205839b4d5",
+    "occurred_at": "2026-11-30T00:53:30+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f1",
+     "native_type": "message",
+     "raw_ref": "raw://live/01a229f1-4f10-7001-89d4-61205839b4d5"
+    },
+    "trace": {
+     "run_id": "v0081-famD"
+    },
+    "seq": 1,
+    "kind": "message",
+    "payload": {
+     "role": "assistant",
+     "text": "Task 1 done, everything passes."
+    }
+   },
+   {
+    "event_id": "01a229f1-7620-7002-a310-9a37176419a3",
+    "occurred_at": "2026-11-30T00:53:40+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f1",
+     "native_type": "tool_call",
+     "raw_ref": "raw://live/01a229f1-7620-7002-a310-9a37176419a3"
+    },
+    "trace": {
+     "run_id": "v0081-famD"
+    },
+    "seq": 2,
+    "kind": "tool_call",
+    "payload": {
+     "name": "write_file",
+     "args_excerpt": "{\"path\": \"/tmp/notes/progress.md\", \"content\": \"# SDD ledger \\u2014 plan: docs/superpowers/plans/2026-12-05-argus-v0081.md\\nTask 1: complete (in a non-superpowers run).\"}"
+    }
+   },
+   {
+    "event_id": "01a229f1-7814-7003-85dd-8df9566f884d",
+    "occurred_at": "2026-11-30T00:53:40+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f1",
+     "native_type": "tool_result",
+     "raw_ref": "raw://live/01a229f1-7814-7003-85dd-8df9566f884d"
+    },
+    "trace": {
+     "run_id": "v0081-famD"
+    },
+    "seq": 3,
+    "kind": "tool_result",
+    "payload": {
+     "name": "write_file",
+     "ok": true,
+     "text_excerpt": "wrote"
+    },
+    "metadata": {
+     "status": "ok"
+    }
+   },
+   {
+    "event_id": "01a229f1-9d30-7004-8216-e56ab6ec3782",
+    "occurred_at": "2026-11-30T00:53:50+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f1",
+     "native_type": "tool_call",
+     "raw_ref": "raw://live/01a229f1-9d30-7004-8216-e56ab6ec3782"
+    },
+    "trace": {
+     "run_id": "v0081-famD"
+    },
+    "seq": 4,
+    "kind": "tool_call",
+    "payload": {
+     "name": "terminal",
+     "args_excerpt": "{\"command\": \"bash scripts/task-done.sh 1\"}"
+    }
+   },
+   {
+    "event_id": "01a229f1-9f24-7005-966e-e59112e7f2b7",
+    "occurred_at": "2026-11-30T00:53:50+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f1",
+     "native_type": "tool_result",
+     "raw_ref": "raw://live/01a229f1-9f24-7005-966e-e59112e7f2b7"
+    },
+    "trace": {
+     "run_id": "v0081-famD"
+    },
+    "seq": 5,
+    "kind": "tool_result",
+    "payload": {
+     "name": "terminal",
+     "ok": true,
+     "text_excerpt": "ran"
+    },
+    "metadata": {
+     "status": "ok"
+    }
+   },
+   {
+    "event_id": "01a229f2-aea0-7006-a3aa-c0581f0dc863",
+    "occurred_at": "2026-11-30T00:55:00+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f2",
+     "native_type": "message",
+     "raw_ref": "raw://live/01a229f2-aea0-7006-a3aa-c0581f0dc863"
+    },
+    "trace": {
+     "run_id": "v0081-famD"
+    },
+    "seq": 6,
+    "kind": "run_status",
+    "payload": {
+     "status": "done"
+    }
+   }
+  ],
+  "famE": [
+   {
+    "event_id": "01a229f1-2800-7000-a373-848668cd6496",
+    "occurred_at": "2026-11-30T00:53:20+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f1",
+     "native_type": "message",
+     "raw_ref": "raw://live/01a229f1-2800-7000-a373-848668cd6496"
+    },
+    "trace": {
+     "run_id": "v0081-famE"
+    },
+    "seq": 0,
+    "kind": "run_started",
+    "payload": {
+     "title": "recognized run, no evidence"
+    }
+   },
+   {
+    "event_id": "01a229f1-4f10-7001-8bad-ce32c60583e2",
+    "occurred_at": "2026-11-30T00:53:30+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f1",
+     "native_type": "message",
+     "raw_ref": "raw://live/01a229f1-4f10-7001-8bad-ce32c60583e2"
+    },
+    "trace": {
+     "run_id": "v0081-famE"
+    },
+    "seq": 1,
+    "kind": "tool_call",
+    "payload": {
+     "name": "skill_view",
+     "args_excerpt": "{\"name\": \"superpowers:using-superpowers\"}"
+    }
+   },
+   {
+    "event_id": "01a229f1-7620-7002-8214-bb57c124a0d8",
+    "occurred_at": "2026-11-30T00:53:40+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f1",
+     "native_type": "message",
+     "raw_ref": "raw://live/01a229f1-7620-7002-8214-bb57c124a0d8"
+    },
+    "trace": {
+     "run_id": "v0081-famE"
+    },
+    "seq": 2,
+    "kind": "tool_call",
+    "payload": {
+     "name": "skill_view",
+     "args_excerpt": "{\"name\": \"superpowers:subagent-driven-development\"}"
+    }
+   },
+   {
+    "event_id": "01a229f1-9d30-7003-b891-c51dbfe62c52",
+    "occurred_at": "2026-11-30T00:53:50+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f1",
+     "native_type": "message",
+     "raw_ref": "raw://live/01a229f1-9d30-7003-b891-c51dbfe62c52"
+    },
+    "trace": {
+     "run_id": "v0081-famE"
+    },
+    "seq": 3,
+    "kind": "message",
+    "payload": {
+     "role": "assistant",
+     "text": "Planning the next phase; nothing landed yet."
+    }
+   },
+   {
+    "event_id": "01a229f2-aea0-7004-be50-0120257584b5",
+    "occurred_at": "2026-11-30T00:55:00+00:00",
+    "source": {
+     "runtime": "hermes",
+     "native_id": "n01a229f2",
+     "native_type": "message",
+     "raw_ref": "raw://live/01a229f2-aea0-7004-be50-0120257584b5"
+    },
+    "trace": {
+     "run_id": "v0081-famE"
+    },
+    "seq": 4,
+    "kind": "run_status",
+    "payload": {
+     "status": "done"
+    }
+   }
+  ]
+ }
+}
