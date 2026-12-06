@@ -231,6 +231,41 @@ export default function WorkflowLanes({ detail, selectedPhase, onSelect }:
                    selectedPhase={selectedPhase} onSelect={onSelect} />
         ))}
       </div>
+
+      {/* §4.2 dense/narrow fallback face: the SAME view.rows, rendered
+          once as a plain seq-ordered list. It sits in the DOM always —
+          narrow container bands hide the lane band and show this (zero
+          JS width branches); when the lane band is readable this row
+          strip is the dense-workflow companion under the lanes. */}
+      <div className="wf-list" role="list" aria-label="Workflow observations by sequence">
+        {view.rows.map((n) => {
+          const ord = ordinalText(n.ordinal);
+          return (
+            <div key={`${n.event_id}:${n.seq}`} className="wf-list-row" role="listitem"
+                 data-phase={n.phase} data-seq={n.seq}>
+              <WfStateGlyph glyph={wfPhaseGlyph(n.status)} />
+              <button type="button" className="wf-list-btn" aria-pressed={selectedPhase === n.phase}
+                      title={`${n.marker} · seq ${n.seq} · worker ${n.worker}${ord ? ` · ${ord}` : ""}`}
+                      onClick={() => onSelect(n.phase)}>
+                <span className="wf-list-id">
+                  <span className="wf-list-seq font-mono">seq {n.seq}</span>
+                  <span className="wf-list-phase">{n.phase}</span>
+                  <span className="wf-list-skill truncate-1" title={n.skill}>{n.skill}</span>
+                  {ord && <span className="wf-list-ord">{ord}</span>}
+                </span>
+                <span className="wf-list-meta">
+                  {n.reworkN > 0 && (
+                    <span className="wf-list-rework" title={`${n.reworkN} rework attempts observed on this carrier`}>
+                      rework ×{n.reworkN}
+                    </span>
+                  )}
+                  <span className="wf-list-worker truncate-1 font-mono" title={n.worker}>{shortId(n.worker)}</span>
+                </span>
+              </button>
+            </div>
+          );
+        })}
+      </div>
       {view.meta.length > 0 && (
         <p className="wf-cap" data-testid="wf-meta-note">
           <span className="font-mono">meta</span> — {META_CAPTION}: kept out of the lane band — excluded from rail order semantics.

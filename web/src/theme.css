@@ -1540,6 +1540,40 @@ body {
     .wf-seq-line { display: none; }
     .wf-wo-lane { grid-template-columns: minmax(0, 1fr); }
   }
+  /* The dense/narrow fallback list (§4.2): a second rendering of the
+     SAME view.rows — hidden while the lane band reads, shown stacked
+     once the band collapses. Zero JS width branching; the graph is
+     never attempted as a miniature. */
+  .wf-list { display: none; min-width: 0; }
+  .wf-list-row {
+    display: grid; grid-template-columns: auto minmax(0, 1fr);
+    align-items: center; gap: var(--space-2); min-width: 0;
+  }
+  .wf-list-row > svg { flex: 0 0 auto; }
+  .wf-list-seq { color: var(--color-ink-soft); min-width: 0; }
+  .wf-list-btn {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+    min-height: var(--touch-min); min-width: 0; width: 100%;
+    padding: var(--space-1) var(--space-2); text-align: left;
+    border: var(--border-1) solid var(--color-border);
+    border-radius: var(--radius-2, 8px); background: none; color: inherit;
+  }
+  .wf-list-id { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); min-width: 0; max-width: 100%; }
+  .wf-list-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); min-width: 0; max-width: 100%; }
+  .wf-list-id > *, .wf-list-meta > * { min-width: 0; }
+  .wf-list-phase { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+  .wf-list-skill { color: var(--color-ink-soft); font-family: var(--font-mono, monospace); min-width: 0; }
+  .wf-list-ord { color: var(--color-ink-soft); flex: 0 0 auto; }
+  .wf-list-rework { color: var(--color-info); flex: 0 0 auto; border-bottom: 1px dotted var(--color-info); }
+  .wf-list-worker { min-width: 0; }
+  @container rundetail (max-width: 719px) {
+    .wf-lanes-body { display: none; }
+    .wf-list { display: flex; flex-direction: column; gap: 2px; }
+  }
+  @media (max-width: 639px) {
+    .wf-lanes-body { display: none; }
+    .wf-list { display: flex; flex-direction: column; gap: 2px; }
+  }
 
   /* ---- v0.0.9 W1 §3.3: run-level Rework face ---- */
   .rw-list { min-width: 0; }

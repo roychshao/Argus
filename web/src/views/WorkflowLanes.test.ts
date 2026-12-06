@@ -99,7 +99,7 @@ describe("rework markers — attach from facts, never from adjacency", () => {
       attempt_count: 3, first_seq: 1, last_seq: 4,
       attempts: [
         at({ seq: 2, event_id: "ev-2", worker_id: "run-1", detail: { phase: "plan", skill: "brainstorm", marker: "superpowers:brainstorm", ordinal: 1, phase_status: "done" } }),
-        at({ seq: 4, event_id: "ev-4", worker_id: "run-1", detail: { phase: "implement", skill: "executing", marker: "superpowers:executing", ordinal: 1, phase_status: "running" } }),
+        at({ seq: 4, event_id: "ev-4", worker_id: "w-impl", detail: { phase: "implement", skill: "executing", marker: "superpowers:executing", ordinal: 1, phase_status: "running" } }),
       ],
       evidence: [{ event_id: "ev-4", seq: 4 }],
     }],
@@ -140,8 +140,9 @@ describe("rework markers — attach from facts, never from adjacency", () => {
         summary: { instances: 1, by_signal: { phase_regression: 0, ledger_fix_round: 0, verification_retry: 1 }, confirmed_n: 1, inferred_n: 0 },
       },
     }));
-    // seq 4 opens the implement window on run-1's stream (the window law)
-    // — the marker lands there, proving carrier-window attachment.
+    // seq 4 OPENS the implement window on stream w-impl (the window
+    // law's start is inclusive) — the marker lands there, proving
+    // carrier-window attachment.
     expect(html).toContain("wf-marker-rw-vr00000001");
   });
   it("a ledger_fix_round attaches to NO lane and says where it lives", () => {
@@ -160,6 +161,36 @@ describe("rework markers — attach from facts, never from adjacency", () => {
     expect(html).not.toContain("wf-marker-rw-lf00000001");
     expect(html).toContain("wf-marker-runlevel");
     expect(html).toContain("attach to task identity, not to a phase lane");
+  });
+});
+
+// ------------------------------------------------- dense fallback face
+describe("dense/narrow fallback list (§4.2) — the same view.rows", () => {
+  const html = render(detail({}));
+  it("the list face ships in the DOM beside the lane band", () => {
+    expect(html).toContain("wf-list");
+    expect(html).toContain("Workflow observations by sequence");
+    expect(html).toContain("seq 1");
+    expect(html).toContain("seq 4");
+  });
+  it("list rows are buttons into the same drawer — selection is one face", () => {
+    expect(html).toContain("wf-list-btn");
+    expect((html.match(/aria-pressed/g) ?? []).length).toBeGreaterThanOrEqual(4);
+  });
+  it("a rework-hit carrier says so in the list too — never marker-free", () => {
+    const withRw = render(detail({
+      rework: {
+        instances: [{
+          id: "rw-nl00000001", signal: "phase_regression" as const, linkage: "confirmed" as const,
+          target: { phases: { from: "implement", to: "plan" } },
+          attempt_count: 2, first_seq: 1, last_seq: 4,
+          attempts: [at({ seq: 4, event_id: "ev-4", worker_id: "w-impl", detail: { phase: "implement", skill: "executing", marker: "superpowers:executing", ordinal: 1, phase_status: "running" } })],
+          evidence: [{ event_id: "ev-4", seq: 4 }],
+        }],
+        summary: { instances: 1, by_signal: { phase_regression: 1, ledger_fix_round: 0, verification_retry: 0 }, confirmed_n: 1, inferred_n: 0 },
+      },
+    }));
+    expect(withRw).toContain("wf-list-rework");
   });
 });
 
