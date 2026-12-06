@@ -844,6 +844,16 @@ components:
         .md §15); required list STILL unchanged, the Event Protocol
         untouched (this blade is a PURE READ-plane move: zero new event
         kinds, zero storage/ingest/normalizer/collector diff).
+        Amendment 2026-12-06 (v0.0.9 H1, OWNER-approved additive per the
+        12/06 instruction §2 + design 2026-12-06-argus-v009 §0):
+        OPTIONAL READ key `tasks` (components TaskNode/
+        TaskContainmentEdge/TaskEvidenceOccurrence) joins the field set
+        — the read-time task-hierarchy projection (contracts
+        /semantic-pipeline.md §16); required list STILL unchanged, the
+        Event Protocol STILL untouched (pure read plane over the facts
+        the stream already ships: containment edges ride
+        trace.parent_worker_id ONLY; no dependency field can exist —
+        the event model carries no dependency carrier, §16).
       required: [run_id, title, started, methodology, stages]
       properties:
         run_id:
@@ -1104,6 +1114,100 @@ components:
             pre-existing field zero-diff (R7 discipline).
           items:
             $ref: '#/components/schemas/SddTaskEvidence'
+        tasks:
+          type: object
+          additionalProperties: false
+          description: >-
+            AMENDMENT 2026-12-06 (v0.0.9 H1, OWNER-approved additive per
+            the 12/06 instruction §2 + design §0 H1 row): the read-time
+            TASK HIERARCHY projection over the run's own canonical event
+            stream — pure query-time derivation (never stored, never
+            part of an interpretation revision, zero new SQL, zero raw
+            sweeps: the edges ride the canonical trace fields;
+            semantic-pipeline §16). Task identity: `worker:<session_id>`
+            from an explicit `worker_spawned` fact, or
+            `marker:<event_id>` from an explicit `stage_marker` with
+            `stage_kind == plan_task`; display title rides separately
+            (§2.2 identity/title split). EVIDENCE LAW: a containment
+            edge exists ONLY where the source explicitly recorded the
+            relationship — the session-FK carrier
+            `trace.parent_worker_id`, the ONE deterministic containment
+            source (design §0; task-level parent references are NOT
+            observed in the current instrumentation); NEVER inferred
+            from similar names, temporal proximity, spawn order, shared
+            run ids or prose (§2.1 forbidden list, mutation-pinned). NO
+            DEPENDENCY FIELD SHIPS: the event model carries no explicit
+            dependency record, so a dependency is always and only
+            "not observed" on this wire — absence == never recorded,
+            consumers render Not observed, NEVER a guess (separate-
+            concepts law §2.2). Appears ONLY when the stream carries at
+            least one task fact — ABSENT == "No task data observed for
+            this run." (never null, never an empty outer object, iron
+            law 2). Tasks observed with no hierarchy fact ship
+            `containment_edges` == [] — the inner empty array is the
+            honest zero-record statement that distinguishes the two §2.2
+            states, NOT a degradation of the outer absence law. status:
+            the last `worker_status` on the task's OWN worker stream,
+            closed EventStatus vocabulary verbatim (never defaulted to
+            done; `interrupted` never folded into completed; a
+            run_status is a run fact, never a task status). Malformed
+            relationships are surfaced in `anomalies` with facts
+            preserved — never crashed, never silently repaired; a
+            missing parent target rides its edge as
+            `parent_target_kind == unresolved` (shown with provenance,
+            not hidden).
+          required: [items, containment_edges]
+          properties:
+            items:
+              type: array
+              minItems: 1
+              description: >-
+                Task nodes in derivation order (first carrier seq, then
+                task_id) — every task the source stated, regardless of
+                whether any relationship was recorded.
+              items:
+                $ref: '#/components/schemas/TaskNode'
+            containment_edges:
+              type: array
+              description: >-
+                Explicit containment edges (child -> recorded parent),
+                derivation-deterministic order (child's first-carrier
+                seq, child task_id, parent_ref). [] == tasks observed,
+                hierarchy NOT recorded — never a failure, never a guess.
+              items:
+                $ref: '#/components/schemas/TaskContainmentEdge'
+            anomalies:
+              type: array
+              description: >-
+                Data-quality surfacing (instruction §2.2 malformed
+                handling). Appears ONLY when at least one anomaly was
+                observed — absent == nothing malformed in the recorded
+                facts; the underlying tasks and edges stay listed
+                unchanged either way.
+              items:
+                type: object
+                additionalProperties: false
+                required: [type, task_ids, detail]
+                properties:
+                  type:
+                    type: string
+                    enum: [duplicate_task_identifier, cyclic_containment,
+                           conflicting_parent_reference]
+                  task_ids:
+                    type: array
+                    minItems: 1
+                    items:
+                      type: string
+                  detail:
+                    type: string
+                    minLength: 1
+                    description: >-
+                      What was observed, in words — a data-quality
+                      statement, never a cause claim (no-blame law).
+                  evidence_event_ids:
+                    type: array
+                    items:
+                      type: string
         stages:
           type: array
           items:
@@ -1596,6 +1700,157 @@ components:
           type: string
         ts:
           type: ["string", "null"]
+
+    TaskNode:
+      type: object
+      additionalProperties: false
+      description: >-
+        NEW COMPONENT v0.0.9 H1 (AMENDMENT 2026-12-06, OWNER-approved
+        additive per the 12/06 instruction §2 + design §0): ONE task the
+        source explicitly stated — identity is a stable composite
+        (`worker:<session_id>` from an explicit worker_spawned fact;
+        `marker:<event_id>` from an explicit stage_marker plan_task
+        fact), NEVER the display title (§2.2 identity/title law). A
+        dependency never appears here: the event model carries no
+        dependency carrier, so dependency relationships are Not
+        observed, full stop (RunDetail `tasks` description, §16).
+      required: [task_id, source_kind, run_id, status, evidence]
+      properties:
+        task_id:
+          type: string
+          minLength: 1
+          description: >-
+            Stable composite identity (TASK_ID_WORKER / TASK_ID_MARKER
+            prefixes, argus/tasks.py); distinct from `title`, never
+            derived from it.
+        source_kind:
+          type: string
+          enum: [worker_spawned, stage_marker]
+          description: Which explicit event kind established the identity.
+        run_id:
+          type: string
+        worker_id:
+          type: string
+          description: >-
+            The task's worker stream (trace.worker_id verbatim);
+            ABSENT == the task fact rode the root stream / no dedicated
+            worker was observed — never a guessed attribution.
+        title:
+          type: string
+          description: >-
+            Display name ONLY (goal_excerpt / stage_name as the source
+            stated it, truncated by the carrier contract). ABSENT ==
+            the source never said. Takes NO part in identity or edge
+            decisions (§2.1 anti-name-inference law, mutation-pinned).
+        status:
+          $ref: '#/components/schemas/EventStatus'
+          description: >-
+            Last worker_status on the task's OWN stream, canonical
+            six-value vocabulary verbatim; `unknown` == the stream
+            never said (unanswered — absence is not zero, not done,
+            not success); `interrupted` stays `interrupted`, never
+            folded into completed. A run_status is a run fact, never
+            a task status.
+        evidence:
+          type: array
+          minItems: 1
+          description: >-
+            Every task-bearing event that established or mirrored this
+            identity, seq-ascending (>1 entry with distinct events for
+            one worker identity == duplicate_task_identifier, also
+            surfaced in anomalies — the facts stay listed, §2.2 no-
+            silent-repair law).
+          items:
+            $ref: '#/components/schemas/TaskEvidenceOccurrence'
+
+    TaskContainmentEdge:
+      type: object
+      additionalProperties: false
+      description: >-
+        NEW COMPONENT v0.0.9 H1: ONE explicit containment (parent-
+        child) edge — created ONLY where the source recorded the
+        relationship via the session-FK carrier trace.parent_worker_id
+        (instruction §2.1: an existing contract's unambiguous
+        equivalent; design §0: the ONE deterministic containment edge
+        source). NEVER a dependency (separate concepts, §2.2 — a
+        dependency has no carrier in this event model at all, so it is
+        always Not observed), never inferred from name, order or
+        proximity. The run root is never a task (no root-task
+        invention): a child whose recorded parent IS the root session
+        rides `parent_target_kind == run_root`.
+      required: [child_task_id, parent_ref, parent_target_kind, basis,
+                 evidence]
+      properties:
+        child_task_id:
+          type: string
+        parent_ref:
+          type: string
+          description: >-
+            The recorded parent value VERBATIM (trace.parent_worker_id
+            — a session id), never rewritten, never renamed.
+        parent_task_id:
+          type: string
+          description: >-
+            The parent's task identity — present ONLY when the parent
+            worker is itself a stated task in this projection
+            (`parent_target_kind == task`).
+        parent_target_kind:
+          type: string
+          enum: [task, run_root, unresolved]
+          description: >-
+            task == the FK names another observed task; run_root == the
+            FK names the run's root session (a worker lane, never a
+            task — no root task is invented); unresolved == the FK
+            names a session with no task fact in this stream — the
+            missing target is SHOWN with provenance, never hidden
+            (instruction §2.3).
+        basis:
+          type: string
+          minLength: 1
+          description: >-
+            The carrier, in words (R11 audit-trail discipline): the
+            single TASK_CONTAINMENT_BASIS constant of argus/tasks.py —
+            it states the FK law, so an edge can never silently change
+            meaning.
+        evidence:
+          $ref: '#/components/schemas/TaskEvidenceOccurrence'
+          description: >-
+            The FIRST carrier event of this (child, parent) pair by
+            seq — the provenance anchor of the relationship.
+
+    TaskEvidenceOccurrence:
+      type: object
+      additionalProperties: false
+      description: >-
+        NEW COMPONENT v0.0.9 H1: the provenance piece set for one task
+        fact or one relationship carrier (§2.2: source event, run,
+        worker, sequence and timestamp where available) — the fields
+        the canonical event already carries, mirrored, zero new ids.
+      required: [event_id, run_id, seq]
+      properties:
+        event_id:
+          type: string
+          pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+          description: The canonical event carrying the fact.
+        run_id:
+          type: string
+        worker_id:
+          type: string
+          description: >-
+            Worker stream as recorded on the event's trace; ABSENT ==
+            no dedicated worker observed (root stream).
+        seq:
+          type: integer
+          minimum: 0
+        occurred_at:
+          type: ["string", "null"]
+          description: Event timestamp verbatim; null == clock not provided.
+        raw_ref:
+          type: string
+          description: >-
+            source.raw_ref of the carrying event (iron law 3 pointer
+            into the Raw Store) — the jump-off target for evidence
+            inspection.
 
     StepLayer:
       type: object

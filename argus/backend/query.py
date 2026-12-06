@@ -38,6 +38,7 @@ import re
 from datetime import datetime, timedelta, timezone
 
 from .. import steps
+from .. import tasks as _tasks
 from ..artifacts_grammar import ARTIFACT_TOOLS, ARTIFACT_KIND_FILE, artifact_candidates
 from ..evidence_grammar import EVIDENCE_METHODOLOGIES
 from . import runtimes_registry as _registry
@@ -1130,6 +1131,18 @@ def run_detail(store: Store, run_id: str) -> dict:
             {ev["event_id"]: ev.get("metadata") or {} for ev in f["events"]})
         if sdd:
             detail["sdd_evidence"] = sdd
+    # v0.0.9 H1 (instruction §2, design §0 H1 row): the read-time TASK
+    # projection — pure over the SAME f["events"] list (zero new SQL, zero
+    # raw reads: the containment edges ride the canonical trace fields).
+    # Gated by FACTS, not methodology: appears ONLY when the stream carries
+    # at least one task fact (worker_spawned / stage_marker plan_task);
+    # absent key == "No task data observed for this run." Tasks without
+    # hierarchy facts ship containment_edges == [] (the §2.2 distinction:
+    # tasks observed, relationship not recorded). Never stored, never part
+    # of a revision (builder-check #6 family).
+    tasks_view = _tasks.derive_tasks(f["events"])
+    if tasks_view is not None:
+        detail["tasks"] = tasks_view
     return detail
 
 

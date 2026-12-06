@@ -266,8 +266,24 @@ REDLINE_SENTINELS = {
     # storage DDL, ingest.py, sse.py, collector/, normalizers/: zero
     # diff — pinned by tests/test_v0081_evidence.py::test_redline_files_
     # zero_diff_vs_base (red line §2.6: this version is a PURE READ plane).
+    # RE-PIN v0.0.9 H1 (this blade, per the protocol above): the ONLY
+    # legitimate openapi edits are the instruction-authorized ADDITIVE
+    # task-hierarchy touch (instruction 2026-12-06 §2; design
+    # 2026-12-06-argus-v009 §0/§2): RunDetail +`tasks` (OPTIONAL READ key,
+    # required list untouched — R7, proven by
+    # tests/test_v008_usage.py::test_openapi_required_lists_zero_diff_vs_base
+    # and the amendment guards in tests/test_contracts.py) + the three NEW
+    # components TaskNode/TaskContainmentEdge/TaskEvidenceOccurrence (join
+    # the frozen-aggregate exclusion roster as V009_H1_NEW_COMPONENTS —
+    # additive defs, absent at BASE, aggregate digest NOT re-pinned) + the
+    # RunDetail description amendment paragraph. Pure-additive proof:
+    # `git diff 7952129 -- <this file>` carries ZERO '-' content lines.
+    # Event Protocol, events.py, storage DDL, ingest.py, sse.py,
+    # collector/, normalizers/: ZERO diff — this blade is a PURE READ-plane
+    # move (semantic-pipeline §16 red line), pinned by
+    # tests/test_v009_h1_tasks.py::test_redline_files_zero_diff_vs_base.
     "contracts/argus.openapi.yaml":
-        "041871c093e7f4c82f473af0125e0c68f931b842b177fd868fd08d5f96c27854",
+        "f2d3aaaca3aa83976d79bc3b00a11c6593593342e4bf32693663474195f4de87",
     "argus/backend/normalizers/maps/hermes.toml":
         "5c1b33c148a59081d9c8d0768b3bc1cde8a0feae6e0a79c8b2df34334974fe27",
 }
