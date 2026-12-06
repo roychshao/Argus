@@ -352,3 +352,79 @@ carry ZERO diff; no new event kind is observed, the evidence rides the
 events the fact stream ALREADY ships. The record plane never stores this
 view (v0.0.6 lesson 「讀 record 必失真」): replay-stable derivation over
 the fact stream, builder-check #6 family.
+
+
+## 16. §Task-Hierarchy — read-time task identity and containment law (v0.0.9 H1 amendment, OWNER-approved 12/06; §1–§15 verbatim untouched, this section is pure addition)
+
+**The projection.** RunDetail gains the OPTIONAL READ key `tasks`: a
+query-time projection over the run's OWN canonical event stream
+(`argus/tasks.py:derive_tasks`, pure stdlib, zero I/O — the steps/
+verifications/sdd_evidence builder-check #6 family). NEVER stored in the
+Interpretation Store, NEVER part of a revision tuple, replay-deterministic
+(shuffled input order yields byte-identical output — pinned). Zero new
+SQL, zero raw sweeps: every field rides the canonical events the fact
+stream already ships.
+
+**Identity (separate from display, §2.2).** A task exists ONLY where the
+source stated it: `worker:<session_id>` from an explicit `worker_spawned`
+event, or `marker:<event_id>` from an explicit `stage_marker` whose
+`payload.stage_kind == plan_task`. `title` (goal_excerpt / stage_name) is
+a DISPLAY field — it never takes part in identity or in any edge
+decision. The run's root worker is NOT a task: no root task is ever
+invented (a child whose recorded parent is the root session rides
+`parent_target_kind == run_root`).
+
+**Containment edges — the FK-only law (§2.1).** An edge is created ONLY
+where the source explicitly recorded the relationship, i.e. the
+session-FK carrier `trace.parent_worker_id` written by the normalizer's
+parent-session walk (`normalizers/hermes.py:_owner_ctx`). This is the
+ONE deterministic containment source in the current instrumentation.
+NEVER an edge from: similar task names, temporal proximity, worker spawn
+order, shared run ids, prose ("I will split this into three tasks"),
+file/branch names (mutation-knife pinned in tests/test_v009_h1_tasks.py
+— adjacency + identical-name corpora provably ship zero edges).
+Task-level (non-worker-level) parent references are NOT observed in
+Hermes payloads — honest gap, surfaced as such, no fabrication in the
+collector or backend.
+
+**Dependencies — not observed (separate concepts, §2.2).** Containment
+and dependency are DIFFERENT relations. The event model carries NO
+carrier for an explicit dependency (no kind, no payload field, no
+structured artifact records one), so the projection emits NO dependency
+field at all: absence of dependency data == dependency not observed,
+rendered "Not observed", NEVER a guess. Smallest additive
+instrumentation requirement (v-next candidate, deliberately NOT
+implemented in this version per design §0 — an unfilled fake field would
+violate the no-invention law): a `depends_on[]` reference on a
+task-bearing `tool_call` payload, plus its normalizer carrier.
+
+**Status.** The task's status is the LAST `worker_status` on the task's
+OWN stream, surfaced in the closed EventStatus vocabulary verbatim
+(done/failed/running/interrupted/timed_out/unknown). `unknown` ==
+unanswered (the stream never said — never defaulted to done, absence is
+not zero and not success); `interrupted` stays `interrupted` and is
+never folded into completed. A `run_status` is a RUN fact, never a task
+status, and is never used to fill one.
+
+**Malformed handling — surface, never repair (§2.2).**
+duplicate_task_identifier (several spawn facts, one identity),
+cyclic_containment (FK walk re-enters), conflicting_parent_reference
+(one stream, distinct parent values) ship in `anomalies` with their
+task ids and evidence pointers while ALL underlying facts stay listed
+unchanged; a missing FK target rides its edge as
+`parent_target_kind == unresolved` (shown with provenance, never
+hidden). The derivation never crashes and never repairs a cycle into a
+false hierarchy.
+
+**Empty-state distinction (§2.2).** No task fact at all == the key is
+ABSENT ("No task data observed for this run." — never null, never an
+empty outer object, iron law 2). Tasks observed with no hierarchy fact
+== key PRESENT with `containment_edges: []`. These two states are
+different sentences and different UI states; the inner empty array is
+the honest zero-record statement, not a degradation.
+
+**Red line (this blade's architecture invariant).** Pure READ plane:
+`argus/events.py`, `collector/`, storage DDL, ingest, normalizer carry
+ZERO diff; no new event kind; the wire change is ADDITIVE-optional on
+RunDetail with the required list byte-frozen (R7/ADR-0004 feature-probe
+discipline).
