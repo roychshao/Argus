@@ -110,7 +110,18 @@ CONTRACT_VERSION = "0.0.3"
 #: PRODUCED_BY stamp deliberately STAYS @0.0.7.1: v0.0.8 moved no scan
 #: logic, so the v0.0.7 precedent ("the stamp rides the scan logic, not
 #: the release label") applies verbatim.
-RELEASE_VERSION = "0.0.8"
+#: v0.0.8.1 T4 (this blade): 0.0.8 -> 0.0.8.1; contract key STAYS 0.0.3
+#: (the sdd_evidence face is pure ADDITIVE-optional on RunDetail +
+#: openapi RE-PIN `041871c0…`, required lists untouched — ADR-0004).
+#: storage.py AND interpretation.py carry ZERO diff vs the v0.0.8.1
+#: branch lineage base ea8ec66 (v0.0.8 tag NOT cut — awaiting Roy;
+#: git-diff proofs cited in the CHANGELOG v0.0.8.1 section) ->
+#: PRODUCED_BY deliberately STAYS
+#: @0.0.7.1: v0.0.8.1 moved NO interpretation scan logic —
+#: derive_sdd_evidence is a query-time view (steps.py, never stored,
+#: never part of a revision comparison tuple), so the "stamp rides the
+#: scan logic" precedent applies verbatim.
+RELEASE_VERSION = "0.0.8.1"
 
 #: raw_ref grammar, storage-policy §1/§2
 _RAWREF_PREFIX = "raw://"

@@ -303,8 +303,12 @@ function ms(iso: string | null | undefined): number | null {
   return Number.isNaN(v) ? null : v;
 }
 
-/** THE occurred_at window law (v0.0.8.1 T2 extraction, design §5.3 /
- *  backend twin query.py _artifact_stage): the FIRST phase in RAIL order
+/** THE occurred_at window law (v0.0.8.1 T2 extraction, design §5.3 —
+ *  the hint-lane law reused verbatim; CONTAINMENT ONLY, deliberately not
+ *  the backend `_artifact_stage` equivalence: that one gates on span
+ *  containment AND worker ownership (query.py), while evidence rows ship
+ *  no worker_id on the wire, so no client carrier could apply the second
+ *  gate — T2 review F3 wording ruling). the FIRST phase in RAIL order
  *  whose [start,end] contains ts claims it. V-T (N-3): spans are RAW
  *  lexicographic stamps — an inverted span e<s matches NOTHING, which IS
  *  the §7.1 law (INVALID never claims membership). null ts / null span /

@@ -4,6 +4,124 @@ All versions ship as local annotated tags on branch history (no remote);
 detail per blade lives in `docs/ROADMAP.md` and
 `docs/superpowers/plans/*-ledger.md`.
 
+## v0.0.8.1 — Superpowers Evidence Grounding — 刀群 T1–T3＋微刀 T2f/T2g＋收尾刀 T4（實作完成，待 Roy 批）
+
+owner 12/05 核心法則：**agent 自己講的不算證據——superpowers skill 落地在
+contract 檔案裡的才算**。本版＝純 READ 面：query-time 三級證據衍生
+（`argus/steps.derive_sdd_evidence`＋語法表 `argus/evidence_grammar.py`）
+＋RunDetail additive `sdd_evidence`＋cockpit-rail tier chips／drawer 證據
+清單＋合成語料 `fixtures/synthetic/sdd_home/`＋DoD 走查器
+`.superpowers/sdd-v0081/e2e_v0081.py`。分支自 v0.0.8 tip `a5998ac` 切出
+（v0.0.8 仍在人審——rebase-on-fixes 規則）。範圍裁決＝設計書 §4 全 A
+（1A script+綠配對、2A per-run 歸屬、3A rail chip＋drawer、4A 衝突雙列）。
+
+### 證據法（三級＋衝突＋去重，逐條）
+
+- **mechanical**——命令面 tool_call 以**調用位置**調用註冊 script
+  （`SDD_SCRIPTS` 五名：task-done／task-brief／task-start／review-package／
+  sdd-workspace）且配對 tool_result 為綠（結構 `exit_code==0`，否則
+  live-arm status）。F-T1-R1 變裝法：名字被單引號包在別的命令引數裡
+  （`git commit -m '...task-done...'`、`grep -rn task-done`、
+  `cat scripts/task-done.sh`）＝agent 的話穿命令外衣——**零宣告**；
+  `make task-done` 不匹配＝可接受的低宣告。紅／未答（green=false／null）
+  永不升格——缺資料 != 通過。
+- **file-landed**——雙通道（controller 裁決 v0081-T1）：(1) 寫語意工具
+  （`WRITE_CHANNELS`，路徑命中 contract grammar 且**內容**帶 ledger 行）；
+  (2) append 命令（cat/tee/printf/echo `>>` 或 `tee -a` contract 路徑）的
+  **逐字節**帶 ledger 行。非 contract 路徑重導向＝零宣告。
+- **claim-only**——同一行型只出現在 assistant 散文（message 事件）：
+  status＝`not_observed`，**永不升格**（ADR-0002）。
+- **衝突法（4A）**：宣稱與 ledger 分歧→雙列並陳＋分級，不做原因歸屬。
+  **最強去重**：同行多通道取最強、平手取最早 seq。**歸屬法（2A）**：證據
+  行計在**實際寫入它的 run**（per-run 流，跨run指針不雙計——§15 措辭已按
+  R4 裁決收斂為此句）。
+- **語法表單源**（R15 純度律延伸到證據面）：路徑表 5 行（逐行 SKILL.md
+  provenance）＋ledger 行型 7 類（含第 7 型 identity header）＋script 表
+  ＋雙通道表＋CLAIMS 完成式窄形——全部住 `argus/evidence_grammar.py`
+  （stdlib＋hashlib，零 I/O）；衍生碼零方法論詞彙（源碼掃描釘）。
+- **Non-goals（設計 §3，本版零越界）**：不做檔案系統 I/O 驗證；不解析
+  verdict 內容語義（認行形、不讀心）；不為非 superpowers 方法論建證據
+  語法（接縫＝descriptor，擴充留 v0.0.9＋）；不接 chat NLP——claim-only
+  只靠「有宣稱無承載」負判。
+
+### 紅線與契約
+
+`argus/events.py`、`collector/`、`storage.py`、`interpretation.py`、
+`ingest.py`、`sse.py`、`normalizers/`（含 maps/hermes.toml）對 lineage
+base `ea8ec66` 位元組零動（純 READ 面自證釘
+`test_redline_files_zero_diff_vs_base`）；`steps.py` 僅 append
+derive_sdd_evidence（query-time 純視圖——不入 storage、不入 revision
+比較元組，v0.0.6「讀 record 必失真」教訓）。openapi＝**純 additive
+RE-PIN** `041871c093e7f4c82f473af0125e0c68f931b842b177fd868fd08d5f96c27854`
+（'-' 內容行＝0；required 清單零動——R7；三新元件
+SddTaskEvidence/SddEvidenceLine/SddScriptRun 進 `V0081_T1_NEW_COMPONENTS`
+排除名單、aggregate 釘**不**重摺）。`semantic-pipeline.md` §15 純 append。
+
+**KEEP＋DECLARE（F-T1-R5 裁決，慣例防誤殺）**：`contracts/argus.openapi.yaml`
+自本版起含**兩處 owner 逐字 CJK 引文**（「Task N 號稱完成——…」與
+「缺資料 != 通過」，出自設計 §1/§4）——契約正典引用，非 UI 文案；12/04
+全英文化指令管上屏面，不适用此檔。**未來 zh→EN 清掃刀禁止轉換這兩行**：
+轉換會斷掉 canon 引用且觸發 sentinel re-PIN；如要改寫須 owner 另行批准
+並同刀宣告 provenance。
+
+### 刀群與 review 結算
+
+- **T1** `41286b8`＋fix `f8ded41`（reviewer own recipe＋controller 獨立
+  探針復放 7/7）：F-T1-R1 變裝法＋反例翻新＋trailing-`\b` 釘；R2
+  `contract_paths` whole-path 修正；R4 §15 一句成真。盤上 935+1。
+- **T2** `fee0681`（review **PASS**，0 mandatory）：sddEvidenceModel 純層
+  ＋三級 chip（shape＋word 雙編碼）＋drawer per-task＋雙誠實空態。
+- **T2f** `3a0aa80`＋**T2g** `d87ad7f`：F2 四徽章獨立性源碼釘補齊、F4
+  meta-window 兩道共用同一 rows 源、F5 nits（copy 表收編＋script 名去
+  雙顯＋useMemo dep）。**更正登記**：controller 曾依 DOM 探針指控
+  T2f「源統一」在渲染層說謊——**證偽撤銷**：產品碼自 T2f 起即正確，紅
+  的是探針的 `" · meta"` 空格匹配器（innerText 以換行分隔 inline spans）。
+  教訓：指控宣稱造假前先證偽探針本身；組件路徑釘（railRows 真徑）＋NULL
+  旁證已補，自建 fixture phases 掩護缺口的路就此堵上。
+- **T3** `0373d8b`：sdd_home 五家族（full-mechanical／file-landed-only＋
+  變裝陷阱／claim-only 陷阱＋衝突對／兩個誠實空態）83 事件，**僅經正門**
+  `/ingest origin=live`（無密鑰捷徑）；replay 位元組等值。
+  F-T3-R1（`.*review.*` path row 缺正例面）由 **T4 本刀收口**：famB 新增
+  `printf 'Task 8: minor (deferred): review notes attached' >>
+  …/task-8-review.md`＋streams 重建（決定性復算位元組等值）＋走查器
+  door-side leg——grammar 行 25/25 全有正例面。
+- **review 措辭更正（F1/F2/F3 文字刀，本節即承載面）**：T2 報告
+  tier-swap 突變「9 RED」更正為實測 **5 RED**（kill 屬實、計數錯誤）；
+  「四徽章獨立性釘」在 T2 當時只有 CSS 論證——T2f 已補源碼釘，措辭與
+  實態現一致；「後端 `_artifact_stage` 孿生」降格為誠實措辭＝**hint-lane
+  律逐字重用（僅 containment）**——evidence rows 在線上無 worker_id 載體，
+  client 端套不了第二道 ownership 閘（`web/src/stepsModel.ts` 註解已改）。
+
+### release trio 0.0.8.1（版本字串紅線例外協定，同刀）
+
+`query.RELEASE_VERSION`＋`app.py FastAPI version`＋`test_backend_api` 釘
+三層齊動；`tests/test_extensibility_fake_runtime.py` APP_BASE hash 同刀
+復釘 `0aedc7d7…`→
+`1c6d4c990cc4887b89f5bf56c5a39530c2f036ed799ed64ba1753a84ca745e97`
+（app.py 全 diff＝version 行＋註解）。`CONTRACT_VERSION` 留 **0.0.3**
+（additive 不升約——ADR-0004）、openapi info.version 留 0.0.2、
+**`interpretation.PRODUCED_BY` 刻意留 `@0.0.7.1`**：本版 interpretation
+scan 邏輯零變動（derive_sdd_evidence＝query-time 純視圖，不觸 record
+平面）——「stamp 跟 scan 邏輯走」先例（v0.0.7/v0.0.8）照用。UI 顯示層
+無第四版本常數（側欄讀 `/api/v1/instance`）。
+
+### 盤上（T4 收尾刀實測）
+
+- pytest **935 passed＋1 skipped**（worktree 932+4＝TMPDIR-conditional
+  差，對帳一致；基線 855→只增不減，零流失；本版 +72 釘＋fix round +8）
+  ／vitest **812 passed**（801→811（T2f +10）→812（T2g +1），只增不減）
+  ／tsc＋build 綠。
+- e2e＝`.superpowers/sdd-v0081/e2e_v0081.py`（A 正門 83 事件／B **27
+  證據格**展開到 raw twin 逐字／C 三級法＋七行型＋五 script＋變裝零宣告
+  ／D 雙空態鍵缺席／E 重放冪等（28 duplicate、face 位元組等值、raw 平面
+  83 rows digest 穩定）／F UI 面／G meta-window 收斂）——**連續兩輪全綠
+  30 evidence lines ×2**、輸出位元組等值
+  （`.superpowers/sdd-v0081/e2e-v0081-run{1,2}.txt`）。
+- Docker/GX10 **NOT RUN**——`docker/CHECKLIST.md` v0.0.8.1 段 0/5，
+  先前各版未閉項照實掛賬。
+- ROADMAP v0.0.8 **＋** v0.0.8.1 ✅ 旗**均未翻**——皆待 Roy 批准
+  （批准門，本刀不代翻、不 tag、不 merge）。
+
 ## v0.0.8 — Advanced Observability ＋ 全站英文化 — 五刀 T1–T5＋收尾刀 T6（實作完成，待 Roy 批）
 
 統計深化（T2 範圍項逐一補齊）＋全站 UI 文案英文化（前端＋後端上屏字串，
