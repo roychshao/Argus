@@ -3,10 +3,15 @@
 > 狀態：**設計基礎（未來版本）**——本檔不排入 v0.0.9 scope，僅登記「現在在哪、
 > 要去哪、路上會踩到什麼」。規格本體見
 > `docs/architecture/methodology-evidence-profile.md`；上位法律見
-> `docs/adr/0006-identity-observation-inference.md`（Proposed）。
+> `docs/adr/0006-identity-observation-inference.md`（**Accepted**——owner 2026-12-06
+> 六裁決，逐字檔 `docs/instructions/2026-12-06-v009-owner-decisions.txt`）。
 > 盤點基準：REPO branch 基準 commit `d4cddbf`（行號以此為準，遷移刀開工時須逐條複驗）。
 
 ## 1. 現況：一個方法論的詞彙分散在五個地方
+
+> **術語注記（12/06 controller 裁決）**：本節沿用「Adapter descriptor」等現行
+> 源碼詞彙作**歷史盤點**；「methodology adapter」為誤稱，正名＝Methodology
+> Evidence Profile（ADR-0006＋裁決 3），詳 §7(d)——本刀僅成文，零代碼改名。
 
 「新增一個方法論」今天實際要動的描述面——同一份方法論知識被切成五處，
 沒有一個「profile」把它們收攏（研究報告 §1.3 盤點所獲）：
@@ -83,7 +88,7 @@ EVIDENCE_METHODOLOGIES`、:1129 `if f["methodology"] in EVIDENCE_METHODOLOGIES`
 | M-4 | **API shapes**：`sdd_evidence` 等既有 READ key 更名／挪位 | web＋openapi | 名稱凍結（破約紅線，profile 規格 §5）；新 profile 走 `<id>_evidence` 新名族；required lists 位元組凍結（R7/ADR-0004 feature-probe） |
 | M-5 | **Grammar rows 漂移**：平移時「順手修語法」 | ②③ 全部表 | 平移 commit 禁語義改動（diff 只準 move）；drift check（SKILL_STEPS 52/52 慣例）與 provenance 欄跟隨 |
 | M-6 | **雙寫**：profile 與舊表並存期間內容分叉 | 過渡期 | 單一適配點（profile 優先、舊表兜底，或反之一——定一個、寫進遷移刀計畫）；禁止兩處各自演化 |
-| M-7 | **前端 hard-code 移除破渲染** | ⑤ | P3 才動 web/，且雙態文案驗收（unrecognized∧有觀測欄，Q4 裁決後實施） |
+| M-7 | **前端 hard-code 移除破渲染** | ⑤ | P3 才動 web/，且雙態文案驗收（unrecognized∧有觀測欄；Q4 已裁——裁決 5 定原則，字串於 P3 定案） |
 
 ## 4. 順序與取捨（owner 已裁的部分照錄，未裁的留 §6）
 
@@ -111,11 +116,65 @@ R-5 雙語法衝突／R-6 截斷誤判／R-7 binary 殘差／R-8 觀測讀成 co
 R-9 grammar 誤接回 identity（**ADR 級紅線**，ADR-0006 決策 1＋§18 red line）／
 R-10 雙臂語法漂移——遷移每一刀開工前重讀該表；profile 文件如實列殘差面。
 
-## 6. 開放問題（逐字同 ADR-0006，請 Roy 裁——本檔零自裁）
+## 6. 開放問題 → 裁決狀態（owner 2026-12-06 六裁決，逐字檔 `docs/instructions/2026-12-06-v009-owner-decisions.txt`；Q→裁決映射：Q1→1、Q2→2、Q3→3、Q5→4、Q4→5、Q6→6——映射非單調，審計回溯以 ADR-0006 文末映射表為準）
 
-1. **Q1（契約）**：`evidence[].type` 兩型法是否明文凍結為身分平面專屬（拒絕 grammar 成為第三型）？——研究報告強烈建議「是」（§8 規則 1）。
-2. **Q2（閘門）**：`observation_gate=grammar_scoped` 的 §18 amendment 是否批准立約？（不批則 Path B 全併入 Path A：外部方法論必先宣告才有觀測欄。）
-3. **Q3（欠帳）**：ADR-0003 顯示剖面欄現仍零實現——是否以 profile `meta` 段作為其唯一合法形態，並登記「前端 hard-code 移除」為 P3 驗收項？
-4. **Q4（措辭）**：`unrecognized`∧觀測欄在的雙態同屏，UI 主文案怎麼寫才不暗示「身分失敗＝資料失敗」？（§10「UI 措辭非契約」條文下這是呈現層決定，但值得先立慣例。）
-5. **Q5（衝突法）**：兩個 grammar-only profile 命中同一位元組時，觀測面要不要類比 `ambiguous` 的彙總態，還是永遠僅靠出處並列？
-6. **Q6（首發）**：P2 的第一個外部 profile 選誰——Kiro 式 SDD（研究報告示範）、GitHub Spec Kit（`.specify/` 語法）、還是 owner 自己工作流裡真實出現的某個？
+1. **Q1（契約）**：`evidence[].type` 兩型法是否明文凍結為身分平面專屬（拒絕 grammar 成為第三型）？——研究報告強烈建議「是」（§8 規則 1）。**→ 已裁（裁決 1）**：「Identity: accept only Deterministic Fingerprint or Explicit Declaration.」兩型法凍結為身分平面專屬，grammar 永不入身分。
+2. **Q2（閘門）**：`observation_gate=grammar_scoped` 的 §18 amendment 是否批准立約？（不批則 Path B 全併入 Path A：外部方法論必先宣告才有觀測欄。）**→ 已裁（裁決 2）**：「Observation: allow "grammar_scoped", not restricted by whether Identity is confirmed.」批准立約且明文解除身分綁定；代碼閘門拓寬的落地衝擊見 §7(a)。
+3. **Q3（欠帳）**：ADR-0003 顯示剖面欄現仍零實現——是否以 profile `meta` 段作為其唯一合法形態，並登記「前端 hard-code 移除」為 P3 驗收項？**→ 主問已裁（裁決 3）**：統一註冊單元採納，「blocks modular, optional, independently versioned」——profile `meta` 段即顯示剖面欄唯一合法形態。**仍開放（殘留）**：本問後半「登記『前端 hard-code 移除』為 P3 驗收項」——裁決 3 定的是剖面註冊單元的形狀（registration unit + blocks 法律），未裁「驗收項登記在何載體、以何形式驗收」；本檔 §1⑤ 與 M-7 已如實盤點 hard-code 分散點，但將其升格為驗收項的登記動作仍需 owner 另示（或併入未來實作刀的 CHECKLIST 慣例由 owner 認可）。
+4. **Q4（措辭）**：`unrecognized`∧觀測欄在的雙態同屏，UI 主文案怎麼寫才不暗示「身分失敗＝資料失敗」？（§10「UI 措辭非契約」條文下這是呈現層決定，但值得先立慣例。）**→ 已裁原則（裁決 5）**：身分與觀測證據明確分欄、部分證據永不得呈現為方法論服從成功；慣例句法已有（§18「身分未辨識，但這些落盤被觀察到了」），逐字文案屬 P3 呈現層，受裁決 5 約束定案。現行文案審計結果見 §7(b)（乾淨）。
+5. **Q5（衝突法）**：兩個 grammar-only profile 命中同一位元組時，觀測面要不要類比 `ambiguous` 的彙總態，還是永遠僅靠出處並列？**→ 已裁（裁決 4）**：「multiple profiles may render in parallel; keep provenance; no automatic arbitration」——出處並列、零自動仲裁、不引入觀測面彙總態；與 §18 co-occurrence law 逐字一致。
+6. **Q6（首發）**：P2 的第一個外部 profile 選誰——Kiro 式 SDD（研究報告示範）、GitHub Spec Kit（`.specify/` 語法）、還是 owner 自己工作流裡真實出現的某個？**→ 已裁方法（裁決 6）**：「prioritize researching SDD methodologies with actually obtainable data; evaluate Spec Kit and OpenSpec; do not fabricate evidence」——首發改採資料驅動評估，Spec Kit 與 OpenSpec 評估初版見 `docs/architecture/methodology-evidence-profile.md` §8；**仍開放（殘留）**：「P2 首發選誰」的最終定案待 owner 對該評估背書（本刀依「名氣不換覆蓋」規則 §4.3 不自裁）。
+
+## 7. owner 裁決 vs 既有架構衝突清單（裁決附帶法律：「Where implementation or existing architecture conflicts, list the problem and its impact; do not alter these principles.」）
+
+### (a) 裁決 2（grammar_scoped）vs 現行代碼閘門——最實質的一條衝突
+
+**現狀代碼**：觀測面閘門是**身分全等縫**（identity-membership seam），不是 §18 批准的 per-profile `observation_gate` 屬性——
+
+- `argus/evidence_grammar.py:109`：`EVIDENCE_METHODOLOGIES = frozenset({"superpowers"})`，檔頭註解（:103-108）明言「The RunDetail wire derives sdd_evidence ONLY for a run whose methodology resolves to one of these ids」；
+- `argus/backend/query.py:44` import 該縫、`:1129` `if f["methodology"] in EVIDENCE_METHODOLOGIES:` 才呼叫 `steps.derive_sdd_evidence`；
+- `argus/steps.py:1465-1470` 註解確認閘門在 **caller 側**套用：「The methodology gate (EVIDENCE_METHODOLOGIES, applied by the caller) is what keeps a run outside the evidence-grammar roster from ever paying this face」。
+
+**行為後果**：今天一個 `methodology == unrecognized`（或註冊名之外）的 run，即使其事件流裡布滿已註冊外部語法的 verbatim 命中（例如 `openspec/changes/*/proposal.md` 落盤），**零個 sdd 式證據面會渲染**——wire key 直接缺席。裁決 2「not restricted by whether Identity is confirmed」在契約層已生效，在代碼層是**未兌現的承諾**：閘門的輸入域（身分字串 ∈ 常集合）與裁決 2 要求的輸入域（profile 註冊 ∧ 語法命中）不同構。
+
+**兌現所需（未來代碼刀，見 §8）**：把單一全等測試拓寬為「`methodology ∈ identity_scoped 名單` ∨ `∃ profile: gating.observation_gate == grammar_scoped ∧ 該 profile 語法在本 run 事件流 ≥1 命中`」；superpowers 系既有欄位走 identity_scoped 分支**行為零變動**（§18「changes NOTHING for them」＋本檔 M-1 golden 法律）。
+
+**會改變的測試**：`tests/test_v0081_evidence.py::test_wire_absent_for_non_superpowers_run`（:708）——其「ordinary run carries NO sdd_evidence key」的斷言在外部 grammar-only profile 註冊後必須改述為「**無任何已註冊剖面命中**的 ordinary run 仍零證據欄」，並新增「命中已註冊 grammar_scoped 剖面 → `<profile_id>_evidence` 在欄而 `methodology=unrecognized`」的正向降級矩陣 case（profile 規格 §4.4 已預書該關鍵 case）。既有 superpowers 金剛與 byte-golden 全數不動（M-1）。
+
+### (b) 裁決 5 vs 現行前端文案——審計結論：乾淨，但有一條命名紅線要記帳
+
+逐檔審計（現行渲染字樣）：
+
+- `web/src/stepsModel.ts:146` 「Run end observed; no decisive evidence of a registered methodology observed」、:149-150 「not yet decidable」、:288 「counts are never completion evidence」——觀測主語，無服從斷言；
+- `web/src/views/RunDetail.tsx:61` 「unobserved is never a failure claim」、:370 「Methodology ladder — adapter evidence」＋:375 recognized tier 以 success 色渲染——**識別分層**（recognition tier）的上色，非 conformance 判定；裁決 5 在未來 grammar_scoped 欄同屏時要求此色譜不得延伸成「方法論合格」語義（實作刀驗收項）；
+- `web/src/views/SuperpowersWorkflow.tsx:577` 「no event surface can evidence it」、:593 「step evidence = event-level observation — count is never completion evidence」；
+- `web/src/sddEvidenceModel.ts:67` 「Not observed」、:72 claim-only「claims alone: the warning shape」。
+
+無任何現行文案把部分證據讀成方法論服從成功——裁決 5 對**現狀**零衝突；衝突面只在**未來**：新增 `<profile_id>_evidence` 欄時，標題動詞必須是 observed/not observed（§18 red line），禁出「conforms / 遵循 X」句式。
+
+### (c) 裁決 6 vs 檔案觀察限制——外部剖面可觀察性的結構下限
+
+兩臂的檔案事實都來自 **run 內的工具呼叫承載**（v0.0.7 設計「雙臂 artifact 產出端」：`docs/superpowers/specs/2026-12-03-argus-v007-design.md` §1——normalizer 與 live mapper 從完整 args 抽檔案宣告成 `artifact` 事件；§15 grammar placement law 讀的是事件流，不是工作目錄）。因此：**run 開始前就存在於 repo 的 Spec Kit／OpenSpec 產物（先前 `openspec init` 出的 `openspec/config.yaml`、早已提交的 `.specify/` 與 `specs/` 樹）對觀測面不可見**——一個 run 若只「讀」這些檔而沒在 run 內寫，事件流零承載 → grammar_scoped 欄依鐵律 2 整個缺席（這是誠實的缺席，不是漏報）。對照 superpowers 之所以全綠：其載體（marker、ledger 寫入）本來就發生在 run 內。評估含義（計入 `methodology-evidence-profile.md` §8 資料可用性）：Path B 剖面的**命中率上限受制於「方法論使用是否恰發生在被觀察的 run 內」**；若 owner 需要「repo 級靜態掃描」當補充資料源，那是新的觀察平面擴充（現行契約 events/collector 零 diff 紅線之內不可行），須 owner 另開指令——本清單如實登記，不代裁。
+
+### (d) 「methodology adapters」術語誤稱（owner 命名問題 12/06，controller 裁決；非六裁決之一，登記於此供審計）
+
+**裁決**：`argus/adapters/` 的「adapter」一詞是誤稱——該包內的代碼**不是 GoF Adapter**（不包物件、不做介面轉換適配），而是**決定性 run→解釋欄位的 Translator／Mapper**，經 registry 分派。真正的 Ports & Adapters 邊界住在 **collector／normalizers**（raw payload→canonical event 的適配層）。
+
+**證據（現行代碼，逐檔引）**：
+
+- `argus/adapters/superpowers.py:73` `detect_superpowers(run, children=None)` 與 `:101` `classify(run, children=None)`＝模組級純函數；`classify` 的返回是 `dataclasses.replace(run, methodology="superpowers", stages=stages)`（:113，另 :98 同款 `replace(stage, kind=…, name=…)`）——**資料重寫，非介面適配**；
+- 包內零共享 Protocol／ABC：`argus/adapters/__init__.py`＋`superpowers.py` 以 `class|Protocol|ABC` 掃描＝0 命中（無類宣告、無繼承）；唯一的同名 nominal Protocol 是 `argus/interfaces.py:60` `MethodologyAdapter`（structural typing），但其文件字串自證「a pure neutral-Run -> methodology-shaped-Run **rewriter**」，且只被 `tests/test_interfaces.py:46` 的 isinstance 結構檢查使用——生產路徑不經它；
+- 分派是**資料驅動經 registry**：`argus/backend/runtimes_registry.py:73` 直接 import `_MARKER_RE/SKILL_STEPS/WORKFLOW`，`argus/backend/interpretation.py:149-165,:216-217`（`_fingerprint_hits` → `min(fp_adapters)`）——新增方法論＝註冊一列資料，非實作一個 adapter 類；
+- 真 Ports&Adapters 邊界對照：`argus/interfaces.py:55` `canonicalize(raw: RawEvent) -> CanonicalEvent | None`（事件層 port）＋ `argus/backend/normalizers/hermes.py`、`collector/mapper.py`（hooks→canonical 對映表）——raw→canonical 的適配在**那裡**，不在 `argus/adapters/`。
+
+**術語退場**：per ADR-0006（三平面法）＋裁決 3（統一註冊單元），「methodology adapter」一詞退場，正名＝**Methodology Evidence Profile**；本檔 §1① 的「Adapter descriptor」標題即該誤稱的現存書面痕跡（保留作歷史盤點，不rewrite）。「目錄改名」（`argus/adapters/` → profile 形制落點）**明確遞延至未來代碼刀**（見 §8 第 5 項）——本刀 docs-only，零代碼移動。
+
+## 8. 後續階段（待 owner 另開指令；**不屬 v0.0.9 scope**，本檔對版本歸屬零自裁）
+
+裁決落地需要的代碼刀工作，依依賴序羅列（僅登記，不排程）：
+
+1. **profile loader＋第六片**：`argus/profiles/` 模組慣例（stdlib-only、零 I/O）＋ `runtimes_registry.RuntimeSpec` 加 `profile` 片＋註冊即 lint（profile 規格 §4.1-4.2）。
+2. **閘門拓寬**：§7(a) 的 grammar_scoped 分支進 `query.py` 呼叫側＋`test_wire_absent_for_non_superpowers_run` 改述＋降級矩陣新 case（§18 條文轉正的契約刀同步）。
+3. **superpowers 平移基準**（Path C）：五處散落 → 一本六段 profile，驗收＝wire byte-identical（§3 M-1/M-3 金剛全部沿用）。
+4. **第一個 Path B 剖面**：依 `methodology-evidence-profile.md` §8 評估結果由 owner 定案（Q6 殘留）＋前端 `meta.view_hints` 分叉（P3，含 Q3 殘留的 hard-code 移除驗收登記）。
+5. **術語／目錄正名**（§7(d) 裁決的代碼面）：`argus/adapters/` 之名與其實（registry 分派的決定性 Translator）不符——改名或併入 `argus/profiles/` 形制屬**未來代碼刀**，須伴 goldens；docs-only 階段零代碼移動。

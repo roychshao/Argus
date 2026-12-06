@@ -1,8 +1,10 @@
 # Methodology Evidence Profile — 契約規格（formal spec）
 
 > 狀態：**設計基礎（未來版本）**——本檔不佔 v0.0.9 scope、不排定版本；
-> 上位法律＝`docs/adr/0006-identity-observation-inference.md`（Proposed）；
-> 閘門條文＝`contracts/semantic-pipeline.md` §18（proposed，待 Q2 裁決）。
+> 上位法律＝`docs/adr/0006-identity-observation-inference.md`（**Accepted**，
+> owner 2026-12-06 六裁決：`docs/instructions/2026-12-06-v009-owner-decisions.txt`）；
+> 閘門條文＝`contracts/semantic-pipeline.md` §18（條文內容已由裁決 2 批准立約；
+> 檔頭 PROPOSED 標注轉正屬後續契約刀）。
 > 來源：研究報告 §3、§4（owner 已採納其骨幹）。現況盤點見
 > `docs/architecture/methodology-migration.md`。
 
@@ -21,7 +23,7 @@
 | 既有法律 | profile 的關係 |
 |---|---|
 | ADR-0002 | profile 是「fingerprint 表＋declared 值域」的超集容器——身分層只讀它的 `identity` 段 |
-| ADR-0003 裁決 1＋5 | profile 就是「開放字串值域的註冊錨點＋顯示剖面欄」的遲到實現（欠帳清法屬 Q3） |
+| ADR-0003 裁決 1＋5 | profile 就是「開放字串值域的註冊錨點＋顯示剖面欄」的遲到實現（Q3 主問已裁＝裁決 3「統一註冊單元；blocks 模組化、可缺席、各自獨立版本化」；驗收項登記殘留見 migration §6 Q3） |
 | R15 placement law | profile 把散在 `evidence_grammar.py`／`check_grammars.py`／`superpowers.py` 的註冊資料表收攏成 per-methodology 一本檔冊——「擴充縫＝一列」升級為「擴充＝一份 profile」 |
 
 **不是 Agent Card**：A2A 式 self-describing manifest 由被觀察方持有、屬自我
@@ -46,7 +48,7 @@ meta:
   stability: development|candidate|stable   # OTel 三級標記（研究報告 §2.1）
   display_name: <string>
   labels: {<key>: <string>}
-  view_hints: [<string>]          # ADR-0003 裁決 5 顯示剖面欄的合法形態（Q3）
+  view_hints: [<string>]          # ADR-0003 裁決 5 顯示剖面欄的合法形態（Q3 已裁——裁決 3）
 identity:
   version: 1
   fingerprints:                   # 空陣列＝無指紋方法論（合法常態）
@@ -95,7 +97,7 @@ gating:
   位元組）、判測以 raw 全文為準、不取 excerpt（§Full-Text、R-6）。
 - 一個 run 命中 ≥2 個 profile 的 **identity** 強載體 → `ambiguous`（C4 法
   照搬，身分平面）；命中 ≥2 個 **grammar-only** profile → 兩份觀測欄並列出、
-  皆如實標註、零仲裁（§18 co-occurrence law，Q5 前哨）。
+  皆如實標註、零仲裁（§18 co-occurrence law；Q5 已裁＝裁決 4，逐字一致）。
 - **純 matcher**：profile 模組內的函數只能是「字節/事件 → 命中列」的決定性
   純函數；任何跨段合成判定（例如「語法命中數 ≥3 就宣稱方法論」）皆為對
   三平面法的違反。
@@ -160,3 +162,114 @@ gating:
    「宣稱≠驗證」上屏（措辭法 §11/§14 語種無關沿用）。
 3. 推論平面永久關門：ADR-0005 觸發條件成立前，「多訊號加權→像 Y」不得重啟。
 4. 純讀取平面：events／collector／storage DDL／ingest／normalizer 零 diff。
+
+## 8. 外部 SDD 資料可用性評估——GitHub Spec Kit vs OpenSpec（裁決 6 要求的評估，2026-12-06）
+
+> 法律地位：本節是 **Q6 殘留項（首發定案）的輸入材料**，不是註冊動作——依 §6 選擇
+> 準則與 migration §4.3「名氣不換覆蓋」，兩家在此都**尚未註冊**；本節只回答
+> 裁決 6 的問題：「which of these has actually obtainable data」。
+> 全部結構陳述取自下列真實來源（2026-12-06 線上擷取）；未親見者逐行標
+> UNVERIFIED，零杜撰。
+
+**來源清單（全部實際抓取成功）**：
+
+| # | URL | 用於 |
+|---|---|---|
+| S1 | https://github.com/github/spec-kit （README） | 命令族、流程表 |
+| S2 | https://github.github.io/spec-kit/overview/artifacts.html | `.specify/` 結構、`.specify/` 專案判據、`speckit.<stem>` 命名 |
+| S3 | https://github.com/github/spec-kit/blob/main/spec-driven.md | `specs/NNN-*/` 產物樹、`memory/constitution.md` |
+| O1 | https://github.com/Fission-AI/OpenSpec （README） | `openspec/` 形狀、Requirement/Scenario 行語法 |
+| O2 | https://github.com/Fission-AI/OpenSpec/tree/main/openspec | 自食倉庫實際目錄（changes/explorations/initiatives/specs/work/config.yaml） |
+| O3 | https://github.com/Fission-AI/OpenSpec/blob/main/openspec/specs/cli-init/spec.md | `openspec init` 規範產物樹（canonical） |
+| O4 | https://openspec.dev/docs/setup | `openspec/config.yaml`、skills 落點（`.agents/skills/`、`openspec-*`） |
+| O5 | https://openspec.dev/docs/installation | `specs/`＋`changes/archive/` 存續語義、`.openspec-target` |
+| O6 | https://github.com/Fission-AI/OpenSpec/tree/main/openspec/changes/add-tool-command-surface-capabilities | 單一 change 資料夾實際檔案清單 |
+
+### 8.1 GitHub Spec Kit（S1–S3）
+
+**盤面資料（已驗證）**：
+- `.specify/` 目錄＝初始化判據本體——官方錯誤字串：「not a Spec Kit project: no
+  `.specify/` directory found」（S2）；子結構：`.specify/templates/overrides/`、
+  `.specify/presets/<id>/preset.yml`、`.specify/extensions.yml`（S2）。
+- 產物樹：`specs/<NNN-feature>/` 內 `spec.md`、`plan.md`、`research.md`、
+  `data-model.md`、`contracts/`、`quickstart.md`、`tasks.md`（S3 實例
+  `specs/003-chat-system/…`）。
+- 憲法：`memory/constitution.md`（S3 明文）。
+- 命令面：`/speckit-constitution`、`/speckit-specify`、`/speckit-plan`、
+  `/speckit-tasks`、`/speckit-implement`、`/speckit-converge`（S1）； artefact
+  id 拼法 `speckit.<stem>` 與技能路徑 `.github/skills/speckit-specify/SKILL.md`
+  （S2）——**兩種分隔符（`-` 與 `.`）都出現在官方來源**，語法行須釘實際
+  觀察到的變體，不得合併推定。
+- `specify` CLI（`specify extension search` 等，S1）。
+
+**git 可收集性**：全部為倉內純文字檔＋路徑——在 run 內被寫即入事件流、可收集。
+**決定性身分載體**：`.specify/` 路徑存在性（官方自證判據）與 `speckit` 命令
+token 均為高決定性；declared_ok 亦真（Path B＋可宣告）。
+**行級語法**：templates 內容（checklist 行形等）**UNVERIFIED**——本刀未抓
+`templates/` 正文，故行語法僅能由官方 docs 的引用片段支撐。
+**觀測下限**：constitution/specs 檔常在 run 外建立——受 §7(c)（migration）
+run 內寫入限制，同上盤不算可見。
+
+**profile 塊草圖（僅示意，非註冊）**：
+
+| 段 | 行 |
+|---|---|
+| meta | id `spec-kit`；display_name「GitHub Spec Kit」；stability development |
+| identity | fingerprints：path `(^\|/)\.specify/`（cite S2）＋command token `speckit[-.](constitution\|specify\|plan\|tasks\|implement\|analyze\|converge)`（cite S1/S2，拼法變體如實並列）；declared_ok true |
+| grammar | contract_paths：`specs/\d{3}-[\w-]+/(spec\|plan\|research\|data-model\|quickstart\|tasks)\.md`、`…/contracts/`、`memory/constitution\.md`（均 cite S3；R-2 緩解：須與 `.specify/` 同 run 共載或路徑含 `specs/\d{3}-` 編號根）；checks：UNVERIFIED（模板級行語法未親見） |
+| workflow | phases 依 S1 命令族如實羅列（README 自註「independent entry points, not mandatory phases」——`phase_order` 不得把它們寫成強制序）；skill_steps 不適用→如實 stage-direct，不杜撰 |
+| gating | observation_gate: grammar_scoped（裁決 2） |
+
+### 8.2 OpenSpec（O1–O6）
+
+**盤面資料（已驗證）**：
+- `openspec init` 的規範產物樹（O3，OpenSpec 自己的 spec 檔逐字）：
+  `openspec/├── config.yaml ├── specs/ └── changes/ └── archive/`。
+- 每個 change＝一個資料夾 `openspec/changes/<kebab-id>/`；實際抓取一例
+  （O6）內含 `proposal.md`、`tasks.md`、`openspec.yaml`；README（O1）以散文
+  宣稱「proposal, specs, design, and tasks」——其中 `design.md` 在該例資料夾
+  **未觀察到**，標 UNVERIFIED（且按 §3 分層法律，README 散文本身對 Argus
+  只是 claim-only 承載）。
+- 能力規格：`openspec/specs/<capability>/spec.md`（O2 目錄清單＋O3 實檔）。
+- 行語法決定性極高（O1/O3 雙源親見）：`### Requirement: <name>`、
+  `#### Scenario: <name>`、`- **WHEN** …`／`- **THEN** …`、正文字法 `SHALL`。
+- 工具面 markers（O4/O5）：專案級 skills `.agents/skills/openspec-*`＋
+  `.openspec-target`＋工具資料夾連結（如 `.claude/skills/`）；舊版殘留
+  `AGENTS.md`/`CLAUDE.md` marker 區塊與 `openspec/project.md`（O4 遷移節）。
+- CLI token：`openspec`（O3/O4/O5 全篇）。
+
+**git 可收集性**：同 Spec Kit——純 Markdown/YAML 進 repo；機器層 skills
+（`~/.agents/skills/`）在 repo 外，Argus 兩臂都觀察不到（登記為殘差面，不抹平）。
+**決定性身分載體**：`openspec/config.yaml` 路徑（init 必產，O3/O4）與 change
+資料夾內 `openspec.yaml`（O6 親見）為強路徑指紋；`openspec` 命令 token 次之
+（散文碰撞風險→須落 command 承載，經 `_mask_shell_text` 式語法視圖，§3）。
+**觀測下限**：同 §7(c)——先於 run 存在的 `openspec/` 樹對事件流不可見。
+
+**profile 塊草圖（僅示意，非註冊）**：
+
+| 段 | 行 |
+|---|---|
+| meta | id `openspec`；display_name「OpenSpec」；stability development |
+| identity | fingerprints：path `(^\|/)openspec/(config\.yaml\|changes/\|specs/)`（cite O3/O6）；declared_ok true |
+| grammar | scripts：command token `\bopenspec\b`（cite O3–O5）；contract_paths：`openspec/config\.yaml`、`openspec/(specs/[\w-]+/)?spec\.md` 形（按 O2/O3 如實：`specs/<capability>/spec.md`）、`openspec/changes/[^/]+/(proposal\.md\|tasks\.md\|openspec\.yaml)`（cite O6）、`openspec/changes/archive/`（cite O5）、`.openspec-target`（cite O5）；lines：`^### Requirement: `、`^#### Scenario: `、`^## (ADDED\|MODIFIED\|REMOVED) Requirements`（後三 delta 詞中僅 `ADDED` 親見於 O1，MODIFIED/REMOVED 變體標 UNVERIFIED）、`^\- \*\*(WHEN\|THEN)\*\*`（cite O1/O3）；claims：README/plan 散文行→claim-only 分層 |
+| workflow | phases：`propose（create change）→ apply → archive`（cite O4「creation, apply, and archive」＋O5 archive 目錄）；skill_steps 不適用→stage-direct，不杜撰 |
+| conformance | pins：每條 lines 行釘一條 verbatim golden（來源檔＋URL 進 cite） |
+| gating | observation_gate: grammar_scoped（裁決 2） |
+
+### 8.3 對比結論（供 Q6 定案，非自裁）
+
+| 維度 | Spec Kit | OpenSpec |
+|---|---|---|
+| 盤上決定性 marker | 強（`.specify/` 官方判據，S2） | 強（`openspec/config.yaml`＋change 內 `openspec.yaml`，O3/O6） |
+| 行級語法密度 | 弱—中（行語法 UNVERIFIED，僅路徑/命令強） | **強**（Requirement/Scenario/WHEN/THEN 行形雙源親見，O1/O3） |
+| 命令級語法 | 強（`speckit-*` 族，惟拼法變體待實測） | 中（單一 `openspec` token，散文碰撞風險高→須 command 承載） |
+| run 內觀察命中率 | 受 §7(c) 限制（init 產物多於 run 外） | 同左；惟 change 檔（proposal/tasks）在 apply run 中被改寫的機率較高（archive 動作本身即 run 內檔案搬移） |
+| git 可收集性 | 全純文字，可 | 全純文字，可 |
+| 官方可引用性（cite 品質） | 高（docs 站逐檔） | 高（自食倉＋docs 雙源） |
+
+**評估裁語**（依裁決 6「do not fabricate evidence」＋§4.3 名氣不換覆蓋）：兩家
+皆「有真實可取得資料」，均具 Path B 註冊資格；就**行級決定性語法**這一維，
+OpenSpec 證據密度明顯較高（同一位元組可被 path＋line 兩軸 pin）；Spec Kit 的
+強軸在路徑/命令軸。**首發定案仍屬 owner**（Q6 殘留）：由其在真實工作流中
+先觀察到誰的載體，誰先註冊——本節只供料，不排序註冊序。兩家草圖的每個
+UNVERIFIED 行在實作刀須先以 owner 工作流實際字節補 cite 才可上線。
