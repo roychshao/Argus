@@ -573,3 +573,49 @@ verbatim: absent == no carrier observed, NEVER an empty array or null;
 every field rides the events the fact stream already ships; replay of the
 same stream yields byte-identical output.
 
+
+
+## 19. §Profile-Registration — the Methodology Evidence Profile as the sixth registry slice (v0.0.10 M1 amendment, OWNER-ruled 2026-12-07: "strategy+specification+registry", pure-Python carrier; §1–§18 verbatim untouched, this section is pure addition)
+
+**The registration law.** A Methodology Evidence Profile (formal spec:
+`docs/architecture/methodology-evidence-profile.md`; design basis: ADR-0006
+owner rulings 2026-12-06/07) is registered data, not code paths: six
+optionally-absent blocks (`meta`, `identity`, `grammar`, `workflow`,
+`conformance`, `gating`), each independently versioned, carried as pure
+stdlib-only Python (`argus/profiles/`). Registration rides the EXISTING
+`runtimes_registry` seam as its sixth slice (`RuntimeSpec.profiles`,
+profile-id -> Profile), keyed by the profile's own `meta.id`, with the
+same merge/conflict/withdraw mechanics and the same object-identity
+shadowing refusal as the fingerprint and workflow slices. The live table
+is `argus.profiles.PROFILES` — the direct door and the runtime-slice door
+land in that ONE table; a second profile store is forbidden (§4.2
+single-adaptation-point law). An unregistered profile id degrades exactly
+as §18 prescribes: its grammar_scoped face renders nowhere; lookup returns
+None, never raises, never guesses.
+
+**Validation law — 註冊即 lint, 零 runtime schema validator.** All
+structural validation runs at register time and raises ValueError before
+anything is stored: id kebab and globally unique; stability in the
+three-value roster; every present block carries an integer `version >= 1`;
+every regex slot compiles; every cite-bearing grammar row carries a
+non-empty cite; observation_gate in §18's two values; row slot names in
+the closed per-family roster (an unknown slot name is a typo that silently
+never matches — it must fail at registration, not at observation). After
+a successful registration the read faces TRUST the table: no query-time
+schema validation exists or may be added while the pure-Python carrier
+ruling holds.
+
+**Dedup law (restated, unchanged).** Same bytes are the same fact: profile
+registration NEVER duplicates, re-stamps, or re-derives canonical events.
+Profiles remain VIEWS over the one event stream (§18 dedup law verbatim);
+this amendment adds no event kinds, no storage DDL, no collector or ingest
+diff, and — this knife — no wire change at all: `contracts/argus.openapi.yaml`
+is untouched and un-pinned here, because no new READ key ships until a
+profile is actually ported (the `<id>_evidence` key family is a later
+knife, with its own RE-PIN per protocol).
+
+**Import-direction law.** `argus/profiles/` is a pure-data leaf: it imports
+stdlib only and MUST NOT import `argus.backend.*`, `argus.runtimes.*`, or
+`argus.adapters.*` — enforced AST-wise by `tests/test_import_direction.py`
+(the existing lint family, extended, not replaced). The registry's crossing
+into the package is the single legal edge in that direction.

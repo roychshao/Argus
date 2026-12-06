@@ -22,6 +22,14 @@ callable):
    (skill -> phase dict), contributed to ``workflows()`` (v0.0.6 §5.1;
    the descriptor rides the runtime that hosts the methodology, exactly
    like the fingerprint, and query-time derivation reads it there).
+6. a PROFILE slice — profile-id -> Methodology Evidence Profile
+   (v0.0.10 M1; the unified registration unit of
+   docs/architecture/methodology-evidence-profile.md, contracts §19).
+   Same merge/conflict/withdraw mechanics as 4 and 5, keyed by the
+   profile's own ``meta.id``; structural validation happens at register
+   time through ``argus.profiles.validate`` (零 runtime schema validator)
+   and the live table is ``argus.profiles.PROFILES`` — one source of
+   truth, this file only merges into it.
 
 Plus the deterministic helpers the import door needs to stay runtime-agnostic
 (``native_type_of``, ``context_from_raws``, ``row_order``, ``warn``).
@@ -74,11 +82,20 @@ from ..adapters.superpowers import SKILL_STEPS, WORKFLOW, _MARKER_RE
 from ..runtimes import hermes as _hermes_runtime_module
 # --------------------------------------------------------------------------
 
+# --------------------------------------------------------- profile seam ---
+# argus.profiles is a PURE-DATA LEAF (stdlib-only; the lint in
+# tests/test_import_direction.py guards the reverse direction — profiles
+# may never import backend). Crossing here is the legal direction: the
+# registry merges runtime-carried profile slices into the ONE live table
+# owned by that package (§19: single source of truth).
+from .. import profiles as _profiles_pkg
+# --------------------------------------------------------------------------
+
 __all__ = ["RuntimeSpec", "RUNTIMES", "register", "unregister", "lookup",
-           "spec_ids", "fingerprints", "workflows", "tool_map_for",
-           "read_map_file", "runtime_module", "adapter_marker",
-           "adapter_workflow", "skill_steps", "TOOL_ACTIVITY_KINDS",
-           "CATEGORIES"]
+           "spec_ids", "fingerprints", "workflows", "profiles",
+           "tool_map_for", "read_map_file", "runtime_module",
+           "adapter_marker", "adapter_workflow", "skill_steps",
+           "TOOL_ACTIVITY_KINDS", "CATEGORIES"]
 
 #: canonical kinds whose payload.name indexes into activity_index (ruling R-J;
 #: vocabulary-wide, not runtime-specific — any runtime's tool events index).
@@ -191,6 +208,15 @@ class RuntimeSpec:
         id -> descriptor dict (skill -> phase; v0.0.6 §5.1, additive). Same
         conflict rule as fingerprints, object-identity on the dict: an
         adapter id already owned by a DIFFERENT dict object is refused.
+    profiles
+        this runtime's slice of the METHODOLOGY PROFILE namespace, profile
+        id -> argus.profiles.Profile (v0.0.10 M1, contracts §19 — the 6th
+        piece, additive: runtimes that carry no profile simply have an
+        empty dict here and the pipeline is byte-for-byte unchanged).
+        Same conflict rule as the other slices, object-identity on the
+        Profile: a profile id already owned by a DIFFERENT object is
+        refused. Register-time structural validation runs through
+        ``argus.profiles.validate`` — a malformed profile never lands.
     reader_hint
         provenance/debug string only — never used for dispatch (the runtime
         id is the single dispatch key; there is no second axis).
@@ -206,6 +232,7 @@ class RuntimeSpec:
     mapping_version: str = "v0"
     fingerprints: dict = field(default_factory=dict)
     workflows: dict = field(default_factory=dict)
+    profiles: dict = field(default_factory=dict)
     reader_hint: str | None = None   # provenance string ONLY — never dispatch
 
 
@@ -219,6 +246,11 @@ _FINGERPRINTS: dict[str, re.Pattern] = {}
 #: LIVE descriptor dict), same binding mechanics as _FINGERPRINTS: query-time
 #: derivation reads it through workflows() and never re-imports adapters.
 _WORKFLOWS: dict[str, dict] = {}
+
+#: the LIVE profile table — NOT a second dict: this name binds the SAME
+#: object argus.profiles.PROFILES owns (§19 single-source law: the direct
+#: register() door and the runtime-slice door land in one table).
+_PROFILES: dict[str, "_profiles_pkg.Profile"] = _profiles_pkg.PROFILES
 
 #: maps/<runtime>.toml are pure data; one process-wide read per runtime
 #: (the v0.0.3 cache, moved with the behavior).
@@ -250,15 +282,35 @@ def register(spec: RuntimeSpec) -> None:
                 f"to a different descriptor by runtime "
                 f"{_owner_of_workflow(adapter_id)!r} — pick a distinct "
                 f"adapter id")
+    for profile_id, profile in spec.profiles.items():
+        # register-time lint (§19): validate BEFORE any mutation, so a
+        # malformed profile can never leave the registry half-merged.
+        _profiles_pkg.validate(profile)
+        if profile.meta.id != profile_id:
+            raise ValueError(
+                f"profile slice key {profile_id!r} does not match the "
+                f"profile's own meta.id {profile.meta.id!r} — the id is "
+                f"the single key (spec §2)")
+        existing = _PROFILES.get(profile_id)
+        if (existing is not None and existing is not profile
+                and (prior is None or profile_id not in prior.profiles)):
+            raise ValueError(
+                f"profile id {profile_id!r} is already registered to a "
+                f"different profile by runtime "
+                f"{_owner_of_profile(profile_id)!r} — pick a distinct "
+                f"profile id")
     if prior is not None:
         _withdraw_fingerprints(prior)
         _withdraw_workflows(prior)
+        _withdraw_profiles(prior)
         _TOOL_MAP_CACHE.pop(spec.runtime_id, None)
     RUNTIMES[spec.runtime_id] = spec
     for adapter_id, pattern in spec.fingerprints.items():
         _FINGERPRINTS[adapter_id] = pattern
     for adapter_id, wf in spec.workflows.items():
         _WORKFLOWS[adapter_id] = wf
+    for profile_id, profile in spec.profiles.items():
+        _PROFILES[profile_id] = profile
 
 
 def unregister(runtime_id: str) -> RuntimeSpec | None:
@@ -271,6 +323,7 @@ def unregister(runtime_id: str) -> RuntimeSpec | None:
         return None
     _withdraw_fingerprints(spec)
     _withdraw_workflows(spec)
+    _withdraw_profiles(spec)
     _TOOL_MAP_CACHE.pop(runtime_id, None)
     return spec
 
@@ -285,6 +338,11 @@ def _withdraw_workflows(spec: RuntimeSpec) -> None:
         _WORKFLOWS.pop(adapter_id, None)
 
 
+def _withdraw_profiles(spec: RuntimeSpec) -> None:
+    for profile_id in spec.profiles:
+        _PROFILES.pop(profile_id, None)
+
+
 def _owner_of(adapter_id: str) -> str | None:
     for spec in RUNTIMES.values():
         if adapter_id in spec.fingerprints:
@@ -295,6 +353,13 @@ def _owner_of(adapter_id: str) -> str | None:
 def _owner_of_workflow(adapter_id: str) -> str | None:
     for spec in RUNTIMES.values():
         if adapter_id in spec.workflows:
+            return spec.runtime_id
+    return None
+
+
+def _owner_of_profile(profile_id: str) -> str | None:
+    for spec in RUNTIMES.values():
+        if profile_id in spec.profiles:
             return spec.runtime_id
     return None
 
@@ -330,6 +395,15 @@ def workflows() -> dict[str, dict]:
     via query.py) reads descriptors through this accessor, mirroring
     fingerprints()."""
     return _WORKFLOWS
+
+
+def profiles() -> dict:
+    """The LIVE aggregate profile table (profile id -> Profile; the SAME
+    object argus.profiles.PROFILES — both registration doors land here,
+    §19 single-source law). Same binding mechanics as fingerprints()/
+    workflows(): registrations are visible without re-import, and lookup
+    misses return None from dict.get — honest degradation, never a raise."""
+    return _PROFILES
 
 
 # --------------------------------------------------------------- activity map

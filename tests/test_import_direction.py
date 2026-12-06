@@ -146,3 +146,69 @@ def test_registry_own_import_is_not_flagged():
     # what the bridge DOES look like: importing the registry itself is legal
     assert _scan_source("from .. import runtimes_registry as _registry\n",
                         "argus.backend.normalizers.hermes", False) == []
+
+
+# ------------------------------------------- v0.0.10 M1: profiles leaf law
+# contracts/semantic-pipeline.md §19 (import-direction law): argus/profiles/
+# is a PURE-DATA LEAF — it may never import argus.backend.*, argus.runtimes.*
+# or argus.adapters.* (any direction across those edges except the ONE
+# legal edge registry->profiles inverts the dependency the profile seam is
+# built on). Same AST scanner as the backend lint, mirrored predicate.
+
+PROFILES_DIR = REPO_ROOT / "argus" / "profiles"
+FORBIDDEN_FROM_PROFILES = ("argus.backend", "argus.runtimes", "argus.adapters")
+
+
+def _is_forbidden_from_profiles(name: str) -> bool:
+    return any(name == f or name.startswith(f + ".")
+               for f in FORBIDDEN_FROM_PROFILES)
+
+
+def _scan_profiles_source(source: str, module_name: str,
+                          is_pkg: bool) -> list[tuple]:
+    hits = []
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            for nm in _resolved_names(node, module_name, is_pkg):
+                if _is_forbidden_from_profiles(nm):
+                    hits.append((node.lineno, nm))
+        elif isinstance(node, ast.Call) and _is_dynamic_import(node) \
+                and node.args:
+            arg = node.args[0]
+            if isinstance(arg, ast.Constant) \
+                    and isinstance(arg.value, str) \
+                    and _is_forbidden_from_profiles(arg.value):
+                hits.append((node.lineno, f"[dynamic] {arg.value}"))
+    return hits
+
+
+def test_profiles_package_never_imports_backend_or_runtime_or_adapter():
+    files = sorted(PROFILES_DIR.rglob("*.py"))
+    assert files, f"scan found no files under {PROFILES_DIR} — checker broken"
+    offenders = {}
+    for py in files:
+        name, is_pkg = _module_of(py)
+        if (hits := _scan_profiles_source(
+                py.read_text(encoding="utf-8"), name, is_pkg)):
+            offenders[str(py.relative_to(PROFILES_DIR))] = hits
+    assert not offenders, (
+        "profiles-leaf direction violation (§19): argus/profiles/ must be "
+        f"stdlib-only — {offenders}")
+
+
+def test_profiles_lint_positive_control():
+    """The mirrored scanner is not vacuously green: the exact forbidden
+    spellings are caught, and the ONE legal crossing (backend -> profiles,
+    the registry's own import) is NOT flagged by the backend-side lint."""
+    assert _scan_profiles_source("from argus.backend import storage\n",
+                                 "argus.profiles.x", False) == [
+        (1, "argus.backend")]
+    assert _scan_profiles_source("from .. import backend\n",
+                                 "argus.profiles", True) == [
+        (1, "argus.backend")]
+    assert _scan_profiles_source("import re\nfrom dataclasses import dataclass\n",
+                                 "argus.profiles", True) == []
+    # the legal direction, through the ORIGINAL scanner: registry's import
+    # of the profiles package must not trip the backend lint
+    assert _scan_source("from .. import profiles as _profiles_pkg\n",
+                        "argus.backend.runtimes_registry", False) == []
