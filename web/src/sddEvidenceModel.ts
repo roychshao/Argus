@@ -12,9 +12,12 @@
 //    unanswered call is an observation WITHOUT a tier: it never earns a
 //    chip, and the drawer row states its outcome honestly);
 //    file-landed / claim-only come straight from line.strength.
-//  * phase attribution: ONE carrier — stepsModel.phaseForTs, the same
-//    occurred_at window law the hint lane and the backend artifact lane
-//    (_artifact_stage) apply. Zero new time guessing.
+//  * phase attribution: ONE carrier — stepsModel.phaseForTs fed the SAME
+//    full rail rows (meta group INCLUDED) that hintRows receives (T2f F4:
+//    the evidence and hint lanes attribute identically; chips still ride
+//    workflow nodes ONLY because the rail queries byPhase per workflow
+//    node). The window law is the hint lane's law reused verbatim.
+//    Zero new time guessing.
 //  * the exact copy table (EN-only law; the parenthetical ban and the
 //    CJK ban make every string here a scanner-tested face).
 //  * empty-state law: key ABSENT == recognized run, zero evidence
@@ -41,6 +44,10 @@ export const SDD_EMPTY_TEXT = "No SDD evidence recorded for this run";
 export const SDD_EMPTY_LIST_TEXT = "The source shipped an empty evidence list — nothing was observed in it";
 export const SDD_RUN_LEVEL_LABEL = "Run level";
 export const SDD_UNATTRIBUTED_WORD = "No phase attribution";
+// T2f F5(a): the +N overflow title folds into THIS table — the view renders
+// it verbatim (single-source copy law; the header above already says the
+// view never owns literals). The +N face: "{n} more: {words} — {tail}".
+export const SDD_OVERFLOW_TAIL = "full list in the phase details";
 export const SDD_NOT_GREEN_TEXT = "Answered not green";
 export const SDD_OUTCOME_UNOBSERVED_TEXT = "Outcome not observed";
 
@@ -69,6 +76,14 @@ export function sddStatusTier(status: SddTaskEvidence["status"]): SddTier {
  *  are COUNTED, never dropped (the drawer lists every row; the +N face
  *  carries the tier words in its title). */
 export const RAIL_CHIP_CAP = 4;
+
+/** The +N overflow chip's FULL title (T2f F5(a)): tier WORDS of every
+ *  overflow row — owned by the copy table above, rendered verbatim by the
+ *  view, so the "single source" header claim holds. */
+export function sddOverflowTitle(rows: SddRow[]): string {
+  const words = rows.map((r) => (r.tier === null ? r.kind : SDD_TIER_WORDS[r.tier])).join(", ");
+  return `${rows.length} more: ${words} — ${SDD_OVERFLOW_TAIL}`;
+}
 
 // ---- the flattened observation row ----
 export interface SddRow {

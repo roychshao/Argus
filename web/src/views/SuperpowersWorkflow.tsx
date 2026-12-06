@@ -55,7 +55,7 @@ import { StatusChip, fmtTime } from "./shared";
 import {
   SDD_EMPTY_LIST_TEXT, SDD_EMPTY_TEXT, SDD_RUN_LEVEL_LABEL,
   SDD_SECTION_LABEL, SDD_TIER_WORDS, SDD_UNATTRIBUTED_WORD,
-  chipsForPhase, sddEvidenceView, sddOutcomeWord, sddStatusTier,
+  chipsForPhase, sddEvidenceView, sddOverflowTitle, sddOutcomeWord, sddStatusTier,
   sddStatusWord, type SddRow, type SddTier, type SddView,
 } from "../sddEvidenceModel";
 
@@ -312,11 +312,12 @@ function RailNode({ p, active, onSelect, rootId, isPre, chips }:
     </span>
   );
   const evChips = chips && chips.shown.length > 0 ? (
-    <span className="sp-ev" data-testid="sdd-rail-chips">
+    <span className="sp-ev" data-testid={`sdd-rail-chips-${p.phase}`}>
       {chips.shown.map((r, i) => {
         const word = r.tier === null ? r.kind : SDD_TIER_WORDS[r.tier];
         return (
           <span key={`${r.eventId}:${i}`} className="sdd-tier" role="img"
+                data-sdd-tier={r.tier ?? "none"}
                 aria-label={`SDD evidence: ${word}`}
                 title={`${word} — ${r.kind}: ${r.text}`}>
             {r.tier !== null && <TierGlyph tier={r.tier} />}
@@ -325,8 +326,7 @@ function RailNode({ p, active, onSelect, rootId, isPre, chips }:
         );
       })}
       {chips.overflow.length > 0 && (
-        <span className="sp-pdur sdd-tier-more"
-              title={`${chips.overflow.length} more: ${chips.overflow.map((r) => (r.tier === null ? r.kind : SDD_TIER_WORDS[r.tier])).join(", ")} — full list in the phase details`}>
+        <span className="sp-pdur sdd-tier-more" title={sddOverflowTitle(chips.overflow)}>
           +{chips.overflow.length}
         </span>
       )}
@@ -373,14 +373,23 @@ export default function SuperpowersWorkflow({ ds, detail, evidenceTotal }:
   const shellRef = useRef<HTMLDivElement | null>(null);
   const [arcs, setArcs] = useState<ArcGeom[]>([]);
 
-  const workflow = rows ? splitRail(rows).workflow : [];
-  const meta = rows ? splitRail(rows).meta : [];
+  // T2f F5(c): splitRail rides a useMemo on `rows` — without it,
+  // workflow/meta are fresh arrays every render and any downstream
+  // useMemo listing them in its deps (the sdd line) re-runs per render.
+  const { workflow, meta } = useMemo(
+    () => (rows ? splitRail(rows) : { workflow: [] as RailPhase[], meta: [] as RailPhase[] }),
+    [rows],
+  );
   const notes = detail.steps?.order_notes ?? [];
   const hints: HintRow[] = useMemo(() => hintRows(detail.verification_hints, rows), [detail, rows]);
-  // v0.0.8.1 T2: the SDD evidence view rides the SAME phase rows the rail
-  // renders (window law = stepsModel.phaseForTs, the hint lane's carrier)
-  // — one attribution implementation, zero new time guessing.
-  const sdd: SddView = useMemo(() => sddEvidenceView(detail, workflow), [detail, workflow]);
+  // v0.0.8.1 T2 (T2f F4): the SDD evidence view attributes through the
+  // SAME carrier the hint lane reads — the FULL rail rows `rows` (meta
+  // group included), never the META-stripped `workflow`: a ts landing in
+  // a meta window must not say "No phase attribution" on one lane while
+  // the hint lane names it. Chips still ride workflow nodes only — the
+  // rail queries byPhase per rendered node. Window law =
+  // stepsModel.phaseForTs, one implementation, zero new time guessing.
+  const sdd: SddView = useMemo(() => sddEvidenceView(detail, rows), [detail, rows]);
   const openRow = workflow.find((p) => p.phase === openPhase) ?? null;
 
   const close = useCallback((returnFocus: boolean) => {
@@ -663,9 +672,14 @@ export function SddEvidenceList({ ds, detail, view }:
               <span className="sdd-tier-word">{SDD_TIER_WORDS[r.tier]}</span>
             </span>
           )}
-          <span className="sp-marker chip font-mono max-w-full" title={r.kind}>
-            <span className="truncate-1">{r.kind}</span>
-          </span>
+          {/* T2f F5(b): a script row's kind == its text (the script name)
+              — ONE chip, not the same word twice. A ledger line carries a
+              distinct kind + verbatim text, so both chips still ship. */}
+          {r.kind !== r.text && (
+            <span className="sp-marker chip font-mono max-w-full" title={r.kind}>
+              <span className="truncate-1">{r.kind}</span>
+            </span>
+          )}
           <span className="sp-marker chip font-mono max-w-full" title={r.text}>
             <span className="truncate-1">{r.text}</span>
           </span>

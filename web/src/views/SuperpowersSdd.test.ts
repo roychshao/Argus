@@ -10,7 +10,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import SuperpowersWorkflow, { SddEvidenceList } from "./SuperpowersWorkflow";
 import {
   SDD_EMPTY_LIST_TEXT, SDD_EMPTY_TEXT, SDD_NOT_GREEN_TEXT,
-  SDD_UNATTRIBUTED_WORD, sddEvidenceView,
+  SDD_UNATTRIBUTED_WORD, chipsForPhase, sddEvidenceView, sddOverflowTitle,
 } from "../sddEvidenceModel";
 import type { SddView } from "../sddEvidenceModel";
 import type {
@@ -74,7 +74,7 @@ describe("rail tier chips — attribution drives placement", () => {
     ]));
     const planAt = html.indexOf('data-phase="plan"');
     const implAt = html.indexOf('data-phase="implement"');
-    const chipAt = html.indexOf('data-testid="sdd-rail-chips"');
+    const chipAt = html.indexOf('data-testid="sdd-rail-chips-plan"');
     expect(planAt).toBeGreaterThan(-1);
     expect(chipAt).toBeGreaterThan(planAt);
     expect(chipAt).toBeLessThan(implAt); // the chips sit on the PLAN node
@@ -82,6 +82,17 @@ describe("rail tier chips — attribution drives placement", () => {
     expect(html).toContain("sdd-tier-file");
     expect(html).toContain("Mechanical");
     expect(html).toContain("File-landed");
+  });
+  it("e2e hooks (T2f): per-phase chips testid + data-sdd-tier on every rail chip", () => {
+    const html = renderRail(detail([
+      rec({ script_runs: [run({ green: false })], lines: [line()] }),
+    ]));
+    const at = html.indexOf('data-testid="sdd-rail-chips-plan"');
+    expect(at).toBeGreaterThan(-1);
+    const chips = html.slice(at, html.indexOf("</button>", at));
+    // ONLY the tier-bearing row chips (ruling 1A) — and it carries the attr
+    expect((chips.match(/data-sdd-tier="/g) ?? []).length).toBe(1);
+    expect(chips).toContain('data-sdd-tier="file-landed"');
   });
   it("a claim-only line chips the warning-outline face with its word (dual encoding, never color-only)", () => {
     const html = renderRail(detail([
@@ -93,11 +104,25 @@ describe("rail tier chips — attribution drives placement", () => {
   });
   it("unattributed evidence stays rail-QUIET — the chips only ride window-claimed phases", () => {
     const html = renderRail(detail([rec({ lines: [line({ ts: T(99) })] })]));
-    expect(html).not.toContain('data-testid="sdd-rail-chips"');
+    expect(html).not.toMatch(/data-testid="sdd-rail-chips/);
+  });
+  it("F4 unified attribution: a ts in the META window reads the SAME phase on both lanes", () => {
+    const withMeta = [...phases, { phase: "meta", status: "done" as const,
+      span: { start: T(40), end: T(50) }, instances: [] }];
+    const records = [rec({ lines: [line({ event_id: "mm", ts: T(45) })] })];
+    const v = sddEvidenceView({ sdd_evidence: records }, withMeta);
+    expect(v.rows[0].phase).toBe("meta"); // attributed, like the hint lane
+    const h = renderList(detail(records), v);
+    expect(h).toContain("· meta");
+    expect(h).not.toContain(SDD_UNATTRIBUTED_WORD);
+    // chips still ride WORKFLOW nodes only — the rail is quiet for meta
+    const rail = renderRail({ ...detail(records),
+      steps: { phases: withMeta, order_notes: [] } } as RunDetail);
+    expect(rail).not.toMatch(/data-testid="sdd-rail-chips/);
   });
   it("CHIP TIER SWAP knife: a file-landed row never paints the mechanical class", () => {
     const html = renderRail(detail([rec({ lines: [line()], status: "file-landed" })]));
-    const at = html.indexOf('data-testid="sdd-rail-chips"');
+    const at = html.indexOf('data-testid="sdd-rail-chips-plan"');
     const chips = html.slice(at, html.indexOf("</button>", at));
     expect(chips).toContain("sdd-tier-file");
     expect(chips).not.toContain("sdd-tier-mechanical");
@@ -109,6 +134,12 @@ describe("rail tier chips — attribution drives placement", () => {
     expect(html).toContain("sdd-tier-more");
     expect(html).toContain("+2");
     expect(html).toContain("full list in the phase details");
+    // F5(a): the +N title is the MODEL's copy-table face, rendered verbatim
+    const m = html.match(/title="([^"]*full list in the phase details)"/);
+    expect(m?.[1]).toBe(sddOverflowTitle(chipsForPhase(
+      sddEvidenceView({ sdd_evidence: [rec({
+        lines: Array.from({ length: 6 }, (_, i) => line({ event_id: `x${i}` })),
+      })] }, phases).rows).overflow));
   });
 });
 
@@ -180,6 +211,16 @@ describe("drawer evidence list — every tier x attribution combo", () => {
     expect(html).toContain("task-done");
     expect(html).toContain("ledger-identity");
   });
+  it("script rows name the script ONCE (F5b): kind === text collapses to one chip", () => {
+    // two script rows (m1 + m2): ONE name chip per row (was two before the
+    // F5(b) fold) — the drill hop below still echoes the value by design
+    expect((html.match(
+      /class="sp-marker chip font-mono max-w-full" title="task-done"/g,
+    ) ?? []).length).toBe(2);
+    // a ledger line keeps BOTH kind and text faces (they are different values)
+    expect(html).toContain(">task-complete<");
+    expect(html).toContain(">Task 1: complete — ledger line<");
+  });
   it("tier chips render per row with strength data (chip tier swap dies on the attr)", () => {
     expect(html).toContain('data-sdd-strength="mechanical"');
     expect(html).toContain('data-sdd-strength="file-landed"');
@@ -221,5 +262,32 @@ describe("source laws on the shipped file", () => {
     const start = src.indexOf("function SddEvidenceList");
     const end = src.indexOf("function PhaseDrawer");
     expect(src.slice(start, end)).not.toMatch(/<button|createElement\(\s*Button/);
+  });
+  it("four-badge independence (F2 pin): the SDD carriers never borrow .sp-glyph / StatusChip faces", () => {
+    const glyph = src.slice(src.indexOf("export function TierGlyph"),
+                            src.indexOf("function PhaseStatusChip"));
+    expect(glyph.length).toBeGreaterThan(0); // anchor guard: slice must be non-empty
+    expect(glyph).not.toMatch(/sp-glyph|StatusChip/);
+    const list = src.slice(src.indexOf("export function SddEvidenceList"),
+                           src.indexOf("function PhaseDrawer"));
+    expect(list).not.toMatch(/sp-glyph|StatusChip|<StatusGlyph/);
+    const css = stripComments(readSrc("../theme.css"));
+    for (const rule of css.match(/\.sdd[^{}]*\{[^}]*\}/g) ?? []) {
+      expect(rule).not.toMatch(/sp-glyph/);
+    }
+    expect(css).toMatch(/\.sdd-tier\s*\{/); // the SDD face exists as its OWN selector
+  });
+  it("F4: BOTH lanes read ONE attribution carrier — the full rail rows, never the meta-stripped half", () => {
+    expect(src).toMatch(/hintRows\(detail\.verification_hints, rows\)/);
+    expect(src).toMatch(/sddEvidenceView\(detail, rows\)/);
+    expect(src).not.toMatch(/sddEvidenceView\([^)]*workflow/);
+  });
+  it("F5(c): splitRail is memoized on rows — the sdd useMemo deps are stable references", () => {
+    expect(src).toMatch(/const \{ workflow, meta \} = useMemo\(/);
+    expect(src).not.toMatch(/const workflow = rows \? splitRail/);
+  });
+  it("F5(a): the +N overflow copy is NOT a view literal — the model owns it (copy-table law)", () => {
+    expect(src).not.toContain("full list in the phase details");
+    expect(src).toContain("sddOverflowTitle(chips.overflow)");
   });
 });
