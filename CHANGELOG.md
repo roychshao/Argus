@@ -132,7 +132,9 @@ release label」先例（v0.0.6/0.0.7.1/0.0.8/0.0.8.1/0.0.9）逐字照用，
   入行，grammar_scoped wire 分支＋Q6 雙腿仍開＝不除名）；P-092 設計入冊
   （實作未起）；P-093/P-094 登記表開著；P-095 REJECTED 歸檔原樣。
 - 交付報告＝`docs/evidence/argus-v010-delivery-report.md`（緊湊版，十一
-  節）；**收尾交付（合併 v0.0.9＋v0.0.10 報告，owner 12/07 令）為下一刀**。
+  節）；**收尾交付（合併 v0.0.9＋v0.0.10 報告，owner 12/07 令）＝
+  `docs/evidence/argus-v009-010-combined-report.pdf`（本刀，12/07；
+  HTML 源＋build 腳本同庫，格式循 argus-v008-0081-combined-report 先例）**。
 
 ## v0.0.9 — Task Hierarchy · Rework Analysis · Workflow Visualization · UI Refinement — 實作完成待批（刀群 N1/H1/H2/K1/W1/U1/F1＋設計刀 D1/D2；本節＝收尾刀 T4）
 
@@ -286,6 +288,9 @@ steps 入口 `classify_recognition` 零動）。與 v0.0.8.1
 - ROADMAP v0.0.9 節轉「實作完成待批」＋**不翻旗、不 tag、不 merge**
   ——批准門在 Roy（指令 §0/§7）。P-091/P-092 維持凍結待 MEP 裁決；
   P-093/P-094 登記表開著。
+- 功能面孔另見 v0.0.9＋v0.0.10 合併報告
+  `docs/evidence/argus-v009-010-combined-report.pdf`（12/07，第二部全部；
+  批准包＝`docs/evidence/argus-v009-approval-package.pdf`）。
 
 ## v0.0.8.1 — Superpowers Evidence Grounding — ✅ Roy 12/06 親批交付（刀群 T1–T3＋微刀 T2f/T2g＋收尾刀 T4）
 

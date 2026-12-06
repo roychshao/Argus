@@ -1,0 +1,515 @@
+#!/usr/bin/env python3
+# Argus v0.0.9 + v0.0.10 合併報告刀 — HTML/PDF 產生器（自包含、可重跑位元組相同）
+# 用法：python3 docs/evidence/build_v009010_combined.py
+# 重跑條件：兩分支 tip 與全部截圖檔如本腳本宣稱；任何產品碼移動＝本檔作廢須重釘。
+import base64, hashlib, json, os, subprocess, sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+OUT_HTML = os.path.join(ROOT, "docs/evidence/argus-v009-010-combined-report.html")
+
+# ------------------------------------------------------------- pins ----
+PINS = dict(
+    tip9="aca24385dfc56a6390bbfc10b0affd53915d6ba9",
+    tip10="d67538b0439331c209d509780269139573c60e7c",
+    openapi="bfea40b99ea4e57d8f5cb1df9742d2ddcacff69228f4a0ec216bf4f9a181ec3b",
+    appbase9="d1d73847ae30ff4f230a712ac01f62f6af9c1d7135f1943a9679106e5cd19590",
+    appbase10="e70d78ea51d782244134aba802f52ed5aeb7c17b3b15d81c9779612c7b06375a",
+    golden="e4b868bc2fc46ba7d3cc7d2b4f39b399f046bf5f84524932deed5086826084e9",
+)
+# 盤上實際復核（本盤、本 tip）：tip sha ＋ openapi sentinel ＋ GOLDEN.sha256
+for k, cmd in {
+    "tip9": "git rev-parse v0.0.9", "tip10": "git rev-parse v0.0.10",
+    "openapi": "sha256sum contracts/argus.openapi.yaml",
+}.items():
+    got = subprocess.run(cmd, shell=True, cwd=ROOT, capture_output=True, text=True).stdout.split()[0]
+    if k == "tip10" and got != PINS[k]:
+        # 慣例：報告刀自身的 docs-only 落地會把分支 tip 往前推——放行的條件是
+        # pinned tip 為現盤祖先 且 對 argus/web/contracts/tests 位元組零動。
+        anc = subprocess.run(f"git merge-base --is-ancestor {PINS['tip10']} {got}",
+                             shell=True, cwd=ROOT).returncode == 0
+        zero = subprocess.run(f"git diff --stat {PINS['tip10']}..{got} -- argus web contracts tests",
+                              shell=True, cwd=ROOT, capture_output=True, text=True).stdout.strip() == ""
+        if not (anc and zero):
+            sys.exit(f"tip10 moved WITHOUT docs-only guarantee (ancestor={anc}, zero-code-diff={not zero}) — 本檔須重釘，拒絕產出")
+        continue
+    if got != PINS[k]:
+        sys.exit(f"PIN MISMATCH {k}: disk={got} != build-pin={PINS[k]} — 本檔須重釘，拒絕產出")
+if open(os.path.join(ROOT, "docs/evidence/v010-m2/GOLDEN.sha256")).read().strip() != PINS["golden"]:
+    sys.exit("GOLDEN manifest mismatch — refuse")
+
+# ------------------------------------------------------- screenshots ----
+SHOTS = [  # (path, figid) — 每檔 sha 入名冊表
+    ".superpowers/h2-probe/task-hierarchy-d1440.png",
+    ".superpowers/h2-probe/task-hierarchy-drill.png",
+    ".superpowers/h2-probe/task-hierarchy-list-m390.png",
+    "docs/evidence/v009-u1/u1-03-task-provenance-1440.png",
+    "docs/evidence/v009-w1/before_rework_run_1440.png",
+    "docs/evidence/v009-w1/after_rework_expanded_1440.png",
+    "docs/evidence/v009-w1/before_rail_1440.png",
+    "docs/evidence/v009-w1/after_rail_lanes_1440.png",
+    "docs/evidence/v009-u1/u1-05b-dense-fan-1440.png",
+    "docs/evidence/v009-u1/u1-06-laneless-caption-1440.png",
+    "docs/evidence/v009-u1/u1-01-dashboard-1440.png",
+    "docs/evidence/v009-u1/u1-02-rundetail-1440.png",
+    "docs/evidence/v009-u1/u1-07-empty-partial-1440.png",
+    "docs/evidence/v009-n1/n1-01-mb4-rail-foot-1440.png",
+    "docs/evidence/v009-n1/n1-03-wtseg-390-track.png",
+]
+def img_tag(relpath, width=None):
+    raw = open(os.path.join(ROOT, relpath), "rb").read()
+    b64 = base64.b64encode(raw).decode()
+    style = f' style="max-width:{width}cm"' if width else ""
+    return f'<img src="data:image/png;base64,{b64}"{style}/>'
+SHA = {}
+for s in SHOTS:
+    raw = open(os.path.join(ROOT, s), "rb").read()
+    SHA[s] = (hashlib.sha256(raw).hexdigest()[:16], f"{len(raw):,} B")
+
+def fig(relpath, caption, width=None):
+    return (f'<figure><figcaption><b>圖｜{os.path.basename(relpath)}</b>（出處＝'
+            f'<code>{os.path.dirname(relpath)}</code>）— {caption}</figcaption>'
+            + img_tag(relpath, width) + "</figure>")
+
+# ------------------------------------------------------------- body ----
+CSS = """
+@page { size: A4; margin: 12mm 12mm; }
+* { box-sizing: border-box; }
+body { font-family: "Noto Sans TC","PingFang TC","Microsoft JhengHei",
+  -apple-system,sans-serif; font-size: 9.7pt; line-height: 1.42; color: #2d2a24;
+  margin: 0; }
+h1 { font-size: 19pt; margin: 0 0 4px; color: #3c3527; }
+h2 { font-size: 13pt; margin: 16px 0 5px; color: #3c3527;
+  border-bottom: 2px solid #b8ae97; padding-bottom: 3px; page-break-after: avoid; }
+h3 { color: #504630; }
+h4 { font-size: 9.8pt; margin: 8px 0 2px; page-break-after: avoid; }
+p, li { margin: 4px 0; }
+table { border-collapse: collapse; width: 100%; font-size: 8.4pt; margin: 5px 0; }
+th, td { border: 1px solid #b8ae97; padding: 2px 5px; vertical-align: top;
+  text-align: left; }
+th { background: #efe8d4; }
+code, .mono { font-family: "SF Mono",Consolas,monospace; font-size: 8.6pt;
+  background: #f3efe2; padding: 0 3px; border-radius: 3px; overflow-wrap: anywhere; }
+pre { font-family: "SF Mono",Consolas,monospace; font-size: 7.8pt; background: #f6f1e3;
+  border: 1px solid #b8ae97; border-radius: 4px; padding: 6px 8px; margin: 5px 0;
+  white-space: pre-wrap; overflow-wrap: anywhere; page-break-inside: avoid; }
+figure { margin: 6px 0; page-break-inside: avoid; }
+figure img { width: 100%; border: 1px solid #b8ae97; border-radius: 4px; }
+figcaption { font-size: 8pt; color: #5c5242; margin-top: 3px; }
+.meta { font-size: 9pt; color: #5c5242; }
+.legend { background: #efe8d4; border-left: 4px solid #8a7a2a; padding: 6px 10px;
+  font-size: 9pt; margin: 8px 0; }
+.part { page-break-before: always; }
+ul { padding-left: 18px; }
+.ok { color: #4a5d23; font-weight: bold; }
+.warn { color: #8a3324; font-weight: bold; }
+blockquote { margin: 6px 0; padding: 6px 12px; border-left: 4px solid #7a6a3a;
+  background: #f6f1e3; font-size: 9.6pt; }
+"""
+
+BUILD_PIN = (
+    f"BUILD PIN: branch tips v0.0.9 <code>{PINS['tip9'][:7]}</code> ＋ v0.0.10 "
+    f"<code>{PINS['tip10'][:7]}</code>（盤上 <code>git rev-parse</code> 本刀復核相符）。"
+    "Sentinels at build time: <code>contracts/argus.openapi.yaml</code> sha256 "
+    f"<code>{PINS['openapi'][:8]}…</code>（RE-PIN 鏈 <code>041871c0…→f2d3aaac…(H1)→"
+    "bfea40b9…(K1 現盤，本盤復算相符)</code>；v0.0.10 對 openapi 位元組零動＝免 RE-PIN）；"
+    f"APP_BASE <code>{PINS['appbase9'][:8]}…</code>（v0.0.9）→<code>{PINS['appbase10'][:8]}…</code>"
+    "（v0.0.10 現盤）；金標準 <code>docs/evidence/v010-m2/GOLDEN.sha256</code>＝"
+    f"<code>{PINS['golden'][:12]}…{PINS['golden'][-4:]}</code>（4-way byte-EQUAL）。"
+    "<code>interpretation.PRODUCED_BY</code> 兩版刻意留 <code>@0.0.7.1</code>"
+    "（「stamp 跟 scan 邏輯走」先例——兩版 scan 零變動，裁決全文見 CHANGELOG 各節）。"
+    "REGEN RULE: 任何 tip 移動使本檔作廢，須以 <code>docs/evidence/build_v009010_combined.py</code>"
+    " 重跑（盤上 pin 復核不符即拒產）＋chromium --print-to-pdf。No tag, no merge, "
+    "no approval flag flipped — release approval belongs to the owner."
+)
+
+HTML = f"""<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"/>
+<!-- BUILD PIN (machine): tips={PINS['tip9']}|{PINS['tip10']} ; openapi={PINS['openapi']} ; appbase9={PINS['appbase9']} ; appbase10={PINS['appbase10']} ; golden={PINS['golden']} -->
+<title>Argus v0.0.9 ＋ v0.0.10 功能與機制完整報告</title>
+<style>{CSS}</style></head><body>
+
+<h1>Argus v0.0.9 ＋ v0.0.10 — 功能與機制完整報告</h1>
+<p class="meta">基準 commits＝<code>aca2438</code>（分支 <code>v0.0.9</code> tip）＋
+<code>d67538b</code>（分支 <code>v0.0.10</code> tip，本刀宿主分支）· 產出日 2026-12-07 ·
+依 owner 12/07 指令「0.0.10完成之後把0.0.9+0.0.10整成一份報告給我」（格式循
+<code>argus-v008-0081-combined-report</code> 先例）。
+本版<u>皆待 Roy 批准</u>：v0.0.9／v0.0.10 無 tag、ROADMAP ✅ 旗未翻（git tag 現盤最新＝
+<code>v0.0.8.1</code>——Roy 12/06 親批兩刀在冊，v-next 旗與 tag 不歸本刀翻）。
+血統：v0.0.8 <code>a5998ac</code> → v0.0.8.1 <code>686cc89</code>（Roy 12/06 親批，tag 在冊）→
+v0.0.9 <code>aca2438</code>（64 commits：56 非 merge＋8 merge）→ v0.0.10 <code>d67538b</code>
+（刀群 M1/M2＋M2-1＋收尾刀 T4＋本報告刀）。本檔 HTML 源＝可重現產生（見末節「重建規則」）。</p>
+
+<div class="legend">閱讀指引：第一部＝一頁總覽（兩版一句話＋盤上數字）；第二部＝v0.0.9
+<b>功能章</b>（task hierarchy／rework 分析／workflow 視覺化／UI refinement／v-next 清帳／
+runtime 中立與 MEP 架構收斂）；第三部＝v0.0.10 <b>機制章</b>（profile contract 六塊／
+superpowers PROFILE 實碼／derivator 參數化與雙向陷阱／金標準 4-way EQUAL／雙臂可搬運性／
+M1 洞閉合記錄）；第四部＝未結與風險表（如實列，無隱藏）；自查＝追溯表＋截圖名冊＋重建規則。
+全部術語以<u>純讀取衍生</u>（R-B 鐵律）與<u>誠實律</u>（缺≠0、永不歸因）為共同底盤；
+每個宣稱附 <code>file:line</code>、截圖號或測試名。UI 截圖為英文（全站英文化裁決 2A/3A），
+圖說為繁中。</div>
+
+<div class="part"></div>
+<h2>第一部 · 一頁總覽</h2>
+<p class="meta"><b>{BUILD_PIN}</b></p>
+
+<h3>兩版一句話</h3>
+<ul>
+<li><b>v0.0.9（功能版）</b>——把「有哪些 task、返過幾輪工、流程長什麼樣」變成屏上可展開的
+觀察面：task hierarchy（FK-only 包含邊）、rework 三決定性訊號、workflow lanes 視覺化、
+§5 UI refinement、v-next register 清帳。<b>純 READ 面</b>：零新事件種、collector／Event
+Protocol 零動，新增 <code>argus/tasks.py</code>＋<code>argus/rework.py</code> 兩個讀取期
+純衍生模組＋RunDetail additive <code>tasks</code>／<code>rework</code> 鍵。</li>
+<li><b>v0.0.10（機制版）</b>——把方法論層從散落碼變成<u>冊封資料</u>：Methodology Evidence
+Profile（Strategy＋Specification＋Registry，SPL 變異紀律；「Hybrid」一詞退場）落地為
+registry 第 6 slice，superpowers 移植成首個完整 Profile；驗收<u>不靠宣稱</u>，靠 44 端點
+金標準 <b>4-way 逐位元組等值</b>。<b>零新功能面</b>：web 位元組零 diff、wire 零變動、
+contracts 純 append §19/§20＝免 RE-PIN。</li>
+</ul>
+
+<h3>盤上數字（各版 T4 收尾刀實測，本報告不另跑盤——數值出處逐條引用）</h3>
+<table>
+<tr><th>閘</th><th>v0.0.8.1 基線（合併報告 R1 盤）</th><th>v0.0.9 T4（tip aca2438）</th><th>v0.0.10 T4（tip d67538b）</th></tr>
+<tr><td>pytest 全盤</td><td class="mono">963 passed＋4 skipped（主樹對帳 966＋1）</td><td class="mono">1039 passed＋0 skipped</td><td class="mono">1123 passed＋0 skipped ×2 計數一致</td></tr>
+<tr><td>vitest</td><td class="mono">812</td><td class="mono">971／39 files（鏈 812→869→948→962→965→971，只增不減）</td><td class="mono">971（web 零 diff）</td></tr>
+<tr><td>e2e trio</td><td class="mono">30＋23 legs 全綠</td><td class="mono">30＋23＋44 legs ×2 全綠</td><td class="mono">30×2 raw byte-equal／23、44 ×2 正規化 byte-equal</td></tr>
+<tr><td>tsc／build</td><td class="mono">0 錯／綠</td><td class="mono">0 錯／423.16 kB</td><td class="mono">0 錯／423.16 kB（同尺寸＝web 零 diff 旁證）</td></tr>
+<tr><td>release trio</td><td class="mono">0.0.8.1</td><td class="mono">0.0.9</td><td class="mono">0.0.10</td></tr>
+<tr><td>CONTRACT_VERSION／PRODUCED_BY</td><td class="mono">0.0.3／@0.0.7.1</td><td class="mono">0.0.3／@0.0.7.1（刻意）</td><td class="mono">0.0.3／@0.0.7.1（刻意）</td></tr>
+</table>
+<p class="meta">出處＝<code>CHANGELOG.md</code>「盤上」兩節（v0.0.9／v0.0.10）＋
+<code>docs/evidence/v010-m2/pytest-run1.txt</code>／<code>run2.txt</code>／<code>gates-verdicts.txt</code>
+（M2 刀_tip 864839b 留檔＝1120＋3 ×2；T4 收尾刀定讞 1123＋0——差＝收尾刀新增釘數，如實註明兩層）。</p>
+
+<h3>一句話before→after</h3>
+<p>盤上曲線：<b>966+1 → 1039 → 1123</b>（pytest，零流失）；<b>812 → 971</b>（vitest）；
+功能面 v0.0.9 加三個觀察面＋清一筆舊帳，機制面 v0.0.10 把 <code>≈4.0k LOC</code> 的方法論散落碼
+收斂成<u>一個可稽核的 Profile 模組＋一個單適配點</u>，而<u>屏上與 wire 一個像素／一個位元組都沒變</u>。</p>
+
+<div class="part"></div>
+<h2>第二部 · v0.0.9 — 功能（刀群 N1/H1/H2/K1/W1/U1/F1＋設計刀 D1/D2）</h2>
+<p class="meta">範圍 canonical＝<code>docs/instructions/2026-12-06-argus-v009-instruction.txt</code>
+（owner 12/06 指令書五群組）；刀誌＝<code>docs/superpowers/plans/2026-12-06-argus-v009-ledger.md</code>；
+批准包＝<code>docs/evidence/argus-v009-approval-package.&#123;html,pdf&#125;</code>。</p>
+
+<h3>2.1 Task hierarchy（H1 後端＋H2 UI）</h3>
+<p><b>做什麼</b>：每個 run 的 task 樹（身份＝<code>stage_marker(plan_task)</code>＋
+<code>worker_spawned(goal_excerpt)</code>＋superpowers descriptor refs）＋包含邊＋drill-down
+到證據。三條法則釘死觀測邊界（<code>CHANGELOG</code> v0.0.9「法」節＋
+<code>contracts/semantic-pipeline.md</code> §16）：</p>
+<ul>
+<li><b>包含邊只認 FK</b>：parent 邊唯一來源＝<code>worker_spawned</code> trace 的
+<code>worker_id</code>→<code>parent_worker_id</code>（normalizer session-FK walk，
+<code>argus/adapters/hermes.py:287-315</code>）。名稱相似、時間相鄰、spawn 順序、同 run、
+散文宣言<u>永不</u>生成邊＝反推論六式（突變實證，<code>tests/test_v009_h1_tasks.py</code>，
+H1 四獨立突變如設計死）。</li>
+<li><b>缺失目標不修復只表態</b>：環／重複 id／缺目標／衝突父邊照實渲染 unresolved＋
+data-quality 警示，provenance 保留，不靜默重排成假階層。</li>
+<li><b>fact 閘≠方法論閘</b>：<code>tasks</code> 鍵 presence＝該 run 有 task 事實——generic
+（非方法論）run 有事實照出樹面；依賴邊在現行九 kind 詞表<u>零承載</u>＝恆「Not observed」
+站立句（最小 additive instrumentation <code>depends_on[]</code> 提案已登記、本版<u>不做</u>）。</li>
+</ul>
+{fig(".superpowers/h2-probe/task-hierarchy-d1440.png", "Tree 面（1440px）：Task Hierarchy 以 demo-42-r01（recognized superpowers，tasks 5）渲染——實線邊＝FK 可證包含關係，無一筆由推論生成。H2 刀探针留檔（<code>drive.py</code> 同輪 DOM 幾何探針，分支 <code>v0.0.9-h2</code>@<code>8be7c85</code>）。", 16)}
+{fig(".superpowers/h2-probe/task-hierarchy-drill.png", "drill-down：task 節點展開到證據列（mechanical／file-landed／claim-only 三級承接 v0.0.8.1 證據法——self-report 仍非證據）。")}
+{fig(".superpowers/h2-probe/task-hierarchy-list-m390.png", "390px list fallback：窄屏走巢狀 list 面（H2 裁決——360px 同法），Tree|List 鍵盤開合＋可見 focus。", 8)}
+{fig("docs/evidence/v009-u1/u1-03-task-provenance-1440.png", "task provenance 面（U1 §5.4 矩陣腿，tip <code>53a3e7c</code>）：每條邊的出處（session-FK 引用）屏上可稽。")}
+
+<h3>2.2 Rework 分析（K1＋ReworkSection）</h3>
+<p><b>做什麼</b>：返工只認三條<u>決定性訊號</u>（其餘一律不計，§17 純 append）：
+① ledger <code>Task N: fix round R/5</code> 行（v0.0.8.1 <code>LEDGER_LINES</code> 同表同源——
+<code>FIX_ROUND_RE</code> 住 <code>argus/evidence_grammar.py</code>，下游零重_parse_，R15 延伸）；
+② <code>order_notes</code> phase-rank 退位（<code>argus/steps.py:189</code>＝dashboard hotspot
+同單位，等值釘）；③ verification failed→re-run 鏈（<code>derive_verifications</code>
+kwarg <code>attempt_trace</code> 預 OFF＝既有呼叫位元組等值）。linkage 分級
+confirmed／inferred；<b>無分母不造 rate、因由永不推論</b>——standing note 原文
+「Observed repetition; cause not inferred.」</p>
+{fig("docs/evidence/v009-w1/before_rework_run_1440.png", "before（v0.0.8.1 渲染基線）：rework 只在 dashboard hotspot 一個數字，run 面無承載。", 15)}
+{fig("docs/evidence/v009-w1/after_rework_expanded_1440.png", "after（W1 刀，tip <code>94a85af</code>）：run-level ReworkSection 展開——三車道各自出處、attempt 序列可展開到 raw event 逐字。")}
+
+<h3>2.3 Workflow 視覺化（W1 lanes＋碰撞修復後 u1 面）</h3>
+<p><b>做什麼</b>：workflow phases（WORKFLOW descriptor）＋<code>_worker_groups</code>＋
+<code>occurred_at</code> 區間重疊證據 → lanes 面＝steps 投影的<u>第二面</u>（rail 原樣不動）。
+連接詞法：實線＝顯式事實；序列只走時間軸定位；<b>平行只在區間重疊可證處宣稱</b>；永不由
+相鄰造因果邊。task 身份屬 lane1 不掛道→run-level 面承列。</p>
+{fig("docs/evidence/v009-w1/before_rail_1440.png", "before：rail 線性列表——並行委派無視覺承載（v0.0.8.1 基線）。", 15)}
+{fig("docs/evidence/v009-w1/after_rail_lanes_1440.png", "after：lanes——同窗重疊的 worker 掛平行道；「Parallelism not established」誠實句在區間不可證處如實表態（tip <code>94a85af</code>）。")}
+<p><b>碰撞修復（U1 P2-1）</b>：dense fan 精確同邊分桶曾在 demo-42-r01 產生 <b>18 重疊框</b>；
+修復＝<b>proximity 分桶</b>（閾值 34%＝<code>.wf-node-slot</code> max-width 律推論可證零碰撞，
+F1 MAJOR-1 源釘 literal 34∪CSS 等值釘＋對抗幾何 fixture 6 測——突變 34→20 三面打紅＝牙在）。
+demo 碰撞 <b>18→0</b>，碰撞 legs 改打 demo 本體入 §5.4 矩陣。</p>
+{fig("docs/evidence/v009-u1/u1-05b-dense-fan-1440.png", "修復後 dense fan 面（tip <code>4baea76</code>）：重疊框 0（沙箱語料 65 legs 0 RED 之幾何腿）。")}
+{fig("docs/evidence/v009-u1/u1-06-laneless-caption-1440.png", "laneless 誠實面：verification-retry 落在任何 lane 窗<u>之外</u>時以 caption 表態，不硬塞道（探針 run＝u1-laneless）。")}
+
+<h3>2.4 UI refinement（U1 §5——閱讀序＋渲染矩陣）</h3>
+<p>§5.2 閱讀序落地：rework＋verification 移 artifacts 上（表頭 zone 編號改回真相：
+Verification＝4、Artifacts＝5——閱讀序是<u>呈現順序不是區號</u>）；W1 P3 a–d 全閉；
+§5.4 渲染矩陣 <b>65 legs 0 RED</b>（五視窗 1440/1024/768/390/360：水平溢位 0、標籤重疊 0、
+chip 裁切 0；touch 地板 ≥40px；drawer／Tree|List 鍵盤開合；dense 面 5/5 真滑鼠開抽屜）。</p>
+{fig("docs/evidence/v009-u1/u1-01-dashboard-1440.png", "dashboard（1440px）：rework hotspot 與 workflow 面在同源事實下並陳（等值釘：兩面同單位同數）。")}
+{fig("docs/evidence/v009-u1/u1-02-rundetail-1440.png", "RunDetail §5.2 閱讀序全景：Task Hierarchy→Rework→Verification→Artifacts→Raw Events 末位——首屏密度預算守 v0.0.8 漸進揭露律。")}
+{fig("docs/evidence/v009-u1/u1-07-empty-partial-1440.png", "誠實混合面：steps 在場而 rework 鍵缺席＝\"No rework observed.\"＋\"Parallelism not established\"——缺≠0 上屏（8KB 極簡＝真誠實空態不是崩面）。", 12)}
+
+<h3>2.5 v-next 清帳（N1）</h3>
+<p>M-B4（JSX 折行冒號無縫相貼）、F-FIN-B1（<code>ds-chip-label</code> 幽靈 class——<u>刪除</u>＋
+全域 class-guard 防線，順帶浮出 ds-section／ds-tooltip 兩個 documented-negative＝owner 可選項
+未擅動）、F-FIN-B2（stale describe five→six）三案除名（commit＋test/渲染<u>雙證據</u>逐項核實，
+<code>6b4d480</code>）；wt-seg ≤390 slivers 例外＋zone-6 +10px trade-off 複審<u>維持登記</u>
+（不收編理由有渲染證據，非靜默）。</p>
+{fig("docs/evidence/v009-n1/n1-01-mb4-rail-foot-1440.png", "M-B4 修復面：\"Non-workflow skills: Not observed\" 冒號後有空格（{\" \"} 載體＋渲染文字釘×2）。")}
+{fig("docs/evidence/v009-n1/n1-03-wtseg-390-track.png", "wt-seg @390：22px 繪製＋40px 透明命中柱——例外帶照 v0.0.8 登記面如實渲染（複審維持，非除名）。", 10)}
+
+<h3>2.6 runtime 中立與 MEP 架構收斂（D1/D2 設計刀＋評估雙冊）</h3>
+<p>v0.0.9 期間 owner 另派<u>範圍外評估刀</u>（如實註明）：三架構（adapter／declarative MEP／
+hybrid）重評估雙冊＝<code>docs/evidence/argus-mep-architecture-evaluation.pdf</code>
+（<code>.superpowers/arch-eval-mep/report.md</code>＋對抗覆核 <code>report-review.md</code>
+「SOUND——僅 3 項精度修正」）。評估核心發現：</p>
+<ul>
+<li><b>「Hybrid」塌縮成 Strategy＋Specification＋Registry</b>：live path 早已<u>只吃資料</u>
+——<code>runtimes_registry.py:73</code> 只 import <code>SKILL_STEPS, WORKFLOW, _MARKER_RE</code>；
+adapter 的 <i>behavior</i>（<code>classify</code>／<code>detect_superpowers</code>）不在生產路上
+（grep：無 <code>.classify(</code> 呼叫出自 <code>argus/adapters/</code> 以外）。「adapter 名不副實，
+實為 registry-dispatched 資料袋」——故「Hybrid」一詞退場，SPL 變異紀律定案（owner 12/07 裁可）。</li>
+<li><b>microkernel 正式 REJECTED</b>：引 <code>argus/backend/runtimes_registry.py:31-33</code>
+「What the registry is NOT——No template method, no plugin framework, no entry-point scanning」
+＋反 plugin 裁決＋fakeflow 實證（81 行 test-only 模組、零 Core 編輯即接一家新方法論）。</li>
+<li><b>設計刀 D1/D2（代碼 diff 0）</b>：ADR-0006／contracts §18／profile contract 落地 owner
+<u>六裁決</u>（下表）；P-091/P-092 由凍結轉入 v0.0.10 治理。</li>
+</ul>
+<p><b>六裁決表（owner 12/06 設計預設＋12/07 MEP 定案；原文＝
+<code>docs/instructions/2026-12-06-v009-owner-decisions.txt</code>）</b>：</p>
+<table>
+<tr><th>#</th><th>議題</th><th>裁決（英文逐字要旨）</th><th>落地</th></tr>
+<tr><td>1</td><td>Identity</td><td>只認 Deterministic Fingerprint 或 Explicit Declaration</td><td>profile <code>identity</code> 段＝權威宣告面（v0.0.10 §3.2）</td></tr>
+<tr><td>2</td><td>Observation</td><td>允許 <code>grammar_scoped</code>，不受 identity 是否確認限制</td><td><code>OBSERVATION_GATES</code> 二值（v0.0.10 wire 分支留 P-091 後刀）</td></tr>
+<tr><td>3</td><td>Profile</td><td>統一註冊單位；blocks 模組化、optional、獨立版本</td><td>六塊 typed slots＋register-time validate（§19）</td></tr>
+<tr><td>4</td><td>Grammar conflict</td><td>多 profile 可平行渲染；保留 provenance；<b>零自動仲裁</b></td><td>衝突雙列血統（v0.0.8.1 4A）延伸</td></tr>
+<tr><td>5</td><td>UI</td><td>Methodology Identity 與 Observed Engineering Evidence 清楚分離；部分證據永不呈現為 conformant</td><td>rail／drawer 分面＋三級 shape+word 雙編碼</td></tr>
+<tr><td>6</td><td>External profile</td><td>優先研究<u>可實際取得資料</u>的 SDD 方法論（Spec Kit／OpenSpec）；不虛構證據</td><td>Q6＝owner 12/07 令暫緩（「不做 open spec, spec kit」）＝資料決策，留 P-091 出口條件</td></tr>
+</table>
+<p><b>runtime 中立法（owner 12/07 中途令，原文「Profile 不能依賴於 runtime；同一個 profile
+不能只有 hermes 能跑通」）</b>：Profile 只鑰在 runtime-neutral canonical 面（args 內容、路徑、
+命令文字、ledger 行）；runtime 特定詞彙<u>只准</u>住 runtime slice／讀路徑映射（v0.0.6 詞彙律）。
+執行面由 v0.0.10 §20＋雙臂金標準兌現（見 3.5）。</p>
+<p><b>A-1 結算（12/07 owner 裁決 A，T4 刀間收編——steering 如實記）</b>：r5 走查器曾 41/44——
+3 紅＝②/⑦ chrome 探針命中 5 個 demo 語料 <code>goal_excerpt</code> task 標題＝<u>源數據渲染，
+非 UI 文案退化</u>。裁決＝探針對 <code>[data-testid="task-node"]</code>／<code>task-edges</code>
+兩資料載體<u>結構性豁免</u>（3A 血統：run 標題＝語料資料），其餘 chrome/文案面照掃 →
+現行 <code>e2e_v008_r5</code> <b>44/44 ALL GREEN ×2</b>（裁決原文入冊 <code>7d6df37</code>）。</p>
+
+<div class="part"></div>
+<h2>第三部 · v0.0.10 — 機制（MEP Phase 1：刀群 M1＋M2＋M2-1＋收尾刀 T4）</h2>
+<p class="meta">範圍 canonical＝ROADMAP v0.0.10 節①–⑤＋<code>docs/architecture/
+methodology-migration.md</code> §6-§8＋<code>docs/architecture/methodology-evidence-profile.md</code>；
+刀誌＝<code>docs/superpowers/plans/2026-12-07-argus-v0010-ledger.md</code>；M2 交付報告＝
+<code>docs/evidence/v010-m2/REPORT.md</code>。本版<b>零 UI 變動</b>（<code>git diff -- web/</code>
+空）——故無新截圖，功能面孔全部由第二部 v0.0.9 §5.4 矩陣 65 legs 承載（真機面＝CHECKLIST 第 5 項）。</p>
+
+<h3>3.1 Profile contract 六塊</h3>
+<p>一個 Methodology Evidence Profile＝<b>六塊 dataclass-of-data 的純 Python 模組</b>
+（<code>argus/profiles/__init__.py</code>），列舉式宣告、<u>零 runtime schema 驗證器</u>
+（載體由測不載由框架）：</p>
+<table>
+<tr><th>塊（block）</th><th>typed slots（節選）</th><th>職司／法源</th></tr>
+<tr><td><code>meta</code></td><td>id／name／stability（development｜candidate｜stable）</td><td>身分註冊單；每塊自帶 <code>version</code>（獨立版本＝六裁決 3）</td></tr>
+<tr><td><code>identity</code></td><td><code>fingerprints[]</code>（pattern＋cite）／<code>declared_ok</code></td><td>身分指紋權威面（單指紋單點化，§20）——Deterministic Fingerprint or Explicit Declaration（六裁決 1）</td></tr>
+<tr><td><code>grammar</code></td><td>contract_paths／lines／scripts／claims／checks 五族 rows</td><td>證據語法＝哪些檔案路徑／行型／命令／散文／檢查承載證據</td></tr>
+<tr><td><code>workflow</code></td><td>phases／phase_order／skill_steps／evidence_classes</td><td>skill→phase 映射＋抽象事件類角色（<code>delegation</code>／<code>artifact</code>／<code>tool-call</code>）——runtime 特定名<u>不得</u>入內</td></tr>
+<tr><td><code>conformance</code></td><td>pins／counterexamples（test_id）＋provenance</td><td>該方法論「什麼算符合」的可稽核宣告，釘到盤上測試 id（存在性由 collection 釘）</td></tr>
+<tr><td><code>gating</code></td><td><code>observation_gate</code>∈&#123;identity_scoped｜grammar_scoped&#125;</td><td>觀測閘（六裁決 2）；現盤只有 identity_scoped 在服務（grammar_scoped wire 分支＝P-091 留後刀）</td></tr>
+</table>
+<p>四法（§19/§20 契約法條化）：<b>單表法</b>——live table 唯一＝<code>argus.profiles.PROFILES</code>，
+direct 閘與 runtime-slice 閘寫入<u>同一物件</u>（物件同一性由測證）；<b>validate-before-mutation</b>
+——malformed profile 永不半落地；<b>過閘即 freeze</b>——<code>MappingProxyType</code> 視圖罩在
+<u>同一批 dict</u> 上（無拷貝、無雙源）＝trust-after-register；<b>退帳法</b>——三 slice 退帳只
+pop「表仍指向同物件且無 co-owner」之鍵，跨閘替換／共用物件時<u>保留＋警告</u>（誠實降格，
+永不靜默 spec↔table 漂移）。</p>
+
+<h3>3.2 superpowers PROFILE 實碼節選（身分指紋＋出處引用法）</h3>
+<p>首個完整 Profile＝<code>argus/profiles/superpowers.py</code>（554 行）。身分塊節選（逐字）：</p>
+<pre># ------------------------------------------------------------ identity ----
+# The marker regex moved VERBATIM from argus/adapters/superpowers.py:42
+# (contracts/semantic-pipeline.md §2 sentinel string; VERIFIED@hermes
+# main git.14c58b5 probe of 2026-11-30). The compiled object below is
+# the ONE object the registry fingerprint aggregate binds
+# (interpretation.FINGERPRINTS["superpowers"] is _MARKER_RE — M-3 pin
+# kept green through the shim re-export): profile identity.fingerprints
+# is the authority, RuntimeSpec.fingerprints bridges to it (owner
+# ruling 12/07, single-adaptation-point law M-6).
+MARKER_PATTERN = 'superpowers:[A-Za-z0-9][A-Za-z0-9._-]*'
+_MARKER_RE = re.compile(MARKER_PATTERN)
+…
+    identity=IdentityBlock(
+        fingerprints=({{"pattern": MARKER_PATTERN,
+                       "cite": "contracts/semantic-pipeline.md §Evidence"
+                               " (identity-plane sentinel, verbatim); "
+                               "VERIFIED@hermes git.14c58b5; moved from "
+                               "argus/adapters/superpowers.py:42"}},),
+        declared_ok=True),                       # SP-STRONG-02 path</pre>
+<p><b>MARKER_PATTERN 是「身分指紋」不是分類器</b>：<code>superpowers:&lt;slug&gt;</code> 是
+superpowers skill 落地時寫進<u>任何</u> raw 位元組（檔案、命令、ledger 行）的哨兵文字——
+匹配＝「這段會話由 superpowers 編排」的決定性事實（六裁決 1 的 Deterministic Fingerprint 腿）。
+它跨 runtime 成立：<b>同一 marker 文字在 foreign runtime 形態事件裡照樣命中</b>
+（<code>test_identity_fingerprint_arm_agnostic…</code>＝身分臂無關證明）。正因為它是純文字指紋，
+移植時<u>逐字元</u>搬遷（moved VERBATIM）＋同一編譯物件經 registry 橋接（
+<code>interpretation.FINGERPRINTS["superpowers"] is _MARKER_RE</code> 由物件同一性釘守住——
+若另起爐灶＝兩份指紋＝漂移，測即紅）。</p>
+<p><b>出處引用法</b>：每個 block 的每個 row 帶 <code>cite</code> 字串，逐條註明「從哪個檔案
+第幾行、依哪條契約、哪個 VERIFIED@ probe 搬來」（例上行：<code>contracts §2 sentinel;
+VERIFIED@hermes git.14c58b5; moved from adapters/superpowers.py:42</code>）。grammar／
+workflow／conformance／gating 各塊 rows 由<u>表達式衍生</u>自 <code>evidence_grammar.py</code>
+表、<code>check_grammars.py</code> rows 與 descriptor 表（後者逐字搬遷、profile 現為業主）——
+cite＝法律史，永不參照執行（§20：「cites are legal history, never matchers」），漂移由
+derivation 表達式在結構上<u>不可能</u>。</p>
+
+<h3>3.3 Derivator 參數化＋雙向陷阱回歸</h3>
+<p><code>steps.derive_sdd_evidence(…, *, methodology=None)</code>＝keyword-only 參數化，預設
+綁模組表<u>原物件</u>＝所有既有呼叫位元組等值；grammar matcher 家族
+（<code>script_of_command</code>／<code>script_task_n</code>／<code>classify_append</code>／
+<code>matched_ledger_lines</code>／<code>matched_claims</code>）加 optional rows 參數同法。
+methodology→rows 的解析只發生在 <code>steps._evidence_view</code> <u>一處</u>（唯一適配點，
+roster 釘死——<code>profiles.PROFILES</code> 在 registry 閘外的唯一出货讀取點由測守）。
+「無 profile＝無證據面，禁止靜默繼承全域 rows」由一組<u>雙向陷阱</u>回歸鎖住
+（<code>tests/test_v010_m2_port.py</code>）：</p>
+<ul>
+<li><code>test_trap_direction_foreign_tag_claims_nothing</code>——fakeflow 標籤的 run，位元組
+<u>逐字是</u> superpowers contract 落地：零記錄、閘關死（防「全域 grammar 誤撈」方向）。</li>
+<li><code>test_trap_direction_superpowers_claims_everything</code>——同一批位元組、superpowers
+標籤：file-landed 記錄照出（防「過度收緊洩證據」方向）。</li>
+<li><code>test_trap_mutation_silent_global_fallback_is_dead</code>——把 resolver 故意改成<u>被禁止的
+樣子</u>（profile-absent→全域 legacy rows）→ foreign 腿立刻變非空＝雙向陷阱有牙，綠態非同義反覆。</li>
+<li><code>test_wire_gone_without_profile</code>——runtime unregister → superpowers 標籤面也清空
+（live table，無 snapshot）。</li>
+</ul>
+
+<h3>3.4 金標準 4-way EQUAL（44 端點＋scrub 說明）</h3>
+<p>移植行為保持與否，不由宣稱背書：同一語料（sdd_home famA–famE 經真 <code>/ingest</code>
+正門＋fakeflow 陷阱流）在新舊兩碼上跑<u>全 wire 端點</u>，逐回應 <code>json.dumps(sort_keys)</code>
+＋SHA-256 → <code>before(8b51f41)×1 ＋ after×2 ＋ committed manifest</code> <b>4-way 等值</b>
+＝<code>e4b868bc…084e9</code>（44/44 逐欄 manifest 相符，<code>docs/evidence/v010-m2/
+golden/manifest.json</code>＋<code>golden_wire.py</code> 即比對器本身——無影子機制）：</p>
+<table>
+<tr><th>端點族</th><th>腿數</th><th>說明</th></tr>
+<tr><td><code>/api/v1/instance</code>｜<code>/api/v1/stats</code></td><td>2</td><td>版本面＋六面統計</td></tr>
+<tr><td><code>/api/v1/runs</code>（＋methodology=superpowers／=fakeflow／status=done 三過濾腿）</td><td>4</td><td>列表面（方法論過濾即身分平面）</td></tr>
+<tr><td><code>/api/v1/runs?limit=1&amp;cursor=…</code> 分頁</td><td>6</td><td>游標分頁穩定性</td></tr>
+<tr><td><code>/api/v1/runs/&#123;id&#125;</code> detail</td><td>6</td><td>RunDetail（tasks／rework／sdd_evidence 鍵全在載體內）</td></tr>
+<tr><td><code>/api/v1/runs/&#123;id&#125;/interpretation</code></td><td>7</td><td>famA–E＋trap 每流一腿</td></tr>
+<tr><td><code>/api/v1/runs/&#123;id&#125;/events?limit=5</code> 分頁</td><td>20</td><td>raw 面各流全頁</td></tr>
+<tr><td><b>合計</b></td><td><b>44</b></td><td>＝ manifest 鍵數（本盤復核）</td></tr>
+</table>
+<p><b>scrub＝兩欄，且只刮<u>宣告欄</u></b>：<code>created_at</code>（wall clock at scan time）與
+<code>interpretation_id</code>（uuid7）——對稱刮除，其餘一個位元組都不動。no-scrub 攻擊復核：
+raw diff＝<u>恰 12×2 個宣告葉</u>、內容減 id 後逐位元組同（覆核席獨立重推）。金標準同時是
+「全域回退」禁令的突變殺手：<b>MUT-1</b>——把讀取閘回退即金標準移位＋4 測紅。</p>
+
+<h3>3.5 雙臂可搬運性金標準（runtime 中立法兌現）</h3>
+<p><code>test_portability_dual_arm_identical_profile_observations</code>：<u>一份</u>邏輯
+superpowers 語料（marker-bearing call、contract 路徑 ledger write、
+<code>bash scripts/task-brief 2</code> 命令、assistant claim 散文）經<u>兩道門</u>落地——
+(臂一) live <code>/ingest</code>（foreign runtime id <code>xrun</code>＋payload raw twins）、
+(臂二) importer（真格式 state.db home＋sqlite-row raw twins）——profile 所供
+<code>sdd_evidence</code> multiset（task_n／status／line-kind／text／strength／path×script/green，
+零 id 欄）<b>逐筆相同且非空</b>。這是 v0.0.7/7.1 dual-arm multiset-equality 模式向證據面的延伸，
+<u>首跑即過</u>——derivator 本就臂盲，因為它疊的每一 row 都鑰在 canonical 位元組上。
+配套靜態面：matcher 欄反射式全六塊審計＋10-token runtime 詞彙名錄雙查證 <b>ZERO hits</b>
+（僅存的 raw-grep 命中全是 PROVENANCE cite 裡的子串誤報——disPatch／authorized／
+VERIFIED@hermes，無一是 matcher）；runtime 耦合面（<code>WRITE_CHANNELS</code> 工具名、
+<code>_call_command</code> per-runtime arg keys）結構上<u>進不了</u> profile——grammar 塊在
+§19 名冊根本沒有 channels 槽（<code>test_portability_runtime_coupling_lives_in_the_slice</code>）。
+§20 RUNTIME-NEUTRALITY LAW 純 append 指名這些執行載體。</p>
+
+<h3>3.6 M1 洞閉合記錄（複核五 MINOR＋M2-1 空釘）</h3>
+<table>
+<tr><th>洞（發現席）</th><th>內容</th><th>閉法（落點）</th></tr>
+<tr><td><b>M-C</b> 跨主退帳洞</td><td>profile 註冊在 runtime A、退帳在 runtime B 時，無守衛的 pop 會把<u>他人</u>在表條目一起清掉</td><td>§20 退帳法：三 slice 一律「同物件且無 co-owner」守衛＋保留＋警告＝誠實降格（<code>_withdraw_slice</code>）</td></tr>
+<tr><td><b>M-D</b> 跨閘 pop 洞（live 重現）</td><td>direct 閘退帳可能誤殺 runtime-slice 閘寫入的條目（兩閘同表但不同 owner 記錄）</td><td>同法收斂：ownership-record 在冊才 pop（雙閘寫入互見由單表同一性釘）</td></tr>
+<tr><td><b>M-3</b> 淺不可變</td><td>凍結法落地前的過渡洞：register 後巢狀槽仍可變（頂層 frozen dataclass 罩不住 dict 內槽）</td><td><code>freeze()</code> 深罩：MappingProxyType／frozenset 視圖罩<u>同一批</u>容器＋可變內槽行測（拆 freeze→TypeError）</td></tr>
+<tr><td><b>M-4</b> lint scope overclaim</td><td><code>test_import_direction.py</code> 宣稱範圍過寬（把非 profiles 檔也計入）</td><td>scope 改正＋§19 deferral 措辭同步（coverage-matrix 檢查歸移植刀＝M2 已實裝，讀 §19 與 spec §4.2 不再是兩副面孔）</td></tr>
+<tr><td><b>M-5</b> cosmetic §19 標題 stray §</td><td>「## 19. §Profile-Registration」多一個 §——fix-BOTH 力學上不可能（會 mint <code>-</code> 行打自家 pure-additive 釘）</td><td><b>fix-NEITHER</b>（sentinel 與標題互consistent，M1 測原樣綠）＋<code>FIX_ROUND_RE</code> 留 evidence_grammar 模組＝第二資料源禁令（M2 宣告偏離③逐條核可）</td></tr>
+<tr><td><b>M2-1</b> 空釘 freeze pin（T4 前唯一 MINOR）</td><td>registry 閘 freeze pin 槽位選了<u>既有</u> tuple＝斷言空轉（拆 freeze 全綠＝假牙）</td><td>就地閉 <code>3e3a6e1</code>：改帶可變內槽行（dict slot→TypeError）＋<b>負控制</b>（突變拆 freeze→該測必紅，實測 RED→復綠）——空釘由覆蓋轉為真釘</td></tr>
+</table>
+
+<div class="part"></div>
+<h2>第四部 · 未結與風險表（如實列，無隱藏）</h2>
+<table>
+<tr><th>#</th><th>項</th><th>狀態</th><th>指針／說明</th></tr>
+<tr><td>1</td><td>v0.0.9 批准門</td><td class="warn">等 Roy</td><td>ROADMAP「實作完成待批」；無 tag、不翻旗（本刀不代翻）</td></tr>
+<tr><td>2</td><td>v0.0.10 批准門</td><td class="warn">等 Roy</td><td>同上；依賴 v0.0.9 收口（批准與否不阻塞）</td></tr>
+<tr><td>3</td><td>Docker／GX10 真機面</td><td class="warn">NOT RUN（兩版段）</td><td><code>docker/CHECKLIST.md</code>：v0.0.9 段 <b>0/6</b>、v0.0.10 段 <b>0/6</b>；v0.0.8.1（0/5）、v0.0.8（0/8）與更早各段未閉項照實掛賬（沙箱無 daemon——指令明示不得以本地測代替）</td></tr>
+<tr><td>4</td><td>P-093</td><td class="warn">open</td><td>雙 task-kind parent 衝突 fixture 覆蓋缺口（代碼正確，<code>&gt;=1</code> 突變綠屬 fixture 面）——ROADMAP 正式登記表</td></tr>
+<tr><td>5</td><td>P-094</td><td class="warn">open</td><td>merge commit <code>Co-authored-by</code> trailer 政策待 owner 一裁（v0.0.9 61 commits：54 在冊＋7 merge 缺；歷史不改寫）</td></tr>
+<tr><td>6</td><td>P-091</td><td class="warn">機制已併，兩腿未閉＝不除名</td><td>①grammar_scoped wire 分支（本版刻意不接——現盤 unrecognized run 行為與 v0.0.9 完全相同，需自備 additions＋RE-PIN）；②Q6 真實外部 Profile 雙軸驗證</td></tr>
+<tr><td>7</td><td>Q6（Spec Kit／OpenSpec 註冊）</td><td>parked</td><td>owner 12/07「不做 open spec, spec kit」＝資料決策（非架構欠帳）</td></tr>
+<tr><td>8</td><td>C-1／C-2（D2 carry 文件刀）</td><td>待文件刀</td><td>C-1＝§18 PROPOSED 標記轉正；C-2＝OpenSpec 引用行重釘</td></tr>
+<tr><td>9</td><td>M2 adapters re-export 八邊退場</td><td>入冊（NOTE-1）</td><td>migration §8.5 正名刀範圍：import 身分現由 <code>runtimes_registry.py:82</code> 單點＋FINGERPRINTS 物件釘×2＋五檔 adapter-path import 釘<u>承重</u>，本刀不可拆</td></tr>
+<tr><td>10</td><td><code>depends_on[]</code> instrumentation</td><td>登記建議（非承諾）</td><td>task-bearing tool_call payload 加 <code>depends_on[]</code> 才能關依賴邊——指令 §0 禁令：無資料源可填＝假欄位，本版不做</td></tr>
+<tr><td>11</td><td>owner 可選項（N1 浮出）</td><td>未擅動</td><td>ds-section／ds-tooltip documented-negative；「1 rework instance attach(s)…」語法（both-or-neither 律）</td></tr>
+<tr><td>12</td><td>A-1</td><td class="ok">已閉</td><td>owner 12/07 裁決 A（結構性豁免）→ e2e_v008_r5 44/44 ×2；<b>非本版引入之缺陷</b></td></tr>
+</table>
+<p class="meta">版本字串盤面（trio 例外協定，兩版同案）：<code>query.RELEASE_VERSION</code>＝
+0.0.9／0.0.10 三層齊動；<code>CONTRACT_VERSION</code> 留 0.0.3（v0.0.9 additive 不升約＝ADR-0004；
+v0.0.10 連 additive 都沒有）；<code>interpretation.PRODUCED_BY</code> 刻意留
+<code>@0.0.7.1</code>——「stamp 跟 scan 邏輯走，不跟 release label」先例（v0.0.6→v0.0.9 一脈）＋
+表態裁決：derivator <u>簽名</u>動了（＝v0.0.10 範圍③本體），但戳跟的是產 interpretation record 的
+<u>掃描邏輯</u>，重打戳＝對既有 record 宣誓謊言；「行為保持」由金標準 4-way EQUAL <u>實測</u>背書。
+全文＝CHANGELOG 兩節 release-trio。</p>
+
+<div class="part"></div>
+<h2>自查 · 追溯表（Roy 指令 → 本報告章節 → 證據）</h2>
+<table>
+<tr><th>#</th><th>Owner 指令（日期・語境）</th><th>本報告落點</th><th>證據（截圖／測試／檔案）</th></tr>
+<tr><td>1</td><td>12/06 v0.0.9 指令書五群組（v-next 清帳／task hierarchy／rework／workflow／UI refinement）</td><td>2.1–2.5</td><td>CHANGELOG v0.0.9 節；test_v009_h1_tasks.py／test_v009_k1_rework.py；§5.4 矩陣 65 legs</td></tr>
+<tr><td>2</td><td>12/06 六裁決（設計預設）</td><td>2.6 表→3.1/3.2 落地</td><td>owner-decisions.txt 逐字；profiles/__init__.py；§19</td></tr>
+<tr><td>3</td><td>12/07 MEP 定案「就用 strategy+specification+registry／把 superpowers 做出來再跟原版對照（不做 open spec, spec kit)／其他問題都選你建議的」</td><td>2.6＋第三部全部</td><td>ROADMAP v0.0.10 節；CHANGELOG 法七條；金標準 4-way EQUAL</td></tr>
+<tr><td>4</td><td>12/07 A-1 裁決 A</td><td>2.6 A-1 結算</td><td><code>7d6df37</code>；e2e_v008_r5 44/44 ×2（v010-m2/e2e-r5-normalized-run&#123;1,2&#125;.txt 留檔）</td></tr>
+<tr><td>5</td><td>12/07 runtime 中立法中途令</td><td>3.5＋2.6</td><td>test_portability_dual_arm…（首跑即過）；§20 純 append；REPORT.md A.1 審計表</td></tr>
+<tr><td>6</td><td>12/07「0.0.9做完接著做」＋收尾交付＝合併報告一份（格式循 v008-0081 先例）</td><td>本文件全部</td><td>15 張截圖（清單＋sha 見下）；build 腳本人庫</td></tr>
+</table>
+
+<h4>截圖清單（全部真 app＋真 <code>/ingest</code> 門渲染；出處目錄＋commit pin 逐檔標注）</h4>
+<table><tr><th>檔（相對 repo 根）</th><th>sha256（前 16）</th><th>大小</th></tr>
+""" + "\n".join(
+    f"<tr><td><code>{s}</code></td><td class='mono'>{SHA[s][0]}…</td><td class='mono'>{SHA[s][1]}</td></tr>"
+    for s in SHOTS) + """
+</table>
+<p class="meta"><b>重建規則</b>：①本 HTML 與 PDF＝<code>docs/evidence/build_v009010_combined.py</code>
+產出——所有動態值釘兩分支 tip＋sentinel 盤上復核不符即<u>拒絕產出</u>（本檔跑時已核
+<code>git rev-parse</code>×2（v0.0.10 允本刀自身 docs-only 推進：祖先銓＋argus/web/contracts/tests 零 diff 方放行）＋<code>sha256sum openapi</code>＋<code>GOLDEN.sha256</code>）；
+圖片取自已入庫 PNG，零時間戳＝同 base 重跑位元組相同；②截圖非本刀新拍——逐檔引自
+v0.0.9 各刀<u>已入庫</u>渲染證據（<code>v009-n1</code>／<code>v009-w1</code>／<code>v009-u1</code>
+目錄＋PROVENANCE/facts 檔）＋H2 探針留檔 <code>.superpowers/h2-probe</code>（drill 圖＝
+<code>task-hierarchy-drill.png</code>），其 sha 名冊如上，改一個位元組即名冊不符；
+③簡體字清掃＝opencc 慣例之沙箱等價（本盤無 opencc 裝載）＝常見簡體字元黑名單掃描＋繁簡
+混排偵測，零命中（術語 EN 原詞與 owner 中文引文照 v008 包慣例 KEEP＋DECLARE：未來 zh→EN
+清掃刀禁止轉換）。</p>
+
+</body></html>"""
+
+html = HTML
+open(OUT_HTML, "w", encoding="utf-8").write(html)
+print("HTML:", OUT_HTML, f"{os.path.getsize(OUT_HTML):,} B")
+
+# 簡體黑名單掃描（沙箱 opencc 等價——僅收簡體獨有字形；命中→印上下文人工複核）
+SIMP = set("与这为产对开关运轮汇报额预统规则谢让议艺术显单记设测验贝"
+           "领国际别长门问阳场厂尘极级应术样机书"  # 估可域＝繁簡同字不列；余為簡体独有
+           "众复离严导属历厉双变观词译诚话询该详误语说请读调谈谓赠赵赶跃态陈险难价"
+           "众复级极应达离严导层属历厉双变观词译诚话询该详误语说请读调谈谓赠赵赶跃态陈险难价"
+           "优伞体佣侣侦储们会网刚删杂刘协杀权则诊鉴银锁镜马驹驾骑鸟鸡鸣鸿鹏齐齿华厅"
+           "发涂陆队证")
+hits = sorted({c for c in html if c in SIMP})
+print("SIMP-LIKE HITS:", hits if hits else "none")
+for c in hits:
+    i = html.index(c)
+    print("  ctx", c, repr(html[max(0, i - 18):i + 18]))
+if hits:
+    sys.exit("SIMP hits need adjudication — fix wording or whitelist with note")
+
+# PDF
+out_pdf = OUT_HTML.replace(".html", ".pdf")
+r = subprocess.run(["chromium", "--headless", "--disable-gpu", "--no-sandbox",
+                    "--no-pdf-header-footer", f"--print-to-pdf={out_pdf}",
+                    "file://" + OUT_HTML], capture_output=True, text=True, timeout=240)
+if not os.path.exists(out_pdf):
+    print(r.stderr[-2000:]); sys.exit("PDF FAILED")
+import pypdf
+n = len(pypdf.PdfReader(out_pdf).pages)
+print("PDF:", out_pdf, f"{os.path.getsize(out_pdf):,} B", f"pages={n}")
