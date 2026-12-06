@@ -25,7 +25,12 @@ MUTATION KNIVES this file must catch:
   (c) an over-eager mask that blanks GENUINE syntax -> the positive
       controls (test_real_* , G6, D5, test_fa3_green_*) go RED;
   (d) the claim plane demoting a dropped line -> test_d3/4 assert the
-      dropped lines never reappear as claim-only.
+      dropped lines never reappear as claim-only;
+  (e) T5b/F-B5: comment masking removed from _mask_shell_text -> the
+      test_b5_* comment rows go RED (mechanical/file-landed from comment
+      words); an over-eager comment mask that blanks from ANY `#` ->
+      the test_b5_* controls (mid-word hash, lead-before-comment,
+      hash-in-quotes) go RED — the face is pinned BOTH directions.
 """
 import json
 
@@ -285,3 +290,75 @@ def test_fa3_drop_is_not_a_demotion():
     s.ended(nxt)
     assert [l for r in s.derive() for l in r["lines"]] == []
     assert [x for x in s.derive()] == []
+
+# ==================================== F-B5 (T5b) the COMMENT costume face
+# Seat-B addendum final-B-addendum.md F-B5: a word-start `#` runs NOTHING
+# in bash to end of line — comment text is the third words-in-costume
+# channel. Pinned both directions: comment bytes declare nothing, real
+# syntax around them (mid-word hash, lead-before-comment, next-line
+# lead, hash-inside-quotes) still declares exactly what it always did.
+
+def test_b5_comment_lead_declares_nothing():
+    # B-N1: the mechanical badge bought by comment words.
+    cmd = "echo done # cleanup; task-done 5 later"
+    assert ev.script_of_command(cmd) is None
+    assert ev.script_task_n(cmd, "task-done") is None
+    s = scene()
+    s.started()
+    nxt = s.bash(1, cmd, exit_code=0)          # GREEN result: still nothing
+    s.ended(nxt)
+    assert_not_promoted(5, s)
+
+
+def test_b5_append_in_comment_declares_nothing():
+    # B-N2 (probe form + reachable form): the file-landed badge bought
+    # by comment words, grammar face AND at the door.
+    assert ev.classify_append(
+        "echo hi > /tmp/x # note Task 1: complete >> " + LEDGER) is None
+    cmd = 'echo hi # docs; echo "Task 1: complete" >> ' + LEDGER
+    assert ev.classify_append(cmd) is None
+    s = scene()
+    s.started()
+    nxt = s.bash(1, cmd, exit_code=0)
+    s.ended(nxt)
+    assert_not_promoted(1, s)
+
+
+def test_b5_comment_after_separator_lead_declares_nothing():
+    # bash word-end variant of B-N1: `;#` still opens a comment.
+    assert ev.script_of_command("echo x;# hi; task-done 5") is None
+    assert ev.script_of_command("# run task-done 5 later") is None
+
+
+def test_b5_hash_mid_word_stays_syntax_control():
+    # B-N3: `a#b` is NOT a comment (bash: # must start a word) — the
+    # real lead after it still promotes. Kills an over-eager mask that
+    # blanks from ANY #.
+    cmd = "echo a#b; task-done 5"
+    assert ev.script_of_command(cmd) == "task-done"
+    assert ev.script_task_n(cmd, "task-done") == 5
+    s = scene()
+    s.started()
+    nxt = s.bash(1, cmd, exit_code=0)
+    s.ended(nxt)
+    assert st_for(5, s) == "mechanical"
+
+
+def test_b5_real_lead_before_or_below_comment_stands_control():
+    # The comment ends at NEWLINE and only swipes the TAIL: evidence
+    # declared before the `#`, or on the next line, keeps matching
+    # verbatim (kills any mask that let comments eat real syntax).
+    assert ev.script_of_command("echo hi; task-done 5 # trailing note") \
+        == "task-done"
+    assert ev.script_of_command("echo x # note\ntrue && task-done 2") \
+        == "task-done"
+    assert ev.classify_append(
+        'echo "Task 1: complete" >> ' + LEDGER + " # appended") is not None
+
+
+def test_b5_hash_inside_quotes_is_not_a_comment_control():
+    # B-N9 family: a `#` living inside a quoted region never opens the
+    # comment channel — the real lead after the quote still promotes.
+    assert ev.script_of_command(
+        'git commit -m "v2 #1" && bash scripts/task-done 3') == "task-done"
+
