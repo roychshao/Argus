@@ -178,6 +178,50 @@ export interface ArtifactEntry {
   occurrences: ArtifactOccurrence[];
 }
 
+// v0.0.8.1 T2 additive read model (contracts/argus.openapi.yaml
+// SddTaskEvidence/SddEvidenceLine/SddScriptRun — AMENDMENT 2026-12-05,
+// OWNER-approved; design 2026-12-05-argus-v0081 §2.3). SHAPES ARE
+// VERBATIM FROM THE CONTRACT: keys, enums and required lists mirror
+// components/schemas one-for-one (additionalProperties:false on every
+// object), sddEvidenceModel.test.ts face-pins each key set. Evidence
+// tiers (semantic-pipeline §15): mechanical == registered SDD script +
+// GREEN result pairing; file-landed == an observed write/append on a
+// contract path carrying a ledger line; claim-only == assistant prose
+// alone — self_reported, never promoted (ADR-0002). ABSENT
+// `sdd_evidence` == no methodology carrier observed (iron law 2 — an
+// empty list never ships on the wire; a present key always has >=1
+// observation or script invocation somewhere).
+export interface SddEvidenceLine {
+  kind: "task-complete" | "fix-round" | "ruling" | "parked" | "final-review"
+  | "minor-deferred" | "ledger-identity";   // the 7 grammar rows
+  text: string;                             // VERBATIM matched line
+  text_digest: string;                      // sha256 hex, cross-channel id
+  strength: "file-landed" | "claim-only";
+  path?: string | null;                     // carrier path; prose == null
+  event_id: string;
+  raw_ref?: string;
+  ts?: string | null;
+}
+
+export interface SddScriptRun {
+  script: "task-done" | "task-brief" | "task-start" | "review-package"
+  | "sdd-workspace";                        // the 5-name registry
+  task_n?: number | null;                   // command grammar ONLY
+  green: boolean | null;                    // null == outcome never observed
+  exit_code?: number | null;
+  event_id: string;
+  result_event_id?: string | null;          // null == call never answered
+  raw_ref?: string;
+  ts?: string | null;
+}
+
+export interface SddTaskEvidence {
+  task_n: number | null;                    // null == run-level record
+  status: "mechanical" | "file-landed" | "not_observed";
+  lines: SddEvidenceLine[];                 // derivation seq order
+  script_runs: SddScriptRun[];
+}
+
 export interface VerificationHint {
   hint: string;           // open value space (test-observed / vcs-observed today)
   event_id: string;
@@ -254,6 +298,13 @@ export interface RunDetail {
    *  one edge was derived — ABSENT == nothing observed (iron law 2: an
    *  empty list never ships). */
   relations?: RelationEdge[];
+  /** v0.0.8.1 T2 additive (openapi RunDetail.sdd_evidence; design
+   *  §2.3): the SDD evidence rail for evidence-grammar registered runs.
+   *  Appears ONLY when the methodology resolves to a registered
+   *  evidence grammar AND >=1 carrier/script invocation was observed —
+   *  ABSENT == recognized run, zero evidence observations (honest
+   *  quiet, never an error); an EMPTY ARRAY NEVER SHIPS. */
+  sdd_evidence?: SddTaskEvidence[];
 }
 
 export interface CanonicalEvent {

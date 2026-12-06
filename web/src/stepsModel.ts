@@ -303,6 +303,28 @@ function ms(iso: string | null | undefined): number | null {
   return Number.isNaN(v) ? null : v;
 }
 
+/** THE occurred_at window law (v0.0.8.1 T2 extraction, design §5.3 /
+ *  backend twin query.py _artifact_stage): the FIRST phase in RAIL order
+ *  whose [start,end] contains ts claims it. V-T (N-3): spans are RAW
+ *  lexicographic stamps — an inverted span e<s matches NOTHING, which IS
+ *  the §7.1 law (INVALID never claims membership). null ts / null span /
+ *  outside-every-span -> null == unassociated, never a guessed phase.
+ *  hintRows and the SDD evidence rail read THIS one carrier — no second
+ *  time-guessing implementation may exist. */
+export function phaseForTs(
+  ts: string | null | undefined,
+  phases: RailPhase[] | null,
+): string | null {
+  const t = ms(ts);
+  if (t === null || !phases) return null;
+  for (const p of phases) {
+    const s = ms(p.span?.start);
+    const e = ms(p.span?.end);
+    if (s !== null && e !== null && t >= s && t <= e) return p.phase;
+  }
+  return null;
+}
+
 /** Group verification hints by phase-span containment (design §5.3): a hint
  *  whose ts falls in [start,end] of a phase (first match in RAIL order —
  *  overlapping spans are the backend's fact, we do not arbitrate) rides that
@@ -317,22 +339,7 @@ export function hintRows(
   const associated: HintRow[] = [];
   const unassociated: HintRow[] = [];
   for (const hint of hints) {
-    const t = ms(hint.ts);
-    let phase: string | null = null;
-    if (t !== null && phases) {
-      for (const p of phases) {
-        const s = ms(p.span?.start);
-        const e = ms(p.span?.end);
-        // V-T (N-3, chronology note): the spans are RAW lexicographic
-        // min/max stamps — with mixed offsets an inverted span (e < s)
-        // matches NOTHING here, which IS the §7.1 law (INVALID never
-        // claims membership); the hint rides 未關聯 honestly.
-        if (s !== null && e !== null && t >= s && t <= e) {
-          phase = p.phase;
-          break;
-        }
-      }
-    }
+    const phase = phaseForTs(hint.ts, phases);
     (phase !== null ? associated : unassociated).push({ hint, phase });
   }
   return [...associated, ...unassociated];
