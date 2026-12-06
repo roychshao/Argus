@@ -1,0 +1,8 @@
+pytest-run1: 1120 passed, 3 skipped in 253.97s (0:04:13)
+pytest-run2: 1120 passed, 3 skipped in 283.46s (0:04:43)
+pytest-runs-identical: yes
+golden-after1: GOLDEN-SHA256 e4b868bc2fc46ba7d3cc7d2b4f39b399f046bf5f84524932deed5086826084e9
+golden-after2: GOLDEN-SHA256 e4b868bc2fc46ba7d3cc7d2b4f39b399f046bf5f84524932deed5086826084e9
+golden-after-x2-equal: yes
+golden-vs-committed-equal: yes
+GATES2-DONE
