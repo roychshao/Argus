@@ -302,3 +302,37 @@ semantic-pipeline 僅 §14 append。本節收只有真機才能關掉的項：
 
 Status：**NOT RUN**（0/8，其中 redesign 增補 3 項）— 全項待 Roy host 執行；v0.0.7.1 清單（0/5）與
 更早各段未閉項照實掛賬，本版不宣稱解掉。
+
+
+## v0.0.8.1 後續驗證清單（產出未執行 — Docker/GX10 NOT RUN by directive）
+
+本版改動：純 READ 面——query-time SDD 證據衍生（`evidence_grammar`＋
+`steps.derive_sdd_evidence`）＋RunDetail additive `sdd_evidence`（openapi
+RE-PIN `041871c0…`，required 清單零動）＋semantic-pipeline §15 append＋
+rail tier chips／drawer 證據清單＋sdd_home 合成語料＋release trio
+0.0.8.1；events／collector／storage／interpretation／ingest／sse／
+normalizers 位元組零動（對 lineage base `ea8ec66`）。本節收只有真機
+才能關掉的項：
+
+1. **版號抽審**：`docker compose -f docker/compose.yml up --build` →
+   側欄 InstanceInfo 顯示 **0.0.8.1**、`contract_version` 仍 **0.0.3**
+   （additive 不升約——ADR-0004）、interpretation `produced_by` 仍
+   `argus-backend/interpretation@0.0.7.1`（本版 scan 邏輯零動——由來見
+   CHANGELOG v0.0.8.1 release-trio 節；非版號漂移）。
+2. **真 home 證據面**：host 真 Hermes home（含實際
+   `.superpowers/sdd/<plan>/` ledger 的 superpowers run）經正門匯入 →
+   rail chip 分級與 ledger 實態一致；drawer 每一證據行可展開到承載它的
+   raw event 逐字行（本倉自己的 v0.0.8.1 ledger 就是現成語料）。沙箱
+   語料為合成時鐘，真庫 offset／worker 差異的面只能在此項關。
+3. **變裝命令真語料回歸**：host session 中凡有 `git commit -m
+   '...task-done...'`／`grep -rn task-done` 字样的 run → 證據面
+   mechanical 零升格（F-T1-R1 變裝法的真料防退釘；沙箱由 famB 釘）。
+4. **重放冪等真機面**：同 dataset-id 重匯 → evidence face 逐位元組
+   等值、canonical rows digest 穩定（沙箱 E 腿的真機同款）。
+5. **UI 真渲染面**：drawer-open 於 1440/1280/1000/768/390 五視窗幾何
+   復測（碰撞 0／overflow 0）＋touch law ≥40px＋三級 chip shape+word
+   雙編碼肉眼覆核；非 superpowers run 與 recognized-零證據 run 的誠實
+   空態各一屏截圖存證。
+
+Status：**NOT RUN**（0/5）— 全項待 Roy host 執行；v0.0.8 清單（0/8）與
+更早各段未閉項照實掛賬，本版不宣稱解掉。

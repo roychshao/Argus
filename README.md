@@ -266,6 +266,44 @@ empty says no runs match, with `Clear filters`. The duration card shows
 trends ledger shows `unbucketed n` only when runs fell outside every
 bucket — a key the server never asserted adds nothing.
 
+### SDD evidence grounding (v0.0.8.1)
+
+For a `superpowers` run, every completion claim now answers to
+**file + line + event, or honestly reads not observed**. The evidence law
+(owner 12/05): what an agent SAYS is not evidence — what a superpowers
+skill LANDS in a contract file is. A query-time derivation
+(`argus/steps.derive_sdd_evidence`, grammar in the pure table
+`argus/evidence_grammar.py` — paths, ledger-line shapes, the 5-script
+registry, both write channels) grades each observation into one of three
+strengths and ships them as the OPTIONAL `sdd_evidence` face of RunDetail:
+
+- **mechanical** — a registered SDD script (`task-done`, `task-brief`,
+  `task-start`, `review-package`, `sdd-workspace`) invoked at a command
+  segment lead AND paired with a GREEN result. The script name merely
+  QUOTED inside another command (`git commit -m '...task-done...'`,
+  `grep -rn task-done`) declares NOTHING — words wearing a command
+  costume never promote.
+- **file-landed** — a write tool or an append command (`cat`/`tee`/
+  `printf`/`echo >>`, `tee -a`) whose target matches a contract path and
+  whose VERBATIM bytes carry a ledger line (`Task N: complete`,
+  `fix round 1/5`, `Ruling:`, `Final review: self-review`, …).
+- **claim-only** — the same shape found ONLY in assistant prose: rendered
+  visibly, graded `not observed`, never promoted (ADR-0002).
+
+On the rail, each node carries tier chips (solid anchor = mechanical,
+hollow anchor = file-landed, warning triangle = claim/not-observed —
+shape + word, never color alone); the drawer lists per-task evidence
+lines VERBATIM, each expanding to the raw event that carried it. A
+claim and the ledger disagreeing render DUAL — both ship, no cause
+attribution. Absent evidence is an ABSENT key, never `[]`: a
+non-superpowers run and a recognized-but-silent run each get their own
+honest empty. Non-goals: no filesystem existence checking, no reading
+verdict semantics, no chat NLP. Corpus:
+`fixtures/synthetic/sdd_home/` (five families, front-door only);
+acceptance walker: `.superpowers/sdd-v0081/e2e_v0081.py` (two
+consecutive byte-identical green runs). Release label **0.0.8.1** (trio;
+`contract_version` stays 0.0.3 — additive, ADR-0004).
+
 ### Demo dataset generator (v0.0.4 T4)
 
 `python -m argus.demo seed [--store PATH] [--count N] [--seed S]`
