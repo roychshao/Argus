@@ -85,9 +85,9 @@ def create_app(store: Store, bus: EventBus | None = None) -> FastAPI:
         bus.bind_loop(asyncio.get_running_loop())
         yield
 
-    # v0.0.9 T4 release label — trio (query.RELEASE_VERSION + here +
-    # tests/test_backend_api.py), same convention as v0.0.4-v0.0.8.1.
-    app = FastAPI(title="Argus backend", version="0.0.9", lifespan=lifespan,
+    # v0.0.10 T4 release label — trio (query.RELEASE_VERSION + here +
+    # tests/test_backend_api.py), same convention as v0.0.4-v0.0.9.
+    app = FastAPI(title="Argus backend", version="0.0.10", lifespan=lifespan,
                   docs_url=None, redoc_url=None, openapi_url=None)
     # v0.0.6.1 fix — cross-origin datasource reads (ROADMAP principle 5:
     # "Datasource-driven Dashboard: 一個 Dashboard 可連多個 Argus

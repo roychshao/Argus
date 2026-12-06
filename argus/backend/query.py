@@ -138,7 +138,31 @@ CONTRACT_VERSION = "0.0.3"
 #: byte-identical, and interpretation.py's sole steps entry point is
 #: classify_recognition — untouched). "The stamp rides the scan logic,
 #: not the release label" (v0.0.6/0.0.7.1/0.0.8/0.0.8.1) applies verbatim.
-RELEASE_VERSION = "0.0.9"
+#: v0.0.10 T4 (this blade): 0.0.9 -> 0.0.10; contract key STAYS 0.0.3
+#: (MEP Phase 1 is wire-neutral by design — argus.openapi.yaml,
+#: argus/events.py and collector/ carry ZERO diff vs the v0.0.9 branch
+#: tip aca2438 (v0.0.9 tag NOT cut — awaiting Roy); git-diff proof cited
+#: in the CHANGELOG v0.0.10 section. No RE-PIN: sentinel unchanged).
+#: storage.py AND interpretation.py carry ZERO diff vs the same base ->
+#: PRODUCED_BY deliberately STAYS
+#: @0.0.7.1: v0.0.10 moved NO interpretation scan logic. The two stamp
+#: entry points are untouched (interpretation.py's sole steps entry is
+#: classify_recognition; the module diff vs v0.0.9 is 0 lines); the
+#: steps.py diff is confined to the query-time derive_sdd_evidence face
+#: — a keyword-only methodology=None parameter whose default binds THE
+#: SAME module-table rows as every pre-port call site (byte-identical by
+#: construction) — plus the read-time gate evidence_plane_open; neither
+#: is ever stored nor part of a revision comparison tuple, exactly the
+#: v0.0.8.1 derive_sdd_evidence precedent. The derivator SIGNATURE moved
+#: (an adaptation-point parameterization per contracts §20), but the
+#: STAMP rides the scan LOGIC that produces interpretation records — the
+#: scan did not move, so re-stamping would lie about record provenance
+#: (older records were not produced by different logic). The M2 wire
+#: golden (docs/evidence/v010-m2/, 4-way byte-EQUAL) proves the whole
+#: port is behavior-preserving. "The stamp rides the scan logic, not
+#: the release label" (v0.0.6/0.0.7.1/0.0.8/0.0.8.1/0.0.9) applies
+#: verbatim.
+RELEASE_VERSION = "0.0.10"
 
 #: raw_ref grammar, storage-policy §1/§2
 _RAWREF_PREFIX = "raw://"

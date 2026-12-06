@@ -358,6 +358,37 @@ movement (CHANGELOG v0.0.9; the interpretation stamp deliberately stays
   Release label **0.0.9** (trio; `contract_version` stays 0.0.3 —
   additive, ADR-0004).
 
+### Methodology Evidence Profiles — architecture convergence, Phase 1 (v0.0.10)
+
+The methodology layer becomes data: one **Profile** per methodology
+(a pure-Python module of six typed blocks — meta / identity / grammar /
+workflow / conformance / gating — validated at register time, frozen after,
+zero runtime schema validator) rides the registry as its **sixth slice**,
+alongside fingerprints and workflows. The live table is
+`argus.profiles.PROFILES` — both registration doors (direct and
+runtime-slice) land in the SAME object, single source of truth (contract
+§19/§20). The first full profile is **superpowers, ported**: all adapter
+grammar rows moved into `argus/profiles/superpowers.py`, the read faces now
+resolve methodology-keyed grammar rows at exactly ONE adaptation point
+(`steps._evidence_view`), and the derivator takes an explicit `methodology=`
+parameter whose default keeps every pre-existing call site byte-identical.
+The port's behavior-preservation claim is measured, not asserted: the same
+corpus replayed before vs after through 44 wire endpoints hashes
+**4-way byte-EQUAL** (`docs/evidence/v010-m2/`, `e4b868bc…084e9`), with a
+no-scrub attack showing the only raw diffs are the two declared volatile
+fields. An owner mid-knife law was met too: profiles are **runtime-neutral
+BY LAW** — a reflective matcher audit plus a dual-arm portability golden
+prove zero runtime tokens in any matcher field. Zero-diff everywhere that
+matters: OpenAPI, events, collector, storage, interpretation and
+normalizers are byte-untouched vs the v0.0.9 line, contracts grew only by
+appending §19/§20 — so **no RE-PIN**, and the interpretation stamp
+deliberately stays `@0.0.7.1` (no scan logic moved; ruling in CHANGELOG).
+Withdraw law, freeze law and the two-door single-table proof are each
+mutation-tested; the M2 review's one MINOR (a vacuous freeze pin) was
+closed with mutable-slot rows plus a negative control that turns RED when
+freeze is removed. Release label **0.0.10** (trio; `contract_version`
+stays 0.0.3).
+
 ### Demo dataset generator (v0.0.4 T4)
 
 `python -m argus.demo seed [--store PATH] [--count N] [--seed S]`

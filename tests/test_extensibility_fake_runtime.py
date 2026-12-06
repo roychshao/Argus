@@ -125,7 +125,11 @@ from fixtures.fakeruntime import runtime as fake
 STORAGE_BASE_SHA256 = (
     "aa00a7e6f8397cf2b4d379414da56aef32435ff525d8415a653146a2493d6723")
 APP_BASE_SHA256 = (
-    "d1d73847ae30ff4f230a712ac01f62f6af9c1d7135f1943a9679106e5cd19590")
+    # v0.0.10 T4 release trio: re-pinned to the blob carrying the
+    # version="0.0.10" label edit (same one-line channel as v0.0.4-v0.0.9);
+    # route roster and all behaviour untouched — zero diff otherwise vs
+    # the v0.0.9 branch tip.
+    "e70d78ea51d782244134aba802f52ed5aeb7c17b3b15d81c9779612c7b06375a")
 
 
 @pytest.fixture

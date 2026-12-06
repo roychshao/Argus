@@ -228,13 +228,33 @@ Owner brief v0.0.7.1.1 評估 Kev-0.8B/4B 能否取代決定性規則做證據�
 - **Acceptance**:任一 superpowers run 可回答「Task N 號稱完成——支撐它的是哪個檔案的哪一行、由哪個事件觀察到」；無檔案承載處必標 not_observed；mutation 釘（抽樣改 ledger 語法→對應徽章 RED）。
 - **Exit Criteria**:Roy 核准交付（tag 本地，無 remote）。開工前先交設計＋implementation plan 經 Roy 確認（§9 慣例）；本版範圍動 superpowers adapter 描述子＋讀取衍生層，collector/Event Protocol 紅線不動。
 
-### v0.0.10 — Methodology Architecture Convergence（MEP Phase 1：Strategy+Specification+Registry）【planned — owner 12/07 裁決定案】
+### v0.0.10 — Methodology Architecture Convergence（MEP Phase 1：Strategy+Specification+Registry）【實作完成待批 — M1＋M2 刀群完成，金標準 4-way byte-EQUAL；收尾刀 T4 12/07——不翻旗、不 tag、不 merge，批准門在 Roy】
 
 - **依賴**：v0.0.9 收口（批准與否不阻塞規劃；修復期 rebase-on-fixes）。**設計基底**＝Strategy + Specification + Registry（SPL 變異紀律；「Hybrid」一詞退場）；canonical 判準與觸碰清單＝`docs/architecture/methodology-migration.md` §6-§8＋評估雙冊（`docs/evidence/argus-mep-architecture-evaluation.pdf`）。
 - **範圍（owner 令）**：①profile 機制落地（純 Python 模組＋列舉式 typed slots，無 runtime schema 驗證器）；②**superpowers 移植成首個完整 Profile**，驗收＝同語料新舊 wire JSON **逐位元組等值金標準**（原版實測對照，非宣稱）；③grammar↔methodology 綁定一等公民（derivator 方法論參數化——§1.1 雙向陷阱的強制修復）；④P-092 sequences＝顯式宣告变异點（設計入冊、實作待零產物方法論需求）；⑤指紋註冊權限單點化（profile identity 段為权威，RuntimeSpec.fingerprints 橋接）。
 - **不做**：OpenSpec／Spec Kit 註冊（Q6＝資料決策，暫緩）；YAML/TOML loader；任何外部作者介面。
 - **紅線**：Event Protocol／collector／storage DDL 零動；contracts additive＋RE-PIN；v0.0.9 全部釘零流失；三平面法（ADR-0006）為憲法位階。
 - **Exit Criteria**：金標準等值證據＋雙席覆核＋交付報告，等 Roy——不翻旗、不 tag、不 merge。**收尾交付（owner 12/07 令）＝v0.0.9＋v0.0.10 合併報告一份（含兩版功能/機制/截圖，格式循 argus-v008-0081-combined-report 先例，PDF）。**
+- **進度（12/07，T4 收尾刀）— 刀群 M1→M2 全數完成，實作完成待批**：
+  M1 `67313f7`→merged `b1bccd4`（profile 機制：六塊 typed slots＋register-time
+  lint＋registry 第 6 片＋§19 純 append）；M2 `da80ee5`+`864839b`+`3173e1d`→
+  merged `bc628de`（superpowers 全移植＋金標準 4-way byte-EQUAL
+  `e4b868bc…084e9`＋derivator 參數化＋§20＋runtime 中立雙臂實證）；M2 覆核
+  **PASS**，唯一 MINOR（M2-1 空釘 freeze pin）就地閉 `3e3a6e1`（可變內槽行＋
+  負控制）。覆核結算：M1 **APPROVE WITH MINORS**（M-C/M-D 雙閘 withdraw 兩洞、
+  凍結淺不可變、lint scope——全數併 M2 閉）。盤上 pytest **1123 passed＋0
+  skipped** ×2 定讞／vitest **971**／tsc 0／build 綠 423.16 kB（web 零 diff）；
+  e2e trio v0081 30／v5 23／r5 44 legs 各 ×2（本刀復跑留檔
+  `.superpowers/sdd-v010/`）。紅線＝openapi/events/collector/storage/
+  interpretation/ingest/sse/normalizers 對 v0.0.9 分支 tip `aca2438` 位元組
+  零動；contracts 純 append §19/§20＝免 RE-PIN；**PRODUCED_BY 刻意留
+  @0.0.7.1**（scan 邏輯零動——derivator 簽名＝讀取期適配點參數化，預設
+  位元組等值；裁決全文見 CHANGELOG v0.0.10 release-trio 節）。
+  **未結**：Docker/GX10（CHECKLIST v0.0.10 段 0/6 NOT RUN）；
+  P-091 grammar_scoped wire 分支（§20 自宣告留待後刀）；P-092 `sequences`
+  槽實作（設計已入冊）；P-093/P-094 登記表開著。交付報告＝
+  `docs/evidence/argus-v010-delivery-report.md`；收尾交付（合併報告）為
+  下一刀。
 
 ### v-next — Carry-forward 觀察正式登記（formal register）
 
@@ -244,6 +264,14 @@ Owner brief v0.0.7.1.1 評估 Kev-0.8B/4B 能否取代決定性規則做證據�
 - **P-091（owner 12/07 裁決：併入 **v0.0.10**＝Strategy+Specification+Registry 移植刀群；本節原凍結令解除、改由 v0.0.10 節治理）**：grammar_scoped 閘拓寬＋Profile loader 代碼階段——實裝 ADR-0006/§18 裁決2（unrecognized run 依註冊 grammar 呈現觀測欄），細目=`docs/architecture/methodology-migration.md` §7(a)/§8。排程＝v0.0.9 結算（W1→U1→F1）之後的插版（.1 慣例，版本號定案待 owner）；Q6 已由 owner 12/06 定向＝要註冊真實外部 Profile（非僅 fixture），且明示**不在 v0.0.9 範圍**——收編為 P-091 出口條件（loader 需一份真實 profile 走通雙軸才算驗證）；人選（Spec Kit／OpenSpec）待 owner 以其工作流實際載體定案。
 
   結案標準同 v0.0.8 紀律：每項收編時以 commit＋test 雙證據從本節除名。
+
+- **P-091 進度（v0.0.10 T4，12/07）**：**機制部分已併入 v0.0.10**——profile
+  loader／typed slots／register 校驗＝M1（`67313f7`→merged `b1bccd4`，§19），
+  讀取面單適配點＋§20 read/withdraw/freeze 三法＝M2（`bc628de`）。**未閉**：
+  ①`grammar_scoped` §7(a) wire 分支——§20 明文自宣告「belongs to the P-091
+  knife with its own wire additions and RE-PIN」，本版刻意不接（金標準＝wire
+  零動）；②Q6 真實外部 Profile 註冊雙軸驗證——v0.0.10「不做」項（owner 暫緩，
+  人選待定）。本項**除名待** ①②兩腿以 commit＋test 雙證據落地。
 
 | 編號 | 觀察項 | 現盤落點（已復核存在） | 來源 | 收編方向 |
 |---|---|---|---|---|
@@ -258,6 +286,10 @@ Owner brief v0.0.7.1.1 評估 Kev-0.8B/4B 能否取代決定性規則做證據�
   - **Seat B MINOR-3（登記紀律：散文 carry 未入表）結案**＝P-093 入表本身（見上）。
 
 - **P-092（owner 12/07：併入 v0.0.10＝顯式宣告的 variability point，移植刀群內設計，不留無名 DSL 洞）**：grammar 段增 `sequences` 槽（事件類偏序規則，載體＝Canonical Event Protocol）——零標準產物方法論（純 TDD）的可觀測路徑；範圍＝profile contract 規格 rev（文件）＋loader 校驗（代碼，併 P-091）＋§18 措辭核對；明細=`docs/architecture/methodology-migration.md` Q7。
+  **進度（v0.0.10 T4，12/07）＝設計已入冊**（v0.0.10 節範圍④＋§19 六塊
+  grammar 段無 sequences 槽之現狀如實承載——零產物方法論目前仍走
+  Canonical Event 一般視圖）；**實作未起**，觸發條件（零產物方法論需求
+  出現）未成立，本項維持開放。
 
 - **除名記錄（v0.0.9 刀 N1，12/06，branch `v0.0.9-n1`）**——結案標準 commit＋test/渲染雙證據逐項核實後除名：
   - **M-B4** 除名：修復 `a7aeef4`（`{" "}` 載體＋註解）；測試 `web/src/views/SuperpowersWorkflow.test.ts`

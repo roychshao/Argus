@@ -376,3 +376,39 @@ events／collector／storage／interpretation／ingest／sse／normalizers
 
 Status：**NOT RUN**（0/6）— 全項待 Roy host 執行；v0.0.8.1 清單（0/5）、
 v0.0.8 清單（0/8）與更早各段未閉項照實掛賬，本版不宣稱解掉。
+
+## v0.0.10 後續驗證清單（產出未執行 — Docker/GX10 NOT RUN by directive）
+
+本版改動＝純架構面（MEP Phase 1）：`argus/profiles/` 封裝（六塊 typed
+slots＋register-time validate＋freeze）＋registry 第 6 slice＋superpowers
+移植成首個完整 Profile（derivator `methodology=` 參數化、單適配點
+`steps._evidence_view`、§20 read/withdraw/freeze 三法）。openapi／events／
+collector／storage／interpretation／normalizers 對 v0.0.9 分支 tip
+`aca2438`（v0.0.9 tag 未切——待 Roy 批）**位元組零動**；contracts 純
+append §19/§20＝免 RE-PIN。金標準＝fixture 語料 44 端點 4-way byte-EQUAL
+（`e4b868bc…084e9`，`docs/evidence/v010-m2/`）。本節收只有真機才能關掉的項：
+
+1. **版號抽審**：側欄 InstanceInfo 顯示 **0.0.10**、`contract_version`
+   仍 **0.0.3**、interpretation `produced_by` 仍
+   `argus-backend/interpretation@0.0.7.1`——**刻意不 bump 之裁決**（本版
+   未動 scan 邏輯，derivator 參數化＝讀取期適配點；由來見 CHANGELOG
+   v0.0.10 release-trio 節），非版號漂移。
+2. **真語料金標準同款**：host 真實 superpowers run（真 `.superpowers/sdd/`
+   四件套＋ledger 行）經正門匯入 → sdd_evidence／workflow rail／lanes
+   各面與移植前渲染**逐位元組一致**——沙箱 44 端點金標準只證 fixture
+   語料面，真料覆蓋須由此項在 host 重現。
+3. **註冊雙閘真機面**：hermes carrier register→unregister→re-register
+   回放＋（若有）第二 runtime 掛載 → 單表同一性（兩閘寫入互見）、
+   §20 withdraw 警告通道在真路徑**零誤發**；profile 凍結槽在真
+   lifespan 下不可變。
+4. **generic run 回歸**：非 superpowers／profile-less 方法論之真 run →
+   `sdd_evidence` 鍵仍 **ABSENT**（無聲全域 grammar 繼承＝禁止項，
+   真料實證）；unrecognized run 一般視圖如 v0.0.9 原樣。
+5. **UI 零變動自證**：RunDetail 五視窗截圖對 v0.0.9 基線 pixel 比對
+   ——本版 web 零 diff，任何差異＝移植洩入 wire 平面，立即上報。
+6. **重放冪等真機面**：同 dataset-id 重匯 → 經 profile 表讀取的各衍生面
+   逐位元組等值（金標準的真機同款腿）。
+
+Status：**NOT RUN**（0/6）— 全項待 Roy host 執行；v0.0.9 清單（0/6）、
+v0.0.8.1 清單（0/5）、v0.0.8 清單（0/8）與更早各段未閉項照實掛賬，
+本版不宣稱解掉。

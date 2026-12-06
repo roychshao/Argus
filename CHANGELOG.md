@@ -4,6 +4,136 @@ All versions ship as local annotated tags on branch history (no remote);
 detail per blade lives in `docs/ROADMAP.md` and
 `docs/superpowers/plans/*-ledger.md`.
 
+## v0.0.10 — Methodology Architecture Convergence（MEP Phase 1：Strategy+Specification+Registry）— 實作完成待批（刀群 M1/M2；本節＝收尾刀 T4）
+
+owner 12/07 MEP 裁決定案（`docs/instructions/2026-12-06-v009-owner-decisions.txt`
+＋ROADMAP v0.0.10 節＝範圍 canonical）。分支自 v0.0.9 tip `aca2438` 切出
+（v0.0.9 tag 未切——待 Roy 批，血統即 v0.0.8.1→v0.0.9 全鏈）。本版**零新
+功能面**：把方法論層從散落碼變成**冊封資料**——Methodology Evidence Profile
+（strategy+specification+registry，SPL 變異紀律；「Hybrid」一詞退場）落地為
+registry 第 6 slice，superpowers 移植成首個完整 Profile，驗收靠**金標準實測
+逐位元組等值**而非宣稱。
+
+### 法（本版新立，逐條）
+
+- **Profile＝六塊 typed slots 的純 Python 模組**（`meta／identity／grammar／
+  workflow／conformance／gating`），列舉式宣告，**零 runtime schema 驗證器**；
+  register-time validate-before-mutation（malformed profile 永不半落地）＋
+  過閘即 freeze（trust-after-register，§19/§20 凍結法）。
+- **單表法（§19）**：live table 唯一＝`argus.profiles.PROFILES`；direct 閘與
+  runtime-slice 閘寫入**同一物件**（物件同一性由測證），registry `profiles()`
+  即該物件——無第二資料源、無漂移。
+- **退帳法（§20 withdraw law）**：三 slice（fingerprints/workflows/profiles）
+  退帳只 pop「表仍指向**同物件**且無 co-owner」之鍵——跨閘替換或共用物件
+  時**保留＋警告**（誠實降格，永不靜默 spec↔table 漂移）；M1 複核揪出的
+  M-C／M-D 兩洞即此法所閉。
+- **單適配點＋讀取法（§20）**：methodology→grammar rows 之解析只發生在
+  `steps._evidence_view` **一處**；derivator `methodology=` 為 keyword-only
+  參數，預設 `None`＝綁模組表原物件＝**所有既有呼叫位元組等值**；
+  **無 profile 者無證據面——禁止靜默繼承全域 rows**（M1 review risk item，
+  已閉；§15 安全方向法原樣）。`EVIDENCE_METHODOLOGIES` 降為相容性資料。
+- **runtime 中立法（owner 12/07 中途令，§20）**：Profile 不得依賴 runtime
+  ——matcher 欄零 runtime token（反射式全六塊審計＋10-token 名錄雙查證），
+  身分指紋跨 runtime **雙臂 portability golden** 首跑即過。
+- **金標準驗收法**：移植行為保持與否＝同語料新舊 wire JSON（44 端點）
+  SHA-256 **4-way 等值**（before×1＋after×2＋committed manifest，
+  `e4b868bc2fc4…084e9`）；scrub 僅 `created_at`＋`interpretation_id` 兩
+  宣告欄，**no-scrub 攻擊**復核 raw diff＝恰 12×2 宣告葉、內容減 id 後
+  逐位元組同——金標準本身即是「全域回退」禁令的突變殺手（MUT-1：回退
+  即金標準移位＋4 測紅）。
+- **指紋註冊權限單點化**：profile identity 段為權威宣告面，
+  `RuntimeSpec.fingerprints` 為橋接載體（同一 regex 物件，非第二來源）。
+
+### 紅線與契約
+
+`contracts/argus.openapi.yaml`、`argus/events.py`、`collector/`、
+`storage.py`、`interpretation.py`、`ingest.py`、`sse.py`、`normalizers/`
+對 v0.0.9 分支 tip `aca2438` **位元組零動**（本刀逐檔 `git diff --stat`
+復核＝0 行；normalizers/ 為 permanent pure-read-plane 紅線，內建 profile
+裝配住 `runtimes_registry` 模組尾＝§7.4 紅條合規）。contracts
+`semantic-pipeline.md`＝**§19＋§20 純 append**（minus 行 0，§1–§18 verbatim
+不動）→ **免 RE-PIN**，sentinel 釘值不動。import 方向 lint 新檔
+`tests/test_import_direction.py`：`argus/profiles/`＝純資料葉，永不 import
+backend（反向由測守）。v0.0.9 紅線名冊 1→15 條（宣告偏離②：逐條等值清單
+化，其餘六檔仍硬零 diff）。
+
+### 刀群與 review 結算
+
+- **M1**（`67313f7`→merged `b1bccd4`）：profile 機制＋registry 第 6 片＋§19；
+  盤上 1093 綠、fakeflow 承載資產零 diff。複核 **APPROVE WITH MINORS**：
+  M-C 跨主退帳洞、M-D 跨閘 pop 洞（重現於 live）、M-3 淺不可變（凍結法
+  前的過渡洞）、M-4 lint scope overclaim、M-5 cosmetic（§19 標題 stray §＝
+  fix-neither，sentinel 釘同字）——**全數併 M2 閉**，退帳帳目在 §20 三法。
+- **M2**（`da80ee5`+`864839b`+`3173e1d`→merged `bc628de`）：superpowers 全
+  Profile 移植（adapter 455→~190 行：資料＝re-export 單塊，留駐者＝決定性
+  rewriter＝身分平面代碼，profile 不載判斷，spec §3）＋derivator 參數化＋
+  §20＋雙向陷阱 RED→GREEN 對。複核 **PASS**（覆核席自建 worktree 重推
+  before tip 獨立復現金標準 4-way EQUAL、scrub 攻擊、四突變、1123=1120+3
+  計數復現）。宣告偏離三筆逐條核可（§20 追加、K1 名冊 1→15、
+  `FIX_ROUND_RE` 留模組＝第二資料源禁令，列 M-5）。
+- **M2-1（唯一 MINOR，test-strength）**：registry 閘 freeze pin 槽位為既有
+  tuple＝斷言空轉（拆 freeze 全綠）。已就地閉 `3e3a6e1`（review-minor 快刀，
+  先於本收尾刀）：改帶**可變內槽
+  行**（dict slot→TypeError）＋**負控制**（突變拆 freeze→該測必紅，實測
+  RED 後復綠）——空釘由覆蓋轉為真釘。
+- **deferred 入冊（散文零遺漏）**：adapters re-export 退場八邊＝migration
+  §8.5 正名刀範圍；`test_interfaces.py:43` import 面屬 rewriter 側留駐——
+  NOTES-1 已在其 §3 名冊腳註。
+
+### review 措辭更正
+
+- M1 帳「deferral 文件未 scoped」→ §19 補一句宣告 coverage-matrix 檢查
+  歸移植刀（M2 已實裝該檢查），docstring「留實作刀」指稱同步更正——
+  讀 §19 與讀 spec §4.2 不再是「遺漏需求 vs 延期需求」兩副面孔。
+
+### release trio 0.0.10（版本字串紅線例外協定，同刀）
+
+`query.RELEASE_VERSION`＋`app.py FastAPI version`＋`test_backend_api`
+釘三層齊動；`tests/test_extensibility_fake_runtime.py` APP_BASE hash
+同刀復釘 `d1d73847…`→
+`e70d78ea51d782244134aba802f52ed5aeb7c17b3b15d81c9779612c7b06375a`
+（app.py 全 diff vs v0.0.9 分支 tip＝version 行＋兩行註解）。
+`CONTRACT_VERSION` 留 **0.0.3**（本版 openapi 位元組零動——連 additive
+都沒有）、openapi info.version 留 0.0.2。
+**`interpretation.PRODUCED_BY` 刻意留 `@0.0.7.1`**：v0.0.10 未動任何
+**scan 邏輯**——`interpretation.py` 對 v0.0.9 分支 tip **0 行 diff**（其
+唯一 steps 入口 `classify_recognition` 所在的掃描路徑原樣）；`steps.py`
+之 diff 全數限於**查詢期視圖面**：`derive_sdd_evidence` 的 keyword-only
+`methodology=None`（預設綁**同一批模組表物件**＝位元組等值 by
+construction）＋讀取閘 `evidence_plane_open`——兩者**永不入 storage、
+永不入 revision 比較元組**，與 v0.0.8.1（derive_sdd_evidence 首航）、
+v0.0.9（tasks/rework 純視圖）完全同案。表態裁決：derivator **簽名**確實
+動了（§20 適配點參數化＝本版範圍③之本體），但戳記跟的是**產出
+interpretation record 的掃描邏輯**，非讀取期衍生簽名——重打戳等於對既有
+record 宣誓謊言（舊 record 並非由不同邏輯產出）；「行為保持」由金標準
+4-way byte-EQUAL **實測**而非由戳背書。「stamp 跟 scan 邏輯走，不跟
+release label」先例（v0.0.6/0.0.7.1/0.0.8/0.0.8.1/0.0.9）逐字照用，
+**不 bump**。UI 顯示層無第四版本常數（側欄讀 `/api/v1/instance`）。
+
+### 盤上（T4 收尾刀實測）
+
+- pytest 全盤 **1123 passed＋0 skipped ×2**（run1 194.80s／run2 173.95s，
+  計數一致＝M2-1 後基線 1123 定讞，零流失）；sentinel／REDLINE／APP_BASE
+  釘同盤全綠。
+- vitest **971 passed** ×2／tsc **0**／build 綠 **423.16 kB**（與 v0.0.9
+  同尺寸——本版 web 位元組零 diff 之旁證）。
+- e2e trio ×2（本刀復跑，留檔 `.superpowers/sdd-v010/t4-e2e-*`）：
+  `e2e_v0081.py` **30 legs ×2 逐位元組相同**；`e2e_v5.py` **23 legs ×2**
+  （唯一差＝每跑 event-id digest 一行，正規化後逐位元組相同——v0.0.9
+  報告點 7 caveat 沿用）；`e2e_v008_r5.py` **44 legs ×2 ALL GREEN**
+  （唯一差＝④腿內嵌 pytest 執行秒數，正規化後逐位元組相同；該腿復證
+  1123 passed）。
+- opencc 簡轉繁清掃：本版新增中文零簡體字（群/准為 s2t 逐字誤報，詞例
+  正確）。
+- Docker/GX10 **NOT RUN**——`docker/CHECKLIST.md` v0.0.10 段 0/6，先前
+  各版未閉項照實掛賬。
+- ROADMAP v0.0.10 節轉「實作完成待批」＋**不翻旗、不 tag、不 merge**
+  ——批准門在 Roy。v-next register：P-091 機制腿已併 M1/M2（commit refs
+  入行，grammar_scoped wire 分支＋Q6 雙腿仍開＝不除名）；P-092 設計入冊
+  （實作未起）；P-093/P-094 登記表開著；P-095 REJECTED 歸檔原樣。
+- 交付報告＝`docs/evidence/argus-v010-delivery-report.md`（緊湊版，十一
+  節）；**收尾交付（合併 v0.0.9＋v0.0.10 報告，owner 12/07 令）為下一刀**。
+
 ## v0.0.9 — Task Hierarchy · Rework Analysis · Workflow Visualization · UI Refinement — 實作完成待批（刀群 N1/H1/H2/K1/W1/U1/F1＋設計刀 D1/D2；本節＝收尾刀 T4）
 
 owner 12/06 指令書（`docs/instructions/2026-12-06-argus-v009-instruction.txt`
