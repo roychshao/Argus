@@ -512,3 +512,64 @@ carries a DECLARED additive-only touch — one keyword-only parameter
 byte-identical, the §10 `conflicts` precedent; the removed signature
 line is allowed EXACTLY by the red-line test).
 
+## 18. §Observation-Gating — grammar_scoped surfacing decoupled from identity (PROPOSED amendment, 2026-12-06, docs-only design basis — NOT yet OWNER-approved; decision pending open question Q2 in docs/adr/0006; §1–§17 verbatim untouched, this section is pure addition)
+
+**The gate law.** A read-time derived observation face may declare exactly
+one `observation_gate` value:
+
+- `identity_scoped` — today's §15 law, byte-frozen: the face renders only
+  where the run's `methodology` resolves (fingerprint ∪ declared, §Evidence)
+  to a registered evidence-grammar methodology AND the stream carries at
+  least one observation. Every existing face (steps, verification_hints,
+  sdd_evidence) stays here. This amendment changes NOTHING for them.
+- `grammar_scoped` — NEW: the face renders iff (1) its methodology evidence
+  profile is REGISTERED in this install, AND (2) the run's own canonical
+  event stream carries at least ONE verbatim hit of a registered grammar row
+  of that profile (path/line/script/claim/check grammar — the §15 grammar
+  placement law unchanged). Identity resolution is NOT an input: a run whose
+  `methodology == unrecognized` renders the face honestly — 「身分未辨識，
+  但這些落盤被觀察到了」 is a true sentence, not a contradiction.
+
+**The red line (ADR-0006 decision 1).** A grammar hit NEVER writes the
+`methodology` field, NEVER enters the §12 revision comparison tuple, NEVER
+becomes a third `evidence[].type`, and NEVER forms an identity claim. UI
+wording of a grammar_scoped face takes OBSERVATION as its only subject
+(「observed / not observed 〈construct〉」); a methodology-attribution
+sentence MUST NOT appear in it. Surfacing without this decoupling is the
+forbidden inference 「有 spec 檔 ≠ 在用 SDD」 restated.
+
+**Dedup law — profiles are VIEWS over facts.** A grammar_scoped hit creates
+NO canonical fact duplication: the same event bytes are the SAME fact no
+matter how many profiles' grammars match them. Observation faces consume
+the ONE existing raw-twin sweep (zero new raw reads, zero new event kinds,
+zero storage DDL diff — the builder-check #6 red line family); a byte range
+matched by two profiles is STORED once, DERIVED-INTO-TWO-VIEWS, each with
+its own provenance (event_id + raw_ref). Re-ingest to "materialize" a
+profile is forbidden.
+
+**Co-occurrence / conflict law.** When ≥2 grammar-only profiles hit the
+same bytes (e.g. two SDD-family profiles sharing a `Task N: complete`
+line grammar): BOTH faces render IN PARALLEL, each labeled with its own
+profile provenance and citations. There is NO auto-arbitration and NO
+aggregate state in the observation plane — arbitration (cf. `ambiguous`,
+§10) is the IDENTITY plane's duty and its absence up here is deliberate
+(pending Q5; this section states the parallel-render rule the owner
+brief prescribes, not a ranking law).
+
+**Normative illustration (non-binding example, TDD).** The behavioral
+signature of TDD — the SAME test command observed RED, then a source-edit
+observation, then GREEN (a composition of §11 verification facts, exit
+codes already carried) — MAY surface as methodology-neutral observed
+activity SEQUENCE rows, e.g. `check_sequences`: 「observation 1: command X
+failed (event …); observation 2: command X passed (event …)」. This is a
+statement of sequence, NEVER a TDD-conformance claim, NEVER a
+`methodology` assignment (ADR-0002 ruling 3, ADR-0005: inferring TDD from
+test frequency or commit interleaving is the inference plane and stays
+permanently shut). The only honest identity route for TDD remains
+`declared` (Path A).
+
+**Presence law (unchanged, iron law 2).** grammar_scoped faces follow §15
+verbatim: absent == no carrier observed, NEVER an empty array or null;
+every field rides the events the fact stream already ships; replay of the
+same stream yields byte-identical output.
+

@@ -12,3 +12,4 @@ Status：`Accepted`（Roy 核准）／`Proposed`（待批）。
 | [0003](0003-open-methodology-field-and-taxonomy-placement.md) | methodology 欄位開放化＋stage_marker 退場＋Activity Taxonomy 定位 | Proposed（v0.0.2.1 刀內實施） |
 | [0004](0004-schema-versioning-via-capabilities.md) | 契約版本用 capabilities 協商，不加 schema_version 欄 | Proposed（v0.0.2.1 刀內實施） |
 | [0005](0005-system-one-decision-model-evaluation.md) | System-One 決策模型評估：維持 Deterministic Rules，Kev 暫不整合 | Rejected-for-now（Kev 整合）／決策＝keep rules，待 Roy 批 |
+| [0006](0006-identity-observation-inference.md) | 三平面法：Identity／Observation／Inference 成文分界 | Proposed（待 Roy 裁決，開放問題 Q1–Q6） |
