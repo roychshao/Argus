@@ -178,3 +178,5 @@ R-10 雙臂語法漂移——遷移每一刀開工前重讀該表；profile 文�
 3. **superpowers 平移基準**（Path C）：五處散落 → 一本六段 profile，驗收＝wire byte-identical（§3 M-1/M-3 金剛全部沿用）。
 4. **第一個 Path B 剖面**：依 `methodology-evidence-profile.md` §8 評估結果由 owner 定案（Q6 殘留）＋前端 `meta.view_hints` 分叉（P3，含 Q3 殘留的 hard-code 移除驗收登記）。
 5. **術語／目錄正名**（§7(d) 裁決的代碼面）：`argus/adapters/` 之名與其實（registry 分派的決定性 Translator）不符——改名或併入 `argus/profiles/` 形制屬**未來代碼刀**，須伴 goldens；docs-only 階段零代碼移動。
+
+**Q7（新增，owner 12/06 追問暴露）**：grammar 模組五槽（contract_paths/lines/scripts/claims/checks）全以「標準載體」為前提——零標準產物的方法論只剩 Canonical Event 序列可觀測，但 sequence 規則目前無槽位。是否在 grammar 段增 `sequences`（事件類偏序規則，載體＝我們自己的事件協定）？影響面：profile contract rev＋§18 措辭＋loader 校驗器；不影響身分平面法律。
