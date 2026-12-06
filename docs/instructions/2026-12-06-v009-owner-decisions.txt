@@ -1,0 +1,8 @@
+Argus v0.0.9 design-phase owner decisions (Roy, 2026-12-06, delivered via chat; verbatim intent):
+1. Identity: accept only Deterministic Fingerprint or Explicit Declaration.
+2. Observation: allow "grammar_scoped", not restricted by whether Identity is confirmed.
+3. Profile: adopt the unified registration unit; blocks modular, optional, independently versioned.
+4. Grammar Conflict: multiple profiles may render in parallel; keep provenance; no automatic arbitration.
+5. UI: clearly separate Methodology Identity from Observed Engineering Evidence; never present partial evidence as methodology-conformance success.
+6. External Profile: prioritize researching SDD methodologies with actually obtainable data; evaluate Spec Kit and OpenSpec; do not fabricate evidence.
+These six are the default decisions for the design-document update. Where implementation or existing architecture conflicts, list the problem and its impact; do not alter these principles. Documents only; no code; no tags.
