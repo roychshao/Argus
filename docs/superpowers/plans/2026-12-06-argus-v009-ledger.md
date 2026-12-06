@@ -10,3 +10,4 @@
 - **D1 設計刀（owner 12/06 指令＝文件only）**：ADR-0006 三平面法／semantic-pipeline §18 grammar_scoped（純 append、§1–17 錨釘必綠＝零回寫證據）／profile contract 正式規格／遷移清單＋相容性風險／開放問題只列不裁。research 報告=.superpowers/research-methodology-profiles/report-draft.md 為其骨架來源。範圍不進 v0.0.9。
 - K1 review **PASS**（3 車道法、四態結局、gap_ms 走 V1 法、dashboard 等值釘、4 突變死、sentinel=檔雜湊非 commit 之澄清記錄）。K1 settled。W1 等 H2（共用 RunDetail/rail 檔）。
 - D1 DONE `5c3c4a4`→merged（代碼 diff 0 byte、1038+1、錨釘 99＋215 綠）：ADR-0006（Proposed）／§18 append-only（base 字節＝嚴格前綴實證）／profile contract 六模組規格／遷移清單（五處散佈 file:line＋風險 M-1..7）＋六開放問題原樣呈報未裁。報告 .superpowers/sdd-v009/d1-report.md。
+- H2 DONE `8be7c85`→merged（盤上 869／tsc 0）：task 樹掛 fact 鍵、rail 分支外（F-1 法落地）、unresolved/cycle 不修只表態、dependency 恆 Not observed standing line、Tree|List 切換＋360px list 面、真渲染覆核修兩缺陷。計數小差（報 812+57，基準實含 N1=818→net +51）交 reviewer 對帳。reviewer 派；W1 待 H2 結算。（環境注：H2 殘留 probe server 已因 bind 衝突自行退場，無殭屍；pkill 自匹配教訓照例記。）
