@@ -9,3 +9,4 @@
 - Catch-up reviews：N1 **PASS**（幽靈 class 走刪除＋全域 class-guard；D 兩例外有渲染證據續登記；info：register 行號本就錯位，除名後無礙）／H1 **PASS**（4 獨立突變如設計死；「1008+1」計數基準漂移歸 F1 如實報）。K1 DONE `1ac4f3f`→merged（盤上 1038+1）：三車道（ledger fix-round／phase 退位＝dashboard 同單位釘／verification retry＝kwarg 預 OFF byte-identical）、rate/cause 欄位形掃描零枚、§17 append、sentinel bfea40b9。K1 reviewer 派。H2 在飛。
 - **D1 設計刀（owner 12/06 指令＝文件only）**：ADR-0006 三平面法／semantic-pipeline §18 grammar_scoped（純 append、§1–17 錨釘必綠＝零回寫證據）／profile contract 正式規格／遷移清單＋相容性風險／開放問題只列不裁。research 報告=.superpowers/research-methodology-profiles/report-draft.md 為其骨架來源。範圍不進 v0.0.9。
 - K1 review **PASS**（3 車道法、四態結局、gap_ms 走 V1 法、dashboard 等值釘、4 突變死、sentinel=檔雜湊非 commit 之澄清記錄）。K1 settled。W1 等 H2（共用 RunDetail/rail 檔）。
+- D1 DONE `5c3c4a4`→merged（代碼 diff 0 byte、1038+1、錨釘 99＋215 綠）：ADR-0006（Proposed）／§18 append-only（base 字節＝嚴格前綴實證）／profile contract 六模組規格／遷移清單（五處散佈 file:line＋風險 M-1..7）＋六開放問題原樣呈報未裁。報告 .superpowers/sdd-v009/d1-report.md。
