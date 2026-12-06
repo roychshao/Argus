@@ -48,10 +48,11 @@ export function StatusChip({
       title={title}
     >
       <span className={TONE_DOT[tone]} aria-hidden="true" />
-      {/* the text branch: dual-coding — NEVER color-only (mutation pin).
-          truncate-1 per the v0.0.7.1 chip discipline (one layer owns the
+      {/* F-FIN-B1 (v0.0.9 N1): the former `ds-chip-label` class was a
+          ghost — JSX emitted it, zero CSS declared it. Truncation law
+          rides .truncate-1 alone (theme.css utilities; one layer owns the
           ellipsis; truncate.test.ts scans this line). */}
-      <span className="ds-chip-label truncate-1">{label}</span>
+      <span className="truncate-1">{label}</span>
     </span>
   );
 }

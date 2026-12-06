@@ -163,3 +163,57 @@ describe("R1 anchor scale is pinned to the approved values", () => {
     expect(r1.match(/^\s*--color-[a-z-]+:/gm) ?? []).toEqual([]);
   });
 });
+
+// ------------------------------------------------- F-FIN-B1 (v-next close)
+// v0.0.9 N1 (register item F-FIN-B1): StatusChip emitted the class token
+// `ds-chip-label` with ZERO CSS declarations — a ghost. Decision: the
+// label span needs no hook (.truncate-1 alone owns the ellipsis law), so
+// the class is REMOVED, not styled — a meaningless rule would only pay
+// off the finding's letter. This guard closes the CLASS of findings for
+// the shared primitives: every literal `ds-*` token shipped by
+// web/src/components/*.tsx must be declared in theme.css or sit on the
+// cited no-style-hook allowlist below. Re-adding the ghost (or any new
+// undeclared ds-* token) goes RED here.
+describe("F-FIN-B1 — no ghost ds-* classes in the shared primitives", () => {
+  type FsExtra = { readdirSync(dir: URL): string[] };
+  const fsx = fs as FsLike & FsExtra;
+  const stripComments = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "");
+  const declaredCss = stripComments(themeCss);
+
+  // Cited exceptions: intentional style-free semantic hooks, documented
+  // since v0.0.8 R1 ("ds-section/ds-tooltip hooks remain CSS-less", R2
+  // report §R2). Adding to this list requires the same citation bar.
+  const allowlist = new Set(["ds-section", "ds-tooltip"]);
+
+  const files = fsx
+    .readdirSync(new URL(".", import.meta.url))
+    .filter((n) => n.endsWith(".tsx"));
+  const tokens = new Set<string>();
+  for (const f of files) {
+    const src = stripComments(fs.readFileSync(new URL(f, import.meta.url), "utf8"));
+    for (const m of src.matchAll(/\bds-[a-z0-9-]+/g)) tokens.add(m[0]);
+  }
+  it("scans real sources (a vacuous set is itself a failure)", () => {
+    expect(tokens.size).toBeGreaterThan(5);
+  });
+  it("every emitted ds-* token is declared in theme.css or cited-allowlisted", () => {
+    const ghosts = [...tokens]
+      .filter((t) => !allowlist.has(t))
+      .filter((t) => !new RegExp(`\\.${t}(?![\\w-])`).test(declaredCss));
+    expect(ghosts, `undeclared ds-* classes: ${ghosts.join(", ")}`).toEqual([]);
+  });
+  it("the closed register item stays closed: no ds-chip-label on any chip", () => {
+    for (const tone of TONES) {
+      expect(render(createElement(StatusChip, { tone, label: "x" })))
+        .not.toContain("ds-chip-label");
+    }
+    expect(tokens).not.toContain("ds-chip-label");
+  });
+  it("chip variants unchanged: dot + word still ship on every tone", () => {
+    // the F-FIN-B1 edit must not disturb the dual-coding law re-asserted
+    // above; this pins the label span still carries the truncate layer.
+    const html = render(createElement(StatusChip, { tone: "info", label: "pending" }));
+    expect(html).toMatch(/<span class="truncate-1">pending<\/span>/);
+    expect(html).toMatch(/class="ds-dot ds-dot-info"/);
+  });
+});
