@@ -8,3 +8,9 @@ Argus v0.0.9 design-phase owner decisions (Roy, 2026-12-06, delivered via chat; 
 These six are the default decisions for the design-document update. Where implementation or existing architecture conflicts, list the problem and its impact; do not alter these principles. Documents only; no code; no tags.
 
 A-1 ruling (2026-12-07, Roy, chat): option A — e2e chrome CJK probe gains a STRUCTURAL exemption scoped exactly to the task-data carriers ([data-testid="task-node"], [data-testid="task-edges"]); all chrome/copy faces remain fully scanned. Lineage of ruling 3A (run title = corpus data).
+
+MEP architecture rulings (2026-12-07, Roy, chat; verbatim: "0.0.9做完接著做MEP的，就用strategy+specification+registry / 把superpowers做出來再跟原版對照（不做open spec, spec kit) / 其他問題都選你建議的"):
+- Pattern: Strategy + Specification + Registry, SPL variability discipline. "Hybrid" retired as terminology.
+- Sequencing: after v0.0.9 closeout. Carrier: pure-Python profile modules now (no YAML/TOML loader until an external author exists).
+- Scope: port SUPERPOWERS to the profile seam, acceptance = byte-identical wire golden vs the original adapter implementation. Spec Kit / OpenSpec registration = NOT now (Q6 parked as data decision).
+- Controller recommendations adopted wholesale: policy tables global+per-profile override slots; sequences = explicit declared variability point (design slot when a zero-artifact methodology needs it; no unnamed DSL hole); microkernel formally REJECTED (cite runtimes_registry.py:31-33 + anti-plugin ruling + fakeflow proof); profile identity block becomes single fingerprint authority at port, RuntimeSpec.fingerprints bridges to it.
