@@ -835,6 +835,10 @@ def test_openapi_sdd_components_shape():
         "$ref"] == "#/components/schemas/SddTaskEvidence"
 
 
+@pytest.mark.skipif(not (ROOT / ".git").exists(),
+                    reason="F1 MINOR-2: git-history sentinel needs a .git "
+                    "checkout; in git-less copies (sdist/tarball) SKIP "
+                    "cleanly — the law stays ENFORCED wherever git exists")
 def test_semantic_pipeline_15_is_additive_only():
     """§1–§14 verbatim vs BASE + §15 exists with its law words — the
     addition convention (contract §14's own discipline restated)."""
@@ -858,6 +862,10 @@ def _git_show(ref, rel):
                           check=True).stdout
 
 
+@pytest.mark.skipif(not (ROOT / ".git").exists(),
+                    reason="F1 MINOR-2: git-history sentinel needs a .git "
+                    "checkout; in git-less copies (sdist/tarball) SKIP "
+                    "cleanly — the law stays ENFORCED wherever git exists")
 def test_redline_files_zero_diff_vs_base():
     """spec §2.6: events / collector / storage / ingest / normalizer are
     byte-zero against the blade BASE — the pure-read-plane selling point."""

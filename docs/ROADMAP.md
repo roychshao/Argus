@@ -239,7 +239,15 @@ Owner brief v0.0.7.1.1 評估 Kev-0.8B/4B 能否取代決定性規則做證據�
 
 | 編號 | 觀察項 | 現盤落點（已復核存在） | 來源 | 收編方向 |
 |---|---|---|---|---|
-| — | （本表現行無未結項；除名記錄見下） | | | |
+| P-093 | H2-M2：雙 **task-kind** parent 衝突 fixture 未補（代碼正確；現行衝突 fixture 只配 unresolved 類邊，`length===1`→`>=1` 突變全綠＝覆蓋缺口） | `tests/test_v009_h1_tasks.py::test_conflicting_parent_references_surfaced_both_edges_ship` | h2-review.md 發現1；final-review-A A-4/G-5；final-review-B MINOR-3（本刀入表＝散文化 carry 正式化） | 加一 fixture（兩條已解析 spawn 互衝突）＋突變重跑綠；零代碼改動 |
+| P-094 | merge commit 之 `Co-authored-by` trailer 政策未裁：v0.0.9 61 commits 中 54 筆精確在冊、7 筆 merge commit 缺（ddf565f、229a448、aa5882a、597fc81、66be429、43d5bc9、dbd3183）——既定事實不改寫歷史 | `git log 686cc89..HEAD` | final-review-B §3 MINOR-1 | owner 一次裁決（merge 補 trailer 或明文豁免），裁決後入提交紀律 |
+
+- **除名記錄（v0.0.9 結算刀 F1，12/07，branch `v0.0.9`）**：
+  - **Seat B MINOR-2（git 歷史 sentinel 8 測在無 git 检出 ERROR 非 skip）除名**：全部 git 依賴 sentinel 測加
+    `pytest.mark.skipif(not (ROOT/".git").exists())` 守門（tests/test_v009_h1_tasks.py ×3、
+    test_v009_k1_rework.py ×1、test_v0081_evidence.py ×2、test_v008_usage.py ×2；Seat B 報 7，實查 8——
+    第八筆 test_openapi_run_status_payload_additive_shape 同走 `_base_doc()` 之 git show）；有 git 處法律照樣執行。
+  - **Seat B MINOR-3（登記紀律：散文 carry 未入表）結案**＝P-093 入表本身（見上）。
 
 - **P-092（owner 12/06 排定；隨 P-091 暫緩）**：grammar 段增 `sequences` 槽（事件類偏序規則，載體＝Canonical Event Protocol）——零標準產物方法論（純 TDD）的可觀測路徑；範圍＝profile contract 規格 rev（文件）＋loader 校驗（代碼，併 P-091）＋§18 措辭核對；明細=`docs/architecture/methodology-migration.md` Q7。
 

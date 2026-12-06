@@ -766,6 +766,10 @@ def test_run_detail_tasks_is_additive_optional():
         assert SCHEMAS[name]["additionalProperties"] is False
 
 
+@pytest.mark.skipif(not (ROOT / ".git").exists(),
+                    reason="F1 MINOR-2: git-history sentinel needs a .git "
+                    "checkout; in git-less copies (sdist/tarball) SKIP "
+                    "cleanly — the law stays ENFORCED wherever git exists")
 def test_semantic_pipeline_16_is_additive_only():
     text = (ROOT / "contracts" / "semantic-pipeline.md").read_text()
     assert "## 16. §Task-Hierarchy" in text
@@ -780,6 +784,10 @@ def test_semantic_pipeline_16_is_additive_only():
     assert head.strip() in base        # §1–§15 byte-verbatim anchor
 
 
+@pytest.mark.skipif(not (ROOT / ".git").exists(),
+                    reason="F1 MINOR-2: git-history sentinel needs a .git "
+                    "checkout; in git-less copies (sdist/tarball) SKIP "
+                    "cleanly — the law stays ENFORCED wherever git exists")
 def test_openapi_diff_vs_base_is_pure_additive():
     diff = subprocess.run(["git", "-C", str(ROOT), "diff", BASE_REF, "--",
                            "contracts/argus.openapi.yaml"],
@@ -789,6 +797,10 @@ def test_openapi_diff_vs_base_is_pure_additive():
     assert not minus, minus
 
 
+@pytest.mark.skipif(not (ROOT / ".git").exists(),
+                    reason="F1 MINOR-2: git-history sentinel needs a .git "
+                    "checkout; in git-less copies (sdist/tarball) SKIP "
+                    "cleanly — the law stays ENFORCED wherever git exists")
 def test_redline_files_zero_diff_vs_base():
     """instruction §2 / design §2: events, collector, storage, ingest,
     normalizers, sse carry ZERO diff — this blade is a PURE READ

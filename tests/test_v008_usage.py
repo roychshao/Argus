@@ -453,6 +453,10 @@ def _base_doc():
     return yaml.safe_load(out.stdout)
 
 
+@pytest.mark.skipif(not (REPO / ".git").exists(),
+                    reason="F1 MINOR-2: git-history sentinel needs a .git "
+                    "checkout; in git-less copies (sdist/tarball) SKIP "
+                    "cleanly — the law stays ENFORCED wherever git exists")
 def test_openapi_required_lists_zero_diff_vs_base():
     """1B discipline: required lists NEVER move. Every component that
     existed at v0.0.7.1 carries a byte-identical required list today."""
@@ -463,6 +467,10 @@ def test_openapi_required_lists_zero_diff_vs_base():
         assert got == want, f"{name}: required list drifted vs {BASE_REF}"
 
 
+@pytest.mark.skipif(not (REPO / ".git").exists(),
+                    reason="F1 MINOR-2: git-history sentinel needs a .git "
+                    "checkout; in git-less copies (sdist/tarball) SKIP "
+                    "cleanly — the law stays ENFORCED wherever git exists")
 def test_openapi_run_status_payload_additive_shape():
     rs = Schemas["RunStatusPayload"]
     assert rs["required"] == ["status"]

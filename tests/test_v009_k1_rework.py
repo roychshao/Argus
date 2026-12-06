@@ -733,6 +733,10 @@ def test_wire_rejects_cause_and_rate_fields(client, store):
                      {**good, "attempts": bad_attempt})
 
 
+@pytest.mark.skipif(not (ROOT / ".git").exists(),
+                    reason="F1 MINOR-2: git-history sentinel needs a .git "
+                    "checkout; in git-less copies (sdist/tarball) SKIP "
+                    "cleanly — the law stays ENFORCED wherever git exists")
 def test_redline_files_zero_diff_vs_base():
     """design §2: events/collector/storage/ingest/sse/normalizers carry
     ZERO diff — K1 is a PURE READ move over query.py + steps.py's one

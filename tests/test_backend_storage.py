@@ -622,6 +622,8 @@ def test_concurrent_list_runs_bounded_during_import_scale_raw_scan(store):
     within the derived bound. BASE fails: the full-corpus snapshot is ONE
     lock hold (med ~406ms at this scale), so reads queue behind it."""
     import shutil
+    # A-3 (F1 Seat A INFO): "1038+1" vs "1039+0" is the SAME total — this
+    # skip dispatches on free scratch, so report the actual pair per environment.
     if shutil.disk_usage(os.path.dirname(store.path)).free < 400_000_000:
         pytest.skip("import-scale corpus needs ~400 MB of scratch in tmp")
     _t2_seed_corpus(store, T2_CORPUS)
