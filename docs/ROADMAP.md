@@ -241,6 +241,8 @@ Owner brief v0.0.7.1.1 評估 Kev-0.8B/4B 能否取代決定性規則做證據�
 |---|---|---|---|---|
 | — | （本表現行無未結項；除名記錄見下） | | | |
 
+- **P-092（owner 12/06 排定）**：grammar 段增 `sequences` 槽（事件類偏序規則，載體＝Canonical Event Protocol）——零標準產物方法論（純 TDD）的可觀測路徑；範圍＝profile contract 規格 rev（文件）＋loader 校驗（代碼，併 P-091）＋§18 措辭核對；明細=`docs/architecture/methodology-migration.md` Q7。
+
 - **除名記錄（v0.0.9 刀 N1，12/06，branch `v0.0.9-n1`）**——結案標準 commit＋test/渲染雙證據逐項核實後除名：
   - **M-B4** 除名：修復 `a7aeef4`（`{" "}` 載體＋註解）；測試 `web/src/views/SuperpowersWorkflow.test.ts`
     （renderToStaticMarkup 渲染文字釘×2，抽掉 `{" "}` 即 RED＝實測）；渲染實證
