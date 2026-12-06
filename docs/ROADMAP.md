@@ -234,7 +234,7 @@ Owner brief v0.0.7.1.1 評估 Kev-0.8B/4B 能否取代決定性規則做證據�
 - **範圍（owner 令）**：①profile 機制落地（純 Python 模組＋列舉式 typed slots，無 runtime schema 驗證器）；②**superpowers 移植成首個完整 Profile**，驗收＝同語料新舊 wire JSON **逐位元組等值金標準**（原版實測對照，非宣稱）；③grammar↔methodology 綁定一等公民（derivator 方法論參數化——§1.1 雙向陷阱的強制修復）；④P-092 sequences＝顯式宣告变异點（設計入冊、實作待零產物方法論需求）；⑤指紋註冊權限單點化（profile identity 段為权威，RuntimeSpec.fingerprints 橋接）。
 - **不做**：OpenSpec／Spec Kit 註冊（Q6＝資料決策，暫緩）；YAML/TOML loader；任何外部作者介面。
 - **紅線**：Event Protocol／collector／storage DDL 零動；contracts additive＋RE-PIN；v0.0.9 全部釘零流失；三平面法（ADR-0006）為憲法位階。
-- **Exit Criteria**：金標準等值證據＋雙席覆核＋交付報告，等 Roy——不翻旗、不 tag、不 merge。
+- **Exit Criteria**：金標準等值證據＋雙席覆核＋交付報告，等 Roy——不翻旗、不 tag、不 merge。**收尾交付（owner 12/07 令）＝v0.0.9＋v0.0.10 合併報告一份（含兩版功能/機制/截圖，格式循 argus-v008-0081-combined-report 先例，PDF）。**
 
 ### v-next — Carry-forward 觀察正式登記（formal register）
 
