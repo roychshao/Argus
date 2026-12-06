@@ -233,7 +233,7 @@ Owner brief v0.0.7.1.1 評估 Kev-0.8B/4B 能否取代決定性規則做證據�
 - **本節地位（V 週期終審結算刀，12/05 落）**：先前 carry-forward 項只
   以 ledger 散文行存在（Seat B F-B3／Seat A N-2 點名＝「跨週期脆弱」）。
   自本節起，v-next 觀察以本節為唯一正式登記處；後續刀開工前必查本節。
-- **P-091（owner 12/06 排定）**：grammar_scoped 閘拓寬＋Profile loader 代碼階段——實裝 ADR-0006/§18 裁決2（unrecognized run 依註冊 grammar 呈現觀測欄），細目=`docs/architecture/methodology-migration.md` §7(a)/§8。排程＝v0.0.9 結算（W1→U1→F1）之後的插版（.1 慣例，版本號定案待 owner）；Q6 已由 owner 12/06 定向＝要註冊真實外部 Profile（非僅 fixture），且明示**不在 v0.0.9 範圍**——收編為 P-091 出口條件（loader 需一份真實 profile 走通雙軸才算驗證）；人選（Spec Kit／OpenSpec）待 owner 以其工作流實際載體定案。
+- **P-091（owner 12/06 排定；**暫緩開工**——MEP 架構重估報告裁決前不動代碼）**：grammar_scoped 閘拓寬＋Profile loader 代碼階段——實裝 ADR-0006/§18 裁決2（unrecognized run 依註冊 grammar 呈現觀測欄），細目=`docs/architecture/methodology-migration.md` §7(a)/§8。排程＝v0.0.9 結算（W1→U1→F1）之後的插版（.1 慣例，版本號定案待 owner）；Q6 已由 owner 12/06 定向＝要註冊真實外部 Profile（非僅 fixture），且明示**不在 v0.0.9 範圍**——收編為 P-091 出口條件（loader 需一份真實 profile 走通雙軸才算驗證）；人選（Spec Kit／OpenSpec）待 owner 以其工作流實際載體定案。
 
   結案標準同 v0.0.8 紀律：每項收編時以 commit＋test 雙證據從本節除名。
 
@@ -241,7 +241,7 @@ Owner brief v0.0.7.1.1 評估 Kev-0.8B/4B 能否取代決定性規則做證據�
 |---|---|---|---|---|
 | — | （本表現行無未結項；除名記錄見下） | | | |
 
-- **P-092（owner 12/06 排定）**：grammar 段增 `sequences` 槽（事件類偏序規則，載體＝Canonical Event Protocol）——零標準產物方法論（純 TDD）的可觀測路徑；範圍＝profile contract 規格 rev（文件）＋loader 校驗（代碼，併 P-091）＋§18 措辭核對；明細=`docs/architecture/methodology-migration.md` Q7。
+- **P-092（owner 12/06 排定；隨 P-091 暫緩）**：grammar 段增 `sequences` 槽（事件類偏序規則，載體＝Canonical Event Protocol）——零標準產物方法論（純 TDD）的可觀測路徑；範圍＝profile contract 規格 rev（文件）＋loader 校驗（代碼，併 P-091）＋§18 措辭核對；明細=`docs/architecture/methodology-migration.md` Q7。
 
 - **除名記錄（v0.0.9 刀 N1，12/06，branch `v0.0.9-n1`）**——結案標準 commit＋test/渲染雙證據逐項核實後除名：
   - **M-B4** 除名：修復 `a7aeef4`（`{" "}` 載體＋註解）；測試 `web/src/views/SuperpowersWorkflow.test.ts`
