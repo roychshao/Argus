@@ -117,7 +117,7 @@ function NodeChip({ node, selected, onSelect }:
             title={`${node.marker} · seq ${node.seq}${node.ts ? ` · ${node.ts}` : ""} · worker ${node.worker}${ord ? ` · ${ord}` : ""}${node.reworkN > 0 ? ` · ${node.reworkN} rework attempts observed here` : ""}`}
             onClick={() => onSelect(node.phase)}>
       <WfStateGlyph glyph={wfPhaseGlyph(node.status)} />
-      <span className="wf-node-skill">{node.skill}</span>
+      <span className="wf-node-skill truncate-1" title={node.skill}>{node.skill}</span>
       {ord && <span className="wf-node-ord">#{node.ordinal}</span>}
     </button>
   );
@@ -139,8 +139,13 @@ function LaneRow({ lane, view, selectedPhase, onSelect }:
         <span aria-hidden className="wf-seq-line" />
         {lane.nodes.map((n) => {
           const pct = seqPct(n.seq, min, max);
+          // Edge clamp into the chip box: a slot is at most 34% of the
+          // track (theme cap) and center-anchored, so left in [17,83]
+          // keeps every node fully painted inside the track. Order is
+          // preserved — a clamp is monotone, never a re-derivation.
+          const left = Math.min(Math.max(pct, 17), 83);
           return (
-            <span key={n.event_id} className="wf-node-slot" style={{ left: `${pct}%` }}>
+            <span key={n.event_id} className="wf-node-slot" style={{ left: `${left}%` }}>
               <NodeChip node={n} selected={selectedPhase === n.phase} onSelect={onSelect} />
             </span>
           );
