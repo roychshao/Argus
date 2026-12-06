@@ -222,6 +222,74 @@ export interface SddTaskEvidence {
   script_runs: SddScriptRun[];
 }
 
+// v0.0.9 H1 additive read model (contracts/argus.openapi.yaml
+// TaskNode/TaskContainmentEdge/TaskEvidenceOccurrence — AMENDMENT
+// 2026-12-06, OWNER-approved per the 12/06 instruction §2 + design §0 H1
+// row). SHAPES ARE VERBATIM FROM THE CONTRACT: keys, enums and required
+// lists mirror components/schemas one-for-one (additionalProperties:false
+// on every object), tasksModel.test.ts face-pins each key set against the
+// shipped openapi file. THE FACT GATE (audit amendment F-1, generic-face
+// audit #17): the `tasks` key is gated by FACTS, not methodology — it
+// appears on EVERY run whose stream carries >=1 task fact
+// (worker_spawned / stage_marker plan_task). ABSENT == "No task data
+// observed for this run." (never null, never an empty outer object —
+// iron law 2). Tasks observed with NO hierarchy fact ship
+// containment_edges == [] — the inner empty array is the honest
+// zero-record statement distinguishing the two §2.2 states. NO DEPENDENCY
+// FIELD SHIPS: the event model carries no explicit dependency carrier, so
+// a dependency is always and only "Not observed" on this wire (§2.1/§2.2
+// separate-concepts law — absence == never recorded, never a guess).
+export type TaskStatus =
+  // the CLOSED canonical EventStatus vocabulary verbatim (openapi
+  // EventStatus): `unknown` == the stream never said — absence, not
+  // zero, not done; `interrupted` stays interrupted, never folded.
+  | "done" | "failed" | "running" | "interrupted" | "timed_out" | "unknown";
+
+export interface TaskEvidenceOccurrence {
+  event_id: string;                    // the canonical event carrying the fact
+  run_id: string;
+  seq: number;
+  worker_id?: string;                  // ABSENT == root stream, never guessed
+  occurred_at?: string | null;         // null == clock not provided
+  raw_ref?: string;                    // iron law 3 pointer into the Raw Store
+}
+
+export interface TaskNode {
+  task_id: string;                     // stable composite identity (worker:/
+  //   marker:) — DISTINCT from `title`, never derived from it (§2.2)
+  source_kind: "worker_spawned" | "stage_marker";
+  run_id: string;
+  worker_id?: string;                  // ABSENT == no dedicated worker observed
+  title?: string;                      // display ONLY; ABSENT == source never
+  //   said; takes NO part in identity or edge decisions (§2.1 law)
+  status: TaskStatus;
+  evidence: TaskEvidenceOccurrence[];  // seq-ascending; >1 event for one
+  //   worker identity == duplicate_task_identifier (also in anomalies)
+}
+
+export interface TaskContainmentEdge {
+  child_task_id: string;
+  parent_ref: string;                  // trace.parent_worker_id VERBATIM
+  parent_task_id?: string;             // ONLY when parent_target_kind == task
+  parent_target_kind: "task" | "run_root" | "unresolved";
+  basis: string;                       // the carrier, in words (R11 audit trail)
+  evidence: TaskEvidenceOccurrence;    // FIRST carrier event — provenance anchor
+}
+
+export interface TaskAnomaly {
+  type: "duplicate_task_identifier" | "cyclic_containment"
+  | "conflicting_parent_reference";
+  task_ids: string[];
+  detail: string;                      // observation, never a cause claim
+  evidence_event_ids?: string[];
+}
+
+export interface TaskProjection {
+  items: TaskNode[];                   // derivation order, minItems 1
+  containment_edges: TaskContainmentEdge[]; // [] == hierarchy NOT recorded
+  anomalies?: TaskAnomaly[];           // ABSENT == nothing malformed observed
+}
+
 export interface VerificationHint {
   hint: string;           // open value space (test-observed / vcs-observed today)
   event_id: string;
@@ -305,6 +373,13 @@ export interface RunDetail {
    *  ABSENT == recognized run, zero evidence observations (honest
    *  quiet, never an error); an EMPTY ARRAY NEVER SHIPS. */
   sdd_evidence?: SddTaskEvidence[];
+  /** v0.0.9 H1 additive (openapi RunDetail.tasks; audit amendment F-1):
+   *  the read-time TASK HIERARCHY projection — gated by FACTS, NOT by
+   *  methodology: it ships on every run (recognized OR unrecognized)
+   *  whose stream carries >=1 task fact. ABSENT == "No task data
+   *  observed for this run." — the consumer mounts on THIS key, never
+   *  on the rail/steps branch. */
+  tasks?: TaskProjection;
 }
 
 export interface CanonicalEvent {

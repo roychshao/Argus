@@ -1439,3 +1439,100 @@ body {
   .sdd-tier-more { white-space: nowrap; }
   .sdd-group { font-weight: 600; }
 }
+
+/* ---- v0.0.9 H2 — Task Hierarchy face (APPEND-ONLY) ----------------------
+ * The fact-gated tree section (audit amendment F-1: mounts on the `tasks`
+ * key, every methodology). Geometry + token vars only — colors ride the
+ * existing tailwind hue classes on the row faces (Badge dots), so the
+ * tokens census is untouched. The tree IS a nested row list, so the mobile
+ * face needs no graph-to-list swap — the indent merely shrinks under the
+ * rundetail container (nested rows stay readable at 360/390px with zero
+ * horizontal page overflow; padding-based indent can never spill). */
+@layer components {
+  .th-list { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+  .th-node { min-width: 0; }
+  .th-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+    /* depth indent rides the per-row --th-depth custom property set in
+       JSX (String(depth)); the multiplier is the CSS-only clamp law —
+       deeper trees never grow past --th-indent-max on narrow panes */
+    padding-left: min(calc(var(--th-depth, 0) * var(--th-indent, 18px)), var(--th-indent-max, 72px));
+  }
+  .th-body { min-width: 0; }
+  .th-btn { min-height: var(--touch-min); }
+  .th-toggle { padding: 0 var(--space-1); }
+  .th-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
+  /* containment connector — its OWN glyph/word channel, never borrowed by
+     the dependency line (separate-concepts law, instruction §2.3) */
+  .th-rail { color: var(--color-info); font-family: var(--font-mono); flex: 0 0 auto; }
+  .th-title { font-size: var(--text-ui); color: var(--color-ink); min-width: 0; }
+  .th-flag {
+    border-left: 3px solid var(--color-warning);
+    padding-left: var(--space-2);
+    color: var(--color-ink);
+  }
+  .th-edges { display: flex; flex-direction: column; gap: var(--space-1); }
+  .th-edgerow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
+  .th-ev { display: flex; flex-direction: column; gap: var(--space-1); }
+  .th-evrow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
+  .th-anomalies {
+    display: flex; flex-direction: column; gap: var(--space-1);
+    border: var(--border-1) solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background-color: var(--color-surface);
+    padding: var(--space-2) var(--space-3);
+  }
+  /* the compact list alternative: the ds-panel fixed-layout face would
+     truncate EVERY column at narrow widths (390px render review) — this
+     table sizes columns to content and lets the prose values wrap, with a
+     two-line clamp for density; full values always ride the title. */
+  .ds-panel table.th-table { table-layout: auto; width: 100%; }
+  .ds-panel table.th-table th,
+  .ds-panel table.th-table td {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    vertical-align: top;
+  }
+  @container rundetail (max-width: 719px) {
+    .th-line { --th-indent: 10px; --th-indent-max: 30px; }
+    /* narrow panes: the list table stacks into labelled blocks — the same
+       窄屏降級不藏功能 law the runs table ships (column names survive via
+       data-label, thead is visually hidden, never removed). */
+    .th-table,
+    .th-table thead,
+    .th-table tbody,
+    .th-table tr,
+    .th-table td { display: block; }
+    .th-table thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    .th-table tr {
+      border-bottom: var(--border-1) solid var(--color-border);
+      padding: var(--space-1) 0;
+    }
+    .th-table td {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-2);
+      border-bottom: 0;
+      padding: 2px var(--space-3);
+      white-space: normal;
+    }
+    .th-table td::before {
+      content: attr(data-label);
+      flex: 0 0 7.5em;
+      color: var(--color-ink-soft);
+      font-size: var(--text-label);
+      font-weight: 600;
+    }
+  }
+}

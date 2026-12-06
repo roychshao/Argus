@@ -27,6 +27,8 @@ const FILES = [
   "views/TrendChart.tsx", "views/FailureFacets.tsx",
   // v0.0.8 R3: the Dashboard route view (the zones moved out of RunsList).
   "views/Dashboard.tsx",
+  // v0.0.9 H2: the fact-gated Task Hierarchy section joins the roster.
+  "views/TaskHierarchy.tsx",
 ];
 
 describe("alias retirement (v0.0.3.2 T5)", () => {
