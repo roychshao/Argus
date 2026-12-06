@@ -29,6 +29,8 @@ const FILES = [
   "views/Dashboard.tsx",
   // v0.0.9 H2: the fact-gated Task Hierarchy section joins the roster.
   "views/TaskHierarchy.tsx",
+  // v0.0.9 W1: the lanes face and the run-level Rework section join it.
+  "views/WorkflowLanes.tsx", "views/ReworkSection.tsx",
 ];
 
 describe("alias retirement (v0.0.3.2 T5)", () => {

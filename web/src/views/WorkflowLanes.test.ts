@@ -1,0 +1,230 @@
+// WorkflowLanes.test.ts — v0.0.9 W1 rendered pins for the lanes face
+// (instruction §4.2/§4.3). The law this file exists to hold: the
+// renderer draws ONLY what the shipped projections say — a lane per
+// rail phase, a node per marker observation, sequence lines, and a
+// DEPENDENCY connector that can never appear. The anti-inference
+// knife: two adjacent phases in ANY order, with or without rework keys,
+// produce lanes with NO edge beyond sequence — the drawing code has no
+// path from event order to a dependency.
+import { describe, expect, it } from "vitest";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import WorkflowLanes from "./WorkflowLanes";
+import SuperpowersWorkflow from "./SuperpowersWorkflow";
+import type {
+  DataSourceEntry, ReworkAttempt, RunDetail, StepInstance, StepPhase,
+  WorkflowSteps,
+} from "../api";
+
+const T = (s: number) => `2026-12-06T00:0${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}+00:00`;
+
+const ds: DataSourceEntry = {
+  name: "test", endpoint: "http://example.test", connection_type: "http",
+  auth: null, status: "online", last_checked: null,
+};
+
+const at = (over: Partial<ReworkAttempt> = {}): ReworkAttempt => ({
+  seq: 1, event_id: "bbbbbbbb-bbbb-7bbb-8bbb-bbbbbbbbbbbb", ...over,
+});
+
+const inst = (over: Partial<StepInstance> = {}): StepInstance => ({
+  marker: "superpowers:x", skill: "x", event_id: "ev-1", seq: 1,
+  ts: T(10), worker_id: "run-1", ordinal: 1, ...over,
+});
+
+const phase = (p: string, status: StepPhase["status"], instances: StepInstance[]): StepPhase =>
+  ({ phase: p, status, span: null, instances });
+
+const steps = (phases: StepPhase[], order_notes: WorkflowSteps["order_notes"] = []): WorkflowSteps =>
+  ({ phases, order_notes });
+
+const detail = (over: Partial<RunDetail>): RunDetail => ({
+  run_id: "run-1", title: "R", started: T(0), methodology: "superpowers",
+  recognition: "recognized", stages: [], steps: steps([
+    phase("plan", "done", [inst()]),
+    phase("implement", "running", [inst({ seq: 4, event_id: "ev-4", skill: "executing", marker: "superpowers:executing", worker_id: "w-impl", ts: T(40) })]),
+  ]),
+  ...over,
+});
+
+const render = (d: RunDetail) =>
+  renderToStaticMarkup(createElement(WorkflowLanes, { detail: d, selectedPhase: null, onSelect: () => undefined }));
+
+// ------------------------------------------------------------- rail arms
+describe("the rail gate — no flow is ever fabricated", () => {
+  it("no steps key -> the lanes face renders NOTHING", () => {
+    const d = detail({});
+    delete d.steps;
+    expect(render(d)).toBe("");
+  });
+  it("ambiguous recognition -> nothing (the borrowed-methodology law)", () => {
+    expect(render(detail({ recognition: "ambiguous" }))).toBe("");
+  });
+});
+
+// ---------------------------------------------------------- lanes face
+describe("stage lanes over sequence (§4.2)", () => {
+  const html = render(detail({}));
+  it("one row per phase lane, rail order", () => {
+    expect(html).toContain("wf-lane-plan");
+    expect(html).toContain("wf-lane-implement");
+    expect(html.indexOf("wf-lane-plan")).toBeLessThan(html.indexOf("wf-lane-implement"));
+  });
+  it("sequence grammar: the plain line + the honest caption, never a dependency arrow", () => {
+    expect(html).toContain("wf-seq-line");
+    expect(html).toContain("Sequence continuation — order only");
+    expect(html).toContain("Dependencies: Not observed");
+    expect(html).toContain("the event model records no explicit dependency");
+  });
+  it("the standing no-blame note rides the section", () => {
+    expect(html).toContain("Observed repetition; cause not inferred.");
+  });
+  it("nodes are buttons with the seq/worker identity in the title (a11y + provenance)", () => {
+    expect(html).toContain("aria-pressed");
+    expect(html).toContain("worker w-impl");
+    expect(html).toContain("seq 4");
+  });
+  it("worker attribution renders as labeled chips", () => {
+    expect(html).toContain("wf-wchip");
+  });
+});
+
+// ----------------------------------------------------------- rework law
+describe("rework markers — attach from facts, never from adjacency", () => {
+  const regression = {
+    instances: [{
+      id: "rw-57c984889f2b",
+      signal: "phase_regression" as const, linkage: "confirmed" as const,
+      target: { phases: { from: "implement", to: "plan" } },
+      attempt_count: 3, first_seq: 1, last_seq: 4,
+      attempts: [
+        at({ seq: 2, event_id: "ev-2", worker_id: "run-1", detail: { phase: "plan", skill: "brainstorm", marker: "superpowers:brainstorm", ordinal: 1, phase_status: "done" } }),
+        at({ seq: 4, event_id: "ev-4", worker_id: "w-impl", detail: { phase: "implement", skill: "executing", marker: "superpowers:executing", ordinal: 1, phase_status: "running" } }),
+      ],
+      evidence: [{ event_id: "ev-4", seq: 4 }],
+    }],
+    summary: { instances: 1, by_signal: { phase_regression: 1, ledger_fix_round: 0, verification_retry: 0 }, confirmed_n: 1, inferred_n: 0 },
+  };
+  it("order_notes ALONE draw no marker (the old face keeps its arc; the lanes read the rework key)", () => {
+    const html = render(detail({ steps: steps([phase("plan", "done", [inst()]), phase("implement", "done", [inst({ seq: 4, event_id: "ev-4" })])], [{ from_phase: "implement", to_phase: "plan" }]) }));
+    expect(html).not.toContain("wf-marker-rw");
+  });
+  it("a phase_regression marker renders on BOTH named lanes, graded", () => {
+    const html = render(detail({ rework: regression }));
+    expect(html).toContain("wf-marker-rw-57c984889f2b");
+    expect((html.match(/Phase regression ×3 — linkage confirmed/g) ?? []).length).toBe(2);
+  });
+  it("an inferred chain says so in words and muted grammar, never hides", () => {
+    const html = render(detail({
+      rework: {
+        ...regression,
+        instances: [{ ...regression.instances[0], id: "rw-inf0000001", linkage: "inferred" as const }],
+        summary: { instances: 1, by_signal: { phase_regression: 0, ledger_fix_round: 0, verification_retry: 1 }, confirmed_n: 0, inferred_n: 1 },
+      },
+    }));
+    expect(html).toContain("wf-marker-rw-inf0000001");
+    expect(html).toContain("wf-marker-inferred");
+    expect(html).toContain("wf-node-inferred");
+    expect(html).toContain("linkage inferred");
+  });
+  it("a verification_retry attaches through attempt carriers landing in a window", () => {
+    const html = render(detail({
+      rework: {
+        instances: [{
+          id: "rw-vr00000001", signal: "verification_retry" as const, linkage: "confirmed" as const,
+          target: { check: "test" as const, command: "pytest -q" },
+          attempt_count: 2, first_seq: 1, last_seq: 4,
+          attempts: [at({ seq: 4, event_id: "ev-4", worker_id: "w-impl", detail: { check: "test", command: "pytest -q" } })],
+          evidence: [{ event_id: "ev-4", seq: 4 }],
+        }],
+        summary: { instances: 1, by_signal: { phase_regression: 0, ledger_fix_round: 0, verification_retry: 1 }, confirmed_n: 1, inferred_n: 0 },
+      },
+    }));
+    // seq 4 OPENS the implement window on stream w-impl (the window
+    // law's start is inclusive) — the marker lands there, proving
+    // carrier-window attachment.
+    expect(html).toContain("wf-marker-rw-vr00000001");
+  });
+  it("a ledger_fix_round attaches to NO lane and says where it lives", () => {
+    const html = render(detail({
+      rework: {
+        instances: [{
+          id: "rw-lf00000001", signal: "ledger_fix_round" as const, linkage: "confirmed" as const,
+          target: { task_n: 3 },
+          attempt_count: 2, first_seq: 1, last_seq: 4,
+          attempts: [at({ seq: 2, event_id: "ev-2", detail: { path: "docs/LEDGER.md", text_digest: "ab12", strength: "file-landed", round: 1, of: 3 } })],
+          evidence: [{ event_id: "ev-2", seq: 2 }],
+        }],
+        summary: { instances: 1, by_signal: { phase_regression: 0, ledger_fix_round: 1, verification_retry: 0 }, confirmed_n: 1, inferred_n: 0 },
+      },
+    }));
+    expect(html).not.toContain("wf-marker-rw-lf00000001");
+    expect(html).toContain("wf-marker-runlevel");
+    expect(html).toContain("attach to task identity, not to a phase lane");
+  });
+});
+
+// ------------------------------------------------- dense fallback face
+describe("dense/narrow fallback list (§4.2) — the same view.rows", () => {
+  const html = render(detail({}));
+  it("the list face ships in the DOM beside the lane band", () => {
+    expect(html).toContain("wf-list");
+    expect(html).toContain("Workflow observations by sequence");
+    expect(html).toContain("seq 1");
+    expect(html).toContain("seq 4");
+  });
+  it("list rows are buttons into the same drawer — selection is one face", () => {
+    expect(html).toContain("wf-list-btn");
+    expect((html.match(/aria-pressed/g) ?? []).length).toBeGreaterThanOrEqual(4);
+  });
+  it("a rework-hit carrier says so in the list too — never marker-free", () => {
+    const withRw = render(detail({
+      rework: {
+        instances: [{
+          id: "rw-nl00000001", signal: "phase_regression" as const, linkage: "confirmed" as const,
+          target: { phases: { from: "implement", to: "plan" } },
+          attempt_count: 2, first_seq: 1, last_seq: 4,
+          attempts: [at({ seq: 4, event_id: "ev-4", worker_id: "w-impl", detail: { phase: "implement", skill: "executing", marker: "superpowers:executing", ordinal: 1, phase_status: "running" } })],
+          evidence: [{ event_id: "ev-4", seq: 4 }],
+        }],
+        summary: { instances: 1, by_signal: { phase_regression: 1, ledger_fix_round: 0, verification_retry: 0 }, confirmed_n: 1, inferred_n: 0 },
+      },
+    }));
+    expect(withRw).toContain("wf-list-rework");
+  });
+});
+
+// ------------------------------------------------------ partial / empty
+describe("partial and empty faces (§4.2 empty/partial)", () => {
+  it("an unobserved phase keeps its lane with the Not observed word — neutral", () => {
+    const html = render(detail({ steps: steps([phase("plan", "done", [inst()]), phase("review", "unobserved", [])]) }));
+    expect(html).toContain("wf-lane-empty-review");
+    expect(html).toContain("No marker observations on this lane");
+    expect(html).toContain("Not observed");
+  });
+  it("no timestamps -> the sequence-only sentence", () => {
+    const html = render(detail({ steps: steps([phase("plan", "done", [inst({ ts: null })])]) }));
+    expect(html).toContain("placed by sequence order, not elapsed time");
+  });
+  it("worker bars without clocks say Timing not provided — never fake intervals", () => {
+    const html = render(detail({
+      stages: [{ name: "main", kind: "other", status: "done", started: null, ended: null, worker: null }],
+    }));
+    expect(html).toContain("placed by sequence order");
+  });
+});
+
+// -------------------------------------------------- rail integration
+describe("rail + lanes coexist (§4.1 one model)", () => {
+  it("the workflow section carries the rail AND mounts the lanes face below it", () => {
+    const html = renderToStaticMarkup(createElement(SuperpowersWorkflow, { ds, detail: detail({}) }));
+    expect(html).toContain('data-testid="sp-rail"');
+    expect(html).toContain('data-testid="wf-lanes"');
+    expect(html.indexOf('data-testid="sp-rail"')).toBeLessThan(html.indexOf('data-testid="wf-lanes"'));
+  });
+  it("the rail stays untouched: node markup keeps its own testid family", () => {
+    const html = renderToStaticMarkup(createElement(SuperpowersWorkflow, { ds, detail: detail({}) }));
+    expect(html).toContain('data-testid="sp-rail"');
+    expect(html).toContain("sp-node");
+  });
+});

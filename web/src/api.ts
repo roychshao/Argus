@@ -290,6 +290,100 @@ export interface TaskProjection {
   anomalies?: TaskAnomaly[];           // ABSENT == nothing malformed observed
 }
 
+// v0.0.9 K1 additive read model (contracts/argus.openapi.yaml
+// ReworkInstance/ReworkAttempt/ReworkSummary — AMENDMENT 2026-12-06,
+// OWNER-approved per the 12/06 instruction §3 + design §0 Rework row,
+// semantic-pipeline §17). SHAPES ARE VERBATIM FROM THE CONTRACT: keys,
+// enums and required lists mirror components/schemas one-for-one
+// (additionalProperties:false on every object); reworkModel.test.ts
+// face-pins each key set against the shipped openapi file. THE WIRE
+// ALREADY SHIPS THIS KEY (argus/rework.py:derive_rework, merged in K1)
+// — this block is frontend exposure of an existing fact channel, NOT a
+// contract change. THREE deterministic signal lanes only; `linkage`
+// grades the attempt link with the R9 chain's own vocabulary; no cause
+// field can exist (§3.1 no-blame law) and NO RATE FIELD SHIPS (§3.2:
+// no defensible denominator — counts only). ABSENT `rework` key ==
+// "No rework observed." (iron law 2: never null, never an empty array).
+export type ReworkSignal =
+  | "phase_regression" | "ledger_fix_round" | "verification_retry";
+export type ReworkLinkage = "confirmed" | "inferred";
+export type ReworkOutcome = "passed" | "failed" | "unanswered" | "not_observed";
+
+export interface ReworkAttemptDetail {
+  // lane 1 — landed ledger line
+  path?: string;
+  text_digest?: string;
+  strength?: "file-landed";
+  round?: number;
+  of?: number;
+  // lane 2 — rail instance of the involved phase
+  phase?: string;
+  skill?: string;
+  marker?: string;
+  ordinal?: number;
+  phase_status?: StepPhase["status"];
+  // lane 3 — the check occurrence
+  check?: "build" | "lint" | "review" | "test";
+  command?: string;
+  tool?: string | null;
+  result_event_id?: string;
+}
+
+export interface ReworkAttempt {
+  seq: number;                        // the fact-stream order carrier
+  event_id: string;                   // the attempt's carrying event
+  raw_ref?: string;                   // iron law 3 pointer into the Raw Store
+  occurred_at?: string;               // ABSENT == no clock observed
+  worker_id?: string;                 // ABSENT == never attributed
+  outcome?: ReworkOutcome;            // ABSENT on lanes whose fact says no verdict
+  gap_ms?: number;                    // ABSENT == timing not observed / invalid
+  detail?: ReworkAttemptDetail;       // ABSENT == the fact carries no lane payload
+}
+
+export interface ReworkEvidenceHop {
+  event_id: string;
+  seq: number;
+  occurred_at?: string;               // ABSENT == no clock observed
+  raw_ref?: string;                   // ABSENT == no twin ref of its own
+}
+
+export interface ReworkInstanceTarget {
+  task_n?: number;                    // lane 1
+  phases?: { from: string; to: string }; // lane 2
+  check?: "build" | "lint" | "review" | "test"; // lane 3
+  command?: string;
+  tool?: string | null;
+  linked_from_command?: string;       // lane 3 similarity arm
+}
+
+export interface ReworkInstance {
+  id: string;                         // deterministic rw-<sha1 12> key
+  signal: ReworkSignal;
+  linkage: ReworkLinkage;
+  target: ReworkInstanceTarget;
+  attempt_count: number;              // observed recurrences, never a rate
+  first_seq: number;
+  last_seq: number;
+  workers?: string[];                 // ABSENT == every attempt silent
+  resolution?: "resolved" | "unresolved"; // ABSENT == never stated
+  attempts: ReworkAttempt[];          // chronological, deterministic
+  evidence: ReworkEvidenceHop[];      // provenance hop union
+}
+
+export interface ReworkSummary {
+  instances: number;
+  by_signal: Record<ReworkSignal, number>;
+  confirmed_n: number;
+  inferred_n: number;
+  unresolved_instance_ids?: string[]; // present iff non-empty
+  unanswered_instance_ids?: string[]; // the fourth state, distinct
+}
+
+export interface ReworkProjection {
+  instances: ReworkInstance[];        // minItems 1 — an empty list never ships
+  summary: ReworkSummary;
+}
+
 export interface VerificationHint {
   hint: string;           // open value space (test-observed / vcs-observed today)
   event_id: string;
@@ -380,6 +474,13 @@ export interface RunDetail {
    *  observed for this run." — the consumer mounts on THIS key, never
    *  on the rail/steps branch. */
   tasks?: TaskProjection;
+  /** v0.0.9 K1 additive (openapi RunDetail.rework; semantic-pipeline
+   *  §17): the read-time REWORK attempt-sequence projection — three
+   *  deterministic signal lanes, linkage-graded, counts only (no rate,
+   *  no cause). Gated by FACTS, not methodology: it ships on every run
+   *  with >=1 observed recurrence. ABSENT == "No rework observed." —
+   *  never null, never an empty array (iron law 2). */
+  rework?: ReworkProjection;
 }
 
 export interface CanonicalEvent {

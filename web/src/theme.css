@@ -1440,6 +1440,170 @@ body {
   .sdd-group { font-weight: 600; }
 }
 
+@layer components {
+  /* ---- v0.0.9 W1 §4.2: Workflow lanes — stage lanes over sequence ---- */
+  .wf-lanes { min-width: 0; }
+  .wf-cap { font-size: var(--text-label); color: var(--color-ink-soft); margin: var(--space-1) 0; min-width: 0; overflow-wrap: anywhere; }
+  .wf-sub { font-size: var(--text-label); font-weight: 700; color: var(--color-ink); margin: var(--space-3) 0 var(--space-1); }
+  .wf-axis { display: flex; justify-content: flex-end; min-height: 16px; }
+  .wf-axis-ends { font-size: var(--text-label); color: var(--color-ink-soft); }
+  .wf-lanes-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .wf-lane {
+    display: grid;
+    grid-template-columns: minmax(96px, 15%) minmax(0, 1fr) minmax(120px, 28%);
+    gap: var(--space-2);
+    align-items: stretch;
+    border-bottom: var(--border-1) solid var(--color-border);
+    min-width: 0;
+    padding: 2px 0;
+  }
+  .wf-lane-selected { background-color: var(--color-surface-muted); }
+  .wf-lane-dim { opacity: 0.65; }
+  .wf-lane-key { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); min-width: 0; padding: 0 var(--space-1); }
+  .wf-lane-name { font-size: var(--text-ui); font-weight: 600; color: var(--color-ink); min-width: 0; }
+  .wf-lane-word { font-size: var(--text-label); color: var(--color-ink-soft); }
+  .wf-lane-track { position: relative; min-height: var(--touch-min); min-width: 0; }
+  /* sequence connector: a plain thin rule behind the nodes — ORDER, and
+     visually distinct from the wire's only explicit-relation grammar (the
+     containment rail glyph in the hierarchy face). No dependency line
+     exists anywhere: the data records none (instruction §4.1/§4.2). */
+  .wf-seq-line {
+    position: absolute; left: 0; right: 0; top: 50%;
+    border-top: var(--border-1) solid var(--color-border);
+  }
+  .wf-node-slot { position: absolute; top: 50%; transform: translate(-50%, -50%); max-width: 34%; min-width: 0; }
+  .wf-node {
+    display: inline-flex; align-items: center; gap: var(--space-1);
+    min-height: var(--touch-min);
+    min-width: var(--touch-min);
+    padding: 0 var(--space-2);
+    border: var(--border-1) solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background-color: var(--color-surface);
+    font-size: var(--text-label);
+    color: var(--color-ink);
+    max-width: 100%;
+    justify-content: center;
+  }
+  .wf-node:hover { border-color: var(--color-ink-soft); }
+  .wf-node-skill { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono, monospace); }
+  .wf-node-ord { color: var(--color-ink-soft); flex: 0 0 auto; }
+  .wf-node-rework { border-left: 3px solid var(--color-success); }
+  .wf-node-inferred { border-left: 3px dashed var(--color-info); }
+  .wf-lane-none { position: absolute; left: var(--space-2); top: 50%; transform: translateY(-50%); font-size: var(--text-label); color: var(--color-ink-soft); }
+  .wf-lane-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); min-width: 0; font-size: var(--text-label); color: var(--color-ink-soft); }
+  .wf-lane-workers { display: inline-flex; flex-wrap: wrap; gap: 2px; min-width: 0; }
+  .wf-wchip { font-size: var(--text-label); }
+  .wf-marker {
+    display: inline-flex; align-items: center; gap: var(--space-1);
+    font-size: var(--text-label); color: var(--color-ink);
+    border-left: 3px solid var(--color-success);
+    padding-left: var(--space-1);
+  }
+  .wf-marker-inferred { border-left-style: dashed; border-left-color: var(--color-info); color: var(--color-ink-soft); }
+  .wf-marker-g { display: inline-block; width: 12px; border-top: 2px solid var(--color-success); }
+  .wf-marker-g-inferred { border-top-style: dashed; border-top-color: var(--color-info); }
+  .wf-glyph { width: 16px; height: 16px; flex: 0 0 auto; }
+  .wf-legend { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-2); font-size: var(--text-label); color: var(--color-ink-soft); }
+  .wf-legend-line { width: 24px; display: inline-block; border-top: var(--border-1) solid var(--color-border); height: 0; }
+  .wf-workers { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .wf-wo-lane { display: grid; grid-template-columns: minmax(96px, 28%) minmax(0, 1fr); gap: var(--space-2); align-items: center; min-width: 0; }
+  .wf-wo-key { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); min-width: 0; }
+  .wf-wo-model { font-size: var(--text-label); color: var(--color-ink-soft); max-width: 100%; font-family: var(--font-mono, monospace); }
+  .wf-wo-track { position: relative; min-height: 22px; min-width: 0; }
+  .wf-wo-bar {
+    position: absolute; top: 50%; transform: translateY(-50%);
+    height: 10px; border-radius: var(--radius-bar, 4px);
+    background-color: var(--color-neutral-soft, var(--color-surface-muted));
+    border: var(--border-1) solid var(--color-neutral);
+    box-sizing: border-box;
+  }
+  .wf-wo-bar-failed { border-color: var(--color-error); background-color: var(--color-error-soft); }
+  .wf-wo-seq {
+    display: inline-block; margin-right: var(--space-1);
+    font-size: var(--text-label); color: var(--color-ink-soft);
+    border-bottom: 1px dotted var(--color-ink-soft);
+  }
+  /* narrow panes: the lane grid collapses to a stacked readable row — the
+     list fallback (§4.2), CSS-only, zero JS width branching, no miniature
+     graph attempted. */
+  @container rundetail (max-width: 719px) {
+    .wf-lane { grid-template-columns: minmax(0, 1fr); }
+    .wf-lane-track { min-height: var(--touch-min); }
+    .wf-node-slot { position: static; transform: none; display: inline-block; max-width: 100%; margin: 2px; }
+    .wf-seq-line { display: none; }
+    .wf-wo-lane { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (max-width: 639px) {
+    .wf-lane { grid-template-columns: minmax(0, 1fr); }
+    .wf-node-slot { position: static; transform: none; display: inline-block; max-width: 100%; margin: 2px; }
+    .wf-seq-line { display: none; }
+    .wf-wo-lane { grid-template-columns: minmax(0, 1fr); }
+  }
+  /* The dense/narrow fallback list (§4.2): a second rendering of the
+     SAME view.rows — hidden while the lane band reads, shown stacked
+     once the band collapses. Zero JS width branching; the graph is
+     never attempted as a miniature. */
+  .wf-list { display: none; min-width: 0; }
+  .wf-list-row {
+    display: grid; grid-template-columns: auto minmax(0, 1fr);
+    align-items: center; gap: var(--space-2); min-width: 0;
+  }
+  .wf-list-row > svg { flex: 0 0 auto; }
+  .wf-list-seq { color: var(--color-ink-soft); min-width: 0; }
+  .wf-list-btn {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+    min-height: var(--touch-min); min-width: 0; width: 100%;
+    padding: var(--space-1) var(--space-2); text-align: left;
+    border: var(--border-1) solid var(--color-border);
+    border-radius: var(--radius-2, 8px); background: none; color: inherit;
+  }
+  .wf-list-id { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); min-width: 0; max-width: 100%; }
+  .wf-list-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); min-width: 0; max-width: 100%; }
+  .wf-list-id > *, .wf-list-meta > * { min-width: 0; }
+  .wf-list-phase { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+  .wf-list-skill { color: var(--color-ink-soft); font-family: var(--font-mono, monospace); min-width: 0; }
+  .wf-list-ord { color: var(--color-ink-soft); flex: 0 0 auto; }
+  .wf-list-rework { color: var(--color-info); flex: 0 0 auto; border-bottom: 1px dotted var(--color-info); }
+  .wf-list-worker { min-width: 0; }
+  @container rundetail (max-width: 719px) {
+    .wf-lanes-body { display: none; }
+    .wf-list { display: flex; flex-direction: column; gap: 2px; }
+  }
+  @media (max-width: 639px) {
+    .wf-lanes-body { display: none; }
+    .wf-list { display: flex; flex-direction: column; gap: 2px; }
+  }
+
+  /* ---- v0.0.9 W1 §3.3: run-level Rework face ---- */
+  .rw-list { min-width: 0; }
+  .rw-inst { min-width: 0; }
+  .rw-btn { gap: var(--space-2); min-height: var(--touch-min); }
+  .rw-inferred { opacity: 0.85; }
+  .rw-dot { display: inline-block; width: 10px; height: 10px; border-radius: var(--radius-pill, 999px); flex: 0 0 auto; }
+  .rw-dot-confirmed { background-color: var(--color-success); }
+  .rw-dot-inferred { background-color: transparent; border: 2px dashed var(--color-info); }
+  .rw-outcome { display: inline-flex; align-items: center; gap: var(--space-1); min-width: 0; }
+  .rw-attempts { table-layout: auto; width: 100%; }
+  @container rundetail (max-width: 719px) {
+    .rw-attempts,
+    .rw-attempts thead,
+    .rw-attempts tbody,
+    .rw-attempts tr,
+    .rw-attempts td { display: block; }
+    .rw-attempts thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .rw-attempts tr { border-bottom: var(--border-1) solid var(--color-border); padding: var(--space-1) 0; }
+    .rw-attempts td { display: flex; flex-wrap: wrap; gap: var(--space-2); border-bottom: 0; padding: 2px var(--space-3); white-space: normal; }
+    .rw-attempts td::before {
+      content: attr(data-label);
+      flex: 0 0 7.5em;
+      color: var(--color-ink-soft);
+      font-size: var(--text-label);
+      font-weight: 600;
+    }
+  }
+}
+
 /* ---- v0.0.9 H2 — Task Hierarchy face (APPEND-ONLY) ----------------------
  * The fact-gated tree section (audit amendment F-1: mounts on the `tasks`
  * key, every methodology). Geometry + token vars only — colors ride the
