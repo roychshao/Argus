@@ -284,9 +284,18 @@ def test_rules_are_data_not_control_flow():
     through registry faces. RULES stays fully inert everywhere: no
     shipped module names it outside the adapter.)"""
     CROSSING = "runtimes_registry.py"
+    # v0.0.10 M2 (port flip): the DATA OWNER is now the profile module —
+    # the adapter file skipped below is the compatibility shim re-exporting
+    # these very objects (import identity preserved, §20). The inertness
+    # claim itself is UNCHANGED: no shipped module READS these tables as
+    # detection input; the read faces receive plain data via registry
+    # faces exactly as before.
+    OWNER = REPO / "argus" / "profiles" / "superpowers.py"
     for path in (REPO / "argus").rglob("*.py"):
         if "adapters" in path.parts:
-            continue          # the owner file itself
+            continue          # the shim (was: the owner file)
+        if path == OWNER:
+            continue          # the owner since M2
         text = path.read_text(encoding="utf-8")
         assert "RULES" not in text, path
         if path.name == CROSSING:

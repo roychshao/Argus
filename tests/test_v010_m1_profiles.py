@@ -16,9 +16,9 @@ docs/architecture/methodology-evidence-profile.md §2/§4:
      argus.profiles.PROFILES (object identity), withdraws on
      unregister, and does not disturb the runtime-injection slices —
      proven jointly with the UNCHANGED fakeflow suite;
-  5. carrier boundary: M1 ships the mechanism only — no profile module
-     lives in argus/profiles/ yet and the built-in registration leaves
-     the table empty (M2 lands superpowers);
+  5. carrier boundary: M1 shipped the mechanism only (the sentinel
+     inverted BY DESIGN in M2 — the superpowers port now rides the
+     built-in slice seam, see test_builtins_register_the_superpowers_profile);
   6. contract anchors: §19 is pure addition (§§1–18 byte-frozen vs
      BASE, git sentinel like the §15/§16 family) and openapi is
      UNTOUCHED this knife (no wire change).
@@ -238,7 +238,9 @@ def test_direct_door_roundtrip(clean_table):
     prof = P.Profile(meta=_meta())
     P.register(prof)
     assert P.get("m1-probe") is prof
-    assert P.profile_ids() == ["m1-probe"]
+    # M2: the built-in superpowers profile is on the table too — the
+    # probe roster reads AROUND it (the seam law, not the roster law)
+    assert [pid for pid in P.profile_ids() if pid != "superpowers"] == ["m1-probe"]
     assert P.unregister("m1-probe") is prof
     assert P.unregister("m1-probe") is None
     assert P.get("m1-probe") is None
@@ -257,18 +259,27 @@ def test_duplicate_id_different_object_refused(clean_table):
         P.register(P.Profile(meta=_meta()))
 
 
-def test_builtins_leave_profile_table_empty():
-    # carrier boundary: M1 registers the MECHANISM, no profiles. The
-    # built-in hermes spec carries no profile slice (M2 lands superpowers).
-    assert P.PROFILES == {} or all(
-        pid.startswith("m1-probe") for pid in P.PROFILES)
-    assert P.get("superpowers") is None
-
-
-def test_profiles_package_ships_mechanism_only():
-    # M2 boundary sentinel: argus/profiles/ holds exactly __init__.py
-    pkg = ROOT / "argus" / "profiles"
-    assert sorted(p.name for p in pkg.glob("*.py")) == ["__init__.py"]
+def test_builtins_register_the_superpowers_profile():
+    # M2 boundary INVERSION (was M1's carrier boundary "the mechanism
+    # only"): the built-in hermes registration now CARRIES the first
+    # full profile — through the registry's built-in 6th-slice seam
+    # (contracts §20), i.e. the same door a runtime-declared slice
+    # rides, so the entry is owned, withdrawable and frozen like any
+    # slice-landed profile.
+    assert registry.profiles() is P.PROFILES
+    prof = P.get("superpowers")
+    assert prof is registry.superpowers_profile()
+    assert prof.meta.id == "superpowers" and prof.gating is not None
+    assert prof.gating.observation_gate == "identity_scoped"
+    spec = registry.lookup("hermes")
+    assert spec is not None
+    assert spec.profiles.get("superpowers") is prof   # slice ownership
+    registry.unregister("hermes")
+    try:
+        assert P.get("superpowers") is None           # §20 withdraw law
+    finally:
+        registry.register(spec)                       # re-wire via slice
+        assert P.get("superpowers") is prof
 
 
 # ------------------------------------------- 4. the registry 6th slice ---
