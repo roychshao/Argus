@@ -44,7 +44,10 @@ v0.0.11 開節）以**插版**方式收口＝`v0.0.10.1`，慣例先例＝v0.0.8
 **零 wire 漂移**＝本收口大標題：interpretation／storage／normalizers／
 events／openapi／collector 對 `v0.0.9` tip `aca2438` 逐檔 `git diff`
 ＝**0 行**；金標準 digest `1bfc11af…31f231d2` 自 M2 起**每一刀之後
-都不變**（M6–M9＋P-093/P-094 全程復核）。盤面：pytest **1212 passed
+都不變**（M6–M9＋P-093/P-094 全程復核；本刀對最終 tip 實跑
+golden_wire＝43/44 腿逐 byte 等值，唯一差腿＝`instance` 之 version
+標籤欄 0.0.10→0.0.10.1＝trio 本身，換腿重建吻合原 hash，
+`docs/evidence/v010-101/golden-reverify.txt`）。盤面：pytest **1212 passed
 ＋1 skip**、vitest **1003**、tsc 0 錯。
 
 ### 未解項

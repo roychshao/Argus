@@ -36,8 +36,13 @@ branch＝無 merge，P-094 紀律不觸發），tag `v0.0.10.1` 落在本刀 tip
 **對 v0.0.10 零 wire 漂移**：金標準 digest
 `1bfc11afc2e2d65e067d052e72642ce277ff639d3d4c2a5d2a96865c31f231d2`
 自 M2 起**每一刀之後復核都不變**（M6–M9＋P-093/P-094 全程；
-`docs/evidence/v010-m8/GOLDEN.sha256`）。openapi sentinel
-`bfea40b9…` 原封；contracts 零 diff。
+`docs/evidence/v010-m8/GOLDEN.sha256`）。本刀並對最終 tip **實跑
+golden_wire 佐證**（`docs/evidence/v010-101/golden-reverify.txt`）：
+44 腿中 **43 腿逐 byte 等值**，唯一差腿＝`instance`（InstanceInfo）之
+version 欄 **0.0.10→0.0.10.1**＝trio 標籤腿本身（先例 v0.0.8.1 同構）；
+換腿重建 aggregate＝`1bfc11af` 完全吻合——零 wire 漂移之最強形態：
+資料／衍生面全等，只動標籤。openapi sentinel `bfea40b9…` 原封；
+contracts 零 diff。
 
 ## 4. 閘（本刀實測）
 
@@ -47,6 +52,9 @@ branch＝無 merge，P-094 紀律不觸發），tag `v0.0.10.1` 落在本刀 tip
 - e2e trio ×2（本刀對最終 tip 重跑，DoD＝green twice）：
   e2e_v0081 30 legs／e2e_v5 23 legs／e2e_v008_r5 44 legs——logs
   `.superpowers/sdd-v010/v0101-e2e-*-run{1,2}.txt`。
+- golden_wire 對最終 tip 實跑×1：43/44 腿 byte-equal，唯一差腿＝
+  `instance` version 標籤欄（換腿重建＝1bfc11af 吻合）——
+  `docs/evidence/v010-101/golden-reverify.txt`。
 - opencc：新增行 blacklist 掃描（`task-6-scan_simplified.py` 43-char
   名冊）＝**SIMP-LIKE HITS: none**（`批准／刀群` 之 准/群 為血統既有
   用字，非本次引入；per-char s2t 佐證同判）。

@@ -1,0 +1,20 @@
+# v0.0.10.1 golden re-verify @ trio tip (2026-12-07)
+
+harness: docs/evidence/v010-m2/golden_wire.py --root <tip tree> --out <scratch>
+(44 responses, same v0.0.9 fixture corpus, same scrub: created_at +
+interpretation_id declared leaves only).
+
+- fresh aggregate GOLDEN = `040c9591ea148d9d01e537185b3b18ceb664c5a5613a0182fe98b81c3ea9b7df`
+- pinned `docs/evidence/v010-m8/GOLDEN.sha256` = `1bfc11afc2e2d65e067d052e72642ce277ff639d3d4c2a5d2a96865c31f231d2`
+- per-leg diff: **43/44 legs IDENTICAL**; the single differing leg =
+  `instance` (InstanceInfo).
+- field-level delta of that leg = `{version: "0.0.10" -> "0.0.10.1"}` ONLY
+  (contract_version 0.0.3 / live_stream / dataset_ids / name byte-equal) —
+  i.e. the release-label leg of the trio bump itself, by convention
+  (v0.0.8.1 precedent: CHECKLIST「側欄 InstanceInfo 顯示 0.0.8.1」).
+- swap-leg reconstruction: aggregate with the `instance` hash taken from
+  `docs/evidence/v010-m8/golden/manifest-after2.json` →
+  `1bfc11af…31f231d2` == pinned (**MATCH**).
+
+Verdict: **zero wire drift CONFIRMED on the shipped tip**; the label leg
+is the expected and documented one. All data/derivation faces byte-equal.
