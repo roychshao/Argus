@@ -1,0 +1,33 @@
+Argus v0.0.10 M9 — gates verdicts (12/07, tip 086c49a = heads/v0.0.10)
+======================================================================
+vitest (full)        : 1003 passed / 40 files — chain 994→1003 (+9 fold
+                       pins: 3 model + 5 view + 1 touch carrier), ZERO loss
+tsc --noEmit         : 0 errors
+npm run build        : 422.09 kB (421.53 → 422.09, M9 web face +0.56 kB)
+pytest (backend-untouched proof, once) : 1210 passed + 1 skipped — identical
+                       to the P-093 board (web-only knife, no backend diff)
+e2e trio (once)      : e2e_v0081 30 legs ALL GREEN (m9-e2e-v0081-run1.txt)
+                       e2e_v5    23 legs ALL GREEN (m9-e2e-v5-run1.txt)
+                       e2e_v008_r5 44 legs ALL GREEN (m9-e2e-r5-run1.txt)
+                       — NO WALKER DRIFT: the relations disclosure is a
+                       native button (keyboard-reachable, DOM order inside
+                       the methodology rail unchanged); r5 anomaly/reading-
+                       order legs ride the DEFAULT-EXPANDED face (edges>0)
+                       — disclosure-NEVER-folds-anomalies law honoured.
+                       (first r5 attempt died on the /tmp tmpfs being 100%
+                       full from stale pytest scratch — environmental,
+                       cleaned + rerun ALL GREEN; recorded honestly)
+u1r_shots.py         : run1 60 legs ALL GREEN + run2 ALL GREEN
+                       (docs/evidence/v010-m9/, build pin 086c49a)
+determinism rerun x2 : determinism.txt — 4/11 PNGs BYTE-EQUAL; u1r-02/03 +
+                       the 5 fold-state shots rotate ONLY on the canonical
+                       uuid7 leaves minted at door-import/query time (m6
+                       precedent); facts JSON identical beyond hashes
+report build         : HTML byte-equal x2; PDF 47 pages (differs x2 only by
+                       the chromium producer stamp); SIMP scan zero hits
+                       (opencc-equivalent, sandbox precedent); pypdf anchors:
+                       all 28 roster figcaption filenames present in the PDF
+                       text layer
+pin discipline       : PINS.tip10 re-pinned to 086c49a (heads-tip); peeled
+                       tags + openapi + GOLDEN x3 re-verified unchanged
+                       (1bfc11af = M9 web-only, no wire movement, no RE-PIN)

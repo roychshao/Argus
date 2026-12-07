@@ -1,0 +1,83 @@
+{
+ "build_pin": "086c49adeee2822ba507336dacd7ae47c3bb3492",
+ "faces": {
+  "served": "http://localhost:8977"
+ },
+ "red": [],
+ "fold": {
+  "demo-42-r01": {
+   "edges": 30,
+   "rows": 30
+  }
+ },
+ "widths": {
+  "1440": {
+   "relTop": 415,
+   "relBottom": 485,
+   "btnH": 40,
+   "compTop": 501,
+   "gap": 16,
+   "rowGap": 16,
+   "bodyIn": false,
+   "below": 0,
+   "doc": true
+  },
+  "1024": {
+   "relTop": 415.25,
+   "relBottom": 485.25,
+   "btnH": 40,
+   "compTop": 501.25,
+   "gap": 16,
+   "rowGap": 16,
+   "bodyIn": false,
+   "below": 0,
+   "doc": true
+  },
+  "768": {
+   "relTop": 415,
+   "relBottom": 485,
+   "btnH": 40,
+   "compTop": 501,
+   "gap": 16,
+   "rowGap": 16,
+   "bodyIn": false,
+   "below": 0,
+   "doc": true
+  },
+  "390": {
+   "relTop": 414.75,
+   "relBottom": 484.75,
+   "btnH": 40,
+   "compTop": 500.75,
+   "gap": 16,
+   "rowGap": 16,
+   "bodyIn": false,
+   "below": 0,
+   "doc": true
+  },
+  "360": {
+   "relTop": 414.5,
+   "relBottom": 484.5,
+   "btnH": 40,
+   "compTop": 500.5,
+   "gap": 16,
+   "rowGap": 16,
+   "bodyIn": false,
+   "below": 0,
+   "doc": true
+  }
+ },
+ "hashes": {
+  "u1r-01-dashboard-1440.png": "224919e2880af53c0fa3b73ba716a1539e9900ea774a42d5d52de4447bcfde09",
+  "u1r-02-rundetail-1440.png": "73ead67400b7511ed09699718bd2eec0e4933a84d5ac6d1ff64beb4a9a8bcd99",
+  "u1r-03-task-provenance-1440.png": "98b69e8e4c6f8d72f3e93bf8ed851bcc89d79f35649eb8264420eceb17c69cf8",
+  "u1r-05b-dense-fan-1440.png": "65a40993cb5166841859ded304e7bcf7254323c0d1e9214b37d57aaf17509dbd",
+  "u1r-06-laneless-caption-1440.png": "bab55272080183e5a08c518d1454ed7427719853da6684fd4a84ed1108612172",
+  "u1r-07-empty-partial-1440.png": "74d967177659f7ac6fd0527222573be81664205b72da2aa99ef6d4381e974627",
+  "u1r-fold-1024.png": "1439bc2547f0d4858d710b699086484f2121d73197918649f075882d993ff843",
+  "u1r-fold-1440.png": "7185ffa4586f8316db847a4e4f24ca0c163a5ce1b84696788663409b1df67fae",
+  "u1r-fold-360.png": "d0902bd61140ca7cb8b46a27947c4f8c57033488866bf709b1d187be19fdb0d7",
+  "u1r-fold-390.png": "6cc9ee162e1d8c55af82b1498f1c26c04d74b7dda807b3d17effea8e8883a2e8",
+  "u1r-fold-768.png": "eb9ccd28f99bf14f21556d89200ea2367bacfb39b1174ea9b76acf74b8ac34fd"
+ }
+}
