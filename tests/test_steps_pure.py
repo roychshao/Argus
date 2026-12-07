@@ -694,6 +694,11 @@ def test_verification_no_match_and_missing_raw_is_empty():
 
 
 def test_verification_patterns_are_design_verbatim():
+    # v0.0.10 M7 (DEBT.md pool 4): the test-observed vocabulary MOVED
+    # VERBATIM to the single global policy module (check_grammars.
+    # TEST_OBSERVED_PATTERN); this design-§5.3 pin stays ENFORCED here on
+    # the public steps surface (byte-identical), with the single-source
+    # leg added in tests/test_v010_m7_debt.py.
     assert set(VERIFICATION_PATTERNS) == {"test-observed", "vcs-observed"}
     assert VERIFICATION_PATTERNS["test-observed"].pattern == \
         r"pytest|npm (run )?test|cargo test|vitest|jest"

@@ -633,13 +633,40 @@ def test_grammar_module_is_pure_stdlib():
     tree = ast.parse(src)
     imports = [n for n in ast.walk(tree)
                if isinstance(n, (ast.Import, ast.ImportFrom))]
+    # v0.0.10 M7 (DEBT.md pool 1): ONE scoped exception — the DERIVED
+    # compat face (module __getattr__ answering EVIDENCE_METHODOLOGIES
+    # from the live profile table) carries exactly ONE deferred
+    # in-package import of the PURE-LEAF package argus.profiles. The
+    # §15 stdlib-only law HOLDS TRANSITIVELY and is proven right here:
+    # the leaf package's own imports are scanned below and are stdlib-
+    # only, zero I/O, zero relative edges (no cycle: the profile MODULE
+    # imports this file, never the other way at module level).
+    exceptions = [n for n in imports
+                  if isinstance(n, ast.ImportFrom) and n.level == 1
+                  and n.module is None
+                  and [a.name for a in n.names] == ["profiles"]]
+    assert len(exceptions) == 1, exceptions
+    assert any(isinstance(n, ast.FunctionDef) and n.name == "__getattr__"
+               for n in ast.walk(tree)), "derived face missing"
     for node in imports:
+        if node in exceptions:
+            continue
         if isinstance(node, ast.ImportFrom):
             assert node.level == 0 and node.module in ("hashlib", "re"), \
                 node.module
         else:
             for alias in node.names:
                 assert alias.name in ("hashlib", "re"), alias.name
+    leaf = ast.parse((ROOT / "argus" / "profiles" / "__init__.py")
+                     .read_text(encoding="utf-8"))
+    for node in ast.walk(leaf):
+        if isinstance(node, ast.ImportFrom):
+            assert node.level == 0 and node.module in ("dataclasses",
+                                                       "types", "re"), \
+                node.module
+        elif isinstance(node, ast.Import):
+            for alias in node.names:
+                assert alias.name in ("re",), alias.name
 
 
 # ==================================================== 4. the wire (front door)

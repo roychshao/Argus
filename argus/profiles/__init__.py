@@ -63,7 +63,7 @@ __all__ = [
     "MetaBlock", "IdentityBlock", "GrammarBlock", "WorkflowBlock",
     "ConformanceBlock", "GatingBlock", "Profile", "OBSERVATION_GATES",
     "STABILITIES", "validate", "freeze", "register", "unregister", "get",
-    "profile_ids", "PROFILES",
+    "profile_ids", "PROFILES", "has_grammar", "grammar_profile_ids",
 ]
 
 # ------------------------------------------------------------ legal rosters
@@ -424,3 +424,24 @@ def get(profile_id: str) -> Profile | None:
 
 def profile_ids() -> list[str]:
     return sorted(PROFILES)
+
+
+def has_grammar(profile: "Profile") -> bool:
+    """THE grammar-capability predicate (v0.0.10 M7, DEBT.md pool 1): a
+    profile claims an evidence face exactly when its grammar block is
+    present. Single home of the predicate — the gate face
+    (steps.evidence_plane_open, contracts §20) and the derived roster
+    below read the SAME law, so the two lanes can never drift."""
+    return profile.grammar is not None
+
+
+def grammar_profile_ids() -> frozenset[str]:
+    """Derived view over the LIVE table (M7 「註冊即出欄」): the ids of
+    REGISTERED profiles whose grammar block is present. Computed at
+    every call — registration appears, withdrawal disappears, no
+    hand-maintained list exists anywhere. This is the successor of the
+    retired static ``EVIDENCE_METHODOLOGIES`` frozenset (kept as the
+    compatibility face via ``argus/evidence_grammar.py`` module
+    __getattr__); the grammar_scoped extension lane (P-091) reads it."""
+    return frozenset(pid for pid, prof in PROFILES.items()
+                     if has_grammar(prof))

@@ -79,7 +79,7 @@ from typing import Callable, Iterable
 # ---------------------------------------------- THE single crossing point ---
 # tests/test_import_direction.py: no other module under argus/backend/ may
 # import these packages; everything below this line is bridge or mechanism.
-from ..adapters.superpowers import SKILL_STEPS, WORKFLOW, _MARKER_RE
+from ..adapters.superpowers import WORKFLOW, _MARKER_RE
 from ..runtimes import hermes as _hermes_runtime_module
 # --------------------------------------------------------------------------
 
@@ -114,20 +114,35 @@ CATEGORIES = frozenset({
 #: adapter id -> marker regex, from the adapter crossing import above. The
 #: registry never re-compiles: the object identity of _MARKER_RE is pinned
 #: by tests/test_backend_interpretation.py (single source of truth).
+#: M7 (DEBT.md pool 2): this bridge and the _ADAPTER_WORKFLOWS one below
+#: are the ONLY hand-keyed rows left here, PROVEN to stay: the profile
+#: row roster (contracts §19/§20) carries the marker as a PATTERN STRING,
+#: while the identity plane binds the COMPILED OBJECT (M-3 pin:
+#: interpretation.FINGERPRINTS["superpowers"] is _MARKER_RE) and the
+#: consumer normalizers/hermes.py:594-595 is the pure-read-plane red
+#: line (spec §7.4 — a registration knife may not edit it). Deriving
+#: either dict from PROFILES would recompile/rebuild a DIFFERENT object
+#: and redden those pins — so these two rows are a documented minimal
+#: artifact bridge, not a maintained list. The THIRD bridge (the step
+#: table) lost its hand row in M7: the profile's workflow block carries
+#: that very object, so skill_steps() reads the live table (註冊即出欄).
 _ADAPTER_MARKERS = {"superpowers": _MARKER_RE}
 
 #: adapter id -> workflow descriptor (skill -> phase dict), from the same
 #: adapter crossing import. Object identity of WORKFLOW is pinned by
 #: tests/test_superpowers_adapter.py + test_steps_pure.py (single source of
-#: truth, v0.0.6 §5.1) — the registry never re-states the table.
+#: truth, v0.0.6 §5.1) — the registry never re-states the table. The
+#: profile carries PHASES (phase -> description, derived from this dict)
+#: but never the skill->phase table itself (§19 block roster), so this
+#: bridge rides the same M7 proof as _ADAPTER_MARKERS above.
 _ADAPTER_WORKFLOWS = {"superpowers": WORKFLOW}
 
-#: adapter id -> the SKILL_STEPS step table (v0.0.7.1 T3, design C9): the
-#: SAME crossing discipline as _ADAPTER_WORKFLOWS — the table lives in the
-#: adapter seam and is crossed exactly once, here; the read faces receive
-#: the rows as plain data (test_v0071_detection's inertness scan is scoped
-#: to this crossing: no OTHER non-adapter module names the table).
-_ADAPTER_SKILL_STEPS = {"superpowers": SKILL_STEPS}
+#: adapter id -> the SKILL_STEPS step table. RETIRED AT M7 (DEBT.md
+#: pool 2): the profile workflow block carries the SAME module object,
+#: so skill_steps() below derives the mapping from the live profile
+#: table — no hand row. The table itself still lives in the profile
+#: module and is crossed nowhere else (test_v0071_detection's inertness
+#: scan holds a fortiori: no shipped module names it anymore).
 
 #: runtime id -> the bridge module object (reader hint). Third-party
 #: runtimes have no entry here — the bridge exists only so the core's
@@ -430,10 +445,22 @@ def fingerprints() -> dict[str, re.Pattern]:
 
 
 def skill_steps() -> dict:
-    """adapter id -> its SKILL_STEPS step table (methodology-neutral read
-    face: a methodology WITHOUT a step table simply has no entry — the
-    steps projection degrades to stage-direct, never invents steps)."""
-    return _ADAPTER_SKILL_STEPS
+    """adapter id -> its step table, DERIVED from the live profile table
+    (v0.0.10 M7, DEBT.md pool 2 — replaces the retired hand-keyed
+    ``_ADAPTER_SKILL_STEPS`` bridge): a registered profile contributes
+    exactly when its workflow block carries a non-empty skill_steps
+    mapping (註冊即出欄 — registering a workflow-bearing profile surfaces
+    its steps with NO edit here; withdrawing it degrades the row away).
+
+    Methodology-neutral read face unchanged: a methodology WITHOUT a
+    step table simply has no entry — the steps projection degrades to
+    stage-direct, never invents steps. The contributed object is the
+    profile's frozen VIEW over the same rows the profile module owns
+    (§19/§20 freeze law — the values are literally the module table,
+    single source preserved)."""
+    return {pid: prof.workflow.skill_steps
+            for pid, prof in _PROFILES.items()
+            if prof.workflow is not None and prof.workflow.skill_steps}
 
 
 def workflows() -> dict[str, dict]:

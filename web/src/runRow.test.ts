@@ -3,7 +3,7 @@
 // everything derives from the frozen RunSummary shape (Review Focus 5).
 
 import { describe, it, expect } from "vitest";
-import { runRowModel, methodologyState, methodologyTone, fmtDuration, UNTITLED } from "./runRow";
+import { runRowModel, methodologyState, methodologyTone, fmtDuration, UNTITLED, SUCCESS_TONE_METHODOLOGIES } from "./runRow";
 import type { RunSummary } from "./api";
 
 const row = (over: Partial<RunSummary> = {}): RunSummary => ({
@@ -34,6 +34,21 @@ describe("runRowModel — objective line", () => {
 });
 
 describe("runRowModel — methodology state + sole-mapping tone", () => {
+  // v0.0.10 M7 (DEBT.md pool 5): the tone slot is driven from the roster
+  // constant carrying the SAME law-pinned string of the tokens.css sole
+  // mapping table — behavior must be identical to the retired ternary.
+  it("M7: the success tone rides the roster, not a per-id fork", () => {
+    expect(SUCCESS_TONE_METHODOLOGIES).toContain("superpowers");
+    expect(SUCCESS_TONE_METHODOLOGIES).not.toContain("unrecognized");
+    for (const id of SUCCESS_TONE_METHODOLOGIES) {
+      expect(methodologyTone(id)).toBe("success");
+    }
+    // every OTHER recognized id still lands the declared-corroborated
+    // info slot (roster membership is the only fork; no full view-hint
+    // system — that lane is P3's, profile view_hints).
+    expect(methodologyTone("any-registered-id")).toBe("info");
+  });
+
   it("recognized values carry their word (superpowers -> success)", () => {
     const m = runRowModel(row({ methodology: "superpowers" }));
     expect(m.methodologyState).toBe("recognized");

@@ -837,8 +837,30 @@ def test_redline_files_zero_diff_vs_base():
     # its call/behavior byte-equivalent (proven: docs/evidence/v010-m2
     # golden == pre-port tip byte-equal, + test_v010_m2_port corpus
     # equivalence). ANY OTHER removed line still reddens.
+    # DECLARED AMENDMENT v0.0.10 M7 (12/07, same-branch debt knife — the
+    # K1/M2 precedent applies again): 8 EXTRA removed lines, every one a
+    # BYTE-IDENTICAL RELOCATION out of steps.py, never a behavior edit
+    # (DEBT.md pools 2+4): (a) the check_grammars import join gains the
+    # TEST_OBSERVED_PATTERN reference (old tail line removed); (b) the
+    # design §5.3 hints-plane runner literal MOVED VERBATIM to the one
+    # global policy module (3 old comment lines + 1 code line + the
+    # blank-line reflow they travel with, replaced by the reference-
+    # compiling block); (c) the derive_step_layers guard widened dict ->
+    # Mapping to receive the §20 frozen view from the now-derived
+    # registry bridge (pool 2). ANY OTHER removed line reddens.
     assert minus == [
+        "-                             NOT_OBSERVED_BASIS)",
         "-           \"SELF_REPORT_RE\", \"derive_sdd_evidence\"]",
+        "-",
+        "-# design §5.3, verbatim — the verification-hint regexes (single"
+        " source of",
+        "-# truth; tests pin the pattern strings). Scanned against RAW"
+        " FULL TEXT",
+        "-# (never an excerpt — the caps are this pipeline's registered"
+        " false-negative",
+        "-    \"test-observed\": re.compile(r\"pytest|npm (run )?test|cargo"
+        " test|vitest|jest\"),",
+        "-    if steps_view is None or not isinstance(skill_steps, dict):",
         "-def derive_verifications(events, raw_sweep, meta_sweep):",
         "-def derive_sdd_evidence(events, raw_sweep, meta_sweep):",
         "-                script = _ev.script_of_command(cmd)",

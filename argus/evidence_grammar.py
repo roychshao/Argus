@@ -110,9 +110,23 @@ SDD_PLAN_ROOT = ".superpowers/sdd/"
 #: reads the profile table instead (contracts §20 — an id has an
 #: evidence face exactly while a REGISTERED profile with a grammar
 #: block claims it; argus/profiles/superpowers.py carries the
-#: superpowers rows). The frozen set stays for import compat and the
-#: §15 contract-text pin; nothing on a read path consults it.
-EVIDENCE_METHODOLOGIES = frozenset({"superpowers"})
+#: superpowers rows). SINCE v0.0.10 M7 (DEBT.md pool 1) the name is
+#: DERIVED, not hand-maintained: the static frozenset row is retired
+#: and attribute access answers from the LIVE profile table through
+#: ``argus.profiles.grammar_profile_ids()`` — the ids of registered
+#: profiles that carry a grammar block (註冊即出欄: register one and
+#: it appears WITHOUT touching any hand list; unregister and it is
+#: gone). Regression pin: tests/test_v010_m7_debt.py. Nothing on a
+#: wire read path consults this name (it feeds the grammar_scoped
+#: extension lane; superpowers itself stays identity_scoped per
+#: §15/§18 — the derivation changes no gating behavior, byte-golden
+#: proven in docs/evidence/v010-m7/).
+def __getattr__(name):  # PEP 562 — derived-at-access compat face
+    if name == "EVIDENCE_METHODOLOGIES":
+        from . import profiles as _profiles  # leaf import, no cycle
+        return _profiles.grammar_profile_ids()
+    raise AttributeError(
+        f"module {__name__!r} has no attribute {name!r}")
 
 #: filename alternatives of the contract-path grammar, WITH provenance
 #: (design §2.1). Their union compiles SDD_CONTRACT_PATH_RE; the rows are

@@ -472,14 +472,22 @@ def test_profiles_table_read_roster_is_small():
 def test_gate_face_matches_legacy_seam_membership():
     """For EVERY methodology id in play, the profile-derived gate answers
     exactly what the old static seam answered (superpowers: yes; all
-    others: no) — identity_scoped gating preserved (= behavior law)."""
+    others: no) — identity_scoped gating preserved (= behavior law).
+
+    v0.0.10 M7 re-homed note: EVIDENCE_METHODOLOGIES is now the SAME
+    derivation as the gate (a live view over the profile table), so this
+    cross-check pins against the PRE-M7 static content VERBATIM — the
+    behavior law the golden proves; reading the constant here would be
+    self-referential and is therefore retired from this pin (DEBT.md
+    pool 1)."""
+    LEGACY_STATIC_SEAM = {"superpowers"}   # frozenset content, pre-M7
     for mid in ("superpowers",):
         assert steps.evidence_plane_open(mid) == (
-            mid in eg.EVIDENCE_METHODOLOGIES)
+            mid in LEGACY_STATIC_SEAM)
     for mid in ("fakeflow", "kiro-sdd", "spec-kit", "openspec", None,
                 "anything-else"):
         assert steps.evidence_plane_open(mid) == (
-            mid in eg.EVIDENCE_METHODOLOGIES)
+            mid in LEGACY_STATIC_SEAM)
 
 
 def test_wire_sdd_face_still_gates_absent_key():

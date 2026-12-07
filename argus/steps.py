@@ -32,10 +32,11 @@ Discipline pins honoured here:
 import hashlib
 import json
 import re
+from collections.abc import Mapping
 
 from .check_grammars import (CHECK_COMMAND_CLASSES, CHECK_SUMMARY_GRAMMARS,
                              FAILURE_SUMMARY_RE, GIT_COMMIT_PROBE,
-                             NOT_OBSERVED_BASIS)
+                             NOT_OBSERVED_BASIS, TEST_OBSERVED_PATTERN)
 from . import evidence_grammar as _ev
 # v0.0.10 M2 (contracts §20): the evidence-row resolution for a
 # METHODOLOGY lives at ONE adaptation point — _evidence_view below, the
@@ -50,12 +51,17 @@ __all__ = ["VERIFICATION_PATTERNS", "extract_markers", "skill_of",
            "derive_verifications", "derive_step_layers", "CHECK_PATTERNS",
            "SELF_REPORT_RE", "derive_sdd_evidence", "evidence_plane_open"]
 
-# design §5.3, verbatim — the verification-hint regexes (single source of
-# truth; tests pin the pattern strings). Scanned against RAW FULL TEXT
-# (never an excerpt — the caps are this pipeline's registered false-negative
+# design §5.3, verbatim — the verification-hint regexes. v0.0.10 M7
+# (DEBT.md pool 4): the TEST-OBSERVED runner vocabulary MOVED VERBATIM to
+# its single global-policy home, argus/check_grammars.TEST_OBSERVED_PATTERN
+# (owner ruling 12/07: test-execution recognition stays language-axis
+# GLOBAL, profiles may only reference it) — this compiles the reference,
+# byte-identical. The VCS vocabulary is not test recognition and keeps
+# its design §5.3 home here. Scanned against RAW FULL TEXT (never an
+# excerpt — the caps are this pipeline's registered false-negative
 # source, §Full-Text), same discipline as the fingerprint channel.
 VERIFICATION_PATTERNS = {
-    "test-observed": re.compile(r"pytest|npm (run )?test|cargo test|vitest|jest"),
+    "test-observed": re.compile(TEST_OBSERVED_PATTERN),
     "vcs-observed": re.compile(r"git commit|push|merge|rebase"),
 }
 
@@ -819,7 +825,11 @@ def derive_step_layers(events, steps_view, skill_steps, markers_by_event,
     STRUCTURED command (twin-first, same carriers as the verification
     derivation) — data in, zero tool names here.
     """
-    if steps_view is None or not isinstance(skill_steps, dict):
+    if steps_view is None or not isinstance(skill_steps, Mapping):
+        # v0.0.10 M7 (DEBT.md pool 2): Mapping, not dict — the derived
+        # registry face now contributes the profile's §20 FROZEN VIEW
+        # (a MappingProxyType over the same rows; read-only input, same
+        # degradation law: a non-mapping stays the stage-direct view).
         return steps_view
     evs = _seq_sorted(events)
     root = str(evs[0]["trace"]["run_id"]) if evs else ""
