@@ -382,9 +382,14 @@ v0.0.8 清單（0/8）與更早各段未閉項照實掛賬，本版不宣稱解�
 本版改動＝純架構面（MEP Phase 1）：`argus/profiles/` 封裝（六塊 typed
 slots＋register-time validate＋freeze）＋registry 第 6 slice＋superpowers
 移植成首個完整 Profile（derivator `methodology=` 參數化、單適配點
-`steps._evidence_view`、§20 read/withdraw/freeze 三法）。openapi／events／
-collector／storage／interpretation／normalizers 對 v0.0.9 分支 tip
-`aca2438`（v0.0.9 tag 未切——待 Roy 批）**位元組零動**；contracts 純
+`steps._evidence_view`、§20 read/withdraw/freeze 三法）。**批准結算注
+（12/07）**：刀群後段含 M3 止刀（零 commit）與 M4/M5 兩枚 web 微刀
+（`8640720` Tree|List 誤導 affordance 移除、`18497f8` 事實閘錨點
+chips）——「純架構面」宣稱自此限於 M1/M2 主體，web 面誠實有兩處變動
+（vitest 971→972→988，pytest 1123 原封）。openapi／events／
+collector／storage／interpretation／normalizers 對 v0.0.9 tip
+`aca2438`（Roy 12/07 親批 v0.0.9；tag `v0.0.9` 由 controller 落地）
+**位元組零動**；contracts 純
 append §19/§20＝免 RE-PIN。金標準＝fixture 語料 44 端點 4-way byte-EQUAL
 （`e4b868bc…084e9`，`docs/evidence/v010-m2/`）。本節收只有真機才能關掉的項：
 
@@ -404,8 +409,11 @@ append §19/§20＝免 RE-PIN。金標準＝fixture 語料 44 端點 4-way byte-
 4. **generic run 回歸**：非 superpowers／profile-less 方法論之真 run →
    `sdd_evidence` 鍵仍 **ABSENT**（無聲全域 grammar 繼承＝禁止項，
    真料實證）；unrecognized run 一般視圖如 v0.0.9 原樣。
-5. **UI 零變動自證**：RunDetail 五視窗截圖對 v0.0.9 基線 pixel 比對
-   ——本版 web 零 diff，任何差異＝移植洩入 wire 平面，立即上報。
+5. **UI 面變動自證（批准結算刀更正）**：RunDetail 五視窗截圖對 v0.0.9
+   基線 pixel 比對——除 M4（寬面 Tree|List 切換移除、窄容器 list 帶翻面）
+   與 M5（Run Overview 下方事實閘錨點 chips 列）兩個登記面外，其餘應逐
+   像素一致；任何**其他**差異＝移植洩入 wire 平面，立即上報。（原「本版
+   web 零 diff」宣稱僅對 M1/M2 主體成立，M4/M5 後如實失效。）
 6. **重放冪等真機面**：同 dataset-id 重匯 → 經 profile 表讀取的各衍生面
    逐位元組等值（金標準的真機同款腿）。
 
