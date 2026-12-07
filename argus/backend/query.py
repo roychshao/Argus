@@ -162,7 +162,21 @@ CONTRACT_VERSION = "0.0.3"
 #: port is behavior-preserving. "The stamp rides the scan logic, not
 #: the release label" (v0.0.6/0.0.7.1/0.0.8/0.0.8.1/0.0.9) applies
 #: verbatim.
-RELEASE_VERSION = "0.0.10"
+#: v0.0.10.1 patch-insert (this knife, owner ruling 12/07): 0.0.10 ->
+#: 0.0.10.1 carries the POST-APPROVAL work on the v0.0.10 line (M6 ladder
+#: retirement + order refresh, M7 debt knife, M8 runner table 7->19, M9
+#: Relations fold, P-093 conflict fixture, P-094 merge-trailer discipline)
+#: as a PATCH INSERT — same convention as v0.0.8.1 (24608ab/4deaee4).
+#: Contract key STAYS 0.0.3 (no RE-PIN: wire surface untouched). Scan
+#: logic STAYS byte-zero: argus/backend/interpretation.py, storage.py,
+#: normalizers/, events.py, openapi.yaml and collector/ carry ZERO diff
+#: vs tags/v0.0.9^{commit} aca24385 (git-diff proof cited in the
+#: CHANGELOG v0.0.10.1 section) -> PRODUCED_BY deliberately STAYS
+#: @0.0.7.1. steps.py / evidence_grammar.py / runtimes_registry.py /
+#: trace.py moves after the v0.0.10 tag are query-time view + profile
+#: plumbing; the load-bearing zero-drift proof is the M2/M8 wire golden
+#: digest 1bfc11af…31f231d2 UNCHANGED THROUGHOUT every knife.
+RELEASE_VERSION = "0.0.10.1"
 
 #: raw_ref grammar, storage-policy §1/§2
 _RAWREF_PREFIX = "raw://"
