@@ -97,6 +97,18 @@ def test_register_makes_the_constant_face_appear(_clean_throwaway):
     assert "m7-throwaway" not in eg.EVIDENCE_METHODOLOGIES
 
 
+def test_grammarless_profile_stays_out_of_the_gate(_clean_throwaway):
+    """M7 review finding (F1): the block-presence law needs BOTH faces —
+    a REGISTERED profile WITHOUT a grammar block must NOT enter
+    EVIDENCE_METHODOLOGIES (kills the `has_grammar -> always True`
+    mutation that survived the original suite)."""
+    prof = P.Profile(meta=P.MetaBlock(version=1, id="m7-grammarless"))
+    assert "m7-grammarless" not in eg.EVIDENCE_METHODOLOGIES
+    P.register(prof)
+    assert "m7-grammarless" not in eg.EVIDENCE_METHODOLOGIES
+    P.unregister("m7-grammarless")
+
+
 def test_register_makes_the_wire_face_appear(_clean_throwaway):
     """註冊即出欄 (wire/gate lane + DERIVATION lane, the full loop): the
     throwaway's grammar rows PRODUCE EVIDENCE — the sdd face renders for
