@@ -1,0 +1,53 @@
+Argus v0.0.11 TDD-pivot DESIGN knife — baseline gate runs @ b7ababd (2026-12-07)
+Owner directive R8: superpowers golden 44/44 + fakeflow/fake-runtime symmetry
+suites run AT DESIGN TIME as baseline evidence, before any TDD design lands.
+Tree: branch v0.0.10, tip b7ababd5ce994bc980d5ae65df7e70ccb3c6b527 (clean).
+
+== 1. WIRE GOLDEN (harness docs/evidence/v010-m2/golden_wire.py) ==
+$ python3 docs/evidence/v010-m2/golden_wire.py --root . --out <scratch>
+  golden ok: 44 responses -> <scratch>
+  GOLDEN-SHA256 040c9591ea148d9d01e537185b3b18ceb664c5a5613a0182fe98b81c3ea9b7df
+  manifest (44 legs, names in golden/manifest.json) copied to golden/ here.
+  == 44/44 legs; aggregate == pin docs/evidence/v011-k1/golden/GOLDEN.sha256
+     (040c9591..., the K1-fix1 current-state pin; v010-m7 historical pin
+     1bfc11af... stays reconstructed-equal via the instance-label swap leg per
+     the K1 precedent — unchanged this knife: zero wire delta possible,
+     design produced docs only).
+
+== 2. SYMMETRY SUITES (fake-runtime + fake-methodology) ==
+$ python3 -m pytest tests/test_extensibility_fake_runtime.py \
+      tests/test_extensibility_fake_methodology.py -q
+  14 passed in 0.16s          GREEN (builtins roster pin
+  `set(FINGERPRINTS) == {"superpowers"}` holds at :181/:377 — the S1 gap of
+  contracts §21.3 stands exactly as K1 recorded it).
+
+== 3. FULL SUITE ==
+$ python3 -m pytest -q
+  1235 passed, 1 skipped in 69.36s     == K1-fix1 ledger state, zero loss.
+
+== 4. DESIGN-TIME PROBES against the live code (tdd-profile-probe.txt) ==
+  E1 register(tdd six-block profile, fingerprints=(), declared_ok=True,
+     gating=grammar_scoped) through the PUBLIC door ......... OK (no core
+     touch; PROFILES = [hermes-kanban, superpowers, tdd])
+  E2 "tdd" in interpretation.FINGERPRINTS .................... False
+     -> interpretation.py:225 declared-corroboration gate is
+        FINGERPRINTS-membership, NOT profile identity.declared_ok (grep:
+        declared_ok has zero read-side consumers — only lint,
+        profiles/__init__.py:290) => Path-A identity is NOT expressible
+        end-to-end today. GAP (recorded, not bypassed) — see design §5-G3.
+  E3 steps.evidence_plane_open("tdd")=True / (None)=False
+     -> the grammar machinery is ready for a second methodology; the wire
+        can only reach it with a RESOLVED methodology id; for TDD that
+        requires E2's fix + (for unrecognized runs) the unwired §18
+        grammar_scoped branch (P-091 open leg).
+  E4 GrammarBlock attribute roster ........................... no `sequences`
+     slot exists (contract_paths/lines/scripts/claims/checks only,
+     profiles/__init__.py:95-107,142-151) -> P-092 remains designed-never-
+     implemented; TDD is its FIRST REAL CUSTOMER (honest finding, §5-G1).
+  E5 shadowing refusal + same-object no-op re-register ........ intact.
+Probe registered profiles IN-PROCESS ONLY (throwaway interpreter, repo
+untouched: git status after probe = docs additions of this knife only).
+
+== 5. REPO HYGIENE ==
+  git diff at commit time = docs-only (this knife touches zero code: the
+  diff-audit roster below); opencc: zero simplified in additions.

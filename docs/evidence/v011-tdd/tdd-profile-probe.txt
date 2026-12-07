@@ -1,0 +1,14 @@
+== E1 register (public door, six blocks, identity-empty) ==
+register: OK  PROFILES ids: ['hermes-kanban', 'superpowers', 'tdd']
+== E2 identity-plane visibility of the name 'tdd' ==
+'tdd' in interpretation.FINGERPRINTS: False
+FINGERPRINTS roster: ['superpowers']
+profiles.get('tdd').identity.declared_ok: True
+== E3 evidence-plane gate (steps.evidence_plane_open) ==
+gate('tdd')  : True
+gate(None)   : False   <- an unrecognized run passes None (interpretation methodology=None)
+== E4 sequences slot availability (P-092) ==
+GrammarBlock slots: ['contract_paths', 'lines', 'scripts', 'claims', 'checks']
+== E5 shadowing / withdrawal hygiene on the same door ==
+re-register same object: no-op OK
+shadow-register refused: profile id 'tdd' is already registered to a different profil

@@ -1,0 +1,50 @@
+TDD — formal methodology: primary doctrine texts (external cites, retrieved
+2026-12-07; cite-quality law M8: nothing lands without an obtainable source).
+
+S1  Kent Beck, "Test-Driven Development: By Example" (2002) — the cycle:
+    1. RED: "Write a little test that doesn't work, and perhaps doesn't even
+       compile at first."
+    2. GREEN: "Make the test work quickly, committing whatever sins
+       necessary in the process."
+    3. REFACTOR: "Eliminate all of the duplication that was created in
+       merely getting the test to work."
+    Golden rule (wiki.c2.com/?NeverWriteaLineOfCodeWithoutaFailingTest):
+       "Never write a line of code without a failing test."
+
+S2  Robert C. Martin, "The Three Laws of TDD" (as quoted verbatim in the
+    Symflower whitepaper "TDD Made Easy", 2023, §three key laws, and in
+    slideshare "TDD and Simple Design Workshop" law slide):
+    1. "You are not allowed to write any production code unless it is to
+       make a failing unit test pass."
+    2. "You are not allowed to write any more of a unit test than is
+       sufficient to fail; and compilation failures are failures."
+    3. "You are not allowed to write any more production code than is
+       sufficient to pass the currently failing unit test."
+
+S3  Operational definition (dotwork glossary, 2026, quoting Beck): "write a
+    failing automated test before writing the code to make it pass, then
+    refactor, in short repeated cycles"; cycle steps Red/Green/Refactor with
+    "Proves the test can fail" as the RED verdict condition.
+
+Observability reading for Argus (this knife's thesis):
+  * The LAWS are prose over ORDERING constraints ("no production-code write
+    exists whose preceding observed state is not one failing test"). They
+    quantify over event SEQUENCES, never over a single event — no 5-family
+    single-hit grammar can carry the identity of TDD; only a declared
+    channel can (matches contracts §18 normative TDD illustration:
+    "The only honest identity route for TDD remains declared (Path A)").
+  * Cycle-internal facts the event stream DOES carry: test command
+    invocation + structured exit_code on the result twin
+    (argus/steps.py:333-355 twin-facts parse, §11), file-artifact writes
+    (argus/artifacts_grammar.py ARTIFACT_TOOLS table), execution ordering
+    (canonical seq, §16). These support grammar_scoped OBSERVATION
+    rows (e.g. sequences P-092 slot) — never an identity claim
+    (ADR-0006 decision 1, R4/R5 identity law of the owner 12/07 pivot
+    directive).
+  * The strongest OBSERVABLE identity-adjacent carrier in agent sessions:
+    explicit method declarations in instruction files (CLAUDE.md / AGENTS.md
+    / SKILL.md carrying S1/S3 wording verbatim) — a PATH+LINE grammar
+    carrier (like Kiro spec dirs or hermes-kanban's tool-call args),
+    eligible for grammar_scoped observation and declared_ok registration;
+    it is a declaration of intent, not a per-run compliance claim
+    (§11 'declared 型證據不構成 step'; §18 red line).
