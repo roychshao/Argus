@@ -79,7 +79,8 @@ NOT_OBSERVED_BASIS = ("Command finished normally; "
 #: `"error": null` field never fires it; `0 failed` never fires it —
 #: the [1-9] lead digit is the discipline). Tool-agnostic by vocabulary.
 FAILURE_SUMMARY_RE = re.compile(
-    r"\b[1-9]\d*\s+(?:failed|failures?|errors?|problems?)\b"
+    r"\b[1-9]\d*\s+(?:failed|failures?|errors?|problems?|failing)\b"
+    r"|\b(?i:failed|failures?|errors?)\"?\s*[:=]\s*[1-9]\d*\b"
     r"|---\s*FAIL\b|\bFAILED\b|error TS\d+")
 
 #: The step-layer "git-commit" evidence class probe (C9 evidence-class

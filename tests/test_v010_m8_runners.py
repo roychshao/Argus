@@ -370,3 +370,37 @@ def test_family_cases_dump_is_current():
                   "costume_command": ca, "costume_text": cb}
               for t, (c, g, z, ca, cb) in FAMILIES.items()}
     assert json.loads(p.read_text())["families"] == dumped
+
+
+# ---------------------------------------------------------------- M8 review F-M8-1 ---
+@pytest.mark.parametrize("cmd,out", [
+    # word-first failure summaries riding an exit-0 green face: the
+    # guard scans the WHOLE corpus (order-free), the row patterns'
+    # forward-only lookaheads alone would false-green here.
+    ("dotnet test", "Failed! - Failed: 1, Passed: 0, Skipped: 0\n"
+                    "Passed! - Failed: 0, Passed: 6, Total: 6"),
+    ("mvn test", "Failures: 1, Errors: 0\n"
+                 "Tests run: 4, Failures: 0, Errors: 0, Skipped: 0"),
+    ("ctest", "100% tests passed, 0 tests failed out of 2\n"
+              "The following tests FAILED:\n\t1 - flaky (Failed)"),
+    ("npx mocha", "1 failing\n  2 passing (12ms)"),
+])
+def test_failure_first_word_colon_face_never_promotes(cmd, out):
+    """F-M8-1 (review 12/07): colon-form word-first failure vocabulary
+    (\'Failed: 1\', \'Failures: 1\') is failure evidence regardless of
+    where it rides; JSON null/zero faces stay unaffected (the [1-9]
+    lead-digit discipline + no bare-word match)."""
+    r = _derive(cmd, out, ec=0)
+    assert r["status"] == "not_observed", (cmd, out, r)
+
+
+@pytest.mark.parametrize("out", [
+    '{"error": null, "errors": 0, "failures": 0}',        # json pass face
+    "Passed! - Failed: 0, Passed: 6, Skipped: 0, Total: 6",  # dotnet green
+])
+def test_failure_first_guard_keeps_green_faces(out):
+    """Both-face discipline for the widened guard: legitimate green
+    corpora (zero counters, JSON nulls) still promote — pytest row of
+    the same corpus proves the upgrade plane runs (this pins the
+    NEGATIVE of the previous test against over-guarding)."""
+    assert not cg.FAILURE_SUMMARY_RE.search(out)
