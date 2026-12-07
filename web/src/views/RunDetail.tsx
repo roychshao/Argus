@@ -23,22 +23,29 @@
 //      SuperpowersWorkflow drawer's delegation buttons drive THIS element
 //      by id, so it stays on the page (details.open + scrollIntoView, never
 //      an href hash, F-T4-R1).
-//   3. Methodology        — the methodology-specific UI, full width: for
-//      recognized runs the cockpit rail (SuperpowersWorkflow — phases,
-//      steps, recycle arcs, drawer) becomes this zone's CARRIER (keep-
-//      mounted law: it is never retired, it simply moves out of the
-//      timeline); for unrecognized runs the honest generic statement
-//      (recCard: recognition status + rule-hit evidence chips) lives here.
-//      The interpretation panel (evidence drill, #methodology-analysis
-//      anchors) and the rail's facets (Relations + Evidence completeness)
-//      relocate here — the facet sub-column uses the SAME container-query
-//      split face (>=900px flow | rail) the R4 page shipped.
-//   4. Verification       — results + evidence together: the rail's
-//      five-state verification TABLE (rollup face) and the ladder
-//      (adapter-evidence face) relocate here beside the records loop
-//      (VerificationPanel — every fact family keeps ONE derivation, the
-//      three faces read the same pinned models). U1 §5.2: this zone and
-//      the rework section ride ABOVE the artifacts zone.
+//   3. Methodology        — the methodology-specific UI, full width, INTRA-
+//      ZONE order per the M6 owner ruling (12/07 「段落順序怪」): the
+//      recognition status card (recCard + rule-hit evidence chips) FIRST —
+//      the run's identity statement reads before its task tree — then
+//      Task Hierarchy, then the facets column as-is. For recognized runs
+//      the cockpit rail (SuperpowersWorkflow — phases, steps, recycle
+//      arcs, drawer) becomes this zone's CARRIER (keep-mounted law: it is
+//      never retired, it simply moves out of the timeline); the recCard
+//      fact gate keeps it on the generic arm only. The interpretation
+//      panel (evidence drill, #methodology-analysis anchors) and the
+//      rail's facets (Relations + Evidence completeness) relocate here —
+//      the facet sub-column uses the SAME container-query split face
+//      (>=900px flow | rail) the R4 page shipped.
+//   4. Verification       — results + evidence together, INTRA-ZONE order
+//      per the M6 owner ruling (12/07): the five-state rollup TABLE, then
+//      the records loop (VerificationPanel), then the run-level rework
+//      section LAST — repetition rides AFTER outcomes. The adapter-
+//      evidence LADDER was REMOVED (12/07 「Methodology ladder收」): the
+//      rollup table and records carry this zone's facts; the pure
+//      model derivation stays in stepsModel, retired from this face only.
+//      Every fact family keeps ONE derivation; the faces read the same
+//      pinned models. U1 §5.2: this zone rides ABOVE the artifacts zone —
+//      the ZONE-level order law is UNCHANGED by M6.
 //   5. Artifacts          — the three-state ArtifactLane (data | write-
 //      calls-silent | empty) is its OWN zone now (state machine UNTOUCHED,
 //      its ds-sect heading IS the zone label — one heading carrier).
@@ -58,9 +65,9 @@
 // full-width sections below, each expanded only where its facts live (the
 // fact stream and the evidence lists ride disclosures, as before).
 // Honesty laws carried UNCHANGED: 'Tools (N)' via tools_total; stage kinds
-// verbatim; null/absent fields render the stated fallback; 缺 != 0; the
-// ladder is a PARTIAL view; unobserved is never a failure claim; the four
-// badges are independent and never collapse into one green; search/filter
+// verbatim; null/absent fields render the stated fallback; 缺 != 0;
+// unobserved is never a failure claim; the four badges are independent
+// and never collapse into one green; search/filter
 // counts are stated over the LOADED pages only — the cursor pagination
 // walk is untouched and never claims to filter the whole stream.
 // Narrow master-detail panes: EVERY responsive face here is CSS
@@ -89,7 +96,7 @@ import { UNTITLED, methodologyState } from "../runRow";
 import { shortId, findSkeletonTier, payloadPreview } from "../evidence";
 import { redactedExcerpt, redactString } from "../redact";
 import { fullValueTitle } from "../truncate";
-import { recognitionCopy, railRows, verificationLadderRows,
+import { recognitionCopy, railRows,
   workerLinkUnconfirmed, WORKER_LINK_UNCONFIRMED_TEXT } from "../stepsModel";
 import InterpretationPanel from "./InterpretationPanel";
 import SuperpowersWorkflow from "./SuperpowersWorkflow";
@@ -332,7 +339,9 @@ function trackCaption(track: TimelineTrack): string {
 // ------------------------------------------- zone 3 facets + zone 5 blocks
 // (R4 shipped these in the right rail; V2 relocates them by FACT FAMILY:
 // the relations + evidence-completeness facets are methodology analysis ->
-// zone 3; the verification summary TABLE + ladder are verification -> zone 5.)
+// zone 3; the verification summary TABLE is verification -> zone 5. The
+// adapter-evidence ladder face was REMOVED here — owner ruling 12/07
+// 「Methodology ladder收」; M6.)
 function VerificationTable({ detail }: { detail: RunDetailData }) {
   const counts = verificationStatusCounts(detail.verifications);
   return (
@@ -360,37 +369,6 @@ function VerificationTable({ detail }: { detail: RunDetailData }) {
           </tbody>
         </table>
       )}
-    </section>
-  );
-}
-
-function LadderBlock({ detail, evidence }:
-  { detail: RunDetailData; evidence: InterpretationResponse | null }) {
-  const rows = verificationLadderRows(detail, evidence?.current?.evidence);
-  return (
-    <section className="ds-panel rd-rail-block" aria-label="Verification ladder"
-             data-testid="recognition-ladder">
-      <h3 className="ds-kpi-label">Methodology ladder — adapter evidence</h3>
-      <ul className="vp-steps list-none m-0 p-0">
-        {rows.map((r) => (
-          <li key={r.tier} className="text-xs flex flex-col gap-1 py-1">
-            <span className="flex flex-wrap items-center gap-2 min-w-0">
-              <span aria-hidden className={`w-2 h-2 shrink-0 rounded-full ${r.tier === "recognized" ? "bg-success" : r.tier === "counts" ? "bg-neutral" : "bg-info"}`} />
-              <span className="font-semibold text-ink">{r.label}</span>
-            </span>
-            <span className="text-ink-soft">{r.note}</span>
-            {r.values.length > 0 && (
-              <span className="flex flex-wrap gap-1.5 min-w-0">
-                {r.values.map((v, i) => (
-                  <span key={`${r.tier}:${i}`} className="chip font-mono max-w-full" title={redactString(v).text}>
-                    <span className="truncate-1">{redactString(v).text}</span>
-                  </span>
-                ))}
-              </span>
-            )}
-          </li>
-        ))}
-      </ul>
     </section>
   );
 }
@@ -930,14 +908,12 @@ export default function RunDetail({ runId, invalidateSignal, datasourceEndpoint 
           R4 page shipped (CSS only, zero JS width branching). */}
       <div data-testid="methodology-zone">
         <Section label="Methodology" id="methodology-heading">
-          {/* v0.0.9 H2 (audit amendment F-1): the Task Hierarchy section
-              mounts on the fact-gated `tasks` KEY — OUTSIDE the rail
-              branch, on BOTH arms — so an unrecognized run with task
-              facts renders its tree exactly like a recognized one. The
-              empty/partial states are the component's own honest faces. */}
-          <div className="mb-3">
-            <TaskHierarchy detail={detail} />
-          </div>
+          {/* M6 (owner ruling 12/07 「段落順序怪」): the recognition status
+              card mounts FIRST in this zone — the run's identity
+              statement reads before its task tree. Fact gate UNCHANGED
+              (rail ? null : recognitionCopy — generic arm only); the
+              block was lifted verbatim from below TaskHierarchy, zero
+              other losses. */}
           {recCard && (
             <div className="ds-panel p-3 mb-3" aria-label="Recognition status" data-testid="recognition-status">
               <div className="flex flex-wrap items-center gap-2">
@@ -963,6 +939,16 @@ export default function RunDetail({ runId, invalidateSignal, datasourceEndpoint 
               </span>
             </div>
           )}
+          {/* v0.0.9 H2 (audit amendment F-1): the Task Hierarchy section
+              mounts on the fact-gated `tasks` KEY — OUTSIDE the rail
+              branch, on BOTH arms — so an unrecognized run with task
+              facts renders its tree exactly like a recognized one. The
+              empty/partial states are the component's own honest faces.
+              M6 (owner ruling 12/07): now rides SECOND in this zone,
+              below the recognition status card — gate untouched. */}
+          <div className="mb-3">
+            <TaskHierarchy detail={detail} />
+          </div>
           {rail && ds[0] && (
             <div className="wt-rail-companion">
               <span className="ds-kpi-label">Methodology cockpit — phases, steps, evidence and recovery order</span>
@@ -989,11 +975,17 @@ export default function RunDetail({ runId, invalidateSignal, datasourceEndpoint 
       </div>
 
       {/* zone 4 — Verification: v0.0.9 §5.2 reading order places the
-          rework/verification outcome-evidence family BEFORE artifacts.
-          Results + evidence stay ONE family — the five-state rollup
-          TABLE and the adapter-evidence ladder ride beside the records
-          loop. Each face reads its own pinned model; no fact family
-          renders twice.
+          rework/verification outcome-evidence family BEFORE artifacts —
+          the ZONE-level law is UNCHANGED by M6.
+          M6 (owner ruling 12/07 「段落順序怪」): the INTRA-ZONE order is
+          rollup TABLE → records loop → run-level REWORK LAST —
+          repetition rides after outcomes (the observed oddity was rework
+          mounted before the table/records). The adapter-evidence LADDER
+          is REMOVED per the 12/07 「Methodology ladder收」 ruling; the
+          pure verificationLadderRows derivation stays pinned in
+          stepsModel (model law untouched), retired from this face only.
+          Results + evidence stay ONE family — each face reads its own
+          pinned model; no fact family renders twice.
           v0.0.9 W1 (§3.3, routed by the H2-ledger F-2 note): the run-level
           Rework section rides THIS family — verification and rework are
           one outcome-evidence story, and the section is fact-gated on the
@@ -1002,10 +994,9 @@ export default function RunDetail({ runId, invalidateSignal, datasourceEndpoint 
       <div data-testid="verification-zone">
         <Section label="Verification" id="verification-heading">
           <div className="flex flex-col gap-4">
-            {ds[0] && <ReworkSection ds={ds[0]} detail={detail} />}
             <VerificationTable detail={detail} />
-            <LadderBlock detail={detail} evidence={interp} />
             <VerificationPanel detail={detail} />
+            {ds[0] && <ReworkSection ds={ds[0]} detail={detail} />}
           </div>
         </Section>
       </div>

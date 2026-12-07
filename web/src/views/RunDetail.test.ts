@@ -17,7 +17,8 @@
 //    (keep-mounted law; its R4 home inside zone 2 is superseded by the IA
 //    reorder and the railAfter fact-stream order flips accordingly);
 //  * the zone-3/zone-5 FACET SPLIT — methodology facets (relations,
-//    evidence completeness) vs verification faces (summary table, ladder)
+//    evidence completeness) vs verification faces (summary table, records
+//    loop; the adapter-evidence ladder face RETIRED by M6, owner 12/07)
 //    stay one-carrier-per-family;
 //  * zone 1 renders the overview fact cells (task/duration/model/workers)
 //    with the honest-absent arms in source;
@@ -66,9 +67,13 @@ describe("six-zone reading order (v0.0.9 §5.2: rework+verification before artif
     "<WorkflowBar",      // zone 2 — two-track proportional bar
     "<SuperpowersWorkflow", // zone 3 — methodology carrier (recognized arm)
     "<InterpretationPanel", // zone 3 — evidence drill (both arms)
-    "<ReworkSection",    // zone 4 — rework + verification outcome evidence
-    "<VerificationTable",
-    "<VerificationPanel",
+    "<VerificationTable",   // law-refreshed M6 (owner ruling 12/07
+    "<VerificationPanel",   // 「段落順序怪」): inside the verification
+    "<ReworkSection",       // zone the records + rollup outcomes ride
+                            // FIRST, rework LAST (repetition rides after
+                            // outcomes); the six-zone ORDER above is
+                            // untouched — only the intra-zone mounts
+                            // re-keyed, the ds[0] rework gate intact
     "<ArtifactLane",     // zone 5 — the artifact lane, own zone
     "<EventsSection",    // zone 6 — raw events LAST
   ] as const;
@@ -148,8 +153,11 @@ describe("six-zone reading order (v0.0.9 §5.2: rework+verification before artif
     expect(rd.indexOf("<CompletenessBlock")).toBeLessThan(vZone);
     expect(mUse).toBeLessThan(vZone);          // relations -> zone 3
     expect(rd.indexOf("<VerificationTable")).toBeGreaterThan(vZone); // table -> zone 4
-    expect(rd.indexOf("<LadderBlock")).toBeGreaterThan(vZone);       // ladder -> zone 4
-    expect(rd).toContain("verificationLadderRows(");
+    // M6 (owner ruling 12/07 「Methodology ladder收」): the ladder face is
+    // RETIRED from this view — regression pin: no component, no testid, no
+    // model import in the view source. The pure verificationLadderRows
+    // derivation itself stays in stepsModel, model law untouched.
+    expect(rd).not.toMatch(/LadderBlock|recognition-ladder|verificationLadderRows/);
     expect(rd).toContain("verificationStatusCounts(");
   });
 });
@@ -437,5 +445,53 @@ describe("M5 anchor chips — placement + interaction laws", () => {
   it("the faces exist: strip WRAPS (never a horizontal scroll), chips ride the token floor", () => {
     expect(theme).toMatch(/\.rd-anchors\s*{\s*display:\s*flex;\s*flex-wrap:\s*wrap/);
     expect(theme).toMatch(/\.rd-anchor\s*{[^}]*min-height:\s*var\(--touch-min\)/);
+  });
+});
+
+// ---------------------------------------------------------------- v0.0.10 M6
+// Intra-zone order refresh + ladder retirement (OWNER RULINGS 12/07, verbatim
+// intent): (1) 「Methodology ladder收」 — the Methodology ladder block is
+// REMOVED from RunDetail (the rollup TABLE and the records loop carry the
+// zone; the rail facets stay untouched); (2) 「段落順序怪」 — inside the
+// Methodology zone the recognition status card now mounts FIRST (before Task
+// Hierarchy), and inside the Verification zone the run-level rework section
+// rides AFTER the outcomes (table → records → rework). The ZONE-LEVEL §5.2
+// order law is UNCHANGED; the anchor chip roster is zone-granular, so the
+// strip's order re-derives to the same five chips (strip stays under the
+// overview — M5 pins untouched).
+describe("M6 intra-zone order + ladder retirement (owner rulings 12/07)", () => {
+  it("recognition status card mounts BEFORE TaskHierarchy inside the methodology zone", () => {
+    const mZone = rd.indexOf('data-testid="methodology-zone"');
+    const rec = rd.indexOf('data-testid="recognition-status"');
+    const tasks = rd.indexOf("<TaskHierarchy");
+    expect(mZone).toBeGreaterThan(-1);
+    expect(rec, "recognition-status usage missing").toBeGreaterThan(mZone);
+    expect(rec, "recognition card must ride FIRST in zone 3 (12/07 ruling)")
+      .toBeLessThan(tasks);
+    // fact gate untouched: the card is still the generic-arm-only ternary
+    expect(rd).toMatch(/const recCard = rail \? null : recognitionCopy\(detail\.recognition\);/);
+  });
+  it("verification zone intra-order: summary table → records loop → REWORK LAST", () => {
+    const vZone = rd.indexOf('data-testid="verification-zone"');
+    const table = rd.indexOf("<VerificationTable");
+    const records = rd.indexOf("<VerificationPanel");
+    const rework = rd.indexOf("<ReworkSection");
+    expect(vZone).toBeGreaterThan(-1);
+    expect(table).toBeGreaterThan(vZone);
+    expect(records, "records loop must ride after the rollup table").toBeGreaterThan(table);
+    expect(rework, "rework must ride AFTER the outcomes (12/07 ruling)").toBeGreaterThan(records);
+    // the rework fact gate is UNTOUCHED (v0.0.9 W1): only its mount POSITION moved
+    expect(rd).toMatch(/ds\[0\] && <ReworkSection/);
+    // zone-level §5.2 law intact: the verification zone still precedes artifacts
+    expect(rd.indexOf("<ArtifactLane")).toBeGreaterThan(vZone);
+  });
+  it("ladder-gone regression: the view ships no ladder face, one records mount, one table mount", () => {
+    expect(rd).not.toMatch(/LadderBlock/);
+    expect(rd).not.toMatch(/recognition-ladder/);
+    expect(rd).not.toMatch(/verificationLadderRows/);
+    expect(rd).not.toMatch(/Methodology ladder/);
+    expect((rd.match(/<VerificationTable/g) ?? []).length).toBe(1);
+    expect((rd.match(/<VerificationPanel/g) ?? []).length).toBe(1);
+    expect((rd.match(/<ReworkSection/g) ?? []).length).toBe(1);
   });
 });
