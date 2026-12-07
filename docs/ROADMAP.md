@@ -35,7 +35,7 @@ Argus 是一個 **Standalone、Local-first、Agent-Agnostic 的 Observability Pl
 
 ## 目前階段
 
-**目前＝v0.0.1→v0.0.8.1 全部 ✅（v0.0.8／v0.0.8.1 Roy 12/06 親批 tag；此前 v0.0.6/6.1 12/03、v0.0.7/7.1 12/04 親批）**（v0.0.7 盤上 614 pytest＋1 skip／417 vitest、e2e_v006（翻轉後）＋e2e_v007 全綠。v0.0.6＝方法論可觀察度深化：step-level／三態／cockpit-rail／驗證線索；v0.0.6.1＝datasource 快捷切換＋讀端窄 CORS；v0.0.7.1＝Superpowers 可觀察度深化：ambiguous 第 5 態／verification 衍生 v2／分級 relations／四徽章 UI／analytics＋e2e_v0071（DoD 10 條）全綠，盤上 734 pytest＋1 skip／495 vitest）。歷版細目見下方版本路線各節（v0.0.1→v0.0.7 全部 ✅）。（細目見「開發管理要求」插版條目）；現行主軸 v0.0.9（實作完成待批——T4 收尾刀 12/07，交付報告＋批准套件在 `docs/evidence/`；v0.0.8=全站英文化＋Advanced Observability 交付後親批）。**未結（非沙箱）**：`docker/CHECKLIST.md` v0.0.3.2／v0.0.4／v0.0.5／v0.0.6／v0.0.7／v0.0.7.1／v0.0.8／v0.0.8.1／v0.0.9 九段全部 NOT RUN＝Roy host 動作。
+**目前＝v0.0.1→v0.0.10 全部 ✅（12/06 批 0.8／8.1；12/07 批 0.9／0.10——tag 由 controller 落地；此前 v0.0.6/6.1 12/03、v0.0.7/7.1 12/04 親批）**（v0.0.7 盤上 614 pytest＋1 skip／417 vitest、e2e_v006（翻轉後）＋e2e_v007 全綠。v0.0.6＝方法論可觀察度深化：step-level／三態／cockpit-rail／驗證線索；v0.0.6.1＝datasource 快捷切換＋讀端窄 CORS；v0.0.7.1＝Superpowers 可觀察度深化：ambiguous 第 5 態／verification 衍生 v2／分級 relations／四徽章 UI／analytics＋e2e_v0071（DoD 10 條）全綠，盤上 734 pytest＋1 skip／495 vitest）。歷版細目見下方版本路線各節（v0.0.1→v0.0.7 全部 ✅）。（細目見「開發管理要求」插版條目）；v0.0.9／v0.0.10 均已批准交付（交付報告＋合併報告在 `docs/evidence/argus-v009-010-combined-report.pdf`）——現行無待批主軸，下一版由 Roy 定。**未結（非沙箱）**：`docker/CHECKLIST.md` v0.0.3.2／v0.0.4／v0.0.5／v0.0.6／v0.0.7／v0.0.7.1／v0.0.8／v0.0.8.1／v0.0.9／v0.0.10 十段全部 NOT RUN＝Roy host 動作。
 
 ## 版本路線
 
@@ -228,14 +228,14 @@ Owner brief v0.0.7.1.1 評估 Kev-0.8B/4B 能否取代決定性規則做證據�
 - **Acceptance**:任一 superpowers run 可回答「Task N 號稱完成——支撐它的是哪個檔案的哪一行、由哪個事件觀察到」；無檔案承載處必標 not_observed；mutation 釘（抽樣改 ledger 語法→對應徽章 RED）。
 - **Exit Criteria**:Roy 核准交付（tag 本地，無 remote）。開工前先交設計＋implementation plan 經 Roy 確認（§9 慣例）；本版範圍動 superpowers adapter 描述子＋讀取衍生層，collector/Event Protocol 紅線不動。
 
-### v0.0.10 — Methodology Architecture Convergence（MEP Phase 1：Strategy+Specification+Registry）【實作完成待批 — M1＋M2 刀群完成，金標準 4-way byte-EQUAL；收尾刀 T4 12/07——不翻旗、不 tag、不 merge，批准門在 Roy】
+### v0.0.10 — Methodology Architecture Convergence（MEP Phase 1：Strategy+Specification+Registry）【✅ 已完成 — Roy 12/07 親批，tag `v0.0.10`】
 
 - **依賴**：v0.0.9 收口（批准與否不阻塞規劃；修復期 rebase-on-fixes）。**設計基底**＝Strategy + Specification + Registry（SPL 變異紀律；「Hybrid」一詞退場）；canonical 判準與觸碰清單＝`docs/architecture/methodology-migration.md` §6-§8＋評估雙冊（`docs/evidence/argus-mep-architecture-evaluation.pdf`）。
 - **範圍（owner 令）**：①profile 機制落地（純 Python 模組＋列舉式 typed slots，無 runtime schema 驗證器）；②**superpowers 移植成首個完整 Profile**，驗收＝同語料新舊 wire JSON **逐位元組等值金標準**（原版實測對照，非宣稱）；③grammar↔methodology 綁定一等公民（derivator 方法論參數化——§1.1 雙向陷阱的強制修復）；④P-092 sequences＝顯式宣告变异點（設計入冊、實作待零產物方法論需求）；⑤指紋註冊權限單點化（profile identity 段為权威，RuntimeSpec.fingerprints 橋接）。
 - **不做**：OpenSpec／Spec Kit 註冊（Q6＝資料決策，暫緩）；YAML/TOML loader；任何外部作者介面。
 - **紅線**：Event Protocol／collector／storage DDL 零動；contracts additive＋RE-PIN；v0.0.9 全部釘零流失；三平面法（ADR-0006）為憲法位階。
 - **Exit Criteria**：金標準等值證據＋雙席覆核＋交付報告，等 Roy——不翻旗、不 tag、不 merge。**收尾交付（owner 12/07 令）＝v0.0.9＋v0.0.10 合併報告一份（含兩版功能/機制/截圖，格式循 argus-v008-0081-combined-report 先例，PDF）。**
-- **進度（12/07，T4 收尾刀）— 刀群 M1→M2 全數完成，實作完成待批**：
+- **進度（12/07，T4 收尾刀＋M4/M5 微刀）— 刀群 M1→M2（＋M3 止刀、M4/M5）全數完成，Roy 12/07 親批**：
   M1 `67313f7`→merged `b1bccd4`（profile 機制：六塊 typed slots＋register-time
   lint＋registry 第 6 片＋§19 純 append）；M2 `da80ee5`+`864839b`+`3173e1d`→
   merged `bc628de`（superpowers 全移植＋金標準 4-way byte-EQUAL
@@ -255,6 +255,12 @@ Owner brief v0.0.7.1.1 評估 Kev-0.8B/4B 能否取代決定性規則做證據�
   槽實作（設計已入冊）；P-093/P-094 登記表開著。交付報告＝
   `docs/evidence/argus-v010-delivery-report.md`；收尾交付（合併報告）為
   下一刀。
+- **批准結算（12/07，本刀）**：Roy「批准0.0.9, 0.0.10」。M3 止刀
+  （`b60a245`，零 commit）＋M4 `8640720`（Tree|List 誤導 affordance 移除，
+  owner 裁決）＋M5 `18497f8`（事實閘錨點 chips）併入本版刀群——最終盤
+  vitest **988**（971→972→988 零流失）／pytest **1123 原封**／build
+  423.45 kB。合併報告重釘重產（tip10＝`d433328` 血統）。tag `v0.0.10`
+  由 controller 落地（本刀不切 tag、不 merge）。
 
 ### v-next — Carry-forward 觀察正式登記（formal register）
 
@@ -329,14 +335,14 @@ Owner brief v0.0.7.1.1 評估 Kev-0.8B/4B 能否取代決定性規則做證據�
 - 不得跳過前版驗收;未實作的功能不得標示為已完成。
 - 本版(ROADMAP v3)僅更新規劃,未動任何功能程式碼。
 
-### v0.0.9 — Task Hierarchy · Rework Analysis · Workflow Visualization · UI Refinement(依賴 v0.0.8.1)【實作完成待批 — Roy 12/06 指令書＝範圍 canonical:docs/instructions/2026-12-06-argus-v009-instruction.txt；收尾刀 T4 12/07——不翻旗、不 tag、不 merge，批准門在 Roy】
+### v0.0.9 — Task Hierarchy · Rework Analysis · Workflow Visualization · UI Refinement(依賴 v0.0.8.1)【✅ 已完成 — Roy 12/07 親批，tag `v0.0.9`；指令書 `docs/instructions/2026-12-06-argus-v009-instruction.txt`＝範圍 canonical】
 
 - **Scope(指令五群組,逐字映射=設計 `2026-12-06-argus-v009-design.md`)**:①v-next register 清帳(M-B4/F-FIN-B1/B2＋wt-seg/zone-6 複審條款);②Task Hierarchy——read-time 投影,包含邊**只認 session-FK**(worker_spawned.parent_worker_id),task-level 父邊/依賴邊無顯式事件＝**Not observed**(缺口如實登記,不做假欄位);③Rework——三決定性訊號(ledger `fix round` 語法 v0.0.8.1／order_notes 退位／failed→re-run 鏈),attempt-sequence 可展開、禁同名單純重複計數、無分母不造 rate;④Workflow visualization——lane/平行/序列/依賴連接詞法(實線=顯式、虛線=不可證、永不由順序造因果);⑤UI refinement——閱讀序 §5.2、360px、渲染截圖覆核。
 - **紅線**:collector/Event Protocol 零動(全憑既有事實)、openapi additive＋RE-PIN、三分離/缺失四態/三級證據/無 LLM/視覺身分全部承接、既有 v0.0.8/0.0.8.1 釘零流失。
 - **Acceptance**:指令 §1-§5 各 Acceptance 小節逐條＋§6 驗證矩陣＋§7 交付報告十一點。
 - **刀路**:N1∥H1→H2∥K1→W1→U1→F1(雙席)。Docker/GX10 照指令 NOT RUN。
 - **Exit Criteria**:交付報告產出、等 Roy——不翻旗、不 tag、不 merge。
-- **進度（12/07，T4 收尾刀）— 刀群 N1∥H1→K1∥H2→W1→U1(+修復刀)→F1(雙席) 全數完成，實作完成待批**：
+- **進度（12/07，T4 收尾刀；批准結算 12/07）— 刀群 N1∥H1→K1∥H2→W1→U1(+修復刀)→F1(雙席) 全數完成，Roy 12/07 親批（tag `v0.0.9`@`aca2438` 由 controller 落地；本節正文結算刀零修訂必要——M4/M5 屬 v0.0.10 刀群，本版交付面未動）**：
   盤上 pytest **1039 passed＋0 skipped**（本盤定讞）／vitest **971**（812→869→948→962→965→971 只增不減）／
   tsc 0／build 綠 423.16 kB；e2e_v0081 30 legs ×2＋e2e_v5 23 legs ×2 全綠位元組等值（event-id 雜湊
   caveat 見交付報告點 7）；§5.4 渲染矩陣 65 legs 0 RED（`docs/evidence/v009-u1/`）。
