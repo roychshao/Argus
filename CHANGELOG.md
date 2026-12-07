@@ -4,12 +4,14 @@ All versions ship as local annotated tags on branch history (no remote);
 detail per blade lives in `docs/ROADMAP.md` and
 `docs/superpowers/plans/*-ledger.md`.
 
-## v0.0.10 — Methodology Architecture Convergence（MEP Phase 1：Strategy+Specification+Registry）— 實作完成待批（刀群 M1/M2；本節＝收尾刀 T4）
+## v0.0.10 — Methodology Architecture Convergence（MEP Phase 1：Strategy+Specification+Registry）— ✅ Roy 12/07 親批交付（刀群 M1/M2＋M2-1＋收尾刀 T4＋合併報告刀＋M3 止刀＋M4/M5 微刀）
 
 owner 12/07 MEP 裁決定案（`docs/instructions/2026-12-06-v009-owner-decisions.txt`
 ＋ROADMAP v0.0.10 節＝範圍 canonical）。分支自 v0.0.9 tip `aca2438` 切出
-（v0.0.9 tag 未切——待 Roy 批，血統即 v0.0.8.1→v0.0.9 全鏈）。本版**零新
-功能面**：把方法論層從散落碼變成**冊封資料**——Methodology Evidence Profile
+（v0.0.9 亦獲 Roy 12/07 親批——tag `v0.0.9` 由 controller 落地，血統即
+v0.0.8.1→v0.0.9 全鏈）。本版**零新功能面**（M4/M5 兩微刀＝UI 誠實面
+修正，非功能擴充——見刀群結算節）：把方法論層從散落碼變成**冊封資料**
+——Methodology Evidence Profile
 （strategy+specification+registry，SPL 變異紀律；「Hybrid」一詞退場）落地為
 registry 第 6 slice，superpowers 移植成首個完整 Profile，驗收靠**金標準實測
 逐位元組等值**而非宣稱。
@@ -76,6 +78,27 @@ backend（反向由測守）。v0.0.9 紅線名冊 1→15 條（宣告偏離②�
   先於本收尾刀）：改帶**可變內槽
   行**（dict slot→TypeError）＋**負控制**（突變拆 freeze→該測必紅，實測
   RED 後復綠）——空釘由覆蓋轉為真釘。
+- **M3（止刀，`644e072`→`b60a245`）**：owner 12/07 令「有就要做」開依賴面
+  刀，繼依令**止刀**——零 commit（只走 20 步勘查），worktree＋分支已清。
+  方向由 owner 改令為「移除誤導源頭」＝M4。
+- **M4（`8640720`，基線 `0243006`）— 誤導 affordance 移除法（owner 裁決
+  「把tree選項直接拿掉就好了」）**：TaskHierarchy 的 Tree|List 切換整組
+  移除（按鈕＋aria-pressed 名冊）——**一個不改變事實面的選項不是選項**，
+  保留＝誤導用戶以為有選擇。包含嵌套（F-1 事實層）保留為寬面唯一 face；
+  list face **永遠在 DOM**、窄容器帶翻面（lanes-face 模式、零 JS 寬度
+  分支）；`Dependencies: Not observed` 揭露行原樣。pin 就地重釘＋1 新
+  回歸釘：vitest **971→972** 全綠零流失、pytest 1123 原封（diff 全在
+  web）。前後證據 `docs/evidence/v010-m4/`（seed 42，@1440/@390）。
+- **M5（`18497f8`，基線 `bc2d5f4`）— 錨點導航事實閘法**：RunDetail 錨點
+  chips 列＝Run Overview 正下方，名單由**純 derivation `anchorModel`**
+  產生、與區段 mount 同一 ds 閘——**未觀察到的區段不得在導航面暗示存在**
+  （缺席 face 零 chip、空殼區段零 chip、表態-empty face 屬已渲染故保留）；
+  標籤＝區段無障礙名、真按鈕＋scrollIntoView 絕非 href-hash（F-T4-R1）、
+  窄視口換行不橫滾（@390/@360 overflow 0 實測）。IntersectionObserver
+  現視高亮**刻意不做**（零 JS 分支安全則整體省略，裁決見 m5-report）。
+  vitest **972→988**（40 files）全綠零流失、pytest 範圍證明＝diff 全在
+  web＋evidence。前後證據 `docs/evidence/v010-m5/`（@1440 strip＋點擊
+  落點＋@390 換行面）。
 - **deferred 入冊（散文零遺漏）**：adapters re-export 退場八邊＝migration
   §8.5 正名刀範圍；`test_interfaces.py:43` import 面屬 rewriter 側留駐——
   NOTES-1 已在其 §3 名冊腳註。
@@ -123,6 +146,15 @@ release label」先例（v0.0.6/0.0.7.1/0.0.8/0.0.8.1/0.0.9）逐字照用，
   報告點 7 caveat 沿用）；`e2e_v008_r5.py` **44 legs ×2 ALL GREEN**
   （唯一差＝④腿內嵌 pytest 執行秒數，正規化後逐位元組相同；該腿復證
   1123 passed）。
+- **M4/M5 盤上定讞（批准結算刀重測——本節最終數字；上列 971／423.16 kB
+  為 T4 時刻盤，如實保留）**：
+  vitest **988 ×2**（鏈 971→972（M4）→988（M5），40 files，零流失）／
+  tsc **0**／build 綠 **423.45 kB**（＋0.29 kB＝錨點 chips＋band 翻面
+  CSS——「同尺寸」旁證至此如實失效，web diff 屬兩微刀本體）。pytest
+  **1123 passed＋0 skipped 原封**（M4/M5 與本結算刀對 argus/contracts/
+  tests 位元組零動——結算刀復核一次全綠）。e2e trio 各一跑全綠（留檔
+  `.superpowers/sdd-v010/m4-e2e-*`／`m5-e2e-*`；r5 內嵌 pytest 1122+1
+  skip＝環境性分派同 A-3 案）。
 - opencc 簡轉繁清掃：本版新增中文零簡體字（群/准為 s2t 逐字誤報，詞例
   正確）。
 - Docker/GX10 **NOT RUN**——`docker/CHECKLIST.md` v0.0.10 段 0/6，先前
@@ -135,8 +167,13 @@ release label」先例（v0.0.6/0.0.7.1/0.0.8/0.0.8.1/0.0.9）逐字照用，
   節）；**收尾交付（合併 v0.0.9＋v0.0.10 報告，owner 12/07 令）＝
   `docs/evidence/argus-v009-010-combined-report.pdf`（本刀，12/07；
   HTML 源＋build 腳本同庫，格式循 argus-v008-0081-combined-report 先例）**。
+- **批准結算（本刀，12/07）**：Roy 令「批准0.0.9, 0.0.10」——ROADMAP 兩節
+  轉 ✅、本節與 v0.0.9 節標題轉「親批交付」；合併報告以
+  `docs/evidence/build_v009010_combined.py` 重釘重產（tip10＝`d433328`
+  血統，pin 防呆本刀過閘）。tag `v0.0.9`／`v0.0.10` 由 controller
+  落地——本刀不切 tag、不 merge（house＝分支＋tag 交付）。
 
-## v0.0.9 — Task Hierarchy · Rework Analysis · Workflow Visualization · UI Refinement — 實作完成待批（刀群 N1/H1/H2/K1/W1/U1/F1＋設計刀 D1/D2；本節＝收尾刀 T4）
+## v0.0.9 — Task Hierarchy · Rework Analysis · Workflow Visualization · UI Refinement — ✅ Roy 12/07 親批交付（刀群 N1/H1/H2/K1/W1/U1/F1＋設計刀 D1/D2；本節＝收尾刀 T4）
 
 owner 12/06 指令書（`docs/instructions/2026-12-06-argus-v009-instruction.txt`
 ＝範圍 canonical）五群組：v-next register 清帳、Task hierarchy、Rework
