@@ -1,0 +1,15 @@
+# trial2 capture 03-block.txt — board=k1fixtrial2
+# kanban tool handlers @ /workspace/.hermes-src/hermes-agent (git.14c58b59), scratch home /tmp/k1fix-trial2-home
+
+## kanban_block (kind=needs_input passed)
+CALL: {"task_id": "t_7e95b1ea", "board": "k1fixtrial2", "reason": "trial2 pause (fix round 1)", "kind": "needs_input"}
+RESULT: {"ok": true, "task_id": "t_7e95b1ea", "run_id": 1, "status": "blocked", "block_kind": "needs_input"}
+
+## kanban_show DURING (after block)
+CALL: {"task_id": "t_7e95b1ea", "board": "k1fixtrial2"}
+RESULT: {"task": {"id": "t_7e95b1ea", "title": "K1 fix-round-1 trial2 probe card", "body": "fresh live corpus for re-grounded grammar cites", "assignee": "argus-k1", "status": "blocked", "tenant": null, "priority": 0, "workspace_kind": "scratch", "workspace_path": null, "created_by": "default", "created_at": 1796648466, "started_at": null, "completed_at": null, "result": null, "current_run_id": null, "model_override": null, "provider_override": null, "completion_contract": "local-only", "last_failure_error": null}, "parents": [], "unsatisfied_parents": [], "children": [], "comments": [{"author": "default", "body": "trial2 lifecycle corpus comment (fix round 1)", "created_at": 1796648466}], "events": [{"kind": "created", "payload": {"assignee": "argus-k1", "status": "ready", "parents": [], "creator_task_id": null, "tenant": null, "workspace_kind": "scratch", "workspace_path": null, "branch_name": null, "project_id": null, "skills": null, "goal_mode": null, "model_override": null, "provider_override": null}, "created_at": 1796648466, "run_id": null}, {"kind": "commented", "payload": {"author": "default", "len": 45}, "created_at": 1796648466, "run_id": null}, {"kind": "blocked", "payload": {"reason": "trial2 pause (fix round 1)", "kind": "needs_input", "recurrences": 1, "source_status": "ready"}, "created_at": 1796648466, "run_id": 1}], "runs": [{"id": 1, "profile": "argus-k1", "status": "blocked", "outcome": "blocked", "summary": "trial2 pause (fix round 1)", "error": null, "metadata": null, "started_at": 1796648466, "ended_at": 1796648466}], "worker_context": "# Kanban task t_7e95b1ea: K1 fix-round-1 trial2 probe card\n\nAssignee: argus-k1\nStatus:   blocked\nWorkspace: scratch @ (unresolved)\n\n## Body\nfresh live corpus for re-grounded grammar cites\n\n## Prior attempts on this task\n### Attempt 1 \u2014 blocked (argus-k1, 2026-12-07 13:01, just now)\ntrial2 pause (fix round 1)\n\n## Comment thread\ncomment from worker `default` at 2026-12-07 13:01, just now:\ntrial2 lifecycle corpus comment (fix round 1)\n"}
+
+## DECODED EVENT PAYLOADS (unescaped canonical surface)
+[created] {'assignee': 'argus-k1', 'status': 'ready', 'parents': [], 'creator_task_id': None, 'tenant': None, 'workspace_kind': 'scratch', 'workspace_path': None, 'branch_name': None, 'project_id': None, 'skills': None, 'goal_mode': None, 'model_override': None, 'provider_override': None}
+[commented] {'author': 'default', 'len': 45}
+[blocked] {'reason': 'trial2 pause (fix round 1)', 'kind': 'needs_input', 'recurrences': 1, 'source_status': 'ready'}

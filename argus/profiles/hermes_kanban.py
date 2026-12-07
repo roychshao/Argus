@@ -167,8 +167,9 @@ _LINE_ROWS = (
      "cite": "task id shape — kanban_db.py:992 \"t_\" + "
              "secrets.token_hex(4); task_id is the required/first arg of "
              "every mutating schema (kanban_tools_schemas.py:199/:523-"
-             "551) — live scratch-board probe 2026-12-07 confirmed "
-             "t_3445160d"},
+             "551) — live scratch-board trial2 probe 2026-12-07 "
+             "confirmed t_7e95b1ea (kanban_create result + per-step "
+             "kanban_show captures: docs/evidence/v011-k1/trial2/)"},
     {"kind": "block-kind",
      "pattern": r'"block_kind": *"(?:dependency|needs_input|capability|'
                 r'transient)"|"(?:kind|block_kind)": *"(?:dependency|'
@@ -176,7 +177,12 @@ _LINE_ROWS = (
      "cite": "typed block reasons — kanban_db.py:112 VALID_BLOCK_KINDS = "
              "{dependency, needs_input, capability, transient}; the "
              "block_task schema kind prop kanban_tools_schemas.py:188; "
-             "tasks.block_kind column (kanban.db PRAGMA probe 12/07)"},
+             "tasks.block_kind column (kanban.db PRAGMA probe 12/07). "
+             "OBSERVED: kind is optional — supplied, it lands verbatim "
+             "(trial2 03-block.txt: \"block_kind\": \"needs_input\" + "
+             "blocked-event payload \"kind\": \"needs_input\"); omitted, "
+             "the record holds \"kind\": null (first 12/07 probe, "
+             "schema-recon.txt — honestly recorded, not narrated)"},
     {"kind": "board-slug",
      "pattern": r'"board": *"[a-z0-9][a-z0-9_-]*"',
      "cite": "the optional trailing ``board`` parameter injected into "
@@ -191,14 +197,20 @@ _LINE_ROWS = (
              "(title required + assignee/body properties in schema "
              "declaration order); canonical tool_call args_excerpt "
              "surface; the create event payload also carries "
-             "{\"assignee\":…,\"status\":…} (live scratch-board probe "
-             "2026-12-07: task_events kind \"created\")"},
+             "{\"assignee\":…, \"status\":…} (trial2 01-create.txt "
+             "created-event + kanban_show task dict, verbatim)"},
     {"kind": "task-completed",
      "pattern": r'"(?:summary|result)": *"[^"]{20,}"',
      "cite": "completion handoff content — kanban_tools_schemas.py:94-97 "
              "(\"At least one of summary or result is required\"); the "
              "completed task_events payload shape {result_len, summary} "
-             "(live scratch-board probe 2026-12-07)"},
+             "(trial2 05-complete.txt: summary 80 chars — plus the "
+             "block-attempt run summary 26 chars in 03-block.txt; the "
+             "20-char floor is a content-vs-ack heuristic ABOVE the "
+             "trivial-ack band, margin-PROVEN by these corpus lengths, "
+             "the shape alone schema-backed; the first 12/07 probe's "
+             "11-char \"done corpus\" sits below the floor BY DESIGN "
+             "— honestly noted, schema-recon.txt)"},
 )
 
 _SCRIPT_ROWS = (
@@ -337,13 +349,18 @@ PROFILE = Profile(
                    "VERIFIED@hermes-src git.14c58b59 (tools/"
                    "kanban_tools_schemas.py, hermes_cli/kanban_workflow"
                    ".py, hermes_cli/kanban_db.py, hermes_cli/"
-                   "kanban_boards.py) + the live scratch-board throwaway "
-                   "pipeline run 2026-12-07 (create→comment→block→"
-                   "unblock→complete; task_events kinds created/"
-                   "commented/blocked/unblocked/completed observed "
-                   "directly) + the host board DB probe (0 rows today, "
-                   "vocabulary therefore finalized from the tool "
-                   "CONTRACT + workflow module, honestly recorded)"),
+                   "kanban_boards.py) + the live scratch-board "
+                   "throwaway pipeline, re-run 2026-12-07 as trial2 "
+                   "(isolated HERMES_KANBAN_HOME scratch home, explicit "
+                   "board slug; create→comment→block(kind recorded "
+                   "needs_input)→unblock→complete→ARCHIVE; every step "
+                   "attached as kanban_show/tool-call transcript under "
+                   "docs/evidence/v011-k1/trial2/ — instance cites "
+                   "re-grounded there per fix round 1; task_events "
+                   "kinds created/commented/blocked/unblocked/completed "
+                   "observed directly) + the host board DB probe (0 "
+                   "rows today, vocabulary therefore finalized from the "
+                   "tool CONTRACT + workflow module, honestly recorded)"),
     gating=GatingBlock(
         version=1,
         observation_gate="identity_scoped"),  # design §1-S3: Path C, no

@@ -404,3 +404,30 @@ def test_zero_kanban_literals_outside_allowed_planes():
             assert "hermes-kanban" not in text
             continue
         assert "kanban" not in text, rel
+
+
+# ------------------------------------- 9. cite integrity (fix round 1) ---
+
+def test_grammar_cite_instance_tokens_land_in_attached_evidence():
+    """Fix round 1 (K1 review F-1): a grammar cite that NAMES an instance
+    token must have that token appear VERBATIM in the attached trial2
+    captures (docs/evidence/v011-k1/trial2/) — an unsupported instance
+    never rides a row (M8 law, now machine-enforced). Cited capture
+    file names must exist too, and the trial2 card must leave zero
+    live-board residue."""
+    ev = ROOT / "docs" / "evidence" / "v011-k1" / "trial2"
+    corpus = "\n".join(p.read_text(encoding="utf-8")
+                       for p in sorted(ev.glob("0*.txt")))
+    assert corpus, ev
+    cites = [row["cite"] for row in K.PROFILE.grammar.lines]
+    cites += [row["cite"] for row in K.PROFILE.grammar.contract_paths]
+    cites += [row["cite"] for row in K.PROFILE.grammar.scripts]
+    cites += [K.PROFILE.conformance.provenance]
+    for cite in cites:
+        for tok in re.findall(r"\bt_[0-9a-f]{8}\b", cite):
+            assert tok in corpus, tok
+        for fname in re.findall(r"\b0\d-[a-z-]+\.txt\b", cite):
+            assert (ev / fname).exists(), fname
+    orphan = (ev / "07-orphan-check.txt").read_text(encoding="utf-8")
+    assert '"count": 0' in orphan          # live board empty after archive
+    assert '"tasks": []' in orphan

@@ -786,7 +786,8 @@ fake-runtime symmetry suite pins the built-ins roster verbatim
 `set(FINGERPRINTS) == {"superpowers"}`) and the acceptance law demands
 those suites keep their original results UNTOUCHED — a registration-
 only knife may not edit them. Measured, not theorised: the trial patch
-turned exactly that assertion RED (1 failed), then reverted.
+turned exactly that assertion RED (2 failed — the roster pins at
+`:181` AND `:377` both flip), then reverted.
 
 RESOLUTION OPTIONS for K2 (the lawful bridge knife), in preference order:
   (a) amend the symmetry-suite roster pins to derive from the registry

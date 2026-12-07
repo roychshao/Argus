@@ -1,0 +1,10 @@
+# trial2 capture 06-archive.txt — board=k1fixtrial2
+# kanban tool handlers @ /workspace/.hermes-src/hermes-agent (git.14c58b59), scratch home /tmp/k1fix-trial2-home
+
+## archive_task (kanban.py CLI path) — returns True when the card left the board
+CALL: {"task_id": "t_7e95b1ea", "board": "k1fixtrial2"}
+RESULT: {"archived_ok": true, "task_id": "t_7e95b1ea", "status_after": "archived"}
+
+## kanban_list include_archived AFTER archive (residue check)
+CALL: {"include_archived": true, "board": "k1fixtrial2", "limit": 50}
+RESULT: [{"id": "t_7e95b1ea", "status": "archived"}]

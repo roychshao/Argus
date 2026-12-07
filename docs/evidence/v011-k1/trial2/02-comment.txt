@@ -1,0 +1,10 @@
+# trial2 capture 02-comment.txt — board=k1fixtrial2
+# kanban tool handlers @ /workspace/.hermes-src/hermes-agent (git.14c58b59), scratch home /tmp/k1fix-trial2-home
+
+## kanban_comment
+CALL: {"task_id": "t_7e95b1ea", "board": "k1fixtrial2", "body": "trial2 lifecycle corpus comment (fix round 1)"}
+RESULT: {"ok": true, "task_id": "t_7e95b1ea", "comment_id": 1}
+
+## kanban_show DURING (after comment)
+CALL: {"task_id": "t_7e95b1ea", "board": "k1fixtrial2"}
+RESULT: {"task": {"id": "t_7e95b1ea", "title": "K1 fix-round-1 trial2 probe card", "body": "fresh live corpus for re-grounded grammar cites", "assignee": "argus-k1", "status": "ready", "tenant": null, "priority": 0, "workspace_kind": "scratch", "workspace_path": null, "created_by": "default", "created_at": 1796648466, "started_at": null, "completed_at": null, "result": null, "current_run_id": null, "model_override": null, "provider_override": null, "completion_contract": "local-only", "last_failure_error": null}, "parents": [], "unsatisfied_parents": [], "children": [], "comments": [{"author": "default", "body": "trial2 lifecycle corpus comment (fix round 1)", "created_at": 1796648466}], "events": [{"kind": "created", "payload": {"assignee": "argus-k1", "status": "ready", "parents": [], "creator_task_id": null, "tenant": null, "workspace_kind": "scratch", "workspace_path": null, "branch_name": null, "project_id": null, "skills": null, "goal_mode": null, "model_override": null, "provider_override": null}, "created_at": 1796648466, "run_id": null}, {"kind": "commented", "payload": {"author": "default", "len": 45}, "created_at": 1796648466, "run_id": null}], "runs": [], "worker_context": "# Kanban task t_7e95b1ea: K1 fix-round-1 trial2 probe card\n\nAssignee: argus-k1\nStatus:   ready\nWorkspace: scratch @ (unresolved)\n\n## Body\nfresh live corpus for re-grounded grammar cites\n\n## Comment thread\ncomment from worker `default` at 2026-12-07 13:01, just now:\ntrial2 lifecycle corpus comment (fix round 1)\n"}
