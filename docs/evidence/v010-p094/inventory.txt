@@ -1,0 +1,53 @@
+# P-094 inventory — merge-commit Co-authored-by trailer audit (branch v0.0.10 tip 0221206, 12/07)
+# trailer checked = 'Co-authored-by: Hermes Agent <noreply@nousresearch.com>'
+# NOTE: tags nest (v0.0.8 < v0.0.8.1 < v0.0.9 < v0.0.10); counts are cumulative merge ancestry.
+# NO REWRITE: every trailer-less merge below is an ancestor of >=1 tag => history pinned;
+# the fix (scripts/settle_merge.sh + pin test) is forward-looking only.
+# (Register row P-094 listed only the 7 v0.0.9-blade-range merges 686cc89..HEAD; this file is
+#  the FULL tagged-ancestry picture.)
+#
+# The two newest merges (67b198c M8, 5f1775e M7) post-date tag v0.0.10 but are
+# descendants of it AND ancestors of branch tip 0221206 — a rewrite would cascade
+# through every later commit. Recorded, not rewritten, same as the rest.
+
+tag v0.0.8: merge_commits=8 with_trailer=0 missing_trailer=8
+tag v0.0.8.1: merge_commits=19 with_trailer=0 missing_trailer=19
+tag v0.0.9: merge_commits=27 with_trailer=1 missing_trailer=26
+tag v0.0.10: merge_commits=29 with_trailer=1 missing_trailer=28
+branch v0.0.10 tip: merge_commits=31 with_trailer=1 missing_trailer=30
+
+## Trailer-less merge inventory (branch v0.0.10 tip ancestry, newest-first)
+  67b198c  2026-12-07  merge(v010-M8): global runner table 7->19 rows (rspec/phpunit/dotnet/maven/gradle/gtest/ctest/prove/mix/unittest/nose2/mocha, all official-cited), goldens byte-equal unchanged digest, +68 three-piece pins
+  5f1775e  2026-12-07  merge(v010-M7): evidence-gated refactor — grammar gate live-derived from profiles, skill-steps bridge retired, trace Literal widened (zero wire impact), global test-recognition module consolidated, runRow roster; golden byte-EQUAL, DEBT journal 5 landed/8 rejected
+  bc628de  2026-12-06  merge(v010-M2): superpowers full Profile port — wire byte-golden 4-way EQUAL, dual-direction trap regression GREEN, runtime-neutral law (§20) + dual-arm portability golden, M1 minors closed
+  b1bccd4  2026-12-06  merge(v010-M1): profile mechanism — six-block dataclass-of-data, register-time lint, registry 6th slice, semantic-pipeline 19 (append-only, openapi zero-diff)
+  ddf565f  2026-12-06  merge(v009-U1): §5.2 reading order (rework+verification above artifacts) + W1's 4 P3 closed + rendered matrix 60 legs green
+  229a448  2026-12-06  merge(v009-D2): ADR-0006 Accepted (six owner rulings, Q->ruling map), conflict list, Spec Kit vs OpenSpec grounded eval, adapter misnomer retired
+  aa5882a  2026-12-06  merge(v009-H2): task hierarchy UI — fact-gated tree outside rail branch (audit F-1 law), anomaly surfacing, provenance drill, mobile nested-list
+  597fc81  2026-12-06  merge(v009-D1): ADR-0006 three-plane law + semantic-pipeline 18 (grammar_scoped, append-only) + profile contract spec + migration inventory
+  66be429  2026-12-06  merge(v009-K1): rework derivation (3 deterministic lanes: ledger fix-round / phase regression / verification retry) + additive rework wire
+  43d5bc9  2026-12-06  merge(v009-N1): v-next register closed (M-B4 spacing pin, ghost class removed + class-guard, stale describe; exceptions re-reviewed non-silent)
+  dbd3183  2026-12-06  merge(v009-H1): read-time task projection (FK-only containment edges, anti-inference proofs, additive tasks wire)
+  08839bd  2026-12-06  merge(v0081-R1): combined v0.0.8+v0.0.8.1 feature/mechanism report (14p PDF, 14 fresh screenshots, traceability page) per owner directive
+  c958515  2026-12-06  merge(v0081-T5b): comment-channel masking (F-B5 closed, F-B6 docstring truth) — dual-seat final breach fully sealed
+  c2cc95e  2026-12-06  merge(v0081-T5): quote/heredoc masking (F-A1/A2 dual-seat breach closed) + F-A3 ruling A landing-confirmation (one pairing carrier)
+  a9f8f07  2026-12-06  merge(v0081-PDF): approval package 10p (law-finality block per T5 directive; self-pinned, regen rule stated)
+  13f30a1  2026-12-06  merge(v0081-T4): release trio 0.0.8.1, CHANGELOG/README/CHECKLIST, famB review-path positive face, review-wording closures
+  919aff1  2026-12-06  merge(v0081-T2g): per-row probe matcher fix + component-path anti-lying pin (carrier falsified: code was unified since T2f)
+  5b0878c  2026-12-06  merge(v0081-T2f): badge-independence pin, unified attribution carrier, copy-table/hook nits
+  ed25341  2026-12-06  merge(v0081-T3): synthetic SDD fixture families + e2e_v0081 DoD walker (front-door only, replay-identical x2)
+  7728400  2026-12-06  merge(v0081-T2): evidence UI — rail tier chips, drawer per-task list, honest empty states
+  1675e6d  2026-12-05  merge(v0081-T1f): script invocation-position grammar (F-T1-R1 closed), contract_paths whole-match (R2), 15 wording (R4)
+  380f483  2026-12-05  merge(v0081-T1): evidence grammar + query-time derivation + RunDetail sdd_evidence + contract 15
+  caad5fc  2026-12-05  merge(v008-V5): V-cycle carries, CHANGELOG/README/crosswalk, delivery package v3, e2e_v5 DoD walker
+  98127d1  2026-12-05  merge(v008-V4b): absence faces (invalid_n/unbucketed cohorts), fetch-state audit fixes, V4a-N-2/VT-N-1 carries closed
+  2b042ef  2026-12-05  merge(v008): v0.0.8 (V4a) into v4b — picks trends.unbucketed_failed_n wire key
+  852b36b  2026-12-05  merge(v008-V4a): failed-cohort identity ledger (unbucketed_failed_n) + 12 edge-corpus tests (bulk/long/multi-worker/retry/skew-sweep)
+  af044ee  2026-12-05  merge(v008-V3): responsive + accessibility pass (touch law >=40px, keyboard matrix, M-B3 cleared)
+  51cdf1a  2026-12-05  merge(v008-VT): trend-connect ruling 7.5a (true-zero counts, dashed bridges, gap-ring retired) + N-2/N-3/I-3 carries
+  d0990dd  2026-12-05  merge(v008-V2): RunDetail six-zone IA reorder per Roy 12/05 review §2 (+tailwind purge fix)
+  1550c7b  2026-12-05  merge(v008-V1): duration-validity law (read layer, invalid_n additive, naive=UTC dissolves F-T2-R12)
+  (unique trailer-less total: 30)
+
+## Trailer-compliant merge(s) (proof the -m template works when given)
+  88842ac  2026-12-06  merge(v009-W1): workflow lanes face + run-level Rework section (fact-gated, both arms), zero backend diff
