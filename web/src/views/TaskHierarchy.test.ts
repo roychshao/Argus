@@ -111,8 +111,12 @@ describe("tree face — containment only, provenance, no invented edges", () => 
     expect(html).toContain("Not observed");
     expect(html).toContain("Completed");
     expect(html).toMatch(/task status: interrupted/);
-    // 3 rows, exactly one "Completed"
-    expect((html.match(/>Completed</g) ?? []).length).toBe(1);
+    // 3 rows, exactly one "Completed" in the TREE face. M4 (owner ruling
+    // 2026-12-07): the always-rendered companion table repeats every badge
+    // once more later in the DOM — the count is scoped to the tree face
+    // (everything before the table marker), the law "never folded" holds.
+    const treeFace = html.slice(0, html.indexOf("task-list-table"));
+    expect((treeFace.match(/>Completed</g) ?? []).length).toBe(1);
   });
 
   it("anomalies surface with their facts, not as a crash or a repair", () => {
@@ -187,15 +191,42 @@ describe("tree face — containment only, provenance, no invented edges", () => 
   });
 });
 
-// ------------------------------------------------------- disclosures/toggle
-describe("progressive disclosure + compact alternative", () => {
-  it("tree is the default face; the list/table alternative ships in source, unrendered", () => {
+// ------------------------------------------------------- disclosures/faces
+describe("progressive disclosure + compact companion face", () => {
+  it("one tree face on first paint: nested rows + the companion table ride the DOM — no toggle", () => {
+    // M4 re-pin (owner ruling 2026-12-07 "把tree選項直接拿掉就好了"): the
+    // Tree|List toggle affordance is REMOVED. Former pins here asserted
+    // the two mode buttons + the tree-active aria-pressed first paint and
+    // the table shipping UNRENDERED; truth now: BOTH faces are always
+    // rendered (the band in theme.css flips visibility — lanes pattern),
+    // and no mode affordance exists at all.
     const html = render(detail({ items: [mk("worker:a")], containment_edges: [] }));
     expect(html).toContain('data-testid="task-tree"');
-    expect(html).not.toContain("task-list-table");
-    expect(html).toContain("List");
-    expect(html).toContain("Tree");
-    expect(html).toContain('aria-pressed="true"'); // tree active first paint
+    expect(html).toContain("task-list-table");
+    expect(html).not.toMatch(/task-mode-tree|task-mode-list|aria-pressed/);
+    expect(html).toContain("rows list recorded containment only");
+  });
+  it("M4 REGRESSION — the misleading toggle affordance is gone while nesting rows still render", () => {
+    // owner ruling 2026-12-07: "把tree選項直接拿掉就好了" — the Tree|List
+    // toggle sold two faces as different views of different content; the
+    // facts are identical, so the affordance itself was the lie. This pin
+    // holds BOTH halves: no interactive toggle named "Tree"/"List" may
+    // ever come back, and the containment nesting (F-1 law) keeps its
+    // rendered rows.
+    const html = render(detail({
+      items: [mk("worker:m"), mk("worker:c")],
+      containment_edges: [e("worker:c", "m", { parent_task_id: "worker:m" })],
+    }));
+    // no button (interactive element) whose text is Tree or List, and no
+    // mode-toggle machinery of any kind:
+    expect(html).not.toMatch(/<(button|a)\b[^>]*>\s*(Tree|List)\s*<\/(button|a)>/);
+    expect(html).not.toMatch(/task-mode-|aria-pressed/);
+    // nesting still renders: parent + indented child under "Child tasks",
+    // depth on the CSS carrier, connector glyph + word intact.
+    expect((html.match(/data-testid="task-node"/g) ?? []).length).toBe(2);
+    expect(html).toContain('aria-label="Child tasks"');
+    expect(html).toContain("--th-depth:1");
+    expect(html).toContain("└");
   });
   it("subtree toggles and row disclosures ship aria-expanded (keyboard state)", () => {
     const html = render(detail({
@@ -216,7 +247,10 @@ describe("progressive disclosure + compact alternative", () => {
     expect(html).toContain("2 tasks");
     expect(html).toContain("1 containment edge recorded");
   });
-  it("mobile face: nested rows carry the CSS indent carrier, zero width branching", () => {
+  it("narrow face: CSS band flips it, zero width branching (M4: tree DOM always rides along)", () => {
+    // M4 refresh (owner ruling 2026-12-07): the visible narrow face is the
+    // flat companion via the theme.css band; the nested rows keep their
+    // CSS indent carrier because the tree face is ALWAYS rendered.
     const html = render(detail({ items: [mk("worker:a")], containment_edges: [] }));
     expect(html).toContain("th-line");
     // no JS measurement primitives in the component source at all:

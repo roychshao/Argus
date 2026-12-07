@@ -20,11 +20,16 @@
 //    canonical id, clock, raw:// pointer + copy) and each edge's basis line.
 //
 // Progressive disclosure keeps the density budget: the tree collapses per
-// subtree, a compact TABLE alternative rides the toggle (§2.3 "list/table
-// alternative"), and narrow containers shrink the indent through CSS — the
-// primary face IS the nested row list, so the mobile face is readable rows
-// with zero horizontal overflow (§5.3: dense hierarchy degrades to nested
-// lists — no miniature graph is even attempted). Zero JS width branching.
+// subtree and the visible face is chosen by CSS CONTAINER BANDS, never by
+// state — v0.0.10 M4 (owner ruling 2026-12-07 "把tree選項直接拿掉就好了"):
+// the Tree|List toggle was a MISLEADING AFFORDANCE and is removed; the
+// nested containment rows are THE face on wide containers, and the compact
+// TABLE (§2.3 "list/table alternative") stays permanently rendered as the
+// narrow companion (the lanes-face pattern: both DOM faces always exist,
+// theme.css bands flip visibility, zero JS width/state branching). The
+// primary face IS the nested row list, so the narrow face is readable rows
+// with zero horizontal overflow (§5.3: dense hierarchy degrades to flat
+// labelled rows — no miniature graph is even attempted).
 import { useState, type CSSProperties } from "react";
 import type { RunDetail, TaskContainmentEdge, TaskNode } from "../api";
 import type { TaskBranch, TaskTreeView } from "../tasksModel";
@@ -195,8 +200,10 @@ function TreeNode({ branch, tree, collapsed, onToggle }:
 }
 
 function TaskTable({ tree }: { tree: TaskTreeView }) {
+  // M4: this face is ALWAYS rendered — hidden on wide containers, it is the
+  // narrow-band companion (see the .th-list-face bands in theme.css).
   return (
-    <div className="overflow-x-auto">
+    <div className="th-list-face overflow-x-auto">
       <table className="ds-table th-table" data-testid="task-list-table">
         <thead>
           <tr>
@@ -243,7 +250,6 @@ function TaskTable({ tree }: { tree: TaskTreeView }) {
 
 export default function TaskHierarchy({ detail }: { detail: RunDetail }) {
   const tree = buildTaskTree(detail.tasks);
-  const [mode, setMode] = useState<"tree" | "list">("tree");
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const toggle = (id: string) => setCollapsed((cur) => {
     const next = new Set(cur);
@@ -301,27 +307,23 @@ export default function TaskHierarchy({ detail }: { detail: RunDetail }) {
             </div>
           )}
 
-          <div className="flex flex-wrap items-center gap-2" role="group"
-               aria-label="Task hierarchy layout">
-            <Button variant="secondary" className="px-2 text-xs"
-                    aria-pressed={mode === "tree"} data-testid="task-mode-tree"
-                    onClick={() => setMode("tree")}>Tree</Button>
-            <Button variant="secondary" className="px-2 text-xs"
-                    aria-pressed={mode === "list"} data-testid="task-mode-list"
-                    onClick={() => setMode("list")}>List</Button>
-            <span className="ds-small">rows list recorded containment only — no edge is drawn from names, order or proximity</span>
-          </div>
+          {/* v0.0.10 M4 (owner ruling 2026-12-07): the Tree|List toggle
+              group is REMOVED — a mode switch over the same recorded facts
+              read as a claim that the two faces differ in content. They do
+              not: one face per container band, both faces always in the
+              DOM (lanes-face pattern), no interactive affordance. The
+              scope sentence keeps its own disclosure line. */}
+          <p className="ds-small" data-testid="task-scope-note">
+            rows list recorded containment only — no edge is drawn from names, order or proximity
+          </p>
 
-          {mode === "tree" ? (
-            <ul className="th-list list-none m-0 p-0" data-testid="task-tree">
-              {tree.branches.map((b) => (
-                <TreeNode key={b.node.task_id} branch={b} tree={tree}
-                          collapsed={collapsed} onToggle={toggle} />
-              ))}
-            </ul>
-          ) : (
-            <TaskTable tree={tree} />
-          )}
+          <ul className="th-list th-tree-face list-none m-0 p-0" data-testid="task-tree">
+            {tree.branches.map((b) => (
+              <TreeNode key={b.node.task_id} branch={b} tree={tree}
+                        collapsed={collapsed} onToggle={toggle} />
+            ))}
+          </ul>
+          <TaskTable tree={tree} />
         </>
       )}
     </section>

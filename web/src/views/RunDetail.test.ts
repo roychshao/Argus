@@ -372,7 +372,14 @@ describe("H2 task hierarchy — fact gate, not methodology gate", () => {
     expect(theme).toMatch(/\.th-btn\s*{[^}]*var\(--touch-min\)/);
     expect(theme).toMatch(/@container\s+rundetail\s+\(max-width:\s*719px\)/);
     const band = theme.slice(theme.lastIndexOf("@container rundetail (max-width: 719px)"));
-    expect(band).toMatch(/\.th-line\s*{\s*--th-indent/);
+    // M4 re-pin (owner ruling 2026-12-07, Tree|List toggle removed): the
+    // narrow band no longer shrinks the tree indent — it FLIPS the face:
+    // nested tree hidden, flat companion shown (lanes-face pattern). The
+    // former pin was /\.th-line\s*\{\s*--th-indent/ on this band.
+    expect(band).toMatch(/\.th-tree-face\s*{\s*display:\s*none/);
+    expect(band).toMatch(/\.th-list-face\s*{\s*display:\s*block/);
+    // wide default: the companion exists in the DOM, hidden until the band
+    expect(theme).toMatch(/\.th-list-face\s*{\s*display:\s*none/);
     // deep trees never outrun the clamp — no horizontal overflow channel
     expect(theme).toMatch(/\.th-line\s*{[^}]*min\(/);
   });

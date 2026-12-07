@@ -1615,10 +1615,14 @@ body {
  * The fact-gated tree section (audit amendment F-1: mounts on the `tasks`
  * key, every methodology). Geometry + token vars only — colors ride the
  * existing tailwind hue classes on the row faces (Badge dots), so the
- * tokens census is untouched. The tree IS a nested row list, so the mobile
- * face needs no graph-to-list swap — the indent merely shrinks under the
- * rundetail container (nested rows stay readable at 360/390px with zero
- * horizontal page overflow; padding-based indent can never spill). */
+ * tokens census is untouched.
+ * v0.0.10 M4 (owner ruling 2026-12-07): the Tree|List toggle affordance is
+ * removed; the visible face is chosen by the container bands below, never
+ * by state — the nested containment tree is THE wide face, and the flat
+ * list table is permanently rendered as the narrow companion (lanes-face
+ * pattern: both faces in the DOM always, zero JS width/state branching).
+ * §5.3 degradation law holds: dense hierarchy becomes flat labelled rows
+ * on narrow, never a miniature graph. */
 @layer components {
   .th-list { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
   .th-node { min-width: 0; }
@@ -1657,6 +1661,10 @@ body {
     background-color: var(--color-surface);
     padding: var(--space-2) var(--space-3);
   }
+  /* M4 (owner ruling 2026-12-07): one visible face per band — the flat
+     companion rides the DOM ALWAYS but stays hidden until the narrow
+     container band flips it visible (below; lanes-face pattern). */
+  .th-list-face { display: none; }
   /* the compact list alternative: the ds-panel fixed-layout face would
      truncate EVERY column at narrow widths (390px render review) — this
      table sizes columns to content and lets the prose values wrap, with a
@@ -1670,7 +1678,13 @@ body {
     vertical-align: top;
   }
   @container rundetail (max-width: 719px) {
-    .th-line { --th-indent: 10px; --th-indent-max: 30px; }
+    /* M4 (owner ruling 2026-12-07): the band flip — the nested tree yields
+       the narrow face to the flat companion (same recorded facts, no
+       affordance needed). The former narrow indent-shrink rule
+       (.th-line { --th-indent: 10px; --th-indent-max: 30px }) is retired
+       with this note: the tree face no longer paints under 719px. */
+    .th-tree-face { display: none; }
+    .th-list-face { display: block; }
     /* narrow panes: the list table stacks into labelled blocks — the same
        窄屏降級不藏功能 law the runs table ships (column names survive via
        data-label, thead is visually hidden, never removed). */
