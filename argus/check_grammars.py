@@ -43,7 +43,7 @@ import re
 
 __all__ = ["CHECK_SUMMARY_GRAMMARS", "FAILURE_SUMMARY_RE",
            "NOT_OBSERVED_BASIS", "GIT_COMMIT_PROBE",
-           "CHECK_COMMAND_CLASSES"]
+           "CHECK_COMMAND_CLASSES", "TEST_OBSERVED_PATTERN"]
 
 #: The honest basis string shipped on a `not_observed` record whose
 #: occurrence completed but produced no grammar-readable summary
@@ -64,6 +64,26 @@ FAILURE_SUMMARY_RE = re.compile(
 #  derivation module stays free of tool names.
 GIT_COMMIT_PROBE = re.compile(r"\bgit commit\b")
 
+# ------------------------------------------------ GLOBAL TEST-RECOGNITION ---
+# v0.0.10 M7 (DEBT.md pool 4, owner ruling 12/07 「測試執行辨認表留全域、
+# 不進 profile」): ALL test-execution recognition vocabulary — which
+# commands run tests (hints plane), which runner names classify a command
+# as a test (classifier plane), which summaries prove a pass (upgrade
+# plane) — lives in THIS module and only here: the runner vocabulary is
+# a language-axis GLOBAL policy, methodologies MUST NOT bind it, profiles
+# may ONLY reference these rows. Before M7 the same knowledge sat split
+# across steps.py:58 (the hints-plane pattern) and this file's tables —
+# a pure RELOCATION, every pattern string below is byte-identical to its
+# pre-M7 home and the design-§5.3 verbatim pins are re-homed here with
+# provenance (tests/test_v010_m7_debt.py + the re-homed legs of
+# tests/test_steps_pure.py::test_verification_patterns_are_design_verbatim).
+
+#: The hints-plane TEST-OBSERVED recognition (design §5.3 verbatim):
+#: a command whose text matches this is "a test run observed". Moved
+#: VERBATIM out of argus/steps.py at M7 (the second half of the R15
+#: placement law — the derivation carries zero vocabulary, data decides).
+TEST_OBSERVED_PATTERN = r"pytest|npm (run )?test|cargo test|vitest|jest"
+
 #: Command-classifier vocabulary (F-T3-R2 carry, ledger v0.0.7.1 T5): the
 #: "which check class is this command?" regexes steps.CHECK_PATTERNS
 #: compiles. Same R15 placement law as the summary rows above — tool
@@ -71,10 +91,10 @@ GIT_COMMIT_PROBE = re.compile(r"\bgit commit\b")
 #: compiles and iterates with ZERO framework names on its lines (pinned
 #: by tests/test_v0071_verification.py::test_grammar_law_code_holds_no_tool_names,
 #: whose source scan covers the CHECK_PATTERNS construction block since
-#: this move). "test" carries only the INCREMENT over the design §5.3
-#: hints-plane pattern (VERIFICATION_PATTERNS["test-observed"], which
-#: stays byte-pinned in steps.py) — v0.0.7.1 T3 added the `go test`
-#: alternative so the registered go grammar row is REACHABLE.
+#: this move). "test" carries only the INCREMENT over the hints-plane
+#: pattern above (M7: the two planes' vocabulary now share ONE home —
+#: steps.CHECK_PATTERNS composes TEST_OBSERVED_PATTERN + this increment,
+#  the registered go grammar row stays REACHABLE).
 CHECK_COMMAND_CLASSES = {
     "test": r"go test",
     "build": (r"npm (run )?build|pnpm build|yarn build|cargo build|\bmake\b"

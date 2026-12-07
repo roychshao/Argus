@@ -25,6 +25,16 @@ import type { RunSummary, RunStatus } from "./api";
 export const UNTITLED = "Untitled run";
 export const UNRECOGNIZED = "unrecognized";
 
+/** Roster (v0.0.10 M7): the recognized methodology ids that own the
+ *  `success` tone slot — exactly the law-pinned string of the sole
+ *  tokens.css header mapping (superpowers -> success | declared-
+ *  corroborated -> info | unrecognized -> neutral), nothing added,
+ *  nothing renamed. A per-methodology presentation roster belongs to
+ *  the profile view_hints block (P3 owns that lane) — do NOT grow a
+ *  view system here; this constant exists so the tone law has ONE data
+ *  home instead of a hardcoded ternary branch. */
+export const SUCCESS_TONE_METHODOLOGIES: readonly string[] = ["superpowers"];
+
 export type MethodologyState = "recognized" | "unrecognized";
 export type MethodologyTone = "success" | "info" | "neutral";
 
@@ -70,7 +80,7 @@ export function methodologyState(methodology: string): MethodologyState {
 
 export function methodologyTone(methodology: string): MethodologyTone {
   if (methodologyState(methodology) === "unrecognized") return "neutral";
-  return methodology === "superpowers" ? "success" : "info";
+  return SUCCESS_TONE_METHODOLOGIES.includes(methodology) ? "success" : "info";
 }
 
 function parseMs(iso: string | null | undefined): number | null {

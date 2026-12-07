@@ -63,7 +63,23 @@ class Run:
     session_id: str
     title: str | None = None
     started: str | None = None
-    methodology: Literal["superpowers", "unrecognized"] = "unrecognized"
+    # v0.0.10 M7 (DEBT.md pool 3): WIDENED from
+    # Literal["superpowers", "unrecognized"] to the OPEN str space.
+    # The Literal was a type-lock lie against the shipped contract:
+    # ADR-0003 §1 declares the methodology value space OPEN, the wire
+    # mirrors that openness verbatim (contracts/argus.openapi.yaml
+    # RunSummary/RunDetail.methodology is `type: string`, NO enum —
+    # verified at this tip, so the widening has ZERO wire impact and
+    # needs no RE-PIN), and interpretation.py:217 already projects any
+    # registered adapter id into this field at runtime (the dataclass
+    # never validated, so the Literal only reddened a type checker the
+    # repo does not run, while the second methodology id of P-091
+    # would have forced an edit to this pure leaf). Boundary law:
+    # validation of WHO may claim a name lives at the registration
+    # doors (profiles/runtimes_registry, §19) — this model is pure
+    # data and stays judgment-free (module top). "unrecognized" keeps
+    # its meaning as the no-attribution default.
+    methodology: str = "unrecognized"
     stages: list[Stage] = field(default_factory=list)
 
     def to_dict(self) -> dict:
