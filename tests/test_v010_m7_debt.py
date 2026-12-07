@@ -220,13 +220,19 @@ def test_test_recognition_has_one_global_home_single_source():
     """The consolidation law: steps compiles the REFERENCE, so the
     pattern string exists exactly once in shipped code — HERE (the
     pre-M7 state had it in steps.py:58 while this module owned the
-    classifier/upgrade planes — the split the owner ruling closed)."""
+    classifier/upgrade planes — the split the owner ruling closed).
+
+    M8 amendment (this knife's mandate): the byte-identical leg now
+    binds the design §5.3 CORE as the frozen PREFIX of the global
+    pattern (the widening adds cite-verified alternation arms AFTER
+    it — tests/test_v010_m8_runners.py pins the arm list); the single-
+    home equality (steps compiles the reference) is UNCHANGED."""
     assert steps.VERIFICATION_PATTERNS["test-observed"].pattern == \
         cg.TEST_OBSERVED_PATTERN
-    # the move was a pure relocation: bytes identical to the pre-M7 pin
-    # (tests/test_steps_pure.py::test_verification_patterns_are_design_verbatim)
-    assert cg.TEST_OBSERVED_PATTERN == \
-        r"pytest|npm (run )?test|cargo test|vitest|jest"
+    # the move was a pure relocation of the §5.3 bytes (pre-M7 pin),
+    # and M8 kept them byte-identical at the head:
+    assert cg.TEST_OBSERVED_PATTERN.startswith(
+        r"pytest|npm (run )?test|cargo test|vitest|jest")
 
 
 def test_steps_hints_construction_carries_no_runner_names():

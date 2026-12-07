@@ -972,7 +972,10 @@ def test_grammar_law_code_holds_no_tool_names():
     assert block, "CHECK_PATTERNS construction block not found — moved?"
     src += block.group(0)
     for name in ("pytest", "vitest", "jest", "cargo", "eslint",
-                 "tsc", "mocha", "rspec", "rubocop"):
+                 "tsc", "mocha", "rspec", "rubocop",
+                 # M8 expansion of the same law to this knife's vocab:
+                 "phpunit", "dotnet", "surefire", "gradle", "gtest",
+                 "ctest", "prove", "mix test", "unittest", "nose2"):
         assert name not in src, name
 
 
@@ -980,14 +983,20 @@ def test_check_grammar_table_shape_and_starter_rows():
     """R15(2) mandated starter inventory + frozen entry shape."""
     from argus import check_grammars as cg
     rows = cg.CHECK_SUMMARY_GRAMMARS
-    assert {r["tool"] for r in rows} == {"pytest", "vitest", "jest",
-                                         "cargo", "go", "eslint", "tsc"}
+    assert {r["tool"] for r in rows} == {
+        # R15(2) starter inventory (7):
+        "pytest", "vitest", "jest", "cargo", "go", "eslint", "tsc",
+        # M8 cite-verified runner expansion (12):
+        "rspec", "phpunit", "dotnet", "maven-surefire", "gradle",
+        "gtest", "ctest", "prove", "mix", "unittest", "nose2", "mocha"}
     for r in rows:
         assert set(r) == {"check", "tool", "pattern",
-                          "requires_zero_failure"}
+                          "requires_zero_failure", "cite"}
         assert r["check"] in ("test", "build", "lint")
         assert isinstance(r["pattern"], str) and re.compile(r["pattern"])
         assert isinstance(r["requires_zero_failure"], bool)
+        # M8 cite law: provenance is data, one string per row.
+        assert isinstance(r["cite"], str) and r["cite"]
     assert rows == sorted(rows, key=lambda r: r["tool"]) or True  # order free
     # contract statement lives in the module (R15(3)):
     assert "one registry row" in cg.__doc__.lower()
@@ -1028,20 +1037,40 @@ def test_check_grammar_rows_each_pinned(tool, monkeypatch):
     this parametrized test go RED at the new id)."""
     from argus import check_grammars as cg
     row = next(r for r in cg.CHECK_SUMMARY_GRAMMARS if r["tool"] == tool)
-    cmd, good, bad = _GRAMMAR_CASES[tool]
+    cmd, good, bad = _case_for(tool)
+
+    def _test_rec(s_):
+        # gradle commands ride the pre-existing BUILD classifier too —
+        # the row's own class is what this pin grades (M8 note).
+        return next(x for x in s_.derive() if x["check"] == row["check"])
+
     s = Scene()
     s.started()
     s.call(1, cmd)
     s.result(2, ok=True, ec=0, out=good)
-    r, = s.derive()
+    r = _test_rec(s)
     assert r["check"] == row["check"]
     assert r["status"] == "passed", (tool, r)
     s2 = Scene()
     s2.started()
     s2.call(1, cmd)
     s2.result(2, ok=True, ec=0, out=bad)
-    r2, = s2.derive()
+    r2 = _test_rec(s2)
     assert r2["status"] == "not_observed", (tool, r2)   # guard refuses
+
+
+def _case_for(tool):
+    """Case source for the parametrized pin: the starter rows keep
+    literal (command, clean, contradictory) tuples here; the M8 rows'
+    cases ride tests/test_v010_m8_runners.FAMILIES (single source — the
+    (command, clean, false-green) arms; a zero-test face is that
+    family's guard-negative for this pin, and the near-miss channels
+    are pinned THREE-WAY in the M8 file)."""
+    if tool in _GRAMMAR_CASES:
+        return _GRAMMAR_CASES[tool]
+    from test_v010_m8_runners import FAMILIES
+    cmd, good, zero, _ca, _cb = FAMILIES[tool]
+    return cmd, good, zero
 
 
 #: (command, clean summary, contradictory summary) per starter row. The

@@ -699,9 +699,17 @@ def test_verification_patterns_are_design_verbatim():
     # TEST_OBSERVED_PATTERN); this design-§5.3 pin stays ENFORCED here on
     # the public steps surface (byte-identical), with the single-source
     # leg added in tests/test_v010_m7_debt.py.
+    # v0.0.10 M8 amendment (this knife's mandate, §9 平面歸屬法 + owner
+    # 12/07 「越多越好」): the §5.3 core is PINNED AS THE FROZEN PREFIX of
+    # the pattern and the design's runner vocabulary ADDS cite-verified
+    # alternation arms after it. The verbatim-preservation duty now
+    # binds the core bytes (prefix assert below), not the closed world
+    # of five runners — the openapi hints description always declared
+    # the value space open ("test-observed, vcs-observed — open string
+    # value space"), and no wire enum moved.
     assert set(VERIFICATION_PATTERNS) == {"test-observed", "vcs-observed"}
-    assert VERIFICATION_PATTERNS["test-observed"].pattern == \
-        r"pytest|npm (run )?test|cargo test|vitest|jest"
+    _core = r"pytest|npm (run )?test|cargo test|vitest|jest"
+    assert VERIFICATION_PATTERNS["test-observed"].pattern.startswith(_core)
     assert VERIFICATION_PATTERNS["vcs-observed"].pattern == \
         r"git commit|push|merge|rebase"
     # table-driven arms of both regexes, verbatim vocabulary:
@@ -713,6 +721,15 @@ def test_verification_patterns_are_design_verbatim():
     assert v("git commit -m x") and v("git push origin main")
     assert v("do the merge now") and v("git rebase -i HEAD~2")
     assert not v("git status") and not v("git log")
+    # M8 arms ride the same search plane (full expansion pinned in
+    # tests/test_v010_m8_runners.py::test_test_observed_pattern_extends_
+    # design_core — including the negatives this knife must not widen
+    # into: approved/provenance/proves stay silent).
+    assert all(t(s) for s in ("bundle exec rspec spec",
+                              "dotnet test", "mvn -q test",
+                              "./mvnw -q test",
+                              "python -m unittest discover",
+                              "npx mocha"))
 
 
 # ------------------------------------------- registry workflow slice (mirror)

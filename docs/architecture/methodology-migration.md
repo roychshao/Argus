@@ -44,8 +44,12 @@
 
 ### ③ check_grammars（驗證摘要語法）
 
-`argus/check_grammars.py`（127 行）：:78 `CHECK_COMMAND_CLASSES`、
-:98 `CHECK_SUMMARY_GRAMMARS`（8 行 pytest/…/tsc；R15(3)「加框架＝一行＋一 pin」）
+`argus/check_grammars.py`：`TEST_OBSERVED_PATTERN`＋`CHECK_COMMAND_CLASSES`＋
+`CHECK_SUMMARY_GRAMMARS`（v0.0.10 M8 起 **19 行**＝7 行 starter
+pytest/…/tsc ＋ 12 行 cite-verified runner 擴充 rspec/phpunit/dotnet/
+maven-surefire/gradle/gtest/ctest/prove/mix/unittest/nose2/mocha，每行
+帶 `cite`（URL＋擷取日，JOURNAL＝docs/evidence/v010-m8/JOURNAL.md）；
+R15(3)「加框架＝一行＋一 pin」＋M8「無 cite 不上線」）
 → 目標 `grammar.checks[]`（框架中立面亦可留全域表——細則屬實作刀，
 本檔只釘「同一知識不許有第二份事實來源」）。
 

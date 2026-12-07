@@ -1,0 +1,89 @@
+{
+ "_law": "M8 three-piece pins per runner family (positive cite / false-green / costumed near-miss); cites: argus/check_grammars.py row cite fields; accessed 2026-12-07. Mirrored by tests/test_v010_m8_runners.py::test_family_cases_dump_is_current.",
+ "families": {
+  "ctest": {
+   "clean": "Test project /repo/build\n    Start 1: HelloTest.BasicAssertions\n1/1 Test #1: HelloTest.BasicAssertions ...   Passed    0.00 sec\n\n100% tests passed, 0 tests failed out of 1\n\nTotal Test time (real) =   0.01 sec",
+   "command": "ctest --test-dir build",
+   "costume_command": "ctest  # ctest yesterday: 100% tests passed, 0 tests failed out of 21",
+   "costume_text": "ctest: 100% tests passed, 0 tests failed out of 21",
+   "zero": "Test project /repo/build\nNo tests were found!!!"
+  },
+  "dotnet": {
+   "clean": "Test run for /repo/tests/bin/Debug/net9.0/Tests.dll\nMicrosoft (R) Test Execution Command Line Tool Version 17.11\nCopyright (c) Microsoft Corporation.  All rights reserved.\n\nStarting test execution, please wait...\nA total of 1 test files matched the specified pattern.\n\nPassed!\n\n- Failed: 0, Passed: 2, Skipped: 0, Total: 2, Duration: 2 ms - NewTypesTests.dll (net5.0)",
+   "command": "dotnet test",
+   "costume_command": "dotnet test --no-build  # yesterday: Failed: 0, Passed: 12",
+   "costume_text": "dotnet test: Passed! - Failed: 0, Passed: 12, Skipped: 0, Total: 12",
+   "zero": "Passed!\n\n- Failed: 0, Passed: 0, Skipped: 0, Total: 0, Duration: 0 ms - Lib.dll (net9.0)"
+  },
+  "gradle": {
+   "clean": "> Task :compileJava\n> Task :testClasses\n> Task :test\n> Task :check\n> Task :build\n\nBUILD SUCCESSFUL in 5s\n5 actionable tasks: 5 executed",
+   "command": "./gradlew test",
+   "costume_command": "./gradlew test --offline  # last green: > Task :test, BUILD SUCCESSFUL",
+   "costume_text": "gradle: > Task :test\nexecuted",
+   "zero": "> Task :test UP-TO-DATE\n\nBUILD SUCCESSFUL in 0s\n1 actionable task: 1 up-to-date"
+  },
+  "gtest": {
+   "clean": "[==========] Running 8 tests from 2 test suites.\n[----------] Global test environment set-up.\n[----------] 8 tests from FooTest\n[ RUN      ] FooTest.Bar\n[       OK ] FooTest.Bar (0 ms)\n[----------] 8 tests from FooTest (1 ms total)\n\n[----------] Global test environment tear-down\n[==========] 8 tests from 2 test suites ran. (2 ms total)\n[  PASSED  ] 8 tests.",
+   "command": "./foo_test",
+   "costume_command": "./foo_test --gtest_filter=FooTest.*  # friday ran [  PASSED  ] 9 tests.",
+   "costume_text": "foo_test: [==========] 9 tests from 1 test suite ran. (3 ms total)\n[  PASSED  ] 9 tests.",
+   "zero": "[==========] Running 0 tests from 0 test suites.\n[==========] 0 tests from 0 test suites ran. (0 ms total)\n[  PASSED  ] 0 tests."
+  },
+  "maven-surefire": {
+   "clean": "[INFO] --- surefire:3.3.0:test (default-test) @ my-app ---\n[INFO] -------------------------------------------------------\n[INFO]  T E S T S\n[INFO] -------------------------------------------------------\n[INFO] Running com.mycompany.app.AppTest\n[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.148 s -- in com.mycompany.app.AppTest\n[INFO]\n[INFO] Results:\n[INFO]\n[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0\n[INFO] BUILD SUCCESS",
+   "command": "mvn test",
+   "costume_command": "mvn -q test  # ran clean before: Tests run: 4, Failures: 0, Errors: 0",
+   "costume_text": "mvn test: Tests run: 4, Failures: 0, Errors: 0, Skipped: 0",
+   "zero": "[INFO] --- surefire:3.3.0:test (default-test) @ my-app ---\n[INFO] No tests to run.\n[INFO] Results:\n[INFO] Tests run: 0, Failures: 0, Errors: 0, Skipped: 0\n[INFO] BUILD SUCCESS"
+  },
+  "mix": {
+   "clean": "Running ExUnit with seed: 540224, max_cases: 16\n\n....\nFinished in 0.04 seconds\n4 tests, 0 failures",
+   "command": "mix test",
+   "costume_command": "mix test  # note: yesterday ran 9 tests, 0 failures",
+   "costume_text": "mix test: 9 tests, 0 failures",
+   "zero": "Running ExUnit with seed: 1, max_cases: 16\n\n\nFinished in 0.02 seconds\n0 failures"
+  },
+  "mocha": {
+   "clean": "\n\n  Array\n    #indexOf()\n      ✓ should return -1 when the value is not present\n\n\n  1 passing (9ms)\n",
+   "command": "npx mocha",
+   "costume_command": "npx mocha --reporter spec  # ran clean: 5 passing (20ms)",
+   "costume_text": "mocha: 5 passing (20ms)",
+   "zero": "\n\n  0 passing (1ms)\n"
+  },
+  "nose2": {
+   "clean": "test_upper (test_simple.TestStrings) ... ok\n----------------------------------------------------------------------\nRan 1 test in 0.000s\nOK",
+   "command": "nose2 -v",
+   "costume_command": "nose2  # friday: Ran 1 test in 0.000s then OK",
+   "costume_text": "nose2: Ran 1 test in 0.000s\nOK",
+   "zero": "----------------------------------------------------------------------\nRan 0 tests in 0.000s\n\nNO TESTS RAN"
+  },
+  "phpunit": {
+   "clean": "PHPUnit 13.4.0 by Sebastian Bergmann and contributors.\n\nRuntime: PHP 8.5.3\nConfiguration: /path/to/project/phpunit.xml\n\n.. 2 / 2 (100%)\n\nTime: 00:00.077, Memory: 10.00 MB\n\nOK (2 tests, 2 assertions)\n",
+   "command": "./vendor/bin/phpunit tests",
+   "costume_command": "phpunit tests  # note: OK (2 tests, 2 assertions) last week",
+   "costume_text": "phpunit: OK (2 tests, 2 assertions)",
+   "zero": "PHPUnit 13.4.0 by Sebastian Bergmann and contributors.\n\nNo tests executed!"
+  },
+  "prove": {
+   "clean": "example.t .. ok\nAll tests successful.\nFiles=1, Tests=1,  0 wallclock secs ( 0.01 usr  0.00 sys +  0.05 cusr  0.00 csys =  0.06 CPU)\nResult: PASS\n",
+   "command": "prove -Ilib t",
+   "costume_command": "prove -r t  # all green before: All tests successful. Files=2, Tests=6, Result: PASS",
+   "costume_text": "prove: All tests successful. Files=2, Tests=6, Result: PASS",
+   "zero": "Files=0, Tests=0,  0 wallclock secs ( 0.00 usr +  0.00 sys =  0.00 CPU)\nResult: NOTESTS"
+  },
+  "rspec": {
+   "clean": "Finished in 0.04321 seconds (files took 0.10831 seconds to load)\n10 examples, 0 failures\n",
+   "command": "bundle exec rspec spec",
+   "costume_command": "rspec spec --no-color  # yesterday: 10 examples, 0 failures",
+   "costume_text": "rspec: 10 examples, 0 failures",
+   "zero": "No examples found.\n\nFinished in 0.0005 seconds\n0 examples, 0 failures"
+  },
+  "unittest": {
+   "clean": "test_isupper (__main__.TestStringMethods.test_isupper) ... ok\ntest_split (__main__.TestStringMethods.test_split) ... ok\ntest_upper (__main__.TestStringMethods.test_upper) ... ok\n----------------------------------------------------------------------\nRan 3 tests in 0.001s\nOK",
+   "command": "python -m unittest discover",
+   "costume_command": "python -m unittest  # friday: Ran 5 tests in 0.01s then OK",
+   "costume_text": "python -m unittest: Ran 5 tests in 0.01s\nOK",
+   "zero": "----------------------------------------------------------------------\nRan 0 tests in 0.000s\n\nNO TESTS RAN"
+  }
+ }
+}

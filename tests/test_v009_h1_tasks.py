@@ -848,7 +848,24 @@ def test_redline_files_zero_diff_vs_base():
     # compiling block); (c) the derive_step_layers guard widened dict ->
     # Mapping to receive the §20 frozen view from the now-derived
     # registry bridge (pool 2). ANY OTHER removed line reddens.
+    # DECLARED AMENDMENT v0.0.10 M8 (12/07, same-branch runner-vocabulary
+    # knife — the K1/M2/M7 precedent applies again): 4 EXTRA removed
+    # lines, all in the tier-3 corpus plumbing, every one behavior-
+    # neutral on ordinary commands (proven: the wire golden BEFORE@7f6e73e
+    # x2 == AFTER x2 over the unchanged corpus, docs/evidence/v010-m8/
+    # golden/): (a) the check_grammars import join gains the
+    # CORPUS_SEAM reference (old wrapping line removed); (b) the
+    # _grammar_promotes docstring tail line joins its M8 costume-gate
+    # paragraph (pure comment); (c) the corpus one-liner splits so the
+    # masked-command VIEW can be composed alongside the UNCHANGED raw
+    # corpus the failure guard still scans; (d) the row search targets
+    # the masked view (the raw corpus variable it replaces survives
+    # for the guard — steps._grammar_promotes reads only registry
+    # data, zero runner vocabulary enters these lines, pinned by
+    # test_grammar_law_code_holds_no_tool_names' M8 name list). ANY
+    # OTHER removed line reddens.
     assert minus == [
+        "-                             FAILURE_SUMMARY_RE, GIT_COMMIT_PROBE,",
         "-                             NOT_OBSERVED_BASIS)",
         "-           \"SELF_REPORT_RE\", \"derive_sdd_evidence\"]",
         "-",
@@ -860,6 +877,9 @@ def test_redline_files_zero_diff_vs_base():
         " false-negative",
         "-    \"test-observed\": re.compile(r\"pytest|npm (run )?test|cargo"
         " test|vitest|jest\"),",
+        "-    the knowledge lives in the table.\"\"\"",
+        "-              + \"\\n\" + \"\\n\".join(_twin_strings(twin)))",
+        "-            hit = re.search(row[\"pattern\"], corpus)",
         "-    if steps_view is None or not isinstance(skill_steps, dict):",
         "-def derive_verifications(events, raw_sweep, meta_sweep):",
         "-def derive_sdd_evidence(events, raw_sweep, meta_sweep):",

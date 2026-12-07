@@ -35,7 +35,7 @@ import re
 from collections.abc import Mapping
 
 from .check_grammars import (CHECK_COMMAND_CLASSES, CHECK_SUMMARY_GRAMMARS,
-                             FAILURE_SUMMARY_RE, GIT_COMMIT_PROBE,
+                             CORPUS_SEAM, FAILURE_SUMMARY_RE, GIT_COMMIT_PROBE,
                              NOT_OBSERVED_BASIS, TEST_OBSERVED_PATTERN)
 from . import evidence_grammar as _ev
 # v0.0.10 M2 (contracts §20): the evidence-row resolution for a
@@ -678,14 +678,30 @@ def _grammar_promotes(check, command, twin_text, twin=None):
     escaping ladders tolerated by construction). A
     requires_zero_failure row only counts while the generic NONZERO
     failure vocabulary stays silent. Zero tool names by construction:
-    the knowledge lives in the table."""
+    the knowledge lives in the table.
+
+    v0.0.10 M8 costume gate (v0.0.8.1 mask family, owner law F-A1/A2/
+    B5 — the SAME _mask_shell_text view the write/append channels
+    search): the rows match against the masked-command corpus — the
+    command plane is seen as shell SYNTAX (quoted regions, heredoc
+    bodies and comment text blanked), with the planes joined by the
+    registry's CORPUS_SEAM so a row can scope a token to the command
+    corpora agree on ordinary commands (the mask is the identity when
+    no quoted region, heredoc body or comment exists); on costumed
+    commands the M8 strengthening applies to EVERY row: words in shell
+    costume declare nothing (F-A1/A2/B5). The failure guard KEEPS the
+    pre-M8 raw corpus (byte-identical contradiction semantics: costumed
+    failure prose still blocks — under-declaring stays safe)."""
+    strings = "\n".join(_twin_strings(twin))
     corpus = ((command or "") + "\n" + (twin_text or "")
-              + "\n" + "\n".join(_twin_strings(twin)))
+              + "\n" + strings)
+    view = (_ev._mask_shell_text(command or "") if command else ""
+            ) + CORPUS_SEAM + (twin_text or "") + CORPUS_SEAM + strings
     for row in CHECK_SUMMARY_GRAMMARS:
         if row["check"] != check:
             continue
         try:
-            hit = re.search(row["pattern"], corpus)
+            hit = re.search(row["pattern"], view)
         except re.error:          # an invalid registered row: honest miss
             continue
         if not hit:
