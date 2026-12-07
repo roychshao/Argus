@@ -1,0 +1,14 @@
+baseline-7f6e73e: 1133 passed, 3 skipped (zero-loss reference; runs x2 equal digest)
+pytest-run2: 1201 passed, 3 skipped in 149.39s
+pytest-run3: 1201 passed, 3 skipped in 147.25s (identical counts, zero loss; +68 pin ids)
+golden-before-x2-equal: yes (1bfc11afc2e2d65e..., == committed v0.0.10-M7 digest)
+golden-after-x2-equal: yes (same SHA, final committed tree)
+golden-vs-before-equal: yes — 44/44 responses byte-equal, DELTA EMPTY (see golden-diff.txt)
+vitest: 992 passed (web ZERO diff — unchanged count, as expected)
+tsc: 0 errors; vite build OK 421.53 kB (== M7 tip build size — web untouched)
+e2e-v0081-run1 (final tree): 30 legs ALL GREEN
+e2e-v5-run1 (final tree): 23 legs ALL GREEN
+e2e-r5-run1 (final tree): 44 legs ALL GREEN
+sentinels/anchors: openapi sha256 bfea40b99ea4e57d... UNCHANGED (contracts/ zero diff); no wire enum touched -> NO RE-PIN; redline pin passes with DECLARED AMENDMENT v0.0.10 M8 (4 enumerated steps.py removed lines)
+contracts: ZERO diff (no §21 append — pattern strings are not contract text; §5.3 verbatim pin amended in-file to frozen-PREFIX form with provenance)
+opencc: added CJK 126 chars, all Traditional (per-char s2t scan = NONE)

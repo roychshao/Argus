@@ -1,0 +1,26 @@
+[B] PASS skew run injected through /ingest (HTTP 200)
+[A] PASS usage run v5-usage-03 ingested (HTTP 200)
+[A] PASS usage run v5-usage-05 ingested (HTTP 200)
+[A] PASS GET /stats -> 200
+[A] PASS count-family runs_n are TRUE numbers in every bucket (22 observed zeros, 35 buckets) — never null
+[A] PASS token family: real points AND null gaps coexist (null = not observed, never zero-filled: 66 null of 70)
+[A] PASS identity sum(runs_n)+unbucketed_runs == totals.runs (14)
+[A] PASS identity sum(failed_n)+unbucketed_failed_n == totals.by_status.failed (1)
+[B] PASS stats.duration.invalid_n present after live skew: 1 (count 11, missing_n None)
+[B] PASS run-list face: skew run present, duration_ms key ABSENT (never 0/negative)
+[B] PASS raw plane NOT poisoned: canonical rows digest stable across the stats walk (209a640c31cf…)
+[B] PASS GET /runs/v5-skew answers 200 — malformed-endpoint run never 500s
+[A] PASS Dashboard: 2 dashed trend-bridge elements + bridge legend shipped
+[B] PASS Dashboard duration card shows the `invalid n` face after the live skew injection
+[C] PASS touch law Dashboard@1440: 0 controls under 40px
+[C] PASS touch law /#/runs@390: 0 under-sized (raw under-40 accounted via registry only: wt-seg=0, label-effective=0)
+[C] PASS touch law /#/@390: 0 under-sized (raw under-40 accounted via registry only: wt-seg=0, label-effective=0)
+[C] PASS touch law /#/run/demo-42-r01@390: 0 under-sized (raw under-40 accounted via registry only: wt-seg=6, label-effective=1)
+[D] PASS six-zone DOM order Overview<Timeline<Methodology<Verification<Artifacts<RawEvents (v0.0.9 §5.2): [72, 591.75, 897, 5748, 6145, 6306]
+[D] PASS zone headers visible: ['Run Overview', 'Execution Timeline', 'Methodology', 'Methodology analysis', 'Verification', 'Verification', 'Verification records', 'Artifacts', 'Raw Events']
+[E] PASS raw events LAST stream narrows by search: 44 -> 12 rows, scope says: 'Showing 12 of 44 loaded events — search and filters are client-side passes over '
+[E] PASS clock-shaped zero-hit says the event clock is not a search field
+[E] PASS clear filters restores the full stream (44)
+
+TOTAL EVIDENCE LINES: 23
+RESULT: ALL GREEN
