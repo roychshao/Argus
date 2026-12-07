@@ -28,7 +28,7 @@ import type {
 } from "./api";
 import type { TaskBranch } from "./tasksModel";
 import {
-  ANOMALY_COPY, CONTAINMENT_LABEL, TASK_CYCLE_NOTE_TEXT,
+  ANOMALY_COPY, CONTAINMENT_LABEL, TASK_CYCLE_NOTE_TEXT, TASK_CONFLICT_NOTE_TEXT,
   TASK_DEPENDENCY_TEXT, TASK_NO_DATA_TEXT, TASK_NO_HIERARCHY_TEXT,
   TASK_RUN_ROOT_TEXT, TASK_TIME_ABSENT_TEXT, TASK_TITLE_ABSENT_TEXT,
   buildTaskTree, edgeTargetText, fmtDuration, isDuplicateNode,
@@ -225,6 +225,60 @@ describe("tree layout — every instruction §2.4 fixture shape", () => {
     expect(v.branches.length).toBe(1);
     expect(v.branches[0].edges.length).toBe(2);
     expect(v.branches[0].edge).toBeUndefined();
+  });
+
+  it("dual TASK-kind parents (P-093): the edge-count guard face — flat, both edges ride", () => {
+    // The mutation gap h2-review finding 1 pinned for v-next: the conflict
+    // fixture above pairs two UNRESOLVED-kind edges, where the
+    // parent_target_kind guard alone blocks nesting — `edges.length === 1`
+    // is only load-bearing when BOTH edges resolve to task parents, which
+    // no shipped fixture exercised. This is that face: the same child is
+    // claimed by two task-kind containment edges, arriving as the exact
+    // wire projection shape argus/tasks.py derive_tasks ships for a
+    // two-spawn conflict (additionalProperties:false face, verbatim
+    // detail string from the derivation).
+    const items = [
+      node("worker:p1", { title: "Plan the split" }),
+      node("worker:p2", { title: "Rescue the branch" }),
+      node("worker:w"),
+    ];
+    const edges = [
+      edge("worker:w", "p1", { parent_task_id: "worker:p1",
+        evidence: ev({ seq: 1, event_id: "e-1", raw_ref: "raw://h/e-1" }) }),
+      edge("worker:w", "p2", { parent_task_id: "worker:p2",
+        evidence: ev({ seq: 4, event_id: "e-4", raw_ref: "raw://h/e-4" }) }),
+    ];
+    const v = buildTaskTree(proj(items, edges,
+      [{ type: "conflicting_parent_reference", task_ids: ["worker:w"],
+         detail: "worker stream carries conflicting trace.parent_worker_id values" }]));
+    // conflict LISTED — never auto-repaired away
+    expect(v.anomalies.map((a) => a.type)).toEqual(["conflicting_parent_reference"]);
+    expect(v.anomalies[0].task_ids).toEqual(["worker:w"]);
+    // the child nests under NEITHER leg: standalone, no single edge applied
+    expect(v.branches.length).toBe(3);
+    const byId = new Map(v.branches.map((b) => [b.node.task_id, b]));
+    const w = byId.get("worker:w")!;
+    expect(w.depth).toBe(0);
+    expect(w.edge).toBeUndefined();          // the `=== 1` guard's whole point
+    expect(w.edges.length).toBe(2);          // BOTH edges ride the row
+    // no parent gets a nesting child either (a guess-nest would show here)
+    expect(byId.get("worker:p1")!.children.length).toBe(0);
+    expect(byId.get("worker:p2")!.children.length).toBe(0);
+    // BOTH parents surfaced verbatim, with provenance on every leg
+    expect(new Set(w.edges.map((e) => e.parent_ref))).toEqual(new Set(["p1", "p2"]));
+    expect(new Set(w.edges.map((e) => e.parent_task_id))).toEqual(
+      new Set(["worker:p1", "worker:p2"]));
+    for (const e of w.edges) {
+      expect(e.evidence.event_id).toBeTruthy();
+      expect(e.evidence.raw_ref).toMatch(/^raw:\/\//);
+      expect(e.basis).toContain("trace.parent_worker_id");
+    }
+    expect(edgeTargetText(w.edges[0], v.byId)).toContain("Plan the split");
+    expect(edgeTargetText(w.edges[1], v.byId)).toContain("Rescue the branch");
+    // §14 UI law on the conflict copy: English-only, paren-free, no cause claim
+    expect(TASK_CONFLICT_NOTE_TEXT).not.toMatch(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u);
+    expect(TASK_CONFLICT_NOTE_TEXT).not.toMatch(/[()（）]/);
+    expect(ANOMALY_COPY.conflicting_parent_reference).not.toMatch(/[()（）]/);
   });
 
   it("duplicate identifier: one node, both facts counted by isDuplicateNode", () => {

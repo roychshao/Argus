@@ -170,6 +170,41 @@ describe("tree face — containment only, provenance, no invented edges", () => 
     expect(html).toContain("p2");
   });
 
+  it("dual TASK-kind conflict (P-093): child standalone, BOTH parent legs annotated", () => {
+    // h2-review finding 1: every shipped conflict fixture paired
+    // UNRESOLVED-kind edges — this is the two-resolved-task-parents face,
+    // rendered from the exact wire projection derive_tasks ships for a
+    // two-spawn conflict (verbatim parent refs + provenance, anomaly
+    // surfaced, NEVER repaired into a first-edge guess).
+    const html = render(detail({
+      items: [mk("worker:p1", { title: "Plan the split" }),
+        mk("worker:p2", { title: "Rescue the branch" }), mk("worker:w")],
+      containment_edges: [
+        e("worker:w", "p1", { parent_task_id: "worker:p1",
+          evidence: ev(1, { event_id: "e-1", worker_id: "w" }) }),
+        e("worker:w", "p2", { parent_task_id: "worker:p2",
+          evidence: ev(4, { event_id: "e-4", worker_id: "w" }) })],
+      anomalies: [{ type: "conflicting_parent_reference", task_ids: ["worker:w"],
+        detail: "worker stream carries conflicting trace.parent_worker_id values" }],
+    }));
+    // three visible rows, ZERO nesting: no parent adopted the conflicted child
+    expect((html.match(/data-testid="task-node"/g) ?? []).length).toBe(3);
+    expect(html).not.toContain('aria-label="Child tasks"');
+    // the data-quality note rides the row — both edges kept, none chosen
+    expect(html).toContain('data-testid="task-conflict-flag"');
+    expect(html).toContain("both edges are kept, no parent is chosen");
+    // BOTH parents surfaced verbatim with their edge rows on the FIRST paint
+    expect((html.match(/data-testid="task-edges"/g) ?? []).length).toBe(1);
+    expect((html.match(/class="th-edgerow/g) ?? []).length).toBe(2);
+    expect(html).toContain("parent task Plan the split");
+    expect(html).toContain("parent task Rescue the branch");
+    expect(html).toContain("p1");
+    expect(html).toContain("p2");
+    // and the anomaly copy renders — observation-only wording (§14: EN, no parens)
+    expect(html).toContain("conflicting_parent_reference");
+    expect(html).toContain("A worker stream recorded more than one parent value");
+  });
+
   it("a worker with no worker_id attribution says so — never a guess", () => {
     const html = render(detail({
       items: [mk("marker:evt-9", { source_kind: "stage_marker", worker_id: undefined,
