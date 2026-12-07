@@ -4,6 +4,54 @@ All versions ship as local annotated tags on branch history (no remote);
 detail per blade lives in `docs/ROADMAP.md` and
 `docs/superpowers/plans/*-ledger.md`.
 
+## v0.0.10.1 — 批准後插版（patch-insert：M6–M9＋P-093/P-094）— 2026-12-07
+
+owner 12/07 裁決：v0.0.10 批准之後的刀群（M6–M9＋P-093/P-094＋ROADMAP
+v0.0.11 開節）以**插版**方式收口＝`v0.0.10.1`，慣例先例＝v0.0.8.1
+（`24608ab`/`4deaee4`）。release trio 0.0.10→0.0.10.1
+（`query.RELEASE_VERSION`＋`app.py FastAPI version`＋`test_backend_api`
+釘；APP_BASE 復釘 `e70d78ea…`→`91c8ba48…`，唯一 diff＝版本行＋註解）；
+`CONTRACT_VERSION` 留 **0.0.3**、`PRODUCED_BY` 刻意留 **@0.0.7.1**
+（scan 邏輯零動——見下）。
+
+### 本版收的刀（逐條歸屬）
+
+- **M6**（`bab9956`）Methodology ladder 退場＋區內排序刷新——純 web 面
+  （RunDetail），ladder 過時敘事移除、zone 內 order 重排。
+- **M7**（`8676cc8`）evidence-gated debt knife——證據閘 live-derived、
+  skill_steps 橋退、Literal→str（零 wire 觸碰）、TEST_OBSERVED 搬家
+  byte-ident、全域 test-recognition 家＋web roster；DEBT 帳＝**5 landed
+  ＋8 REJECTED**（舉證列，覆核派獨立重推金標準四跑同 hash）。
+- **M8**（`418158f`→`002ffb3`，修復 `64762d2`＝F-M8-1）全域 runner 表
+  **7→19 列**（rspec/phpunit/dotnet/maven/gradle/gtest/ctest/prove/mix/
+  unittest/nose2/mocha，全官方 cite）；wire golden ×4 byte-equal；
+  F-M8-1＝失敗守衛 word-first colon 詞彙（order-free）。
+- **M9**（`086c49a`＋figure 重拍 `0221206`）Relations fold——房內揭露
+  慣例（aria-expanded＋邊數摘要＋空態預設摺疊）、純規則
+  `runModel.relationsDisclosure`；報告六枚 v009-u1 era 面以 `u1r_*`
+  對現行 tip 重拍（原圖如實保留，歷史不改寫）。
+- **P-093**（`d19135b`）衝突雙列 fixture 補口——dual task-kind parent
+  conflict 出 model＋view 兩面、wire-shaped payload 原樣 refs；負控制
+  ＝h2-M2 突變（`===1`→`>=1`）恰死於這 2 釘。
+- **P-094**（`41bc05d`）merge-trailer 紀律入法——結算 merge 一律經
+  `scripts/settle_merge.sh`（精確 trailer＋髒樹即拒）；盤點 30 筆缺
+  trailer merge 釘於 tag 血統＝**零改寫**，只前瞻。
+- **ROADMAP v0.0.11 開節**（`cadfbbd`）——Q6 改定義＝Hermes Kanban
+  方法論（未開工）。
+
+### 對 v0.0.10 的影響
+
+**零 wire 漂移**＝本收口大標題：interpretation／storage／normalizers／
+events／openapi／collector 對 `v0.0.9` tip `aca2438` 逐檔 `git diff`
+＝**0 行**；金標準 digest `1bfc11af…31f231d2` 自 M2 起**每一刀之後
+都不變**（M6–M9＋P-093/P-094 全程復核）。盤面：pytest **1212 passed
+＋1 skip**、vitest **1003**、tsc 0 錯。
+
+### 未解項
+
+docker host 面**原封**——`docker/CHECKLIST.md` v0.0.10 清單（0/6）與
+更早各段未閉項照實掛賬，本插版不宣稱解掉；v0.0.10.1 段新增項見該檔。
+
 ## v0.0.10 — Methodology Architecture Convergence（MEP Phase 1：Strategy+Specification+Registry）— ✅ Roy 12/07 親批交付（刀群 M1/M2＋M2-1＋收尾刀 T4＋合併報告刀＋M3 止刀＋M4/M5 微刀）
 
 owner 12/07 MEP 裁決定案（`docs/instructions/2026-12-06-v009-owner-decisions.txt`

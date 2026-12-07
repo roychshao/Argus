@@ -420,3 +420,36 @@ append §19/§20＝免 RE-PIN。金標準＝fixture 語料 44 端點 4-way byte-
 Status：**NOT RUN**（0/6）— 全項待 Roy host 執行；v0.0.9 清單（0/6）、
 v0.0.8.1 清單（0/5）、v0.0.8 清單（0/8）與更早各段未閉項照實掛賬，
 本版不宣稱解掉。
+
+
+## v0.0.10.1 後續驗證清單（產出未執行 — Docker NOT RUN by directive；插版刀群沙箱面已全綠）
+
+本版改動＝批准後插版（patch-insert，先例 v0.0.8.1）：trio 0.0.10→0.0.10.1
+＋M6–M9 刀群＋P-093/P-094 閉刀。interpretation／storage／normalizers／
+events／openapi／collector 對 v0.0.9 tip `aca2438` **位元組零動**（本刀
+逐檔 `git diff` 復核＝0 行）；金標準 digest `1bfc11af…31f231d2` 全程
+不變——本節只收只有真機才能關掉的項：
+
+1. **版號抽審**：`docker compose -f docker/compose.yml up --build` →
+   側欄 InstanceInfo 顯示 **0.0.10.1**、`contract_version` 仍 **0.0.3**
+   （插版不升約——ADR-0004）、interpretation `produced_by` 仍
+   `argus-backend/interpretation@0.0.7.1`（scan 邏輯零動——裁決由來見
+   CHANGELOG v0.0.10.1 節＋query.py provenance 塊；非版號漂移）。
+2. **M8 runner 真語料面**：host 真 run 帶 12 個新 runner（rspec／phpunit／
+   dotnet／maven／gradle／gtest／ctest／prove／mix／unittest／nose2／
+   mocha）之實際輸出 → 識別正確＋F-M8-1 失敗守衛（word-first colon
+   詞彙）在真變體上零誤升格／零漏判（沙箱由 68 釘＋6 守衛釘證）。
+3. **M9 fold 真渲染面**：Relations 摺疊／展開於 1440/1024/768/390/360
+   五視窗幾何復測（碰撞 0／overflow 0）＋零邊 run 誠實摺疊態一屏存證；
+   `u1r_*` 六面重拍已證沙箱語料面，真料差異只能由此項關。
+4. **重放冪等真機面**：同 dataset-id 重匯 → 各衍生面逐位元組等值
+   （金標準的真機同款腿）。
+
+沙箱已閉面（如實記）：pytest 1212+1 skip、vitest 1003、tsc 0 錯、
+e2e trio（v0081 30／v5 23／r5 44 legs）於本 tip 重跑全綠、金標準
+digest 未變、CHECKLIST 指示表 #3/#5/#6/#7/#8 之構建等價腿於沙箱實跑
+（見 v0101 release report NOT RUN 表）。
+
+Status：**NOT RUN**（0/4）— 全項待 Roy host 執行；v0.0.10 清單（0/6）、
+v0.0.9 清單（0/6）、v0.0.8.1 清單（0/5）、v0.0.8 清單（0/8）與更早各段
+未閉項照實掛賬，本版不宣稱解掉。
