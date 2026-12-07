@@ -727,6 +727,7 @@ def test_verification_patterns_are_design_verbatim():
     # into: approved/provenance/proves stay silent).
     assert all(t(s) for s in ("bundle exec rspec spec",
                               "dotnet test", "mvn -q test",
+                              "./mvnw -q test",
                               "python -m unittest discover",
                               "npx mocha"))
 

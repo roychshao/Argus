@@ -297,7 +297,7 @@ def test_test_observed_pattern_extends_design_core():
     assert TEST_OBSERVED_PATTERN.startswith(DESIGN_53_CORE)
     tail = TEST_OBSERVED_PATTERN[len(DESIGN_53_CORE):]
     assert all(part in tail for part in
-               ("rspec", "phpunit", "dotnet test", "mvn", "gradlew?",
+               ("rspec", "phpunit", "dotnet test", "mvnw?", "gradlew?",
                 "ctest", "prove", "mix test", "-m unittest", "nose2",
                 "mocha"))
     # the core's own negatives stay negative (no accidental substring

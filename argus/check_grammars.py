@@ -122,7 +122,7 @@ TEST_OBSERVED_PATTERN = (
     r"|\brspec\b"                       # rspec
     r"|\bphpunit\b"                     # phpunit
     r"|dotnet test"                     # dotnet (VSTest + MTP)
-    r"|mvn\b[^\n]*\btest\b"             # Maven Surefire
+    r"|mvnw?\b[^\n]*\btest\b"            # Maven Surefire (mvn/mvnw)
     r"|gradlew?\b[^\n]*\btest\b"         # Gradle Test task
     r"|\bctest\b"                       # CTest
     r"|\bprove\b"                       # Perl prove (Test::Harness)
@@ -290,7 +290,9 @@ CHECK_SUMMARY_GRAMMARS = [
              "executed included, hence Passed:[1-9] + the Failed:[1-9] "
              "lookahead) [accessed 2026-12-07]"},
     {"check": "test", "tool": "maven-surefire",
-     "pattern": _runner_row(r"\bmvn\b",
+     # `mvnw?` — the wrapper spelling included (docs cite the plain
+     # `mvn` form; mvnw is the same plugin face per the Maven Wrapper).
+     "pattern": _runner_row(r"\bmvnw?\b",
                             r"Tests run:\s*[1-9]\d*,\s*Failures:\s*0,"
                             r"\s*Errors:\s*0(?![\s\S]*(?:Failures:"
                             r"\s*[1-9]|Errors:\s*[1-9]))"),
