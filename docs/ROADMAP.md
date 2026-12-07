@@ -340,6 +340,13 @@ Owner brief v0.0.7.1.1 評估 Kev-0.8B/4B 能否取代決定性規則做證據�
   - **1.D zone-6 行高 +10px 決策＝複審後維持原 trade-off（非除名）**：同 commit 實測 dense 列
     min=max=40px×20、390/360 hscroll=0、可聚焦——V3 密度註記無回歸證據，維持不動。
 
+### v0.0.11 — Hermes Kanban Methodology（Q6 改定義，owner 12/07 令；**未開工**）
+
+- **Superseded 鏈**：本節取代「Q6＝Spec Kit／OpenSpec 外部 profile」（v0.0.10「不做」項、P-091 出口條件②、MEP 研究報告 Q6 行——原文不改寫，以此節為準）。Kanban 是 Hermes **自有**載體＝脫離「外部方法論證據取得不確定」的風險，符合「不製造虛構證據」律（資料源為本機 kanban DB＋kanban 工具事件，皆實際可取）。
+- **範圍（初稿，開工前經設計刀定稿）**：①**kanban 方法論 declarative profile**（identity：kanban 事件/DB 指紋；grammar：task 生命週期 kol—triage/todo/running/blocked/review/done＋comment/attachment 證據語法；workflow lanes＝kanban 狀態機映射）；②**專屬 Kanban UI**（board 視圖：欄＝狀態、卡＝task、父子依賴邊呈現，事實層鐵律沿用：只畫已觀察到的欄位，缺失如實 not_observed）；③**live 更新**（SSE 既有通道，kanban 事件流入→看板即時重繪；零新 transport）。
+- **紅線**：kanban DB 為 Hermes 主機資產——Argus 讀取路徑走既有 normalizer/importer 接縫，**不直連 host sqlite**（沙箱隔離實情）；Event Protocol/collector/storage DDL 零動；contracts additive＋RE-PIN。
+- **程序**：大版本慣例＝superpowers SDD 全流程（設計刀→plan→刀群→覆核→ledger→交付報告等批）。Q6 雙軸驗證（真實 profile 走通 identity/observation）由本刀群承接，P-091 出口條件②至此有解。
+
 ### v1.0.0 — Production-ready Agent Observability Platform
 
 - **Criteria**:穩定獨立部署、**Runtime/Methodology 擴充接縫經測試證明**（至 v1.0.0 現況＝Hermes + superpowers/unrecognized,多源為接縫驗證通過後的擴充,見 v0.0.4/0.0.5 改道）、完整 Trace/Replay、Raw/Canonical 管理、Artifact tracking、Datasource management、基本 Analytics、文件/測試/升級/備份、Integration/Normalizer/Adapter 介面凍結、**Agent→Backend authentication 與權限邊界**。
