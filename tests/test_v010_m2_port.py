@@ -114,8 +114,13 @@ def test_profile_grammar_rows_equal_their_source_tables():
             for r in g.claims] == [(r["kind"], r["pattern"].pattern)
                                    for r in eg.CLAIMS]
     from argus import check_grammars as cg
-    assert [{k: v for k, v in r.items() if k != "cite"} for r in g.checks] == \
-        [{k: v for k, v in r.items()} for r in cg.CHECK_SUMMARY_GRAMMARS]
+    # M8: cite passthrough — the profile checks face is now the FULL
+    # global row (including its citation), so the pre-M8 asymmetry
+    # (profile-only constant cite, stripped here) is gone: strict
+    # equality proves zero private vocabulary AND zero private
+    # provenance in the profile.
+    assert [dict(r) for r in g.checks] == \
+        [dict(r) for r in cg.CHECK_SUMMARY_GRAMMARS]
 
 
 def test_profile_identity_marker_string_is_verbatim():

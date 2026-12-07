@@ -277,3 +277,12 @@ UNVERIFIED 行在實作刀須先以 owner 工作流實際字節補 cite 才可�
 ## 9. 平面歸屬法（owner 12/07 裁）
 
 「這是測試執行嗎」屬 **Activity 平面的全域詞表**（語言/框架軸），**不是** Methodology 平面——方法論剖面**不得**攜帶 test-runner 辨認表，否則觀測會與技術棧互相綁定（同一 pytest 事實須在所有方法論下同義）。剖面只准透過 `conformance.pins` **引用**全域語法列，不准复制或覆寫其辨認語意。全域表本身持續擴充（越多語言/框架越好），擴充住 `check_grammars` 註冊族（R15 法沿用）。
+
+> **INVENTORY（M8，12/07 擴充）**：`argus/check_grammars.CHECK_SUMMARY_GRAMMARS`
+> ＝ **19 列**（R15(2) starter 7 列＋M8 cite-verified 12 列：rspec、phpunit、
+> dotnet、maven-surefire、gradle、gtest、ctest、prove、mix、unittest、nose2、
+> mocha）。M8 起每列必帶 `cite`（官方文件 URL＋擷取日）——**引證不到輸出格式
+> 的 runner 不上線**（誠實缺口勝於捏造語法）；每 runner 三件套 pin（positive
+> cite／false-green 零測試負例／costume 近失負例）住
+> `tests/test_v010_m8_runners.py`＋R15(3) 參數化 pin；引證品質盤＝
+> `docs/evidence/v010-m8/JOURNAL.md`。

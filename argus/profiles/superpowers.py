@@ -465,8 +465,9 @@ _CLAIM_ROWS = tuple(
 _CHECK_ROWS = tuple(
     {"check": r["check"], "tool": r["tool"], "pattern": r["pattern"],
      "requires_zero_failure": r["requires_zero_failure"],
-     "cite": "argus/check_grammars.py:98 (R15(2) mandated starter "
-             "inventory; design §1 owner brief §3)"}
+     # M8 cite law: the ROW is the single source of its citation — the
+     # profile references it, carrying no private provenance text.
+     "cite": r["cite"]}
     for r in _cg.CHECK_SUMMARY_GRAMMARS)
 
 # ---------------------------------------------------- conformance rows ----
