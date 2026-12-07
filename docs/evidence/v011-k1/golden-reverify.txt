@@ -1,0 +1,10 @@
+v0.0.11 K1 golden re-verify @ f030dab (2026-12-07)
+harness: docs/evidence/v010-m2/golden_wire.py --root <K1 tree> --out <scratch>
+- fresh aggregate = 040c9591ea148d9d01e537185b3b18ceb664c5a5613a0182fe98b81c3ea9b7df
+- pinned docs/evidence/v010-m7/GOLDEN.sha256 = 1bfc11afc2e2d65e067d052e72642ce277ff639d3d4c2a5d2a96865c31f231d2
+- per-leg diff vs m8 run: 43/44 legs IDENTICAL; differing = ['instance']
+- sole diff leg = instance (InstanceInfo) version-label field (0.0.10->0.0.10.1
+  trio label, v0.0.10.1 precedent; K1 bumped NO version string).
+- swap-leg reconstruction aggregate = 1bfc11afc2e2d65e067d052e72642ce277ff639d3d4c2a5d2a96865c31f231d2 == pinned: MATCH
+- verdict: REGISTERED-NOT-SURFACED confirmed on the wire — the kanban profile
+  added ZERO observable bytes to the existing 44-leg surface.

@@ -1,0 +1,37 @@
+# v0.0.11 K1 — kanban schema recon (2026-12-07)
+
+## Tool roster (VERIFIED@hermes-src git.14c58b59, tools/kanban_tools_schemas.py:47-551)
+mutating: create complete block unblock comment attach attach_url link heartbeat
+          request_review request_changes schedule        (12)
+read-only: list show attachments                          (3)  — NEVER fingerprint (Q2)
+
+## Status enum (FINAL, §21.1)
+kanban_tools_schemas.py:79 `[*DEFAULT_WORKFLOW.keys(), ARCHIVED]`
+= triage todo scheduled ready running blocked review done archived  (9)
+kanban_workflow.py:114-139 (8 columns) + :28 ARCHIVED + :98-99 (archived
+can never be a column) — phase_order = the 8 columns; archived rides
+phases only. task_runs.status/outcome separate run vocabulary
+(kanban.db DDL probe: running|done|blocked|crashed|timed_out|failed|released /
+completed|blocked|crashed|timed_out|spawn_failed|gave_up|reclaimed).
+
+## Multi-board normality (design §4d UNVERIFIED -> CLEARED)
+VERIFIED: per-board directory + own kanban.db (kanban_db.py:564-567
+kanban_db_path(board=...)); board param on EVERY tool (schemas:30-42);
+`hermes kanban boards` CLI (kanban_boards.py:1).
+
+## Host DB state (recorded honestly)
+/root/replay-home + argus fixtures: 0 kanban tool rows; host kanban.db
+(== replay-home copy inspected): ALL tables 0 rows today. Vocabulary
+therefore finalizes from CONTRACT + workflow module, corroborated by the
+live pipeline below. 72-run probe corpus: zero kanban_* name strings
+(measurement in s1-bridge-trial.txt).
+
+## Live throwaway pipeline (real corpus for grammar cites)
+create -> comment -> block(kind needs_input path: reason) -> unblock ->
+complete; task_events kinds observed: created, commented, blocked,
+unblocked, completed; task id shape t_ + 8 hex (kanban_db.py:992):
+    "final": list(conn.execute("select status, completed_at is not null from tasks where id=?",(tid,))[0])}))
+                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^
+TypeError: 'sqlite3.Cursor' object is not subscriptable
+
+{"task_id": "t_1bbc2626", "events": [["created", "{\"assignee\": null, \"status\": \"ready\", \"parents\": [], \"creator_task_id\": null, \"tenant\": null, \"workspace_kind\": \"scratch\", \"workspace_path\": null, \"branch_name\": null, \"project_id\": null, \"skills\": null, \"goal_mode\": null, \"model_override\": null, \"provider_override\": null}"], ["commented", "{\"author\": \"argus-k1\", \"len\": 18}"], ["blocked", "{\"reason\": \"probe pause\", \"kind\": null, \"recurrences\": 1, \"source_status\": \"ready\"}"], ["unblocked", null], ["completed", "{\"result_len\": 11, \"summary\": \"done corpus\"}"]], "final": ["done", 1]}
