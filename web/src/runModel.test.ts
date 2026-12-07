@@ -6,7 +6,8 @@
 
 import { describe, it, expect } from "vitest";
 import { deriveRunTiming, deriveRunStatus, distinctEventKinds,
-  distinctEventWorkers, eventSearchText, filterRawEvents, queryLooksLikeClock, runLevelGoals,
+  distinctEventWorkers, eventSearchText, filterRawEvents, queryLooksLikeClock,
+  relationsDisclosure, runLevelGoals,
   runLevelModels, runLevelWorkers, timelineRows } from "./runModel";
 import { HONESTY_SENTENCE } from "./views/InterpretationPanel";
 import { shortId } from "./evidence";
@@ -626,5 +627,29 @@ describe("zone-1 overview facets — direct wire reads, de-duplicated, never fab
     expect(runLevelGoals(detail({ stages: [stage(), st({ worker: worker({ goal: "  " }) })] }))).toEqual([]);
     expect(runLevelGoals(detail({ stages: [st(), st({ worker: worker({ goal: " ship it " }) })] }))).toEqual(["ship it"]);
     expect(runLevelGoals(detail({ stages: [st(), st({ worker: worker({ goal: "other" }) })] }))).toEqual(["ship it", "other"]);
+  });
+});
+
+// --------------------------------------------------- v0.0.10 M9 fold law
+// The Relations disclosure rule (owner ruling 12/07 「把relations做成能fold
+// 起來」): facts are never folded away by default; the EMPTY case — the
+// left dead space the ruling targets — defaults folded and states the
+// honest zero word. Summary copy rides the TASK-style law: EN, no
+// parentheses, the established "No relations observed" wording.
+describe("relationsDisclosure — the M9 first-paint fold rule (pure)", () => {
+  it("edges present: default OPEN — no law says hide facts", () => {
+    expect(relationsDisclosure(1)).toEqual({ open: true, summary: "Relations — 1 edge observed" });
+    expect(relationsDisclosure(2)).toEqual({ open: true, summary: "Relations — 2 edges observed" });
+    expect(relationsDisclosure(17)).toEqual({ open: true, summary: "Relations — 17 edges observed" });
+  });
+  it("zero edges: default FOLDED with the honest zero-state word", () => {
+    expect(relationsDisclosure(0)).toEqual({ open: false, summary: "Relations — No relations observed" });
+  });
+  it("copy law: the summary never carries a parenthesis and stays English", () => {
+    for (const n of [0, 1, 2]) {
+      const { summary } = relationsDisclosure(n);
+      expect(summary).not.toMatch(/[()（）]/);
+      expect(summary.startsWith("Relations — ")).toBe(true);
+    }
   });
 });

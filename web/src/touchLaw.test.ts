@@ -117,3 +117,12 @@ describe("v0.0.10 M5 touch law — section anchor chips", () => {
     expect(nav).not.toMatch(/min-h-\[|h-\[|style=\{\{/);
   });
 });
+
+describe("v0.0.10 M9 touch law — Relations fold summary row", () => {
+  it("the fold toggle button carries the 40px floor class (the same face the fact-stream summary ships)", () => {
+    const src = readSrc("views/RunDetail.tsx");
+    const fold = src.slice(src.indexOf("function RelationsBlock"),
+                           src.indexOf("function CompletenessBlock"));
+    expect(fold.slice(0, fold.indexOf("</button>"))).toContain("min-h-[40px]");
+  });
+});

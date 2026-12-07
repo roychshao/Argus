@@ -35,7 +35,10 @@
 //      panel (evidence drill, #methodology-analysis anchors) and the
 //      rail's facets (Relations + Evidence completeness) relocate here —
 //      the facet sub-column uses the SAME container-query split face
-//      (>=900px flow | rail) the R4 page shipped.
+//      (>=900px flow | rail) the R4 page shipped. M9 (owner ruling 12/07
+//      「Relations左邊也太空」): the Relations facet is a disclosure —
+//      folded it collapses to its summary row (count / honest zero-state
+//      word) and the facets column takes the flow, no left dead space.
 //   4. Verification       — results + evidence together, INTRA-ZONE order
 //      per the M6 owner ruling (12/07): the five-state rollup TABLE, then
 //      the records loop (VerificationPanel), then the run-level rework
@@ -86,6 +89,7 @@ import {
   assignLabelRows, deriveRunStatus, deriveRunTiming, distinctEventKinds,
   distinctEventWorkers, eventDensity, eventMatchesStage, filterRawEvents,
   queryLooksLikeClock,
+  relationsDisclosure,
   runLevelGoals, runLevelModels, runLevelWorkers, stageFilterTally, timelineRows,
   timelineTrack,
   type RawEventFilter, type TimelineRow, type TrackSegment, type TimelineTrack,
@@ -373,29 +377,48 @@ function VerificationTable({ detail }: { detail: RunDetailData }) {
   );
 }
 
-function RelationsBlock({ detail }: { detail: RunDetailData }) {
+export function RelationsBlock({ detail }: { detail: RunDetailData }) {
+  // v0.0.10 M9 (owner ruling 12/07 「把relations做成能fold起來」): the house
+  // disclosure idiom (TaskHierarchy/V3 family — aria-expanded BUTTON, the
+  // fact-gated body rides {open && …}, never a hidden-while-mounted
+  // duplicate). First-paint rule is the PURE relationsDisclosure (model
+  // law: facts are never folded away by default — empty is the folded
+  // case, and it stays one Enter away). Keyboard: native Tab + Enter/Space
+  // on the button; Escape folds (house a11y law). Touch floor: the
+  // min-h-[40px] carrier class, same face the fact-stream summary ships.
   const edges = detail.relations ?? [];
+  const fold = relationsDisclosure(edges.length);
+  const [open, setOpen] = useState(fold.open);
   return (
     <section className="ds-panel rd-rail-block" aria-label="Relations"
              data-testid="relations-list">
-      <h3 className="ds-kpi-label">Relations</h3>
-      {edges.length === 0 ? (
-        <p className="ds-small">No relations observed — the derivation carried no edges for this run.</p>
-      ) : (
-        <ul className="vp-steps list-none m-0 p-0">
-          {edges.map((e, i) => (
-            <li key={`${e.kind}:${e.a_id}:${e.b_id}:${i}`}
-                className="text-xs flex flex-wrap items-center gap-1.5 py-1 min-w-0">
-              <span aria-hidden className={`w-2 h-2 shrink-0 rounded-full ${e.strength === "confirmed" ? "bg-success" : "bg-info"}`} />
-              <span className="font-mono text-ink">{e.kind}</span>
-              <span className="text-ink-soft truncate-1" title={`${e.a_type}: ${e.a_id}`}>{e.a_type} {shortId(e.a_id)}</span>
-              <span aria-hidden className="text-ink-soft">→</span>
-              <span className="text-ink-soft truncate-1" title={`${e.b_type}: ${e.b_id}`}>{e.b_type} {shortId(e.b_id)}</span>
-              <span className="text-ink font-semibold">{strengthWord(e.strength)}</span>
-              {e.basis && <span className="text-ink-soft truncate-1 max-w-full" title={e.basis}>· {e.basis}</span>}
-            </li>
-          ))}
-        </ul>
+      <button type="button" data-testid="relations-toggle"
+              aria-expanded={open}
+              onClick={() => setOpen((v) => !v)}
+              onKeyDown={(e) => { if (e.key === "Escape") setOpen(false); }}
+              className="w-full text-left min-h-[40px] px-3 py-1 flex flex-wrap items-center gap-2 cursor-pointer">
+        <span className="ds-kpi-label">{fold.summary}</span>
+        <span className="ml-auto text-xs text-ink-soft shrink-0" aria-hidden>{open ? "▾" : "▸"}</span>
+      </button>
+      {open && (
+        edges.length === 0 ? (
+          <p className="ds-small">No relations observed — the derivation carried no edges for this run.</p>
+        ) : (
+          <ul className="vp-steps list-none m-0 p-0">
+            {edges.map((e, i) => (
+              <li key={`${e.kind}:${e.a_id}:${e.b_id}:${i}`}
+                  className="text-xs flex flex-wrap items-center gap-1.5 py-1 min-w-0">
+                <span aria-hidden className={`w-2 h-2 shrink-0 rounded-full ${e.strength === "confirmed" ? "bg-success" : "bg-info"}`} />
+                <span className="font-mono text-ink">{e.kind}</span>
+                <span className="text-ink-soft truncate-1" title={`${e.a_type}: ${e.a_id}`}>{e.a_type} {shortId(e.a_id)}</span>
+                <span aria-hidden className="text-ink-soft">→</span>
+                <span className="text-ink-soft truncate-1" title={`${e.b_type}: ${e.b_id}`}>{e.b_type} {shortId(e.b_id)}</span>
+                <span className="text-ink font-semibold">{strengthWord(e.strength)}</span>
+                {e.basis && <span className="text-ink-soft truncate-1 max-w-full" title={e.basis}>· {e.basis}</span>}
+              </li>
+            ))}
+          </ul>
+        )
       )}
     </section>
   );
@@ -903,7 +926,9 @@ export default function RunDetail({ runId, invalidateSignal, datasourceEndpoint 
           (phases, steps, evidence, drawer, recycle arcs — keep-mounted law
           intact). Unrecognized runs: the honest generic statement (the
           recognition card with its rule-hit evidence chips) plus the
-          interpretation panel. Facet sub-column: relations + evidence
+          interpretation panel. Facet sub-column: relations (M9 — a
+          disclosure: count on the summary row, folded collapses to it,
+          evidence completeness takes the flow) + evidence
           completeness — the same rd-cols container-query split face the
           R4 page shipped (CSS only, zero JS width branching). */}
       <div data-testid="methodology-zone">

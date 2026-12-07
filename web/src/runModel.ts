@@ -489,3 +489,22 @@ export function runLevelGoals(detail: RunDetail): string[] {
     detail.stages.map((s) => s.worker?.goal?.trim()).filter((g): g is string => Boolean(g)),
   )];
 }
+
+// v0.0.10 M9 (owner ruling 2026-12-07 「Relations左邊也太空，把relations做成
+// 能fold起來」): the Relations facet's disclosure rule, pure. An EMPTY
+// relations face defaults FOLDED — that is exactly the dead-space case the
+// ruling targets; a face WITH facts defaults OPEN (no law says hide
+// facts). The summary line is the house TASK-style copy law: EN, no
+// parentheses, the established honest zero-state word rides when empty —
+// the full explanatory sentence stays with the expanded body, one Enter
+// away. The view owns the folded/expanded STATE (user-controlled); this
+// function states only the FIRST-PAINT rule.
+export interface RelationsDisclosure { open: boolean; summary: string }
+export function relationsDisclosure(edgeCount: number): RelationsDisclosure {
+  return edgeCount === 0
+    ? { open: false, summary: "Relations — No relations observed" }
+    : {
+        open: true,
+        summary: `Relations — ${edgeCount} edge${edgeCount === 1 ? "" : "s"} observed`,
+      };
+}

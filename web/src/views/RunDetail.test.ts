@@ -28,6 +28,10 @@
 //  * the view contains ZERO JS width branching and zero client-side event
 //    derivation: the stage filter reads trace.worker_id only.
 import { describe, expect, it } from "vitest";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { RelationsBlock } from "./RunDetail";
+import type { RelationEdge, RunDetail } from "../api";
 const fsSpec = "node:fs";
 const fs = (await import(fsSpec)) as unknown as {
   readFileSync(path: URL, encoding: string): string;
@@ -493,5 +497,86 @@ describe("M6 intra-zone order + ladder retirement (owner rulings 12/07)", () => 
     expect((rd.match(/<VerificationTable/g) ?? []).length).toBe(1);
     expect((rd.match(/<VerificationPanel/g) ?? []).length).toBe(1);
     expect((rd.match(/<ReworkSection/g) ?? []).length).toBe(1);
+  });
+});
+
+// ---------------------------------------------------------------- v0.0.10 M9
+// Relations fold (owner ruling 12/07 「Relations左邊也太空，把relations做
+// 成能fold起來」): the facet rides the house disclosure idiom (the
+// InterpretationPanel/TaskHierarchy pattern — no jsdom here either, so the
+// render assert rides renderToStaticMarkup on the real first-paint
+// useState). The fold must never hide a fact by default: edges present ->
+// OPEN; the EMPTY case (the dead-space case) -> FOLDED with the honest
+// zero word, one Enter away from the full sentence. The former bare
+// <h3>Relations</h3> face is gone — the summary line is the toggle.
+describe("M9 Relations fold — disclosure DOM, aria state, keyboard + copy laws", () => {
+  const edge = (over: Partial<RelationEdge> = {}): RelationEdge => ({
+    kind: "delegation", a_type: "worker", a_id: "w-aaaaaaaa",
+    b_type: "run", b_id: "r-bbbbbbbb", strength: "confirmed",
+    basis: "trace.parent_worker_id — session-FK carrier", ...over,
+  });
+  const detail = (relations?: RelationEdge[]): RunDetail => ({
+    run_id: "run-1", title: "R", started: null, methodology: "superpowers",
+    recognition: "recognized", stages: [], ...(relations === undefined
+      ? {} : { relations }),
+  } as RunDetail);
+  const render = (d: RunDetail) =>
+    renderToStaticMarkup(createElement(RelationsBlock, { detail: d }));
+
+  it("edges present: first paint EXPANDED — count summary, every edge fact visible (never folded away)", () => {
+    const html = render(detail([edge(), edge({ kind: "verified-by", strength: "inferred" })]));
+    expect(html).toContain('aria-expanded="true"');
+    expect(html).toContain("Relations — 2 edges observed");
+    expect(html).toContain("delegation");
+    expect(html).toContain("verified-by");
+    expect((html.match(/vp-steps/g) ?? []).length).toBe(1);
+    expect((html.match(/<li/g) ?? []).length).toBe(2);
+    // the edge row face is byte-identical to the pre-fold law: strength
+    // WORD rides (shape + text), the basis line ships, arrows are aria-hidden
+    expect(html).toMatch(/Confirmed|Inferred/);
+    expect(html).toContain("session-FK carrier");
+  });
+  it("empty relations: first paint FOLDED — the honest zero word rides the summary, body not in the DOM", () => {
+    const html = render(detail([]));
+    expect(html).toContain('aria-expanded="false"');
+    expect(html).toContain("Relations — No relations observed");
+    // folded means folded: the explanatory sentence is NOT painted — one
+    // Enter away (the toggle + its body are in the DOM); no dead list rows.
+    expect(html).not.toContain("the derivation carried no edges");
+    expect(html).toContain('data-testid="relations-toggle"');
+    expect((html.match(/vp-steps|<li/g) ?? []).length).toBe(0);
+  });
+  it("ABSENT relations key == the empty face (iron law 2: the key never ships empty)", () => {
+    const html = render(detail(undefined));
+    expect(html).toContain('aria-expanded="false"');
+    expect(html).toContain("Relations — No relations observed");
+  });
+  it("toggle law: ONE state drives the flip — onClick inverts, aria-expanded binds, body is the single {open && …} branch", () => {
+    const fold = rd.slice(rd.indexOf("function RelationsBlock"),
+                          rd.indexOf("function CompletenessBlock"));
+    expect(fold).toContain("onClick={() => setOpen((v) => !v)}");
+    expect(fold).toContain("aria-expanded={open}");
+    expect(fold).toContain("useState(fold.open)");
+    expect((fold.match(/\{open && \(/g) ?? []).length, "one conditional body, never a hidden duplicate").toBe(1);
+    // keyboard: Escape folds (house a11y pin); Enter/Space ride the native
+    // button — no tabIndex, no role override.
+    expect(fold).toContain('onKeyDown={(e) => { if (e.key === "Escape") setOpen(false); }}');
+    expect(fold).not.toMatch(/tabIndex|role=\{?"/);
+    // no new <details> primitive anywhere (the page's single details stays
+    // the zone-2 fact-stream — the M5 no-collapse pin holds).
+    expect((rd.match(/<details/g) ?? []).length).toBe(1);
+  });
+  it("folded layout roster: the facet column stacks summary-first — Relations above Evidence completeness, mount order untouched", () => {
+    const aside = rd.slice(rd.indexOf('data-testid="methodology-rail"'));
+    const rel = aside.indexOf("<RelationsBlock");
+    const comp = aside.indexOf("<CompletenessBlock");
+    expect(rel).toBeGreaterThan(-1);
+    expect(comp, "completeness must take the flow UNDER the folded summary").toBeGreaterThan(rel);
+    // the disclosure button carries the 40px touch floor class
+    const fold = rd.slice(rd.indexOf("function RelationsBlock"),
+                          rd.indexOf("function CompletenessBlock"));
+    expect(fold).toContain("min-h-[40px]");
+    // zero JS width branching in the fold (doctrine): CSS-only faces
+    expect(fold).not.toMatch(/innerWidth|matchMedia/);
   });
 });
