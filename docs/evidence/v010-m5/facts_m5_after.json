@@ -1,0 +1,108 @@
+{
+ "phase": "after",
+ "dist": "/workspace/artifacts/argus/web/dist",
+ "faces": {},
+ "red": [],
+ "chips": {
+  "1440": {
+   "present": true,
+   "count": 5,
+   "labels": [
+    "Execution Timeline",
+    "Methodology",
+    "Verification",
+    "Artifacts",
+    "Raw Events"
+   ],
+   "heights": [
+    40,
+    40,
+    40,
+    40,
+    40
+   ],
+   "tops": [
+    536,
+    536,
+    536,
+    536,
+    536
+   ],
+   "tabbable": true,
+   "collapsed": false,
+   "navTop": 536,
+   "overTop": 520,
+   "no_overflow": true
+  },
+  "click-destination": {
+   "top": 119,
+   "bar": 0,
+   "inView": true
+  },
+  "390": {
+   "present": true,
+   "count": 5,
+   "labels": [
+    "Execution Timeline",
+    "Methodology",
+    "Verification",
+    "Artifacts",
+    "Raw Events"
+   ],
+   "heights": [
+    40,
+    40,
+    40,
+    40,
+    40
+   ],
+   "tops": [
+    894,
+    894,
+    894,
+    942,
+    942
+   ],
+   "tabbable": true,
+   "collapsed": false,
+   "navTop": 894,
+   "overTop": 878,
+   "no_overflow": true
+  },
+  "390-click": {
+   "top": 171,
+   "bar": 128,
+   "inView": true
+  },
+  "360": {
+   "present": true,
+   "count": 5,
+   "labels": [
+    "Execution Timeline",
+    "Methodology",
+    "Verification",
+    "Artifacts",
+    "Raw Events"
+   ],
+   "heights": [
+    40,
+    40,
+    40,
+    40,
+    40
+   ],
+   "tops": [
+    913,
+    913,
+    961,
+    961,
+    961
+   ],
+   "tabbable": true,
+   "collapsed": false,
+   "navTop": 913,
+   "overTop": 897,
+   "no_overflow": true
+  }
+ }
+}

@@ -222,8 +222,10 @@ export default function ArtifactLane({ ds, detail }:
     <section aria-label={laneAriaLabel()} data-testid="artifact-lane">
       {/* v0.0.8 R4 zone 5: the heading moves onto the Section caps-label
           face (design §6 — same label string via laneHeading(), the
-          three-state semantics and every selector below UNTOUCHED). */}
-      <h2 className="ds-sect">{laneHeading()}</h2>
+          three-state semantics and every selector below UNTOUCHED).
+          v0.0.10 M5: id hook ONLY (the anchor-chip scroll target) — the
+          heading element, its text and the state machine are unchanged. */}
+      <h2 className="ds-sect" id="artifacts-heading">{laneHeading()}</h2>
 
       {state !== "data" && <ZeroState state={state} writeNames={write.names} />}
 

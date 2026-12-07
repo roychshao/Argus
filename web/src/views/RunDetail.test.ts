@@ -384,3 +384,58 @@ describe("H2 task hierarchy — fact gate, not methodology gate", () => {
     expect(theme).toMatch(/\.th-line\s*{[^}]*min\(/);
   });
 });
+
+// ---------------------------------------------------------------- v0.0.10 M5
+// Section anchor chips (owner 12/07 「要」): a fact-gated single-row strip
+// directly UNDER the Run Overview zone, BEFORE the deeper zones. Roster
+// identity (chip list == rendered-section list across fact combos) is
+// pinned at the pure source in anchorModel.test.ts; the pins here hold the
+// VIEW half: placement, keyboard activation, accessibility, the sticky-
+// header scroll law, and the NO-COLLAPSE ruling (controller 12/07:
+// blanket-collapse REJECTED — these chips navigate, they fold nothing).
+describe("M5 anchor chips — placement + interaction laws", () => {
+  const navAt = rd.indexOf('<nav className="rd-anchors"');
+  const nav = navAt > -1 ? rd.slice(navAt, rd.indexOf("</nav>", navAt)) : "";
+
+  it("the strip is its OWN row between Run Overview and zone 2 (zone order untouched)", () => {
+    expect((rd.match(/data-testid="section-anchors"/g) ?? []).length).toBe(1);
+    expect(navAt).toBeGreaterThan(rd.indexOf('data-testid="run-overview"'));
+    expect(navAt).toBeLessThan(rd.indexOf('data-testid="execution-timeline"'));
+  });
+  it("chips ride the ONE pure roster over the ds gate — never a second list", () => {
+    expect(rd).toContain("const anchors = sectionAnchors({ hasDatasource: Boolean(ds[0]) });");
+    expect((rd.match(/sectionAnchors\(/g) ?? []).length).toBe(1);
+    expect(rd).toContain("{anchors.length > 0 && (");
+    expect(nav).toContain("{anchors.map(");
+  });
+  it("keyboard law: real type=button chips, native tab order — no tabIndex, no aria-current, no tablist", () => {
+    expect(nav).toContain('<button key={a.id} type="button" className="rd-anchor"');
+    expect(rd).not.toMatch(/tabIndex/);
+    expect(rd).not.toMatch(/aria-current/);
+    expect(rd).not.toMatch(/role="tab/);
+  });
+  it("jump = getElementById + smooth scrollIntoView, NEVER an href hash (F-T4-R1)", () => {
+    expect(rd).toContain('document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" })');
+    expect(nav).not.toMatch(/<a /);
+    expect(rd).not.toMatch(/href="#(?!\/)/);
+  });
+  it("NO-COLLAPSE regression: the chips fold NOTHING — no disclosure primitive on the strip", () => {
+    expect(nav).not.toMatch(/aria-expanded|details|collapse|hidden/i);
+    // the page's disclosure count is UNCHANGED by M5: the one <details> is
+    // still the zone-2 fact-stream.
+    expect((rd.match(/<details/g) ?? []).length).toBe(1);
+  });
+  it("anchor targets are shipped ids; the jump keeps clear of the sticky topnav (scroll-margin)", () => {
+    for (const id of ["execution-timeline-heading", "methodology-heading",
+                      "verification-heading", "raw-events-heading"]) {
+      expect(rd, `anchor id ${id} missing`).toContain(`id="${id}"`);
+    }
+    expect(theme).toMatch(/\.ds-sect\s*{[^}]*scroll-margin-top/);
+    // topnav (overlay) mode gets the measured-wrapped-bar clearance
+    expect(theme).toMatch(/@media\s*\(\s*max-width:\s*1023\.98px\s*\)\s*{\s*\.ds-sect\s*{\s*scroll-margin-top:\s*148px/);
+  });
+  it("the faces exist: strip WRAPS (never a horizontal scroll), chips ride the token floor", () => {
+    expect(theme).toMatch(/\.rd-anchors\s*{\s*display:\s*flex;\s*flex-wrap:\s*wrap/);
+    expect(theme).toMatch(/\.rd-anchor\s*{[^}]*min-height:\s*var\(--touch-min\)/);
+  });
+});

@@ -1,0 +1,20 @@
+{
+ "phase": "before",
+ "dist": "/workspace/.m5-base/web/dist",
+ "faces": {},
+ "red": [],
+ "chips": {
+  "1440": {
+   "present": false,
+   "no_overflow": true
+  },
+  "390": {
+   "present": false,
+   "no_overflow": true
+  },
+  "360": {
+   "present": false,
+   "no_overflow": true
+  }
+ }
+}

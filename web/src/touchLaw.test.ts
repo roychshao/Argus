@@ -104,3 +104,16 @@ describe("v0.0.9 H2 touch law — task hierarchy carriers", () => {
     expect(readSrc("views/TaskHierarchy.tsx")).not.toMatch(/min-h-\[\d+px\]/);
   });
 });
+
+describe("v0.0.10 M5 touch law — section anchor chips", () => {
+  it(".rd-anchor (the anchor chip strip) rides the token floor", () => {
+    expect(block(".rd-anchor")).toMatch(/min-height:\s*var\(--touch-min\)/);
+  });
+  it("the chip JSX carries NO bespoke size override — the floor stays in CSS once", () => {
+    const rd = readSrc("views/RunDetail.tsx");
+    const navAt = rd.indexOf('<nav className="rd-anchors"');
+    expect(navAt).toBeGreaterThan(-1);
+    const nav = rd.slice(navAt, rd.indexOf("</nav>", navAt));
+    expect(nav).not.toMatch(/min-h-\[|h-\[|style=\{\{/);
+  });
+});

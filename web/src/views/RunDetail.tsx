@@ -84,6 +84,7 @@ import {
   type RawEventFilter, type TimelineRow, type TrackSegment, type TimelineTrack,
 } from "../runModel";
 import { overviewBadges, VERIFICATION_STATUS_ORDER, verificationStatusCounts } from "../outcomeModel";
+import { sectionAnchors } from "../anchorModel";
 import { UNTITLED, methodologyState } from "../runRow";
 import { shortId, findSkeletonTier, payloadPreview } from "../evidence";
 import { redactedExcerpt, redactString } from "../redact";
@@ -838,6 +839,18 @@ export default function RunDetail({ runId, invalidateSignal, datasourceEndpoint 
   const track = timelineTrack(detail);
   const selectedRow = rows.find((r) => r.key === stageKey) ?? null;
   const evidenceCount = interp?.current?.evidence.length;
+  // M5 (owner 12/07 「要」): the section-anchor roster is the ONE pure
+  // derivation (anchorModel) over the same datasource gate the zones use
+  // — a chip exists iff its section is on the page. The jump is a button
+  // + getElementById + scrollIntoView, NEVER an href hash (F-T4-R1). The
+  // in-view highlight is deliberately OMITTED: an IntersectionObserver
+  // branch would be JS state the fact-gated chrome does not need (the
+  // placement truth is the roster itself; 位置正確 > cleverness) — ruling
+  // documented in .superpowers/sdd-v010/m5-report.md.
+  const anchors = sectionAnchors({ hasDatasource: Boolean(ds[0]) });
+  const jumpToSection = (id: string) => {
+    document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
 
   return (
     <div className="flex flex-col gap-4 min-w-0 rd-root">
@@ -849,6 +862,26 @@ export default function RunDetail({ runId, invalidateSignal, datasourceEndpoint 
           <RunOverview detail={detail} evidenceCount={evidenceCount} />
         </Section>
       </div>
+
+      {/* M5 — section anchor chips (owner 12/07 「要」): the strip sits as
+          its OWN row directly UNDER the Run Overview section and BEFORE
+          the deeper zones. It lists ONLY the sections currently rendered
+          (fact-gated roster above — no chip ever points at an absent
+          face); labels are the sections' accessible names (EN law, zero
+          parentheses); one real <button> per chip, in tab order, Enter
+          activates natively; aria-current is deliberately ABSENT (this is
+          a jump list, not a tablist). No collapse mechanism ships here —
+          the chips only navigate (controller ruling 12/07). */}
+      {anchors.length > 0 && (
+        <nav className="rd-anchors" aria-label="Section anchors" data-testid="section-anchors">
+          {anchors.map((a) => (
+            <button key={a.id} type="button" className="rd-anchor"
+                    onClick={() => jumpToSection(a.id)}>
+              {a.label}
+            </button>
+          ))}
+        </nav>
+      )}
 
       {/* zone 2 — Execution Timeline: the two-track proportional bar stays
           the single horizontal geometry view for EVERY run. The cockpit rail
