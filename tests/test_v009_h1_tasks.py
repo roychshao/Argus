@@ -820,7 +820,14 @@ def test_redline_files_zero_diff_vs_base():
         ["git", "-C", str(ROOT), "diff", "--name-only", BASE_REF, "--",
          "argus/events.py", "argus/backend/storage.py",
          "argus/backend/ingest.py", "argus/backend/sse.py",
-         "argus/backend/normalizers", "collector/"],
+         "argus/backend/normalizers", "collector/",
+         # DECLARED AMENDMENT v0.0.11 K1 (12/07, same-branch blade, the
+         # K1-amendment pattern above): maps/ is runtime DICTIONARY DATA
+         # whose own contract (activity-taxonomy §Version) REQUIRES a
+         # version bump when rows change — the C8/O3 kanban_* addition
+         # (owner Q1 ruling: names are runtime vocabulary). Every .py
+         # under normalizers/ still carries ZERO diff here.
+         ":(exclude)argus/backend/normalizers/maps/"],
         capture_output=True, text=True, check=True).stdout.split()
     assert changed == [], changed
     diff = subprocess.run(

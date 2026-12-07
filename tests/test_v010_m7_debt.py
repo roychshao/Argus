@@ -150,7 +150,12 @@ def test_superpowers_gating_untouched_by_the_derivation(_clean_throwaway):
     prof = P.get("superpowers")
     assert prof.gating.observation_gate == "identity_scoped"
     assert steps.evidence_plane_open("superpowers")
-    assert eg.EVIDENCE_METHODOLOGIES == frozenset({"superpowers"})
+    # v0.0.11 K1: 「註冊即出欄」means what it says — the second built-in
+    # profile (hermes-kanban, grammar block present) joins the DERIVED
+    # roster with zero roster-keeping code. superpowers' OWN face (line
+    # above) is untouched: the lane growth is exactly M7's law.
+    assert eg.EVIDENCE_METHODOLOGIES == frozenset({"superpowers",
+                                                   "hermes-kanban"})
 
 
 # --------------------------------------------------- pool 2: bridge collapse ---

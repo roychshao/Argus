@@ -643,7 +643,11 @@ def test_activity_index_assigned_on_ingest(client, store):
     assert len(rows) == 2                              # message: no row (R-J)
     cats = sorted(r["category"] for r in rows.values())
     assert cats == ["SPAWN", "UNKNOWN"]                # §Mapping iron rule
-    assert {r["mapping_version"] for r in rows.values()} == {"hermes-v1"}
+    assert {r["mapping_version"] for r in rows.values()} == {"hermes-v2"}
+    # v0.0.11 K1 (C8): maps/hermes.toml carries the kanban_* rows and the
+    # toml-local mapping_version stamp (hermes-v1→v2; §Version law: N
+    # bumps when rows change). The spec fallback "hermes-v1" in
+    # normalizers/hermes.py is untouched — the toml value wins.
     assert {r["activity"] for r in rows.values()} == {"delegate_task",
                                                       "mystery_tool"}
 

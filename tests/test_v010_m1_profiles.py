@@ -239,8 +239,11 @@ def test_direct_door_roundtrip(clean_table):
     P.register(prof)
     assert P.get("m1-probe") is prof
     # M2: the built-in superpowers profile is on the table too — the
-    # probe roster reads AROUND it (the seam law, not the roster law)
-    assert [pid for pid in P.profile_ids() if pid != "superpowers"] == ["m1-probe"]
+    # probe roster reads AROUND the built-ins (the seam law, not the
+    # roster law). v0.0.11 K1: hermes-kanban joins the built-in roster —
+    # flat list update, mechanism unchanged.
+    assert [pid for pid in P.profile_ids()
+            if pid not in ("superpowers", "hermes-kanban")] == ["m1-probe"]
     assert P.unregister("m1-probe") is prof
     assert P.unregister("m1-probe") is None
     assert P.get("m1-probe") is None

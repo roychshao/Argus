@@ -307,7 +307,15 @@ REDLINE_SENTINELS = {
     "contracts/argus.openapi.yaml":
         "bfea40b99ea4e57d8f5cb1df9742d2ddcacff69228f4a0ec216bf4f9a181ec3b",
     "argus/backend/normalizers/maps/hermes.toml":
-        "5c1b33c148a59081d9c8d0768b3bc1cde8a0feae6e0a79c8b2df34334974fe27",
+        # RE-PIN v0.0.11 K1 (12/07, this blade, per the protocol above):
+        # the ONLY legitimate edit is the owner-ratified C8/O3 runtime-
+        # vocabulary addition (design §8 Q1: kanban_* NAMES are runtime
+        # vocabulary; their lawful home is this map) — 15 kanban_* rows
+        # + the toml-local mapping_version stamp hermes-v1→v2 (§Version
+        # law: N bumps WHEN ROWS CHANGE; a pinned-forever map could
+        # never roster a tool). Every normalizers/*.py and all read-
+        # plane code stay ZERO-diff (pinned by the redline family).
+        "4df99500f1ae5ff5ab74351c75738a5465808664d2b309d127d16007fa73e2a2",
 }
 
 #: the pre-v0.0.6 interpretation table, verbatim BASE shape (8 columns,

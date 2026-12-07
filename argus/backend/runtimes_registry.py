@@ -550,13 +550,13 @@ from . import normalizers as _normalizers  # noqa: E402
 # recorded on the spec slice (withdraw on unregister works the §20 law),
 # freeze, store into the ONE table.
 from ..profiles import superpowers as _builtin_profile_module  # noqa: E402
+from ..profiles import hermes_kanban as _builtin_kanban_module  # noqa: E402
 
 
-def _wire_builtin_profile(runtime_id: str = "hermes") -> None:
+def _wire_builtin_profile(profile, runtime_id: str = "hermes") -> None:
     spec = RUNTIMES.get(runtime_id)
     if spec is None:
         return                       # carrier absent: honest skip
-    profile = _builtin_profile_module.PROFILE
     _profiles_pkg.validate(profile)
     if profile.meta.id in spec.profiles and \
             spec.profiles[profile.meta.id] is profile:
@@ -566,4 +566,9 @@ def _wire_builtin_profile(runtime_id: str = "hermes") -> None:
     _PROFILES[profile.meta.id] = profile          # THE one table
 
 
-_wire_builtin_profile()
+_wire_builtin_profile(_builtin_profile_module.PROFILE)
+# v0.0.11 K1: the SECOND profile rides the SAME door — the registration
+# mechanism carrying a different methodology is THIS version's success
+# criterion (owner acceptance law 12/07); zero kanban-specific code
+# exists anywhere below this line.
+_wire_builtin_profile(_builtin_kanban_module.PROFILE)

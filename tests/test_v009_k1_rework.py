@@ -747,6 +747,10 @@ def test_redline_files_zero_diff_vs_base():
         ["git", "-C", str(ROOT), "diff", "--name-only", BASE_REF, "--",
          "argus/events.py", "argus/backend/storage.py",
          "argus/backend/ingest.py", "argus/backend/sse.py",
-         "argus/backend/normalizers", "collector/"],
+         "argus/backend/normalizers", "collector/",
+         # DECLARED AMENDMENT v0.0.11 K1 (12/07, same-branch blade):
+         # maps/ is runtime dictionary DATA whose §Version law requires
+         # bumps (C8 kanban_* rows); normalizers CODE stays zero-diff.
+         ":(exclude)argus/backend/normalizers/maps/"],
         capture_output=True, text=True, check=True).stdout.split()
     assert changed == [], changed

@@ -895,11 +895,22 @@ def _git_show(ref, rel):
                     "cleanly — the law stays ENFORCED wherever git exists")
 def test_redline_files_zero_diff_vs_base():
     """spec §2.6: events / collector / storage / ingest / normalizer are
-    byte-zero against the blade BASE — the pure-read-plane selling point."""
+    byte-zero against the blade BASE — the pure-read-plane selling point.
+
+    v0.0.11 K1 scope note (design §2.2-O3, owner Q1 ruling 12/07): the
+    byte-zero law governs the pure-read-plane CODE. ``normalizers/maps/``
+    is runtime DICTIONARY DATA ("data file, not code" — hermes.toml
+    header; activity-taxonomy §Version REQUIRES mapping_version to bump
+    when rows change, so a map that could never change could never add
+    a tool). The C8 kanban_* activity rows + hermes-v2 stamp are exactly
+    the owner-ratified runtime-plane addition; every .py under
+    normalizers/ (and events/collector/storage/ingest) stays byte-zero
+    here, unchanged law, unchanged sweep."""
     import subprocess
     changed = subprocess.run(
         ["git", "-C", str(ROOT), "diff", "--name-only", BASE_REF, "HEAD", "--",
          "argus/events.py", "collector/", "argus/backend/storage.py",
-         "argus/backend/ingest.py", "argus/backend/normalizers/"],
+         "argus/backend/ingest.py", "argus/backend/normalizers/",
+         ":(exclude)argus/backend/normalizers/maps/"],
         capture_output=True, text=True).stdout.split()
     assert changed == [], f"red-line drift: {changed}"

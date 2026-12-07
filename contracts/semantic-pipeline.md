@@ -727,3 +727,77 @@ hit under a foreign-shaped runtime event) and the static matcher-field
 audit `test_portability_audit_zero_runtime_tokens_in_matcher_fields`.
 Portability is a CONFORMANCE-VERIFIED property of the profile data,
 never a carrier-specific code path.
+
+## 21. §Kanban-Vocabulary — Hermes Kanban methodology finalization + the S1-K1 identity-feed gap note (v0.0.11 K1 amendment, OWNER-ruling basis 2026-12-07 §8 Q1/Q2/Q6; §1–§20 verbatim untouched, this section is pure addition)
+
+### 21.1 Final status vocabulary (Q6 — "K1 real-schema audit finalizes,
+§21 carries the finalization line")
+
+The Hermes kanban task lifecycle has EXACTLY NINE states, verbatim, in
+board order, `archived` last as the reserved restore state:
+
+    triage, todo, scheduled, ready, running, blocked, review, done, archived
+
+FINAL BASIS (schema audit 2026-12-07, superseding the design brief's
+8-state guess and ROADMAP's 6-state guess — recorded as superseded, not
+edited away):
+
+* tool contract: `tools/kanban_tools_schemas.py:79` — the
+  `kanban_list.status` filter enum is `[*DEFAULT_WORKFLOW.keys(),
+  ARCHIVED]`;
+* workflow module: `hermes_cli/kanban_workflow.py:114-139` —
+  DEFAULT_WORKFLOW columns (triage/todo/scheduled/ready/running/blocked/
+  review/done, :115-124) + `:28 ARCHIVED = "archived"`; `:98-99` —
+  ARCHIVED is RESERVED and can never be a column (hence 8 columns,
+  9 states: `phase_order` = the columns; `archived` rides `phases`
+  only);
+* host board DB probe: `~/.hermes/kanban.db` exists with 0 task rows
+  today (recorded honestly — the vocabulary therefore finalizes from
+  the CONTRACT + workflow module, corroborated by the live scratch-board
+  pipeline probe of 2026-12-07 which produced real
+  `created/commented/blocked/unblocked/completed` task_events and a
+  terminal `done`);
+* VERIFIED@hermes-src git.14c58b59 (source tree readable in-sandbox;
+  the design knife's UNVERIFIED flag on §0's DB row is CLEARED here).
+
+### 21.2 Name placement (Q1) and identity law (Q2)
+
+`kanban_*` tool NAMES are RUNTIME vocabulary: their lawful home is the
+hermes activity map `argus/backend/normalizers/maps/hermes.toml`
+(`mapping_version` `hermes-v1`→`hermes-v2`, the 15 rostered tools;
+UNKNOWN iron rule intact for every other name). The profile grammar
+keys ONLY neutral surfaces — args content, artifact paths, command text
+(§20 portability law); NO grammar row name-matches (pinned by
+`tests/test_v011_k1_profile.py::test_grammar_lines_key_content_not_names`).
+Identity is MUTATING-ONLY (Q2): read-only `kanban_list`/`kanban_show`/
+`kanban_attachments` never fingerprint — "checked the board ≠ uses the
+kanban methodology" (§18 wording law's mirror).
+
+### 21.3 S1-K1 annex — the identity-feed gap (RECORDED, not bypassed)
+
+K1 ATTEMPTED the lawful registry-side derivation (profile
+identity.fingerprints → compiled → `_FINGERPRINTS` aggregate at the
+built-in seam; `interpretation.py` zero-touch — mechanically it works:
+`sorted(FINGERPRINTS)` gains `hermes-kanban` with zero attribution
+drift on the golden fixture corpus and the replay home, both grep-clean
+of `kanban_*` name strings). It is NOT shipped because the OWNER-FROZEN
+fake-runtime symmetry suite pins the built-ins roster verbatim
+(`test_extensibility_fake_runtime.py:181/:377`
+`set(FINGERPRINTS) == {"superpowers"}`) and the acceptance law demands
+those suites keep their original results UNTOUCHED — a registration-
+only knife may not edit them. Measured, not theorised: the trial patch
+turned exactly that assertion RED (1 failed), then reverted.
+
+RESOLUTION OPTIONS for K2 (the lawful bridge knife), in preference order:
+  (a) amend the symmetry-suite roster pins to derive from the registry
+      built-ins (`set(FINGERPRINTS) == set(built-in ids)`) — R1's "the
+      4th slice pays for the fold" tax, folded once, methodology-free;
+  (b) a profile-fingerprint bridge that registers through the SAME
+      RuntimeSpec.fingerprints door with an identity pin per profile;
+  (c) fold `_ADAPTER_MARKERS`/`_WORKFLOWS`/`_PROFILES` accessor
+      triplets while adding the slice (DEBT pool-2 continuation).
+Until then `hermes-kanban` is REGISTERED-NOT-SURFACED: the identity
+plane answers `not_observed` (ADR-0002 honest state) and the wire
+carries no `hermes-kanban_evidence` key (absence ≠ empty, §15; C6/C7 =
+K2). `freshness` of any future board face is `event-derived` (Q3 — T-b
+declined).
