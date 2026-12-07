@@ -8,28 +8,32 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 OUT_HTML = os.path.join(ROOT, "docs/evidence/argus-v009-010-combined-report.html")
 
 # ------------------------------------------------------------- pins ----
+# 重釘刀四（12/07，v0.0.10.1 插版落地）：owner 12/07 歸屬裁決「歸屬0.0.10.1」——批准後
+# 刀群 M6–M9＋P-093/P-094（＋P-094 閉刀 41bc05d＋docs 80b3b88、ROADMAP v0.0.11 開節
+# cadfbbd、插版 trio 1a8e13a、收口 docs eb71cc3＋ledger ad32c34、golden 佐證 9f3cdaa）
+# 以 patch-insert 入版＝tag v0.0.10.1（本地 annotated，peel＝9f3cdaa＝heads/v0.0.10 現
+# tip）。四部表 owner-pending 列轉 CLOSED；刀三原文如實保留於 git 歷史。
 # 重釘刀三（12/07，M9 Relations fold＋U1 六面figure重拍吸收）：於刀二基礎上新增
 # untagged 批准後刀 M9（086c49a，web面 fold＋evidence面）；tip10 改釘 = M9 代碼刀
 # tip（本刀自身 docs-only 落地由逃生門放行）。刀二原文如實保留於 git 歷史。
-# 重釘刀二（12/07，批准後刀群 M6–M8＋P-093 吸收）：controller 已落地兩 tag——
-# v0.0.9→aca2438（批准血統原封）；v0.0.10→ec4c1b5（批准結算刀 tip＝M1/M2＋T4＋
-# M4/M5＋結算血統）。Tagged line PLUS untagged 批准後工作（M6 bab9956／
-# M7 8676cc8／M8 002ffb3＋64762d2／P-093 d19135b／M9 086c49a）沿 heads/v0.0.10 推進——
-# 歸屬（v0.0.10.1 插版慣例 vs 下一主軸）owner 未決＝四部表 owner-pending 列。
-# tip 復核改 peel 形（分支與 tag 同名＝rev-parse 歧義會讀到 tag 物件 sha）。
+# tip 復核改 peel 形（分支與 tag 同名＝rev-parse 歧義會讀到 tag 物件 sha；
+# v0.0.10.1 無同名分支，但照慣例統一 peel 形復核）。
 PINS = dict(
     tip9="aca24385dfc56a6390bbfc10b0affd53915d6ba9",          # tag v0.0.9（peel）
     tag10="ec4c1b5bcc99b89ee50c58424e15e5a05c272401",          # tag v0.0.10（peel＝批准血統）
-    tip10="086c49adeee2822ba507336dacd7ae47c3bb3492",          # heads/v0.0.10 分支 tip（盤上現況＝M9 代碼刀）
+    tag101="9f3cdaadc195e683d43f214d63b04b3449174958",         # tag v0.0.10.1（peel＝插版收口 tip）
+    tip10="9f3cdaadc195e683d43f214d63b04b3449174958",          # heads/v0.0.10 分支 tip（盤上現況＝v0.0.10.1 tip）
     openapi="bfea40b99ea4e57d8f5cb1df9742d2ddcacff69228f4a0ec216bf4f9a181ec3b",
     appbase9="d1d73847ae30ff4f230a712ac01f62f6af9c1d7135f1943a9679106e5cd19590",
     appbase10="e70d78ea51d782244134aba802f52ed5aeb7c17b3b15d81c9779612c7b06375a",
+    appbase101="91c8ba48d3a245be6580be7a75f46bfc4ba03c93b8eb445706d7b3082d8da8b9",  # trio 1a8e13a 復釘
     golden="e4b868bc2fc46ba7d3cc7d2b4f39b399f046bf5f84524932deed5086826084e9",        # M2 4-way 證明名冊
-    golden_now="1bfc11afc2e2d65e067d052e72642ce277ff639d3d4c2a5d2a96865c31f231d2",    # 批准後現釘（M7＝M8 各重跑不變）
+    golden_now="1bfc11afc2e2d65e067d052e72642ce277ff639d3d4c2a5d2a96865c31f231d2",    # 批准後現釘（M7＝M8 各重跑不變；v0.0.10.1 tip 換腿重建吻合）
 )
-# 盤上實際復核（本盤、本刀）：peeled tags ＋ 分支 tip ＋ openapi sentinel ＋ GOLDEN×3
+# 盤上實際復核（本盤、本刀）：peeled tags ＋ 分支 tip ＋ openapi sentinel ＋ GOLDEN×3＋佐證
 for k, cmd in {
     "tip9": "git rev-parse v0.0.9^{commit}", "tag10": "git rev-parse v0.0.10^{commit}",
+    "tag101": "git rev-parse v0.0.10.1^{commit}",
     "tip10": "git rev-parse heads/v0.0.10",
     "openapi": "sha256sum contracts/argus.openapi.yaml",
 }.items():
@@ -51,6 +55,10 @@ if open(os.path.join(ROOT, "docs/evidence/v010-m2/GOLDEN.sha256")).read().strip(
 for m in ("v010-m7", "v010-m8"):   # 批准後刀群零 wire 漂移的實證錨：兩刀 GOLDEN 現釘必等
     if open(os.path.join(ROOT, f"docs/evidence/{m}/GOLDEN.sha256")).read().strip() != PINS["golden_now"]:
         sys.exit(f"GOLDEN.sha256 mismatch in {m} — 批准後金標準漂移宣稱不成立，拒絕產出")
+# v0.0.10.1 收口復核佐證（9f3cdaa）：43/44 腿宣稱檔必含現釘 hash——缺席即拒產
+_reverify = os.path.join(ROOT, "docs/evidence/v010-101/golden-reverify.txt")
+if not (os.path.exists(_reverify) and PINS["golden_now"] in open(_reverify).read()):
+    sys.exit("golden-reverify.txt 缺席或不含現釘 1bfc11af——43/44 label-leg 宣稱無佐證，拒絕產出")
 
 # ------------------------------------------------------- screenshots ----
 SHOTS = [  # (path, figid) — 每檔 sha 入名冊表
@@ -136,19 +144,22 @@ blockquote { margin: 6px 0; padding: 6px 12px; border-left: 4px solid #7a6a3a;
 
 BUILD_PIN = (
     f"BUILD PIN: 批准血統＝annotated tags（controller 已落地）v0.0.9 <code>{PINS['tip9'][:7]}</code>"
-    f"（peel 相符）＋ v0.0.10 <code>{PINS['tag10'][:7]}</code>（peel 相符）；"
-    f"盤上現況分支 tip <code>heads/v0.0.10 = {PINS['tip10'][:7]}</code>"
-    "（tagged line PLUS untagged 批准後刀群 M6–M8＋P-093＋M9，歸屬待 owner——見四部表）。"
+    f"（peel 相符）＋ v0.0.10 <code>{PINS['tag10'][:7]}</code>（peel 相符）；插版 "
+    f"v0.0.10.1 <code>{PINS['tag101'][:7]}</code>（peel 相符＝盤上 <code>heads/v0.0.10</code> 現 tip；"
+    "歸屬裁決＝owner 12/07「歸屬0.0.10.1」，見四部表列 3）。"
     "Sentinels at build time: <code>contracts/argus.openapi.yaml</code> sha256 "
     f"<code>{PINS['openapi'][:8]}…</code>（RE-PIN 鏈 <code>041871c0…→f2d3aaac…(H1)→"
-    "bfea40b9…(K1 現盤，本盤復算相符)</code>；v0.0.10 全鏈含批准後刀群對 openapi 位元組零動＝免 RE-PIN）；"
+    "bfea40b9…(K1 現盤，本盤復算相符)</code>；v0.0.10 全鏈含批准後刀群＋插版對 openapi 位元組零動＝免 RE-PIN）；"
     f"APP_BASE <code>{PINS['appbase9'][:8]}…</code>（v0.0.9）→<code>{PINS['appbase10'][:8]}…</code>"
-    "（v0.0.10 現盤）；金標準 M2 名冊 <code>docs/evidence/v010-m2/GOLDEN.sha256</code>＝"
+    f"（v0.0.10）→<code>{PINS['appbase101'][:8]}…</code>（v0.0.10.1 trio 1a8e13a 復釘，唯一 diff＝版本行）；"
+    "金標準 M2 名冊 <code>docs/evidence/v010-m2/GOLDEN.sha256</code>＝"
     f"<code>{PINS['golden'][:12]}…{PINS['golden'][-4:]}</code>（4-way byte-EQUAL）；批准後現釘"
     f"<code>v010-m7/v010-m8 GOLDEN.sha256</code>＝<code>{PINS['golden_now'][:12]}…{PINS['golden_now'][-4:]}</code>"
-    "（批准後刀群每一次重跑同值＝零 wire 漂移headline）。"
-    "<code>interpretation.PRODUCED_BY</code> 兩版刻意留 <code>@0.0.7.1</code>"
-    "（「stamp 跟 scan 邏輯走」先例——兩版 scan 零變動，裁決全文見 CHANGELOG 各節）。"
+    "（批准後刀群每一次重跑同值＝零 wire 漂移headline；v0.0.10.1 shipped tip 實跑復核＝"
+    "43/44 腿逐 byte 等值、唯一差腿＝instance 版本標籤腿（trio 本身），換腿重建吻合現釘——"
+    "<code>docs/evidence/v010-101/golden-reverify.txt</code>，本腳本已核該檔在冊）。"
+    "<code>interpretation.PRODUCED_BY</code> 刻意留 <code>@0.0.7.1</code>"
+    "（「stamp 跟 scan 邏輯走」先例——各版 scan 零變動，裁決全文見 CHANGELOG 各節）。"
     "REGEN RULE: 任何 tip 移動使本檔作廢，須以 <code>docs/evidence/build_v009010_combined.py</code>"
     " 重跑（盤上 pin 復核不符即拒產）＋chromium --print-to-pdf。No tag, no merge, "
     "no approval flag flipped — release approval belongs to the owner."
@@ -156,37 +167,44 @@ BUILD_PIN = (
 
 HTML = f"""<!doctype html>
 <html lang="zh-Hant"><head><meta charset="utf-8"/>
-<!-- BUILD PIN (machine): tags={PINS['tip9']}|{PINS['tag10']} ; branch heads/v0.0.10={PINS['tip10']} ; openapi={PINS['openapi']} ; appbase9={PINS['appbase9']} ; appbase10={PINS['appbase10']} ; golden={PINS['golden']} ; golden_now={PINS['golden_now']} -->
+<!-- BUILD PIN (machine): tags={PINS['tip9']}|{PINS['tag10']}|{PINS['tag101']} ; branch heads/v0.0.10={PINS['tip10']} ; openapi={PINS['openapi']} ; appbase9={PINS['appbase9']} ; appbase10={PINS['appbase10']} ; appbase101={PINS['appbase101']} ; golden={PINS['golden']} ; golden_now={PINS['golden_now']} -->
 <title>Argus v0.0.9 ＋ v0.0.10 功能與機制完整報告</title>
 <style>{CSS}</style></head><body>
 
 <h1>Argus v0.0.9 ＋ v0.0.10 — 功能與機制完整報告</h1>
 <p class="meta">基準＝批准血統 <code>aca2438</code>（tag <code>v0.0.9</code>）＋
-<code>ec4c1b5</code>（tag <code>v0.0.10</code>＝批准結算 tip，M1–M5 血統）·
-盤上現況分支 tip <code>086c49a</code>（heads/v0.0.10＝tagged line PLUS untagged
-批准後刀群 M6/M7/M8＋P-093＋M9，歸屬待 owner，3.8）· 產出日 2026-12-07 ·
+<code>ec4c1b5</code>（tag <code>v0.0.10</code>＝批准結算 tip，M1–M5 血統）＋
+插版 <code>9f3cdaa</code>（tag <code>v0.0.10.1</code>＝批准後刀群收口 tip，patch-insert
+慣例先例 v0.0.8.1，owner 12/07 歸屬裁決「歸屬0.0.10.1」）·
+盤上現況分支 tip <code>heads/v0.0.10 = 9f3cdaa</code>（＝tag v0.0.10.1 peel）·
+產出日 2026-12-07 ·
 依 owner 12/07 指令「0.0.10完成之後把0.0.9+0.0.10整成一份報告給我」（格式循
 <code>argus-v008-0081-combined-report</code> 先例）。
 <b>批准狀態（12/07 結算）：Roy「批准0.0.9, 0.0.10」——兩版皆已親批</b>：ROADMAP ✅
 旗已翻、CHANGELOG 兩節標題轉「親批交付」；<b>annotated tags 現盤復核已在冊</b>
 （controller 已落地）：<code>v0.0.9</code> peel＝<code>aca2438</code>、
 <code>v0.0.10</code> peel＝<code>ec4c1b5</code>（tag 註明「post-approval rulings
-ride as later versions」）——批准後的 M6/M7/M8＋P-093＋M9 五刀<u>不在 tag 線內</u>，
-沿分支推進，<b>untagged</b>（歸屬 v0.0.10.1 或下一版＝owner 未決，四部表列 3）。
+ride as later versions」）、<code>v0.0.10.1</code> peel＝<code>9f3cdaa</code>（本地
+annotated）——批准後的 M6/M7/M8＋P-093/P-094＋M9 諸刀<u>不在 v0.0.10 批准 tag 線內</u>，
+<b>已依 owner 12/07 裁決以插版歸屬 <code>v0.0.10.1</code></b>（先例 v0.0.8.1，四部表列 3
+CLOSED；release trio <code>1a8e13a</code>＝版本字串紅線例外協定內）。
 血統：v0.0.8 <code>a5998ac</code> → v0.0.8.1 <code>686cc89</code>（Roy 12/06 親批，tag 在冊）→
 v0.0.9 <code>aca2438</code>（64 commits：56 非 merge＋8 merge）→ v0.0.10
 <code>ec4c1b5</code>（刀群 M1/M2＋M2-1＋收尾刀 T4＋合併報告刀＋M3 止刀＋M4
-<code>8640720</code>／M5 <code>18497f8</code> 微刀＋批准結算刀）→ 批准後
-<code>086c49a</code>（M6 <code>bab9956</code>／M7 <code>8676cc8</code>＋merge
+<code>8640720</code>／M5 <code>18497f8</code> 微刀＋批准結算刀）→ 批准後→插版
+<code>9f3cdaa</code>（M6 <code>bab9956</code>／M7 <code>8676cc8</code>＋merge
 <code>5f1775e</code>／M8 <code>002ffb3</code>＋merge <code>67b198c</code>＋F-M8-1
-<code>64762d2</code>／P-093 閉刀 <code>d19135b</code>／M9 Relations fold <code>086c49a</code>）。
+<code>64762d2</code>／P-093 閉刀 <code>d19135b</code>／M9 Relations fold <code>086c49a</code>
+＋figure 重拍 <code>0221206</code>／P-094 閉刀 <code>41bc05d</code>＋登記表 <code>80b3b88</code>／
+ROADMAP v0.0.11 開節 <code>cadfbbd</code>／插版 trio <code>1a8e13a</code>／收口 docs
+<code>eb71cc3</code>＋ledger <code>ad32c34</code>／golden 佐證 <code>9f3cdaa</code>）。
 本檔 HTML 源＝可重現產生（見末節「重建規則」）。</p>
 
 <div class="legend">閱讀指引：第一部＝一頁總覽（兩版一句話＋盤上數字）；第二部＝v0.0.9
 <b>功能章</b>（task hierarchy／rework 分析／workflow 視覺化／UI refinement／v-next 清帳／
 runtime 中立與 MEP 架構收斂）；第三部＝v0.0.10 <b>機制章</b>（profile contract 六塊／
 superpowers PROFILE 實碼／derivator 參數化與雙向陷阱／金標準 4-way EQUAL／雙臂可搬運性／
-M1 洞閉合記錄／M4・M5 UI 誠實面微刀／批准後刀群 M6–M8＋P-093＋M9＝3.8，untagged）；
+M1 洞閉合記錄／M4・M5 UI 誠實面微刀／批准後刀群 M6–M9＋P-093/P-094＝3.8，已釘 v0.0.10.1）；
 第四部＝未結與風險表（如實列，無隱藏）；自查＝追溯表＋截圖名冊＋重建規則。
 全部術語以<u>純讀取衍生</u>（R-B 鐵律）與<u>誠實律</u>（缺≠0、永不歸因）為共同底盤；
 每個宣稱附 <code>file:line</code>、截圖號或測試名。UI 截圖為英文（全站英文化裁決 2A/3A），
@@ -208,38 +226,43 @@ Profile（Strategy＋Specification＋Registry，SPL 變異紀律；「Hybrid」�
 registry 第 6 slice，superpowers 移植成首個完整 Profile；驗收<u>不靠宣稱</u>，靠 44 端點
 金標準 <b>4-way 逐位元組等值</b>。<b>零新功能面</b>：wire 零變動、contracts 純 append
 §19/§20＝免 RE-PIN（web 面：M1–T4 零 diff；批准結算刀如實記——M4/M5 兩微刀另動
-UI 誠實面，見 3.7）。批准後刀群 M6–M8＋P-093＋M9 已沿分支落地但<u>不在 tag 線內</u>
-（3.8；歸屬 owner 未決）。MEP 主體（3.1–3.6）<b>零 UI 變動</b>——功能面孔全部由第二部
+UI 誠實面，見 3.7）。批准後刀群 M6–M9＋P-093/P-094 已依 owner 12/07 歸屬裁決以插版
+<u>釘為 v0.0.10.1</u>（3.8；tag 在冊＝<code>9f3cdaa</code>）。MEP 主體（3.1–3.6）<b>零 UI 變動</b>——功能面孔全部由第二部
 v0.0.9 §5.4 矩陣 65 legs 承載（真機面＝CHECKLIST 第 5 項）。</li>
 </ul>
 
 <h3>盤上數字（各版收尾刀實測＋批准後刀群各刀留檔定讞——本報告不另跑盤，數值出處逐條引用）</h3>
 <table>
-<tr><th>閘</th><th>v0.0.8.1 基線（合併報告 R1 盤）</th><th>v0.0.9 T4（tag aca2438）</th><th>v0.0.10 tag 線（tip ec4c1b5＝T4＋M4/M5）</th><th>批准後盤上現況（heads tip 086c49a＝＋M6/M7/M8/P-093/M9）</th></tr>
-<tr><td>pytest 全盤</td><td class="mono">963 passed＋4 skipped（主樹對帳 966＋1）</td><td class="mono">1039 passed＋0 skipped</td><td class="mono">1123 passed＋0 skipped ×2 計數一致（M4/M5 原封——diff 全在 web）</td><td class="mono">1210 passed＋1 skipped（P-093 閉刀實測；鏈 1123→1136（M7＋13）→1204（M8＋68）→＋6（F-M8-1）；M9＝web 面刀 pytest 原封＝本盤復跑同值；environmental skips 計法各刀略有出入，如實引各刀留檔）</td></tr>
-<tr><td>vitest</td><td class="mono">812</td><td class="mono">971／39 files（鏈 812→869→948→962→965→971，只增不減）</td><td class="mono">988／40 files（鏈 971→972（M4）→988（M5），零流失）</td><td class="mono">1003／40 files（鏈 988→991（M6）→992（M7）→992（M8 web 零 diff）→994（P-093）→1003（M9 fold 釘＋9），零流失）</td></tr>
-<tr><td>金標準 digest（44 端點）</td><td class="mono">n/a</td><td class="mono">n/a</td><td class="mono">e4b868bc…084e9（M2 4-way EQUAL）</td><td class="mono"><b>1bfc11af…f231d2 全程不變</b>（M7 BEFORE@33f369d×2＝AFTER×2；M8 before×2＝after×2；P-093 與 M9 web-only 免重跑）——批准後刀群<u>零 wire 漂移</u>；與 M2 名冊之差＝<code>/api/v1/instance</code> 版本標籤腿（T4 release-trio bump 合法移動，43/44 逐 byte 同）</td></tr>
-<tr><td>e2e trio</td><td class="mono">30＋23 legs 全綠</td><td class="mono">30＋23＋44 legs ×2 全綠</td><td class="mono">30×2 raw byte-equal／23、44 ×2 正規化 byte-equal；M4/M5 各另跑一輪全綠</td><td class="mono">M6/M7/M8 各刀 ×2 全綠＋M9 ×1（v0081 30／v5 23／r5 44 legs；m6/m7/m8/m9 trio 留檔）</td></tr>
-<tr><td>tsc／build</td><td class="mono">0 錯／綠</td><td class="mono">0 錯／423.16 kB</td><td class="mono">0 錯／423.45 kB（＋0.29 kB＝M4/M5 web 面，「同尺寸」旁證如實失效）</td><td class="mono">0 錯／422.09 kB（M6 拆 ladder −1.9 kB 後 M7–P-093 恆定；M9 fold ＋0.56 kB web 面，如實記）</td></tr>
-<tr><td>release trio</td><td class="mono">0.0.8.1</td><td class="mono">0.0.9</td><td class="mono">0.0.10</td><td class="mono">0.0.10（批准後刀群零版本字串變動——歸屬案未裁）</td></tr>
-<tr><td>CONTRACT_VERSION／PRODUCED_BY</td><td class="mono">0.0.3／@0.0.7.1</td><td class="mono">0.0.3／@0.0.7.1（刻意）</td><td class="mono">0.0.3／@0.0.7.1（刻意）</td><td class="mono">0.0.3／@0.0.7.1（刻意——批准後刀群 scan 邏輯照樣零變動，golden 恆等即證據）</td></tr>
+<tr><th>閘</th><th>v0.0.8.1 基線（合併報告 R1 盤）</th><th>v0.0.9 T4（tag aca2438）</th><th>v0.0.10 tag 線（tip ec4c1b5＝T4＋M4/M5）</th><th>批准後盤上現況（heads tip 9f3cdaa＝tag v0.0.10.1：＋M6–M9＋P-093/P-094＋trio）</th></tr>
+<tr><td>pytest 全盤</td><td class="mono">963 passed＋4 skipped（主樹對帳 966＋1）</td><td class="mono">1039 passed＋0 skipped</td><td class="mono">1123 passed＋0 skipped ×2 計數一致（M4/M5 原封——diff 全在 web）</td><td class="mono">1212 passed＋1 skipped（鏈 1123→1136（M7＋13）→1204（M8＋68）→＋6（F-M8-1）→1210＋1（P-093 閉刀實測）→<b>1212＋1</b>（P-094 merge-trailer 釘＋2）；M9／插版 trio＝pytest 原封＝收口刀復跑同值；environmental skips 計法各刀略有出入，如實引各刀留檔）</td></tr>
+<tr><td>vitest</td><td class="mono">812</td><td class="mono">971／39 files（鏈 812→869→948→962→965→971，只增不減）</td><td class="mono">988／40 files（鏈 971→972（M4）→988（M5），零流失）</td><td class="mono">1003／40 files（鏈 988→991（M6）→992（M7）→992（M8 web 零 diff）→994（P-093）→1003（M9 fold 釘＋9），零流失；插版 trio 零 web 觸碰＝恆定）</td></tr>
+<tr><td>金標準 digest（44 端點）</td><td class="mono">n/a</td><td class="mono">n/a</td><td class="mono">e4b868bc…084e9（M2 4-way EQUAL）</td><td class="mono"><b>1bfc11af…f231d2 全程不變</b>（M7 BEFORE@33f369d×2＝AFTER×2；M8 before×2＝after×2；P-093 與 M9 web-only 免重跑）——批准後刀群<u>零 wire 漂移</u>；v0.0.10.1 shipped tip 實跑復核＝<b>43/44 腿逐 byte 等值、唯一差腿＝<code>/api/v1/instance</code> 版本標籤腿（trio 0.0.10→0.0.10.1 本身），換腿重建吻合現釘 1bfc11af</b>（<code>docs/evidence/v010-101/golden-reverify.txt</code>）；與 M2 名冊之差＝同為 instance 版本標籤腿（T4 trio 合法移動）</td></tr>
+<tr><td>e2e trio</td><td class="mono">30＋23 legs 全綠</td><td class="mono">30＋23＋44 legs ×2 全綠</td><td class="mono">30×2 raw byte-equal／23、44 ×2 正規化 byte-equal；M4/M5 各另跑一輪全綠</td><td class="mono">M6/M7/M8 各刀 ×2 全綠＋M9 ×1（v0081 30／v5 23／r5 44 legs＝97 legs）；v0.0.10.1 收口刀於 shipped tip ×2 全綠（正規化後 byte-equal；m6/m7/m8/m9 trio＋收口留檔）</td></tr>
+<tr><td>tsc／build</td><td class="mono">0 錯／綠</td><td class="mono">0 錯／423.16 kB</td><td class="mono">0 錯／423.45 kB（＋0.29 kB＝M4/M5 web 面，「同尺寸」旁證如實失效）</td><td class="mono">0 錯／422.09 kB（M6 拆 ladder −1.9 kB 後恆定；M9 fold ＋0.56 kB web 面，如實記；插版 trio 零 web 觸碰＝恆定）</td></tr>
+<tr><td>release trio</td><td class="mono">0.0.8.1</td><td class="mono">0.0.9</td><td class="mono">0.0.10</td><td class="mono">0.0.10.1（插版 trio <code>1a8e13a</code>——版本字串紅線例外協定內，先例 v0.0.8.1；APP_BASE 同刀復釘 e70d78ea…→91c8ba48…）</td></tr>
+<tr><td>CONTRACT_VERSION／PRODUCED_BY</td><td class="mono">0.0.3／@0.0.7.1</td><td class="mono">0.0.3／@0.0.7.1（刻意）</td><td class="mono">0.0.3／@0.0.7.1（刻意）</td><td class="mono">0.0.3／@0.0.7.1（刻意——批准後刀群＋插版 scan 邏輯照樣零變動，golden 恆等即證據；插版不升約＝ADR-0004）</td></tr>
 </table>
 <p class="meta">出處＝<code>CHANGELOG.md</code>「盤上」兩節（v0.0.9／v0.0.10）＋
+<code>CHANGELOG.md</code> §v0.0.10.1（插版收口節：盤面 1212＋1／1003 定讞）＋
 批准後刀誌 <code>docs/superpowers/plans/2026-12-07-argus-v0010-ledger.md</code> 各 DONE 行
 ＋各刀留檔 <code>docs/evidence/v010-m7/</code>／<code>v010-m8/</code>
 （<code>gates-verdicts.txt</code>＋<code>pytest-run2/3.txt</code>＋<code>GOLDEN.sha256</code>）＋
 <code>.superpowers/sdd-v010/m6-report.md</code>／<code>p093-report.md</code>／
-<code>m9-report.md</code>（vitest 991／994／1003、pytest 1210＋1 定讞——M9 復跑同值）。金標準現釘 1bfc11af 由本 build 腳本直接復核
-<code>v010-m7/v010-m8 兩份 GOLDEN.sha256 等值相符</code>方放行。</p>
+<code>m9-report.md</code>／<code>p094-report.md</code>（vitest 991／994／1003、
+pytest 1210＋1→1212＋1 定讞——M9／trio 復跑同值）。金標準現釘 1bfc11af 由本 build 腳本直接復核
+<code>v010-m7/v010-m8 兩份 GOLDEN.sha256 等值相符</code>＋<code>v010-101/golden-reverify.txt
+換腿重建宣稱在冊</code>方放行。</p>
 
 <h3>一句話before→after</h3>
-<p>盤上曲線：<b>966+1 → 1039 → 1123 → 1210+1</b>（pytest，零流失）；<b>812 → 971 → 988 → 994 → 1003</b>（vitest）；
+<p>盤上曲線：<b>966+1 → 1039 → 1123 → 1212+1</b>（pytest，零流失）；<b>812 → 971 → 988 → 994 → 1003</b>（vitest）；
 功能面 v0.0.9 加三個觀察面＋清一筆舊帳，機制面 v0.0.10 把 <code>≈4.0k LOC</code> 的方法論散落碼
 收斂成<u>一個可稽核的 Profile 模組＋一個單適配點</u>，屏上與 wire 一個位元組都沒變
 ——直至 owner 兩道改令（M4 移除誤導 affordance、M5 事實閘錨點導航）才動了<u>兩個
-登記過的 UI 誠實面</u>（3.7）；批准後五刀（M6 拆 ladder＋區內順序、M7 證據閘重構、
-M8 runner 表 7→19、P-093 閉帳、M9 Relations fold）再動過<u>三個 web 面＋一個全域辨認表</u>，wire 照樣
-零漂移（3.8）。批准狀態：兩版 Roy 12/07 親批＝tag 在冊；批准後工作 untagged、歸屬待裁。</p>
+登記過的 UI 誠實面</u>（3.7）；批准後刀群（M6 拆 ladder＋區內順序、M7 證據閘重構、
+M8 runner 表 7→19、P-093／P-094 閉帳、M9 Relations fold）再動過<u>三個 web 面＋一個全域辨認表</u>，wire 照樣
+零漂移（3.8：shipped tip 復核＝43/44 腿等值、唯一差腿＝instance 版本標籤腿＝trio 本身）。
+批准狀態：v0.0.9／v0.0.10 兩版 Roy 12/07 親批＝tag 在冊；批准後刀群已依 owner 12/07
+歸屬裁決釘為 <b>v0.0.10.1</b>@<code>9f3cdaa</code>（插版，tag 在冊）。</p>
 
 <div class="part"></div>
 <h2>第二部 · v0.0.9 — 功能（刀群 N1/H1/H2/K1/W1/U1/F1＋設計刀 D1/D2）</h2>
@@ -267,7 +290,7 @@ data-quality 警示，provenance 保留，不靜默重排成假階層。</li>
 {fig(".superpowers/h2-probe/task-hierarchy-d1440.png", "Tree 面（1440px）：Task Hierarchy 以 demo-42-r01（recognized superpowers，tasks 5）渲染——實線邊＝FK 可證包含關係，無一筆由推論生成。H2 刀探针留檔（<code>drive.py</code> 同輪 DOM 幾何探針，分支 <code>v0.0.9-h2</code>@<code>8be7c85</code>）。", 16)}
 {fig(".superpowers/h2-probe/task-hierarchy-drill.png", "drill-down：task 節點展開到證據列（mechanical／file-landed／claim-only 三級承接 v0.0.8.1 證據法——self-report 仍非證據）。")}
 {fig(".superpowers/h2-probe/task-hierarchy-list-m390.png", "390px list fallback：窄屏走巢狀 list 面（H2 裁決——360px 同法），Tree|List 鍵盤開合＋可見 focus。", 8)}
-{fig("docs/evidence/v010-m9/shots/u1r-03-task-provenance-1440.png", "task provenance 面（U1 §5.4 矩陣腿）。此面已於現行 tip <code>086c49a</code><b>重拍</b>（u1r_*，M4 affordance 移除＋M6 區內順序＋M9 Relations fold 皆反映；原圖如實保留 <code>docs/evidence/v009-u1/</code>，歷史不改寫）：每條邊的出處（session-FK 引用）屏上可稽。", 16)}
+{fig("docs/evidence/v010-m9/shots/u1r-03-task-provenance-1440.png", "task provenance 面（U1 §5.4 矩陣腿）。此面已於 <code>086c49a</code><b>重拍</b>（現 tip <code>9f3cdaa</code> web 面零 diff）（u1r_*，M4 affordance 移除＋M6 區內順序＋M9 Relations fold 皆反映；原圖如實保留 <code>docs/evidence/v009-u1/</code>，歷史不改寫）：每條邊的出處（session-FK 引用）屏上可稽。", 16)}
 
 <h3>2.2 Rework 分析（K1＋ReworkSection）</h3>
 <p><b>做什麼</b>：返工只認三條<u>決定性訊號</u>（其餘一律不計，§17 純 append）：
@@ -292,17 +315,17 @@ confirmed／inferred；<b>無分母不造 rate、因由永不推論</b>——sta
 修復＝<b>proximity 分桶</b>（閾值 34%＝<code>.wf-node-slot</code> max-width 律推論可證零碰撞，
 F1 MAJOR-1 源釘 literal 34∪CSS 等值釘＋對抗幾何 fixture 6 測——突變 34→20 三面打紅＝牙在）。
 demo 碰撞 <b>18→0</b>，碰撞 legs 改打 demo 本體入 §5.4 矩陣。</p>
-{fig("docs/evidence/v010-m9/shots/u1r-05b-dense-fan-1440.png", "修復後 dense fan 面。此面已於現行 tip <code>086c49a</code><b>重拍</b>（u1r_*，M4 affordance 移除＋M6 區內順序＋M9 Relations fold 皆反映；原圖如實保留 <code>docs/evidence/v009-u1/</code>，歷史不改寫）：重疊框 0（碰撞腿於現行面重驗＝0）。")}
-{fig("docs/evidence/v010-m9/shots/u1r-06-laneless-caption-1440.png", "laneless 誠實面：verification-retry 落在任何 lane 窗<u>之外</u>時以 caption 表態，不硬塞道（探針 run＝u1-laneless）。此面已於現行 tip <code>086c49a</code><b>重拍</b>（u1r_*，M4 affordance 移除＋M6 區內順序＋M9 Relations fold 皆反映；原圖如實保留 <code>docs/evidence/v009-u1/</code>，歷史不改寫）。")}
+{fig("docs/evidence/v010-m9/shots/u1r-05b-dense-fan-1440.png", "修復後 dense fan 面。此面已於 <code>086c49a</code><b>重拍</b>（現 tip <code>9f3cdaa</code> web 面零 diff）（u1r_*，M4 affordance 移除＋M6 區內順序＋M9 Relations fold 皆反映；原圖如實保留 <code>docs/evidence/v009-u1/</code>，歷史不改寫）：重疊框 0（碰撞腿於現行面重驗＝0）。")}
+{fig("docs/evidence/v010-m9/shots/u1r-06-laneless-caption-1440.png", "laneless 誠實面：verification-retry 落在任何 lane 窗<u>之外</u>時以 caption 表態，不硬塞道（探針 run＝u1-laneless）。此面已於 <code>086c49a</code><b>重拍</b>（現 tip <code>9f3cdaa</code> web 面零 diff）（u1r_*，M4 affordance 移除＋M6 區內順序＋M9 Relations fold 皆反映；原圖如實保留 <code>docs/evidence/v009-u1/</code>，歷史不改寫）。")}
 
 <h3>2.4 UI refinement（U1 §5——閱讀序＋渲染矩陣）</h3>
 <p>§5.2 閱讀序落地：rework＋verification 移 artifacts 上（表頭 zone 編號改回真相：
 Verification＝4、Artifacts＝5——閱讀序是<u>呈現順序不是區號</u>）；W1 P3 a–d 全閉；
 §5.4 渲染矩陣 <b>65 legs 0 RED</b>（五視窗 1440/1024/768/390/360：水平溢位 0、標籤重疊 0、
 chip 裁切 0；touch 地板 ≥40px；drawer／Tree|List 鍵盤開合；dense 面 5/5 真滑鼠開抽屜）。</p>
-{fig("docs/evidence/v010-m9/shots/u1r-01-dashboard-1440.png", "dashboard（1440px）：rework hotspot 與 workflow 面在同源事實下並陳（等值釘：兩面同單位同數）。此面已於現行 tip <code>086c49a</code><b>重拍</b>（u1r_*，M4 affordance 移除＋M6 區內順序＋M9 Relations fold 皆反映；原圖如實保留 <code>docs/evidence/v009-u1/</code>，歷史不改寫）。")}
-{fig("docs/evidence/v010-m9/shots/u1r-02-rundetail-1440.png", "RunDetail 閱讀序全景現行面：Timeline→Methodology（辨認卡→task 樹→facets 欄含 <b>Relations fold 揭露列</b>）→Verification→Artifacts→Raw Events 末位。此面已於現行 tip <code>086c49a</code><b>重拍</b>（u1r_*，M4 affordance 移除＋M6 區內順序＋M9 Relations fold 皆反映；原圖如實保留 <code>docs/evidence/v009-u1/</code>，歷史不改寫）。")}
-{fig("docs/evidence/v010-m9/shots/u1r-07-empty-partial-1440.png", "誠實混合面：steps 在場而 rework 鍵缺席＝\"No rework observed.\"＋\"Parallelism not established\"——缺≠0 上屏（8KB 極簡＝真誠實空態不是崩面）。此面已於現行 tip <code>086c49a</code><b>重拍</b>（u1r_*，M4 affordance 移除＋M6 區內順序＋M9 Relations fold 皆反映；原圖如實保留 <code>docs/evidence/v009-u1/</code>，歷史不改寫）。", 12)}
+{fig("docs/evidence/v010-m9/shots/u1r-01-dashboard-1440.png", "dashboard（1440px）：rework hotspot 與 workflow 面在同源事實下並陳（等值釘：兩面同單位同數）。此面已於 <code>086c49a</code><b>重拍</b>（現 tip <code>9f3cdaa</code> web 面零 diff）（u1r_*，M4 affordance 移除＋M6 區內順序＋M9 Relations fold 皆反映；原圖如實保留 <code>docs/evidence/v009-u1/</code>，歷史不改寫）。")}
+{fig("docs/evidence/v010-m9/shots/u1r-02-rundetail-1440.png", "RunDetail 閱讀序全景現行面：Timeline→Methodology（辨認卡→task 樹→facets 欄含 <b>Relations fold 揭露列</b>）→Verification→Artifacts→Raw Events 末位。此面已於 <code>086c49a</code><b>重拍</b>（現 tip <code>9f3cdaa</code> web 面零 diff）（u1r_*，M4 affordance 移除＋M6 區內順序＋M9 Relations fold 皆反映；原圖如實保留 <code>docs/evidence/v009-u1/</code>，歷史不改寫）。")}
+{fig("docs/evidence/v010-m9/shots/u1r-07-empty-partial-1440.png", "誠實混合面：steps 在場而 rework 鍵缺席＝\"No rework observed.\"＋\"Parallelism not established\"——缺≠0 上屏（8KB 極簡＝真誠實空態不是崩面）。此面已於 <code>086c49a</code><b>重拍</b>（現 tip <code>9f3cdaa</code> web 面零 diff）（u1r_*，M4 affordance 移除＋M6 區內順序＋M9 Relations fold 皆反映；原圖如實保留 <code>docs/evidence/v009-u1/</code>，歷史不改寫）。", 12)}
 
 <h3>2.5 v-next 清帳（N1）</h3>
 <p>M-B4（JSX 折行冒號無縫相貼）、F-FIN-B1（<code>ds-chip-label</code> 幽靈 class——<u>刪除</u>＋
@@ -352,7 +375,7 @@ adapter 的 <i>behavior</i>（<code>classify</code>／<code>detect_superpowers</
 現行 <code>e2e_v008_r5</code> <b>44/44 ALL GREEN ×2</b>（裁決原文入冊 <code>7d6df37</code>）。</p>
 
 <div class="part"></div>
-<h2>第三部 · v0.0.10 — 機制（MEP Phase 1：tag 線刀群 M1＋M2＋M2-1＋收尾刀 T4＋M3 止刀＋M4/M5 微刀 ＋ 批准後刀群 M6–M8／P-093）</h2>
+<h2>第三部 · v0.0.10 — 機制（MEP Phase 1：tag 線刀群 M1＋M2＋M2-1＋收尾刀 T4＋M3 止刀＋M4/M5 微刀 ＋ 批准後刀群 M6–M9／P-093/P-094＝插版 v0.0.10.1）</h2>
 <p class="meta">範圍 canonical＝ROADMAP v0.0.10 節①–⑤＋<code>docs/architecture/
 methodology-migration.md</code> §6-§8＋<code>docs/architecture/methodology-evidence-profile.md</code>；
 刀誌＝<code>docs/superpowers/plans/2026-12-07-argus-v0010-ledger.md</code>；M2 交付報告＝
@@ -360,7 +383,9 @@ methodology-migration.md</code> §6-§8＋<code>docs/architecture/methodology-ev
 （M1→T4 對 <code>web/</code> 位元組零 diff）——功能面孔全部由第二部 v0.0.9 §5.4 矩陣
 65 legs 承載（真機面＝CHECKLIST 第 5 項）；批准結算前 owner 另下兩道 UI 誠實面
 改令＝<b>M4/M5</b>（3.7，帶新截圖與留檔）；批准（tag <code>ec4c1b5</code>）之後
-的 <b>M6/M7/M8＋P-093</b> 見 3.8——同屬本報告吸收範圍，但<u>不在批准線 tag 內</u>。</p>
+的 <b>M6/M7/M8＋P-093/P-094＋M9</b> 見 3.8——同屬本報告吸收範圍，已依 owner 12/07
+歸屬裁決以插版釘為 tag <code>v0.0.10.1</code>@<code>9f3cdaa</code>（不在批准線
+tag <code>v0.0.10</code> 內）。</p>
 
 <h3>3.1 Profile contract 六塊</h3>
 <p>一個 Methodology Evidence Profile＝<b>六塊 dataclass-of-data 的純 Python 模組</b>
@@ -523,18 +548,24 @@ tsc 0／build 423.45 kB／pytest 1123 原封／e2e trio 各一跑全綠
 （<code>.superpowers/sdd-v010/m4-e2e-*</code>＋<code>m5-e2e-*</code> 留檔）／
 opencc 清掃零簡體（M5 清掃時揪出一枚 U+786E 即改「確」——清掃在刀內，非刀後補）。</p>
 
-<h3>3.8 批准後刀群 M6／M7／M8＋P-093＋M9 — tagged line PLUS untagged work（owner 歸屬案未決）</h3>
+<h3>3.8 批准後刀群 M6／M7／M8＋P-093/P-094＋M9 — 已依 owner 歸屬裁決釘為插版 v0.0.10.1</h3>
 <p><b>定調（誠實律）</b>：Roy 12/07 批准的<u>是血統不是目錄</u>——tag
 <code>v0.0.10</code> 打在 <code>ec4c1b5</code>（批准結算刀 tip，含 M1–M5），tag 註明
-「post-approval rulings ride as later versions」。批准後 owner 續令的五刀（M6 拆
-ladder、M7 重構、M8 辨認表擴充、P-093 閉帳）全部落在<u>分支上、tag 外</u>：
-它們<u>不屬於</u>已批准的 v0.0.10 交付物，也<u>尚未</u>被裁歸 v0.0.10.1（插版慣例）
-或下一主軸——版本歸屬＝owner-pending（四部表列 3），本刀不預裁、零版本字串變動。
- headline 誠實統計：這五刀<u>每一次金標準重跑都是同一 digest</u>
+「post-approval rulings ride as later versions」。批准後 owner 續令的刀群（M6 拆
+ladder、M7 重構、M8 辨認表擴充、P-093/P-094 閉帳、M9 Relations fold）全數落在<u>分支上、
+v0.0.10 tag 外</u>——<u>不屬於</u>已批准的 v0.0.10 交付物；其版本歸屬已由 owner 12/07
+裁決（「歸屬0.0.10.1」）以<u>插版</u>收口（慣例先例＝v0.0.8.1 <code>24608ab</code>）＝
+release trio <code>1a8e13a</code>（版本字串紅線例外協定內）＋本地 annotated tag
+<code>v0.0.10.1</code>@<code>9f3cdaa</code>（四部表列 3 CLOSED）。
+ headline 誠實統計：這些刀<u>每一次金標準重跑都是同一 digest</u>
  <code>1bfc11af…f231d2</code>（M7 BEFORE@33f369d×2＝AFTER×2、覆核席獨立四重推；
- M8 before×2＝after×2；P-093 web-only 免重跑）＝<b>批准後刀群零 wire 漂移</b>。
- 與 M2 證明名冊 <code>e4b868bc…084e9</code> 的唯一差腿＝<code>/api/v1/instance</code>
- 版本標籤（T4 release-trio 0.0.9→0.0.10 的合法文字變動，43/44 端點逐 byte 同）。</p>
+ M8 before×2＝after×2；P-093／M9 web-only 免重跑）＝<b>批准後刀群零 wire 漂移</b>；
+ 且已由宣稱升級為 shipped tip 實測——<code>golden_wire.py</code> 對 <code>9f3cdaa</code>
+ 重跑＝<b>43/44 腿逐 byte 等值，唯一差腿＝<code>/api/v1/instance</code> 版本標籤腿
+（trio 0.0.10→0.0.10.1 本身，先例 v0.0.8.1 同構），換腿重建 aggregate 與釘值
+ <code>1bfc11af</code> 吻合</b>（<code>docs/evidence/v010-101/golden-reverify.txt</code>）。
+ 與 M2 證明名冊 <code>e4b868bc…084e9</code> 的唯一差腿＝同為 instance 版本標籤
+ （T4 release-trio 0.0.9→0.0.10 的合法文字變動，43/44 端點逐 byte 同）。</p>
 <p><b>M6（<code>bab9956</code>）— Methodology ladder 退場＋區內順序刷新</b>（owner 12/07 令）：
 dashboard 的 Methodology ladder 元件＋掛點整組移除（derivator 與 8 支測留級——資料層不動，
 退的是<u>無事實承載的呈現層</u>）；RunDetail 區內順序刷新＝certification 卡先於
@@ -597,10 +628,27 @@ vitest 994→1003（+9 釘）、pytest <b>1210＋1 原封</b>（web-only＝免 R
 <u>不動</u>（那是刻意的 before）。決定論＝重跑×2，名冊四張面逐 byte 等值，含 uuid7
 宣稱葉的三張（u1r-02/03＋fold 視窗）如實宣告輪轉（m6 先例），<code>determinism.txt</code>
 逐檔判詞在冊。</p>
+<p><b>P-094 閉刀（代碼 <code>41bc05d</code>＋登記表 <code>80b3b88</code>）— merge-trailer 紀律入法</b>
+（final-review-B §3 MINOR-1 政策落地）：結算 merge 自此一律經
+<code>scripts/settle_merge.sh</code>（精確 <code>Co-authored-by</code> trailer＋
+<code>--no-ff</code>＋髒樹即拒）＋純字串釘×2（負控制＝拆 trailer／拆 flags 即死，
+<code>docs/evidence/v010-p094/negative-control.txt</code>）。盤點如實：全血統 30 筆缺
+trailer merge（名冊 <code>docs/evidence/v010-p094/inventory.txt</code>）釘於 tag 血統或
+級聯後代＝<u>零改寫</u>，本刀只前瞻。pytest 1210→<b>1212＋1</b>（＋2 釘，零流失）、
+後端零 diff、bash -n 綠。</p>
+<p><b>插版收口（trio <code>1a8e13a</code>＋docs <code>eb71cc3</code>＋ledger
+<code>ad32c34</code>＋golden 佐證 <code>9f3cdaa</code>）</b>：owner 12/07 歸屬裁決
+「歸屬0.0.10.1」落地——release trio 0.0.10→0.0.10.1（<code>query.RELEASE_VERSION</code>＋
+<code>app.py</code> FastAPI version＋<code>test_backend_api</code> 釘；APP_BASE 同刀復釘
+<code>e70d78ea…</code>→<code>91c8ba48…</code>，唯一 diff＝版本行；<code>CONTRACT_VERSION</code>
+留 0.0.3、<code>PRODUCED_BY</code> 刻意留 @0.0.7.1——scan 邏輯零動）；tag
+<code>v0.0.10.1</code> 本地 annotated 落於收口 tip（批准前，如實）；收口刀另跑 e2e trio
+97 legs×2 全綠＋pip-install 乾淨 venv 腿（import→0.0.10.1）。佐證刀（<code>9f3cdaa</code>）
+對 shipped tip 實跑 <code>golden_wire.py</code>＝43/44 label-leg 復核（見本節 headline 段）。</p>
 <p class="meta">批准後刀群盤上定讞：vitest <b>1003</b>／40 files（988→991→992→994→1003
-零流失）／tsc 0／build 422.09 kB／pytest <b>1210 passed＋1 skipped</b>（P-093 閉刀
-實測＝<code>.superpowers/sdd-v010/p093-report.md</code>，刀誌結算行同值；M9 復跑同值）／golden
-<b>1bfc11af 全程不變</b>／e2e trio 各刀 ×2 全綠（<code>docs/evidence/v010-m7/trio</code>／
+零流失）／tsc 0／build 422.09 kB／pytest <b>1212 passed＋1 skipped</b>（P-094 閉刀實測＝
+<code>.superpowers/sdd-v010/p094-report.md</code>，插版收口刀復跑同值；鏈上 P-093＝1210＋1）／golden
+<b>1bfc11af 全程不變</b>（shipped tip 換腿重建吻合）／e2e trio 各刀 ×2 全綠（<code>docs/evidence/v010-m7/trio</code>／
 <code>v010-m8/trio</code>＋<code>m6-e2e-*</code>＋<code>m9-e2e-*</code> 留檔）／opencc 各刀刀內清掃零簡體。</p>
 
 <div class="part"></div>
@@ -608,25 +656,26 @@ vitest 994→1003（+9 釘）、pytest <b>1210＋1 原封</b>（web-only＝免 R
 <table>
 <tr><th>#</th><th>項</th><th>狀態</th><th>指針／說明</th></tr>
 <tr><td>1</td><td>v0.0.9 批准門</td><td class="ok">APPROVED — Roy 12/07 親批；tag 已落地</td><td>ROADMAP ✅ 旗已翻；annotated tag <code>v0.0.9</code> peel＝<code>aca2438</code>（controller 動作已完成，本刀盤上復核相符）</td></tr>
-<tr><td>2</td><td>v0.0.10 批准門</td><td class="ok">APPROVED — Roy 12/07 親批；tag 已落地</td><td>tag <code>v0.0.10</code> peel＝<code>ec4c1b5</code>（批准結算刀 tip＝M1–M5＋結算血統）。批准後的 M6–M8＋P-093＋M9 <u>不在 tag 線內</u>（3.8）——批准判斷涵蓋的是該血統，不是分支現況</td></tr>
-<tr><td>3</td><td>批准後刀群版本歸屬</td><td class="warn">owner-pending（本刀不預裁）</td><td><code>bab9956</code>／<code>8676cc8</code>／<code>002ffb3</code>＋<code>64762d2</code>／<code>d19135b</code>／<code>086c49a</code> 五刀已上分支未上 tag、零版本字串變動——裁 v0.0.10.1（插版慣例，ROADMAP「插版位慣例」條）或併入下一主軸後隨交付。一裁即定 trio＋本報告血統列重釘</td></tr>
-<tr><td>4</td><td>Docker／GX10 真機面</td><td class="warn">NOT RUN（兩版段）</td><td><code>docker/CHECKLIST.md</code>：v0.0.9 段 <b>0/6</b>、v0.0.10 段 <b>0/6</b>；v0.0.8.1（0/5）、v0.0.8（0/8）與更早各段未閉項照實掛賬（沙箱無 daemon——指令明示不得以本地測代替）</td></tr>
-<tr><td>5</td><td>P-093</td><td class="ok">CLOSED — 12/07 閉刀</td><td>雙 task-kind parent 衝突 fixture 模型＋渲染雙面 shipped（<code>d19135b</code>，除名記錄 <code>3d9f44a</code>）；負控制＝h2-M2 突變恰紅這兩支釘（<code>docs/evidence/v010-p093/negative-control.txt</code>）；vitest 994 零流失。詳 3.8</td></tr>
-<tr><td>6</td><td>P-094</td><td class="warn">open</td><td>merge commit <code>Co-authored-by</code> trailer 政策待 owner 一裁（v0.0.9 61 commits：54 在冊＋7 merge 缺；歷史不改寫）——現為登記表<u>唯一開行</u></td></tr>
-<tr><td>7</td><td>P-091</td><td class="warn">機制已併，兩腿未閉＝不除名</td><td>①grammar_scoped wire 分支（本版刻意不接——現盤 unrecognized run 行為與 v0.0.9 完全相同，需自備 additions＋RE-PIN）；②Q6 真實外部 Profile 雙軸驗證</td></tr>
-<tr><td>8</td><td>Q6（Spec Kit／OpenSpec 註冊）</td><td>parked</td><td>owner 12/07「不做 open spec, spec kit」＝資料決策（非架構欠帳）</td></tr>
-<tr><td>9</td><td>C-1／C-2（D2 carry 文件刀）</td><td>待文件刀</td><td>C-1＝§18 PROPOSED 標記轉正；C-2＝OpenSpec 引用行重釘</td></tr>
-<tr><td>10</td><td>M2 adapters re-export 八邊退場</td><td>入冊（NOTE-1）</td><td>migration §8.5 正名刀範圍：import 身分現由 <code>runtimes_registry.py:82</code> 單點＋FINGERPRINTS 物件釘×2＋五檔 adapter-path import 釘<u>承重</u>，本刀不可拆</td></tr>
-<tr><td>11</td><td><code>depends_on[]</code> instrumentation</td><td>登記建議（非承諾）</td><td>task-bearing tool_call payload 加 <code>depends_on[]</code> 才能關依賴邊——指令 §0 禁令：無資料源可填＝假欄位，本版不做</td></tr>
-<tr><td>12</td><td>owner 可選項（N1 浮出）</td><td>未擅動</td><td>ds-section／ds-tooltip documented-negative；「1 rework instance attach(s)…」語法（both-or-neither 律）</td></tr>
-<tr><td>13</td><td>A-1</td><td class="ok">已閉</td><td>owner 12/07 裁決 A（結構性豁免）→ e2e_v008_r5 44/44 ×2；<b>非本版引入之缺陷</b></td></tr>
+<tr><td>2</td><td>v0.0.10 批准門</td><td class="ok">APPROVED — Roy 12/07 親批；tag 已落地</td><td>tag <code>v0.0.10</code> peel＝<code>ec4c1b5</code>（批准結算刀 tip＝M1–M5＋結算血統）。批准後的 M6–M9＋P-093/P-094 <u>不在 tag 線內</u>（3.8）——批准判斷涵蓋的是該血統，不是分支現況；該批刀現已另行入版＝列 3/4</td></tr>
+<tr><td>3</td><td>批准後刀群版本歸屬</td><td class="ok">CLOSED — owner 12/07 裁決「歸屬0.0.10.1」</td><td><code>bab9956</code>／<code>8676cc8</code>／<code>002ffb3</code>＋<code>64762d2</code>／<code>d19135b</code>／<code>086c49a</code>＋<code>41bc05d</code> 諸刀以<u>插版</u>收口（慣例先例 v0.0.8.1 <code>24608ab</code>，ROADMAP「插版位慣例」條）＝release trio <code>1a8e13a</code>＋tag <code>v0.0.10.1</code>@<code>9f3cdaa</code>（列 4）；證據＝CHANGELOG §v0.0.10.1＋ledger 收口段。本報告＝刀四復釘（原「一裁即定 trio＋血統列重釘」如約兌現）</td></tr>
+<tr><td>4</td><td>v0.0.10.1 插版釘</td><td class="ok">APPROVED（歸屬裁決＝owner 12/07「歸屬0.0.10.1」）；release 批准門未翻</td><td>annotated tag <code>v0.0.10.1</code> peel＝<code>9f3cdaa</code>＝heads/v0.0.10 現 tip（本地，批准前如實標注）；盤面 1212＋1／vitest 1003／golden 換腿重建吻合（<code>docs/evidence/v010-101/golden-reverify.txt</code>）；docker host 面 0/4 見列 5</td></tr>
+<tr><td>5</td><td>Docker／GX10 真機面</td><td class="warn">NOT RUN（各版段）</td><td><code>docker/CHECKLIST.md</code>：v0.0.9 段 <b>0/6</b>、v0.0.10 段 <b>0/6</b>、v0.0.10.1 段 <b>0/4</b>（沙箱面已全綠，只有真機能關的項）；v0.0.8.1（0/5）、v0.0.8（0/8）與更早各段未閉項照實掛賬（沙箱無 daemon——指令明示不得以本地測代替）</td></tr>
+<tr><td>6</td><td>P-093</td><td class="ok">CLOSED — 12/07 閉刀</td><td>雙 task-kind parent 衝突 fixture 模型＋渲染雙面 shipped（<code>d19135b</code>，除名記錄 <code>3d9f44a</code>）；負控制＝h2-M2 突變恰紅這兩支釘（<code>docs/evidence/v010-p093/negative-control.txt</code>）；vitest 994 零流失。詳 3.8</td></tr>
+<tr><td>7</td><td>P-094</td><td class="ok">CLOSED — 12/07 閉刀</td><td>merge-trailer 政策落地（<code>41bc05d</code>＋登記表除名記錄 <code>80b3b88</code>）：結算 merge 前瞻一律經 <code>scripts/settle_merge.sh</code>；血統 30 筆缺 trailer merge 名冊在冊（<code>docs/evidence/v010-p094/inventory.txt</code>）＝零改寫。v-next 表此時唯<u>P-091（機制腿已併兩腿未閉）／P-092（設計入冊實作未起）</u>仍在冊</td></tr>
+<tr><td>8</td><td>P-091</td><td class="warn">機制已併，兩腿未閉＝不除名</td><td>①grammar_scoped wire 分支（本版刻意不接——現盤 unrecognized run 行為與 v0.0.9 完全相同，需自備 additions＋RE-PIN）；②Q6 真實外部 Profile 雙軸驗證</td></tr>
+<tr><td>9</td><td>Q6（改定義＝Hermes Kanban 方法論）</td><td class="warn">設計刀進行中</td><td>owner 12/07 令改定義（ROADMAP v0.0.11 節 <code>cadfbbd</code> 開節＝Superseded 鏈取代 Spec Kit/OpenSpec 行）；範圍初稿開工前經設計刀定稿。如實報：ROADMAP 該節現標「未開工」＝cadfbbd 時點，設計刀並行進行中（本刀未讀其工作檔，僅 existence 復核）</td></tr>
+<tr><td>10</td><td>C-1／C-2（D2 carry 文件刀）</td><td>待文件刀</td><td>C-1＝§18 PROPOSED 標記轉正；C-2＝OpenSpec 引用行重釘</td></tr>
+<tr><td>11</td><td>M2 adapters re-export 八邊退場</td><td>入冊（NOTE-1）</td><td>migration §8.5 正名刀範圍：import 身分現由 <code>runtimes_registry.py:82</code> 單點＋FINGERPRINTS 物件釘×2＋五檔 adapter-path import 釘<u>承重</u>，本刀不可拆</td></tr>
+<tr><td>12</td><td><code>depends_on[]</code> instrumentation</td><td>登記建議（非承諾）</td><td>task-bearing tool_call payload 加 <code>depends_on[]</code> 才能關依賴邊——指令 §0 禁令：無資料源可填＝假欄位，本版不做</td></tr>
+<tr><td>13</td><td>owner 可選項（N1 浮出）</td><td>未擅動</td><td>ds-section／ds-tooltip documented-negative；「1 rework instance attach(s)…」語法（both-or-neither 律）</td></tr>
+<tr><td>14</td><td>A-1</td><td class="ok">已閉</td><td>owner 12/07 裁決 A（結構性豁免）→ e2e_v008_r5 44/44 ×2；<b>非本版引入之缺陷</b></td></tr>
 </table>
 <p class="meta">登記表（v-next）散文與 ROADMAP「未結」段<u>本刀只讀比對相符</u>：
-P-091 機制腿已併兩腿未閉／P-092 設計入冊／P-093 已閉（除名記錄）／P-094 開——
-ROADMAP 與本表逐條一致（<code>docs/ROADMAP.md</code> v0.0.10 節未結段＋v-next 表；
-本刀零 ROADMAP／CHANGELOG 編輯，不符即報不改。</p>
-<p class="meta">版本字串盤面（trio 例外協定，兩版同案）：<code>query.RELEASE_VERSION</code>＝
-0.0.9／0.0.10 三層齊動；<code>CONTRACT_VERSION</code> 留 0.0.3（v0.0.9 additive 不升約＝ADR-0004；
+P-091 機制腿已併兩腿未閉／P-092 設計入冊／P-093 已閉（除名記錄）／P-094 已閉（除名記錄，
+<code>80b3b88</code>）——ROADMAP 與本表逐條一致（<code>docs/ROADMAP.md</code> v0.0.10 節未結段＋v-next 表＋
+v0.0.11 節；不符即報不改。本刀＝純報告重釘，除本 evidence 目錄外零 ROADMAP／CHANGELOG 編輯。</p>
+<p class="meta">版本字串盤面（trio 例外協定，各版同案）：<code>query.RELEASE_VERSION</code>＝
+0.0.9／0.0.10／0.0.10.1（插版 trio <code>1a8e13a</code>）三層齊動；<code>CONTRACT_VERSION</code> 留 0.0.3（v0.0.9 additive 不升約＝ADR-0004；
 v0.0.10 連 additive 都沒有）；<code>interpretation.PRODUCED_BY</code> 刻意留
 <code>@0.0.7.1</code>——「stamp 跟 scan 邏輯走，不跟 release label」先例（v0.0.6→v0.0.9 一脈）＋
 表態裁決：derivator <u>簽名</u>動了（＝v0.0.10 範圍③本體），但戳跟的是產 interpretation record 的
@@ -645,8 +694,9 @@ v0.0.10 連 additive 都沒有）；<code>interpretation.PRODUCED_BY</code> 刻�
 <tr><td>6</td><td>12/07「0.0.9做完接著做」＋收尾交付＝合併報告一份（格式循 v008-0081 先例）</td><td>本文件全部</td><td>28 張截圖（清單＋sha 見下）；build 腳本人庫</td></tr>
 <tr><td>7</td><td>12/07 改令：依賴圖不做（M3 止刀）、Tree 選項「直接拿掉」＋錨點導航（M4/M5）</td><td>3.7＋一頁總覽曲線</td><td><code>8640720</code>／<code>18497f8</code>；<code>docs/evidence/v010-m4/</code>＋<code>v010-m5/</code>（before/after 四對＋facts JSON）；m4/m5-report 留檔</td></tr>
 <tr><td>8</td><td>12/07 批准令「批准0.0.9, 0.0.10」＝批准結算刀</td><td>首部批准狀態＋四部表 1/2 列</td><td>ROADMAP ✅（兩節）；CHANGELOG 標題轉親批交付；ledger 結算行；tag 現盤已在冊（controller 落地，本刀 peel 復核）</td></tr>
-<tr><td>9</td><td>12/07 批准後續令：M6 拆 ladder＋區內順序、M7 債刀自動接續、M8 辨認表「留全域＋擴充」、P-093 收口</td><td>3.8＋四部表 3/5/6 列</td><td><code>bab9956</code>／<code>8676cc8</code>＋<code>5f1775e</code>／<code>418158f</code>＋<code>002ffb3</code>＋<code>64762d2</code>／<code>d19135b</code>；<code>docs/evidence/v010-m6</code>（5 面）＋<code>v010-m7/DEBT.md</code>（5 landed/8 rejected）＋<code>v010-m8/JOURNAL.md</code>＋<code>v010-p093/negative-control.txt</code>；刀誌各 DONE 行</td></tr>
-<tr><td>10</td><td>12/07 批准後續令：「Relations左邊也太空，把relations做成能fold起來」</td><td>3.8（M9）＋2.1/2.3/2.4 六面重拍</td><td><code>086c49a</code>（vitest 1003＝+9 fold 釘）；<code>docs/evidence/v010-m9/</code>（u1r_shots.py 60 legs×2 跑＋facts＋determinism.txt＋11 面 u1r PNG）；<code>.superpowers/sdd-v010/m9-report.md</code>＋m9 trio 留檔；報告＝本刀重釘</td></tr>
+<tr><td>9</td><td>12/07 批准後續令：M6 拆 ladder＋區內順序、M7 債刀自動接續、M8 辨認表「留全域＋擴充」、P-093 收口</td><td>3.8＋四部表 3/6/7 列</td><td><code>bab9956</code>／<code>8676cc8</code>＋<code>5f1775e</code>／<code>418158f</code>＋<code>002ffb3</code>＋<code>64762d2</code>／<code>d19135b</code>；<code>docs/evidence/v010-m6</code>（5 面）＋<code>v010-m7/DEBT.md</code>（5 landed/8 rejected）＋<code>v010-m8/JOURNAL.md</code>＋<code>v010-p093/negative-control.txt</code>；刀誌各 DONE 行</td></tr>
+<tr><td>10</td><td>12/07 批准後續令：「Relations左邊也太空，把relations做成能fold起來」</td><td>3.8（M9）＋2.1/2.3/2.4 六面重拍</td><td><code>086c49a</code>（vitest 1003＝+9 fold 釘）；<code>docs/evidence/v010-m9/</code>（u1r_shots.py 60 legs×2 跑＋facts＋determinism.txt＋11 面 u1r PNG）；<code>.superpowers/sdd-v010/m9-report.md</code>＋m9 trio 留檔；報告＝刀三重釘</td></tr>
+<tr><td>11</td><td>12/07 歸屬裁決「歸屬0.0.10.1」＋P-094 閉刀＋v0.0.11 開節（Q6 改定義）</td><td>首部血統／3.8／四部表 3/4/7/9 列</td><td>trio <code>1a8e13a</code>＋tag <code>v0.0.10.1</code>@<code>9f3cdaa</code>（本刀 peel 盤上復核）；CHANGELOG §v0.0.10.1；ledger 收口段；<code>docs/evidence/v010-101/golden-reverify.txt</code>（43/44 label-leg）；<code>41bc05d</code>＋<code>80b3b88</code>＋<code>cadfbbd</code>；報告＝本刀（刀四）重釘</td></tr>
 </table>
 
 <h4>截圖清單（全部真 app＋真 <code>/ingest</code> 門渲染；出處目錄＋commit pin 逐檔標注）</h4>
@@ -656,11 +706,13 @@ v0.0.10 連 additive 都沒有）；<code>interpretation.PRODUCED_BY</code> 刻�
     for s in SHOTS) + """
 </table>
 <p class="meta"><b>重建規則</b>：①本 HTML 與 PDF＝<code>docs/evidence/build_v009010_combined.py</code>
-產出——所有動態值釘兩 tag（peel）＋分支 tip＋sentinel 盤上復核不符即<u>拒絕產出</u>（本檔跑時已核
+產出——所有動態值釘三 tag（peel）＋分支 tip＋sentinel 盤上復核不符即<u>拒絕產出</u>（本檔跑時已核
 <code>git rev-parse v0.0.9&#123;^commit&#125;</code>／<code>v0.0.10&#123;^commit&#125;</code>＝批准血統（tag 由
-controller 落地，嚴核不豁免）＋<code>heads/v0.0.10</code>（允本刀自身 docs-only 推進：祖先銓＋
+controller 落地，嚴核不豁免）＋<code>v0.0.10.1&#123;^commit&#125;</code>＝插版釘（刀四新增，peel 形照慣例）＋
+<code>heads/v0.0.10</code>（允本刀自身 docs-only 推進：祖先銓＋
 argus/web/contracts/tests 零 diff 方放行）＋<code>sha256sum openapi</code>＋<code>GOLDEN.sha256</code>×3
-（M2 名冊＋M7/M8 現釘等值））；
+（M2 名冊＋M7/M8 現釘等值）＋<code>v010-101/golden-reverify.txt</code> 含現釘 hash（43/44 label-leg
+宣稱佐證，缺席即拒產））；
 圖片取自已入庫 PNG（本重釘刀例外如實記＝①b）；②截圖逐檔引自
 v0.0.9 各刀<u>已入庫</u>渲染證據（<code>v009-n1</code>／<code>v009-w1</code>／<code>v009-u1</code>
 目錄＋PROVENANCE/facts 檔）＋H2 探針留檔 <code>.superpowers/h2-probe</code>（drill 圖＝
