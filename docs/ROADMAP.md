@@ -252,7 +252,7 @@ Owner brief v0.0.7.1.1 評估 Kev-0.8B/4B 能否取代決定性規則做證據�
   位元組等值；裁決全文見 CHANGELOG v0.0.10 release-trio 節）。
   **未結**：Docker/GX10（CHECKLIST v0.0.10 段 0/6 NOT RUN）；
   P-091 grammar_scoped wire 分支（§20 自宣告留待後刀）；P-092 `sequences`
-  槽實作（設計已入冊）；P-093/P-094 登記表開著。交付報告＝
+  槽實作（設計已入冊）；P-094 登記表開著（P-093 已閉 12/07，見 v-next 除名記錄）。交付報告＝
   `docs/evidence/argus-v010-delivery-report.md`；收尾交付（合併報告）為
   下一刀。
 - **批准結算（12/07，本刀）**：Roy「批准0.0.9, 0.0.10」。M3 止刀
@@ -281,9 +281,19 @@ Owner brief v0.0.7.1.1 評估 Kev-0.8B/4B 能否取代決定性規則做證據�
 
 | 編號 | 觀察項 | 現盤落點（已復核存在） | 來源 | 收編方向 |
 |---|---|---|---|---|
-| P-093 | H2-M2：雙 **task-kind** parent 衝突 fixture 未補（代碼正確；現行衝突 fixture 只配 unresolved 類邊，`length===1`→`>=1` 突變全綠＝覆蓋缺口） | `tests/test_v009_h1_tasks.py::test_conflicting_parent_references_surfaced_both_edges_ship` | h2-review.md 發現1；final-review-A A-4/G-5；final-review-B MINOR-3（本刀入表＝散文化 carry 正式化） | 加一 fixture（兩條已解析 spawn 互衝突）＋突變重跑綠；零代碼改動 |
+| P-093 | **✅ 已閉（12/07，本表除名記錄見下）** H2-M2：雙 **task-kind** parent 衝突 fixture 未補（代碼正確；現行衝突 fixture 只配 unresolved 類邊，`length===1`→`>=1` 突變全綠＝覆蓋缺口） | `web/src/tasksModel.test.ts`＋`web/src/views/TaskHierarchy.test.ts` 雙 task-kind 衝突 fixture（閉刀 `d19135b`）；`tests/test_v009_h1_tasks.py::test_conflicting_parent_references_surfaced_both_edges_ship`（task+unresolved 腿保留） | h2-review.md 發現1；final-review-A A-4/G-5；final-review-B MINOR-3（本刀入表＝散文化 carry 正式化） | 加一 fixture（兩條已解析 spawn 互衝突）＋突變重跑綠；零代碼改動——**已如數兌現** |
 | P-094 | merge commit 之 `Co-authored-by` trailer 政策未裁：v0.0.9 61 commits 中 54 筆精確在冊、7 筆 merge commit 缺（ddf565f、229a448、aa5882a、597fc81、66be429、43d5bc9、dbd3183）——既定事實不改寫歷史 | `git log 686cc89..HEAD` | final-review-B §3 MINOR-1 | owner 一次裁決（merge 補 trailer 或明文豁免），裁決後入提交紀律 |
 
+- **除名記錄（P-093 閉刀，12/07，branch `v0.0.10`）**：**P-093 除名（行保留標閉）**：
+  雙 task-kind parent 衝突 fixture 兩面上 shipped——`web/src/tasksModel.test.ts`
+  （§2.4 tree-layout describe，模型面：child 不嵌於任何一腿、branches=3、`edge`
+  undefined、兩條 task 類邊 verbatim 帶 raw_ref 出處、anomaly 在列）＋
+  `web/src/views/TaskHierarchy.test.ts`（渲染面：三列全可見、零 "Child tasks" 嵌套、
+  conflict flag＋兩條 parent 標註首屏都在）。payload＝wire 形狀 projection dict
+  （detail 字串逐字取自 derive_tasks，零後端動）。負控制＝scratch worktree 翻
+  `edges.length === 1`→`>= 1`（h2-review 突變 M2 本體），僅兩支新釘變紅、其餘 45
+  綠＝突變確死（`docs/evidence/v010-p093/negative-control.txt`）。閘：vitest
+  992→994 零流失、tsc/build 綠、pytest 1210+1 skip 原封（web-only diff）。
 - **除名記錄（v0.0.9 結算刀 F1，12/07，branch `v0.0.9`）**：
   - **Seat B MINOR-2（git 歷史 sentinel 8 測在無 git 检出 ERROR 非 skip）除名**：全部 git 依賴 sentinel 測加
     `pytest.mark.skipif(not (ROOT/".git").exists())` 守門（tests/test_v009_h1_tasks.py ×3、
@@ -352,7 +362,8 @@ Owner brief v0.0.7.1.1 評估 Kev-0.8B/4B 能否取代決定性規則做證據�
   （48 CJK＝5 demo 語料 task 標題＝源數據渲染，非本版引入）經**結構性豁免**（探針 scope 恰排除
   task-node／task-edges 資料載體＝3A 血統，chrome 面照掃）→ e2e_v008_r5 **44/44 ALL GREEN**
   （裁決原文＋walker 改動 `7d6df37`；三走查器 30＋23＋44 全綠）。**未結**：Docker/GX10（CHECKLIST
-  v0.0.9 段 0/6 NOT RUN）；P-093（雙 task-kind parent 衝突 fixture）與 P-094（merge trailer 政策）
+  v0.0.9 段 0/6 NOT RUN）；P-093（雙 task-kind parent 衝突 fixture）已閉 12/07
+  （v-next 除名記錄），P-094（merge trailer 政策）
   登記表開著待閉；
   P-091/P-092 維持凍結待 MEP 裁決。交付報告＝`docs/evidence/argus-v009-delivery-report.md`；
   批准套件＝`docs/evidence/argus-v009-approval-package.pdf`。
