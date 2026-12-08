@@ -287,11 +287,28 @@ def test_no_cjk_string_literals_in_shipped_source():
         surface);
       * literals of argus/steps.py SELF_REPORT_RE — a regex that MATCHES
         zh prose in user data (測試通過 etc.); correct keep;
+      * argus/skill_parser.py (v0.0.11 A2) — the IN/OUT/Q/BLOCK closed-set
+        literals and the rev2 §4.2 階3 verification-mention token regex:
+        zh/hanzi MATCH DATA evaluated against user SKILL.md text, never
+        rendered as copy (the Z-C §3 dual-literal law REQUIRES plain
+        literals at module level with zero runtime normalizer; the module
+        has zero wire consumers until A3, and its strings are headings
+        vocabulary, not user-facing prose — same 3A family as the
+        SELF_REPORT_RE arm). Non-members of that data set still offend.
       * docstrings — dev documentation quoting the wording laws; never
         rendered to the wire (zh docstrings legitimately exist under
         argus/, excluded by construction above).
     """
     from argus.steps import SELF_REPORT_RE
+    from argus.skill_parser import BLOCK_CJK, IN_CJK, OUT_CJK, Q_CJK
+
+    # v011 A2 declared data vocabulary (加詞＝契約事件; the classifier's
+    # own membership lint pins these against the contract docs).
+    a2_data = set(IN_CJK) | set(OUT_CJK) | set(Q_CJK) | set(BLOCK_CJK)
+    a2_data.add("verify|驗證|check|expect|pytest|npm test|grep|ls")
+    # H_core/H_qual split law (Z-C §1 不變條: full-width AND half-width
+    # parens both delimit) — fullwidth forms live in these two patterns:
+    a2_data.update({"[(（]([^)）]*)[)）]", "[(（][^)）]*[)）]"})
 
     excluded_files = {"argus/demo.py"}  # 3A declared: demo corpus = data
     offenders = []
@@ -304,6 +321,8 @@ def test_no_cjk_string_literals_in_shipped_source():
                 continue
             if rel == "argus/steps.py" and val in SELF_REPORT_RE.pattern:
                 continue  # declared: zh-matching regex DATA, never shipped
+            if rel == "argus/skill_parser.py" and val in a2_data:
+                continue  # declared: closed-set MATCH DATA (3A family)
             offenders.append(f"{rel}:{lineno}: {val[:70]!r}")
     assert not offenders, \
         "zh string literal on the ship path:\n" + "\n".join(offenders)
