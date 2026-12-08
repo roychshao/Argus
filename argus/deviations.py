@@ -66,8 +66,9 @@ F-A1-R1 ordering constraint) — FLIP PROTOCOL:
     arrays — iron law 2). In-process monkeypatch of gate 1 in tests
     proves the lit SHAPE only; it never ships.
 
-A4 SEAM (E-1 sequences engine, plan §1-A4; the full grammar engine is
-NOT built yet — this knife uses ONLY shipped facts):
+A4 SEAM (E-1 sequences engine, plan §1-A4 — DELIVERED by knife A4 as
+argus/sequences.py; zero signature change here, zero A3 rework, exactly
+as this seam was cut):
   * Observation attribution flows through the observer protocol below
     (``observe(skill_id, window, events)`` / ``detector(...)`` /
     ``contradictions(...)``). A3 ships two implementations over shipped
