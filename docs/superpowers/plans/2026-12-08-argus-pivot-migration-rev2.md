@@ -1,5 +1,11 @@
 # Argus v0.0.11 — PIVOT 遷移設計刀 REV2（DESIGN ONLY，2026-12-08）
 
+> **取代指針（2026-12-08 owner REV4 簡令，續下條 REV3 指針）**：本檔之
+> §1.1 謂詞表（DONE/FLOW 行，經 REV3 後由 REV4 §1/§2 定稿）、§5 X7 分析之
+> standing 狀態（REV4 §5.2 登 owner 傾向 A 待準）、§9 C.1 v2 deviation 列形
+> （REV4 §2.6 `sources[]` 為 additive delta）— 另由
+> `2026-12-08-argus-pivot-migration-rev4.md` 接棒取代；其餘前提地位不變。
+
 > **取代指針（2026-12-08 owner REV3 簡令）**：本檔之 §1.1 DONE/FLOW 行、
 > §1.2 [G3]/[G6]、§3.1 Dataset-declared 行、§3.2/§3.3 sha 漂移句、§4.2
 > 規則 2/4、§11 — 由 `2026-12-08-argus-pivot-migration-rev3.md` 取代；

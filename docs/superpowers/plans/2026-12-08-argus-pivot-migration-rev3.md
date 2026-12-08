@@ -1,5 +1,12 @@
 # Argus v0.0.11 — PIVOT 遷移設計刀 REV3（DESIGN ONLY，2026-12-08）
 
+> **取代指針（2026-12-08 owner REV4 簡令）**：本檔之 §1（DONE_OK／
+> success-only 措辭與 §1.2 表 b 行）、§2.2/§2.3（UNATTR/FAILATTR 坐標）、
+> §4.2 表第 4 行＋§4.3 s2 列（全域 OBS 濾網讀法）、§4.4 DECIDE_absence、
+> §5.2/§5.3（Notes×Changelog 不一致）、§7 TC-14/15/17/19、§8.1-1 X7、
+> §9 之 `window` 單值欄 — 由 `2026-12-08-argus-pivot-migration-rev4.md`
+> 取代；本檔其餘章節仍為有效前提（詳見 rev4 §0.1 取代清單）。
+
 Status：**遷移設計修訂刀 #3**。owner 12/08 對 REV2（`2026-12-08-argus-
 pivot-migration-rev2.md`，tip `7be9d69`）發六項強制簡令（F-A..F-F），本刀
 逐項成文，每項附 **BEFORE/AFTER 判定表**（owner 指定交付形）。依本倉

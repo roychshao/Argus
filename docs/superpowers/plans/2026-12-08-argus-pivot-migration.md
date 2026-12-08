@@ -1,5 +1,10 @@
 # Argus v0.0.11 — PIVOT 遷移設計刀：方法論辨識 → Skill 執行可觀測性（DESIGN ONLY，2026-12-08）
 
+> **取代指針（2026-12-08 owner REV4 簡令）**：本檔 §C.2 M2 行 parenthetical
+> （「failed/interrupted run 永不判 Missing」）之**讀法**由
+> `2026-12-08-argus-pivot-migration-rev4.md` §1 涵蓋律成文（法律本文不動）；
+> 本檔其餘章節經 REV2/REV3 指針鏈仍為有效前提。
+
 Status：**遷移影響設計刀**（pivot migration knife）。owner 12/08 八裁決
 （Q-P1..Q-P8）已批轉向；本刀把裁決翻譯成**每個既有機制的去留判定、資料契約
 遷移、roadmap 重排、遷移序與測試矩陣**。零代碼、零 contract/OpenAPI/web/
