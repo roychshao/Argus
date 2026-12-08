@@ -874,6 +874,12 @@ def derive_step_layers(events, steps_view, skill_steps, markers_by_event,
         # STRICTLY after the marker event: the invocation LOCATES the
         # window (marker 只定位), the activity evidence is what follows
         # — the skill_view call itself never self-evidences its steps.
+        # v0.0.11 A3 SEAM (plan §1-A3 ④ / §1-A4): this legacy per-instance
+        # window machinery is ALSO the class-hit semantics
+        # argus/deviations.py's TableObserver mirrors over the schema-
+        # spec §2 windows. A4 retires the chain into the sequence engine's
+        # built-in rows (X1 no-second-engine law) — do NOT fork this body
+        # in A3; consume it through the observer protocol instead.
         nxt = [s for s in inst_seqs.get(worker, ()) if s > start]
         end = nxt[0] if nxt else None
         return [ev for ev in evs if wid_of(ev) == worker
@@ -1107,6 +1113,12 @@ def derive_verifications(events, raw_sweep, meta_sweep, *,
 
         tdd = {"cycle": "none", "red": None, "green": None,
                "strength": "confirmed"}
+        # v0.0.11 A3 SEAM (plan §1-A3 ④): the chain law below is the
+        # legacy rail A4 retires into the sequence engine's built-in
+        # rows (X1 no-second-engine law, rev2 §4.1 D1). A3 deviates
+        # NOTHING here — argus/deviations.py consumes order facts as
+        # plain (seq, verdict) occurrence data through the observer
+        # protocol, so the chain body stays byte-frozen until A4.
         links_artifacts = []
         if status_occ is not None and status_occ["verdict"] == "passed":
             green = status_occ

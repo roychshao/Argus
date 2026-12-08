@@ -41,6 +41,8 @@ from .. import steps
 from .. import tasks as _tasks
 from .. import rework as _rework
 from .. import skill_def
+from .. import windows
+from .. import deviations
 from ..artifacts_grammar import ARTIFACT_TOOLS, ARTIFACT_KIND_FILE, artifact_candidates
 from . import runtimes_registry as _registry
 from .storage import Store, json_bytes_default
@@ -580,6 +582,28 @@ def _steps_projection(store: Store, run_id: str,
     return (view,
             steps.derive_verification(events, raw_text_by_event,
                                       steps.VERIFICATION_PATTERNS))
+
+
+def _a3_markers_by_event(events, raw_text_by_event):
+    """v0.0.11 A3 (plan §1-A3, §22.8/§18): marker face for the skill-plane
+    observer's skill-marker evidence class — the SAME live-registry
+    fingerprint aggregate sweep _steps_projection applies, run here over
+    the caller's one sweep (zero second raw read). Read-only: a hit here
+    becomes an OBSERVATION attribution for the deviation face and
+    NOTHING else — the §18 red line (never an identity claim) holds by
+    construction: no identity field is touched anywhere near this
+    function."""
+    patterns = _registry.fingerprints()
+    markers: dict[str, list[str]] = {}
+    for ev in events:
+        text = raw_text_by_event.get(ev["event_id"])
+        if text is None:
+            continue                      # honest absence (orphan twin)
+        hits: list[str] = []
+        for adapter in sorted(patterns):
+            hits.extend(steps.extract_markers(text, patterns[adapter]))
+        markers[ev["event_id"]] = hits
+    return markers
 
 
 def _raw_sweep_texts(store: Store, events: list[dict]) -> dict[str, str]:
@@ -1241,6 +1265,32 @@ def run_detail(store: Store, run_id: str) -> dict:
         skill_def.skill_declared_for_events(f["events"]))
     if _skill_rows and skill_def.SKILL_CONTRACTS_WIRE:
         detail[skill_def.SKILL_CONTRACTS_KEY] = skill_def.wire_rows(_skill_rows)
+    # v0.0.11 A3 (schema-spec §2-§5, plan §1-A3): the deviation read face —
+    # Model B adjudication per (assertion_row, window). The derive layer
+    # always computes when the run carries skill loads (plan §3-A1 golden
+    # 不驚動 How precedent); the wire key appears ONLY under the TWO-GATE
+    # dark law of argus/deviations.py (feature flag AND carrier-
+    # availability probe, both required — flipping is knife Z-R ordered
+    # after Z-CAR per F-A1-R1; see the module docstring FLIP PROTOCOL).
+    # Absent == flag off or no contract-grade carrier: never null, never
+    # an empty array (iron law 2). Reuses THIS request's one raw sweep
+    # and the SAME rows A1 merged — zero second raw read, zero SQL.
+    _dev_windows = windows.build_windows(_skill_rows, texts)
+    if _dev_windows:
+        _dev = deviations.derive_deviation_rows(
+            f["events"], _dev_windows, texts,
+            observer=deviations.TableObserver(
+                list(_registry.skill_steps().values()),
+                markers_by_event=_a3_markers_by_event(f["events"], texts),
+                raw_sweep=texts))
+        if deviations.deviations_wire_open(_dev_windows):
+            _dev_rows = _dev["deviations"] + deviations.unverified_for_run(
+                _dev_windows, texts, verifications,
+                [ev["payload"].get("path")
+                 for ev in f["events"] if ev["kind"] == "artifact"
+                 and isinstance(ev["payload"].get("path"), str)])
+            if _dev_rows:
+                detail[deviations.DEVIATIONS_KEY] = _dev_rows
     return detail
 
 

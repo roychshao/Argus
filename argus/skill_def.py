@@ -31,11 +31,13 @@ Law anchors (cite-only, no restatement):
   * three-state law (§1 end-rules + BASE §C.4): Declared / Detected /
     Verified each ride their own column, never computed from each other
     in derive code (source-scan pin in tests/test_v011_skilldef.py).
-  * steps_status (spec §1, F-2 line): A1's time state for any loaded or
-    declared skill is ``not_observed`` — the class-(i)/(ii)/(iii) parser
-    is A2 (skill_parser.py does not exist yet); per BASE §F TC-1 and
-    BASE §C.2 "not-established -> not_observed" display-state family this
-    is an observation, never a negative verdict.
+  * steps_status (spec §1, F-2 line): the A1 time state for any loaded or
+    declared skill is ``not_observed`` — display state, never a negative
+    verdict. (F-A2-R3 note correction, A3: the class-(i)/(ii)/(iii)
+    extractor NOW EXISTS as argus/skill_parser.py (A2, per Z-C V4) and is
+    wired by the A3 read face (deviations/windows); this module keeps
+    its own row shape frozen — the contract-aware steps_status face
+    rides the Z-R flip, not this file.)
 
 DARK FLAG (§8, plan §0-2 / LIMIT-4): ``SKILL_CONTRACTS_WIRE`` is
 module-level and defaults to False. With it off, ``run_detail`` may CALL
