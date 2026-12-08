@@ -802,3 +802,179 @@ plane answers `not_observed` (ADR-0002 honest state) and the wire
 carries no `hermes-kanban_evidence` key (absence ≠ empty, §15; C6/C7 =
 K2). `freshness` of any future board face is `event-derived` (Q3 — T-b
 declined).
+## 22. §Skill-Execution Law — windowed adjudication, completion coverage, deviation rows and the declared channel (v0.0.11 A0 schema knife, 2026-12-08 — CONTRACT-TEXT DRAFT, pending OWNER review; every clause is a restatement of ruled REV4/REV5 text with section cites, ZERO new semantics; §1–§21 verbatim untouched, this section is pure addition)
+
+**Status law.** Dev knives implement against the REV5 text
+(`plans/2026-12-08-argus-pivot-migration-rev5.md`, the current BASE) plus
+this section; field-level shape is governed by
+`plans/2026-12-08-argus-schema-spec.md` (the A0 schema home) and
+conflicts resolve to that file post-owner-review. Undecided matters are
+named UNDECIDED below and NEVER completed by inference here (owner
+12/08: "A0 may only freeze adjudicated semantics"; LIMIT-1..4 of the
+implementation plan are non-negotiable floors).
+
+**22.1 Judgment coordinate — the window.** Every deviation proposition
+is evaluated per `(assertion_row, W_k)`; the window is the ONE judgment
+coordinate and the run is only its container (REV4 §2.2 Model B, kept
+whole by REV5 §0.1 and the §2.3 closing note "Model B 主體零變動").
+`W_k = [rank(L_k), rank(L_{k+1}))` ≡ the field shape
+`{load_ordinal: k, seq_lo, seq_hi}` — one object, two business cards,
+implementation names follow the field shape (REV5 §5-5); `seq_hi == null`
+means the run-tail open window (REV5 §5-4). `attempted(W)` := at least
+ONE grammar-row hit inside W — the mechanical "effective window" test
+(REV4 §2.5 law 2; REV5 §5-8). Event-to-window attribution
+`window(e) := the unique W containing seq(e)` is a membership test over
+this shape, zero new fields (REV5 §2.1 form-2 parenthetical, §5-4).
+**Core principle, owner wording verbatim: 「window 結束不等於 window
+完成；沒有證據就不判 Missing」** — window end is not window completion;
+absence of evidence never rules Missing (REV5 §2.2).
+
+**22.2 Two proof powers, split — and the coverage gap.**
+`OBSERVATION_ATTRIBUTION(S, e)` (event e is S's own observation carrier
+via S's registered grammar row ⇒ S rides `claimed`, exits the absence
+domain) and `COMPLETION_COVERAGE(S, W)` (a scope-explicit completion
+assertion covers assertion row S in window W **only through a
+contract-defined coverage mapping**) are DIFFERENT proof powers and
+never share one attribution result (REV5 §1.1). FACT of record: no
+existing contract defines a ledger-scope→skill-step mapping — §15
+carries only line→task_n buckets (`steps.py:1412-1425 _task_of`, "Never
+a positional guess") and per-run attribution (ruling 2A,
+`:325-329`), and no step carrier class is 'ledger' (REV5 §1.3-A/B).
+Therefore `COMPLETION_COVER` form 2 (ledger) is **not_derivable**
+(REV5 §1.3-C): until an owner-funded mapping amendment lands, the arm
+is encoded **constant-false** — dark by law, every would-be firing
+degrades honestly to `not_observed` + 「無完結涵蓋」; surfacing it is an
+independent future knife whose parent is that amendment (LIMIT-1, plan
+§1-A3/§4-Z-L). `coverage-mapping: UNDECIDED (owner-pending)` — this
+section defines no mapping and selects no candidate form (REV5 §7-1).
+
+**22.3 Missing law — four-condition conjunction.** Missing(S, W) fires
+iff ALL of, simultaneously (REV5 §1.2): (1) `¬OBS_W(S)`; (2) `DET ∧
+SCAN` (BASE M3/M4 untouched); (3) `∃ COMPLETION_COVER(S, W)` per §22.4;
+(4) S is not the completion event's own observation carrier (the REV4
+b′ discriminator promoted to law text). Status is not the gate,
+coverage is (REV4 §1.2 ruling kept): under no `COMPLETION_COVER` does
+any status ever rule Missing — and at present the ledger path has not
+one contract-defined mapping, so the sentence 「failed/interrupted run
+永不判 Missing」 holds verbatim today (REV5 §1.4 consistency
+declaration). "coverage" henceforth points ONLY to written mapping,
+never to vibes (REV5 §1.4 last clause).
+
+**22.4 Completion forms (single definition point, REV5 §2.1).**
+Form 1 (run-terminal): `W == last attempted window ∧ ENDED ∧ latest
+terminal == done ∧ positive completion evidence` — closes THAT window
+only, NEVER retro-fires Missing on earlier windows (REV5 §2.2-1, §1.4
+row e). Form 2 (ledger): per §22.2 — constant-false until the mapping
+amendment; requires BOTH mapping(e) ∋ S AND `window(e) == W`;
+completion evidence is never borrowed across windows (REV5 §2.2-2,
+R5). Form 3 does not exist: a next skill load ENDS W_k (right bound)
+without COMPLETING it (REV5 §2.1/§2.2-3). The six-row window decision
+table R1..R6 governs all cases (REV5 §2.3). Skipped law untouched:
+`FLOW_W(S)` quantifies wholly inside its window, positive evidence,
+never borrowed (REV4 §2.3/§2.5 law 3; REV5 §2.3 closing).
+
+**22.5 Row identity, coalescing, inert windows.** Deviation row
+identity = `(skill_id, assertion_row_key, kind)`; same identity firing
+in multiple windows ⇒ EXACTLY ONE row with window evidence merged into
+`sources[]` (three windows ≠ three rows — one row, three sources); same
+row_key with different kinds ⇒ two rows, each answers one contract
+question (REV4 §2.5 law 1). Inert-window law: a window with zero
+grammar hits emits NO absence-type row at all, only a presentation
+note「窗未見執行跡象」(REV4 §2.5 law 2). Out-of-Order same-window law:
+both pair endpoints must hit in one window; cross-window pairing never
+fires (REV4 §2.5 law 3). `assertion_row_key` per surface — step: the
+NORMALIZED TEXT key of the entry (lowercase, whitespace-folded, markdown
+stripped — never an ordinal); artifact: the declared-path token;
+verify: `check_ref` with the `(V, A)` binding coordinate; order:
+`(sha, S≺T)` pair, version-local by nature, never merged across
+versions; the cross-version comparison law keys sameness on normalized
+text ONLY and its result affects merging, never judgment (REV4 §2.6).
+Multi-green flaky-group projection semantics = **UNDECIDED (X7,
+owner-pending; REV5 §7-2, plan §6-1)** — decisive legs follow the
+same-window law above; the flaky sub-leg (A4f) ships on neither arm.
+
+**22.6 Deviation rows and presence.** The five-kind catalogue
+`{Missing, Skipped, Out of Order, Modified, Unverified}` is frozen
+(BASE §C.1 kept whole by REV4 §7 "型錄五名…零變動"); `not_observed` is
+NEVER a sixth deviation — it is a `step_observation.state` value and
+deviations[] never carries it (BASE §C.1). Row shape, `sources[]` and
+derived `contract_versions` = the A0 schema home (§4, §3; REV4 §2.6);
+`observed_evidence` survives as the ⋃`sources.evidence` convenience
+projection for old readers (REV4 §2.6). Wire surface:
+`skill_contracts[]` and `deviations[]` are RunDetail OPTIONAL read keys
+under the dark-by-absence law — flag default OFF means the key is
+ABSENT entirely (never null, never empty array — iron law 2 lineage,
+§15 presence law), and the derive assembler computes without touching
+the wire serializer (plan §0-2, §3-A1). Flag flip plus the famA/famC
+re-pin table is a separate knife (Z-R, RE-PIN owner-pending — LIMIT-4).
+The OpenAPI schema nodes are STAGED text in the schema home's 附錄 A;
+application to `contracts/argus.openapi.yaml` belongs to the A1 knife —
+this blade touches the file zero (whole-file hash sentinel; see the A0
+report).
+
+**22.7 Verification — three planes, one chain.** PLANE-1
+classification: `class(V,A)` is exactly one of S0..S4 under the
+priority chain `S0 ▸ S4 ▸ S3 ▸ S1 ▸ S2` whose definitions and
+completeness/mutual-exclusion proof are carried verbatim (REV4 §4.1/
+§4.2; REV5 §4.1 "零變動"); S0 means "at least one valid passed", never
+"all passed" (REV5 §4.1). Placement rulings unchanged: deviations fire
+iff S2∨S3; S1→`verification_state: unbound`; S4→`verification_state:
+failed` (REV4 §4.2). PLANE-2 occurrence results: the FULL multiset
+`occurrences[]` bound to (V,A), each with verdict and provenance
+`(window, sha)`; passed NEVER offsets failed — FAIL and PASS rows
+ship together; this is the §15 conflict-law ruling 4A discipline
+projected onto verification — same law source, not a second law
+(REV5 §4.1, §5-7). PLANE-3 aggregate (read-time derived display
+object): `passed` iff OCC all-green and nonempty; `failed` iff no
+passed ∧ ∃failed; `mixed` iff ∃passed ∧ ∃failed; `no-result` iff OCC
+nonempty ∧ all QUALLESS; law: `AGG == mixed ⇒ the face MUST NOT render
+as overall verification success` (wording「部分通過（N passed / M
+failed）」), and `AGG=mixed ∧ class=S0` is a legal coexistence —
+different objects, no contradiction (REV5 §4.1/§4.2, plan §1-A5).
+All three planes are query-time derivations; the record plane ships
+zero diff (§11/§15 derivation discipline; REV5 §6 additive view).
+
+**22.8 E-2 transfer — the declared channel, skill plane only (reclassified law).**
+The three-state gate (declared-tightening law, `interpretation.py:225`
+declared branch; the tdd-revision knife §3.1/§3.2 body) is
+RECLASSIFIED, not repealed (BASE §D.2 row E-2: 「改分類——法律文字轉入
+§22」): its proof lives here as the skill-plane **counter-law** —
+「(a)(b)(c) 三者全成立，身分仍不成立」 precisely establishes that
+declared may live ONLY on the skill face, never on the identity face.
+Consequently: a `[skill]` declared entry establishes contract EXISTENCE
+only and never generates step instances (mirror of the §11
+declared-evidence law; BASE §C.3); `declared_via` never feeds
+`detected_via` or Verified, and no skill-plane value ever writes the
+`methodology` field or enters the §12 revision comparison tuple — the
+§18 red line restated, unchanged (BASE §C.4 row 4, §18 :533-539);
+Declared/Detected/Verified occupy three independent columns rendered
+side by side, never computed from each other inside derive code
+(source-scan pin, single-site discipline; BASE §C.4 rules ①②③, kept
+whole by REV4 §7 "三態欄零變動"). The identity-side wiring the old
+design contemplated (`declared_ok` read-side extension) is RETIRED by
+this reclassification — the methodology identification face stays
+frozen (plan §4: 「永不做（Q-P2 凍結令）」). The `grammar_scoped` gate
+the E-3 ruling keeps rides §18 (code gate lands with the A3 knife;
+plan §1-A3).
+
+**22.9 Cross-reference points (addition; §15/§18 receive NO edit — the pointers live here, §9/§13 convention).**
+- §15 conflict law (ruling 4A, `:322-325`) — shares its law source
+  with PLANE-2 non-offset (22.7; REV5 §5-7).
+- §15 per-run attribution (ruling 2A, `:325-329`) — an event→RUN
+  containment, NOT an event→assertion-row mapping; neither 2A nor the
+  line→task_n bucket defines coverage mapping — see the 22.2 gap
+  record (REV5 §1.3-A).
+- §18 `grammar_scoped` (`:525-531`) — becomes the DEFAULT gate for
+  skill-plane faces (E-3 kept, merged into the A3 knife); §18 red
+  line (`:533-539`) untouched and restated by 22.8.
+- §11 wording law — `not_observed_context` and every 22.x note never
+  carries 「未執行/跳過」-style negative wording (BASE §C.1/§1.4 note
+  discipline; REV4 §1.4 final sentence).
+- §5 declared channel (`config://declared`, dataset-granular map) —
+  the `[skill]` segment extends this form verbatim; run-level
+  granularity is UNDECIDED/blocked-on-carrier (REV4 §5.1; plan §6-4)
+  and this section states no fields for it.
+- §16/§17 read-plane red lines (family) — every face here is
+  read-time derived over existing canonical events: zero new event
+  kinds, zero storage DDL diff, zero collector/normalizer touch;
+  replay of the same stream yields byte-identical output.
