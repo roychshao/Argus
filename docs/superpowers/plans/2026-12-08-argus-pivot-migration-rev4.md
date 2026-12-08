@@ -1,5 +1,14 @@
 # Argus v0.0.11 — PIVOT 遷移設計刀 REV4（DESIGN ONLY，2026-12-08）
 
+> **取代指針（2026-12-08 owner REV5 簡令）**：本檔之 §1.2 `COMPLETE_COVER(S)`
+> 定義式（含「§15 歸屬 ∋ 契約座標」支與「done…全域形態」措辭）、§1.3 表
+> b 行、§1.4/§1.5 TC-14 族、§3.2 R1..R3 子串匹配規則、§3.3
+> `Workflow Configuration`→(iii) 行、§4.2 S0∧S4「並呈」措辭與 §4.3 TC-15d、
+> §6 對應行、§7 `COMPLETE_COVER` 命名 — 由
+> `2026-12-08-argus-pivot-migration-rev5.md` 取代；本檔 Model B 主體
+> （§2.5 三律、§2.6 sources[]、§3 分類器三閉集本體、§4.1 定義式）與
+> §5 standing notes 仍為有效前提（詳見 rev5 §0.1 取代清單）。
+
 Status：**遷移設計修訂刀 #4**。owner 12/08 對 REV3（tip `28a14c0`）發五項
 強制簡令（ISSUE 1..5），並令**回查 BASE、REV2、REV3 原文及相關程式碼證據，
 不得只依指令摘要推論**——本刀照令逐字回查（引用見各節 FACT 行錨與

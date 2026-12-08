@@ -1,0 +1,15 @@
+# REV5 F-E classifier probe — verdicts (heading fixtures)
+  [OK ] C1 Steps hits (positive)               heading='## Steps'                                         class=(i)   (want (i)) via R4 clean IN hit -> declared steps
+  [OK ] C2 Stepsize must NOT hit (neg)         heading='## Stepsize'                                      class=(ii)  (want (ii)) via R5 no closed-set signal -> honest uncertain
+  [OK ] C3 Preprocessing must NOT hit (neg)    heading='## Preprocessing'                                 class=(ii)  (want (ii)) via R5 no closed-set signal -> honest uncertain
+  [OK ] C4 Changelog -> iii (neg-excl)         heading='## Changelog'                                     class=(iii) (want (iii)) via R3 OUT-only exclusion hit
+  [OK ] C5 Configuration -> iii (neg-excl)     heading='## Configuration'                                 class=(iii) (want (iii)) via R3 OUT-only exclusion hit
+  [OK ] C6 Workflow Configuration -> ii        heading='## Workflow Configuration'                        class=(ii)  (want (ii)) via R2 IN∧OUT simultaneous (no preemptive exclusion)
+  [OK ] C7 Steps (sample output) -> ii trap    heading='## Steps (sample output)'                         class=(ii)  (want (ii)) via R4 IN hit blocked by Q qualifier (trap)
+  [OK ] C8 IN/OUT simultaneous -> ii           heading='## Process Changes'                               class=(ii)  (want (ii)) via R2 IN∧OUT simultaneous (no preemptive exclusion)
+  [OK ] T1 true skill: ## Procedure            heading='## Procedure'                                     class=(i)   (want (i)) via R4 clean IN hit -> declared steps
+  [OK ] T2 true skill: 教學循環＋定語                 heading='## 教學循環（這是他的固定模式，逐題照走）'                           class=(i)   (want (i)) via R4 clean IN hit -> declared steps
+# REV5 F-E aggregate-law probe (class-count summary)
+  [OK ] A1 two class-(i) lists                 classes=['(i)', '(i)'] -> steps: not_established (no concat) (want not_established (no concat))
+  [OK ] A2 one (i) + one (iii)                 classes=['(i)', '(iii)'] -> steps: established (want established)
+  [OK ] A3 zero (i) + one (ii)                 classes=['(ii)'] -> steps: not_established + candidates[] (want not_established + candidates[])
