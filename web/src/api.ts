@@ -503,7 +503,13 @@ export interface EvidenceEventRef {
 
 export interface DeviationSource {
   window: ContractWindow;
-  contract_sha?: string;
+  /** REQUIRED per schema-spec 附錄 A DeviationSource
+   *  (required: [window, contract_sha, evidence]) — the window's
+   *  contract version (64-hex, raw-plane sha). F-A5-R1 closeout: the
+   *  TS face previously widened this to optional, contradicting the
+   *  authoritative draft; a fired source row always names the
+   *  declaration domain it was adjudicated under. */
+  contract_sha: string;
   evidence: EvidenceEventRef[];
 }
 
