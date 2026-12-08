@@ -472,6 +472,12 @@ def test_blocked_match_is_full_equality_only():
     assert sp.hit("安裝程序", "## 安裝程序", kind="block")
     assert not sp.hit("安裝程序", "## 安裝程序更新指南", kind="block")
     assert not sp.hit("驱动程序", "## 驱动程序更新指南", kind="block")
+    # F-A2-R1 (A3 順路): the tail-superstring form — literal at the RUN
+    # END; full-equality-only means this never voids, and an endswith
+    # mutation of the BLOCK arm would be visible exactly here:
+    assert not sp.hit("安裝程序", "## 重新安裝程序", kind="block")
+    assert not sp.hit("安装程序", "## 重新安装程序", kind="block")
+    assert sp.hit("程序", "## 重新安裝程序", kind="in")   # IN arm holds
 
 
 def test_IN_suffix_anchor_and_prefix_never_hits():
