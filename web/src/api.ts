@@ -427,6 +427,16 @@ export interface VerificationRecord {
     artifacts: { event_id: string; path: string;
                  strength: "confirmed" | "inferred" }[];
   };
+  /** v0.0.11 A5 additive (schema-spec §5 PLANE-2 — nested additive of the
+   *  existing verifications component; wire application pending the
+   *  option-(a) deferral, fixture-fed). FULL multiset bound to this
+   *  coordinate — every occurrence ships, a passed row NEVER offsets a
+   *  failed one (§15 4A same-source law). ABSENT == the plane face was
+   *  never derived (pre-v0.0.11 record face). */
+  occurrences?: VerificationOccurrence[];
+  /** v0.0.11 A5 additive (schema-spec §5 PLANE-3): read-time derived
+   *  display aggregate. ABSENT == not derived. */
+  aggregate?: VerificationAggregate;
   tdd: {
     cycle: "red-green-incomplete" | "red-green" | "green-only" | "none";
     red: string | null;      // event id carrying the failure
@@ -434,6 +444,103 @@ export interface VerificationRecord {
     strength: "confirmed" | "inferred";
   };
 }
+
+// v0.0.11 A0 schema (docs/superpowers/plans/2026-12-08-argus-schema-spec.md
+// 附錄 A — the STAGED openapi draft). WIRE APPLICATION PENDING THE
+// OPTION-(A) DEFERRAL (plan §0-2 / schema-spec §8: the openapi node is not
+// applied to contracts/argus.openapi.yaml; the backend ships neither key
+// today — both stay DARK). The UI consumes these OPTIONAL shapes through
+// vitest fixtures ONLY; every key/enum below mirrors 附錄 A field-by-field
+// (key-set face-pin: views/RunDetailA5.test.ts).
+export interface DeclaredStepRow {
+  /** display ordinal — NEVER a cross-version comparison input (REV4 §2.6) */
+  ordinal?: number;
+  /** the declared entry text, verbatim (class-(i) assertion row) */
+  text?: string;
+  /** normalized-text identity key (REV4 §2.6) */
+  row_key?: string;
+}
+
+export interface CandidateList {
+  /** class-(ii) registration (REV4 §3.2 R3) — NEVER enters absent verdicts */
+  heading?: string;
+  line_lo?: number;
+  line_hi?: number;
+  item_n?: number;
+  sha256?: string;
+}
+
+export interface SkillContractEntry {
+  skill_id: string;
+  /** sha over the RAW-PLANE full text (§1 contract_sha256 row);
+   *  absent == the load never answered — no sha fact exists yet */
+  contract_sha256?: string;
+  declared_via: "present" | "absent";
+  detected_via: "event" | "not_observed";
+  steps_status?: "established" | "not_established" | "not_observed";
+  declared_steps?: DeclaredStepRow[];
+  candidates?: CandidateList[];
+}
+
+export interface ContractWindow {
+  /** W_k = [rank(L_k), rank(L_k+1)) — the two name-cards of ONE object
+   *  (REV5 §5-5); seq_hi null == open to run end (REV5 §5-4) */
+  load_ordinal: number;
+  seq_lo: number;
+  seq_hi?: number | null;
+}
+
+export interface ContractVersionRef {
+  sha: string;
+  load_ordinal: number;
+}
+
+export interface EvidenceEventRef {
+  event_id: string;
+  seq?: number;
+  raw_ref?: string;
+}
+
+export interface DeviationSource {
+  window: ContractWindow;
+  contract_sha?: string;
+  evidence: EvidenceEventRef[];
+}
+
+export type DeviationKind =
+  | "Missing" | "Skipped" | "Out of Order" | "Modified" | "Unverified";
+
+export interface DeviationEntry {
+  skill_id: string;
+  /** the five-name catalogue is FROZEN (BASE §C.1 / REV4 §7) — not_observed
+   *  is NEVER a sixth kind (§4: it is a step_observation display state) */
+  kind: DeviationKind;
+  /** row identity (skill_id, assertion_row_key, kind) — REV4 §2.5 */
+  assertion_row_key: string;
+  sources: DeviationSource[];
+  /** derived ⋃(sources.contract_sha), never hand-filled (REV4 §2.6) */
+  contract_versions?: ContractVersionRef[];
+  strength?: "confirmed" | "inferred";
+  /** catalogue subdivision (e.g. not_executed / no_result — REV4 §4.3) */
+  sub_state?: string;
+  /** 鄰近觀察描述, never a negative verdict (§11 wording law) */
+  not_observed_context?: string;
+  /** convenience projection of ⋃sources.evidence for old readers
+   *  (REV4 §2.6 additive) — ONE rendering law: the face reads sources[],
+   *  this union is NEVER rendered as a second family */
+  observed_evidence?: EvidenceEventRef[];
+}
+
+export interface VerificationOccurrence {
+  /** PLANE-2 material (schema-spec §5): verdict passed/failed/null ==
+   *  outcome not observed; a passed occurrence NEVER offsets a failed one */
+  verdict: "passed" | "failed" | null;
+  /** occurrence provenance: (window, sha) */
+  window?: ContractWindow;
+  contract_sha?: string;
+}
+
+export type VerificationAggregate = "passed" | "failed" | "mixed" | "no-result";
 
 export interface RunDetail {
   run_id: string;
@@ -481,6 +588,20 @@ export interface RunDetail {
    *  with >=1 observed recurrence. ABSENT == "No rework observed." —
    *  never null, never an empty array (iron law 2). */
   rework?: ReworkProjection;
+  /** v0.0.11 A1/A5 additive (schema-spec §1/§8 — dark by absence: the
+   *  serializer attaches NOTHING while the 顯形 flag is off; ABSENT key ==
+   *  no skill carrier observed and none declared — NEVER null, NEVER an
+   *  empty array (iron law 2). Wire application pending option-(a)
+   *  deferral; the UI face is SkillPlane (components/SkillPlane.tsx). */
+  skill_contracts?: SkillContractEntry[];
+  /** v0.0.11 A3/A5 additive (schema-spec §4/§8): read-time derived
+   *  deviation rows over the fact stream; the ledger completion arm is
+   *  constant-false dark by law (LIMIT-1). ABSENT == the run carries no
+   *  skill_def — NEVER an empty array or null (iron law 2); a PRESENT
+   *  key ALWAYS has >=1 row (a defensive [] renders its own stated
+   *  zero face). The UI face is DeviationBlock
+   *  (components/DeviationBlock.tsx). */
+  deviations?: DeviationEntry[];
 }
 
 export interface CanonicalEvent {

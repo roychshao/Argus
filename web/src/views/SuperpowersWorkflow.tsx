@@ -374,6 +374,14 @@ export default function SuperpowersWorkflow({ ds, detail, evidenceTotal }:
   { ds: DataSourceEntry; detail: RunDetailData; evidenceTotal?: number }) {
   const rows = useMemo(() => railRows(detail), [detail]);
   const [openPhase, setOpenPhase] = useState<string | null>(null);
+  // v0.0.11 A5 (plan §1-A5 / BASE B.9 + §4-降格行): the cockpit rail is
+  // DEMOTED to a Legacy disclosure panel — 摺疊, never 刪除 (Q-P2 frozen
+  // ≠ deleted; B.1 evidence law). First paint is EXPANDED: the rail's
+  // facts are never folded away by default (the house disclosure law —
+  // folding is one Enter away for the reader, the mount count stays 1,
+  // the keep-mounted law is untouched). Pure presentation: no wire key,
+  // no flag, zero backend surface.
+  const [legacyOpen, setLegacyOpen] = useState(true);
   const shellRef = useRef<HTMLDivElement | null>(null);
   const [arcs, setArcs] = useState<ArcGeom[]>([]);
 
@@ -476,6 +484,20 @@ export default function SuperpowersWorkflow({ ds, detail, evidenceTotal }:
 
   return (
     <section aria-label="Methodology workflow" data-testid="sp-rail">
+      {/* the Legacy disclosure row (B.9 DEMOTE carrier): a native button,
+          first in this section's tab order; the whole rail body rides the
+          single {legacyOpen && …} branch — never a hidden-while-mounted
+          duplicate (RelationsBlock idiom), so collapsed == the body is
+          out of the DOM and out of the focus order. */}
+      <button type="button" data-testid="sp-legacy-toggle"
+              aria-expanded={legacyOpen}
+              onClick={() => setLegacyOpen((v) => !v)}
+              onKeyDown={(e) => { if (e.key === "Escape") setLegacyOpen(false); }}
+              className="w-full text-left min-h-[40px] px-3 py-1 flex flex-wrap items-center gap-2 cursor-pointer">
+        <span className="ds-kpi-label">Legacy methodology rail</span>
+        <span className="ml-auto text-xs text-ink-soft shrink-0" aria-hidden>{legacyOpen ? "▾" : "▸"}</span>
+      </button>
+      {legacyOpen && (<>
       <div className="sp-hero">
         <p className="sp-cap">
           Workflow rail — {workflow.filter((p) => p.phase !== BOOTSTRAP_GROUP).length} declared phases, passed through in descriptor declaration order; each node is one phase, click to open details. Instances are event-level observations: a marker locates a phase but never proves completion — completion states come only from run / worker status events. Nodes of a running run show a pulsing ring.
@@ -580,6 +602,7 @@ export default function SuperpowersWorkflow({ ds, detail, evidenceTotal }:
           <WorkflowLanes detail={detail} selectedPhase={openPhase} onSelect={select} />
         </div>
       )}
+      </>)}
     </section>
   );
 }

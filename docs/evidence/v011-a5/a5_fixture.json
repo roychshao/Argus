@@ -1,0 +1,134 @@
+{
+  "skill_contracts": [
+    {
+      "skill_id": "test-driven-development",
+      "contract_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "declared_via": "absent",
+      "detected_via": "event",
+      "steps_status": "established",
+      "declared_steps": [
+        {"ordinal": 1, "text": "Write the failing test", "row_key": "write the failing test"},
+        {"ordinal": 2, "text": "Run it to verify it fails", "row_key": "run it to verify it fails"},
+        {"ordinal": 3, "text": "Implement the minimum code", "row_key": "implement the minimum code"}
+      ]
+    },
+    {
+      "skill_id": "test-driven-development",
+      "contract_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "declared_via": "present",
+      "detected_via": "event",
+      "steps_status": "not_established",
+      "candidates": [
+        {"heading": "Workflow Configuration", "line_lo": 41, "line_hi": 52, "item_n": 3,
+         "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}
+      ]
+    },
+    {
+      "skill_id": "verification-before-completion",
+      "declared_via": "present",
+      "detected_via": "not_observed",
+      "steps_status": "not_observed"
+    }
+  ],
+  "deviations": [
+    {
+      "skill_id": "test-driven-development",
+      "kind": "Missing",
+      "assertion_row_key": "run it to verify it fails",
+      "strength": "confirmed",
+      "contract_versions": [
+        {"sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "load_ordinal": 1},
+        {"sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "load_ordinal": 2}
+      ],
+      "sources": [
+        {"window": {"load_ordinal": 1, "seq_lo": 12, "seq_hi": 240},
+         "contract_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+         "evidence": []},
+        {"window": {"load_ordinal": 2, "seq_lo": 241, "seq_hi": null},
+         "contract_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+         "evidence": [
+           {"event_id": "018b7f2e-0000-7000-8000-000000000260", "seq": 260,
+            "raw_ref": "raw://live/018b7f2e-0000-7000-8000-000000000260"}
+         ]}
+      ],
+      "observed_evidence": [
+        {"event_id": "018b7f2e-0000-7000-8000-000000000260", "seq": 260,
+         "raw_ref": "raw://live/018b7f2e-0000-7000-8000-000000000260"}
+      ]
+    },
+    {
+      "skill_id": "test-driven-development",
+      "kind": "Out of Order",
+      "assertion_row_key": "aaaaaaaaaaaa:implement the minimum code \u227a write the failing test",
+      "strength": "confirmed",
+      "contract_versions": [
+        {"sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "load_ordinal": 1}
+      ],
+      "sources": [
+        {"window": {"load_ordinal": 1, "seq_lo": 12, "seq_hi": 240},
+         "contract_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+         "evidence": [
+           {"event_id": "018b7f2e-0000-7000-8000-000000000040", "seq": 40,
+            "raw_ref": "raw://live/018b7f2e-0000-7000-8000-000000000040"},
+           {"event_id": "018b7f2e-0000-7000-8000-000000000117", "seq": 117,
+            "raw_ref": "raw://live/018b7f2e-0000-7000-8000-000000000117"}
+         ]}
+      ]
+    },
+    {
+      "skill_id": "test-driven-development",
+      "kind": "Unverified",
+      "assertion_row_key": "test",
+      "sub_state": "no_result",
+      "strength": "confirmed",
+      "not_observed_context": "Command finished normally; outcome not observed.",
+      "sources": [
+        {"window": {"load_ordinal": 2, "seq_lo": 241, "seq_hi": null},
+         "contract_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+         "evidence": []}
+      ]
+    }
+  ],
+  "aggregate_patch": {
+    "record": {
+      "id": "fixture-verification-1",
+      "check": "test",
+      "status": "partial",
+      "self_reported": false,
+      "tool": "terminal",
+      "command": "pytest tests/test_flaky.py",
+      "evidence": [],
+      "links": {"step": null, "artifacts": []},
+      "tdd": {"cycle": "red-green-incomplete", "red": null, "green": null,
+              "strength": "inferred"},
+      "occurrences": [
+        {"verdict": "passed",
+         "window": {"load_ordinal": 1, "seq_lo": 12, "seq_hi": 240},
+         "contract_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+        {"verdict": "failed",
+         "window": {"load_ordinal": 2, "seq_lo": 241, "seq_hi": null},
+         "contract_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}
+      ],
+      "aggregate": "mixed"
+    },
+    "mixed": {
+      "occurrences": [
+        {"verdict": "passed",
+         "window": {"load_ordinal": 1, "seq_lo": 12, "seq_hi": 240},
+         "contract_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+        {"verdict": "failed",
+         "window": {"load_ordinal": 2, "seq_lo": 241, "seq_hi": null},
+         "contract_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}
+      ],
+      "aggregate": "mixed"
+    },
+    "passed": {
+      "occurrences": [
+        {"verdict": "passed",
+         "window": {"load_ordinal": 2, "seq_lo": 241, "seq_hi": null},
+         "contract_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}
+      ],
+      "aggregate": "passed"
+    }
+  }
+}

@@ -108,6 +108,8 @@ import ArtifactLane from "./ArtifactLane";
 import TaskHierarchy from "./TaskHierarchy";
 import ReworkSection from "./ReworkSection";
 import OverviewBadges from "./OverviewBadges";
+import SkillPlane from "../components/SkillPlane";
+import DeviationBlock from "../components/DeviationBlock";
 import VerificationPanel, { statusWordV, strengthWord } from "./VerificationPanel";
 import { Section } from "../components/Section";
 import {
@@ -984,6 +986,15 @@ export default function RunDetail({ runId, invalidateSignal, datasourceEndpoint 
               <SuperpowersWorkflow ds={ds[0]} detail={detail} evidenceTotal={evidenceCount} />
             </div>
           )}
+          {/* v0.0.11 A5 (plan §1-A5): the SKILL PLANE — step timeline per
+              execution window over the OPTIONAL skill_contracts[] read key
+              (schema-spec 附錄 A; wire application pending option-(a)
+              deferral — the key never ships today, so this face renders
+              NOTHING: the component's first statement is the absence law,
+              zero pixels, dark pixel-identity pinned in
+              views/RunDetailA5.test.ts). Fact-gated by KEY presence, not
+              by methodology — the H2 F-1 law: it mounts on both arms. */}
+          <SkillPlane detail={detail} />
           <div className="rd-cols">
             <div className="min-w-0 flex flex-col gap-4">
               {ds[0] && <InterpretationPanel ds={ds[0]} runId={runId} data={interp}
@@ -1019,6 +1030,13 @@ export default function RunDetail({ runId, invalidateSignal, datasourceEndpoint 
       <div data-testid="verification-zone">
         <Section label="Verification" id="verification-heading">
           <div className="flex flex-col gap-4">
+            {/* v0.0.11 A5 (plan §1-A5): the DEVIATION BLOCK — five-name
+                catalogue rows + PLANE-2/3 faces over the OPTIONAL
+                deviations[] read key (schema-spec 附錄 A; wire application
+                pending option-(a) deferral — no key today, so the block
+                renders NOTHING, zero pixels; absence law pinned in
+                components/DeviationBlock.test.ts). */}
+            <DeviationBlock detail={detail} />
             <VerificationTable detail={detail} />
             <VerificationPanel detail={detail} />
             {ds[0] && <ReworkSection ds={ds[0]} detail={detail} />}
