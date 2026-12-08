@@ -1,0 +1,93 @@
+Argus v0.0.11 E-1-sequences-rev3 — live-schema & semantics probes @ d6613f6 (2026-12-08)
+Throwaway in-process reads only (grep + fixture JSON + registry import); zero residue.
+Numbering continues rev2's P-A..P-F.
+
+== P-G storage DDL: which orderings are REAL ==
+$ grep -n "CREATE TABLE\|CREATE UNIQUE" argus/backend/storage.py
+  :130 raw / :141 canonical / :153 interpretation / :168 activity_index /
+  :176 import_manifest  — FIVE tables, nothing else.
+  :141-148 canonical(event_id PK, run_id, seq NOT NULL, occurred_at, kind, event)
+  :150 CREATE UNIQUE INDEX canonical_run_seq ON canonical (run_id, seq)
+  => (1) seq IS unique PER RUN globally over the canonical plane (probe
+     confirms rev2 P-B); (2) there is NO occurrences table and NO artifacts
+     table — derived occurrence rows live ONLY in derive_verifications'
+     in-memory list (steps.py:1033-1068); (3) grep "occurrence|artifact"
+     storage.py -> zero hits. So every merged-pool ordering question is an
+     IN-MEMORY pool question; the DB guarantees nothing about occurrences.
+
+== P-H the collision is real: occurrence seq == its call's seq, 0..n per call ==
+  steps.py:1064   "seq": call["seq"]           # occurrence anchors at the CALL
+  steps.py:1047-1049  checks = [c for c in ("build","lint","review","test")
+                  if CHECK_PATTERNS[c].search(cmd)]; for check in checks:
+                  occurrences.append(...)      # ONE call -> one row PER check hit
+$ python3 -c "from argus.steps import CHECK_PATTERNS; ..." (registry import probe)
+  'npm run lint && npm test'   -> ['lint', 'test']    # TWO occurrences, SAME seq
+  'cargo build; cargo test'    -> ['build', 'test']
+  'ruff check . && pytest'     -> ['lint', 'test']
+  'make lint test'             -> ['build']            # single hit
+  'pytest tests/test_a.py'     -> ['test']
+  => a compound command emits >=2 pool members at one seq; plus the call
+     event itself shares that seq. Merged-pool tie groups are STRUCTURALLY
+     BOUNDED: exactly {the canonical event} UNION {its 1..4 occurrences};
+     two DIFFERENT canonical events can never tie (P-G UNIQUE index), so two
+     occurrences of DIFFERENT calls can never tie either.
+
+== P-I artifact = write-INTENT claim at call-issue, both arms ==
+  emit sites (complete — grep '"artifact"' over argus/ + collector/):
+  collector/mapper.py:212-233 _pre_tool_call: tool_call event first, then
+    one artifact event per grammar hit — fired at the PRE hook, i.e. the
+    tool had NOT run yet when the artifact event was born. seq = arrival
+    counter (:295-297), so artifact lands immediately AFTER its tool_call.
+  backend/normalizers/hermes.py:358-381 historical arm: assistant row's
+    tool_calls column fan-out, appended AT THE ROW TAIL (same row, later
+    positions under R4 _assign_seq ordering importer.py:46-48).
+  argus/artifacts_grammar.py:20-24 (table docstring, verbatim law):
+    "A candidate is the source's CLAIM that the call operated on that path
+     — never a claim the file was created successfully (the success verdict
+     is a read-side tool_result pairing, T2)."
+  :40-47 ARTIFACT_TOOLS: write_file/patch/write/edit (path keys); execute_code
+    = () documented NEGATIVE — files written via execute_code/redirects are
+    INVISIBLE to the artifact plane by design (不抽不猜).
+  payload produced = {path, artifact_kind:"file"} ONLY (:101-106); events.py:84
+    also ALLOWS 'summary' (closed set) but NO emit site sets it (grep both
+    arms: zero) -> declared-but-unproduced optional field.
+  No content hash, no post-write observation, no storage artifact table (P-G).
+  => FACT verdict: artifact event == path-level WRITE-DECLARATION attached to
+     a call issue. It is neither a write-success event nor a content
+     observation. Legacy already labels chain links from it strength
+     "inferred" (steps.py:1151-1154) — the code agrees.
+
+== P-J the current code ALREADY conflates two different "strength" words ==
+  steps.py:716-722 _pair_stream docstring + :729/:756: slot["strength"] =
+    call<->result TWIN BINDING — confirmed iff linked by tool_call_id
+    (metadata or twin), inferred via name-FIFO. (What is this result whose?)
+  steps.py:358-362 STRENGTH law comment + :1124/:1141: tdd["strength"] =
+    A<->B CHAIN ASSOCIATION — "RED->GREEN chain by command EQUALITY ==
+    confirmed, by candidate target similarity == inferred". (Why do you
+    believe these two endpoints are about the same goal?)
+  BOTH senses already ride the wire under the SAME word at different paths:
+  verifications[].evidence[].strength (steps.py:1091/:1099 occ["strength"] —
+  BINDING) and verifications[].tdd.strength (:1144-1156 — ASSOCIATION);
+  attempt_trace (steps.py:990-998) carries neither. => the naming split is
+  FORCED by live ambiguity, and the rev3 rename lands ONLY in the NEW
+  sequences field — both wire paths above stay byte-frozen (X1 law).
+
+== P-K D4 methodology claim audit (what merge->CI-green actually proves) ==
+  The only in-repo evidence for a Trunk-Based methodology claim would be a
+  real run exercising git merge->main + CI green with zero intervening
+  writes. Golden corpus artifact count = 0 (baseline §4); X10 (rev2 §7)
+  already records "本倉無此類 run". => no real evidence; the rev2 D4 case
+  can only demonstrate the GRAMMAR SHAPE (post-merge verification
+  sequence), not the methodology. Over-claim pattern = exactly the one the
+  doc's own laws (REV1 §0 honesty marks) warn about.
+
+== P-L grammar self-check run (design-time, this knife) ==
+$ python3 docs/evidence/v011-e1-seq/rev3/selfcheck_validate.py
+  (output) self-check green: 12 examples against grammar.ebnf
+  == 7 positive examples (D1 row-form, D2, D3, D4 renamed, ref-line, SQ-4,
+     occurrence-in-window) all parse; 5 negative examples (zombie key,
+     bare-field sugar, plane violation, const() reserved, seq as
+     ordering key) all rejected. grammar.ebnf + grammar_examples.yaml +
+     this validator are the acceptance-test seed for the impl knife
+     (design doc §3.4). Validator fixes made during first run (op-shape
+     optional cite) are grammar-consistent, recorded here for honesty.
