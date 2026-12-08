@@ -1,0 +1,25 @@
+<!doctype html><meta charset="utf-8">
+<style>
+body{font-family:'Noto Sans CJK TC','Microsoft JhengHei',sans-serif;font-size:10.5px;margin:28px 34px;color:#1a1a2e}
+h1{font-size:15px;border-bottom:2px solid #444;padding-bottom:4px}
+table{border-collapse:collapse;width:100%;font-size:9.3px}
+td,th{border:1px solid #999;padding:3px 5px;vertical-align:top}
+th{background:#e8e8f0}
+.k{white-space:nowrap;font-weight:bold}
+li{margin:1px 0}
+</style>
+<h1>Argus v0.0.11 PIVOT 遷移設計刀 REV2 — 執行摘要（2026-12-08，tip 74e3c52，全 docs）</h1>
+<p>owner 七令 F-1..F-7＋記錄令 F-7/F-8 逐項成文；取代 BASE §C.1/§C.4 邊界欄、§B.3 判定、§E.2、§G（其餘 BASE 為有效前提）。基線實跑：golden <b>44/44</b> <code>040c9591</code>（零漂移）＋對稱 <b>14</b>＋全盤 <b>1235+1</b>。</p>
+<table>
+<tr><th>令</th><th>判定</th><th>要點</th></tr>
+<tr><td class=k>F-1</td><td>重制</td><td>DECIDE 判定表（[G1]..[G7] 守衛互斥完備）；修 Missing×Skipped 重疊（加 ¬FLOW 析取）；<b>Extra artifact＝不在偏差型錄</b>（全稱否定不可表達＋型錄凍結＋Artifacts roll-up 已有家；閉世界條款 earn 條件登記）。</td></tr>
+<tr><td class=k>F-2</td><td>細分成文<br>型錄不動</td><td>四態配既有機構：未驗證=occurrence 綁定失敗（steps.py:783/1061-1072）、未執行=checks 族零呼叫（check_grammars 19 行）、無結果=三層律 tier-3/無載體（:578-611/:613-651）、不通過=tier-1/2 failed（:634-645）。<b>放置＝S2/S3 留 Unverified（+sub_state），S1/S4 歸驗證狀態平面</b>（S4≠偏差：契約要「跑驗證」不是「結果必綠」；done×failed 走摺疊/CC 面）。</td></tr>
+<tr><td class=k>F-3</td><td>粒度表＋配對律</td><td>平面×命題×載體四行；dataset declared 永不充 run 級證據；多執行＝最近前置載入視窗（真倉證：famC writing-skills seq8+seq12 雙載）；步驟看存在、收口看每窗；不可歸屬→S1，永不猜。含走查例。</td></tr>
+<tr><td class=k>F-4</td><td>宣稱不成立<br>→修正案</td><td>FACT：現行路徑<b>確屬註冊相依</b>（query.py:549-556 閘＋指紋雙通道）——零註冊腿照 BASE 必掛。修正＝generic 載體 <code>payload.name=="skill_view"</code>（events.py:82 閉集欄，零正則零 profile）。解析器最小階＝frontmatter name＋任意 H2 下編號清單＋驗證 token（實形：workspace-cleanup「## Procedure」／leetcode-coaching「## 教學循環」——詞表不入判據）。期末閘＝fixture+管線+ASSERT-1..4+<b>git-diff 零 profile 機械斷言</b>。SUFFICIENT-WITH-EXTENSION(1)。</td></tr>
+<tr><td class=k>F-5</td><td>分析畢，<br>不代裁</td><td>兩制全文規格化（A 超集投影：語法 Δ0；B b_scope 鍵：Δ1 鍵+C11+群定義入資料槽）；四域走查——僅 D1 flaky 雙綠域有差（A 2 列可追溯 vs B 1 列證據消失）；<b>既有腿零條可分辨</b>（需新 TC-12）。owner decides，截止 P1-刀3。</td></tr>
+<tr><td class=k>F-6</td><td>實跑產物</td><td>tip 跑 harness＋載體掃描逐腿表（digest/BEFORE 鍵名冊落檔）。<b>更正 BASE</b>：RE-PIN 候選＝{trap,famA,famB,famC,famE} 5 run 腿（famA/famC 系欠漏；famD 可證零動；evts/interp/listpage 腿零動）。byte-diff 屬刀1。PENDING owner 逐腿審。</td></tr>
+<tr><td class=k>F-7</td><td>裁決如儀</td><td>kanban＝<b>靜默註冊</b>：下架撤案、§E.1 步序4刪除；「S1-K1 自動除帳」<b>改寫為欠帳留帳（open·unfunded·superseded by pivot）</b>；K2＝取消實作≠債清；contract-vocab 落地為除帳條件句。</td></tr>
+<tr><td class=k>F-8</td><td>裁決如儀</td><td>定位句 v0.0.11 <b>期末統一換裝</b>；docs 一句版先行掛（STAGED）；§G-5 收帳。</td></tr>
+</table>
+<p><b>兩個放置裁決（本刀自決，隨檔呈裁）</b>：①Extra artifact 不入偏差型錄（[G7] 恆不發列）；②Unverified 不碎型錄——四態中僅「未執行/無結果」住 deviations[]，「未驗證/不通過」住驗證狀態平面。§G 縮為三問：X7、RE-PIN 批准、[skill] 段粒度。</p>
+<p>紅線自證：git diff 全 docs（本刀 4 檔）；ROADMAP/contracts/argus/web/collector/tests/BASE 檔零觸；探針全唯讀；opencc 新增內容僅餘 群/准 兩類歧義字（與 rev3/BASE 先例同，非簡體）。</p>

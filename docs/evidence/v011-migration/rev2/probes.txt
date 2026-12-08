@@ -1,0 +1,80 @@
+# pivot-migration REV2 probes — 2026-12-08 (tip 74e3c52, branch v0.0.10)
+# Design-time probes, all read-only; repo tables untouched.
+
+## P-R1 golden harness AT TIP (F-6 real run)
+python3 docs/evidence/v010-m2/golden_wire.py --root . --out /tmp/repin-golden
+golden ok: 44 responses
+GOLDEN-SHA256 040c9591ea148d9d01e537185b3b18ceb664c5a5613a0182fe98b81c3ea9b7df
+symmetry: 14 passed; full suite: 1235 passed, 1 skipped (53.85s)
+per-leg digests: leg_manifest.json (this dir)
+
+## P-R2 skill_view carrier scan over the 20 evts legs (F-6 + E.2 correction)
+carriers.txt (this dir). Legs CARRYING skill_view tool_call events:
+  evts-golden-trap-00 (fakeflow:plan @seq1)
+  evts-v0081-famA-00  (writing-plans@1, sdd@2, tdd@3)
+  evts-v0081-famB-00  (executing-plans@1)
+  evts-v0081-famC-00/01/02 (writing-plans@1, verification-before-completion@2,
+      writing-skills@8, writing-skills@12 — SAME SKILL TWICE in one run: F-3 witness)
+  evts-v0081-famE-00  (using-superpowers@1, sdd@2)
+NOT carrying: famA-01..05 / famB-01..05 / famE-01 (pagination tails of
+already-counted runs) and famD-00/01 (the only genuinely ZERO-carrier run).
+CORRECTION vs BASE P4 ("14 golden evts contain skill_view"): at tip 74e3c52 the
+count of DISTINCT corpus files containing the literal is 7; BASE's 14 counted
+copies across multiple evidence dirs. The RE-PIN candidate set therefore is
+{golden-trap, famA, famB, famC, famE} run-detail legs — famA/famC alone was
+an UNDERCOUNT (famB, famE, and the fakeflow trap also carry load events).
+
+## P-R3 detection-path verification (F-4a claim check)
+- argus/backend/query.py:549-556: _steps_projection gates on
+  store.latest_interpretation -> methodology; `if methodology is None:
+  return None, None` — NO registered profile => no step rail, no marker
+  extraction, regardless of skill_view events in the stream.
+- query.py:565-567: marker extraction applies ONLY registry fingerprint
+  regexes (sorted-adapter aggregate).
+- collector/skeleton.py:60-71: same law on the ingest side — markers are
+  found via runtimes_registry.fingerprints() only.
+- BUT: the canonical tool_call event itself (payload.name == "skill_view",
+  events.py:82 closed set {name, args_excerpt}) is NORMALIZED AND STORED for
+  every run independent of any profile (runtime-native, not profile-derived).
+  => Zero-registration gap: the EVENT FACT exists store-wide without
+  registration; the READ PATH that consumes it as skill detection does not.
+  F-4 design must add a profile-agnostic read surface keyed on
+  payload.name, not on any fingerprint.
+- argus/steps.py:923 `table = skill_steps.get(skill)`: registered skills get
+  the SKILL_STEPS table; unregistered => M3-style 'no detector' degradation.
+
+## P-R4 occurrence/verdict machinery line-pins (F-2 map)
+- occurrence rows built at steps.py:1061-1069 (in-memory; fields
+  check/command/worker/call/result/carriers/strength/seq/verdict/basis/summary);
+  grouping (check,command) at :1070-1072.
+- carrier enumeration steps.py:578-611 (_occurrence_carriers); empty carriers
+  -> verdict None — "缺資料 != pass AND != fail" (:586-588).
+- three-tier verdict law steps.py:613-651 (_outcome_verdict): tier1 exit_code!=0
+  -> failed (:634-635); tier2 status error/ok False -> failed (:644-645);
+  tier3 completed-no-grammar-hit -> not_observed + NOT_OBSERVED_BASIS (:649,
+  basis text law semantic-pipeline §11 family; steps.py:340-355 source law).
+- record status vocabulary steps.py:1008-1018 (passed/failed/not_observed/
+  partial; not_applicable never derived — needs requirement knowledge absent
+  from the event plane).
+- verification->artifact link: record links{step,artifacts}; token binding is
+  inferred-level via _target_tokens steps.py:783-789.
+
+## P-R5 window/pairing law (F-3 association keys)
+- steps.py:873-881 window_events: STRICTLY after marker event, up to the next
+  step-instance in the same worker stream — "marker 只定位" (semantic-
+  pipeline.md:217). Same-stream never-cross law: steps.py:716-722.
+- rev3 total order ⊑=(seq,plane,idx) + L-T1 strict-int pairing
+  (2026-12-08-argus-v0011-e1-sequences-rev3.md §1.2-1.3).
+
+## P-R6 self-made skill shapes readable in THIS environment (F-4b examples)
+/root/.hermes/skills/workspace-cleanup/SKILL.md: frontmatter name/description;
+  "## Procedure" numbered 1..6; step 6 literally "Verify after:" — the
+  generic-parser minimum shape (heading + ordered list item + verification
+  verb) is present verbatim in a ZERO-REGISTRATION (not in any Argus profile)
+  skill.
+/root/.hermes/skills/leetcode-coaching/SKILL.md: numbered "## 教學循環（…）"
+  1..6 — steps under a NON-English heading; a generic parser keyed only on
+  "Steps|Procedure" would MISS it => heading-agnostic numbered-list rule
+  needed (design §C.6).
+Neither skill is registered anywhere in Argus (no profile references them) —
+they are the zero-registration fixtures' real-world prototypes.
