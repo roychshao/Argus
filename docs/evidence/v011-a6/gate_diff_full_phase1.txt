@@ -1,0 +1,12 @@
+# GATE-DIFF — FULL Phase-1 A-knife span capture (authoritative endgate artifact)
+# span: 48341bf (v011-IMPL-PREP plan knife) ... HEAD-at-capture
+# base: 48341bff035499d6fde21ea261b7d7ab9d4e5db5
+# tip:  47d95e99f4d0a7e91e36803c0dbbc7204a1a85b0
+# captured: 2026-12-08T16:09:38Z (regenerated at the FINAL knife tip; the live pytest leg re-runs the same assertion against whatever HEAD is at run time)
+# command: git diff --name-only 48341bf...HEAD
+#
+# full touched-file count in span: 64
+# files touched under the registration + adapter trees in span:
+# (none)
+#
+VERDICT: PASS

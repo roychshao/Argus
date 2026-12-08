@@ -1,0 +1,167 @@
+# ARGUS v0.0.11 — A6 期末閘刀 ENDGATE LEDGER (plan §1-A6 / §3-A6)
+# Phase-1 END GATE. Base: dec990b (A5 settled merge). Branch: v0.0.11-a6.
+# Every acceptance item below is PASS/FAIL + evidence path. Marking discipline:
+# FACT = ran in this knife; PROPOSAL/UNVERIFIED flagged as such.
+
+== 0. FIRST COMMIT (F-A5-R1 closeout) ================================
+PASS  api.ts DeviationSource.contract_sha optional -> required per schema-spec
+      附錄 A (required: [window, contract_sha, evidence]); pin test extended
+      with 8 per-component requiredness legs (spec required:[] parsed from the
+      draft text vs the TS optional markers, field-by-field, both directions —
+      a widening OR an over-narrowing turns red).
+      Evidence: commit 437a58f; web/src/views/RunDetailA5.test.ts;
+      vitest 1043 -> 1051 (zero-loss + 8 declared), tsc 0, build OK.
+      Residual honesty note (from the A5 review): the derive layer can in
+      principle emit contract_sha=None for an Unverified row when the run's
+      tail window is an unanswered load (unverified_rows picks the tail
+      window). No shipped corpus path does this (a firing window always owns
+      a contract); the serializer-side guard is Z-R work, registered §6 below.
+
+== 1. ① SDD-FAMILY SKILL-CONTRACT MAPPING (six real files) ============
+Method: for each REAL SKILL.md (provenance: docs/evidence/v011-a6/sdd/
+PROVENANCE.md — fetched through the Hermes skill_view carrier, §5.2 FACT
+channel; the plugin skills dir is NOT reachable from this sandbox's
+filesystem), fake run events carry skill_view tool_call/tool_result pairs in
+the history-arm raw full-text shape (canonical excerpt truncated at 400 like
+the golden native form; full text rides the raw:// hop). Real pipeline
+(normalizer -> ingest -> storage -> RunDetail), TEST-mode entry = the two
+dark flags lit IN-PROCESS ONLY (both ship and stay OFF).
+Evidence legs: tests/test_v011_q_p6_e2e.py::test_sdd_row_pipeline_contract_face
+[6 params] + test_sdd_brainstorming_candidate_registered +
+test_sdd_family_deviation_face_when_contract_step_skipped.
+
+COVERAGE TABLE (shipped A2/Z-C-V4 classifier verdicts on the REAL texts — no
+class invented to flatter the table):
+
+  skill                              | parser class            | steps face
+  -----------------------------------+-------------------------+-----------
+  superpowers:subagent-driven-dev.   | no R0 candidate (steps  | not_observed
+  superpowers:executing-plans        |  ride H3 headings "###  | not_observed
+  superpowers:verification-before-   |  1./2./..", never an    | not_observed
+    completion                       |  ordered list; the 5    |
+  superpowers:test-driven-development|  gate steps sit INSIDE  | (iii-class:
+  superpowers:writing-plans          |  a fenced block)        |  zero-claim
+  -----------------------------------+-------------------------+-----------
+  superpowers:brainstorming          | class-(ii): 4-item list | not_established
+                                    | under H2 "First: What    | + candidates[]
+                                    | Do You Actually Know?"   |   1 row (4 items)
+                                    | (no closed-set signal -> | (NEVER enters
+                                    | honest uncertain)        |  absent verdicts)
+
+  Summary: 0 class-(i) / 1 class-(ii) / 5 no-claim. UNVERIFIED rows: 0 of 6
+  (every file readable through the carrier; the sha values in the legs are
+  over the TRANSCRIPTS, so they are carrier-pinned, not FS-pinned — honest
+  wording, per the research's own skill_view FACT channel).
+
+Deviation rows where a contract step is skipped — honest form: the six real
+files declare NO class-(i) rows to the shipped parser, so per REV5 §5-6 /
+§1 產物面 they MUST NOT (and do not) fire absence rows — the legs assert that
+absence (deviations key ABSENT for all six). The family's deviation MECHANISM
+is pinned separately and bound to real SDD-family DATA: a two-row class-(i)
+contract built from SKILL_STEPS transcription titles (the 43-row table read
+as plain data; zero registry query, the table itself untouched), step 1
+observed, step 2 skipped on a done terminal run -> Missing fires with
+sources[] (contract_sha = 64-hex, strength confirmed) + Unverified[not_
+executed] companion. Evidence: test_sdd_family_deviation_face_when_contract_
+step_skipped (GREEN).
+
+The gap this surfaces (registered, not patched): the 43-row SKILL_STEPS
+transcription remains the ONLY established-steps face for the superpowers
+family; the generic parser lands the real files at zero-claim/(ii). That is
+the SKILL_STEPS -> override-face retirement path of research §9, Phase-2
+territory; this knife touches neither argus/profiles/** nor
+argus/adapters/** (GATE-DIFF §4).
+
+== 2. ② GENERIC ZERO-REGISTRATION FIXTURE (rev2 §4.3) =================
+FIXTURE: tests/fixtures/skills/fake-user-skill/SKILL.md — ONE file:
+frontmatter name + "## Steps" with 2 numbered entries + 步驟2 pytest token.
+Zero profile, zero adapter, zero maps/check_grammars row (static scan pin:
+test_zero_registration_static_scan, GREEN).
+  ASSERT-1 skill_contracts[] present, detected_via=event, declared_via=absent,
+           contract_sha256 == sha(raw full text)            PASS
+  ASSERT-2 steps 2 列 (derive plane, class-(i) established) + Unverified
+           sub_state=not_executed 發列 with sources[]        PASS
+           (wire-face note: skill_contracts.steps_status stays
+           "not_observed" — the contract-aware wire enrichment rides the
+           Z-R flip BY FROZEN DESIGN, skill_def.py module docstring; not a
+           FAIL, registered in §6)
+  ASSERT-2b honest DET arm: no registered detector for unregistered steps ->
+           NO Missing/Skipped fires; not_observed notes degrade per law     PASS
+  ASSERT-3 methodology == unrecognized while the skill face lights (三態
+           不坍潰, TC-4 姊妹)                                               PASS
+  ASSERT-4 full chain + deviations[] visible with sources[]                  PASS
+  TC-6     cross-runtime declared-only (origin=historical_import, foreign
+           dataset, [skill] section): declared_via=present ∧
+           detected_via=not_observed ∧ deviations key ABSENT (no carrier)    PASS
+
+== 3. ③④ TC-7 SHUFFLED REPLAY — BYTES EQUAL ON BOTH SURFACES ==========
+PASS  generic fixture: two stores, shuffled ingest order -> RunDetail
+      json.dumps(sort_keys=True) byte-identical incl. both lit keys
+      (test_assert4_tc7_generic_shuffled_replay_bytes_equal).
+PASS  SDD mapping corpus: same law per all six real-file runs, seed 11
+      (test_tc7_sdd_shuffled_replay_bytes_equal[6 params]).
+PASS  derive plane (deviation rows) 3-seed shuffle invariance on the
+      class-(i) corpus (test_tc7_derive_plane_corpus_shuffle_invariant).
+
+== 4. GATE-DIFF (owner: 必須自動化斷言 not prose) =====================
+PASS  COMMITTED ASSERTION: tests/test_v011_q_p6_e2e.py::
+      test_gate_diff_profiles_adapters_zero_touch runs
+      `git diff --name-only dec990b...HEAD` in a subprocess and asserts ZERO
+      intersection with argus/profiles/** + argus/adapters/**; fails loudly
+      when git is unavailable (no silent prose-pass).
+      LIMITATION (honest, stated in the leg docstring too): the leg's span
+      = THIS knife's commits (plus any later branch commits). The
+      authoritative FULL-Phase-1 capture rides as an artifact:
+      docs/evidence/v011-a6/gate_diff_full_phase1.txt — span
+      48341bf (IMPL-PREP plan knife) ... tip at capture (the capture file's
+      own count line is authoritative for the roster size), registration/
+      adapter trees: (none), VERDICT: PASS — and a second live
+      leg re-runs the same zero-intersection assertion over that full span
+      at every board run
+      (test_gate_diff_full_phase1_capture_is_on_disk_and_clean).
+      Design-failure clause (plan §1-A6 風險欄): an offender row turns the
+      leg RED and escalates as-is — not patched around.
+
+== 5. GATES ==================================================================
+board       1480 passed + 3 skipped + 1 xfailed (baseline 1484 zero-loss)
+            + 31 NEW declared legs (collect 1484 -> 1515) — disk-TMPDIR
+golden      44/44, aggregate 040c9591ea148d9d... == pinned (dark payloads
+            famA/famC byte-identical; both new keys zero hits in wire dumps)
+G-sym       14 passed ORIGINAL (fakeflow/fake-runtime; anti-plugin law P-095)
+G-nobranch  source pins inside the suites: skill face zero methodology vocab
+            / zero fingerprints; deviations zero identity-plane reads (GREEN)
+e2e trio    78 passed + 1 skipped (pre-existing), run ONCE for the record
+vitest      1051 = 1043 baseline + 8 requiredness legs (zero-loss)
+tsc/build   clean (api.ts touched: types + dist OK)
+opencc      all CJK added lines in the knife span: zero simplified-side chars
+LIMIT-1     re-verify: `grep -rn "task_n|Task N" argus/deviations.py
+            argus/windows.py` -> 0 hits; form-2 arm is literal `return False`
+            + COVERAGE_UNDECIDED_MARKER on file; pytest legs
+            test_limit1_mapping_vocabulary_grep_zero +
+            test_limit1_form2_is_literal_false_with_undecided_marker GREEN
+LIMIT-3     wording unchanged everywhere: "verified for Latin word-boundary
+            corpus; CJK pending" (Z-C V4 amendment landed; the LIMIT-3 措辭
+            stays per plan — the CJK pending phrase is NOT retired)
+LIMIT-4     X7 untouched (grep b_scope argus/ -> 0 hits), RE-PIN absent
+            (flags ship off; golden byte-stable), both surfaces dark
+Z-R status  STILL DARK: the live full-text carrier is absent (F-A1-R1:
+            live-arm raw twin carries the 400-char-capped excerpt; Z-CAR is
+            ordered BEFORE any flip). Both wire flags stay False in this
+            knife; the lit faces are proven in-process only.
+
+== 6. REGISTERED, NOT PATCHED (handoffs) ======================================
+H-1  Z-R flip protocol: contract-aware steps_status/declared_steps/candidates
+     enrichment of the skill_contracts wire rows + the serializer guard for
+     the None-contract_sha tail-window edge (§0 residual) — one owner knife.
+H-2  SKILL_STEPS 43-row -> override-face demotion (research §9) needs either
+     class-(i)-compatible SKILL.md edits upstream or an explicit override
+     merge rule — Phase-2 data work, zero mechanism gap.
+H-3  Cross-runtime skill-load carriers beyond Hermes (research §5.3-4):
+     UNVERIFIED, unchanged by this knife (TC-6 proves the declared arm).
+
+== 7. Q-P6 VERDICT (owner question, one line) ================================
+PASS — 自建 Skill 不需修改核心或預先註冊即可觀察: a skill that exists in no
+profile, adapter, maps file, or declaration is detected, contract-parsed,
+stepped, sha-pinned, deviation-surfaced and replay-deterministic end-to-end
+through the shipped pipeline, with the registration/adapter trees provably
+zero-touched by the gate knife that proves it.
