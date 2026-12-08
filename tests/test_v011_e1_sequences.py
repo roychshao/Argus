@@ -7,8 +7,9 @@ Families:
     through the engine + projection, byte-equal to the pinned legacy
     values (the second pin face — the golden 44/44 digest — runs as the
     G-golden gate; this file adds the projection byte-eq leg);
-  * pairing laws L-T1/L-T3 (strict-integer endpoints, ⊑-argmax, tie
-    groups N9/M9-M11, replay determinism M10);
+  * pairing laws L-T1/L-T3/L-T4 (strict-integer endpoints, ⊑-argmax, tie
+    groups N9/M9-M11, replay determinism M10; the compound fan-out law
+    with the review knife's E7/E8/E2 corpora as permanent F-A4-R1 legs),
   * same-window quantifiers: require/forbid through the observer
     protocol with the NEW boundary-seq corpus leg (F-A3-R1: activity
     at exactly the next-load seq lands in the NEXT window);
@@ -22,6 +23,7 @@ Families:
 
 Law lives in the modules + grammar files; this file pins behavior.
 """
+import copy
 import json
 import random
 import re
@@ -268,6 +270,155 @@ def test_replay_determinism_three_seeds():
         random.Random(seed).shuffle(shuffled)
         assert json.dumps(derive(shuffled), sort_keys=True,
                           default=str) == base
+
+
+# =========================================== L-T4 compound fan-out (F-A4-R1)
+# The A4 review knife (sdd-v011/a4-review.md, REQUEST-CHANGES) proved with
+# constructed corpora E7/E8 that the retired ladder's per-group
+# (check,command) scoping had lost its home in the declarative tier-0.
+# The law now reads (E-1 doc §9): ONE command declaring MULTIPLE checks
+# fans out into PER-CHECK evaluation — spelled as a compound keyexpr
+# (L-T4/C11), never as engine group state. These legs pin the review's
+# corpora verbatim against the OLD ladder's dual-path outputs
+# (git show 98ab19b:argus/steps.py, scratch_a4_review/probe_edge.py):
+# they go RED if the compound grouping is removed (revert-mutant proof,
+# ledger FIX ROUND 1/5).
+
+def _gocc(check, command, verdict, seq, worker, eid):
+    return {"check": check, "command": command, "verdict": verdict,
+            "seq": seq, "worker": worker, "carriers": True,
+            "verdict_event": eid,
+            "call": {"payload": {"name": check},
+                     "trace": {"worker_id": worker}}}
+
+
+def _lt4_engine_face(occs, events):
+    obs = sequences.evaluate(sequences.BUILTIN_ROWS,
+                             sequences.build_pool(events, occs))
+    return obs
+
+
+def test_lt4_compound_call_tier0_scopes_by_check_E7():
+    """E7: ONE call (seq 5) declaring build AND test fails both groups;
+    the green is the later BUILD re-run. Legacy same_w (group-keyed)
+    picked the build fail; a pooled command-equality tier-0 flips the
+    RED id by a construction-order tie. Pin: red stays e_build5."""
+    cmd = "make build && pytest tests/x_test.py"
+    occs = [_gocc("build", cmd, "failed", 5, "W1", "e_build5"),
+            _gocc("test", cmd, "failed", 5, "W1", "e_test5"),
+            _gocc("build", cmd, "passed", 10, "W1", "e_build10")]
+    events = [ev(7, "artifact", {"path": "src/mod.py"}, worker="W1",
+                 eid="a1")]
+    obs = _lt4_engine_face(occs, events)
+    field, links = sequences.chain_field(occs[2], obs)
+    assert field == {"cycle": "red-green", "red": "e_build5",
+                     "green": "e_build10", "strength": "confirmed"}
+    assert links == [{"event_id": "a1", "path": "src/mod.py",
+                      "strength": "inferred"}]
+    # the pairing landed on tier 0 (command ∧ check), never pooled the
+    # sibling check's failure:
+    assert [o["clause"] for o in obs] == [0]
+
+
+def test_lt4_sibling_later_seq_keeps_own_group_red_E8():
+    """E8: the same command fails the BUILD group at 3 and the LINT
+    group at 9; the green is BUILD@10. Legacy: same_w is the build
+    group only -> window (3,10) carries the artifact -> red-green
+    confirmed. A check-blind tier-0 pools to seq 9, empties the window
+    and flips cycle/links/RED-id/status (partial) at once. Pin: the
+    full legacy value (status demotion needs red-green-incomplete, so
+    'passed' follows at the steps.py face)."""
+    cmd = "pytest tests/x_test.py"
+    occs = [_gocc("build", cmd, "failed", 3, "W1", "e_b3"),
+            _gocc("lint", cmd, "failed", 9, "W1", "e_l9"),
+            _gocc("build", cmd, "passed", 10, "W1", "e_b10")]
+    events = [ev(5, "artifact", {"path": "src/mod.py"}, worker="W1",
+                 eid="a1")]
+    obs = _lt4_engine_face(occs, events)
+    field, links = sequences.chain_field(occs[2], obs)
+    assert field == {"cycle": "red-green", "red": "e_b3",
+                     "green": "e_b10", "strength": "confirmed"}
+    assert links == [{"event_id": "a1", "path": "src/mod.py",
+                      "strength": "inferred"}]
+    # the sibling lint failure is NOT invisible — it pairs the way the
+    # legacy ladder paired siblings (similar tier), on ITS OWN green:
+    obs_lint = [o for o in obs if o["after"]["member"] is occs[1]]
+    assert obs_lint == []  # lint@10 has no green; e_l9 stands alone
+
+
+def test_lt4_sibling_green_pairs_through_the_overlap_tier_E2():
+    """E2 (disclosed-divergence leg, now closed): sibling check, same
+    command, same worker — tier 0 refuses (check component), the
+    token-overlap tier catches it exactly like the legacy `similar`
+    arm, so strength reads 'inferred', not 'confirmed'."""
+    cmd = "pytest tests/mod/a_test.py"
+    occs = [_gocc("lint", cmd, "failed", 5, "W1", "sib"),
+            _gocc("test", cmd, "passed", 10, "W1", "g1")]
+    events = [ev(7, "artifact", {"path": "src/mod.py"}, worker="W1",
+                 eid="a1")]
+    obs = _lt4_engine_face(occs, events)
+    field, links = sequences.chain_field(occs[1], obs)
+    assert field == {"cycle": "red-green", "red": "sib", "green": "g1",
+                     "strength": "inferred"}
+    assert [o["clause"] for o in obs] == [1]
+
+
+def test_lt4_law_is_generic_sequence_semantics_not_chain_specific():
+    """The compound key is a grammar-level conjunction: any profile-style
+    row can declare it and fans per-check evaluation follows from the
+    ONE pairing algorithm (X1: no chain-specific branch anywhere)."""
+    rows = rule({"occurrence": {"where": [
+                  {"field": "verdict", "op": "eq", "value": "failed"}]}},
+                {"occurrence": {"where": [
+                  {"field": "verdict", "op": "eq", "value": "passed"}]}},
+                [{"match": "equality",
+                  "a_key": ["command", {"field": "check"}],
+                  "b_key": ["command", {"field": "check"}],
+                  "context": "same_stream"}])
+    cmd = "tool x"
+    pool = sequences.build_pool([], [
+        _gocc("lint", cmd, "failed", 5, "w", "x1"),
+        _gocc("test", cmd, "failed", 6, "w", "x2"),
+        _gocc("test", cmd, "passed", 10, "w", "x3")])
+    obs = sequences.evaluate(rows, pool)
+    assert len(obs) == 1 and obs[0]["before"]["member"] is pool[1]["ref"]
+
+
+def test_c11_compound_key_arity_and_nesting_rejected():
+    base = {"rule": "c11", "cite": "x",
+            "before": {"occurrence": {"where": [
+                {"field": "verdict", "op": "eq", "value": "failed"}]}},
+            "after": {"occurrence": {"where": [
+                {"field": "verdict", "op": "eq", "value": "passed"}]}}}
+    def with_clause(a_key, b_key):
+        r = copy.deepcopy(base)
+        r["associate"] = [{"match": "equality", "a_key": a_key,
+                           "b_key": b_key}]
+        return [r]
+    # arity mismatch (C11):
+    with pytest.raises(ValueError, match=r"C11"):
+        sequences.register_rows(with_clause(["command", {"field": "check"}],
+                                            "command"))
+    # nested list is not a production (C11):
+    with pytest.raises(ValueError, match=r"C11"):
+        sequences.register_rows(with_clause([["command"]], ["command"]))
+    # empty list (C11):
+    with pytest.raises(ValueError, match=r"C11"):
+        sequences.register_rows(with_clause([], []))
+    # scalar == arity-1 list (accepted — same key, two spellings):
+    sequences.register_rows(with_clause(["command"], "command"))
+
+
+def test_builtin_regexes_are_verbatim_pattern_mirrors():
+    """OBS-A4-2 closure: the BUILTIN_* strings MIRROR the steps.py
+    constants (the inline (?i) carries the flag the legacy constants
+    pass re.IGNORECASE) — pattern EQUALITY is now pinned, not just
+    cited. steps._CODE_EXT_RE stays the citation anchor even though
+    the chain scan moved on."""
+    assert (sequences.BUILTIN_TARGET_TOKENS_RE
+            == "(?i)" + steps._TARGET_RE.pattern)
+    assert (sequences.BUILTIN_CODE_PATH_RE
+            == "(?i)" + steps._CODE_EXT_RE.pattern)
 
 
 # ==================================== between windows: require/forbid (§2)

@@ -47,8 +47,16 @@
 <occurrence-field> ::= "check" | "verdict" | "worker" | "binding_strength"
 
 <clause>       ::= { "match" : "equality" | "overlap" ,
-                     "a_key" : <keyexpr> , "b_key" : <keyexpr> ,
+                     "a_key" : <keyexpr> | <keyexpr-list> ,
+                     "b_key" : <keyexpr> | <keyexpr-list> ,
                      [ "context" : "same_stream" | "any" ] }
+<keyexpr-list> ::= "[" <keyexpr> , { "," <keyexpr> } "]"
+                 ; compound identity key (L-T4): a clause over a list
+                 ; is the CONJUNCTION of its component matches —
+                 ; equality: every component pair set-equal; overlap:
+                 ; every component pair intersects. Components are
+                 ; <keyexpr> (lists never nest). Both sides must carry
+                 ; the same arity (C11).
 <keyexpr>      ::= "command"
                  | "field" ":" <field-path>
                  | { "tokens" : <regex> , [ "from" : "command" ] }
@@ -96,3 +104,11 @@
 ; C10 rule-level cite REQUIRED (law source, one string); field-level cite
 ;     optional. No production takes a bare regex outside <field-match> /
 ;     <keyexpr> — methodology words live ONLY in these data slots (X3 law).
+
+; C11 a_key/b_key are EITHER both scalar <keyexpr> or <keyexpr-list>s of
+;     the SAME arity (a scalar reads as arity 1); mismatched arity or a
+;     nested list = registration ValueError (the L-T4 compound-key
+;     conjunction law: "one call declaring multiple checks fans out
+;     into per-check evaluation" is spelled as a DATA key, never as an
+;     engine-internal group scope — methodology-free by construction,
+;     X3 law; the law text lives in the E-1 doc, cite-only here).

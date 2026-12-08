@@ -19,6 +19,12 @@ Law anchors (cite-only, §9 discipline — this module restates no law):
     window membership reuses ``argus/windows.in_window`` (L-T2 — ⊑ plays
     NO role in window semantics; a between window is the half-open form
     {seq_lo: seq(A)+1, seq_hi: seq(B)} evaluated by that ONE test).
+  * compound fan-out law (L-T4, A4 fix round 1): a clause over a
+    <keyexpr-list> is the conjunction of its component matches (C11);
+    the chain row's tier-0 key is (command ∧ check) because the legacy
+    deriver's per-group scoping must stay a DATA key, not engine state
+    (E-1 doc §9; corpora E7/E8 are its permanent regression legs in
+    tests/test_v011_e1_sequences.py).
   * association ladder candidate/supported (rev3 §2.3; confirmed is
     UNREACHABLE by pure sequence grammar — no production issues it).
   * legacy wire-vocabulary alias map (rev3 §2.4, FROZEN): the retired
@@ -272,6 +278,17 @@ def _keyexpr_values(m, kx):
 
 
 def _clause_ok(a, b, clause):
+    if isinstance(clause["a_key"], list) or isinstance(clause["b_key"],
+                                                       list):
+        # L-T4 compound identity key (C11 guarantees equal arity):
+        # the clause holds iff EVERY component match holds — a generic
+        # conjunction over pool members only; no group state enters the
+        # engine, the key lives in the row data (X3 law).
+        for kx_a, kx_b in zip(clause["a_key"], clause["b_key"]):
+            if not _clause_ok(a, b, {**clause, "a_key": kx_a,
+                                     "b_key": kx_b}):
+                return False
+        return True
     ka = _keyexpr_values(a, clause["a_key"])
     kb = _keyexpr_values(b, clause["b_key"])
     if clause["match"] == "equality":
@@ -597,6 +614,15 @@ def _check_one_rule(entry, at, roster):
             raise ValueError(f"{cat}: context ∈ same_stream|any")
         for side in ("a_key", "b_key"):
             _check_keyexpr(cl[side], f"{cat}.{side}")
+        # C11 (L-T4): scalar reads as arity 1; both sides must carry
+        # the same arity for the componentwise conjunction to be a
+        # total key.
+        _na = len(cl["a_key"]) if isinstance(cl["a_key"], list) else 1
+        _nb = len(cl["b_key"]) if isinstance(cl["b_key"], list) else 1
+        if _na != _nb:
+            raise ValueError(f"{cat}: a_key/b_key arity mismatch "
+                             f"({_na} vs {_nb}) — compound keys pair "
+                             "componentwise (C11)")
 
 
 def _check_endpoint(node, at):
@@ -711,6 +737,19 @@ _active_roster = [DEFAULT_ROW_ROSTER]
 
 
 def _check_keyexpr(kx, at):
+    if isinstance(kx, list):
+        # <keyexpr-list> (L-T4 compound key, C11): components are
+        # plain <keyexpr> — lists never nest; arity parity is a
+        # clause-level check in _check_one_rule.
+        if not kx:
+            raise ValueError(f"{at}: a <keyexpr-list> needs >= 1 "
+                             "component (C11)")
+        for j, comp in enumerate(kx):
+            if isinstance(comp, list):
+                raise ValueError(f"{at}[{j}]: nested <keyexpr-list> is "
+                                 "not a production (C11)")
+            _check_keyexpr(comp, f"{at}[{j}]")
+        return
     if isinstance(kx, str):
         if kx != "command":
             raise ValueError(f"{at}: the only bare keyexpr string is "
@@ -813,14 +852,23 @@ BUILTIN_CODE_PATH_RE = (
 # example (modulo that nail and the regex literals the anchor law
 # allows) is pinned in tests/test_v011_e1_grammar_selfcheck.py.
 #
-# associate tier order mirrors the deleted ladder (L-T1/L-T3):
-#   [0] command EQUALITY, same stream     (legacy same_w — :1125-1127)
-#   [1] target-token OVERLAP, same stream (legacy similar — :1131-1136)
+# associate tier order mirrors the deleted ladder (L-T1/L-T3/L-T4):
+#   [0] command∧check EQUALITY, same stream (legacy same_w — :1125-1127;
+#       the retired deriver iterated groups keyed by (check,command), so
+#       the tier was group-scoped by construction — the compound key is
+#       that scoping's declarative home, L-T4: one command declaring
+#       multiple checks fans out into per-check evaluation)
+#   [1] target-token OVERLAP, same stream (legacy similar — :1131-1136;
+#       sibling checks pair HERE, exactly where the legacy ladder put
+#       them, never in tier [0])
 #   [2] target-token OVERLAP, any stream  (legacy cross∩overlap :1137-42)
 #   [3] command EQUALITY, any stream      (legacy cross∩equality; the
 #       deleted pool was the union with one max — first-satisfied-tier
 #       semantics here, equivalence-scope note in
-#       sdd-v011/a4-report.md (the knife report, retirement note)
+#       sdd-v011/a4-report.md (the knife report, retirement note;
+#       union-max edge corrected as provably unreachable — an
+#       equality-compatible candidate's token set always equals the
+#       green's, so it lands in tier [2] too: E-1 doc §9.2)
 BUILTIN_ROWS = register_rows([{
     "rule": _CHAIN_RULE_ID,
     "before": {"occurrence": {"where": [
@@ -828,7 +876,9 @@ BUILTIN_ROWS = register_rows([{
     "after": {"occurrence": {"where": [
         {"field": "verdict", "op": "eq", "value": "passed"}]}},
     "associate": [
-        {"match": "equality", "a_key": "command", "b_key": "command",
+        {"match": "equality",
+         "a_key": ["command", {"field": "check"}],
+         "b_key": ["command", {"field": "check"}],
          "context": "same_stream"},
         {"match": "overlap",
          "a_key": {"tokens": BUILTIN_TARGET_TOKENS_RE, "from": "command"},

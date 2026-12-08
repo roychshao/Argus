@@ -22,7 +22,10 @@ examples:
               - { field: verdict, op: eq, value: passed }
               - { field: row_hit, op: eq, value: test-observed, cite: "check_grammars.TEST_OBSERVED_PATTERN" }
         associate:
-          - { match: equality, a_key: command, b_key: command, context: same_stream }
+          - { match: equality,
+              a_key: [command, { field: check }],
+              b_key: [command, { field: check }],
+              context: same_stream }
           - { match: overlap,
               a_key: { tokens: '(?:^|\s)(?P<p>[\w./@+-]*/(?:test_|tests?/|spec_|conftest)[\w./@+-]*|[\w./@+-]*[/\\](?:tests?|spec)[\\/\w.-]*|[\w./@+-]+\.(?:py|js|jsx|ts|tsx|rs|go|java|rb))(?=\s|$)', from: command },
               b_key: { tokens: '(?:^|\s)(?P<p>[\w./@+-]*/(?:test_|tests?/|spec_|conftest)[\w./@+-]*|[\w./@+-]*[/\\](?:tests?|spec)[\\/\w.-]*|[\w./@+-]+\.(?:py|js|jsx|ts|tsx|rs|go|java|rb))(?=\s|$)', from: command },
