@@ -1,0 +1,67 @@
+Argus v0.0.11 E-1-sequences-rev2 — live-schema probes @ 490c93d (2026-12-08)
+Throwaway in-process reads only (fixture JSON + grep of live code); zero residue.
+
+== P-A golden-fixture payload-shape probe ==
+$ python3 walk of docs/evidence/v011-tdd-rev/golden/evts-*.json (20 files)
+  total canonical events probed: 87
+  envelope keysets: {event_id,kind,occurred_at,payload,seq,source,trace} x60;
+    same + metadata x27                      # metadata optional == events.py:187
+  observed kinds & payload keys (all ⊆ events.py:76-86 closed sets):
+    tool_call      {args_excerpt,name}        x40
+    tool_result    {name,ok,text_excerpt}     x27
+    message        {role,text}                x8
+    run_started    {title}                    x6
+    run_status     {status}                   x6
+  NOT exercised by goldens: artifact / worker_spawned / stage_marker /
+    worker_status -> shapes anchored via dataclass (events.py:76-86) + real
+    builders: tests/test_backend_api.py:483-495 (worker_spawned {goal_excerpt,
+    model}, worker_status {status}), tests/test_collector_skeleton.py:169
+    (artifact), artifacts_grammar.py:40-47 (ARTIFACT_TOOLS production face).
+
+== P-B seq determinism ==
+$ grep -n "canonical_run_seq\|seq-conflict" argus/backend/storage.py
+  :150 CREATE UNIQUE INDEX canonical_run_seq  (run_id, seq UNIQUE -> total,
+       tie-free order per run)
+  :448 'seq-conflict' honest refusal on slot collision (replay-safe)
+$ grep -n "_assign_seq\|Ruling R4" argus/backend/importer.py
+  :251 _assign_seq; :46 "Ruling R4 — seq assigned here per run_id over ALL
+       of the run's events"   # clock never orders; seq is the fact-stream order
+
+== P-C command is a derived field, not a schema field ==
+  tool_call payload = {name, args_excerpt} ONLY (events.py:82). The command
+  string materializes via _call_command (steps.py:438-476): row-twin
+  tool_calls[].function.arguments -> event-shape twin payload.args_excerpt ->
+  canonical args_excerpt; None when no structured command exists, and such a
+  call is NEVER a verification candidate (:1045-1046, 不抽不猜 docstring :444).
+  Scene builder confirms the live arm's shape: args_excerpt == json
+  {"command": ...} (tests/test_v0071_verification.py:110-111).
+
+== P-D worker_spawned carries child identity in TRACE, not payload ==
+  collector/mapper.py:255  return [self._event("worker_spawned",
+      "subagent_start", str(child), kw, ...)]
+  _event():310-314         worker kw absent -> trace["worker_id"] = session_id
+                           (== child id here); :316-318 parent_worker_id
+  => spawn->work association key = trace.worker_id equality, live-arm FACT;
+     historical arm same-shape via normalizers/hermes.py:454 (_owner_ctx trace).
+     worker_id cross-runtime availability stays UNVERIFIED (X4 carry-over).
+
+== P-E the golden wire corpus NEVER exercises the red->green chain ==
+$ python3 walk of golden legs containing "tdd":
+  run-v0081-famB.json /verifications[0]: command "make task-done", check build,
+    status not_observed, tdd {"cycle":"none","red":null,"green":null,
+    "strength":"confirmed"}
+  run-v0081-famC.json /verifications[0]: command "pytest tests/test_sdd.py",
+    check test, status not_observed, tdd same cycle-none shape
+  => the only tdd legs ON THE WIRE GOLDENS pin cycle=none; red-green semantics
+     live in the pytest corpus (baseline.txt §4). X1 byte-replication pin must
+     cite BOTH faces (design doc §5.3/§6.3).
+
+== P-F occurrence table = the shared substrate (X1 anchor) ==
+  steps.py:1061-1068: every occurrence row {check,command,worker,call,result,
+    carriers,strength,seq(=call.seq :1064),verdict,basis,summary,verdict_event
+    (result id when carriers, else call id :1066-1067)}
+  :1102-1104 record status = LAST ANSWERED occurrence (:1102 answered = carrier-
+    bearing)  :1131 red = max(seq) over first non-empty tier (:1113-1130)
+  :1139 window strict-open: red.seq < a.seq < green.seq
+  :779/:863/:1036 trace.worker_id or root(run_id) fallback — degradation law
+  :1123 empty-token gate: g_tokens and ... (similarity never guesses from {})

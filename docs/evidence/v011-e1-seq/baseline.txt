@@ -1,0 +1,38 @@
+Argus v0.0.11 E-1-sequences-rev2 DESIGN knife — fresh baseline runs @ 490c93d (2026-12-08)
+Owner brief: probe real schemas + run golden harness once as baseline proof; the
+legacy red->green semantics this design must subsume ride the wire goldens AND
+the pytest corpus (see probes.txt P-E — the golden tdd legs all read cycle=none).
+
+== 1. WIRE GOLDEN (harness docs/evidence/v010-m2/golden_wire.py) ==
+$ python3 docs/evidence/v010-m2/golden_wire.py --root . --out /tmp/golden-e1rev
+  golden ok: 44 responses -> /tmp/golden-e1rev
+  GOLDEN-SHA256 040c9591ea148d9d01e537185b3b18ceb664c5a5613a0182fe98b81c3ea9b7df
+  == 44/44 legs; aggregate == K1-fix1 current-state pin (zero drift expected for
+  a docs-only tip; the re-run PROVES it). tdd-field legs transcribed to
+  golden/ here (run-v0081-famB.json, run-v0081-famC.json).
+
+== 2. SYMMETRY SUITES ==
+$ python3 -m pytest tests/test_extensibility_fake_runtime.py \
+      tests/test_extensibility_fake_methodology.py -q
+  14 passed        GREEN (roster pins :181/:377 untouched — E-1 design-only)
+
+== 3. FULL SUITE ==
+$ python3 -m pytest -q
+  1235 passed, 1 skipped in 71.39s   == TDD-rev baseline state, zero loss.
+
+== 4. LEGACY CHAIN CORPUS QUOTE (X1 prior art, tests/test_v0071_verification.py)
+   four pinned event tables, lines 257-335 (Scene builder :75-120):
+  :257 test_red_green_chain_same_worker_with_event_ids
+       call(1 pytest) / result(2 ec=1) / artifact(3 src/calc.py) /
+       call(4 pytest) / result(5 ec=0 "1 passed")
+       -> tdd == {cycle red-green, red e2, green e5, strength confirmed}
+          + links.artifacts [{e3, src/calc.py, inferred}]
+  :279 test_cross_worker_chain_breaks_inferred
+       same shape, workers w1/w2 split -> cycle red-green-incomplete,
+       strength inferred, record status partial
+  :300 test_no_change_evidence_chain_incomplete
+       no artifact between -> red-green-incomplete + inferred + partial
+  :317 test_similar_command_chain_is_inferred
+       cmd drift "-x" tail -> 2 records; green record cycle red-green,
+       strength inferred, red e2 REUSED across records (binding never
+       consumes — design doc §3.3 FACT anchor)
