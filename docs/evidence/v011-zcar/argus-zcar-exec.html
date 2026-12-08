@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<title>Argus Z-CAR — Full-Text Carrier Evaluation (EXEC)</title>
+<style>
+ body{font-family:"Noto Sans CJK TC","PingFang TC",sans-serif;background:#0d1117;color:#e6edf3;
+      margin:0;padding:34px 46px;font-size:13.5px;line-height:1.55}
+ h1{color:#79c0ff;font-size:21px;border-bottom:2px solid #30363d;padding-bottom:8px}
+ h2{color:#d2a8ff;font-size:16px;margin-top:26px}
+ code,.mono{font-family:"JetBrains Mono",monospace;background:#161b22;color:#a5d6ff;
+      padding:1px 5px;border-radius:4px;font-size:12px}
+ table{border-collapse:collapse;width:100%;margin:10px 0}
+ th,td{border:1px solid #30363d;padding:6px 9px;text-align:left;vertical-align:top}
+ th{background:#161b22;color:#7ee787}
+ .kill{color:#ff7b72;font-weight:700}.ok{color:#7ee787;font-weight:700}
+ .pick{background:#1c2a1e}
+ .law{color:#ffa657}
+ .verdict{border:2px solid #7ee787;border-radius:8px;padding:12px 16px;background:#161b22;
+      margin-top:22px}
+ .meta{color:#8b949e;font-size:11.5px}
+</style></head><body>
+<h1>Argus v0.11 · Z-CAR 技術方案評估刀 — 全文載體（DESIGN ONLY, 12/09）</h1>
+<p class="meta">tip c1cd0d6 · branch v0.0.10 · docs-only：零代碼 / 零 contracts / 零 web ·
+探針=docs/evidence/v011-zcar/carrier_probe.py（ALL GREEN, exit 0）·
+設計檔=docs/superpowers/plans/2026-12-09-argus-zcar-carrier.md</p>
+
+<h2>判定 1 — 400 截斷住在哪裡：<span class="ok">寫家手筆（writer choice）</span>，非 schema 限制、非儲存設計</h2>
+<table>
+<tr><th>層</th><th>事實（實跑佐證）</th></tr>
+<tr><td>collector mapper</td><td><code>TOOL_RESULT_CAP=400</code> 在 emit 前截斷（mapper.py:75/:245）——
+全文在手的證據：同函數 artifact 支線已用 RAW args 豁免先例（:223-228）</td></tr>
+<tr><td>door</td><td>live 列的 raw twin＝<b>收到的事件本體</b>（ingest.py:253-256；
+探針實證 <code>twin == event</code>，持久 raw 臉＝400B）→ 截斷發生在<b>進門之前</b></td></tr>
+<tr><td>事件 schema</td><td><code>text_excerpt</code> 無 maxLength（openapi:555）；
+3,646B 腿經真 HTTP 門 <b>200、兩面全量</b>（LEG 3(d)）→ 現行契約本就容全文</td></tr>
+<tr><td>history 臂</td><td>同一張 raw 表、native twin verbatim 全文（3,598B 臉、
+sha==全文 pin ✓，LEG 2）——<b>兩臂寫同一 store，差在取材點</b></td></tr>
+<tr><td>欠帳磁盤坐實</td><td>live pin <code>7626a0ba…</code> ≠ 全文 <code>2befe7fc…</code>（LEG 1）</td></tr>
+</table>
+
+<h2>判定 2 — 方案表（kill-on-arrival ＋法源）</h2>
+<table>
+<tr><th>選項</th><th>裁定</th><th>violated 律／備註</th></tr>
+<tr class="pick"><td><b>B1</b> 雙臂寫家 tool-kind 全文規則<br>
+<span class="meta">skill_view 的 tool_result → text_excerpt＝原文（繞 _norm）；其餘零變</span></td>
+<td class="ok">推薦（單刀 Z-CAR-IMPL）</td>
+<td>零紅線：閉集欄位/R-G/openapi/存儲設計全不動；先例＝ARTIFACT_TOOLS 按
+tool-name 條件化雙臂規則（資料忠度規則，非方法論分支）；
+golden 語料 call-only（10 call/0 result）且全程不經 mapper→digest 天然不動；
+board 13 個 result face ≤67B→零位移；代價＝該 kind 的 wire 面孔變長＋storage-policy 一句措辭 amend</td></tr>
+<tr><td><b>C1</b> 全文 twin 上新 wire 鍵</td><td class="ok">存活（備選）</td>
+<td>契約事件：HTTP 門現狀明文 400 拒私鍵（app.py:193-203；LEG 3(a) 實證）
+→ openapi＋sentinel re-pin＋LIMIT-4 register；機件全在（importer 走熟同一條 pipe，LEG 3(b)）</td></tr>
+<tr><td><b>A</b> 讀時直讀 SKILL.md</td><td class="kill">處決</td>
+<td class="law">storage-policy §1 位元組權威＋replay-determinism（TC-7）＋
+windows retro-eval guard 語意反轉＋standalone-observer（A6 實證沙箱 FS 不可達）＋刪檔=face 永亡</td></tr>
+<tr><td><b>B2</b> 全域調高 cap</td><td class="kill">處決</td>
+<td class="law">比例律：拆 skeleton tier 的存在理由（prose bodies are the tier's cost）；機件保留於 B1</td></tr>
+<tr><td><b>C2</b> 共享 store 直寫 / <b>C3-E</b> reconcile twin join</td><td class="kill">處決</td>
+<td class="law">進程/沙箱隔離（HTTP-only plugin）／ 一一配對律（一 canonical 掛兩 raw 列）＋二跳 join</td></tr>
+<tr><td><b>D</b> declared 全內容</td><td class="kill">處決（作為載體）</td>
+<td class="law">§7 names-not-payloads；declared-only 列無 contract_sha256
+→ carrier_available() 永 False → Detected/Verified 點不亮；身份通道現狀不動</td></tr>
+</table>
+
+<h2>判定 3 — 耐久性 & 失效（矩陣全表在設計檔 §4/§6）</h2>
+<table>
+<tr><th>情景</th><th>B1 下構造</th></tr>
+<tr><td>重複載入</td><td>per-event 鍵零碰撞；同內容→同 sha→cache 去重解析（LEG 4）</td></tr>
+<tr><td>版本變更</td><td>兩 sha 並存；raw://＝event-keyed（非 path/content-keyed→無覆蓋危）</td></tr>
+<tr><td>截斷偵測</td><td>post-B1 該 kind 構造性全文；<b>pre-amendment live run 的 pin 與全文 pin 形態無法區辨</b>→ 紀元登記（殘留 §7.1）</td></tr>
+<tr><td>遲到載體</td><td>無遲到窗（同 batch）；一般律＝first-arrival：遲到覆寫→<code>id-conflict</code>、重放→全 duplicate（LEG 3(c)）</td></tr>
+<tr><td>刪檔 / run 隔離</td><td>入庫即永存（amendment 補齊 live 臂此半句）；鍵含 per-event UUIDv7 跨 run 無泄漏路徑</td></tr>
+<tr><td>skeleton tier</td><td>照剝 prose（tier 標記先於 transform）→ 該 tier run 誠實落 carrier-absent（閘 2 關）</td></tr>
+</table>
+
+<div class="verdict"><b>裁決建議</b>：採 <b>B1</b> 單刀（實裝面＝2 檔寫家＋
+1 共享 literal＋~30-40 行＋contract 措辭 1 句 amend），隨後依序啟動 Z-R
+（翻旗＋re-pin table）→ <b>F-A1-R1 序約束解除</b>：post-B1 的 live pin
+即全文 sha，閘 2 的 contract-grade 宣稱名實相符。
+owner 若否「全文走 canonical wire 面孔」→ 退 C1（契約包）。
+修改面／驗收清單 AT-1..AT-8 見設計檔 §6。</div>
+</body></html>

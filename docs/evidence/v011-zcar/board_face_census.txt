@@ -1,0 +1,3 @@
+fullflow board fixture: skill_view tool_result faces: 13 | max text_excerpt len: 67 | all <=400: True
+=> option B1 (skill_view-scoped full-text writer rule) moves ZERO board/golden legs on this corpus: fixture result faces are short by construction.
+import counts: {'dataset_id': 'ffzcar', 'accepted': 117, 'duplicate': 0, 'rejected': 0}

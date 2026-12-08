@@ -1,0 +1,43 @@
+Z-CAR carrier probe — corpus FULL = verification-before-completion.SKILL.md (3598 chars), sha256=2befe7fc55bcadaa…
+
+LEG 1 — live arm: real collector mapper -> real HTTP door -> disk
+  [PASS] live batch accepted — 200
+    canonical text_excerpt len = 400 (cap 400)
+    raw twin face len          = 400
+  [PASS] live raw twin IS the received event (payload==event)
+  [PASS] live face == the 400-char excerpt face
+  [PASS] DEBT CONFIRMED: live sha != full-text sha — live pin 7626a0bafed80b49… != 2befe7fc55bcadaa…
+
+LEG 2 — history arm: real state.db home -> importer -> disk
+  [PASS] import accepted — {'dataset_id': 'zcar-hist', 'accepted': 5, 'duplicate': 0, 'rejected': 0}
+    canonical text_excerpt len = 400 (cap 400)
+    raw twin face len          = 3598 (native `content`)
+  [PASS] history raw twin carries FULL text
+  [PASS] history sha == full-text sha
+  [PASS] skill_def row sha on history arm == full sha — 2befe7fc55bcadaa
+
+LEG 3 — door laws
+  [PASS] (a) HTTP + _raw_twins -> 400 (R-G: private keys NOT wire fields) — 400
+  [PASS] (b) in-process door WITH _raw_twins -> full text lands — 200 sha=2befe7fc55bcadaa…
+  [PASS] (c1) late-carrier overwrite -> id-conflict (first arrival is the fact) — ('rejected', 'id-conflict')
+  [PASS] (c2) replay POST identical -> duplicate, twin unchanged
+  [PASS] (d) 3,646-char text_excerpt passes CURRENT schema — HTTP 200
+
+LEG 4 — durability: repeat loads / version change / per-load binding
+  [PASS] two loads one run accepted
+  [PASS] repeat/version loads -> two rows, two DISTINCT shas coexist
+  [PASS] per-load binding: each row's sha == sha of ITS OWN persisted twin face (live regime: normalized-400 face — the very debt Z-CAR removes)
+  [PASS] raw store keys are event-scoped (no path/hash-keyed overwrite)
+  [PASS] window binds contract rows to ITS OWN load sha (per-load pin)
+
+LEG 5 — golden-corpus exposure
+  [PASS] golden streams: skill_view tool_results exist? — 83 events, 10 skill_view calls, 0 results, excerpts>400: 0
+  [PASS] golden_wire never runs collector.mapper (writer caps cannot move it)
+
+LEG 6 — arm-identical helper identity
+  [PASS] mapper._excerpt IS normalizer._excerpt (one function, two arms)
+  [PASS] collector TOOL_RESULT_CAP mirrors the normalizer cap
+
+raw-table census (this probe only): 22 rows; MAX_BODY_BYTES = 4194304
+
+VERDICT: ALL GREEN (Z-CAR carrier probes)
