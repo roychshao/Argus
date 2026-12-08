@@ -40,6 +40,7 @@ from datetime import datetime, timedelta, timezone
 from .. import steps
 from .. import tasks as _tasks
 from .. import rework as _rework
+from .. import skill_def
 from ..artifacts_grammar import ARTIFACT_TOOLS, ARTIFACT_KIND_FILE, artifact_candidates
 from . import runtimes_registry as _registry
 from .storage import Store, json_bytes_default
@@ -1224,6 +1225,22 @@ def run_detail(store: Store, run_id: str) -> dict:
         steps_view=steps_view, sdd_records=sdd)
     if rework_view is not None:
         detail["rework"] = rework_view
+    # v0.0.11 A1 (schema-spec §1/§8, plan §1-A1): the PROFILE-AGNOSTIC
+    # skill-load scan face — closed-set equality on payload.name, zero
+    # regex, zero fingerprints, zero profile queries; it rides BESIDE the
+    # frozen methodology gate of _steps_projection (never inside it —
+    # BASE B.1/Q-P2 keeps the legacy rail byte-frozen). The derive layer
+    # always computes (plan §3-A1 "golden 不驚動 How": flag off = compute,
+    # do NOT serialize); the wire key appears ONLY under the module-level
+    # dark flag, default OFF (schema-spec §8; flipping = future knife Z-R,
+    # LIMIT-4 — no RE-PIN in this knife). Absent == no carrier observed
+    # and none declared — never null, never an empty array (iron law 2).
+    # Reuses THIS request's one raw sweep: zero second raw read.
+    _skill_rows = skill_def.merge_declared(
+        skill_def.load_rows(f["events"], texts),
+        skill_def.skill_declared_for_events(f["events"]))
+    if _skill_rows and skill_def.SKILL_CONTRACTS_WIRE:
+        detail[skill_def.SKILL_CONTRACTS_KEY] = skill_def.wire_rows(_skill_rows)
     return detail
 
 
