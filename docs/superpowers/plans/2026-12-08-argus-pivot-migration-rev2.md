@@ -1,5 +1,10 @@
 # Argus v0.0.11 — PIVOT 遷移設計刀 REV2（DESIGN ONLY，2026-12-08）
 
+> **取代指針（2026-12-08 owner REV3 簡令）**：本檔之 §1.1 DONE/FLOW 行、
+> §1.2 [G3]/[G6]、§3.1 Dataset-declared 行、§3.2/§3.3 sha 漂移句、§4.2
+> 規則 2/4、§11 — 由 `2026-12-08-argus-pivot-migration-rev3.md` 取代；
+> 本檔其餘章節仍為有效前提（詳見 rev3 §0.1 取代清單）。
+
 Status：**遷移設計修訂刀 #2**。owner 12/08 對 BASE
 （`2026-12-08-argus-pivot-migration.md`，tip `74e3c52`）發七項跟進簡令
 （F-1..F-7）＋兩項裁決記錄令（F-7/F-8 併條），本刀逐項成文。依本倉
