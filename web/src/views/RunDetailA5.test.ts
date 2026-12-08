@@ -169,6 +169,56 @@ describe("A5 key-set face-pins (schema-spec 附錄 A, parsed from the spec text)
     });
   }
 
+  // ---- requiredness face-pins (F-A5-R1 closeout): the key-set roster
+  // above does NOT pin optionality — a field the spec lists under
+  // `required:` but the TS declares with `?:` passes the key-set legs
+  // while contradicting 附錄 A. Parse the spec's required arrays and
+  // the TS interfaces' optional markers and assert per-field agreement.
+  const apiSrc = fs.readFileSync(new URL("../api.ts", import.meta.url), "utf8");
+
+  /** 附錄 A component -> its `required:` list ([] when the block omits it) */
+  function requiredOf(component: string): string[] {
+    const at = spec.indexOf(`    ${component}:`);
+    expect(at, `附錄 A must define ${component}`).toBeGreaterThan(-1);
+    const rest = spec.slice(at);
+    const next = rest.slice(1).search(/\n    [A-Z][A-Za-z]+:/);
+    const blockText = next === -1 ? rest : rest.slice(0, next + 1);
+    const m = blockText.match(/^\s+required: \[([^\]]*)\]/m);
+    return m ? m[1].split(",").map((s) => s.trim()).filter(Boolean) : [];
+  }
+
+  /** TS interface -> {field -> optional?} */
+  function tsFieldsOf(component: string): Record<string, boolean> {
+    const at = apiSrc.indexOf(`export interface ${component} {`);
+    expect(at, `api.ts must declare ${component}`).toBeGreaterThan(-1);
+    const block = apiSrc.slice(at, apiSrc.indexOf("\n}", at));
+    const out: Record<string, boolean> = {};
+    for (const m of block.matchAll(/^ {2}([a-z_][a-z_0-9]*)(\??):/gm)) {
+      out[m[1]] = m[2] === "?";
+    }
+    return out;
+  }
+
+  for (const name of Object.keys(FROZEN)) {
+    it(`${name}: requiredness matches 附錄 A (F-A5-R1)`, () => {
+      const req = requiredOf(name);
+      const ts = tsFieldsOf(name);
+      expect(Object.keys(ts).sort()).toEqual([...FROZEN[name]].sort());
+      for (const field of req) {
+        expect(ts[field],
+               `spec-required ${name}.${field} must NOT be optional in api.ts`
+        ).toBe(false);
+      }
+      for (const [field, optional] of Object.entries(ts)) {
+        if (!req.includes(field)) {
+          expect(optional,
+                 `non-required ${name}.${field} must stay optional in api.ts`
+          ).toBe(true);
+        }
+      }
+    });
+  }
+
   it("fixtures ship ONLY spec keys (no invented wire fields)", () => {
     const contract = {
       skill_id: "s", contract_sha256: "a".repeat(64), declared_via: "absent",
