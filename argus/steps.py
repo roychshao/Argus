@@ -38,6 +38,7 @@ from .check_grammars import (CHECK_COMMAND_CLASSES, CHECK_SUMMARY_GRAMMARS,
                              CORPUS_SEAM, FAILURE_SUMMARY_RE, GIT_COMMIT_PROBE,
                              NOT_OBSERVED_BASIS, TEST_OBSERVED_PATTERN)
 from . import evidence_grammar as _ev
+from . import sequences
 # v0.0.10 M2 (contracts §20): the evidence-row resolution for a
 # METHODOLOGY lives at ONE adaptation point — _evidence_view below, the
 # single shipped-code read of the live profile table
@@ -765,21 +766,6 @@ def _pair_stream(sevs, twin_of, meta_of, tool_name):
     return out
 
 
-def _code_artifacts(evs, root):
-    """Artifact events whose path looks like code — the chain's change
-    evidence carrier. (path, seq, event_id, worker) tuples, seq order."""
-    out = []
-    for ev in _seq_sorted(evs):
-        if ev["kind"] != "artifact":
-            continue
-        path = (ev.get("payload") or {}).get("path")
-        if isinstance(path, str) and path and _CODE_EXT_RE.search(path):
-            out.append({"path": path, "seq": ev["seq"],
-                        "event_id": ev["event_id"],
-                        "worker": str(ev["trace"].get("worker_id") or root)})
-    return out
-
-
 def _target_tokens(command):
     if not command:
         return set()
@@ -985,7 +971,7 @@ def _project_status_local(payload_status):
 
 
 def derive_verifications(events, raw_sweep, meta_sweep, *,
-                        attempt_trace=False):
+                        attempt_trace=False, sequence_sink=None):
     """Verification derivation v2 (brief §3 / design C1+C6, ruling R9) for
     ONE run — a pure query-time view like steps/hints (never stored, never
     part of a revision). Inputs are PLAIN DATA: canonical event dicts, the
@@ -1042,7 +1028,6 @@ def derive_verifications(events, raw_sweep, meta_sweep, *,
         wid = str(ev["trace"].get("worker_id") or root)
         streams.setdefault(wid, []).append(ev)
 
-    artifacts = _code_artifacts(evs, root)
     occurrences = []      # every check-candidate observation, seq order
     for wid in sorted(streams, key=lambda w: streams[w][0]["seq"]):
         for slot in _pair_stream(streams[wid], twin_of, meta_of, wid):
@@ -1078,7 +1063,24 @@ def derive_verifications(events, raw_sweep, meta_sweep, *,
     for occ in occurrences:
         groups.setdefault((occ["check"], occ["command"]), []).append(occ)
 
-    failed_pool = [o for o in occurrences if o["verdict"] == "failed"]
+    # v0.0.11 A4 (plan §1-A4, X1 no-second-engine law): the red->green
+    # chain is the engine's ONE built-in declarative row over the merged
+    # pool this deriver just built (rev3 §1.1/§1.2 — ⊑ order via
+    # windows.rank; events plane 0, occurrences plane 1 in construction
+    # order). Nothing here scans for the chain anymore; every record
+    # below projects its field from THESE observations (pure function,
+    # alias map rev3 §2.4).
+    chain_observations = sequences.evaluate(
+        sequences.BUILTIN_ROWS, sequences.build_pool(evs, occurrences))
+    if sequence_sink is not None:
+        # A4 dark surface (precedent: the attempt_trace kwarg law —
+        # keyword-only, default None, every pre-existing call site
+        # byte-identical): the engine's own observations, wire-shaped,
+        # for the two-gate serializer in backend/query.py. Computed
+        # ALWAYS (the chain field is their projection); serialized only
+        # under deviations' BOTH gates — dark stays dark.
+        sequence_sink["observations"] = sequences.observations_for(
+            chain_observations)
     records = []
     for key in sorted(groups, key=lambda k: min(o["seq"]
                                                 for o in groups[k])):
@@ -1111,65 +1113,24 @@ def derive_verifications(events, raw_sweep, meta_sweep, *,
         mixed = (any(o["verdict"] == "passed" for o in occs)
                  and any(o["verdict"] == "failed" for o in occs))
 
-        tdd = {"cycle": "none", "red": None, "green": None,
-               "strength": "confirmed"}
-        # v0.0.11 A3 SEAM (plan §1-A3 ④): the chain law below is the
-        # legacy rail A4 retires into the sequence engine's built-in
-        # rows (X1 no-second-engine law, rev2 §4.1 D1). A3 deviates
-        # NOTHING here — argus/deviations.py consumes order facts as
-        # plain (seq, verdict) occurrence data through the observer
-        # protocol, so the chain body stays byte-frozen until A4.
-        links_artifacts = []
-        if status_occ is not None and status_occ["verdict"] == "passed":
-            green = status_occ
-            same_w = [o for o in occs if o["verdict"] == "failed"
-                      and o["worker"] == green["worker"]
-                      and o["seq"] < green["seq"]]
-            similar = []
-            if not same_w:
-                g_tokens = _target_tokens(cmd)
-                similar = [o for o in failed_pool
-                           if o["worker"] == green["worker"]
-                           and o["seq"] < green["seq"]
-                           and not any(o is x for x in occs)
-                           and g_tokens
-                           and g_tokens & _target_tokens(o["command"])]
-            cross = [] if (same_w or similar) else [
-                o for o in failed_pool
-                if o["seq"] < green["seq"]
-                and (o["command"] == cmd
-                     or (_target_tokens(cmd)
-                         & _target_tokens(o["command"])))]
-            red = max(same_w or similar or cross, key=lambda o: o["seq"]) \
-                if (same_w or similar or cross) else None
-            if red is None:
-                tdd = {"cycle": "green-only", "red": None,
-                       "green": green["verdict_event"],
-                       "strength": "confirmed"}
-            else:
-                between = [a for a in artifacts
-                           if red["seq"] < a["seq"] < green["seq"]]
-                same_stream = red["worker"] == green["worker"]
-                if between and same_stream:
-                    # chain complete; equality confirmed, similarity inferred
-                    cycle = "red-green"
-                    strength = "confirmed" if red in same_w else "inferred"
-                else:
-                    # chain broken (no change evidence, or a foreign worker):
-                    # never a red-green claim — incomplete + inferred
-                    cycle = "red-green-incomplete"
-                    strength = "inferred"
-                if between:
-                    links_artifacts = [
-                        {"event_id": a["event_id"], "path": a["path"],
-                         "strength": "inferred"} for a in between]
-                tdd = {"cycle": cycle, "red": red["verdict_event"],
-                       "green": green["verdict_event"],
-                       "strength": strength}
-                if cycle != "red-green" and mixed:
-                    status = "partial"
-        elif status_occ is not None and status_occ["verdict"] == "failed":
-            tdd["red"] = status_occ["verdict_event"]
+        # v0.0.11 A4 RETIREMENT (plan §1-A4, X1 no-second-engine law,
+        # rev2 §4.1 D1 rowform): the imperative chain law that lived at
+        # :1121-1179 (same_w/similar/cross ladder + the artifact between
+        # scan — steps.py:1108-1160 @ 98ab19b) is DELETED, not forked;
+        # the law now runs as the ONE built-in declarative row
+        # `fix-chain-builtin` on argus/sequences.py over the merged pool
+        # (pairing = strict integer seq L-T1, between window = the one
+        # windows.in_window membership L-T2, ⊑-argmax L-T3). This call
+        # is a PURE PROJECTION of that engine output onto the frozen
+        # wire field via the rev3 §2.4 alias table — byte-identical on
+        # both pin faces (X1 double-face pin).
+        tdd, links_artifacts = sequences.chain_field(
+            status_occ, chain_observations)
+        if tdd["cycle"] == "red-green-incomplete" and mixed:
+            # unverifiable final state reports partial — never a quiet
+            # promotion to passed (the demotion the retired block
+            # applied to its incomplete arm, :1176-1177 @ 98ab19b).
+            status = "partial"
         records.append({
             "id": _ver_id(root, check, cmd),
             "check": check, "status": status, "self_reported": False,

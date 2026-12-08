@@ -1,0 +1,218 @@
+# Argus v0.11 E-1 rev3 — canonical examples for grammar.ebnf (PROPOSAL-labeled
+# design corpus). Every example below is the FULLY CANONICAL form of a rule
+# line used in the design doc §1-§5; doc examples == these entries (drift =
+# doc bug). The impl knife's acceptance test consumes this file + grammar.ebnf
+# (validator sketch: design doc §3.4). `expect: pass|fail` per entry.
+
+root: rule-lines
+
+examples:
+  - name: d1-builtin-fix-chain-rowform     # 內建列（checks 族引用形，非 regex）
+    expect: pass
+    value:
+      - rule: fix-chain-builtin
+        before:
+          occurrence:
+            where:
+              - { field: verdict, op: eq, value: failed }
+              - { field: row_hit, op: eq, value: test-observed, cite: "check_grammars.TEST_OBSERVED_PATTERN" }
+        after:
+          occurrence:
+            where:
+              - { field: verdict, op: eq, value: passed }
+              - { field: row_hit, op: eq, value: test-observed, cite: "check_grammars.TEST_OBSERVED_PATTERN" }
+        associate:
+          - { match: equality,
+              a_key: [command, { field: check }],
+              b_key: [command, { field: check }],
+              context: same_stream }
+          - { match: overlap,
+              a_key: { tokens: '(?:^|\s)(?P<p>[\w./@+-]*/(?:test_|tests?/|spec_|conftest)[\w./@+-]*|[\w./@+-]*[/\\](?:tests?|spec)[\\/\w.-]*|[\w./@+-]+\.(?:py|js|jsx|ts|tsx|rs|go|java|rb))(?=\s|$)', from: command },
+              b_key: { tokens: '(?:^|\s)(?P<p>[\w./@+-]*/(?:test_|tests?/|spec_|conftest)[\w./@+-]*|[\w./@+-]*[/\\](?:tests?|spec)[\\/\w.-]*|[\w./@+-]+\.(?:py|js|jsx|ts|tsx|rs|go|java|rb))(?=\s|$)', from: command },
+              context: same_stream }
+          - { match: overlap,
+              a_key: { tokens: '(?:^|\s)(?P<p>[\w./@+-]*/(?:test_|tests?/|spec_|conftest)[\w./@+-]*|[\w./@+-]*[/\\](?:tests?|spec)[\\/\w.-]*|[\w./@+-]+\.(?:py|js|jsx|ts|tsx|rs|go|java|rb))(?=\s|$)', from: command },
+              b_key: { tokens: '(?:^|\s)(?P<p>[\w./@+-]*/(?:test_|tests?/|spec_|conftest)[\w./@+-]*|[\w./@+-]*[/\\](?:tests?|spec)[\\/\w.-]*|[\w./@+-]+\.(?:py|js|jsx|ts|tsx|rs|go|java|rb))(?=\s|$)', from: command },
+              context: any }
+        between:
+          require:
+            event:
+              kind: artifact
+              where:
+                - { field: payload.path, op: match, pattern: '\.(?:py|js|jsx|ts|tsx|rs|go|java|c|cc|cpp|h|hpp|rb|sh|swift|kt|php|toml|ya?ml|json)$', cite: "steps.py:399-401 _CODE_EXT_RE verbatim (docs/markdown deliberately excluded)" }
+        cite: "steps.py:1108-1160 red->green chain law (v0.0.7.1 55d8680)"
+
+  - name: d2-publish-then-verify
+    expect: pass
+    value:
+      - rule: publish-then-verify
+        before:
+          event:
+            kind: tool_call
+            where:
+              - { field: command, op: match, pattern: '(?:npm publish|docker push|twine upload|helm push)', cite: "<release command roster — X10 placeholder cite>" }
+        after:
+          occurrence:
+            where:
+              - { field: verdict, op: eq, value: passed }
+              - { field: command, op: match, pattern: '(?:npm view|docker manifest inspect|pip index versions|helm show)', cite: "<verify command roster — X10 placeholder cite>" }
+        associate:
+          - { match: overlap,
+              a_key: { tokens: '[@\w./-]+@?\d+\.\d+\.\d+[-\w.]*', from: command },
+              b_key: { tokens: '[@\w./-]+@?\d+\.\d+\.\d+[-\w.]*', from: command },
+              context: any }
+        between:
+          forbid:
+            event:
+              kind: artifact
+              where:
+                - { field: payload.path, op: match, pattern: '(?:package\.json|Chart\.yaml|pyproject\.toml|Dockerfile)$', cite: "artifact = declared-write claim (P-I): window has NO declared write of the release manifest" }
+        cite: "REV1 §2.3 SQ-2; _target_tokens precedent steps.py:783"
+
+  - name: d3-write-doc-then-linkcheck       # 非對稱鍵（require∧forbid 併用）
+    expect: pass
+    value:
+      - rule: write-doc-then-linkcheck
+        before:
+          event:
+            kind: artifact
+            where:
+              - { field: payload.path, op: match, pattern: '\.(md|rst)$', cite: "<doc domain roster>" }
+        after:
+          occurrence:
+            where:
+              - { field: verdict, op: eq, value: passed }
+              - { field: command, op: match, pattern: 'link-?check|markdown-link-check|lychee', cite: "<runner roster>" }
+        associate:
+          - { match: overlap,
+              a_key: { field: 'payload.path' },
+              b_key: { tokens: '\S+\.(?:md|rst)', from: command },
+              context: any }
+        between:
+          require:
+            event:
+              kind: tool_call
+              where:
+                - { field: command, op: match, pattern: 'git (add|commit)', cite: "<versioning roster>" }
+          forbid:
+            event:
+              kind: artifact
+              where:
+                - { field: payload.path, op: match, pattern: '\.(?:py|ts|go)$', cite: "<source domain = non-doc domain>" }
+        cite: "REV1 §2.3 SQ-3; ARTIFACT_TOOLS artifacts_grammar.py:40-47"
+
+  - name: d4-post-merge-verify              # rev3 更名（原 merge-clean-to-main）
+    expect: pass
+    value:
+      - rule: post-merge-verify
+        before:
+          event:
+            kind: tool_call
+            where:
+              - { field: command, op: match, pattern: 'git (merge|rebase).*main', cite: "<branching roster>" }
+        after:
+          occurrence:
+            where:
+              - { field: verdict, op: eq, value: passed }
+              - { field: command, op: match, pattern: '<ci-main command>', cite: "<CI roster — X10 placeholder>" }
+        associate:
+          - { match: equality,
+              a_key: { field: 'trace.worker_id' },
+              b_key: { field: 'trace.worker_id' },
+              context: any }
+        between:
+          forbid:
+            event:
+              kind: artifact
+              where:
+                - { field: payload.path, op: match, pattern: '\.(?:py|js|jsx|ts|tsx|rs|go|java|c|cc|cpp|h|hpp|rb|sh|swift|kt|php|toml|ya?ml|json)$', cite: "steps.py:399-401 borrowed (same law source, different code)" }
+        cite: "grammar-shape demo ONLY — post-merge verification sequence, NOT Trunk-Based Development methodology validation (rev3 §4)"
+
+  - name: d4-ref-rule-line                  # C7 ref 形的正身
+    expect: pass
+    value:
+      - rule: release-reuse-demo
+        ref: publish-then-verify
+
+  - name: sq4-spawn-then-work               # between 缺席＝純排序（normative form）
+    expect: pass
+    value:
+      - rule: spawn-then-work
+        before:
+          event:
+            kind: worker_spawned
+        after:
+          event:
+            kind: tool_call
+        associate:
+          - { match: equality,
+              a_key: { field: 'trace.worker_id' },
+              b_key: { field: 'trace.worker_id' },
+              context: any }
+        between: absent
+        cite: "collector/mapper.py:255,310-314"
+
+  - name: occurrence-window-between         # C6：視窗端點可以是 occurrence
+    expect: pass
+    value:
+      - rule: fail-then-no-silent-pass
+        before:
+          occurrence:
+            where: [ { field: verdict, op: eq, value: failed } ]
+        after:
+          occurrence:
+            where: [ { field: verdict, op: eq, value: passed } ]
+        associate:
+          - { match: equality, a_key: command, b_key: command, context: same_stream }
+        between:
+          require:
+            occurrence:
+              where: [ { field: binding_strength, op: eq, value: confirmed } ]
+        cite: "rev3 §1 pool law demo (tie-boundary test corpus M9)"
+
+  # ---------- negative examples (must be REJECTED) ----------
+  - name: neg-unknown-key                   # C1 閉集
+    expect: fail
+    value:
+      - rule: x
+        before: { event: { kind: any } }
+        after: { event: { kind: any } }
+        associate: [ { match: equality, a_key: command, b_key: command } ]
+        repeat: nearest_preceding
+        cite: "zombie key — rev2 deleted it; grammar closed set rejects"
+
+  - name: neg-shorthand-sugar               # rev2 §4 舊縮寫形：occurrence 內直接欄位
+    expect: fail
+    value:
+      - rule: x
+        before: { occurrence: { verdict: failed, command: { match: 'pytest' } } }
+        after: { occurrence: { verdict: passed } }
+        associate: [ { match: equality, a_key: command, b_key: command } ]
+        cite: "z"
+
+  - name: neg-key-in-event-payload-path     # C3 平面閘：event 端點禁 occurrence-only 欄
+    expect: fail
+    value:
+      - rule: x
+        before: { event: { kind: tool_call, where: [ { field: verdict, op: eq, value: failed } ] } }
+        after: { event: { kind: tool_result } }
+        associate: [ { match: equality, a_key: command, b_key: command } ]
+        cite: "z"
+
+  - name: neg-const-reserved                # C8
+    expect: fail
+    value:
+      - rule: x
+        before: { event: { kind: any } }
+        after: { event: { kind: any } }
+        associate: [ { match: equality, a_key: { const: v }, b_key: { const: v } } ]
+        cite: "z"
+
+  - name: neg-seq-in-ordering-slot          # C3：seq 不開放為宣告欄的排序運算（僅 eq/in）
+    expect: fail
+    value:
+      - rule: x
+        before: { event: { kind: any } }
+        after: { event: { kind: any } }
+        associate: [ { match: equality, a_key: { field: 'seq' }, b_key: { field: 'seq' } } ]
+        cite: "z"

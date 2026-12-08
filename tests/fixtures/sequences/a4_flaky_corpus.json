@@ -1,0 +1,108 @@
+{
+ "_comment": "D1 flaky COUNTEREXAMPLE corpus (plan \u00a73-A4 fixtures): same-group fail->fix->green1->broke->fix->green2. REGISTERED AS TEST DATA ONLY - the sequences decision path must never special-case it (X7 unapproved, leg parked as A4f). The engine reads it as an ordinary occurrence pool: one row per after-endpoint.",
+ "run_id": "a4-flaky",
+ "events": [
+  {
+   "seq": 0,
+   "kind": "run_started",
+   "payload": {
+    "title": "flaky doc"
+   }
+  },
+  {
+   "seq": 1,
+   "kind": "tool_call",
+   "payload": {
+    "name": "terminal",
+    "args_excerpt": "{\"command\": \"pytest tests/f.py\"}"
+   }
+  },
+  {
+   "seq": 2,
+   "kind": "tool_result",
+   "payload": {
+    "name": "terminal",
+    "ok": false,
+    "exit_code": 1,
+    "text_excerpt": "1 failed"
+   }
+  },
+  {
+   "seq": 3,
+   "kind": "artifact",
+   "payload": {
+    "path": "src/f.py",
+    "artifact_kind": "file"
+   }
+  },
+  {
+   "seq": 4,
+   "kind": "tool_call",
+   "payload": {
+    "name": "terminal",
+    "args_excerpt": "{\"command\": \"pytest tests/f.py\"}"
+   }
+  },
+  {
+   "seq": 5,
+   "kind": "tool_result",
+   "payload": {
+    "name": "terminal",
+    "ok": true,
+    "exit_code": 0,
+    "text_excerpt": "1 passed"
+   }
+  },
+  {
+   "seq": 6,
+   "kind": "tool_call",
+   "payload": {
+    "name": "terminal",
+    "args_excerpt": "{\"command\": \"pytest tests/f.py\"}"
+   }
+  },
+  {
+   "seq": 7,
+   "kind": "tool_result",
+   "payload": {
+    "name": "terminal",
+    "ok": false,
+    "exit_code": 1,
+    "text_excerpt": "1 failed"
+   }
+  },
+  {
+   "seq": 8,
+   "kind": "artifact",
+   "payload": {
+    "path": "src/f.py",
+    "artifact_kind": "file"
+   }
+  },
+  {
+   "seq": 9,
+   "kind": "tool_call",
+   "payload": {
+    "name": "terminal",
+    "args_excerpt": "{\"command\": \"pytest tests/f.py\"}"
+   }
+  },
+  {
+   "seq": 10,
+   "kind": "tool_result",
+   "payload": {
+    "name": "terminal",
+    "ok": true,
+    "exit_code": 0,
+    "text_excerpt": "1 passed"
+   }
+  },
+  {
+   "seq": 11,
+   "kind": "run_status",
+   "payload": {
+    "status": "done"
+   }
+  }
+ ]
+}

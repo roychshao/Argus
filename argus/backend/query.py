@@ -43,6 +43,7 @@ from .. import rework as _rework
 from .. import skill_def
 from .. import windows
 from .. import deviations
+from .. import sequences
 from ..artifacts_grammar import ARTIFACT_TOOLS, ARTIFACT_KIND_FILE, artifact_candidates
 from . import runtimes_registry as _registry
 from .storage import Store, json_bytes_default
@@ -1180,9 +1181,11 @@ def run_detail(store: Store, run_id: str) -> dict:
     if hints is not None:
         detail["verification_hints"] = hints     # DEPRECATED v0.0.7.1:
         #   coexists one version with `verifications` (CHANGELOG note)
+    _seq_sink: dict = {}
     verifications = steps.derive_verifications(
         f["events"], texts,
-        {ev["event_id"]: ev.get("metadata") or {} for ev in f["events"]})
+        {ev["event_id"]: ev.get("metadata") or {} for ev in f["events"]},
+        sequence_sink=_seq_sink)
     if verifications:
         # v0.0.7.1 T3: links.step LANDS (T2 left it null): the step-span
         # membership test is pure over the already-derived views.
@@ -1291,6 +1294,20 @@ def run_detail(store: Store, run_id: str) -> dict:
                  and isinstance(ev["payload"].get("path"), str)])
             if _dev_rows:
                 detail[deviations.DEVIATIONS_KEY] = _dev_rows
+    # v0.0.11 A4 (plan §1-A4): the SEQUENCES engine's own observation
+    # surface — the built-in rows' pairing facts (clause tier,
+    # association ladder, between-window hits) computed by the ONE
+    # engine the retired chain law now runs on. Rides the SAME two-gate
+    # dark law as A3 (deviations' feature flag AND the carrier probe —
+    # flipping is knife Z-R only, LIMIT-4); the derive always computes
+    # (golden 不驚動 How), the key appears ONLY lit: never null, never
+    # an empty array (iron law 2). The retired chain's wire field above
+    # is a projection of THIS engine (alias map rev3 §2.4) and stays
+    # byte-identical in both faces — dark stays dark, no RE-PIN here.
+    if _dev_windows and deviations.deviations_wire_open(_dev_windows):
+        _seq_rows = _seq_sink.get("observations")
+        if _seq_rows:
+            detail[sequences.SEQUENCES_KEY] = _seq_rows
     return detail
 
 
