@@ -41,7 +41,7 @@
 | `declared_via` | `present` / `absent` | 用戶宣告態——§5 TOML 通道 ∪ `[skill]` 段（§7）；**宣告≠載入**，永不由此欄推得 `detected_via` | BASE §C.4 行 1（決定性來源＋「永不由何推得」欄逐字） |
 | `detected_via` | `event` / `not_observed` | 載入偵測態——skill_view 事件對（∪ marker）；**載入≠執行**，永不推得 Verified | BASE §C.4 行 2；plan §1-A1（平行新掃描面，零正則／零指紋／零 profile 查詢——與 methodology 閘**旁生非拆除**，遺留 rail 依 BASE B.1 凍結） |
 | `declared_steps[]` | 列之有序集（每列＝宣告條目） | **僅 class-(i) 清單產出**＝斷言列＝偏差座標；class-(ii) candidates **永不進 absent 判定**（無宣稱即無缺席命題） | REV4 §3.2（彙總律）；REV5 §5-6（同構宣告） |
-| `steps_status` | `established` / `not_established` | class (i) 恰一→established；≥2→not_established＋全候選**永不串接**；(i)=0∧(ii)≥1→not_established＋`candidates[]`；三類全空→無步宣稱（M1 座標系缺失，照常不發偏差） | REV4 §3.2 彙總律；REV5 §3.2（彙總律不變條） |
+| `steps_status` | `established` / `not_established` / `not_observed` | class (i) 恰一→established；≥2→not_established＋全候選**永不串接**；(i)=0∧(ii)≥1→not_established＋`candidates[]`；三類全空（載入有而步宣稱無從觀察——含未註冊 skill 且 generic 抽取器未落地之 A1 時態）→**不發否定判定**，呈 `not_observed`＝**顯示態非狀態態**（§11 律；Q-P4 逐字「未觀察到≠未執行」）。與 `not_established` 之界：前者無可分類宣稱可呈、後者有候選而彙總不成；兩者皆**照常不發偏差**（M1 座標系缺失），永不產生 step 實例。**`not_observed` 面之 cite（F-2 補 cite，依 12/08 A0 審查刀硬性前置）**＝BASE §F TC-1 逐字「Detected=event；steps 全 not_observed」（`plans/2026-12-08-argus-pivot-migration.md:395`）＋BASE §C.2 四條件律表「不成立時」欄之 not_observed 家族（M2 缺→「未見完結」、M3 缺→「無偵測器」；本欄為 M1 面之同款顯示態延伸）＋REV5 §1.2-3/§1.3（「否定形如實降 not_observed」）。 | REV4 §3.2 彙總律；REV5 §3.2（彙總律不變條）；BASE §C.2＋§F TC-1（F-2 補 cite＝本行，A0-review 12/08 前置解除） |
 | `candidates[]` | 條目＝{標題, 行區間, 條數, sha} | class (ii) 如實登記（「另有 N 條形似清單未採」），僅呈現面，永不入 steps | REV4 §3.2 R3；REV4 §3.3（並存律） |
 | 逐載入列 | Detected 面逐載入分列 | 每次 skill_view 載入各自成列（sha-pin 版），per-load 綁定為 Model B 第一根柱 | REV4 §2.1-(i)（REV3 §3 有效前提）；REV4 §7（「Detected 逐載入」零變動條） |
 | `version_drift_note` | 註記欄 | run 載體 sha ≠ 註冊轉錄出處→declared_steps 以 **run-load 全文重解析**為準＋「契約版≠註冊版」如實標註（版本漂移＝觀測事實，非偏差型錄） | BASE §C.3 steps 抽取條 |
@@ -232,7 +232,7 @@ cite：REV4 §4.1（定義集）；REV5 §4.1（逐字沿用條）。
         contract_sha256:{ type: string, pattern: "^[0-9a-f]{64}$" }   # raw 面計算（§1；TBD-6 載體探針先行）
         declared_via:   { type: string, enum: [present, absent] }
         detected_via:   { type: string, enum: [event, not_observed] }
-        steps_status:   { type: string, enum: [established, not_established, not_observed] }
+        steps_status:   { type: string, enum: [established, not_established, not_observed] }   # not_observed 面＝步宣稱未觀察到（顯示態非狀態態）——F-2 補 cite（A0-review 12/08 硬性前置，本刀首 commit）：BASE §F TC-1「steps 全 not_observed」＋§C.2「不成立時」欄家族＋REV5 §1.2-3/§1.3；語意正身見本檔 §1 steps_status 行
         declared_steps: { type: array, items: { $ref: "#/components/schemas/DeclaredStepRow" } }
         candidates:     { type: array, items: { $ref: "#/components/schemas/CandidateList" } }
     DeviationEntry:
