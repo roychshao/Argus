@@ -1,0 +1,7 @@
+e2e trio FULL RUN (behavior-visible knife): pytest tests/test_backend_e2e.py tests/test_e2e_real_format.py tests/test_backend_api.py
+78 passed, 1 skipped in 9.06s
+G-sym: pytest tests/test_extensibility_fake_methodology.py tests/test_extensibility_fake_runtime.py
+14 passed in 0.28s
+replay determinism (AT-8 seeds [1]/[2]/[3] + TC-7 + three-seed + shuffle legs):
+34 passed, 1 skipped, 1520 deselected in 3.37s
+web: ZERO diff (git diff ad87e29 -- web/) -> vitest legs unchanged, NOT re-run; UI mount for deviations data-conditional per A5 (no stage-1 web face).

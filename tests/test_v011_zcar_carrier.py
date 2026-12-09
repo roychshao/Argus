@@ -437,18 +437,24 @@ def test_at6b_board_faces_census_recheck(tmp_path):
 # ------------------------------------------------------------- AT-7 (R6)
 
 def test_at7_amendment_lands_while_zr_stays_dark(tmp_path):
-    """AT-7 dual-gate interaction: post-B1 full-text live run, BOTH wire
-    flags ship False -> run_detail carries NO skill_contracts / deviations
-    key (dark does not stir; the payloads stay byte-stable)."""
+    """AT-7 dual-gate interaction, RE-KEYED at Z-R STAGE 1 (owner
+    ruling 12/09, two-phase illumination): the B1 amendment landed and
+    Z-R lit gate 1 — the A1 flag (gate of the skill_contracts face)
+    STILL ships False (stage 2 waiting list), so the post-B1 live run
+    carries the `deviations` face ONLY (pure insertion over the dark
+    payload) and NO skill_contracts key. Name kept byte-stable for the
+    nameset law; the pre-flip world this leg pinned survives as the
+    in-process dark arms in test_v011_deviations.py (rollback proof)."""
     assert skill_def.SKILL_CONTRACTS_WIRE is False
-    assert deviations.DEVIATIONS_WIRE is False
+    assert deviations.DEVIATIONS_WIRE is True      # Z-R gate-1 flip
     store, client = _door(tmp_path)
     evs = _pair(CollectorMapper(), "zcar-7", FIXTURE_SKILL, skill_arg="fake-user-skill")
     assert client.post("/ingest", json={"events": evs,
                                         "origin": "live"}).status_code == 200
     detail = run_detail(store, "zcar-7")
     assert skill_def.SKILL_CONTRACTS_KEY not in detail
-    assert deviations.DEVIATIONS_KEY not in detail
+    assert deviations.DEVIATIONS_KEY in detail     # gate 2 satisfied by
+    assert detail[deviations.DEVIATIONS_KEY]       # the post-B1 carrier
     # the carrier UPGRADED anyway: gate 2's contract-grade claim is now
     # name-reality aligned for post-B1 runs (Z-R readiness):
     sweep = _sweep(store, evs)

@@ -1,0 +1,120 @@
+{
+ "dev_activity": true,
+ "deviations": [
+  {
+   "assertion_row_key": "test",
+   "contract_versions": [
+    {
+     "load_ordinal": 1,
+     "sha": "16ce2d7cae595575beb29e1813842b1d1c8956031664940e78ce548b458f8a49"
+    }
+   ],
+   "kind": "Unverified",
+   "skill_id": "fake-user-skill",
+   "sources": [
+    {
+     "contract_sha": "16ce2d7cae595575beb29e1813842b1d1c8956031664940e78ce548b458f8a49",
+     "evidence": [],
+     "window": {
+      "load_ordinal": 1,
+      "seq_hi": null,
+      "seq_lo": 1
+     }
+    }
+   ],
+   "strength": "confirmed",
+   "sub_state": "not_executed"
+  }
+ ],
+ "methodology": "unrecognized",
+ "recognition": "unrecognized",
+ "run_id": "zr-new",
+ "stages": [
+  {
+   "ended": "2026-12-09T02:42:19.973+00:00",
+   "kind": "other",
+   "name": "main",
+   "started": "2026-12-09T02:42:19.973+00:00",
+   "status": "done",
+   "worker": {
+    "goal": null,
+    "model": "m",
+    "session_id": "zr-new",
+    "status": "done",
+    "summary": null,
+    "tools": [
+     {
+      "args": "{\"name\": \"fake-user-skill\"}",
+      "name": "skill_view",
+      "ok": true,
+      "ts": "2026-12-09T02:42:19.973+00:00"
+     },
+     {
+      "args": "{\"command\": \"pytest tests/test_x\"}",
+      "name": "terminal",
+      "ok": true,
+      "ts": "2026-12-09T02:42:19.973+00:00"
+     }
+    ],
+    "tools_total": 2
+   }
+  }
+ ],
+ "started": "2026-12-09T02:42:19.973+00:00",
+ "title": null,
+ "verifications": [
+  {
+   "basis": null,
+   "check": "test",
+   "command": "pytest tests/test_x",
+   "evidence": [
+    {
+     "event_id": "01a258ae-2ec5-7003-8055-291c7fb0423b",
+     "exit_code": null,
+     "raw_ref": "raw://live/01a258ae-2ec5-7003-8055-291c7fb0423b",
+     "source": "prose",
+     "strength": "confirmed",
+     "ts": "2026-12-09T02:42:19.973+00:00"
+    },
+    {
+     "event_id": "01a258ae-2ec5-7004-9b4e-3d36fe7270dd",
+     "exit_code": null,
+     "raw_ref": "raw://live/01a258ae-2ec5-7004-9b4e-3d36fe7270dd",
+     "source": "status",
+     "strength": "confirmed",
+     "ts": "2026-12-09T02:42:19.973+00:00"
+    },
+    {
+     "event_id": "01a258ae-2ec5-7004-9b4e-3d36fe7270dd",
+     "exit_code": null,
+     "raw_ref": "raw://live/01a258ae-2ec5-7004-9b4e-3d36fe7270dd",
+     "source": "ok",
+     "strength": "confirmed",
+     "ts": "2026-12-09T02:42:19.973+00:00"
+    },
+    {
+     "event_id": "01a258ae-2ec5-7004-9b4e-3d36fe7270dd",
+     "exit_code": null,
+     "raw_ref": "raw://live/01a258ae-2ec5-7004-9b4e-3d36fe7270dd",
+     "source": "summary",
+     "strength": "confirmed",
+     "ts": "2026-12-09T02:42:19.973+00:00"
+    }
+   ],
+   "id": "ver-dc82e9e03fde",
+   "links": {
+    "artifacts": [],
+    "step": null
+   },
+   "self_reported": false,
+   "status": "passed",
+   "tdd": {
+    "cycle": "green-only",
+    "green": "01a258ae-2ec5-7004-9b4e-3d36fe7270dd",
+    "red": null,
+    "strength": "confirmed"
+   },
+   "tool": "terminal"
+  }
+ ]
+}

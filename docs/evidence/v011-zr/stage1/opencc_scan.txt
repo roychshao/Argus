@@ -1,0 +1,6 @@
+CJK-bearing added lines scanned = 4
+simplified-side char hits = 0 []
+NOTE: set is the common-2600 simplified-only table (per-char s2t
+cross-check); 不/驚/動/無/徑 are traditional-side.
+VERDICT: CLEAN
+distinct added CJK chars = 不 動 增 徑 捷 新 無 驚 — all traditional-side or shared (動→动, 徑→径, 無→无, 驚→惊 are the simplified counterparts, none present)

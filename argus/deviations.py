@@ -66,6 +66,22 @@ F-A1-R1 ordering constraint) — FLIP PROTOCOL:
     arrays — iron law 2). In-process monkeypatch of gate 1 in tests
     proves the lit SHAPE only; it never ships.
 
+  FLIP LEDGER (this protocol's own bookkeeping — the ONLY legal place
+    to record a gate-1 movement): knife Z-R STAGE 1 (owner ruling
+    12/09: two-phase illumination — gate 1 lit ALONE, gate 2 untouched
+    and unfalsified) flipped ``DEVIATIONS_WIRE`` False -> True as a
+    single-assignment, reversible constant edit; the shipped default
+    is now True. Gate 2 stays FACTORY: ``carrier_available()`` carries
+    ZERO diff — a run without a contract-grade carrier load still
+    serializes NOTHING under the lit flag (the probe, not the flag,
+    owns that absence). Stage 2 (owner verdict pending): the A1
+    ``SKILL_CONTRACTS_WIRE`` face + the famA/famC re-pin table
+    (LIMIT-4) — NOTHING in this file moves before that ruling.
+    Rollback law: reverting this knife is the one-line re-set
+    ``DEVIATIONS_WIRE = False`` — every wire face returns
+    byte-identical to the pre-flip state (proved in
+    docs/evidence/v011-zr/stage1/, no surgery).
+
 A4 SEAM (E-1 sequences engine, plan §1-A4 — DELIVERED by knife A4 as
 argus/sequences.py; zero signature change here, zero A3 rework, exactly
 as this seam was cut):
@@ -110,9 +126,14 @@ __all__ = [
 #: node = spec 附錄 A DeviationEntry — NOT applied to contracts/* here).
 DEVIATIONS_KEY = "deviations"
 
-#: wire gate 1. Ships False; flipping = knife Z-R only (see docstring
-#: FLIP PROTOCOL).
-DEVIATIONS_WIRE = False
+#: wire gate 1. Z-R STAGE 1 FLIP (owner ruling 12/09, two-phase
+#: illumination): shipped True. This assignment is the ONLY shipped value
+#: of gate 1 in the repository (single-surface, reversible — set False to
+#: restore every pre-flip wire face byte-for-byte; see docstring FLIP
+#: LEDGER). Gate 2 (``carrier_available()``) is UNTOUCHED and keeps
+#: gate-2-only faces absent by construction. Flipping here = knife Z-R
+#: only (FLIP PROTOCOL); no other knife, test or report moves this line.
+DEVIATIONS_WIRE = True
 
 #: the LIMIT-1 TBD marker text (schema-spec §4.2 form-2 row / §0 TBD-1);
 #: a grep pin proves it stays welded to the constant-false arm.

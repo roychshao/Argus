@@ -20,11 +20,15 @@ end-to-end. Families:
     --name-only` over this knife's commit span asserts ZERO intersection
     with argus/profiles/** and argus/adapters/**.
 
-TEST-MODE ENTRY (the documented one): the two production dark flags
-(skill_def.SKILL_CONTRACTS_WIRE, deviations.DEVIATIONS_WIRE) ship OFF and
-stay off (LIMIT-4 — flipping is knife Z-R); tests light them IN-PROCESS
-only (monkeypatch) to prove the lit face's shape, exactly the A1/A3
-precedent. The derive layer always computes regardless (golden 不驚動 How).
+TEST-MODE ENTRY: since knife Z-R STAGE 1 (owner ruling 12/09, two-phase
+illumination) the deviations-plane gate 1 (deviations.DEVIATIONS_WIRE)
+SHIPS LIT — the flip protocol's one legal movement, executed in knife
+Z-R — while the A1 flag (skill_def.SKILL_CONTRACTS_WIRE) still ships
+OFF (stage 2 waiting list, LIMIT-4). Legs that need the skill_contracts
+face light it IN-PROCESS only (monkeypatch), exactly the A1/A3
+precedent; gate 2 (the carrier probe) is untouched and keeps
+carrier-less runs absent by construction. The derive layer always
+computes regardless (golden 不驚動 How).
 """
 import hashlib
 import json
