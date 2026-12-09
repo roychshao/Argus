@@ -1,0 +1,213 @@
+diff --git a/argus/skill_def.py b/argus/skill_def.py
+index 86c5b0a..edf4f6b 100644
+--- a/argus/skill_def.py
++++ b/argus/skill_def.py
+@@ -109,7 +109,7 @@ SKILL_CONTRACTS_KEY = "skill_contracts"
+ #: wire-presence flag, dark by default (schema-spec §8 / plan §0-2).
+ #: Flipping it = the separate, owner-approved knife Z-R; tests may set it
+ #: in-process ONLY to prove the shape of the lit face.
+-SKILL_CONTRACTS_WIRE = False
++SKILL_CONTRACTS_WIRE = True
+ 
+ 
+ def _is_skill_view_call(ev: dict) -> bool:
+diff --git a/docs/evidence/v011-repin/golden/GOLDEN.sha256 b/docs/evidence/v011-repin/golden/GOLDEN.sha256
+new file mode 100644
+index 0000000..8ad72ec
+--- /dev/null
++++ b/docs/evidence/v011-repin/golden/GOLDEN.sha256
+@@ -0,0 +1 @@
++dc2e08dd4b916ba9b9048fc2e8a00bd52565ee719406153e699323dd1ba7d027
+diff --git a/docs/evidence/v011-repin/golden/manifest.json b/docs/evidence/v011-repin/golden/manifest.json
+new file mode 100644
+index 0000000..1303616
+--- /dev/null
++++ b/docs/evidence/v011-repin/golden/manifest.json
+@@ -0,0 +1,46 @@
++{
++ "evts-golden-trap-00": "df0b406fd4c6580b78b918b19fdba0e3877388dcf3fe60a933ccde0f97a8180c",
++ "evts-v0081-famA-00": "5f630d80eec03286b9bacc25fc97a9fcfe7a05213a233d2626b9f8d87f8dcddf",
++ "evts-v0081-famA-01": "6348ea9bb69a1f1e530d10b102418f7d72963a815239de96d397e137b2be7d78",
++ "evts-v0081-famA-02": "86b4bd3559912c35abcb5ec83b947f829c5178b6cd100269f7943e1353ab6979",
++ "evts-v0081-famA-03": "bb050519fca1d3897b3afd1784f80ed0ed49eee7e6e37256ecb69f9cca23daac",
++ "evts-v0081-famA-04": "303f57f23cbe71377dee60831a1446992fd1bb5f16679fb0acf4a888209274bc",
++ "evts-v0081-famA-05": "a0b6b6f3458fb423d98bbd4aa76c434328a17e686afe96fdfd1664e809279d7f",
++ "evts-v0081-famB-00": "1308ae0f1f2e452b81e2c940e302a096d87640c8c125bff87b5624c4cec9f37f",
++ "evts-v0081-famB-01": "b7d1dcd053fe3cc76fa75f8022ffa917128425b41071bc899bfda73339c162a3",
++ "evts-v0081-famB-02": "4cbcfe24a109f3eb35c52d30c3ab3bbd3b077772a6589e4fe463065d355e0dc1",
++ "evts-v0081-famB-03": "52c16281083d7dc3706fe676a27c92ee4ba2a751b5fd014275543eeeceba1745",
++ "evts-v0081-famB-04": "67014d9b4faa048bc9eb7995987034822742fb6876ad6f8472a462a1197e06cc",
++ "evts-v0081-famB-05": "7bb995a88b6b7300c20df8a8ddb6cfa2a50f8534099646d6e67ace8aa5c06c9f",
++ "evts-v0081-famC-00": "032604a2ea6fb13a9940af84bf9625e4a7e95ac6281e352d708dde68bbe37d3b",
++ "evts-v0081-famC-01": "a648963cf3f91eceb3799f1f5cd60dd38422653e225d322e88fc854a306ed73f",
++ "evts-v0081-famC-02": "75aaff3da5d0d3bb5dc4f0015e504a038bf52159c7fb0a6edd88472dd3210c9a",
++ "evts-v0081-famD-00": "68eea30804017cc86f9ec39649b01a2ba1874018beb8208432ea69a3183fe45f",
++ "evts-v0081-famD-01": "e9659ec537821e05c423159ef0b3a47c791bb5464785bd61e4f9d0af121e02a6",
++ "evts-v0081-famE-00": "0a74bbed90c5f6127cd58de45de794b5c58e79bbe2b0f2f195521ff200c2685e",
++ "evts-v0081-famE-01": "df0c2fdbdb5eaf720468e3a01337e00eca58eae94381a1d10ccff71835abc580",
++ "instance": "1eaf097788cbdd5fe4a3081a3811f0f5d2894963702d03db7ab0a2fe3e85b34b",
++ "interp-golden-trap": "a9d4c0786d82a608593e6f71cd7e8070e36981b20e36939356ba69779aea0960",
++ "interp-v0081-famA": "c2ab0119dc413ae52a8ec7ac20ece691acff4e365a5d743ef6bd4fa6657ac872",
++ "interp-v0081-famB": "9046e6a714ffdc70c9d705da8b0f44f401e11cc399be1e0f2ed225a0e620cb8f",
++ "interp-v0081-famC": "0ce890a050ded6ed833e56d06b1fea2567c15cc321751d8ba747ecb93c026656",
++ "interp-v0081-famD": "d82e21a4c307603b22fffe8e786b735d1e856094c81e9a2155542a5574587d8c",
++ "interp-v0081-famE": "4cbd0f51b1c94b600266c2121de168c01b1efe826e354e123f0ecb96fbdde31f",
++ "listpage-00": "0ed0d3979c0e3091547558a90df4a5b0ff9524642b4fe631283fe3049c991bf9",
++ "listpage-01": "fc3a4adb69a2c8a929b11ef69b1ef77b4b1437ba851f60b728313f6cd23013d1",
++ "listpage-02": "070ac31ca8982b07e5a8c64dd475b29f58b3c3984bdff2d2a6a2b23adffbc017",
++ "listpage-03": "bb95c8c1c767ad64700ace77f60bb13283e10879b7b6f5db2b1a0907bcdf5470",
++ "listpage-04": "206c6c0cf6ebcc10a1b91f72634c5063c46c9fe3fc57340a2e589aa3e6f4003e",
++ "listpage-05": "9407de8fbdbe6cfd12f6003e5e04dc9531019611f3c18f864fae18b5aecdbc88",
++ "run-golden-trap": "578d9d33ebbf535ead736421f26720ea1531fd5b272bee866ac19ae3bfb486fe",
++ "run-v0081-famA": "bf163778c9cfd7d065988b416d16ddc118a6ce24cf5528c988d9433acc5550ee",
++ "run-v0081-famB": "84577cb0be9ccd65c324f8d901fe9ac1a9efbcdda93c8323e9bbe6a56d36f72c",
++ "run-v0081-famC": "59bdf4f675d21144fde1878b18625bd49bd098d9d55c1df9325223e6984a8318",
++ "run-v0081-famD": "7dbbe58f6439acb4f9adeec7a0d5f8c94e60794ebf5ab37c872be56b15c6a43c",
++ "run-v0081-famE": "701296822ec8b845f908eb9e44c07830f5feb64bb0a1f4a48706798c7d164c9c",
++ "runs": "abce28fab8dbeae08cd741c436d6bc6a7eed2b7c5cdb32e0f1b40dd6a376bfa3",
++ "runs-methodology-fakeflow": "9407de8fbdbe6cfd12f6003e5e04dc9531019611f3c18f864fae18b5aecdbc88",
++ "runs-methodology-superpowers": "88f098c639f27bfcae2a4a37869f04994df996b36f923e550392904723cb417a",
++ "runs-status-done": "abce28fab8dbeae08cd741c436d6bc6a7eed2b7c5cdb32e0f1b40dd6a376bfa3",
++ "stats": "4fc174aac851f73cfb9011dec008783eb4740e4b7a170c97dfc9731de029d5e3"
++}
+diff --git a/tests/test_v011_deviations.py b/tests/test_v011_deviations.py
+index 0433cd9..75d2d0e 100644
+--- a/tests/test_v011_deviations.py
++++ b/tests/test_v011_deviations.py
+@@ -953,7 +953,7 @@ def test_deviations_flag_ships_off():
+     The dark-era face of this module survives as the in-process
+     re-keyed legs below (rollback shape)."""
+     assert deviations.DEVIATIONS_WIRE is True
+-    assert skill_def.SKILL_CONTRACTS_WIRE is False
++    assert skill_def.SKILL_CONTRACTS_WIRE is True
+ 
+ 
+ def test_flag_off_wire_key_absent(store, monkeypatch):
+@@ -961,6 +961,7 @@ def test_flag_off_wire_key_absent(store, monkeypatch):
+     the shipped default is lit now; False here == the pre-flip world,
+     byte-stable absence law kept as a live leg)."""
+     rid = _mount_run(store, monkeypatch=monkeypatch)   # lit=False
++    monkeypatch.setattr(skill_def, "SKILL_CONTRACTS_WIRE", False)  # RE-PIN gate-2 re-key (owner ruling): rollback arm, dark face live
+     detail = run_detail(store, rid)
+     assert deviations.DEVIATIONS_KEY not in detail
+     assert skill_def.SKILL_CONTRACTS_KEY not in detail
+diff --git a/tests/test_v011_skilldef.py b/tests/test_v011_skilldef.py
+index ebde44c..8200fd3 100644
+--- a/tests/test_v011_skilldef.py
++++ b/tests/test_v011_skilldef.py
+@@ -104,18 +104,21 @@ class Stream:
+ # ---------------------------------------------------------------- dark gate
+ 
+ def test_dark_flag_ships_off():
+-    assert skill_def.SKILL_CONTRACTS_WIRE is False
++    assert skill_def.SKILL_CONTRACTS_WIRE is True
+ 
+ 
+-def test_famA_shape_run_flag_off_wire_key_absent(store):
+-    """G-gate face 1: a famA-isomorphic skill_view carrier run ships NO
+-    skill_contracts key by default — the golden payload shape is
+-    physically untouched (face 2 = the 44/44 digest run itself)."""
++def test_famA_shape_run_flag_off_wire_key_absent(store, monkeypatch):
++    """G-gate face 1 (RE-PIN gate-2 re-key, owner ruling): the shipped
++    default is LIT now; the dark absence law survives as the in-process
++    rollback arm — flag forced off, a famA-isomorphic carrier run
++    ships NO skill_contracts key (rollback shape == pre-flip face,
++    byte-stable name per the nameset law)."""
+     s = Stream()
+     s.add("run_started", {"title": "famA twin"})
+     s.load_pair("superpowers:writing-plans", SKILL_MD_TEXT[:400])
+     s.add("run_status", {"status": "done"})
+     s.ingest(store)
++    monkeypatch.setattr(skill_def, "SKILL_CONTRACTS_WIRE", False)
+     detail = run_detail(store, "run-a1")
+     assert skill_def.SKILL_CONTRACTS_KEY not in detail
+ 
+@@ -128,6 +131,7 @@ def test_flag_on_is_pure_insertion(store, monkeypatch):
+     s.load_pair("superpowers:writing-plans", SKILL_MD_TEXT[:400])
+     s.add("run_status", {"status": "done"})
+     s.ingest(store)
++    monkeypatch.setattr(skill_def, "SKILL_CONTRACTS_WIRE", False)  # gate-2 re-key: dark arm
+     dark = json.dumps(run_detail(store, "run-a1"), sort_keys=True)
+     monkeypatch.setattr(skill_def, "SKILL_CONTRACTS_WIRE", True)
+     lit_detail = run_detail(store, "run-a1")
+diff --git a/tests/test_v011_zcar_carrier.py b/tests/test_v011_zcar_carrier.py
+index 21fffe4..406688c 100644
+--- a/tests/test_v011_zcar_carrier.py
++++ b/tests/test_v011_zcar_carrier.py
+@@ -436,7 +436,7 @@ def test_at6b_board_faces_census_recheck(tmp_path):
+ 
+ # ------------------------------------------------------------- AT-7 (R6)
+ 
+-def test_at7_amendment_lands_while_zr_stays_dark(tmp_path):
++def test_at7_amendment_lands_while_zr_stays_dark(tmp_path, monkeypatch):
+     """AT-7 dual-gate interaction, RE-KEYED at Z-R STAGE 1 (owner
+     ruling 12/09, two-phase illumination): the B1 amendment landed and
+     Z-R lit gate 1 — the A1 flag (gate of the skill_contracts face)
+@@ -445,12 +445,13 @@ def test_at7_amendment_lands_while_zr_stays_dark(tmp_path):
+     payload) and NO skill_contracts key. Name kept byte-stable for the
+     nameset law; the pre-flip world this leg pinned survives as the
+     in-process dark arms in test_v011_deviations.py (rollback proof)."""
+-    assert skill_def.SKILL_CONTRACTS_WIRE is False
++    assert skill_def.SKILL_CONTRACTS_WIRE is True    # RE-PIN gate-2 blade LIT (owner ruling)
+     assert deviations.DEVIATIONS_WIRE is True      # Z-R gate-1 flip
+     store, client = _door(tmp_path)
+     evs = _pair(CollectorMapper(), "zcar-7", FIXTURE_SKILL, skill_arg="fake-user-skill")
+     assert client.post("/ingest", json={"events": evs,
+                                         "origin": "live"}).status_code == 200
++    monkeypatch.setattr(skill_def, "SKILL_CONTRACTS_WIRE", False)  # re-key: dark arm keeps the AT-7 promise live
+     detail = run_detail(store, "zcar-7")
+     assert skill_def.SKILL_CONTRACTS_KEY not in detail
+     assert deviations.DEVIATIONS_KEY in detail     # gate 2 satisfied by
+diff --git a/tests/test_v011_zr_flip.py b/tests/test_v011_zr_flip.py
+index f9cb154..58271e9 100644
+--- a/tests/test_v011_zr_flip.py
++++ b/tests/test_v011_zr_flip.py
+@@ -84,7 +84,7 @@ def test_gate1_ships_lit_single_surface_gate2_factory():
+     carrier probe (gate 2) and the A1 flag are zero-movement here
+     (stage-2 waiting list)."""
+     assert deviations.DEVIATIONS_WIRE is True
+-    assert skill_def.SKILL_CONTRACTS_WIRE is False   # stage 2
++    assert skill_def.SKILL_CONTRACTS_WIRE is True    # stage 2 LIT (RE-PIN gate-2 blade)
+     assign = re.compile(r"^\s*DEVIATIONS_WIRE\s*=", re.M)
+     hits = []
+     for py in sorted((ROOT / "argus").rglob("*.py")):
+@@ -127,7 +127,11 @@ def test_live_skill_run_lights_deviations_face(tmp_path):
+     # rows NEVER fire without a detector (inert-window law) — the honest
+     # stage-1 face of THIS corpus is the Unverified family only:
+     assert {r["kind"] for r in rows} == {"Unverified"}
+-    assert skill_def.SKILL_CONTRACTS_KEY not in detail
++    # RE-PIN gate-2 blade (owner ruling): gate 2 LIT — the A1 face now
++    # ships on a real skill_view run (pure insertion; roster legs 1-5
++    # evidence). Stage-boundary absence superseded.
++    assert skill_def.SKILL_CONTRACTS_KEY in detail
++    assert detail[skill_def.SKILL_CONTRACTS_KEY]
+     # the engine face rides the SAME two gates; this generic corpus
+     # carries no pairing observations -> honest absence (iron law 2):
+     assert sequences.SEQUENCES_KEY not in detail
+@@ -191,13 +195,22 @@ def test_fidelity_boundary_excerpt_era_face_unchanged(tmp_path,
+     wire: the flip changes NOTHING on old-run faces."""
+     store, client = _door(tmp_path)
+     _excerpt_era_run(store)
+-    lit = json.dumps(run_detail(store, "zr-era"), sort_keys=True)
++    lit_detail = run_detail(store, "zr-era")
++    lit = json.dumps(lit_detail, sort_keys=True)
+     assert "deviations" not in lit                  # no face, no key
+-    assert sequences.SEQUENCES_KEY not in json.loads(lit)
+-    assert skill_def.SKILL_CONTRACTS_KEY not in json.loads(lit)
++    assert sequences.SEQUENCES_KEY not in lit_detail
++    # RE-PIN gate-2 re-key (owner ruling): the READ-PATH display face is
++    # era-neutral — the old run gains skill_contracts as a PURE
++    # INSERTION; adjudication faces (deviations/sequences) stay absent
++    # via the fidelity register (era window keeps ITS OWN contract →
++    # zero assertion rows → inert → iron law 2, law UNCHANGED).
++    assert skill_def.SKILL_CONTRACTS_KEY in lit_detail
+     monkeypatch.setattr(deviations, "DEVIATIONS_WIRE", False)
++    monkeypatch.setattr(skill_def, "SKILL_CONTRACTS_WIRE", False)
+     dark = json.dumps(run_detail(store, "zr-era"), sort_keys=True)
+-    assert dark == lit                              # byte-for-byte
++    stripped = {k: v for k, v in lit_detail.items()
++                if k != skill_def.SKILL_CONTRACTS_KEY}
++    assert dark == json.dumps(stripped, sort_keys=True)   # byte-for-byte
+ 
+ 
+ def test_fidelity_boundary_mechanism_is_the_probe_not_the_flag(tmp_path):
