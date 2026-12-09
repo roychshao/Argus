@@ -1,0 +1,29 @@
+# full-dump diff (44 legs) — BEFORE @61d2e80 vs AFTER @ gate-2 scratch flip
+
+Digests = sha256 over scrubbed canonical wire bytes (golden_wire.py main(),
+sort_keys=True). Per-leg files: repin-out dump dirs, TMPDIR=/home/royshao/.hermes/ctmp.
+
+- MOVED: 5 legs — exactly the rev3 §8.1 roster. Per-leg pure insertion machine-
+  checked: top-level keys added == ['skill_contracts'], removed == [], old-key
+  drift == [] for all five.
+- UNCHANGED: 39 legs — byte-compared file-for-file (diff -r before1 after1): only
+  the 5 moved files differ; the other 39 dump files are byte-identical.
+- run-v0081-famD is one of the 39: zero carrier => key absent by iron law 2
+  (schema-spec §8 dark-by-absence row); the roster excludes famD (rev2 §6.1 line
+  run-v0081-famD: byte-diff 0).
+- DECLARED, not a RED FLAG: legs 2-5 move in the SAME capture. Gate 2 is ONE
+  module constant (argus/skill_def.py:112) read per request (query.py:1269) —
+  it cannot illuminate one run in isolation. One-leg-at-a-time is the REVIEW
+  granularity (owner approves each digest line separately); the eventual
+  mechanical illumination is a single-flag event covering all five.
+
+| leg | before sha256 | after sha256 | bytes | rows |
+|---|---|---|---|---|
+| `run-golden-trap` (LEG 1) | `806559adbba6f1825f4210f916984937b5771c2918a01b76e6dd7573d5ec41ee` | `578d9d33ebbf535ead736421f26720ea1531fd5b272bee866ac19ae3bfb486fe` | 780->906 | 1 |
+| `run-v0081-famA` (LEG 2) | `d8e3bcf78d199939b8c1224da9d9bc349ab1bac6e30d74980443659acb4207be` | `bf163778c9cfd7d065988b416d16ddc118a6ce24cf5528c988d9433acc5550ee` | 12768->13155 | 3 |
+| `run-v0081-famB` (LEG 3) | `f52f480a6117830a7e0d825aeeef312aefdb7055e0dcce715c1d8473a87e6ead` | `84577cb0be9ccd65c324f8d901fe9ac1a9efbcdda93c8323e9bbe6a56d36f72c` | 11570->11707 | 1 |
+| `run-v0081-famC` (LEG 4) | `26bacce10c9783f6b8cdf5959ac3be91ffd4a7ec298f43dc42d210b3613a69b3` | `59bdf4f675d21144fde1878b18625bd49bd098d9d55c1df9325223e6984a8318` | 8010->8506 | 4 |
+| `run-v0081-famE` (LEG 5) | `fec887a5f492a26df172398137ebdbbc48381ae9aa5c7a1627da7b375046587d` | `701296822ec8b845f908eb9e44c07830f5feb64bb0a1f4a48706798c7d164c9c` | 2850->3117 | 2 |
+
+Aggregate GOLDEN (all 44 legs): 040c9591ea148d9d01e537185b3b18ceb664c5a5613a0182fe98b81c3ea9b7df ->
+dc2e08dd4b916ba9b9048fc2e8a00bd52565ee719406153e699323dd1ba7d027 (leg-1-only re-pin would keep the aggregate red until legs 2-5 are applied — see plan §5).

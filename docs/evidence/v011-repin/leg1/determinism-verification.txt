@@ -1,0 +1,35 @@
+# determinism + independence verification log (all runs TMPDIR=/home/royshao/.hermes/ctmp)
+
+§1  HARNESS DETERMINISM x2, BEFORE (scratch worktree @ 61d2e80, tree byte-clean):
+      golden_wire --root . --out before1 ; ... --out before2
+      diff -r before1 before2 => EMPTY (44/44 files)
+      GOLDEN-SHA256 both: 040c9591ea148d9d01e537185b3b18ceb664c5a5613a0182fe98b81c3ea9b7df
+      (== aggregate pinned at rev2 §6.1; == docs/evidence/v011-tdd-rev|k1|zr captures)
+      before1/manifest.json == docs/evidence/v011-migration/rev2/leg_manifest.json (44/44)
+
+§2  HARNESS DETERMINISM x2, AFTER (one uncommitted flip line in scratch):
+      diff -r after1 after2 => EMPTY; GOLDEN-SHA256 both: dc2e08dd4b916ba9b9048fc2e8a00bd52565ee719406153e699323dd1ba7d027
+
+§3  SECOND INDEPENDENT DUMP PATH, leg 1:
+      golden_wire path: FastAPI TestClient over create_app store, /ingest + GET
+      /api/v1/runs/golden-trap (second_path = direct door: Store + ingest_events +
+      run_detail, NO web layer, same fixed-id trap stream):
+      sha 578d9d33ebbf535ead736421f26720ea1531fd5b272bee866ac19ae3bfb486fe — BYTE-
+      EQUAL to golden_wire after-dump run-golden-trap.json (leg1-second-path.wire.json).
+      (tests/test_v010_m2_port.py is the in-repo sibling path for the SAME corpus
+      fixtures — fixtures/synthetic/sdd_home/streams.json + inlined trap stream.)
+
+§4  ROLLBACK PROOF (scratch): revert flip (git checkout -- argus/skill_def.py; tree
+      clean vs 61d2e80), harness x2 fresh => rollback1/rollback2 byte-equal to
+      before1 (diff -r EMPTY; aggregate back to 040c9591...). Reverting the one
+      digest line(s) + flag line restores the prior state byte-for-byte — mirrors
+      docs/evidence/v011-zr/stage1/rollback_proof.txt (gate-1 precedent).
+
+§5  X7-A CODE UNTOUCHED: git diff 61d2e80 -- argus/ tests/ contracts/ collector/
+      web/ fixtures/ docs/evidence/v010-m2 => 0 lines (whole capture; flips never
+      persisted). Mainline pins (GOLDEN.sha256 files, leg manifests, test pins):
+      ZERO changes on the mainline working tree — this knife commits DOCS ONLY.
+
+§6  coverage-mapping xfail: '1 xfailed' in the flipped board summary AND targeted
+      re-run on the clean scratch tree: XFAIL test_tc14b_blocked_on_mapping
+      (strict=True, tests/test_v011_deviations.py:299) — exactly 1, unmoved.

@@ -1,0 +1,42 @@
+# leg-1 (run-golden-trap) exact wire diff — BEFORE vs AFTER (bytes as pinned)
+
+BEFORE: leg1-before.wire.json    780 B  sha256 806559adbba6f1825f4210f916984937b5771c2918a01b76e6dd7573d5ec41ee
+AFTER : leg1-after.wire.json     906 B  sha256 578d9d33ebbf535ead736421f26720ea1531fd5b272bee866ac19ae3bfb486fe
+SECOND PATH (no FastAPI/TestClient; direct Store + ingest_events + run_detail):
+leg1-second-path.wire.json — byte-identical to AFTER (same sha; determinism-verification.txt §3).
+
+Wire delta = ONE inserted top-level key; zero removals; zero old-key drift:
+
+    "skill_contracts": [
+      {
+        "declared_via": "absent",
+        "detected_via": "event",
+        "skill_id": "plan",
+        "steps_status": "not_observed"
+      }
+    ]
+
+Field provenance (content = skill_def faces per schema-spec):
+  * key attach: argus/backend/query.py:1269-1270 (rows non-empty AND flag True);
+  * row shape: schema-spec §1 field table — docs/superpowers/plans/
+    2026-12-08-argus-schema-spec.md:31-53 (skill_id / contract_sha256 /
+    declared_via / detected_via / steps_status rows; §1 三態共存律 lines 51-53);
+  * presence law: schema-spec §8 (file lines 191-199): dark-by-absence —
+    NEVER null, NEVER empty array (iron law 2);
+  * serializer: argus/skill_def.py:290 wire_rows (derive-local _keys stripped,
+    附錄 A additionalProperties:false shape);
+  * detected_via=event: closed-set equality payload.name == 'skill_view'
+    (skill_def.py:114-121; rev2 §4.1 amendment cited at skill_def.py:6-9);
+  * skill_id='plan': column after the FIRST colon of the load args
+    (skill_def.py:123-143, mirroring steps.skill_of argus/steps.py:90-94). The
+    event marker is 'fakeflow:plan' (golden_wire.py:112-117; rev2 §6.1 carrier
+    column) — field shaping, NOT a roster discrepancy.
+  * contract_sha256 ABSENT: the golden corpus carries zero skill_view
+    tool_results (tests/test_v011_zcar_carrier.py::test_at6_golden_corpus_is_
+    carrier_rule_free :392-409; AT-6 'ZERO skill_view tool_results');
+    unanswered loads keep no sha (skill_def.load_rows docstring, :149-173).
+    Consequence: gate-2-for-deviations (carrier_available, deviations.py:162-
+    168: needs a window contract_sha) stays FALSE for all five golden legs —
+    the deviations/sequences faces do NOT light in this capture (verified: no
+    'deviations'/'sequences' keys in any after-dump; flip-red inventory shows
+    the two faces' dark-laws unmoved).
