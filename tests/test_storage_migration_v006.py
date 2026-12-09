@@ -305,7 +305,7 @@ REDLINE_SENTINELS = {
     # H1 blade's steps.py zero-diff assert moved to the same
     # additive-only discipline there.
     "contracts/argus.openapi.yaml":
-        "bafec6703daec69b27d3eb1c0494a04c09d4857d99463d92d2f933e7f2c2447a",
+        "bfea40b99ea4e57d8f5cb1df9742d2ddcacff69228f4a0ec216bf4f9a181ec3b",
     "argus/backend/normalizers/maps/hermes.toml":
         # RE-PIN v0.0.11 K1 (12/07, this blade, per the protocol above):
         # the ONLY legitimate edit is the owner-ratified C8/O3 runtime-

@@ -374,18 +374,6 @@ export default function SuperpowersWorkflow({ ds, detail, evidenceTotal }:
   { ds: DataSourceEntry; detail: RunDetailData; evidenceTotal?: number }) {
   const rows = useMemo(() => railRows(detail), [detail]);
   const [openPhase, setOpenPhase] = useState<string | null>(null);
-  // v0.0.11 A5 (plan §1-A5 / BASE B.9 + §4-降格行) re-pinned by the FOLD
-  // knife (owner ruling 2026-12-09:「Legacy 抽屜維持預設收起」): the cockpit
-  // rail is DEMOTED to a Legacy disclosure panel — 摺疊, never 刪除 (Q-P2
-  // frozen ≠ deleted; B.1 evidence law). First paint is COLLAPSED. The
-  // disclosure-never-hides-facts law holds in its hidden-mounted form:
-  // the rail body is ALWAYS in the DOM and rides `hidden` while folded —
-  // hidden-by-default is legal, absent is not. Collapse keeps the body
-  // out of the paint and the focus order, never out of the document; the
-  // facts are one Enter away on the toggle. Mount count stays 1; the
-  // keep-mounted law is intact. Pure presentation: no wire key, no flag,
-  // zero backend surface.
-  const [legacyOpen, setLegacyOpen] = useState(false);
   const shellRef = useRef<HTMLDivElement | null>(null);
   const [arcs, setArcs] = useState<ArcGeom[]>([]);
 
@@ -427,10 +415,6 @@ export default function SuperpowersWorkflow({ ds, detail, evidenceTotal }:
   // rework arcs (C2): geometry is MEASURED from the DOM (the rail is a
   // flex layout — no hard-coded x positions); redraw on layout-affecting
   // changes (drawer open/close, resize) — never on a JS width branch.
-  // FOLD knife: the disclosure STATE joins the deps — while folded the
-  // body is hidden (zero-width measurement); expanding re-measures so the
-  // recovery arcs never anchor to a hidden layout (the A5 conditional-mount
-  // idiom measured this on mount alone — hidden-mounting changes that).
   const measure = useCallback(() => {
     const shell = shellRef.current;
     if (!shell || notes.length === 0 || typeof window === "undefined") { setArcs([]); return; }
@@ -443,7 +427,7 @@ export default function SuperpowersWorkflow({ ds, detail, evidenceTotal }:
     // late font metrics shift node positions — redraw once fonts settle
     if (document.fonts?.ready) void document.fonts.ready.then(() => measure());
     return () => window.removeEventListener("resize", onResize);
-  }, [measure, openPhase, legacyOpen]);
+  }, [measure, openPhase]);
 
   // Escape closes the drawer from anywhere (the rail itself also routes
   // ArrowLeft/ArrowRight between nodes).
@@ -492,23 +476,7 @@ export default function SuperpowersWorkflow({ ds, detail, evidenceTotal }:
 
   return (
     <section aria-label="Methodology workflow" data-testid="sp-rail">
-      {/* the Legacy disclosure row (B.9 DEMOTE carrier, FOLD re-pin per the
-          owner ruling 2026-12-09:「Legacy 抽屜維持預設收起」): a native
-          button, first in this section's tab order; the whole rail body
-          is ALWAYS mounted and rides `hidden={!legacyOpen}` on each of
-          its two root sections (the RelationsBlock hidden-mount idiom) —
-          collapsed == the body is out of the paint and the focus order
-          but never out of the DOM (disclosure-never-hides-facts: hidden
-          by default OK, absent NOT; content byte-preserved). */}
-      <button type="button" data-testid="sp-legacy-toggle"
-              aria-expanded={legacyOpen}
-              onClick={() => setLegacyOpen((v) => !v)}
-              onKeyDown={(e) => { if (e.key === "Escape") setLegacyOpen(false); }}
-              className="w-full text-left min-h-[40px] px-3 py-1 flex flex-wrap items-center gap-2 cursor-pointer">
-        <span className="ds-kpi-label">Legacy methodology rail</span>
-        <span className="ml-auto text-xs text-ink-soft shrink-0" aria-hidden>{legacyOpen ? "▾" : "▸"}</span>
-      </button>
-      <div className="sp-hero" hidden={!legacyOpen}>
+      <div className="sp-hero">
         <p className="sp-cap">
           Workflow rail — {workflow.filter((p) => p.phase !== BOOTSTRAP_GROUP).length} declared phases, passed through in descriptor declaration order; each node is one phase, click to open details. Instances are event-level observations: a marker locates a phase but never proves completion — completion states come only from run / worker status events. Nodes of a running run show a pulsing ring.
         </p>
@@ -606,11 +574,9 @@ export default function SuperpowersWorkflow({ ds, detail, evidenceTotal }:
       </div>
       {/* v0.0.9 W1 §4.2: the stage-lane face of the SAME steps projection,
           mounted under the rail hero — the rail itself is untouched
-          (keep-mounted law); this is the second readable face. The FOLD
-          knife rides it behind the SAME disclosure state, hidden-mounted
-          like the hero (one state, two root sections, zero branches). */}
+          (keep-mounted law); this is the second readable face. */}
       {wfView.observed && (
-        <div className="mt-3" hidden={!legacyOpen}>
+        <div className="mt-3">
           <WorkflowLanes detail={detail} selectedPhase={openPhase} onSelect={select} />
         </div>
       )}

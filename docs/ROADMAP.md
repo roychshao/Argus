@@ -346,7 +346,6 @@ Owner brief v0.0.7.1.1 評估 Kev-0.8B/4B 能否取代決定性規則做證據�
 - **範圍（初稿，開工前經設計刀定稿）**：①**kanban 方法論 declarative profile**（identity：kanban 事件/DB 指紋；grammar：task 生命週期 kol—triage/todo/running/blocked/review/done＋comment/attachment 證據語法；workflow lanes＝kanban 狀態機映射）；②**專屬 Kanban UI**（board 視圖：欄＝狀態、卡＝task、父子依賴邊呈現，事實層鐵律沿用：只畫已觀察到的欄位，缺失如實 not_observed）；③**live 更新**（SSE 既有通道，kanban 事件流入→看板即時重繪；零新 transport）。
 - **紅線**：kanban DB 為 Hermes 主機資產——Argus 讀取路徑走既有 normalizer/importer 接縫，**不直連 host sqlite**（沙箱隔離實情）；Event Protocol/collector/storage DDL 零動；contracts additive＋RE-PIN。
 - **程序**：大版本慣例＝superpowers SDD 全流程（設計刀→plan→刀群→覆核→ledger→交付報告等批）。Q6 雙軸驗證（真實 profile 走通 identity/observation）由本刀群承接，P-091 出口條件②至此有解。
-- **【12/08–12/09 踪行更正】**：本節範圍已被 **Q-P1 定位轉向（Skill Execution Observability，owner 12/08 八裁）** 部分取代——原文不改寫、以此踪行為準：Kanban **九狀態改列契約分類**（Q-P8，不再歸方法論）＋profile **靜默註冊**（registered-not-surfaced，本機 board DB 0 行故不啟 UI/SSE 刀——②③範圍遞延為版後 Z-K 刀，非本版）；「方法論」辨識路徑依 Q-P2 **凍結**（歷史資料與呈現保留、不再擴充辨識）。本版實際交付＝技能執行觀察刀群（Phase-1 A0–A6、Z-CAR B1、RE-PIN 五腿、Blade-B/A、L2），範圍正身＝`docs/superpowers/plans/2026-12-08-argus-v0011-implementation-plan.md`＋收官 `docs/evidence/v011-acceptance/REPORT.md`。状态：**✅ 已完成 — Roy 12/09 親批，tag `v0.0.11`（object `72406d5f` @ commit `544da73`）**。
 
 ### v1.0.0 — Production-ready Agent Observability Platform
 

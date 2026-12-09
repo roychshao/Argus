@@ -406,19 +406,11 @@ def test_contracts_diff_vs_base_is_pure_additive():
                     "needs a .git checkout; skip cleanly without one")
 def test_openapi_untouched_this_knife():
     """M1 is mechanism-only: zero wire change, so zero RE-PIN — the
-    openapi file must be byte-identical to BASE (§19 states the law).
-    RE-KEYED by the v0.0.11 RE-PIN gate-2 APPENDIX blade (owner ruling):
-    schema-spec 附錄 A joins the file — first legitimate touch since the
-    K1 closeout, so this leg moves to the established ADDITIVE-ONLY
-    discipline (the K1 steps.py precedent chain): zero '-' content lines
-    vs BASE; the whole-file-hash sentinel
-    (test_storage_migration_v006) carries the re-pin."""
+    openapi file must be byte-identical to BASE (§19 states the law)."""
     diff = subprocess.run(["git", "-C", str(ROOT), "diff", BASE_REF, "--",
                            "contracts/argus.openapi.yaml"],
                           capture_output=True, text=True, check=True).stdout
-    minus = [ln for ln in diff.splitlines()
-             if ln.startswith("-") and not ln.startswith("---")]
-    assert not minus, minus
+    assert diff == "", diff
 
 
 def test_gate_law_roster_matches_contract_text():

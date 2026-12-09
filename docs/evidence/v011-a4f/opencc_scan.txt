@@ -1,5 +1,0 @@
-CJK-bearing added lines scanned = 23
-distinct added CJK chars = 一 三 中 之 二 交 仍 件 份 住 併 例 保 修 個 值 像 價 入 全 兩 六 兵 其 凍 出 函 刀 列 刪 制 化 即 原 叉 取 叫 可 各 合 同 名 否 含 呈 告 呼 命 哨 唯 單 噪 四 圈 在 域 基 報 場 增 多 失 字 存 定 專 對 層 屬 帳 帶 幽 式 引 形 影 律 徑 復 恰 慣 扇 投 掃 採 探 控 描 擎 擱 收 改 文 料 新 旁 景 曾 有 未 本 染 查 案 標 樣 機 檔 欄 止 正 每 污 決 法 流 測 源 濾 無 現 留 發 的 相 真 碰 碼 禁 空 窗 端 等 節 紅 納 純 經 綠 線 置 群 聲 脹 腿 膨 臂 自 舊 處 行 表 被 裁 要 見 視 解 觸 記 註 試 語 證 負 資 超 跑 跡 路 身 軌 輪 迴 退 逐 過 選 釘 針 錯 鍵 間 閘 除 集 雙 離 零 靈 非 面 願 驗 點
-s2t per-char cross-check simplified-side hits = 1 ['群']
-NOTE: the single hit 群 maps under s2t to the ORTHOGRAPHIC VARIANT 羣, not to a simplified char (pre-existing ledger house usage spells 群 throughout: '同群', E1-rev3 sections). Zero simplified-only chars enter the diff; a shared-form 准 was avoided by wording (precedent: zcar-impl-report opencc note).
-VERDICT: CLEAN

@@ -1,8 +1,0 @@
-git diff --name-only 0668e40:
-  argus/sequences.py
-  argus/steps.py
-  tests/fixtures/sequences/a4_flaky_corpus.json
-  tests/test_v011_e1_sequences.py
-zero-diff audit (git diff 0668e40 -- web/ contracts/ collector/ argus/deviations.py argus/backend/query.py argus/windows.py tests/test_v0071_verification.py docs/evidence/v011-zr/) = 0 lines
-b_scope grep over argus/**/*.py = 0 hits
-sequences.py: 'parked' 0, 'methodology' 0 (G-nobranch scan)

@@ -1,9 +1,0 @@
-nameset BEFORE: 1555 legs (base tip 0668e40, collect-only)
-nameset AFTER: 1560 legs (+5)
-lost: 0
-new exactly 5:
-tests/test_v011_e1_sequences.py::test_engine_emit_path_has_no_filtering_or_merging
-tests/test_v011_e1_sequences.py::test_projection_equals_single_row_face
-tests/test_v011_e1_sequences.py::test_x7a_flaky_negative_single_round_no_phantom_inflation
-tests/test_v011_e1_sequences.py::test_x7a_flaky_positive_both_greens_with_row_provenance
-tests/test_v011_e1_sequences.py::test_x7a_interleaved_two_groups_no_cross_pollution

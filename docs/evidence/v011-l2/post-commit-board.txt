@@ -1,8 +1,0 @@
-post-commit board re-run @ c6e76a8 (committed state, clean tree) 2026-12-09T13:19:25Z:
-1565 passed, 1 xfailed in 141.87s (0:02:21)
-golden:
-GOLDEN-SHA256 040c9591ea148d9d01e537185b3b18ceb664c5a5613a0182fe98b81c3ea9b7df
-openapi:
-bafec6703daec69b27d3eb1c0494a04c09d4857d99463d92d2f933e7f2c2447a  contracts/argus.openapi.yaml
-gate2:
-SKILL_CONTRACTS_WIRE = False

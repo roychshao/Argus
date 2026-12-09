@@ -1,8 +1,0 @@
-G-board (final tree, disk-TMPDIR): see board_run_tail.txt — 1556 passed, 3 skipped, 1 xfailed (0 failed), baseline 1551+3+1 zero-loss + 5 new legs
-G-sym: 14 passed ORIGINAL
-e2e trio FULL RUN (emit-path is live surface): 
-  78 passed, 1 skipped in 9.35s
-replay: test_replay_determinism_three_seeds + AT-8 seeds[1,2,3] -> 4 passed
-lint: py_compile argus/sequences.py argus/steps.py tests leg -> OK (no pyflakes in seat; collect-time import = full-parse)
-opencc: CJK-bearing added lines = 0; simplified-side hits = 0 (scan over git diff 0668e40 added lines)
-red-line sentinels: REDLINE_SENTINELS legs green WITHOUT amendment (diff touches none of those files); deviations.py/query.py/windows.py/contracts/web/collector = 0 diff lines vs 0668e40

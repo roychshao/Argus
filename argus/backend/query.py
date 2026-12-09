@@ -40,10 +40,6 @@ from datetime import datetime, timedelta, timezone
 from .. import steps
 from .. import tasks as _tasks
 from .. import rework as _rework
-from .. import skill_def
-from .. import windows
-from .. import deviations
-from .. import sequences
 from ..artifacts_grammar import ARTIFACT_TOOLS, ARTIFACT_KIND_FILE, artifact_candidates
 from . import runtimes_registry as _registry
 from .storage import Store, json_bytes_default
@@ -180,13 +176,7 @@ CONTRACT_VERSION = "0.0.3"
 #: trace.py moves after the v0.0.10 tag are query-time view + profile
 #: plumbing; the load-bearing zero-drift proof is the M2/M8 wire golden
 #: digest 1bfc11af…31f231d2 UNCHANGED THROUGHOUT every knife.
-#: v0.0.11 — the flip release: skill-contract wire goes live (Gate 2
-#: True, Blade-A 977e0b8). Interpretation SCAN LOGIC is unchanged since
-#: 0.0.7.1, so PRODUCED_BY stays (the stamp rides the code that PRODUCES
-#: interpretation records; re-stamping would misrepresent older records).
-#: Golden aggregate rides 040c9591… through every pre-flip knife and
-#: re-keys to dc2e08dd4b91 at the flip (owner-reviewed five-leg pins).
-RELEASE_VERSION = "0.0.11"
+RELEASE_VERSION = "0.0.10.1"
 
 #: raw_ref grammar, storage-policy §1/§2
 _RAWREF_PREFIX = "raw://"
@@ -589,28 +579,6 @@ def _steps_projection(store: Store, run_id: str,
     return (view,
             steps.derive_verification(events, raw_text_by_event,
                                       steps.VERIFICATION_PATTERNS))
-
-
-def _a3_markers_by_event(events, raw_text_by_event):
-    """v0.0.11 A3 (plan §1-A3, §22.8/§18): marker face for the skill-plane
-    observer's skill-marker evidence class — the SAME live-registry
-    fingerprint aggregate sweep _steps_projection applies, run here over
-    the caller's one sweep (zero second raw read). Read-only: a hit here
-    becomes an OBSERVATION attribution for the deviation face and
-    NOTHING else — the §18 red line (never an identity claim) holds by
-    construction: no identity field is touched anywhere near this
-    function."""
-    patterns = _registry.fingerprints()
-    markers: dict[str, list[str]] = {}
-    for ev in events:
-        text = raw_text_by_event.get(ev["event_id"])
-        if text is None:
-            continue                      # honest absence (orphan twin)
-        hits: list[str] = []
-        for adapter in sorted(patterns):
-            hits.extend(steps.extract_markers(text, patterns[adapter]))
-        markers[ev["event_id"]] = hits
-    return markers
 
 
 def _raw_sweep_texts(store: Store, events: list[dict]) -> dict[str, str]:
@@ -1187,11 +1155,9 @@ def run_detail(store: Store, run_id: str) -> dict:
     if hints is not None:
         detail["verification_hints"] = hints     # DEPRECATED v0.0.7.1:
         #   coexists one version with `verifications` (CHANGELOG note)
-    _seq_sink: dict = {}
     verifications = steps.derive_verifications(
         f["events"], texts,
-        {ev["event_id"]: ev.get("metadata") or {} for ev in f["events"]},
-        sequence_sink=_seq_sink)
+        {ev["event_id"]: ev.get("metadata") or {} for ev in f["events"]})
     if verifications:
         # v0.0.7.1 T3: links.step LANDS (T2 left it null): the step-span
         # membership test is pure over the already-derived views.
@@ -1258,66 +1224,6 @@ def run_detail(store: Store, run_id: str) -> dict:
         steps_view=steps_view, sdd_records=sdd)
     if rework_view is not None:
         detail["rework"] = rework_view
-    # v0.0.11 A1 (schema-spec §1/§8, plan §1-A1): the PROFILE-AGNOSTIC
-    # skill-load scan face — closed-set equality on payload.name, zero
-    # regex, zero fingerprints, zero profile queries; it rides BESIDE the
-    # frozen methodology gate of _steps_projection (never inside it —
-    # BASE B.1/Q-P2 keeps the legacy rail byte-frozen). The derive layer
-    # always computes (plan §3-A1 "golden 不驚動 How": flag off = compute,
-    # do NOT serialize); the wire key appears ONLY under the module-level
-    # dark flag, default OFF (schema-spec §8; flipping = future knife Z-R,
-    # LIMIT-4 — no RE-PIN in this knife). Absent == no carrier observed
-    # and none declared — never null, never an empty array (iron law 2).
-    # Reuses THIS request's one raw sweep: zero second raw read.
-    _skill_rows = skill_def.merge_declared(
-        skill_def.load_rows(f["events"], texts),
-        skill_def.skill_declared_for_events(f["events"]))
-    if _skill_rows and skill_def.SKILL_CONTRACTS_WIRE:
-        detail[skill_def.SKILL_CONTRACTS_KEY] = skill_def.wire_rows(_skill_rows)
-    # v0.0.11 A3 (schema-spec §2-§5, plan §1-A3): the deviation read face —
-    # Model B adjudication per (assertion_row, window). The derive layer
-    # always computes when the run carries skill loads (plan §3-A1 golden
-    # 不驚動 How precedent); the wire key appears ONLY under the TWO-GATE
-    # dark law of argus/deviations.py (feature flag AND carrier-
-    # availability probe, both required). Z-R STAGE 1 (owner ruling 12/09)
-    # lit gate 1 (the flag shipped True, flip protocol conformance in
-    # docs/evidence/v011-zr/stage1/); gate 2 stays factory — per
-    # F-A1-R1 the flip was ordered after Z-CAR, and a carrier-less run
-    # still serializes NOTHING (see the FLIP LEDGER in that docstring).
-    # Absent == flag off or no contract-grade carrier: never null, never
-    # an empty array (iron law 2). Reuses THIS request's one raw sweep
-    # and the SAME rows A1 merged — zero second raw read, zero SQL.
-    _dev_windows = windows.build_windows(_skill_rows, texts)
-    if _dev_windows:
-        _dev = deviations.derive_deviation_rows(
-            f["events"], _dev_windows, texts,
-            observer=deviations.TableObserver(
-                list(_registry.skill_steps().values()),
-                markers_by_event=_a3_markers_by_event(f["events"], texts),
-                raw_sweep=texts))
-        if deviations.deviations_wire_open(_dev_windows):
-            _dev_rows = _dev["deviations"] + deviations.unverified_for_run(
-                _dev_windows, texts, verifications,
-                [ev["payload"].get("path")
-                 for ev in f["events"] if ev["kind"] == "artifact"
-                 and isinstance(ev["payload"].get("path"), str)])
-            if _dev_rows:
-                detail[deviations.DEVIATIONS_KEY] = _dev_rows
-    # v0.0.11 A4 (plan §1-A4): the SEQUENCES engine's own observation
-    # surface — the built-in rows' pairing facts (clause tier,
-    # association ladder, between-window hits) computed by the ONE
-    # engine the retired chain law now runs on. Rides the SAME two-gate
-    # dark law as A3 (deviations' feature flag AND the carrier probe —
-    # gate 1 lit at Z-R STAGE 1, gate 2 factory, LIMIT-4; the
-    # engine never wires itself); the derive always computes
-    # (golden 不驚動 How), the key appears ONLY lit AND non-empty:
-    # never null, never an empty array (iron law 2). The retired chain's
-    # wire field above is a projection of THIS engine (alias map rev3
-    # §2.4) and stays byte-identical in both faces.
-    if _dev_windows and deviations.deviations_wire_open(_dev_windows):
-        _seq_rows = _seq_sink.get("observations")
-        if _seq_rows:
-            detail[sequences.SEQUENCES_KEY] = _seq_rows
     return detail
 
 

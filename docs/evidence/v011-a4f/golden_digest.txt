@@ -1,5 +1,0 @@
-BEFORE (base tip 0668e40, pre-A4f):
-golden ok: 44 responses; GOLDEN-SHA256 040c9591ea148d9d01e537185b3b18ceb664c5a5613a0182fe9b81c3ea9b7df
-AFTER (final A4f tree): golden ok: 44 responses; GOLDEN-SHA256 040c9591ea148d9d01e537185b3b18ceb664c5a5613a0182fe9b81c3ea9b7df
-diff -r dump dirs (before vs after): EMPTY (byte-identical, 44/44)
-new-key grep across AFTER dumps: 0 hits (b_scope / sequences key untouched by this knife)

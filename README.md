@@ -389,53 +389,6 @@ closed with mutable-slot rows plus a negative control that turns RED when
 freeze is removed. Release label **0.0.10** (trio; `contract_version`
 stays 0.0.3).
 
-### Sequences engine — E-1 grammar, ONE engine, the X7 fork point (v0.0.11 A4)
-
-`argus/sequences.py` is the E-1 rev3 engine: grammar productions live
-in `argus/e1_grammar.ebnf` with canonical rule examples in
-`argus/grammar_examples.yaml` (single truth source — docs cite entry
-names, never restate YAML; 12/12 registration self-check pinned in
-`tests/test_v011_e1_grammar_selfcheck.py`). The legacy red→green chain
-law is RETIRED, not forked (X1 no-second-engine law): it ships as the
-ONE built-in declarative row `fix-chain-builtin` running on this
-engine, and the historical chain wire field is a pure alias-map
-projection of the engine output (rev3 §2.4 frozen table) —
-byte-identical on both pin faces (golden 44/44 digest
-`040c9591…` + the v0071 real-chain tables). Window machinery is
-reused, never re-spelled (`argus/windows.py`). The engine's own
-observation surface rides the SAME two-gate dark law as the deviation
-face — flag-off == today's wire, byte for byte.
-
-**X7 (owner-pending, LIMIT-4) — verbatim acceptance line**:「flaky
-Out-of-Order 腿擱置於 X7 owner 裁決之後（A4f）；X7 unapproved 下本刀
-兩臂皆不實裝」。Neither fork arm is implemented: the group-scope key
-name appears nowhere under `argus/` (grep pin as a test), and the
-flaky counterexample corpus ships as TEST DATA ONLY
-(`tests/fixtures/sequences/a4_flaky_corpus.json`) — outside every
-decision path.
-
-### Skill contract wire — execution windows, deviations, Gate 2 lit (v0.0.11)
-
-The positioning pivot release: Argus now observes **how skills execute**, not
-just which methodology a run resembles. A per-load **skill-contract table**
-(`skill_contracts` on the RunDetail wire) pairs each `skill_view` load with
-its step vocabulary and — when an answering result exists — the full-text
-`contract_sha256` fingerprint (Z-CAR B1 preserves the whole payload at the
-collector write points; the 400-char excerpt era is over). Execution
-**windows** bound each contract instance; the **deviations** engine emits
-Missing / Skipped / Out of Order / Modified / Unverified rows with the
-window-scoped evidence laws of the REV design (a window ending is not a
-window completing; no coverage mapping, no Missing). Identity arms stay
-graded: `declared_via` / `detected_via` never fabricate — an unanswered load
-ships honestly without a fingerprint. UI: per-load rows render contract chips
-with the exact 64-hex hash; unverifications surface as chips, never pixels of
-inference. Everything shipped dark-first behind two gates; the final flip
-(Blade-A) re-pinned the five golden-leg digests and the aggregate to the
-owner-reviewed values, with the OpenAPI Appendix A schema (Blade-B) validating
-every lit face. The one permanent `xfail` is the roadmap marker for the
-coverage-mapping contract (form-2 completion stays dark by law until its
-carrier exists).
-
 ### Demo dataset generator (v0.0.4 T4)
 
 `python -m argus.demo seed [--store PATH] [--count N] [--seed S]`

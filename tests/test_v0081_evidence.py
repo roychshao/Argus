@@ -911,18 +911,6 @@ def test_redline_files_zero_diff_vs_base():
         ["git", "-C", str(ROOT), "diff", "--name-only", BASE_REF, "HEAD", "--",
          "argus/events.py", "collector/", "argus/backend/storage.py",
          "argus/backend/ingest.py", "argus/backend/normalizers/",
-         ":(exclude)argus/backend/normalizers/maps/",
-         # DECLARED AMENDMENT v0.0.11 Z-CAR (12/09, owner-approved
-         # option B1, plan 2026-12-09-argus-zcar-carrier.md §3; same
-         # amendment already declared in the v0.0.9 h1/k1 sibling
-         # sentinels): the full-text-carrier knife moves EXACTLY the
-         # two skill_view write points (collector/mapper.py
-         # _post_tool_call, normalizers/hermes.py role_tool); the
-         # zero-DRIFT intent is preserved and STRENGTHENED by the
-         # byte-identical differential machine proof
-         # tests/test_v011_zcar_differential.py. Every other file
-         # under this sweep still carries ZERO diff here.
-         ":(exclude)collector/mapper.py",
-         ":(exclude)argus/backend/normalizers/hermes.py"],
+         ":(exclude)argus/backend/normalizers/maps/"],
         capture_output=True, text=True).stdout.split()
     assert changed == [], f"red-line drift: {changed}"

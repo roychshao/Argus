@@ -62,9 +62,6 @@ from ...events import (EventSource, EventTrace, new_event_id)
 # mirrors argus/steps.py discipline) — both arms import the SAME function,
 # so artifact production is arm-identical by construction (design §3.1).
 from ...artifacts_grammar import artifact_candidates
-# Z-CAR B1: the writer-side tool-kind rule shares the read plane's ONE
-# closed-set literal (argus/skill_def.py) — no second copy of "skill_view".
-from ...skill_def import is_full_text_carrier
 from ..storage import json_bytes_default
 # v0.0.4 T1: the crossing into argus.runtimes.hermes goes through the
 # registry bridge (runtimes_registry is the single file allowed to import
@@ -391,20 +388,10 @@ def _message_events(raw: dict, payload: dict, ctx: dict | None) -> list[dict]:
         # query-side concern; the raw twin carries everything.
         ok = payload.get(k["msg_tool_call_id_column"]) is not None \
             and not _result_says_failure(content)
-        name = payload.get(k["msg_tool_name_column"])
-        # Z-CAR B1 write point 2 (plan §3 B1; history arm): the twin was
-        # ALREADY the verbatim source row (full text); the canonical face
-        # now matches it for the skill carrier kind — AS-IS, no _norm, no
-        # slice. Every other tool kind keeps the 400-cap path byte-for-byte
-        # (differential proof: tests/test_v011_zcar_differential.py).
-        if is_full_text_carrier(name) and isinstance(content, str) and content:
-            text_excerpt = content
-        else:
-            text_excerpt = _excerpt(content, TOOL_RESULT_CAP)
         return [_event(raw, payload, "message", occurred, trace, "tool_result",
-                       {"name": name,
+                       {"name": payload.get(k["msg_tool_name_column"]),
                         "ok": bool(ok),
-                        "text_excerpt": text_excerpt})]
+                        "text_excerpt": _excerpt(content, TOOL_RESULT_CAP)})]
     return []  # system / other roles: raw persists verbatim, no fact stream
 
 

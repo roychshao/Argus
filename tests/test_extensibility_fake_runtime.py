@@ -125,15 +125,16 @@ from fixtures.fakeruntime import runtime as fake
 STORAGE_BASE_SHA256 = (
     "aa00a7e6f8397cf2b4d379414da56aef32435ff525d8415a653146a2493d6723")
 APP_BASE_SHA256 = (
-    # UPDATE v0.0.11 (this knife, as the pin comment instructs):
-    # APP_BASE re-pinned for the one-line FastAPI version bump
-    # 0.0.10.1->0.0.11 — release label trio (query.RELEASE_VERSION +
-    # app.version + test_backend_api pin). Route roster, middleware, and
-    # all behaviour untouched (this knife's whole diff of app.py vs the
-    # v0.0.10.1 closeout = the version line + its comment); the flip
-    # itself lives in skill_def.py (flag), never in the app wiring —
-    # STORAGE stays byte-zero vs the v0.0.9 lineage ON PURPOSE.
-    "1a4eccb331df0d3af341e152b5454030672d075f69177ffa6dcb224e6f4a3f9e")
+    # UPDATE v0.0.10.1 patch-insert (this knife, as the pin comment
+    # instructs): APP_BASE re-pinned for the one-line FastAPI version bump
+    # 0.0.10->0.0.10.1 — release label trio (query.RELEASE_VERSION +
+    # app.version + test_backend_api pin), patch-insert convention
+    # precedent v0.0.8.1. Route roster, middleware, and all behaviour
+    # untouched (this knife's whole diff of app.py vs the v0.0.10 T4
+    # closeout = the version line + its comment); STORAGE stays
+    # byte-zero vs the v0.0.9 lineage ON PURPOSE — v0.0.10.1 is a pure
+    # read-side/label release.
+    "91c8ba48d3a245be6580be7a75f46bfc4ba03c93b8eb445706d7b3082d8da8b9")
 
 
 @pytest.fixture

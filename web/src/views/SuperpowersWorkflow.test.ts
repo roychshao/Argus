@@ -63,9 +63,6 @@ describe("M-B4 — meta footnote label/value spacing (rendered text)", () => {
     auth: null, status: "unknown", last_checked: null,
   };
   const T = (s: number) => `2026-12-06T00:00:${String(s).padStart(2, "0")}+00:00`;
-  // FOLD re-pin note (owner ruling 2026-12-09 collapse default): the
-  // first paint ships the rail body hidden-mounted; `text` below is a tag
-  // strip over the DOCUMENT (DOM membership), not a visibility claim.
   const detail = {
     run_id: "root", title: null, started: T(0), methodology: "superpowers",
     recognition: "recognized", stages: [],
