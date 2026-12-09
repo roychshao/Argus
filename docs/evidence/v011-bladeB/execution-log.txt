@@ -1,9 +1,0 @@
-# Blade-B EXECUTION log (owner-approved, 2026-12-09 11:32:17Z)
-base: f219d63 (openapi pre-sha bfea40b9… verified before apply)
-apply: git apply final-diff.txt, --check OK, clean
-post-apply openapi sha: bafec6703daec69b27d3eb1c0494a04c09d4857d99463d92d2f933e7f2c2447a  contracts/argus.openapi.yaml
-flag: 112:SKILL_CONTRACTS_WIRE = False
-full board: 1559 passed, 1 xfailed, 0 failed (134s)
-golden定向: test_v0081_evidence+stats 116 passed (44-leg pins hit at CURRENT values)
-diff: 4 files +122/-6 (skill_def NOT in diff)
-rollback: single git revert restores openapi bfea40b9 + old pins (scratch [B8] proven)
