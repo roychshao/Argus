@@ -870,6 +870,25 @@ components:
         only, cause never named).
       required: [run_id, title, started, methodology, stages]
       properties:
+        skill_contracts:
+          type: array
+          description: >-
+            ADDITIVE (v0.0.11 schema-spec 附錄 A, applied by the RE-PIN
+            gate-2 application blade under the dark-by-absence flag law
+            — plan §1-A0/§8): declared×detected contract rows per skill
+            load. Absent == no skill carrier observed and none declared
+            (iron law 2 — NEVER an empty array or null).
+          items: { $ref: "#/components/schemas/SkillContractEntry" }
+        deviations:
+          type: array
+          description: >-
+            ADDITIVE (v0.0.11 schema-spec 附錄 A, applied by the RE-PIN
+            gate-2 application blade; read-time derived over the fact
+            stream, §11/§15 derivation discipline; the ledger completion
+            arm is constant-false dark by law — LIMIT-1/REV5 §1.3).
+            Absent == run carries no skill_def (not detected AND not
+            declared) — NEVER an empty array or null.
+          items: { $ref: "#/components/schemas/DeviationEntry" }
         run_id:
           type: string
         title:
@@ -2953,3 +2972,82 @@ components:
             missing_n:
               type: integer
               minimum: 0
+    SkillContractEntry:
+      type: object
+      additionalProperties: false
+      description: skill 契約列（§1）；declared/detected 兩欄正交、永不互推（BASE C.4）。
+      required: [declared_via, detected_via]
+      properties:
+        skill_id:       { type: string }
+        contract_sha256: { type: string, pattern: "^[0-9a-f]{64}$" }
+        declared_via:   { type: string, enum: [present, absent] }
+        detected_via:   { type: string, enum: [event, not_observed] }
+        steps_status:   { type: string, enum: [established, not_established, not_observed] }
+        declared_steps: { type: array, items: { $ref: "#/components/schemas/DeclaredStepRow" } }
+        candidates:     { type: array, items: { $ref: "#/components/schemas/CandidateList" } }
+    DeviationEntry:
+      type: object
+      additionalProperties: false
+      description: deviation 列（§4）；行身分＝(skill_id, assertion_row_key, kind)（REV4 §2.5）。
+      required: [skill_id, kind, assertion_row_key, sources]
+      properties:
+        skill_id:            { type: string }
+        kind:                { type: string, enum: [Missing, Skipped, "Out of Order", Modified, Unverified] }
+        assertion_row_key:   { type: string }
+        contract_versions:   { type: array, items: { $ref: "#/components/schemas/ContractVersionRef" } }
+        sources:             { type: array, minItems: 1, items: { $ref: "#/components/schemas/DeviationSource" } }
+        strength:            { type: string, enum: [confirmed, inferred] }
+        sub_state:           { type: string }
+        not_observed_context: { type: string }
+        observed_evidence:   { type: array, items: { $ref: "#/components/schemas/EvidenceEventRef" } }
+    DeviationSource:
+      type: object
+      additionalProperties: false
+      required: [window, contract_sha, evidence]
+      properties:
+        window:       { $ref: "#/components/schemas/ContractWindow" }
+        contract_sha: { type: string, pattern: "^[0-9a-f]{64}$" }
+        evidence:     { type: array, items: { $ref: "#/components/schemas/EvidenceEventRef" } }
+    ContractWindow:
+      type: object
+      additionalProperties: false
+      required: [load_ordinal, seq_lo]
+      description: 'W_k = [rank(L_k),rank(L_{k+1})) ≡ 本欄形——同一個物兩張名片（REV5 §5-5）；seq_hi null ⇒ run 尾開窗（REV5 §5-4）。'
+      properties:
+        load_ordinal: { type: integer, minimum: 1 }
+        seq_lo:       { type: integer, minimum: 1 }
+        seq_hi:       { type: [integer, "null"], minimum: 1 }
+    ContractVersionRef:
+      type: object
+      additionalProperties: false
+      required: [sha, load_ordinal]
+      properties:
+        sha:          { type: string, pattern: "^[0-9a-f]{64}$" }
+        load_ordinal: { type: integer, minimum: 1 }
+    DeclaredStepRow:
+      type: object
+      additionalProperties: false
+      description: class-(i) 條目＝斷言列（REV4 §3.2/REV5 §5-6）；row_key＝規範化文本鍵（REV4 §2.6）。
+      properties:
+        ordinal:   { type: integer, minimum: 1 }
+        text:      { type: string }
+        row_key:   { type: string }
+    CandidateList:
+      type: object
+      additionalProperties: false
+      description: class-(ii) 如實登記（REV4 §3.2 R3）；永不進 absent 判定（REV5 §5-6）。
+      properties:
+        heading:   { type: string }
+        line_lo:   { type: integer }
+        line_hi:   { type: integer }
+        item_n:    { type: integer, minimum: 0 }
+        sha256:    { type: string, pattern: "^[0-9a-f]{64}$" }
+    EvidenceEventRef:
+      type: object
+      additionalProperties: false
+      required: [event_id]
+      description: 既有 raw:// 指針法原樣沿用——零新載體（BASE §C.3）。
+      properties:
+        event_id: { type: string, format: uuid }
+        seq:      { type: integer, minimum: 1 }
+        raw_ref:  { type: string, pattern: "^raw://" }
