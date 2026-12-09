@@ -1,0 +1,46 @@
+# full-dump diff (44 legs) — LEG-2 fresh capture: BEFORE @61d2e80 vs AFTER @ gate-2 scratch flip
+
+Digests = sha256 over scrubbed canonical wire bytes (golden_wire.py main(),
+sort_keys=True). Per-leg dump dirs: /home/royshao/.hermes/ctmp/repin-leg2/{before1,before2,after1,after2},
+TMPDIR=/home/royshao/.hermes/ctmp. This is an INDEPENDENT re-run of the SAME
+mechanics leg-1 captured (single module constant, `argus/skill_def.py:112`);
+every value below was produced fresh in THIS knife and cross-checked against
+docs/evidence/v011-repin/leg1/ (see determinism-verification.txt §6).
+
+- MOVED: 5 legs — exactly the rev3 §8.1 roster. Per-leg pure-insertion
+  machine-checked (top-level keys added == ['skill_contracts'], removed == [],
+  old-key drift == []) for all five, as in leg-1; THIS LEG = row 2.
+- UNCHANGED: 39 legs (all except the roster five) — `diff -rq before1 after1`
+  lists exactly 7 differing files: the 5 roster legs + manifest.json +
+  GOLDEN.sha256 (bookkeeping); zero "Only in" entries.
+- famD claim RE-VERIFIED in this capture: `run-v0081-famD` is inside the 39 —
+  byte-equal before/after (886 -> 886), key ABSENT in BOTH faces (zero carrier
+  => dark-by-absence, schema-spec §8 row; iron law 2). Roster excludes famD
+  (rev2 §6.1, line run-v0081-famD: byte-diff 0).
+- DECLARED, not a RED FLAG: legs 1/3/4/5 move in the SAME capture — gate 2 is
+  ONE module constant (skill_def.py:112) read per request (query.py:1269).
+  One-leg-at-a-time is the REVIEW granularity; mechanical illumination is
+  single-flag across all five. The aggregate GOLDEN (040c9591… -> dc2e08dd…)
+  recomputes stably only AFTER all five digests are applied.
+
+## Leg status table over the OTHER 43 legs (this capture's fresh manifests)
+
+| leg | status | note (digests = this knife's before -> after, 16 hex) |
+|---|---|---|
+| `run-golden-trap` (LEG 1) | MOVES | `806559adbba6f182 -> 578d9d33ebbf535e` — reviewed 12/09, PASSED |
+| `run-v0081-famB` (LEG 3) | MOVES | `f52f480a6117830a -> 84577cb0be9ccd65` — 1 row (executing-plans), 11570->11707 B |
+| `run-v0081-famC` (LEG 4) | MOVES | `26bacce10c9783f6 -> 59bdf4f675d21144` — 4 rows (writing-plans; verification-before-completion; writing-skills x2 dual-load), 8010->8506 B |
+| `run-v0081-famE` (LEG 5) | MOVES | `fec887a5f492a26d -> 701296822ec8b845` — 2 rows (using-superpowers; subagent-driven-development), 2850->3117 B |
+| `run-v0081-famD` | UNMOVED | zero carrier — key absent both faces, byte-equal (proof above) |
+| 38 further legs (list/interp/events/stats/pages) | UNMOVED | byte-compared file-for-file; manifest values 44/44 EQUAL to rev2 leg_manifest (file diff = trailing-newline only; leg-1 §1 same finding) |
+
+Full 44-leg ledgers: `manifest-before-44legs.json`, `manifest-after-44legs.json`
+(the latter byte-identical to leg-1's committed `../leg1/manifest-after-44legs.json`,
+sha256 7a6934da0edf01fe… — independent capture reproducing the same ledger).
+
+Roster-leg contract_sha256 census (this capture, after faces): 0 occurrences
+across ALL five legs — famB/famC/famE/trap share famA's unanswered-loads
+condition (zero skill_view tool_results in the fixture streams,
+test_at6 :392-409); see leg2-wire-diff.txt §"honest ABSENCE" for the flagged
+dispatch-premise correction and `rawhop-probe.txt` for the production-chain
+closure proof.

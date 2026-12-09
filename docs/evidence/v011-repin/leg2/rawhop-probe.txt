@@ -1,0 +1,18 @@
+# LEG-2 raw-hop probe — output verbatim (throwaway design-time probe run with gate-2 flipped in the scratch tree, NOT golden leg bytes;
+# chain spec: plans/2026-12-09-argus-zcar-carrier.md mapper write points; AT-6/zero-registration closure proof).
+# Scratch tree state: flag line flipped True -> probe -> reverted (final git diff vs 61d2e80 = 0 lines).
+
+wire flag in-process: True
+wire rows: 3
+  fake-user-skill: wire sha == source-file sha256 (16ce2d7cae595575…)
+  fake-procedural-skill: wire sha == source-file sha256 (c0bfa75faad75501…)
+  fake-changelog-skill: wire sha == source-file sha256 (b9f8180ed94cac08…)
+  raw-hop fake-user-skill: twin face == source verbatim: True
+  raw-hop fake-procedural-skill: twin face == source verbatim: True
+  raw-hop fake-changelog-skill: twin face == source verbatim: True
+PROBE VERDICT: CHAIN CLOSES (sha reconciles to source files)
+
+# independent sha256sum re-check (computed OUTSIDE the probe, mainline tree):
+16ce2d7cae595575beb29e1813842b1d1c8956031664940e78ce548b458f8a49  tests/fixtures/skills/fake-user-skill/SKILL.md
+c0bfa75faad75501b6ece4e5b91ee979ff1b885fc26ffe94a31d19990ec41d39  tests/fixtures/skills/fake-procedural-skill/SKILL.md
+b9f8180ed94cac08659f7c098141453ec9067cab05b777f8ebd9f90b6c7ce8a7  tests/fixtures/skills/fake-changelog-skill/SKILL.md

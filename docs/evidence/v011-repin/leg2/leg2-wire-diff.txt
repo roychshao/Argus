@@ -1,0 +1,91 @@
+# LEG-2 wire diff — `run-v0081-famA` (superpowers family-A run face) — PROPOSAL ONLY, NOT applied
+
+Capture: fresh scratch worktree @ 61d2e80 + ONE uncommitted line
+(`argus/skill_def.py:112  SKILL_CONTRACTS_WIRE = False -> True`), reverted
+after observation (tree zero-diff vs 61d2e80 at capture end). Tip bf84f30
+is code-identical (61d2e80..bf84f30 diff = docs-only, machine-checked).
+Leg-1's capture (docs/evidence/v011-repin/leg1/) is used ONLY as the
+cross-check target; every byte below was re-run fresh in this knife.
+
+## Exact bytes
+
+| file | bytes | sha256 |
+|---|---|---|
+| `leg2-before.wire.json` | 12768 | `d8e3bcf78d199939b8c1224da9d9bc349ab1bac6e30d74980443659acb4207be` (== pinned leg, rev2 leg_manifest) |
+| `leg2-after.wire.json`  | 13155 | `bf163778c9cfd7d065988b416d16ddc118a6ce24cf5528c988d9433acc5550ee` (== leg-1 §4 preview `bf163778c9cf` — fresh-run confirmation) |
+| `leg2-second-path.wire.json` | 13155 | `bf163778…` — cmp: BYTE-IDENTICAL to after |
+
+Machine-checked pure insertion (both dumps, sort_keys=True canonical form):
+`top-level keys added == ['skill_contracts'], removed == [], old-key drift == []`;
+byte-level difflib: ONE insert opcode at [7442:7829], zero deletes
+(12768 + 387 == 13155; leg2-before/after.wire.json diff -u shows only that hunk).
+
+## The three rows (after face, load order = seq order)
+
+```json
+"skill_contracts": [
+  {"declared_via": "absent", "detected_via": "event",
+   "skill_id": "writing-plans",            "steps_status": "not_observed"},
+  {"declared_via": "absent", "detected_via": "event",
+   "skill_id": "subagent-driven-development", "steps_status": "not_observed"},
+  {"declared_via": "absent", "detected_via": "event",
+   "skill_id": "test-driven-development",  "steps_status": "not_observed"}
+]
+```
+
+Row provenance (derive-local `_provenance` — never wire; reconstructed from
+`fixtures/synthetic/sdd_home/streams.json` famA stream):
+
+| row | call seq | call event_id | call raw_ref | paired result |
+|---|---|---|---|---|
+| writing-plans | 1 | `01a229f1-4f10-7001-abe3-58de98de87fb` | `raw://live/01a229f1-4f10-7001-abe3-58de98de87fb` | NONE |
+| subagent-driven-development | 2 | `01a229f2-aea0-7002-9a43-66e1ef8cf831` | `raw://live/01a229f2-aea0-7002-9a43-66e1ef8cf831` | NONE |
+| test-driven-development | 3 | `01a229f3-5e68-7003-8636-fb9a421bfdc3` | `raw://live/01a229f3-5e68-7003-8636-fb9a421bfdc3` | NONE |
+
+Field-by-field cites (schema-spec = plans/2026-12-08-argus-schema-spec.md):
+* `skill_id` — args first-colon field shaping (`skill_def.py:123-143`,
+  mirror of `steps.py:90-94` law): stream args `superpowers:writing-plans` ->
+  `writing-plans`. Load order = seq order (spec §1 per-load-row law,
+  `skill_def.load_rows` docstring :172-183).
+* `detected_via: "event"` — closed-set equality on payload.name == skill_view
+  (`skill_def._is_skill_view_call` :115-120; spec §1 detected_via row :42).
+* `declared_via: "absent"` — declared union empty: no `[skill]` carrier for
+  this corpus (`skill_def.skill_declared_for_events`; spec §1 :41 + §7).
+* `steps_status: "not_observed"` — A1 display state, NOT a state: no class
+  (i)/(ii)/(iii) extractor output exists for these rows; spec §1
+  steps_status row (:44, F-2 cite chain BASE §F TC-1 「Detected=event；steps
+  全 not_observed」) + `_load_row` comment (`skill_def.py:210`, :217-219).
+  `established` is NOT claimed anywhere on this leg (the 「顯示態非狀態態」
+  law); M1 grammar coordinates absent => no negative judgment shipped.
+
+## contract_sha256: honest ABSENCE on all three rows — DISPATCH-PREMISE FLAG
+
+The task brief expected full-text shas to APPEAR on this corpus post-B1.
+Reality (flagged prominently): the golden famA stream contains THREE
+skill_view tool_CALLS and ZERO skill_view tool_RESULTS
+(fixtures builder `build.py:84` `s.skill()` emits the call only; machine
+check on this capture: `grep -c contract_sha after == 0`; whole fixture
+streams pinned result-free by `tests/test_v011_zcar_carrier.py::
+test_at6_golden_corpus_is_carrier_rule_free` :392-409 — the golden corpus
+reaches the door as FIXTURE-AUTHORED events, never through the
+collector/normalizer arms that B1 amended). Unanswered loads keep no sha
+rather than an invented one — `skill_def.py:182` (load_rows law, def at :172) +
+:205-206 (`for call in pending... # unanswered loads`) + `_load_row`'s
+`if result is not None` gate :225-229. This equals leg-1 plan §2(a)'s
+capture fact (「五腿全無 contract_sha」; after-dump grep zero) — leg-2's
+fresh run independently reproduces it.
+
+## raw:// one-hop production-chain proof (separate PROBE, NOT leg bytes)
+
+Because the golden corpus cannot exhibit the sha face by construction, the
+chain itself was exercised END-TO-END in the same scratch tree through the
+REAL doors with methodology ZERO-registration (`rawhop-probe.txt`):
+CollectorMapper live hooks -> POST /ingest origin=live -> run_detail with
+gate-2 flipped ON; the three loads answered with the VERBATIM bytes of
+real fixture SKILL.md files. Result: every wire `contract_sha256` EQUALS
+the independently computed sha256 of the source file
+(`sha256sum` re-check: 16ce2d7c…, c0bfa75f…, b9f8180e… — 3/3 match) and
+each raw twin's text face is byte-equal to the source. AT-6/zero-
+registration chain closes IN PRODUCTION; when a future live corpus of
+this family-shape replays through the door WITH results, the same rows
+gain their shas with zero further code.
