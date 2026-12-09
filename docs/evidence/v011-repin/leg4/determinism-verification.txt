@@ -1,0 +1,80 @@
+# LEG-4 determinism + independence verification log (all runs TMPDIR=/home/royshao/.hermes/ctmp)
+
+Scratch worktree: git worktree add --detach @ be54f0b (CURRENT tip); single
+flip line argus/skill_def.py:112 False->True (uncommitted, reverted at
+capture end — final `git diff be54f0b` on the scratch tree = 0 lines, tracked
+status clean; only untracked dump dirs remained). Tip be54f0b == leg-1/2/3
+capture bases 61d2e80/70bdf2a on ALL code paths (`git diff --name-only
+70bdf2a..be54f0b` = 10 files, 0 outside docs/).
+
+§1  HARNESS DETERMINISM x2, BEFORE (tree byte-clean):
+    golden_wire --root . --out before1 ; ... --out before2
+    diff -r before1 before2 => EMPTY (44 dumps + manifest + GOLDEN.sha256)
+    GOLDEN-SHA256 both: 040c9591ea148d9d01e537185b3b18ceb664c5a5613a0182fe98b81c3ea9b7df
+    before1/manifest.json values 44/44 == docs/evidence/v011-migration/rev2/leg_manifest.json
+    run-v0081-famC.json sha256 (file == dump digest):
+      26bacce10c9783f6b8cdf5959ac3be91ffd4a7ec298f43dc42d210b3613a69b3  == pinned leg bytes (rev2 :37)
+
+§2  HARNESS DETERMINISM x2, AFTER (the one uncommitted flip line):
+    diff -r after1 after2 => EMPTY (44/44)
+    GOLDEN-SHA256 both: dc2e08dd4b916ba9b9048fc2e8a00bd52565ee719406153e699323dd1ba7d027
+    run-v0081-famC after digest: 59bdf4f675d21144fde1878b18625bd49bd098d9d55c1df9325223e6984a8318
+    — FRESH-RUN CONFIRMATION of the leg-1 §4 preview `59bdf4f675d2` (12-hex)
+      AND rev2 §6.1:424 preview value AND leg-2 §4 / leg-3 §4 table rows for
+      LEG 4; bytes 8010 -> 8506 (both == the pair stated in leg-2 §4/leg-3 §4).
+      Identity preview-match: 4/4 checks hit (row count 4 / carriers + double
+      load order / digest / byte delta) — ZERO delta, no correction flag.
+
+§3  DUAL DUMP PATHS (byte-equality):
+    path A = golden_wire (FastAPI TestClient over create_app store,
+    POST /ingest + GET /api/v1/runs/v0081-famC): after1 == after2 (§2).
+    path B = direct door NO web layer: Store + ingest.ingest_events(
+    {"events": streams["famC"], "origin": "live"}) + query.run_detail +
+    golden_wire._scrub + same dumps(sort_keys=True) — run FRESH TWICE
+    (leg4-pb1/leg4-pb2): byte-equal to each other AND cmp-equal to
+    after1/run-v0081-famC.json (8506 B, sha 59bdf4f6… == leg4-second-path.wire.json).
+    RunDetail is run-scoped (app.py:239-244), so path B needs no other corpus legs.
+
+§4  ROLLBACK PROOF (RUN, not asserted):
+    git checkout -- argus/skill_def.py (flag back to False, tracked tree clean);
+    harness x2 fresh => rollback1/rollback2: diff -r vs before1 AND before2
+    EMPTY, rollback1 == rollback2, GOLDEN-SHA256 back to
+    040c9591ea148d9d…; rollback1/manifest.json values 44/44 == rev2 leg_manifest.
+    => reverting the one flag line (and, at application time, the one digest
+    line) restores the prior state byte-for-byte (Z-R stage-1 / leg-1 §2(e) /
+    leg-2 §2(d) / leg-3 §2(d) precedent, re-executed).
+
+§5  X7-A CODE ZERO-DIFF: during the whole capture the scratch tree touched
+    ONLY argus/skill_def.py:112 (git diff --stat during flip = 1 file, 1+ 1-);
+    after revert, git diff be54f0b over argus/ tests/ contracts/ collector/
+    web/ fixtures/ docs/evidence/v010-m2 = 0 lines. Mainline working tree
+    pins (GOLDEN.sha256, leg manifests, test pins, contracts/argus.openapi.yaml):
+    UNTOUCHED — this knife commits DOCS ONLY.
+
+§6  CROSS-CHECK vs LEG-1 + LEG-2 + LEG-3 CAPTURES (reuse without slicing — all
+    leg-4 bytes re-run fresh here, then compared):
+    after1/manifest.json BYTE-IDENTICAL to leg1/, leg2/ AND leg3/
+    manifest-after-44legs.json (sha256 7a6934da0edf01fe…, all four);
+    before1/manifest.json byte-identical to ALL THREE saved before-ledgers
+    (43fa3fd3…); famC after digest == leg-1 §4 preview / leg-2 §4 / leg-3 §4;
+    5-leg moved-set + 39 unmoved == leg1/leg2/leg3 full-dump tables;
+    red-nameset @ flip == leg1/flip-red-inventory.txt 25/25 IDENTICAL
+    (sorted node-id diff empty; leg-2 §6 / leg-3 §7 same finding) — the flip
+    is corpus-blind, as expected from the single-constant law. Cross-capture
+    stability: CONFIRMED a FOURTH time (first capture where the base tip is
+    itself a re-pin docs commit — code face proven identical in §top).
+
+§7  BOARD @ FLIP + XFAIL:
+    full pytest at the flipped scratch tree (run twice for the nameset/drift
+    comparison; second run's -rf summary used as the red inventory):
+    25 failed, 1531 passed, 3 skipped, 1 xfailed in 129.52s (0:02:09)
+    nameset 25+1531+3+1 = 1560 == baseline total — zero loss.
+    RED-SET drift check (the one the task brief demands): the 25 FAILED node
+    ids, sorted, diff EMPTY against leg-1's flip-red-inventory.txt 25 names —
+    ZERO drift in the red-SET itself (flag-pins / absence-legs /
+    strict-openapi-schema families; none consumes golden leg bytes — the
+    golden harness is evidence-only, test_v010_m2_port.py:525 pins file SHAPE).
+    XFAIL exactly 1, unmoved: tests/test_v011_deviations.py::
+    test_tc14b_blocked_on_mapping (strict, :299, BLOCKED_ON_MAPPING) — XFAIL
+    on the rolled-back clean tree AND proven STRICT (FAILS under --runxfail)
+    there (detector alive).
