@@ -1123,7 +1123,12 @@ def derive_verifications(events, raw_sweep, meta_sweep, *,
         # windows.in_window membership L-T2, ⊑-argmax L-T3). This call
         # is a PURE PROJECTION of that engine output onto the frozen
         # wire field via the rev3 §2.4 alias table — byte-identical on
-        # both pin faces (X1 double-face pin).
+        # both pin faces (X1 double-face pin). The flaky multi-green
+        # superset and its per-group max-seq face ride the X7-A owner
+        # ruling (12/09, knife A4f): the single row chain_field shows
+        # is selected by sequences.project_max_seq_per_group over the
+        # FULL emit — selection, never filtering; tdd wire bytes
+        # unchanged from the pre-A4f tip.
         tdd, links_artifacts = sequences.chain_field(
             status_occ, chain_observations)
         if tdd["cycle"] == "red-green-incomplete" and mixed:

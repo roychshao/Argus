@@ -1,5 +1,5 @@
 {
- "_comment": "D1 flaky COUNTEREXAMPLE corpus (plan \u00a73-A4 fixtures): same-group fail->fix->green1->broke->fix->green2. REGISTERED AS TEST DATA ONLY - the sequences decision path must never special-case it (X7 unapproved, leg parked as A4f). The engine reads it as an ordinary occurrence pool: one row per after-endpoint.",
+ "_comment": "D1 flaky COUNTEREXAMPLE corpus (plan §3-A4 fixtures): same-group fail->fix->green1->broke->fix->green2. REGISTERED AS TEST DATA ONLY - the sequences decision path must never special-case it. X7-A (owner ruling 12/09, knife A4f): the engine reads it as an ordinary occurrence pool and emits one row per after-endpoint (SUPERSET - both greens ride, each with its own between-window provenance); the legacy tdd field is the per-group max-seq projection image - one visible row, the pre-A4f output byte-for-byte.",
  "run_id": "a4-flaky",
  "events": [
   {
