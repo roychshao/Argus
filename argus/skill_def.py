@@ -56,6 +56,7 @@ import tomllib
 from pathlib import Path
 
 __all__ = ["SKILL_VIEW", "SKILL_CONTRACTS_WIRE", "SKILL_CONTRACTS_KEY",
+           "FULL_TEXT_CARRIER_TOOLS", "CARRIER_FIDELITY", "is_full_text_carrier",
            "load_rows", "merge_declared", "result_text_from_raw",
            "load_skill_declared", "skill_declared_with_warning",
            "skill_declared_for_events"]
@@ -64,6 +65,41 @@ __all__ = ["SKILL_VIEW", "SKILL_CONTRACTS_WIRE", "SKILL_CONTRACTS_KEY",
 #: §4.1: field EQUALITY against this single literal — no pattern, no
 #: profile lookup).
 SKILL_VIEW = "skill_view"
+
+#: Z-CAR B1 (plan 2026-12-09 §3 B1) — the tool-kind FULL-TEXT data-fidelity
+#: rule, ONE shared literal so the two writer arms never fork. Both
+#: write points (collector/mapper.py _post_tool_call,
+#: argus/backend/normalizers/hermes.py role_tool branch) consult
+#: ``is_full_text_carrier`` and emit the result text AS-IS (no ``_norm``,
+#: no cap slice); every OTHER tool kind keeps the 400-cap path byte-for-
+#: byte. The read plane is zero-touch: skill_def / windows / deviations
+#: keep reading whatever face the raw hop holds — the full-text face is
+#: what the raw:// hop already guarantees (semantic-pipeline §4 full-text
+#: law), which is exactly what B1 restores on the live arm.
+FULL_TEXT_CARRIER_TOOLS = frozenset({SKILL_VIEW})
+
+#: Z-CAR B1 fidelity/epoch register (plan §7.1 minimal form): raw faces
+#: from runs emitted BEFORE the amendment deployment carry the 400-excerpt
+#: truncated face (sha over the truncated view); from the deployment epoch
+#: on, the skill_view carrier face is by construction the verbatim full
+#: text. The two grades are shape-indistinguishable ON THE ROW — the
+#: discriminator is deployment metadata (collector version / the existing
+#: ``telemetry_schema_version`` mirror), never a new wire key (events.py
+#: closed field set stays frozen; no retro-flip law: a window keeps the
+#: contract of ITS OWN load sha, windows.py retro-eval guard).
+CARRIER_FIDELITY = {
+    "epoch": "v0.0.11-zcar",                     # deployment marker
+    "grades": {"full-verbatim": frozenset({SKILL_VIEW}),
+               "excerpt-400": "all other tool kinds, both eras"},
+    "pre_epoch_discriminator": "telemetry_schema_version (metadata mirror)",
+}
+
+
+def is_full_text_carrier(tool_name) -> bool:
+    """The writer-side closed-set equality predicate (single fact source —
+    same literal as the read-side ``_is_skill_view_call``, skill_def.py:79;
+    zero regex, zero profile query, zero fingerprints)."""
+    return tool_name in FULL_TEXT_CARRIER_TOOLS
 
 #: the RunDetail optional read key (schema-spec §8; staged openapi shape =
 #: spec 附錄 A — NOT applied to contracts/argus.openapi.yaml by this knife

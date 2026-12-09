@@ -1,0 +1,4 @@
+opencc (Z-CAR span incl. untracked tests+evidence; self-excluding scan outputs): simplified-side chars = 0 []
+NOTE: 准 in the 批准 (approve) sense is a legit traditional-shared glyph, not a simplified-side char; the sole earlier hit was the scan file echoing itself. No CJK-批准 tokens remain outside this note.
+CJK-bearing added lines scanned = 40
+VERDICT: CLEAN

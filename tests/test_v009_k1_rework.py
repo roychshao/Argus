@@ -751,6 +751,15 @@ def test_redline_files_zero_diff_vs_base():
          # DECLARED AMENDMENT v0.0.11 K1 (12/07, same-branch blade):
          # maps/ is runtime dictionary DATA whose §Version law requires
          # bumps (C8 kanban_* rows); normalizers CODE stays zero-diff.
-         ":(exclude)argus/backend/normalizers/maps/"],
+         ":(exclude)argus/backend/normalizers/maps/",
+         # DECLARED AMENDMENT v0.0.11 Z-CAR (12/09, owner-approved
+         # option B1, plan 2026-12-09-argus-zcar-carrier.md §3): the
+         # full-text-carrier knife moves EXACTLY the two skill_view
+         # write points (collector/mapper.py _post_tool_call,
+         # normalizers/hermes.py role_tool); the zero-DRIFT intent is
+         # preserved and STRENGTHENED by the byte-identical differential
+         # machine proof tests/test_v011_zcar_differential.py.
+         ":(exclude)collector/mapper.py",
+         ":(exclude)argus/backend/normalizers/hermes.py"],
         capture_output=True, text=True, check=True).stdout.split()
     assert changed == [], changed
