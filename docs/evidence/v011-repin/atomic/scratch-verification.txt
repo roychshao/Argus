@@ -1,0 +1,161 @@
+RE-PIN atomic-application — scratch mechanical verification LOG (nothing mainline touched)
+===========================================================================================
+Execution base sha: 22cf64217d434feabf956d575b956d70f3ed12c6  (branch v0.0.10 tip)
+Scratch observation field: git worktree @ 22cf642, TMPDIR=/home/royshao/.hermes/ctmp
+All code edits below were UNCOMMITTED scratch edits, reverted when the run ended;
+the scratch worktree was then removed. The main tree pins were never touched
+(argus/skill_def.py:112 still False at 22cf642 == this knife's base).
+
+Code-identity of observation base vs ALL FIVE leg-capture bases (mechanical):
+  git diff --name-only 61d2e80..HEAD  -> 52 files, 0 outside docs/
+  git diff --name-only 70bdf2a..HEAD  -> 30 files, 0 outside docs/
+  git diff --name-only be54f0b..HEAD  -> 20 files, 0 outside docs/
+  git diff --name-only e35054e..HEAD  -> 10 files, 0 outside docs/  (leg-5 docs only)
+
+--------------------------------------------------------------------------------
+[R0] CROSS-CAPTURE LEDGER RE-VERIFY (independent, before any scratch edit)
+--------------------------------------------------------------------------------
+docs/evidence/v011-repin/leg{1..5}/manifest-before-44legs.json : all five files
+  sha256 == 43fa3fd305affb26… (byte-identical) — re-confirmed mechanically here.
+docs/evidence/v011-repin/leg{1..5}/manifest-after-44legs.json  : all five files
+  sha256 == 7a6934da0edf01fe… (byte-identical).
+before==rev2 leg_manifest.json values 44/44; changed legs == EXACTLY the five
+roster legs {run-golden-trap, run-v0081-famA, run-v0081-famB, run-v0081-famC,
+run-v0081-famE}; 39 legs byte-identical between the two ledgers.
+
+--------------------------------------------------------------------------------
+[R1] HARNESS BEFORE @ 22cf642 (main tree, flag False = shipped face)
+--------------------------------------------------------------------------------
+python3 docs/evidence/v010-m2/golden_wire.py --root <main> --out harn-before
+  golden ok: 44 responses
+  GOLDEN-SHA256 040c9591ea148d9d01e537185b3b18ceb664c5a5613a0182fe98b81c3ea9b7df
+  == the pinned aggregate across all five leg captures. Tip reproduction OK.
+
+--------------------------------------------------------------------------------
+[R2] ASSUMPTION CHECK — variant A: flip + 4 flag-pin asserts + 8 leg re-keys,
+     NO OpenAPI appendix  (the owner-exclusion hypothesis, mechanically)
+--------------------------------------------------------------------------------
+Edits: argus/skill_def.py:112 True; :956/:107/:448/:87 is-False->is-True;
+re-keys #18 #20 #24 #25 per diff-flip-blade.txt.
+pytest of the 25-leg flip-red nameset (leg-1 flip-red-inventory, verbatim):
+  => 18 failed, 7 passed in 1.88s
+  PASSED (7): #17 #18 #19 #20 #23 #24 #25  (the 4 flag-pins minus AT-7, + 3 absence legs)
+  FAILED (18): #1–#16 (all sixteen strict-openapi-schema legs) + #21
+               (test_flag_on_is_pure_insertion) + #22 (AT-7: after the
+               :448 is-True re-pin, a SECOND face at :455 —
+               `assert skill_def.SKILL_CONTRACTS_KEY not in detail` —
+               fails: the lit read-path ships on that carrier run).
+  Failure mode (16): jsonschema ValidationError — RunDetail
+               additionalProperties:false rejects the undeclared
+               'skill_contracts' key.
+  VERDICT: the owner's appendix-exclusion assumption FAILS. A flip blade
+  without 附錄 A cannot ship a green board. (Task brief counted 4+4+17;
+  the mechanical truth is 4+5 re-keyed legs (see [R4]) + 16 appendix-driven
+  legs — same 25 nameset, different clearing mechanisms, honestly split.)
+
+--------------------------------------------------------------------------------
+[R3] variant B: A + 附錄 A applied AS DRAFTED (schema-spec 附錄 A verbatim)
+--------------------------------------------------------------------------------
+openapi node applied pure-additive (+98/-0, file hash f59fa918d3b35447…),
+sentinel re-pinned bfea40b9…->f59fa918… (test_storage_migration_v006.py:308),
+V011_A0_NEW_COMPONENTS 8-name exclusion roster joined (test_contracts.py),
+9 flip-leg re-keys incl #21/#22 (both faces).
+  25+2 subset run => 7 failed, 22 passed
+  FAILED: #1–#7  (1 backend_api + 4 contracts + 2 v0071)
+  GREEN:  #8–#16 (5 v0081_evidence + 4 v009_k1) + all 9 re-keys + sentinel
+          + the frozen-aggregate component pin.
+  Failure mode: ValidationError `'skill_id' is a required property`
+  On instance['skill_contracts'][0]:
+      {'declared_via': 'absent', 'detected_via': 'event', 'steps_status': 'not_observed'}
+  Root cause (MATERIAL FINDING): the staged 附錄 A declares
+  `required: [skill_id, declared_via, detected_via]` for SkillContractEntry,
+  but the SHIPPED read path legally omits skill_id when the column cannot
+  root a skill id — `_skill_id_from_args` (argus/skill_def.py:123-143:
+  "Returns None when the column cannot root a skill id (never fabricated —
+  iron law 2)") × `_load_row` (:221-224: key added only `if skill_id is not
+  None`). Corpora that trigger it: markers-only / name-less skill_view args,
+  e.g. tests/test_v0071_relations.py:117-121 ("Markers-only rail: skill_view
+  calls carrying the fingerprint"), tests/test_backend_api.py:1254/:1461,
+  tests/test_contracts.py:966 t3_wire. The five golden roster legs all carry
+  shapeable names, which is why the leg captures never saw this: it lives on
+  the CONTRACT plane and only the application step exposes it.
+  => 附錄 A AS DRAFTED IS NOT GREENABLE. Applying it verbatim (path (i)
+  mega-commit or path (ii) own-blade) still reddens 7 legs. An owner ruling
+  on the required list is REQUIRED IN EITHER PATH (no suppression, no
+  exemption, no code-side fabrication — all three would violate laws above).
+  Exact run capture: skillid-required-asdrafted-failure.txt
+
+--------------------------------------------------------------------------------
+[R4] variant C: B + owner-ruling amendment `required: [declared_via,
+     detected_via]` on SkillContractEntry (skill_id joins the OMITTABLE
+     §1 fields alongside contract_sha256/declared_steps/candidates)
+--------------------------------------------------------------------------------
+openapi file hash now 7b803544c810d446a948caf156567505b60c3582f18eda76d95c995d5c1524cf;
+sentinel re-pinned to that value. The 25+2 nameset => 29 passed.
+FULL BOARD (all tests/, flip + 9 re-keys + amended appendix, both blades combined):
+  => 1556 passed, 3 skipped, 1 xfailed in 129.73s
+  nameset 1556+3+1 = 1560 == baseline @ tip. ZERO tests lost, ZERO failures.
+  xfail: test_v011_deviations.py::test_tc14b_blocked_on_mapping — unmoved;
+  --runxfail => FAILED in 0.07s (detector alive, strict :299).
+  APPENDIX-APPLICATION SURFACE ALSO PINS TWO MORE LEGS (not in the 25 —
+  they pin the FILE, not the wire; both belong to the appendix blade):
+    * tests/test_contracts.py::test_run_detail_matches_run_to_dict_shape
+      (:329-333) — the documented additive key-set gains
+      "skill_contracts", "deviations" (exact precedent chain: recognition→
+      …→rework lines).
+    * tests/test_v010_m1_profiles.py::test_openapi_untouched_this_knife
+      (:407-413) — knife-scoped zero-diff sentinel vs BASE_REF acc4ec6;
+      the appendix is the first legitimate touch since K1 closeout ->
+      moved to the ADDITIVE-ONLY discipline (K1 steps.py precedent; zero
+      '-' content lines), proven by the same diff the leg runs.
+  With those two re-keys included the full board is 1556+3+1 GREEN.
+  Two more file-level consequences of the appendix, mechanically proven:
+    * frozen-aggregate digest test: PASS with the 8-component exclusion
+      roster (no aggregate re-pin; R7 discipline).
+    * G-sym (tests/test_extensibility_fake_methodology.py +
+      _fake_runtime.py): 14 passed (pre-existing law unchanged).
+
+--------------------------------------------------------------------------------
+[R5] GOLDEN HARNESS AFTER (flip state, amended appendix in tree) — fresh x2
+--------------------------------------------------------------------------------
+harn-after1: GOLDEN-SHA256 dc2e08dd4b916ba9b9048fc2e8a00bd52565ee719406153e699323dd1ba7d027
+harn-after2: GOLDEN-SHA256 dc2e08dd4b916ba9b9048fc2e8a00bd52565ee719406153e699323dd1ba7d027
+diff -rq harn-after1 harn-after2 => EMPTY (replay determinism x2 byte-identical).
+manifest.json (after) sha256 == 7a6934da0edf01fe… — BYTE-IDENTICAL to the
+five-way-stable leg-capture AFTER ledger; all 44 leg values == the ledger;
+per-leg diff vs harn-before => exactly 7 files differ (5 roster-leg bodies +
+manifest + GOLDEN) — the other 39 legs byte-untouched, matching leg-5 §3.
+Aggregate == the previewed dc2e08dd… value: APPLICATION CLOSED.
+
+--------------------------------------------------------------------------------
+[R6] ROLLBACK PROOF (path-(ii) shape: revert the FLIP blade, keep appendix)
+--------------------------------------------------------------------------------
+git checkout -- argus/skill_def.py tests/test_v011_{deviations,skilldef,zcar_carrier,zr_flip}.py
+(== `git revert` of the flip blade; appendix blade = tree minus these files)
+  FULL BOARD: 1556 passed, 3 skipped, 1 xfailed — GREEN at dark flag.
+  HARNESS: GOLDEN-SHA256 040c9591…; diff -rq vs harn-before => EMPTY —
+  every leg byte-equal to the pinned rev2 face, old digests live again.
+  (For path-(i) the same holds trivially: `git revert` of the single
+  combined commit restores the exact pre-blade tree.)
+
+--------------------------------------------------------------------------------
+[R7] ATOMICITY / LOAD-ORDER GREPS
+--------------------------------------------------------------------------------
+grep -rn "GOLDEN|leg_manifest|manifest.json" argus/ (non-comment) => 0 refs.
+web/ references => 0. The digest ledger is EVIDENCE-ONLY: no runtime loads
+it, so no flag/digest load-order sensitivity exists (the board reacts to
+ONE module constant read at request time — argus/backend/query.py:1269
+`if _skill_rows and skill_def.SKILL_CONTRACTS_WIRE:` — an attribute lookup
+at CALL time, not import time; that is what makes in-process monkeypatch
+test arms legal, and what makes the single-line flag revert the complete
+runtime rollback).
+git diff (both blades combined) --name-only: 9 files, ZERO under web/ =>
+vitest/e2e trio N/A by the standing gate law ("vitest unchanged when web
+zero-diff"); trio not run by this knife (stated honestly).
+
+--------------------------------------------------------------------------------
+[R8] SCRATCH HYGIENE
+--------------------------------------------------------------------------------
+Scratch edits NEVER committed (single-commit discipline lives in the plan).
+After [R7] all scratch edits were reverted and the worktree REMOVED
+(git worktree remove); main tree diff vs 22cf642 == docs only (this knife).
