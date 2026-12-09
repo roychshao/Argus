@@ -1,0 +1,124 @@
+# LEG-5 wire diff — `run-v0081-famE` (superpowers family-E run face) — PROPOSAL ONLY, NOT applied
+
+Capture: fresh scratch worktree @ CURRENT tip e35054e + ONE uncommitted line
+(`argus/skill_def.py:112  SKILL_CONTRACTS_WIRE = False -> True`), reverted
+after observation (tracked tree zero-diff vs e35054e at capture end; only
+untracked dump dirs remained). Tip e35054e is CODE-IDENTICAL to the leg-1/2/3/4
+capture bases 61d2e80/70bdf2a/be54f0b (`git diff --name-only be54f0b..e35054e`
+= 10 files, 0 outside docs/, machine-checked — all ten are leg-4's own evidence
+docs). Leg-1/2/3/4 captures (docs/evidence/v011-repin/) used ONLY as
+cross-check targets; every byte below re-run fresh in this knife.
+
+## Exact bytes
+
+| file | bytes | sha256 |
+|---|---|---|
+| `leg5-before.wire.json` | 2850 | `fec887a5f492a26df172398137ebdbbc48381ae9aa5c7a1627da7b375046587d` (== pinned leg, rev2 leg_manifest.json line 40; the task brief's ":37" is the line number inherited from the leg-3/leg-4 ledger citations — famE's own row is line 40 of that file; VALUE verified identical, bookkeeping note only) |
+| `leg5-after.wire.json`  | 3117 | `701296822ec8b845f908eb9e44c07830f5feb64bb0a1f4a48706798c7d164c9c` (== leg-1 §4 preview `701296822ec8` at plans/2026-12-09-repin-leg1.md:109, rev2 §6.1 table preview (rev2.md:426 `fec887a5f492`->`701296822ec8` family), leg-2 §4 / leg-3 §4 / leg-4 §4 rows AND leg-4 full-dump `fec887a5f492a26d -> 701296822ec8b845` — fresh-run confirmation) |
+| `leg5-second-path.wire.json` | 3117 | `70129682…` — cmp: BYTE-IDENTICAL to after |
+
+Identity preview-match: 4/4 checks hit — row count 2 / carrier order
+using-superpowers (seq 1) then subagent-driven-development (seq 2) / digest
+`701296822ec8…` / byte delta 2850->3117. ZERO delta, no correction flag.
+
+Machine-checked pure insertion (both dumps, sort_keys=True canonical form):
+`top-level keys added == ['skill_contracts'], removed == [], old-key drift
+== []`; byte-level difflib: ONE insert opcode at [104:371], zero deletes
+(2850 + 267 == 3117). The unchanged faces `recognition == "recognized"` and
+`methodology == "superpowers"` are EQUAL before/after (the family's own
+claim, below, rides no new key).
+
+## The TWO rows (after face; load order = seq order — per-load law)
+
+```json
+"skill_contracts": [
+  {"declared_via": "absent", "detected_via": "event",
+   "skill_id": "using-superpowers", "steps_status": "not_observed"},
+  {"declared_via": "absent", "detected_via": "event",
+   "skill_id": "subagent-driven-development", "steps_status": "not_observed"}
+]
+```
+
+Per-field, one by one (row-shape laws identical on both rows):
+* `skill_id` — args first-colon field shaping (`skill_def.py:123-143`, mirror
+  of `steps.skill_of`, `argus/steps.py:90-94`): stream args
+  `{"name": "superpowers:<slug>"}` -> `<slug>` (rows: using-superpowers,
+  subagent-driven-development). The colon cut is column shaping, never an
+  identity claim beyond it.
+* `detected_via: "event"` — closed-set equality on payload.name == skill_view
+  (`skill_def._is_skill_view_call` :115-120; schema-spec §1 detected_via row).
+  This is the family-E thesis ON THE WIRE: the run is recognized from its
+  skill_view markers alone (`recognition: "recognized"`,
+  `methodology: "superpowers"` — before-face keys unchanged).
+* `declared_via: "absent"` — declared union EMPTY, machine-checked in THIS
+  capture: `skill_declared_for_events` over the 5 canonical events yields
+  `[]` — the raw_refs are `raw://live/<event_id>` (dataset "live") and the
+  harness env carries NO declared.toml. Had a name been declared,
+  `merge_declared` :269-272 would flip `present` on its load rows — never
+  duplicate or drop a row. Family E declares NOTHING through the [skill]
+  channel: its arm is DETECTED-only.
+* `steps_status: "not_observed"` on BOTH rows — A1 DISPLAY state (spec §1
+  steps_status row :44, F-2 cite chain; `_load_row` default :217-219).
+  `established` does NOT emerge anywhere on this leg and is not forced:
+  famE is the ZERO-observation family by construction
+  (`build.py:261-270` family_e() emits TWO `s.skill()` calls + one prose
+  message, NO ledger append, NO runner command, NO verification carrier —
+  the never-promote law of `steps.py:363/1434` has nothing to promote).
+  The family's UI answer "No SDD evidence recorded for this run"
+  (README:21) stays literally true after the flip: the `sdd_evidence` and
+  `deviations` keys are ABSENT on BOTH faces (checked: `'sdd_evidence' in
+  before == False, in after == False; deviations absent both`).
+* `contract_sha256`: **ABSENT on both rows — honest absence #5** (verdict
+  below).
+* Serialization gate: `query.py:1269-1270` (run_detail attaches the key ONLY
+  under the module flag); wire shape `skill_def.wire_rows` :290-295
+  (附錄 A additionalProperties:false — the four keys above are the COMPLETE
+  closed shape; no ordinal, no provenance key on the wire).
+
+Row provenance (derive-local `_provenance`/`_seq`, never wire — in-process
+probe over the ingested canonical events of `run-v0081-famE` in THIS capture;
+fixture stream = `fixtures/synthetic/sdd_home/streams.json:1595` ff, 5 events;
+builder `build.py:261` `family_e()`, loads emitted via `s.skill()` at
+:266/:267):
+
+| row | skill_id | call seq | call event_id | call raw_ref | paired result |
+|---|---|---|---|---|---|
+| 1 | using-superpowers | 1 | `01a229f1-4f10-7001-8bad-ce32c60583e2` | `raw://live/01a229f1-4f10-7001-8bad-ce32c60583e2` | NONE |
+| 2 | subagent-driven-development | 2 | `01a229f1-7620-7002-8214-bb57c124a0d8` | `raw://live/01a229f1-7620-7002-8214-bb57c124a0d8` | NONE |
+
+## THE SHA VERDICT: fifth honest absence — the family statement completes
+
+Canonical census of the famE stream IN THIS CAPTURE (fresh, after ingestion):
+5 events -> skill_view tool_call x2 (seq 1, seq 2), tool_result TOTAL x0 (the
+stream carries ZERO tool_result events of ANY tool name; the only other
+events are run_started, one prose message, run_status done). Under the
+name-FIFO pairing law (`load_rows` :179-206, mirroring `_pair_tool_calls`,
+query.py:619-646) the pending queue is never popped => both loads ship
+through the UNANSWERED branch :205-206 => the `_load_row` sha gate
+:225-229 (`if result is not None`) never fires. Per-row verdicts: row 1 =
+ABSENT (result_event_id None), row 2 = ABSENT (result_event_id None).
+
+The dispatch condition "if an ANSWERED load exists here -> first golden-face
+with REAL sha, reconcile vs independently computed fixture SKILL.md hashes"
+is NOT TRIGGERED — famE has no skill_view result, same as trap/famA/famB/
+famC. The sha-chain production closure remains leg-2's separate raw-hop
+probe (`../leg2/rawhop-probe.txt`, 3/3 fixture hashes hit); this leg adds no
+sha-bearing face. This is the FIFTH independent reproduction of the
+five-legs-no-sha fact (after-face grep across ALL 44 dumps of THIS capture:
+`contract_sha256` occurrences == 0).
+
+FAMILY STATEMENT (final, all five legs closed): roster
+{trap, famA, famB, famC, famE} ships 1+3+1+4+2 = **11 contract rows, ALL
+ZERO-SHA** — and every absence follows a MECHANICAL LAW, not an accident:
+* trap: 1 unanswered call (fakeflow carrier, no skill_view result);
+* famA: 3 calls / 0 skill_view results (AT-6 pin, test_v011_zcar_carrier.py
+  ::test_at6 :392-409 locks the golden corpora result-free);
+* famB: 1 call, stream's 12 results ALL terminal/patch/execute_code — never
+  pops the FIFO (README:18 "an unanswered call" is the family's own theme);
+* famC: 4 calls, 2 results both terminal — richest face, still zero sha;
+* famE: 2 calls, ZERO results of any kind in a 5-event stream — the leanest
+  absence: the "recognized, silent" family that by construction answers
+  NOTHING (README:21).
+`s.skill()` (build.py:84-86) emits calls only — the absence is structural
+across the whole fixture family set, and the name-FIFO law converts it into
+honest wire absence on every leg.
