@@ -4,7 +4,7 @@ All versions ship as local annotated tags on branch history (no remote);
 detail per blade lives in `docs/ROADMAP.md` and
 `docs/superpowers/plans/*-ledger.md`.
 
-## v0.0.11 — Skill Execution Observability（定位轉向版；Gate 2 點亮）— 2026-12-09
+## v0.0.11 — Skill Execution Observability（定位轉向版；Gate 2 點亮）— 2026-12-09 ✅ 親批交付（Roy 12/09，tag `v0.0.11`；11 項 Docker/GX10 主機驗證如實 NOT RUN 0/11 掛賬）
 
 - **法**：產品定位自「方法論辨識」轉為「技能執行觀察」（owner Q-P1 八裁 12/08：
   辨識不給身分、宣稱直達事件流、Deviation 五態可選契約欄、Declared/Detected/
