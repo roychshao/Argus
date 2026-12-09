@@ -1,0 +1,166 @@
+{
+ "legs": [
+  {
+   "leg": "W.flag",
+   "ok": true,
+   "detail": "scratch worktree boots with gate 2 LIT (uncommitted flip)"
+  },
+  {
+   "leg": "W.ingest-famA",
+   "ok": true,
+   "detail": "28 events"
+  },
+  {
+   "leg": "W.ingest-famB",
+   "ok": true,
+   "detail": "29 events"
+  },
+  {
+   "leg": "W.ingest-famC",
+   "ok": true,
+   "detail": "14 events"
+  },
+  {
+   "leg": "W.ingest-famD",
+   "ok": true,
+   "detail": "7 events"
+  },
+  {
+   "leg": "W.ingest-famE",
+   "ok": true,
+   "detail": "5 events"
+  },
+  {
+   "leg": "W.ingest-money",
+   "ok": true,
+   "detail": "{'results': [{'index': 0, 'event_id': '01a25b28-1d17-7000-b8ca-0700394b9d74', 'disposition': 'accepted'}, {'index': 1, 'event_id': '01a25b28"
+  },
+  {
+   "leg": "W.money-rows-2",
+   "ok": true,
+   "detail": "double load -> 2 per-load rows, zero collapse"
+  },
+  {
+   "leg": "W.money-sha-real",
+   "ok": true,
+   "detail": "REAL contract_sha256 on the wire face == independent sha256 of s4-synthetic-SKILL.md bytes (267f1d60239e488e\u2026); truncation hypothesis REJECTED (trunc400 sha 282029e872d7\u2026 != full-text sha 267f1d60239e\u2026)"
+  },
+  {
+   "leg": "W.money-sha-not-trunc",
+   "ok": true,
+   "detail": "Z-CAR full-text carrier confirmed live: sha is NOT the 400-cap face"
+  },
+  {
+   "leg": "W.money-status-honest",
+   "ok": true,
+   "detail": "steps_status ships the honest display state (no step extractor exists for an unregistered contract \u2014 never fabricated)"
+  },
+  {
+   "leg": "W.money-vias",
+   "ok": true,
+   "detail": "DETECTED-only face: declared_via=absent is the truth (no [skill] section declares this dataset)"
+  },
+  {
+   "leg": "W.money-dev-present",
+   "ok": true,
+   "detail": "deviations face lit (1 row(s) \u2014 carrier probe answered on both windows)"
+  },
+  {
+   "leg": "W.l2-no-null-sha",
+   "ok": true,
+   "detail": "L2 law holds on a LIVE lit face: every DeviationSource carries a non-null 64-hex contract_sha"
+  },
+  {
+   "leg": "W.dev-sha-reconcile",
+   "ok": true,
+   "detail": "deviation sources carry the SAME independently-computed sha"
+  },
+  {
+   "leg": "W.dev-kinds",
+   "ok": true,
+   "detail": "kinds ['Unverified']"
+  },
+  {
+   "leg": "W.dev-coalesce",
+   "ok": true,
+   "detail": "coalescing law: row identity unique per (skill,row,kind)"
+  },
+  {
+   "leg": "W.famC-4-rows",
+   "ok": true,
+   "detail": "famC double-load face: 4 rows (4 loads, per-load law)"
+  },
+  {
+   "leg": "W.famC-honest-absence",
+   "ok": true,
+   "detail": "unanswered loads under flip STILL ship no sha \u2014 iron law 2 alive"
+  },
+  {
+   "leg": "W.famC-dev-absent",
+   "ok": true,
+   "detail": "no carrier => no contract domain => deviations key ABSENT (never null, never [])"
+  },
+  {
+   "leg": "W.schema-SkillContractEntry",
+   "ok": true,
+   "detail": "6 rows vs shipped Appendix A @ bafec670: 0 violation(s)"
+  },
+  {
+   "leg": "W.schema-DeviationEntry",
+   "ok": true,
+   "detail": "1 rows vs shipped Appendix A @ bafec670: 0 violation(s)"
+  },
+  {
+   "leg": "W.dark-key-absent",
+   "ok": true,
+   "detail": "mainline default (False): NEW run ships NO skill_contracts key"
+  },
+  {
+   "leg": "W.dark-pure-insertion",
+   "ok": true,
+   "detail": "flag off/on differ ONLY by the skill_contracts key on a fresh run (every other face byte-identical \u2014 the derive-always/serialize-on-flag law alive on new data, not just golden dumps)"
+  },
+  {
+   "leg": "W.famC-dark-equals-lit-minus-key",
+   "ok": true,
+   "detail": "famC face: pure insertion also on the fixture corpus"
+  },
+  {
+   "leg": "S.money-rows",
+   "ok": true,
+   "detail": "2 skill-load rows render"
+  },
+  {
+   "leg": "S.money-sha-chip",
+   "ok": true,
+   "detail": "chip title carries the FULL 64-hex independently-computed sha (['267f1d60239e488e', '267f1d60239e488e'])"
+  },
+  {
+   "leg": "S.money-dev-face",
+   "ok": true,
+   "detail": "deviation block renders"
+  },
+  {
+   "leg": "S.famC-rows",
+   "ok": true,
+   "detail": "4 per-load rows (double load)"
+  },
+  {
+   "leg": "S.famC-no-sha-chips",
+   "ok": true,
+   "detail": "unanswered loads render NO sha chip \u2014 absence shown as absence"
+  },
+  {
+   "leg": "S.famC-dev-zero-pixels",
+   "ok": true,
+   "detail": "no-carrier run: the deviation block claims ZERO pixels \u2014 absence rendered AS absence (pinned law, not a missing face)"
+  },
+  {
+   "leg": "S.famC-skillplane-present",
+   "ok": true,
+   "detail": "the skill_contracts face itself renders (lit under flip)"
+  }
+ ],
+ "red": [],
+ "wire": {}
+}

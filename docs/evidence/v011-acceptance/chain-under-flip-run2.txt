@@ -1,0 +1,34 @@
+[W.flag] PASS scratch worktree boots with gate 2 LIT (uncommitted flip)
+[W.ingest-famA] PASS 28 events
+[W.ingest-famB] PASS 29 events
+[W.ingest-famC] PASS 14 events
+[W.ingest-famD] PASS 7 events
+[W.ingest-famE] PASS 5 events
+[W.ingest-money] PASS {'results': [{'index': 0, 'event_id': '01a25b28-1d17-7000-b8ca-0700394b9d74', 'disposition': 'accepted'}, {'index': 1, 'event_id': '01a25b28
+[W.money-rows-2] PASS double load -> 2 per-load rows, zero collapse
+[W.money-sha-real] PASS REAL contract_sha256 on the wire face == independent sha256 of s4-synthetic-SKILL.md bytes (267f1d60239e488e…); truncation hypothesis REJECTED (trunc400 sha 282029e872d7… != full-text sha 267f1d60239e…)
+[W.money-sha-not-trunc] PASS Z-CAR full-text carrier confirmed live: sha is NOT the 400-cap face
+[W.money-status-honest] PASS steps_status ships the honest display state (no step extractor exists for an unregistered contract — never fabricated)
+[W.money-vias] PASS DETECTED-only face: declared_via=absent is the truth (no [skill] section declares this dataset)
+[W.money-dev-present] PASS deviations face lit (1 row(s) — carrier probe answered on both windows)
+[W.l2-no-null-sha] PASS L2 law holds on a LIVE lit face: every DeviationSource carries a non-null 64-hex contract_sha
+[W.dev-sha-reconcile] PASS deviation sources carry the SAME independently-computed sha
+[W.dev-kinds] PASS kinds ['Unverified']
+[W.dev-coalesce] PASS coalescing law: row identity unique per (skill,row,kind)
+[W.famC-4-rows] PASS famC double-load face: 4 rows (4 loads, per-load law)
+[W.famC-honest-absence] PASS unanswered loads under flip STILL ship no sha — iron law 2 alive
+[W.famC-dev-absent] PASS no carrier => no contract domain => deviations key ABSENT (never null, never [])
+[W.schema-SkillContractEntry] PASS 6 rows vs shipped Appendix A @ bafec670: 0 violation(s)
+[W.schema-DeviationEntry] PASS 1 rows vs shipped Appendix A @ bafec670: 0 violation(s)
+[W.dark-key-absent] PASS mainline default (False): NEW run ships NO skill_contracts key
+[W.dark-pure-insertion] PASS flag off/on differ ONLY by the skill_contracts key on a fresh run (every other face byte-identical — the derive-always/serialize-on-flag law alive on new data, not just golden dumps)
+[W.famC-dark-equals-lit-minus-key] PASS famC face: pure insertion also on the fixture corpus
+[S.money-rows] PASS 2 skill-load rows render
+[S.money-sha-chip] PASS chip title carries the FULL 64-hex independently-computed sha (['267f1d60239e488e', '267f1d60239e488e'])
+[S.money-dev-face] PASS deviation block renders
+[S.famC-rows] PASS 4 per-load rows (double load)
+[S.famC-no-sha-chips] PASS unanswered loads render NO sha chip — absence shown as absence
+[S.famC-dev-zero-pixels] PASS no-carrier run: the deviation block claims ZERO pixels — absence rendered AS absence (pinned law, not a missing face)
+[S.famC-skillplane-present] PASS the skill_contracts face itself renders (lit under flip)
+
+RESULT: ALL GREEN — 32 legs

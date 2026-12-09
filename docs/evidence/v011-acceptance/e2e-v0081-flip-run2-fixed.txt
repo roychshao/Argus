@@ -1,0 +1,33 @@
+[A] PASS v0081-famA: 28 events accepted through /ingest origin=live (HTTP 200)
+[A] PASS v0081-famB: 29 events accepted through /ingest origin=live (HTTP 200)
+[A] PASS v0081-famC: 14 events accepted through /ingest origin=live (HTTP 200)
+[A] PASS v0081-famD: 7 events accepted through /ingest origin=live (HTTP 200)
+[A] PASS v0081-famE: 5 events accepted through /ingest origin=live (HTTP 200)
+[B] PASS 27 evidence cells expand to their raw twins verbatim (lines + script pairings)
+[C] PASS famA full-mechanical: T1=mechanical T2=mechanical (green script pairings, exit via live-arm status carrier)
+[C] PASS famA ships all 7 LEDGER_LINES kinds through the door: F+F+L+M+P+R+T
+[C] PASS famA exercises all 5 registered scripts: review-package+sdd-workspace+task-brief+task-done+task-start
+[C] PASS famB promotes NOTHING to mechanical despite task-done/task-start names in the stream: statuses {4: 'file-landed', 5: 'not_observed', 6: 'file-landed', 8: 'file-landed'}
+[C] PASS famB costume traps declare ZERO (git commit -m '...task-done...', grep -rn task-done, cat scripts/task-done.sh, make task-done)
+[C] PASS famB T4: red task-done (status error) ships green=false, never promotes; the printf>> line carries T4 as file-landed
+[C] PASS famB T5: unanswered task-start ships green=null — absence is never a default, status not_observed
+[C] PASS famB T6 attributed by PATH grammar (task-6-report.md, tee -a); T7 claims in execute_code/off-contract bytes declare nothing
+[C] PASS famB T8: the `.*review.*` path row POSITIVE face at the door (printf >> task-8-review.md, F-T3-R1 closure) — file-landed, no promotion; the row's only earlier corpus face was the `git log >` counterexample
+[C] PASS famC TRAP: prose says 'Task 3 done', ledger silent — status not_observed, never promoted (ADR-0002)
+[C] PASS famC CONFLICT PAIR T2 dual-render (ruling 4A): claim-only+file-landed lines both ship, file grade owns the status, no cause attribution
+[C] PASS famC 'Task 4 is incomplete, parked the car' claims nothing (word-boundary + form laws)
+[D] PASS famD non-superpowers: wire key ABSENT (absent != empty), carrier-shaped bytes gate-closed before the grammar ever ran
+[D] PASS famE recognized-but-silent: methodology superpowers, evidence key ABSENT — the honest nothing ships as absence, not []
+[E] PASS replay of famA through /ingest: 28 dispositions, ALL duplicate
+[E] PASS evidence face BYTE-IDENTICAL after the replay — the derivation is a pure view of the fact stream
+[E] PASS raw plane NOT poisoned: canonical rows digest stable across the whole read walk (34aa08ad9d56…, 83 rows)
+[F] PASS famA rail: 1 evidence-chip clusters, 2 solid mechanical glyphs on the cockpit rail
+[F] PASS famA drawer: 17 rows (12 file-landed), run-level strip present, task groups ['Task 1', 'Task 2', 'Task 3']
+[F] PASS famC drawer: Task 3 group says 'Not observed' while its claim rides visibly (3 claim-only rows), T2 conflict dual-renders beside 1 file-landed row(s)
+[G] PASS famC drawer (T2f-unified): the meta-window claim line (ts=2026-11-30T00:55:55+00:00) renders attributed to 'meta', window law says 'meta', hints lane names meta for 1 hint(s) — ONE carrier (the FULL rail rows) feeds evidence, hints AND this DOM row; never 'No phase attribution', never the run-level strip
+[F] PASS famE recognized-but-silent drawer: the honest quiet line, never an error, never a guess
+[F] PASS famD non-superpowers: no evidence rail, no chips — the generic honest view carries the run
+[G] PASS F4 meta-window CONVERGED: claim ts=2026-11-30T00:55:55+00:00 attributes to 'meta' through the ONE full-rows carrier both lanes consume; real hints in the meta window=1 of 1 (every hint's DOM-side computation agrees with the same pool) — evidence lane and hints lane no longer diverge; nothing invented, nothing crashed.
+
+TOTAL EVIDENCE LINES: 30
+RESULT: ALL GREEN

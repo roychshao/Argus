@@ -1,0 +1,15 @@
+GAP-FILL LEG (gitignored house walker .superpowers/sdd-v0081/e2e_v0081.py, open_run): inserted block
+# FOLD-REVIEW (12/09 owner ruling; docs/evidence/v011-fold +
+            # v011 ledger FOLD-REVIEW section): the legacy methodology rail
+            # ships COLLAPSED now — sp-hero is always-mounted with
+            # hidden={!legacyOpen}. This is WALKER DRIFT, not behavior
+            # drift: the fold knife's own DOM pins are green at tip and
+            # the collapsed rail body is byte-preserved (hidden NOT
+            # absent). The drawer walk below targets rail nodes, so the
+            # walker opens the disclosure first. Pre-fold builds carry no
+            # toggle — count()==0 keeps this leg a no-op there.
+            tog = pg.locator("[data-testid='sp-legacy-toggle']")
+            if tog.count() and tog.first.get_attribute("aria-expanded") == "false":
+                tog.first.click()
+                pg.wait_for_timeout(150)
+            return pg
