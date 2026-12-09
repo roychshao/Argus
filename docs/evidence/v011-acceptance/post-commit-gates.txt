@@ -1,0 +1,9 @@
+# Stage-4 endgame knife — POST-COMMIT gate log (committed-state protocol @ 9d73fc9)
+
+board (committed state)  : 1565 passed + 1 xfailed, 0 failed (131.67s, this env)
+nameset collect          : 1566 ids; diff vs docs/evidence/v011-bladeA/names-tip.txt == 0 LINES (byte-stable)
+golden 44/44             : GOLDEN-SHA256 040c9591ea148d9d01e537185b3b18ceb664c5a5613a0182fe98b81c3ea9b7df (dark CURRENT pin, byte-equal)
+mainline asserts         : skill_def.py:112 == SKILL_CONTRACTS_WIRE = False
+                           openapi bafec6703dae...f2c2447a ; deviations.py 522b190d...cef56
+                           git diff 43b1411..HEAD --name-only outside docs/ == EMPTY (23 files, docs/evidence/v011-acceptance only) ; no tag, no version
+flip-state gates (scratch, evidence in-tree): trio 78P+1S ; contract/re-key legs 51P ; e2e_v5 23 ALL GREEN ; e2e_r5 44 ALL GREEN ; e2e_v0081 30 ALL GREEN (post walker-fix); s4 chain 32 legs x2 byte-equal faces
