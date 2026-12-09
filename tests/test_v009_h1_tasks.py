@@ -827,7 +827,18 @@ def test_redline_files_zero_diff_vs_base():
          # version bump when rows change — the C8/O3 kanban_* addition
          # (owner Q1 ruling: names are runtime vocabulary). Every .py
          # under normalizers/ still carries ZERO diff here.
-         ":(exclude)argus/backend/normalizers/maps/"],
+         ":(exclude)argus/backend/normalizers/maps/",
+         # DECLARED AMENDMENT v0.0.11 Z-CAR (12/09, owner-approved
+         # option B1, plan 2026-12-09-argus-zcar-carrier.md §3): the
+         # full-text-carrier knife moves EXACTLY the two skill_view
+         # write points — collector/mapper.py _post_tool_call and
+         # normalizers/hermes.py role_tool. The zero-DRIFT intent of
+         # this red line is preserved and STRENGTHENED by the machine
+         # proof tests/test_v011_zcar_differential.py (all non-skill_view
+         # events byte-identical, raw twins included, both arms);
+         # everything else under these two trees still carries ZERO diff.
+         ":(exclude)collector/mapper.py",
+         ":(exclude)argus/backend/normalizers/hermes.py"],
         capture_output=True, text=True, check=True).stdout.split()
     assert changed == [], changed
     diff = subprocess.run(

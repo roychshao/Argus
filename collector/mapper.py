@@ -58,6 +58,10 @@ from datetime import datetime, timezone
 from argus.backend import runtimes_registry
 from argus.artifacts_grammar import artifact_candidates
 from argus.events import new_event_id
+# Z-CAR B1: the SAME closed-set literal the read plane matches on —
+# one fact source for the writer-side tool-kind rule (argus/skill_def.py:
+# FULL_TEXT_CARRIER_TOOLS == frozenset({SKILL_VIEW})).
+from argus.skill_def import is_full_text_carrier
 
 from .skeleton import apply_tier
 
@@ -236,14 +240,25 @@ class CollectorMapper:
     def _post_tool_call(self, kw):
         sid = self._sid(kw)
         status = _str_or_none(kw.get("status"))
+        name = _str_or_none(kw.get("tool_name"))
         result = kw.get("result")
         if result is not None and not isinstance(result, str):
             result = json.dumps(result, default=str)
+        # Z-CAR B1 write point 1 (plan §3 B1; live arm): a skill_view
+        # result is emitted AS-IS — no _norm whitespace collapse, no
+        # TOOL_RESULT_CAP slice. The door makes the received event its
+        # own raw twin (ingest.py), so the full verbatim text lands in
+        # the raw plane and skill_def's sha pins the FULL text face.
+        # Every other tool kind keeps the old 400-cap path byte-for-byte
+        # (differential proof: tests/test_v011_zcar_differential.py).
+        if result and is_full_text_carrier(name):
+            face = result
+        else:
+            face = _excerpt(result, TOOL_RESULT_CAP) if result else None
         return [self._event("tool_result", "post_tool_call", sid, kw,
-                            payload={"name": _str_or_none(kw.get("tool_name")),
+                            payload={"name": name,
                                      "ok": status == "ok",
-                                     "text_excerpt": _excerpt(result, TOOL_RESULT_CAP)
-                                     if result else None})]
+                                     "text_excerpt": face})]
 
     # ------------------------------------------------------ subagent face
 
