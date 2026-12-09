@@ -1,0 +1,30 @@
+deviations key present on wire: True
+[
+  {
+    "skill_id": "fake-user-skill",
+    "kind": "Unverified",
+    "assertion_row_key": "test",
+    "sub_state": "not_executed",
+    "strength": "confirmed",
+    "sources": [
+      {
+        "window": {
+          "load_ordinal": 1,
+          "seq_lo": 2,
+          "seq_hi": 6
+        },
+        "contract_sha": "16ce2d7cae595575beb29e1813842b1d1c8956031664940e78ce548b458f8a49",
+        "evidence": []
+      }
+    ],
+    "contract_versions": [
+      {
+        "sha": "16ce2d7cae595575beb29e1813842b1d1c8956031664940e78ce548b458f8a49",
+        "load_ordinal": 1
+      }
+    ]
+  }
+]
+TAIL source contract_sha = '16ce2d7cae595575beb29e1813842b1d1c8956031664940e78ce548b458f8a49' | key present: True
+SCHEMA CHECK: Unverified row PASSES applied Appendix A DeviationEntry
+gate flags: DEVIATIONS_WIRE shipped state = True

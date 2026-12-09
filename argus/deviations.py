@@ -681,9 +681,31 @@ def unverified_rows(firings, win_list, skill_id):
     §4.3 TC-15c/f shapes): S2 -> not_executed, S3 -> no_result. The
     coordinate is verification-plane; the row still names a §2 window
     container — the run's last window (honest: no per-V window fact is
-    shipped until A4's binding lands)."""
+    shipped until A4's binding lands).
+
+    L2 law (schema-spec §3 source row: contract_sha is the contract
+    version OF THE NAMED WINDOW'S OWN declared domain): a run-tail
+    window whose load result never landed owns no declared domain
+    (windows.py build_windows docstring — 「load whose result never
+    landed carries NO contract_sha」), so it can never honestly BE the
+    source named here. When the last window carries no contract_sha the
+    container steps back to the last window that DOES — the run's most
+    recent contract window (wiring Appendix A DeviationSource declares
+    contract_sha required and non-nullable: a null there is a contract
+    breach, never an honest absence — hazard-sweep L2, owner 12/09).
+    Under an open wire gate 2 (carrier probe) at least one window
+    carries a sha, so the step-back exists whenever the mount reaches
+    this function from the wire; a fully contract-less window list is
+    wire-dark by the probe and keeps the row shape byte-identical to
+    the pre-fix face (defensive arms below stay, never fabricating).
+    """
     rows = []
     tail = max(win_list, key=lambda w: w["load_ordinal"], default=None)
+    if tail is not None and not tail.get("contract_sha"):
+        carrier = max((w for w in win_list if w.get("contract_sha")),
+                      key=lambda w: w["load_ordinal"], default=None)
+        if carrier is not None:
+            tail = carrier
     for check, art, klass in sorted(firings):
         rk = "%s:%s" % (check, art) if art else check
         row = {"skill_id": skill_id, "kind": "Unverified",
