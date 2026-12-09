@@ -741,7 +741,11 @@ def store(tmp_path):
 
 def _mount_chain_run(store, monkeypatch=None, lit=False):
     """A real run with BOTH a skill-load carrier (gate 2) and a
-    red->green chain (the engine surface has observations to show)."""
+    red->green chain (the engine surface has observations to show).
+
+    Z-R STAGE 1 (owner ruling 12/09): gate 1 ships True now, so dark
+    arms pin the flag IN-PROCESS (lit=False -> setattr False); the
+    leg's dark/lit contrast never rides the shipped default."""
     from argus.backend.ingest import ingest_events
     import test_v011_deviations as a3
     text = a3.skill_md(["prove the fix green"], name="a4-chain-skill")
@@ -762,13 +766,15 @@ def _mount_chain_run(store, monkeypatch=None, lit=False):
                                        "origin": "live",
                                        "_raw_twins": twins})
     assert code == 200, body
-    if lit:
-        monkeypatch.setattr(deviations, "DEVIATIONS_WIRE", True)
+    if monkeypatch is not None:
+        monkeypatch.setattr(deviations, "DEVIATIONS_WIRE", bool(lit))
     return "run-a3"
 
 
-def test_flag_off_sequences_key_absent(store):
-    rid = _mount_chain_run(store)
+def test_flag_off_sequences_key_absent(store, monkeypatch):
+    """Z-R STAGE 1 re-key: gate 1 forced off IN-PROCESS (pre-flip /
+    rollback world) => the sequences face stays absent, byte-clean."""
+    rid = _mount_chain_run(store, monkeypatch=monkeypatch)   # lit=False
     detail = run_detail(store, rid)
     assert sequences.SEQUENCES_KEY not in detail
     assert '"sequences":' not in json.dumps(detail)
@@ -788,7 +794,10 @@ def test_flag_on_without_carrier_sequences_absent(store, monkeypatch):
 
 def test_flag_on_with_carrier_sequences_pure_insertion(store,
                                                       monkeypatch):
-    rid = _mount_chain_run(store)                 # dark read first
+    """Z-R STAGE 1 re-key: the dark read is pinned IN-PROCESS (False),
+    the lit read == shipped default (True) — flipping gate 1 is a PURE
+    insertion on the chain run, byte-identical elsewhere."""
+    rid = _mount_chain_run(store, monkeypatch=monkeypatch)  # dark read
     dark = json.dumps(run_detail(store, rid), sort_keys=True)
     monkeypatch.setattr(deviations, "DEVIATIONS_WIRE", True)
     lit = run_detail(store, rid)

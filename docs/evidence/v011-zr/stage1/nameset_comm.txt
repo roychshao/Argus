@@ -1,0 +1,9 @@
+# collect-only nameset: BEFORE (@ad87e29 snapshot worktree) = 1550; AFTER = 1555
+# comm -23 (lost legs):
+# (0 lost = zero-loss)
+# comm -13 (new legs):
+tests/test_v011_zr_flip.py::test_fidelity_boundary_excerpt_era_face_unchanged
+tests/test_v011_zr_flip.py::test_fidelity_boundary_mechanism_is_the_probe_not_the_flag
+tests/test_v011_zr_flip.py::test_gate1_ships_lit_single_surface_gate2_factory
+tests/test_v011_zr_flip.py::test_live_skill_run_lights_deviations_face
+tests/test_v011_zr_flip.py::test_rollback_revert_is_pure_removal

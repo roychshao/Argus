@@ -920,7 +920,12 @@ def _ingest_load_run(store, text, skill="fake-dev-skill", status="done"):
 def _mount_run(store, monkeypatch=None, lit=False):
     """One real mounted run: entries ARE the live registry's step titles
     (the production observation shape — TableObserver over the profile
-    tables as plain data), so the face lights end-to-end under flag ON."""
+    tables as plain data), so the face lights end-to-end under flag ON.
+
+    Z-R STAGE 1 (owner ruling 12/09): the shipped default of gate 1 is
+    now True, so the dark arms of this suite set the flag IN-PROCESS
+    explicitly (lit=False -> False) instead of relying on the default;
+    the pure-insertion proof (lit == dark + key) rides that seam."""
     from argus.backend.ingest import ingest_events
     from argus.profiles.superpowers import SKILL_STEPS
     titles = [r["title"] for r in SKILL_STEPS["brainstorming"][:3]]
@@ -932,27 +937,41 @@ def _mount_run(store, monkeypatch=None, lit=False):
     code, body = ingest_events(store, {"events": events, "origin": "live",
                                        "_raw_twins": twins})
     assert code == 200, body
-    if lit:
-        monkeypatch.setattr(deviations, "DEVIATIONS_WIRE", True)
+    if monkeypatch is not None:
+        monkeypatch.setattr(deviations, "DEVIATIONS_WIRE", bool(lit))
     return "run-a3"
 
 
 def test_deviations_flag_ships_off():
-    assert deviations.DEVIATIONS_WIRE is False
+    """RE-KEYED at Z-R STAGE 1 (owner ruling 12/09, two-phase
+    illumination): gate 1 ships LIT — the flip protocol's ONE legal
+    movement, performed in knife Z-R as required (deviations.py FLIP
+    LEDGER). Name kept byte-stable for the board nameset law. The
+    flip-era assertions: gate 1 True, gate 2 factory (probe untouched,
+    carrier-less runs stay absent), and the A1 SKILL_CONTRACTS_WIRE
+    flag STILL ships False (stage 2 waiting list, LIMIT-4 zero-touch).
+    The dark-era face of this module survives as the in-process
+    re-keyed legs below (rollback shape)."""
+    assert deviations.DEVIATIONS_WIRE is True
+    assert skill_def.SKILL_CONTRACTS_WIRE is False
 
 
-def test_flag_off_wire_key_absent(store):
-    rid = _mount_run(store)
+def test_flag_off_wire_key_absent(store, monkeypatch):
+    """Z-R STAGE 1 re-key: explicit flag-off in-process (rollback arm —
+    the shipped default is lit now; False here == the pre-flip world,
+    byte-stable absence law kept as a live leg)."""
+    rid = _mount_run(store, monkeypatch=monkeypatch)   # lit=False
     detail = run_detail(store, rid)
     assert deviations.DEVIATIONS_KEY not in detail
     assert skill_def.SKILL_CONTRACTS_KEY not in detail
 
 
-def test_flag_off_payload_byte_identical_after_mount_code(store):
-    """G-gate face (in-suite): the mounted payload contains ZERO new
-    keys — flag off == today's wire exactly (the 44/44 digest leg runs
-    as its own gate; this pins the key set)."""
-    rid = _mount_run(store)
+def test_flag_off_payload_byte_identical_after_mount_code(store, monkeypatch):
+    """G-gate face (in-suite): the mounted payload with gate 1 forced
+    off in-process contains ZERO new keys — == today's pre-flip wire
+    exactly (the 44/44 digest leg runs as its own gate; this pins the
+    key set and doubles as the rollback one-leg proof)."""
+    rid = _mount_run(store, monkeypatch=monkeypatch)   # lit=False
     detail = run_detail(store, rid)
     assert deviations.DEVIATIONS_KEY not in detail
     assert "deviations" not in json.dumps(detail)
@@ -977,7 +996,9 @@ def test_flag_on_without_carrier_still_absent(store, monkeypatch):
 def test_flag_on_with_carrier_is_pure_insertion(store, monkeypatch):
     """Both gates true => the key lands; and it is the ONLY delta:
     every pre-existing key byte-identical (derive-layer precedent of
-    plan §3-A1; flipping ships nothing new by construction)."""
+    plan §3-A1; flipping ships nothing new by construction — at Z-R
+    STAGE 1 this leg IS the shipped-flip pure-insertion proof, the
+    dark read pinned IN-PROCESS, owner ruling 12/09)."""
     rid = _mount_run(store, monkeypatch=monkeypatch)          # dark
     dark = json.dumps(run_detail(store, rid), sort_keys=True)
     lit_detail = run_detail(store, rid)

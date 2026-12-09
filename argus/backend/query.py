@@ -1273,8 +1273,11 @@ def run_detail(store: Store, run_id: str) -> dict:
     # always computes when the run carries skill loads (plan §3-A1 golden
     # 不驚動 How precedent); the wire key appears ONLY under the TWO-GATE
     # dark law of argus/deviations.py (feature flag AND carrier-
-    # availability probe, both required — flipping is knife Z-R ordered
-    # after Z-CAR per F-A1-R1; see the module docstring FLIP PROTOCOL).
+    # availability probe, both required). Z-R STAGE 1 (owner ruling 12/09)
+    # lit gate 1 (the flag shipped True, flip protocol conformance in
+    # docs/evidence/v011-zr/stage1/); gate 2 stays factory — per
+    # F-A1-R1 the flip was ordered after Z-CAR, and a carrier-less run
+    # still serializes NOTHING (see the FLIP LEDGER in that docstring).
     # Absent == flag off or no contract-grade carrier: never null, never
     # an empty array (iron law 2). Reuses THIS request's one raw sweep
     # and the SAME rows A1 merged — zero second raw read, zero SQL.
@@ -1299,11 +1302,12 @@ def run_detail(store: Store, run_id: str) -> dict:
     # association ladder, between-window hits) computed by the ONE
     # engine the retired chain law now runs on. Rides the SAME two-gate
     # dark law as A3 (deviations' feature flag AND the carrier probe —
-    # flipping is knife Z-R only, LIMIT-4); the derive always computes
-    # (golden 不驚動 How), the key appears ONLY lit: never null, never
-    # an empty array (iron law 2). The retired chain's wire field above
-    # is a projection of THIS engine (alias map rev3 §2.4) and stays
-    # byte-identical in both faces — dark stays dark, no RE-PIN here.
+    # gate 1 lit at Z-R STAGE 1, gate 2 factory, LIMIT-4; the
+    # engine never wires itself); the derive always computes
+    # (golden 不驚動 How), the key appears ONLY lit AND non-empty:
+    # never null, never an empty array (iron law 2). The retired chain's
+    # wire field above is a projection of THIS engine (alias map rev3
+    # §2.4) and stays byte-identical in both faces.
     if _dev_windows and deviations.deviations_wire_open(_dev_windows):
         _seq_rows = _seq_sink.get("observations")
         if _seq_rows:

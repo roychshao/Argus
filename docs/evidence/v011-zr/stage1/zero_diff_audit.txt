@@ -1,0 +1,39 @@
+# Z-R stage-1 zero-diff audit vs ad87e29 (settled Z-CAR base)
+# tracked:
+  M argus/backend/query.py
+  M argus/deviations.py
+  M tests/test_v011_deviations.py
+  M tests/test_v011_e1_sequences.py
+  M tests/test_v011_q_p6_e2e.py
+  M tests/test_v011_zcar_carrier.py
+# new (untracked at capture, committed with this knife):
+  A docs/evidence/v011-zr/
+  A tests/test_v011_zr_flip.py
+#
+# red lines (git diff --name-only ad87e29 -- <path> | wc -l):
+  contracts/ : 0
+  web/ : 0
+  dashboard/ : 0
+  collector/ : 0
+  argus/events.py : 0
+  argus/backend/storage.py : 0
+  argus/backend/ingest.py : 0
+  argus/backend/sse.py : 0
+  argus/windows.py : 0
+  argus/sequences.py : 0
+  argus/skill_def.py : 0
+  argus/skill_parser.py : 0
+  argus/profiles/ : 0
+  argus/adapters/ : 0
+  fixtures/ : 0
+  eval/ : 0
+#
+deviations.py:  1 file changed, 24 insertions(+), 3 deletions(-)
+query.py:  1 file changed, 11 insertions(+), 7 deletions(-) (comments only — git diff -U0 body check: zero non-# +/- lines:)
+0
+# carrier_available() source: ZERO diff (git diff ad87e29 -- argus/deviations.py | grep -A2 -B2 carrier_available | head):
+2
+carrier_available function body diff check:
+diff-hunk touches probe: +    is now True. Gate 2 stays FACTORY: ``carrier_available()`` carries
+diff-hunk touches probe: +#: LEDGER). Gate 2 (``carrier_available()``) is UNTOUCHED and keeps
+0
