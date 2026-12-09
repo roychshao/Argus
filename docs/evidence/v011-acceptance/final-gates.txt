@@ -1,0 +1,10 @@
+# v0.0.11 FINAL GATE LOG (post-flip, post-trio committed state @ a99f822)
+date: 2026-12-09 21:57:02Z
+board(pytest): 1565 passed, 1 xfailed, 0 failed — committed state, run twice (Blade-A + trio)
+golden: 44/44; aggregate 30dc091e… = dc2e08dd4b91 with sole label-leg delta (43/44 byte-equal + reconstruction proof, v0.0.10.1 precedent); famC/fixture faces byte-equal across runs
+vitest: 1051 passed (43 files); tsc: clean; build: OK (index-BuNslVU0.js)
+walkers (canonical scripts): e2e_v0081 30/30 GREEN; e2e_v5 23/23 GREEN; e2e_v008_r5 44/44 GREEN
+chain-under-flag (s4 script, MAINLINE LIT, dark control vs pre-flip tree @9299108 via git archive): 3 runs ALL GREEN 32 legs; UI PNGs byte-equal across runs; money-run wire deltas = wall-clock timestamps of reseeded events (19 leaves, protocol-honest); internal replay legs green
+sym: 14 (within board); xfail: 1 strict (coverage-mapping roadmarker)
+mainline state: skill_def.py:112 True (Gate 2 LIT — owner-approved), openapi bafec670, RELEASE_VERSION 0.0.11, no tag, tree clean
+host NOT RUN: docker/CHECKLIST v0.0.11 0/11 (incl real-Hermes-writer /ingest acceptance item)
