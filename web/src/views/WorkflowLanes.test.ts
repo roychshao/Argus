@@ -215,6 +215,11 @@ describe("partial and empty faces (§4.2 empty/partial)", () => {
 });
 
 // -------------------------------------------------- rail integration
+// FOLD re-pin comment (owner ruling 2026-12-09:「Legacy 抽屜維持預設收起」):
+// the rail body is collapsed-by-default behind the Legacy disclosure and
+// rides `hidden`, mounted, while folded. The assertions below are DOM
+// MEMBERSHIP claims against the rendered document (contain / byte order),
+// never paint/visibility claims — they hold expanded AND collapsed.
 describe("rail + lanes coexist (§4.1 one model)", () => {
   it("the workflow section carries the rail AND mounts the lanes face below it", () => {
     const html = renderToStaticMarkup(createElement(SuperpowersWorkflow, { ds, detail: detail({}) }));

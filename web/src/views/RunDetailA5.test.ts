@@ -92,24 +92,49 @@ describe("A5 SuperpowersWorkflow — the Legacy disclosure fold", () => {
   const render = () => renderToStaticMarkup(
     createElement(SuperpowersWorkflow, { ds, detail: railDetail, evidenceTotal: 2 }));
 
-  it("first paint EXPANDED: facts are never folded away by default — every rail node in the DOM", () => {
+  // FOLD re-pin (owner ruling 2026-12-09:「Legacy 抽屜維持預設收起」) —
+  // A5 shipped the disclosure EXPANDED with a stated one-line re-pin if
+  // ruled; the ruling arrived. The three legs below are re-keyed V3-honest:
+  // DOM MEMBERSHIP + COLLAPSED STATE + EXPAND-REVEALS, never innerText
+  // visibility claims on what is now hidden-by-default.
+  it("first paint COLLAPSED by owner ruling: every rail node is in the DOM, hidden — never absent", () => {
+    // Owner ruling 12/09 (collapse) re-key: collapsed STATE pins the
+    // toggle's aria-expanded="false" + the fold caret; DOM membership pins
+    // the full rail body as DOCUMENT bytes (hidden ≠ absent — the
+    // disclosure-never-hides-facts law in its hidden-mount form).
     const html = render();
-    expect(html).toContain('aria-expanded="true"');
-    expect(html).toContain("sp-node");
+    expect(html).toContain('aria-expanded="false"');
+    expect(html).toContain(">▸</span>"); // folded caret on the toggle face
+    expect(html).toContain('data-testid="sp-legacy-toggle"');
     expect(html).toContain("Legacy methodology rail");
+    expect(html).toContain('<div class="sp-hero" hidden="">'); // body mounted, hidden
+    expect(html).toContain("sp-node");                          // DOM membership
+    expect(html).toContain('data-phase="plan"');                // rail facts in the document
   });
-  it("DARK-PIXEL: removing ONLY the toggle button byte-restores the base-tip snapshot", () => {
+  it("DARK-PIXEL + expand-reveals: removing the toggle button AND the fold's two hidden attrs byte-restores the base-tip snapshot", () => {
     // the committed golden captured at base tip f52bfff with this exact
     // fixture (views/goldens/sp-rail-base.html): the fold is the ONE
-    // declared DOM addition on the rail — everything below it is
-    // byte-for-byte the pre-knife markup.
+    // declared DOM addition on the rail. The FOLD re-pin (owner ruling
+    // 12/09) adds exactly TWO MORE tokens to that delta — the two
+    // `hidden=""` attributes on the body's root sections. Strip toggle +
+    // the two fold attrs and the bytes are the base tip again: the rail's
+    // DOM content is BYTE-PRESERVED behind the disclosure — unfolding
+    // removes `hidden` and nothing else (the expand-reveals proof). The
+    // sp-drawer's own pre-existing hidden attribute is NOT touched here.
     const golden = readSrc("./goldens/sp-rail-base.html");
     const html = render();
-    const stripped = html.replace(
-      /<button type="button" data-testid="sp-legacy-toggle"[\s\S]*?<\/button>/, "");
+    const stripped = html
+      .replace(/<button type="button" data-testid="sp-legacy-toggle"[\s\S]*?<\/button>/, "")
+      .replace('<div class="sp-hero" hidden="">', '<div class="sp-hero">')
+      .replace('<div class="mt-3" hidden="">', '<div class="mt-3">');
     expect(stripped).toBe(golden);
   });
-  it("keyboard leg: native button, first tab stop of the section, no tabIndex hack", () => {
+  it("keyboard leg: native button, first tab stop of the section, collapsed; Enter expands (real-browser leg in fold_shots.py)", () => {
+    // Owner ruling 12/09 re-key: the collapsed body is `hidden` while
+    // folded, so its nodes leave the FOCUS ORDER (display:none) while
+    // staying in the DOCUMENT — the toggle is therefore the section's
+    // first (and, folded, only visible) tab stop; Enter activates the
+    // native button click, which flips the single state open.
     const html = render();
     const toggleAt = html.indexOf('data-testid="sp-legacy-toggle"');
     const nodeAt = html.indexOf("sp-node");
@@ -120,12 +145,17 @@ describe("A5 SuperpowersWorkflow — the Legacy disclosure fold", () => {
     expect(sp).not.toMatch(/sp-legacy-toggle[^>]*tabIndex/);
     // touch floor + Escape fold ride the house disclosure idiom verbatim
     const fold = sp.slice(sp.indexOf("sp-legacy-toggle"),
-                          sp.indexOf("{legacyOpen && (<>"));
+                          sp.indexOf('<div className="sp-hero" hidden={!legacyOpen}>'));
     expect(fold).toContain("min-h-[40px]");
     expect(fold).toContain('onKeyDown={(e) => { if (e.key === "Escape") setLegacyOpen(false); }}');
     expect(fold).toContain("aria-expanded={legacyOpen}");
-    // ONE conditional body — never a hidden-while-mounted duplicate
-    expect((sp.match(/\{legacyOpen && \(<>/g) ?? []).length).toBe(1);
+    // Enter == click == the one-state inversion (native button, no key hack)
+    expect(fold).toContain("onClick={() => setLegacyOpen((v) => !v)}");
+    // FOLD knife idiom (owner ruling 12/09): the body is NEVER behind a
+    // conditional branch — hidden-mount only: exactly TWO `hidden` attrs,
+    // zero {legacyOpen && …} renders (hidden-by-default OK, absent NOT).
+    expect((sp.match(/\{legacyOpen &&/g) ?? []).length).toBe(0);
+    expect((sp.match(/hidden=\{!legacyOpen\}/g) ?? []).length).toBe(2);
     // zero JS width branching in the fold
     expect(sp).not.toMatch(/innerWidth|matchMedia/);
   });
