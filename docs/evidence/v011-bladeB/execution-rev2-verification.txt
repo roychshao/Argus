@@ -1,0 +1,121 @@
+BLADE-B EXECUTION PACKAGE REV2 — scratch verification LOG (mainline untouched)
+================================================================================
+Package revision base : branch v0.0.10 tip 0e2d825（revert of the failed exec
+  e407745；`git diff --name-only 1d059b2..0e2d825` 於 docs/ 之外 == 0 檔，機械核
+  ＝rev1 驗證基線逐 byte 承襲）。
+WHY REV2：rev1 驗證全在 UNCOMMITTED scratch 進行——span 審計（R6 的
+  `git diff 32e8973...HEAD`）只讀 committed 狀態，對未提交改動天生盲。
+  e407745 落地後 post-commit 復跑 R6 恰因此在 1 RED（authorized openapi 變動
+  坐進 forever-span）。本 rev 把「SCRATCH 內 COMMIT → 復跑全板」寫進協議，
+  並依先例 80d3eb6 形制為 R6 補 DECLARED AMENDMENT 臂（見 §4a 與 final-diff.txt）。
+Scratch field : git worktree (detached) @ 0e2d825 — .superpowers/wt-brev2
+  （驗證完 revert/checkout 後 REMOVE；提交物零套用）。
+Tmp hygiene   : SQLITE_TMPDIR=TMPDIR=.superpowers/brev2-run/tmp；先清
+  /tmp/pytest-of-root；全程零 setup-ERROR 風暴。
+MAINLINE ASSERT（前後皆核）：contracts/argus.openapi.yaml == bfea40b9…（tip
+  byte-identical，釘值復核）；argus/skill_def.py:112 == False；git status 乾淨。
+  **scratch ≠ execution authorization**——本檔一切為驗證，非執行。
+
+--------------------------------------------------------------------------------
+[V0] BASELINE（scratch clean @ 0e2d825）
+--------------------------------------------------------------------------------
+collect-only 1560 ids（names-before2）；對 rev1 names-before.txt **排序後逐
+  byte 恆等**（原始捕獲僅收集順序不同）。
+golden harness：44 responses，GOLDEN-SHA256 040c9591ea148d9d…（CURRENT 帳面
+  digest 復現 OK）。板基線＝rev1 [B1]（code-identical tip，0 files outside docs/）。
+
+--------------------------------------------------------------------------------
+[V1] REVISED APPLICATION（5 檔）
+--------------------------------------------------------------------------------
+git apply final-diff.txt（rev1 四檔）clean → openapi sha == bafec670…；
+  再加 R6 臂編輯（tests/test_v011_zcar_carrier.py，+11/−1：git 命令補 `--`
+  pathspec + DECLARED AMENDMENT 註記 + `:(exclude)contracts/argus.openapi.yaml`，
+  形制逐點對標 80d3eb6 / v0081:915 / h1:824+831 / k1:751+755）。
+REV2 最終 diff = 5 檔 +133/−7：openapi 98/0 · test_contracts 13/3 ·
+  test_storage_migration_v006 1/1 · test_v010_m1_profiles 10/2 ·
+  test_v011_zcar_carrier 11/1。＝本包 final-diff.txt（rev2 正身）。
+
+--------------------------------------------------------------------------------
+[V2] NAMESET（arm 零名冊效應）
+--------------------------------------------------------------------------------
+after 態 collect-only 1560 ids 對 rev1 names-after.txt **排序後逐 byte 恆等**
+  ＝ R6 臂對 nameset 零貢獻（無新腿、無改名、無參數）。
+before-vs-after == 恰 1 行（598＝sentinel param ID bfea40b9→bafec670）——
+  與 rev1 nameset-diff.txt 逐 bytes 相同，該檔免改仍精確。nameset 效應
+  總數維持「恰 1 行」宣稱。
+
+--------------------------------------------------------------------------------
+[V3] PRE-COMMIT 態（appendix + arm 在 working tree，未提交）
+--------------------------------------------------------------------------------
+TARGETED 9 ids（R6＋v0081＋h1＋k1 四 sentinel、test_openapi_untouched_this_
+  knife、q_p6 gate-diff ×2、hash-pin 新 param bafec670、v008_usage openapi
+  歷史腿 ×2）=> 全綠（10 passed）。
+FULL BOARD：1556 passed, 3 skipped, 1 xfailed（137.81s）— 0F。
+GOLDEN（此態）：44/44、040c9591…、diff -rq vs harn-before == EMPTY（旗標
+  未動＝wire 零效應，同 rev1 [B6]）。
+* 機制備註：此態 R6 之綠是**半盲**——span 只讀 committed 狀態，未提交的
+  openapi 變動根本不在 `32e8973...HEAD` 輸出裡（實測 contracts/ 命中 0）。
+  這正是 rev1 死因；故本 rev 強制 [V4] 提交態腿。
+
+--------------------------------------------------------------------------------
+[V4] COMMITTED 態（SCRATCH 內提交 529ba98 — 新增之盲點封堵步驟）
+--------------------------------------------------------------------------------
+Landmine 復現：`git diff --name-only 32e8973...HEAD` 此態 **命中
+  contracts/argus.openapi.yaml**（＝e407745 post-commit 之 RED 面，機械再現）；
+  加臂 pathspec 後 contracts/ 命中 0（恰該一檔被宣告豁免，其餘紅線路徑如故）。
+FULL BOARD POST-COMMIT：**1556 passed, 3 skipped, 1 xfailed**（129.67s）— 0F，
+  與 PRE-COMMIT 完全同值。R6 於提交態 **GREEN**。
+TARGETED post-commit（同 V3 清單 10 ids 含 2 gate-diff 顯列）=> 10 passed。
+
+--------------------------------------------------------------------------------
+[V5] DIFFERENTIAL + LIVENESS 證據（臂不是橡皮圖章，80d3eb6 紀律）
+--------------------------------------------------------------------------------
+[A] 必要性和（mutation，未落地）：提交態 temporarily 移除 R6 臂 → 單腿
+    **1 FAILED**（offenders == ['contracts/argus.openapi.yaml'] — 恰為
+    e407745 之死形）；復原臂 → **1 PASSED**。臂為 GREEN 之Load-bearing 原因。
+[B] 活性：固定樹上再提交 trivial touch `argus/events.py` → R6 **1 FAILED**
+    → reset 回 529ba98（diff 空）。臂只豁免 openapi 一檔，events.py/storage.py/
+    contracts/ 其餘路徑/（param ID 改名外之）一切零豁免—— defence-in-depth：
+    未來 unauthorized openapi 改動另由 whole-file-hash 等值釘
+    （test_storage_migration_v006.py:308 @ bafec670）紅臉攔截（該腿 [V3]/[V4]
+    兩態皆綠＝釘在場且活）。
+
+--------------------------------------------------------------------------------
+[V6] ROLLBACK — RUN（revert commit 形，非紙上）
+--------------------------------------------------------------------------------
+`git revert HEAD`（529ba98）→ openapi sha == bfea40b9…（== tip byte-identical
+  == 舊釘值）；R6 回 bare span（臂行 0 命中）；`32e8973...HEAD` contracts/
+  命中 0。FULL BOARD：1556 passed, 3 skipped, 1 xfailed（132.45s）GREEN。
+GOLDEN：040c9591…；diff -rq vs harn-before == EMPTY（ROLLBACK-GOLDEN-BYTE-EQUAL）。
+=> 真實執行（單 commit）之 rollback == `git revert` 該 commit，形如 [V5] 後
+  主幹 e407745→0e2d825 已親演一次（本次為帶臂版之完整復跑）。
+
+--------------------------------------------------------------------------------
+[V7] 確定性 + HYGIENE
+--------------------------------------------------------------------------------
+clean tip 重套 final-diff.txt（rev2）：sha256 == bafec670…（兩度相符）、
+  `git diff` 對本包 final-diff.txt **逐 byte 恆等**（REAPPLY-DIFF-IDENTICAL）。
+Scratch 全部 commit（僅 V4 一筆 disposable + V6 revert）皆隨 worktree 移除作廢；
+  `git worktree list` 無 wt-brev2；主幹 status 乾淨、openapi == bfea40b9 ==
+  釘值、:112 == False。
+
+--------------------------------------------------------------------------------
+[V8] CLASS SWEEP（...HEAD / rev-list 型審計全盤）
+--------------------------------------------------------------------------------
+全 repo grep（`...HEAD`|rev-list|merge-base，py/sh，含 scripts/docker/argus/
+  collector/web）=> 恰 3 站：
+  1. tests/test_v011_zcar_carrier.py:510（R6）— contracts/ 在 RED_LINE_PATHS
+     內 → **唯一會咬者**，本 rev 已補臂結清。
+  2. tests/test_v011_q_p6_e2e.py:576（A6_BASE...HEAD）— 只過濾
+     argus/profiles/ + argus/adapters/，與 contracts/ 零交集 → openapi 變動
+     不可觸發；兩態實跑皆綠（V3/V4）。
+  3. tests/test_v011_q_p6_e2e.py:592（PHASE1_BASE...HEAD）— 同上，兩態綠。
+其餘紅線 sentinel（v0081:911、h1、k1）皆 TWO-DOT BASE_REF..HEAD 且路徑清單
+  **不含 contracts/** → 結構上不可咬；提交態親跑綠（V4）。openapi 內容型腿
+  （test_openapi_untouched_this_knife＝本 diff 已 re-key additive-only、
+  v008_usage required-lists/pure-additive、hash-pin sentinel 家族）皆非 span-
+  讀取型，對兩態一致綠。=> **CLASS CLOSED：無第二地雷**。
+
+VERDICT：rev2 final-diff（5 檔）於 PRE-COMMIT 與 COMMITTED 兩態板皆
+  1556+3+1 零紅、golden 44/44 @ 040c9591 零漂移、nameset 1560 恰 1 行效應、
+  rollback 實跑完整、臂必要且活。待 owner 批准計畫檔 §4a 之修訂執行單。

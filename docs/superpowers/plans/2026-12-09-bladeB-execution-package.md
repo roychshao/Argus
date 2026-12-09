@@ -1,5 +1,11 @@
 # 2026-12-09 Blade-B formal execution package — OpenAPI 附錄 A 套用刀（PREPARED ONLY，零套用）
 
+> **REV2（本 commit）**：rev1 依批准執行（e407745）後 post-commit 復跑 1 RED
+> （R6 span 審計之 committed-state 盲點），經 owner 裁定已 revert（0e2d825）。
+> **§4a 為批准正身**：5 檔 +133/−7（R6 增先例形 DECLARED AMENDMENT 臂），
+> 驗證協議新增 COMMITTED 態全板復跑——兩態＋rollback 皆已 scratch 實跑
+> （`docs/evidence/v011-bladeB/execution-rev2-verification.txt`）。零套用主張不變。
+
 > **本 commit ＝ docs-of-package only，主張零執行**：主幹
 > `contracts/argus.openapi.yaml` 與 tip 1d059b2 **逐 byte 恆等**（sha `bfea40b9…`
 > ==釘值復核）；`argus/skill_def.py:112` 仍 `False`（gate-2 dark，三點 grep 見
@@ -88,6 +94,78 @@ Post-exec 復驗（commit 後）：`git show --stat HEAD`（恰 4 檔）；
 （綠，新 param 名）；`grep -n "SKILL_CONTRACTS_WIRE = " argus/skill_def.py`（False）；
 `git diff HEAD --stat -- web/`（空）。**無 tag、無 ROADMAP ✅**（批准閘歸 owner）。
 Rollback＝`git revert HEAD`（單一 commit 原子；[B8] 已真跑：板綠＋golden 逐 byte）。
+**本 §4 單已為 REV1，被 §4a 取代（其 4 檔 diff 已執行→被 revert）；以 §4a 為批准正身。**
+
+## §4a REV2 — post-mortem ＋ 修訂執行單（本節優於 §1/§4 之 4 檔清單）
+
+### 發生了什麼（e407745 → 0e2d825，全實帳）
+owner 批准後依 §4 執行：單 commit e407745（4 檔 +122/−6，sentinel 重釘命中
+`bafec670`，**pre-commit** 板 1556+3+1 綠、golden 44/44 @CURRENT digests）——
+隨後 **post-commit** 復跑出現 1 RED：`tests/test_v011_zcar_carrier.py::test_r6`
+（:503-519）。R6 是 span 審計（`git diff --name-only 32e8973...HEAD` 對
+RED_LINE_PATHS＝`argus/events.py`、`contracts/`、`argus/backend/storage.py`），
+Blade-B **經授權**的 `contracts/argus.openapi.yaml` 變動一落地就坐進 forever-
+span → 該腿自 appendices 提交的瞬間起必紅。
+
+### 盲點（class，非個案）
+本包一切驗證在 **uncommitted scratch** 進行；span 型審計只讀 committed 狀態，
+對未提交改動天生盲——scratch 全綠 ≠ 提交後全綠（owner 早語：「scratch ≠
+authorization」）。修復＝協議升級：**驗證必含 scratch 內 COMMIT → 全板復跑**。
+
+### 修復形制（先例 80d3eb6，非消音）
+同形 `:(exclude)` DECLARED AMENDMENT 臂：R6 命令補 `--` pathspec ＋
+`:(exclude)contracts/argus.openapi.yaml`＋註記，援引 owner 12/09 兩裁（路徑
+(ii)＋Blade-B 執行批准）與 behaviour-grade keeper＝whole-file-hash 等值釘
+`test_storage_migration_v006.py:308`（@`bafec670…`）——defense-in-depth 如實
+呈：未來 unauthorized openapi 改動仍由 hash 釘紅臉攔截；臂只豁免這**一檔**，
+紅線其餘路徑與 contracts/ 其他檔案律如故（v0081:915 / h1 / k1 兩條 sibling
+臂之先例形逐點對標；80d3eb6 紀律之 differential（去臂必紅）＋liveness（trivial
+touch `argus/events.py` 必紅）雙證已於 scratch 提交態親跑，見
+`docs/evidence/v011-bladeB/execution-rev2-verification.txt` [V5]）。
+
+### REVISED 變更清單（5 檔，+133/−7）
+`contracts/argus.openapi.yaml`（+98/−0，§1 表列不變）；
+`tests/test_storage_migration_v006.py`（:308 重釘）；`tests/test_contracts.py`
+（roster/鍵集）；`tests/test_v010_m1_profiles.py`（additive-only re-key）；
+**新增** `tests/test_v011_zcar_carrier.py`（R6 臂，+11/−1）。
+正身＝已更新之 `final-diff.txt`（rev2）。nameset 效應**仍恰 1 行**（sentinel
+param；R6 臂零名冊貢獻，[V2] 實核：rev2 after-nameset 與 rev1
+`names-after.txt` 逐 byte 恆等，`nameset-diff.txt` 免改仍精確）。
+
+### REVISED 驗證矩陣（兩態皆實跑 @ 0e2d825，[V0]–[V8]）
+| 態 | 板 | golden | 四 sentinel 腿（v0081+h1+k1+R6） |
+|---|---|---|---|
+| PRE-COMMIT（未提交 scratch） | 1556+3+1 綠 0F | 44/44 @040c9591，diff -rq EMPTY | 4 綠（＋gate-diff×2、hash-param、v008_usage×2 皆綠） |
+| POST-COMMIT（scratch 提交 529ba98） | **1556+3+1 綠 0F（同值）** | 提交態樹 bytes 相同（wire 面 [V3] 已捕） | **4 綠 — R6 靠臂綠（無臂必紅＝landmine 復現實捕）** |
+| ROLLBACK（revert 提交） | 1556+3+1 綠 | byte-equal（diff -rq EMPTY） | 4 綠（bare span，contracts/ 命中 0） |
+
+class sweep（[V8]）：全 repo `...HEAD`/rev-list 型審計恰 3 站——R6（已結清）
+＋ q_p6 gate-diff ×2（只過濾 profiles/adapters，結構上不可咬，兩態實綠）。
+其餘紅線 sentinel 皆 two-dot 且清單不含 contracts/。**CLASS CLOSED＝無第二地雷。**
+
+### 修訂執行單（批准後那一筆 run；取代 §4 指令）
+```
+cd /workspace/artifacts/argus
+git apply docs/evidence/v011-bladeB/final-diff.txt        # rev2，5 檔
+sha256sum contracts/argus.openapi.yaml
+#   == bafec6703daec69b27d3eb1c0494a04c09d4857d99463d92d2f933e7f2c2447a
+SQLITE_TMPDIR=<ws-tmp> TMPDIR=<ws-tmp> python3 -m pytest tests/ -q
+#   == 1556 passed, 3 skipped, 1 xfailed（nameset 1560）
+#   【新增必經步驟】提交後必須復跑全板（[V4] 已證兩態同值＝本 rev 之協議修復）
+git add contracts/argus.openapi.yaml tests/test_storage_migration_v006.py tests/test_contracts.py tests/test_v010_m1_profiles.py tests/test_v011_zcar_carrier.py
+git -c user.name="Roy" -c user.email="roych.shao@gmail.com" commit \
+  --author="Roy <roych.shao@gmail.com>" \
+  -m "feat(v011-BLADE-B): 附錄 A 套用（openapi 純附加 +98/−0）＋ sentinel 重釘 bfea40b9→bafec670 ＋ required amendment（owner 12/09 兩裁：路徑 (ii) 先於翻旗刀；SkillContractEntry.required＝[declared_via,detected_via]，skill_id 非必填、never-fabricate 律維持）＋ R6 red-line sentinel DECLARED AMENDMENT 臂（先例 80d3eb6 形制；keeper＝hash 釘 :308；e407745→0e2d825 post-mortem 之 committed-state 修復）＋ exclusion roster/鍵集/additive-only 紀律 5 檔 +133/−7；pre/post-commit 兩態板 1556+3+1 綠、golden 零漂移、nameset 恰 1 行；旗標 :112 未觸=False；rollback＝單 commit revert（scratch 兩態已實跑）" \
+  -m "Co-authored-by: Hermes Agent <noreply@nousresearch.com>"
+```
+Post-exec 復驗（commit 後）：`git show --stat HEAD`（恰 5 檔）；
+`git log -1 --format='%an %ae %B'`（Roy＋小寫 `Co-authored-by:` 精確鍵）；
+`sha256sum contracts/argus.openapi.yaml`（==新釘）；
+**`python3 -m pytest tests/ -q` 全板 post-commit 復跑必須綠（[V4] 已證＝
+本 rev 之協議修復；勿再以 pre-commit-only 驗證收官）**；sentinel family
+`-k "redline or r6_"` 綠；`grep -n "SKILL_CONTRACTS_WIRE = " argus/skill_def.py`
+（False）；`git diff HEAD --stat -- web/`（空）。無 tag、無 ROADMAP ✅。
+Rollback＝`git revert HEAD`（[V6] 已真跑：openapi→bfea40b9、R6→bare span、板綠、golden byte-equal）。
 
 ## §5 測試矩陣（皆本包 scratch **實跑值**，非推定）
 | 項 | 期待 | 實證 |

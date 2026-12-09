@@ -198,3 +198,26 @@ index 4f2b53c..9a0f5ac 100644
  
  
  def test_gate_law_roster_matches_contract_text():
+diff --git a/tests/test_v011_zcar_carrier.py b/tests/test_v011_zcar_carrier.py
+index a82fb6a..21fffe4 100644
+--- a/tests/test_v011_zcar_carrier.py
++++ b/tests/test_v011_zcar_carrier.py
+@@ -507,7 +507,17 @@ def test_r6_red_line_files_zero_diff_on_the_knife_span():
+     import subprocess
+     try:
+         out = subprocess.run(
+-            ["git", "diff", "--name-only", "32e8973...HEAD"],
++            ["git", "diff", "--name-only", "32e8973...HEAD", "--",
++             # DECLARED AMENDMENT v0.0.11 BLADE-B (12/09, owner rulings:
++             # re-pin-atomic path (ii) + Blade-B execution approval): the
++             # appendix A knife legitimately moves this ONE file under
++             # contracts/ (pure additive +98/-0, whole-file hash RE-PINNED
++             # at tests/test_storage_migration_v006.py:308 — the byte-grade
++             # equality keeper, so any FUTURE unauthorized openapi edit
++             # still reddens that leg; defense-in-depth, same discipline
++             # as the v0081/h1/k1 sibling arms, precedent 80d3eb6). Every
++             # other red-line path still carries ZERO diff here.
++             ":(exclude)contracts/argus.openapi.yaml"],
+             cwd=str(REPO), capture_output=True, text=True, timeout=60)
+     except (OSError, subprocess.TimeoutExpired) as exc:
+         pytest.fail(f"GIT UNAVAILABLE — the zero-diff audit must not "
