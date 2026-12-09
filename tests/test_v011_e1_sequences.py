@@ -16,8 +16,12 @@ Families:
   * Modified = forbid-as-abuse (contradiction evidence only, zero
     signature change in deviations — the seam is respected);
   * Skipped = the require-miss general form (degrade, never delete);
-  * X7 HONOR: the reserved owner-fork key appears nowhere (grep pin),
-    no fan-out exists, the parked A4f mount point is comment-only;
+  * X7 HONOR (re-keyed X7-A, knife A4f, owner ruling 12/09): the
+    superset is the LAW (engine emits per every matching B, no
+    emit-time filtering), the rejected fork-arm's reserved key name
+    still appears nowhere (grep pin stays green by ABSENCE), and the
+    legacy tdd field is the per-group max-seq projection image —
+    byte-identical to the pre-A4f tip;
   * the two-gate dark law on the new engine surface (flag-off ==
     today's wire; lit == pure insertion).
 
@@ -587,9 +591,12 @@ def test_modified_fires_only_from_forbid_contradiction():
 
 # ================================================= X7 honor (LIMIT-4)
 def test_x7_reserved_key_appears_nowhere():
-    """The grep pin AS A TEST (plan §1-A4 ④): the owner-fork's group-
-    scope key name appears nowhere under argus/ — neither arm of the
-    fork was pre-selected (the engine source never spells it either)."""
+    """The grep pin AS A TEST (plan §1-A4 ④; X7-A law: ABSENCE is the
+    acceptance form of the rejected fork arm): the owner fork's
+    group-scope key name appears nowhere under argus/ — neither as a
+    source-branch key, nor as a parameter, nor in the grammar data
+    files the engine loads. The ruling chose the superset-projection
+    arm; this pin proves the other arm never entered the codebase."""
     hits = []
     for py in (ROOT / "argus").rglob("*.py"):
         if "__pycache__" in py.parts:
@@ -597,14 +604,20 @@ def test_x7_reserved_key_appears_nowhere():
         if "b_scope" in py.read_text(encoding="utf-8"):
             hits.append(str(py))
     assert hits == [], hits
+    for data in (list((ROOT / "argus").glob("*.ebnf"))
+                 + list((ROOT / "argus").glob("*.yaml"))):
+        assert "b_scope" not in data.read_text(encoding="utf-8"), data
     assert "b_scope" not in (ROOT / "contracts" /
                              "argus.openapi.yaml").read_text(
                                  encoding="utf-8")
 
 
 def test_no_superset_fanout_exists():
-    """The superset-projection arm is likewise NOT implemented: the
-    engine emits AT MOST ONE observation per (rule, after-endpoint)."""
+    """X7-A (ruled 12/09; knife A4f re-key — leg name byte-stable per
+    the nameset law): the emit face is EXACTLY one row per matching B
+    occurrence. The superset arm fans per B (the loop in evaluate),
+    never per A or per group — so the (rule, after-seq) multiset stays
+    one-per-endpoint: no duplicate rows, and no filtering either."""
     rows = sequences.BUILTIN_ROWS
     events = [ev(0, "run_started", {}),
               call(1, "pytest t/x.py", worker="w"),
@@ -627,9 +640,14 @@ def test_no_superset_fanout_exists():
         key = (row["rule"], row["after"]["seq"])
         per_b[key] = per_b.get(key, 0) + 1
     assert all(n == 1 for n in per_b.values())
+    # X7-A superset positive (same corpus, §7 column-1 distinguisher):
+    # BOTH greens ride — exactly one row per real B occurrence.
+    chain_rows = [x for x in sink["observations"]
+                  if x["rule"] == "fix-chain-builtin"]
+    assert sorted(x["after"]["seq"] for x in chain_rows) == [4, 9]
     # flaky corpus: the status record's green pairs to the LATEST red
-    # (one row per endpoint — never a fan of rows per group; the
-    # per-group multi-row question is A4f territory).
+    # (the legacy tdd field = the projection image — one visible row
+    # per group; the per-group multi-row question is ruled X7-A).
     r, = [x for x in steps.derive_verifications(events, raw, meta)
           if x["check"] == "test"]
     assert r["tdd"]["cycle"] == "red-green"
@@ -637,12 +655,16 @@ def test_no_superset_fanout_exists():
 
 
 def test_a4f_parked_mount_point_is_comment_only():
-    """The parked leg leaves a NAMED mount point in the source and zero
-    behavior (two-arm-not-built statement): the marker lives in
-    comments/docstrings (documentation face) and the roster has exactly
-    one row."""
+    """RE-KEYED (X7-A owner ruling 12/09 — the A4f leg is BUILT; leg name
+    byte-stable per the nameset law): what was the parked mount marker
+    is now the ruling statement. The superset fan lives in evaluate()'s
+    B loop and nowhere else; the single-row legacy face lives in the
+    projection beside the alias map; the roster still carries exactly
+    ONE row; the marker never reaches an executable identifier."""
     src = (ROOT / "argus" / "sequences.py").read_text(encoding="utf-8")
-    assert "A4f" in src and "parked" in src
+    assert "A4f" in src and "X7-A" in src
+    assert "parked" not in src                       # era flipped
+    assert "ENGINE-LAYER" in src and "FILTERING IS FORBIDDEN" in src
     # the marker never reaches an executable identifier:
     assert not re.search(r"\bA4f\b\s*(=|:|\()", src)
     assert len(sequences.BUILTIN_ROWS) == 1
@@ -654,8 +676,9 @@ def test_flaky_counterexample_corpus_is_outside_the_decision_path():
     """Plan §3-A4 fixtures: the D1 flaky counterexample corpus ships as
     TEST DATA ONLY — nothing under argus/ names or reads it, and the
     engine decides over it exactly as over any ordinary pool: one row
-    per after-endpoint, the status record pairing to the LATEST red
-    fork arms are A4f)."""
+    per after-endpoint (X7-A superset — both greens ride, A4f ruled
+    12/09), the status record pairing to the LATEST red (the projection
+    face)."""
     corpus = json.loads((ROOT / "tests" / "fixtures" / "sequences" /
                          "a4_flaky_corpus.json").read_text())
     events = []
@@ -681,10 +704,170 @@ def test_flaky_counterexample_corpus_is_outside_the_decision_path():
         assert k not in pairs                          # one row per B
         pairs[k] = True
     assert pairs[("fix-chain-builtin", 4)]            # green1 rides
+    # per-row provenance (X7-A): each row cites its OWN endpoints and
+    # its own fix-window artifact — green1's row f3, green2's row f8:
+    by_after = {row["after"]["seq"]: row
+                for row in sink["observations"]}
+    assert by_after[4]["before"]["seq"] == 1
+    assert by_after[4]["between"]["require"] == ["f3"]
+    assert by_after[9]["before"]["seq"] == 6
+    assert by_after[9]["between"]["require"] == ["f8"]
     # the corpus file is referenced by tests, never by argus/:
     hits = [str(f) for f in (ROOT / "argus").rglob("*.py")
             if "a4_flaky_corpus" in f.read_text(encoding="utf-8")]
     assert hits == []
+
+
+# ====================================== X7-A superset emit + projection
+# (knife A4f, owner ruling 12/09 — rev3 §7 column 1. The engine emits
+# per EVERY matching B occurrence — multi-round flaky groups yield one
+# row per green, each self-describing; the legacy tdd-field face is the
+# image of that superset under the per-group max-seq projection, its
+# wire bytes UNCHANGED from the pre-A4f tip — acceptance CRITERION,
+# not aspiration. These are the pytest-ized plan §3-A4 ③ corpora.)
+
+def _chain_rows(sink):
+    return [x for x in sink["observations"]
+            if x["rule"] == "fix-chain-builtin"]
+
+
+def test_x7a_flaky_positive_both_greens_with_row_provenance():
+    """Positive corpus: same group fail->fix->green1->break->fix->
+    green2 => BOTH greens ride: two rows, each with its own endpoints
+    and its own between-window citation — the fixed-then-broke-again
+    trajectory is visible ABOVE the legacy face, and the legacy tdd
+    field stays the single projection row (green2 pairs the latest red).
+    """
+    events = [ev(0, "run_started", {}),
+              call(1, "pytest t/x.py", worker="w"),
+              res(2, ok=False, ec=1, out="1 failed", worker="w"),
+              art(3, "src/x1.py", worker="w"),
+              call(4, "pytest t/x.py", worker="w"),
+              res(5, ok=True, ec=0, out="1 passed", worker="w"),
+              call(6, "pytest t/x.py", worker="w"),
+              res(7, ok=False, ec=1, out="1 failed", worker="w"),
+              art(8, "src/x2.py", worker="w"),
+              call(9, "pytest t/x.py", worker="w"),
+              res(10, ok=True, ec=0, out="1 passed", worker="w"),
+              ev(11, "run_status", {"status": "done"})]
+    raw = {e["event_id"]: json.dumps(e) for e in events}
+    meta = {e["event_id"]: e.get("metadata") or {} for e in events}
+    sink = {}
+    recs = steps.derive_verifications(events, raw, meta, sequence_sink=sink)
+    rows = _chain_rows(sink)
+    assert len(rows) == 2                    # no suppression, no phantom
+    by_after = {r["after"]["seq"]: r for r in rows}
+    assert sorted(by_after) == [4, 9]
+    assert by_after[4]["before"]["seq"] == 1
+    assert by_after[4]["between"]["require"] == ["e3"]
+    assert by_after[9]["before"]["seq"] == 6
+    assert by_after[9]["between"]["require"] == ["e8"]
+    # the legacy tdd field == the OLD single-row output verbatim:
+    r, = [x for x in recs if x["check"] == "test"]
+    assert r["tdd"] == {"cycle": "red-green", "red": "e7",
+                        "green": "e10", "strength": "confirmed"}
+
+
+def test_x7a_flaky_negative_single_round_no_phantom_inflation():
+    """Negative corpus 1: a single-round fail->fix->green emits EXACTLY
+    one chain row — the superset fans per real B occurrence, never per
+    imagined round."""
+    events = [ev(0, "run_started", {}),
+              call(1, "pytest t/x.py", worker="w"),
+              res(2, ok=False, ec=1, out="1 failed", worker="w"),
+              art(3, "src/x.py", worker="w"),
+              call(4, "pytest t/x.py", worker="w"),
+              res(5, ok=True, ec=0, out="1 passed", worker="w"),
+              ev(6, "run_status", {"status": "done"})]
+    raw = {e["event_id"]: json.dumps(e) for e in events}
+    meta = {e["event_id"]: e.get("metadata") or {} for e in events}
+    sink = {}
+    recs = steps.derive_verifications(events, raw, meta, sequence_sink=sink)
+    rows = _chain_rows(sink)
+    assert len(rows) == 1
+    assert rows[0]["after"]["seq"] == 4 and rows[0]["before"]["seq"] == 1
+    r, = [x for x in recs if x["check"] == "test"]
+    assert r["tdd"] == {"cycle": "red-green", "red": "e2",
+                        "green": "e5", "strength": "confirmed"}
+
+
+def test_x7a_interleaved_two_groups_no_cross_pollution():
+    """Negative corpus 2: two groups interleaved (failA, failB, greenA,
+    greenB) — every row pairs WITHIN its own (check,command) group
+    (tier-0 compound key, L-T4); no green ever cites the sibling
+    group's red, and each record's legacy face is its own single row."""
+    cmd_a = "pytest tests/a_test.py"
+    cmd_b = "pytest tests/b_test.py"
+    events = [ev(0, "run_started", {}),
+              call(1, cmd_a, worker="w"),
+              res(2, ok=False, ec=1, out="1 failed", worker="w"),
+              call(3, cmd_b, worker="w"),
+              res(4, ok=False, ec=1, out="1 failed", worker="w"),
+              art(5, "src/m.py", worker="w"),
+              call(6, cmd_a, worker="w"),
+              res(7, ok=True, ec=0, out="1 passed", worker="w"),
+              call(8, cmd_b, worker="w"),
+              res(9, ok=True, ec=0, out="1 passed", worker="w"),
+              ev(10, "run_status", {"status": "done"})]
+    raw = {e["event_id"]: json.dumps(e) for e in events}
+    meta = {e["event_id"]: e.get("metadata") or {} for e in events}
+    sink = {}
+    recs = steps.derive_verifications(events, raw, meta, sequence_sink=sink)
+    rows = _chain_rows(sink)
+    assert {r["after"]["seq"]: r["before"]["seq"] for r in rows} == \
+        {6: 1, 8: 3}                          # own-group reds ONLY
+    by_cmd = {r["command"]: r for r in recs if r["check"] == "test"}
+    assert by_cmd[cmd_a]["tdd"] == {"cycle": "red-green", "red": "e2",
+                                    "green": "e7",
+                                    "strength": "confirmed"}
+    assert by_cmd[cmd_b]["tdd"] == {"cycle": "red-green", "red": "e4",
+                                    "green": "e9",
+                                    "strength": "confirmed"}
+
+
+def test_projection_equals_single_row_face():
+    """The byte-identity MECHANISM of X7-A: for the occurrence the
+    deriver passes as the group status (its last ANSWERED occurrence —
+    the max-seq member), the projection row is the IDENTICAL object the
+    pre-A4f identity lookup returned. Intermediate greens exist above
+    the face (superset) yet never surface on it (single row)."""
+    cmd = "pytest t/x.py"
+    occs = [_gocc("test", cmd, "failed", 1, "w", "r1"),
+            _gocc("test", cmd, "passed", 4, "w", "g1"),
+            _gocc("test", cmd, "failed", 6, "w", "r2"),
+            _gocc("test", cmd, "passed", 9, "w", "g2")]
+    obs = sequences.evaluate(sequences.BUILTIN_ROWS,
+                             sequences.build_pool([], occs))
+    afters = sorted(o["after"]["seq"] for o in obs
+                    if o["rule"] == "fix-chain-builtin")
+    assert afters == [4, 9]                  # superset: both rows ride
+    face = sequences.project_max_seq_per_group(obs)
+    assert list(face) == [("fix-chain-builtin", "test", cmd)]
+    old_lookup = next(o for o in obs if o["after"]["member"] is occs[3])
+    assert face[("fix-chain-builtin", "test", cmd)] is old_lookup
+    # the projection face is exactly ONE row per group — the legacy
+    # single-row claim re-derived, not restated:
+    field, _links = sequences.chain_field(occs[3], obs)
+    assert field["green"] == "g2" and field["red"] == "r2"
+
+
+def test_engine_emit_path_has_no_filtering_or_merging():
+    """X7-A law leg (engine-layer filtering forbidden): the SOURCE of
+    the emit path (evaluate, _pair_for, _between_scan, endpoint_hits)
+    carries no dedup / collapse / last-answer machinery and never
+    consults the projection — the superset IS the B loop, not a post-
+    filter. Face-layer selection lives strictly OUTSIDE these four
+    functions (chain_field / query-side presentation)."""
+    import inspect
+    src = "".join(inspect.getsource(f) for f in (
+        sequences.evaluate, sequences._pair_for,
+        sequences._between_scan, sequences.endpoint_hits))
+    low = src.lower()
+    for marker in ("dedup", "collapse", "groupby", "fromkeys",
+                   "answered[-1]", "distinct", "set("):
+        assert marker not in low, marker
+    assert "project_max_seq_per_group" not in src
+    assert "for b in bs:" in src             # the fan-out loop itself
 
 
 # ==================================== TC-16 hardening: per-window face

@@ -35,15 +35,23 @@ Law anchors (cite-only, §9 discipline — this module restates no law):
     never deletes it (the Skipped general form); forbid-hit zeroes the
     row (the Modified/forbid-as-abuse law — plan §1-A4 「forbid 零列」).
 
-X7 (owner-pending, LIMIT-4): the flaky multi-green pairing arm is NOT
-built — neither the superset projection nor the owner-fork's group-
-scope key (rev3 §7 arm B) exists in this codebase (source pin: grep of
-that reserved key name over argus/ == zero, pinned in
-tests/test_v011_e1_sequences.py — the NAME itself is spelled nowhere
-here, by design, so the pin stays honest). Parked leg = A4f. The
-mount point is the tier loop in ``_pair_for`` below: a flaky corpus
-would fan one rule into N rows there and nowhere else; the deterministic
-legs shipped here are unaffected by which way X7 lands.
+X7-A (owner formal ruling 12/09: option A — SUPERSET PROJECTION, rev3
+§7 column 1 — knife A4f unfreeze): the engine emits ONE observation row
+for EVERY matching B occurrence. A flaky group
+(fail->fix->green1->break->fix->green2) yields BOTH green rows — the
+intermediate green's trajectory exists and carries per-row provenance
+(each row's own endpoints + its own between-window hits). ENGINE-LAYER
+FILTERING IS FORBIDDEN by the ruling: no emit-time grouping, merging
+or de-duplication anywhere above the pairing laws; noise control is a
+PRESENTATION-LAYER concern only. The owner fork's rejected arm (the
+group-scope key of rev3 §7 column 2) stays absent — grep of that
+reserved key name over argus/ == zero, pinned in
+tests/test_v011_e1_sequences.py. The legacy tdd-field face is the IMAGE
+of this superset emit under the per-group max-seq projection
+(``project_max_seq_per_group`` — pure function, sited next to the alias
+map): its wire bytes are unchanged from the pre-A4f tip (acceptance
+CRITERION, not aspiration — G-golden digest 040c9591 byte-equal, the
+v0071 four tables byte-equal, the D1-flaky face legs byte-equal).
 
 DARK SURFACE: the engine's own observations ride the SAME two-gate dark
 law as A3 (deviations' feature flag AND the carrier probe — the mount
@@ -64,8 +72,8 @@ from argus import windows as _w
 __all__ = [
     "SEQUENCES_KEY", "BUILTIN_ROWS", "build_pool", "register_rows",
     "lint_rule_lines", "evaluate", "observations_for", "chain_field",
-    "legacy_strength", "LEGACY_ALIAS_MAP", "SequenceObserver",
-    "endpoint_hits",
+    "legacy_strength", "LEGACY_ALIAS_MAP", "project_max_seq_per_group",
+    "SequenceObserver", "endpoint_hits",
 ]
 
 HERE = Path(__file__).resolve().parent
@@ -337,10 +345,13 @@ def _pair_for(rule, b, pool):
     order, FIRST satisfied clause wins (C1); A* = ⊑-argmax of the
     winning tier (⊑ total → unique).
 
-    X7 mount point (A4f, parked — NOT built): a flaky corpus would fan
-    this single A* into per-group multiples right here; neither arm of
-    the owner fork is implemented, by law (LIMIT-4). The deterministic
-    legs shipped here are unaffected by which way X7 lands."""
+    X7-A (ruled 12/09, knife A4f): the superset fan lives in the B loop
+    of evaluate(), not here — this returns THE pair for THIS one B (the
+    ⊑-argmax A*, L-T3) and evaluate() calls it for every matching B
+    occurrence, so a flaky corpus fans into one row per green there and
+    nowhere else. No filtering, grouping or merging at this layer
+    (engine-layer filtering forbidden; noise control = presentation
+    layer only)."""
     before = [m for m in pool
               if _endpoint_hit(m, rule["_before"]) and m["seq"] < b["seq"]]
     for i, clause in enumerate(rule["_associate"]):
@@ -368,7 +379,15 @@ def evaluate(rules, pool):
     SequenceObservation rows (rev3 §2.4 shape), in (rule order, ⊑ of B)
     order. forbid-hit zeroes the row (forbid-as-abuse); require-miss
     degrades (complete=False) and never deletes (Skipped general form —
-    the asymmetry law)."""
+    the asymmetry law).
+
+    SUPERSET EMIT (X7-A, owner ruling 12/09): one row per EVERY matching
+    B occurrence of the after endpoint — every hit is evaluated and
+    emitted. No emit-time filtering, grouping, merging or de-duplication
+    (engine-layer filtering forbidden; noise control = presentation
+    layer only). The legacy single-row tdd face is the image of this
+    output under the per-group max-seq projection sited beside the
+    alias map, not a narrower scan."""
     out = []
     for rule in rules:
         bs = sorted((m for m in pool if _endpoint_hit(m, rule["_after"])),
@@ -443,6 +462,36 @@ def legacy_strength(association_strength):
     return LEGACY_ALIAS_MAP[association_strength]
 
 
+def project_max_seq_per_group(observations):
+    """The legacy single-row face as a PURE PROJECTION (X7-A, owner
+    ruling 12/09; rev3 §7 column 1): the image of the engine's superset
+    emit under the per-group max-seq selection. Key = (rule, check,
+    command) of the row's after-endpoint; value = the row whose
+    after-endpoint carries the greatest seq — exactly what the retired
+    imperative deriver showed (one record per verification target, the
+    LAST answered occurrence's pairing, steps.py:1108-1160 @ 98ab19b).
+
+    Sited beside the alias map: the two together ARE the legacy face —
+    this selects WHICH row, ``chain_field`` + ``legacy_strength`` spell
+    it in the frozen wire vocabulary. Nothing is filtered at the emit
+    layer (engine-layer filtering forbidden — the rows all exist; this
+    is selection, not deletion; noise control = presentation layer
+    only). Zero identity-plane literals: the key space is occurrence
+    DATA (check/command values), read structurally — no plane-identity
+    name is ever consulted (G-nobranch law). Event-plane
+    after-endpoints carry no check/command; they project under the
+    (rule, None, None) key (defined behavior — no legacy face consumes
+    it)."""
+    face = {}
+    for obs in observations:
+        member = obs["after"]["member"]
+        key = (obs["rule"], member.get("check"), member.get("command"))
+        cur = face.get(key)
+        if cur is None or obs["after"]["seq"] > cur["after"]["seq"]:
+            face[key] = obs
+    return face
+
+
 def chain_field(green, observations):
     """Pure projection of the engine's fix-chain observations onto the
     retired chain wire field (X1: a function, not a second law).
@@ -477,9 +526,15 @@ def chain_field(green, observations):
         return field, []
     if green["verdict"] != "passed":
         return none_field, []
-    pair = next((o for o in observations
-                 if o["rule"] == _CHAIN_RULE_ID
-                 and o["after"]["member"] is green), None)
+    # Single-row lookup BY PROJECTION (X7-A, knife A4f): the group's
+    # max-seq row is exactly the row whose after-endpoint IS this green
+    # whenever it exists — green is the group's last ANSWERED
+    # occurrence, every chain row's after-endpoint is a passed
+    # (= answered) occurrence, and pairing is seq-monotone (a candidate
+    # before an earlier green is before green too). Equivalence pinned
+    # by test_projection_equals_single_row_face.
+    pair = project_max_seq_per_group(observations).get(
+        (_CHAIN_RULE_ID, green["check"], green["command"]))
     if pair is None:
         return ({"cycle": "green-only", "red": None,
                  "green": green["verdict_event"], "strength": "confirmed"},
