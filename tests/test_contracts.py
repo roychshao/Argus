@@ -330,7 +330,8 @@ def test_run_detail_matches_run_to_dict_shape():
                           | {"run_id", "dev_activity", "recognition",
                              "steps", "verification_hints", "artifacts",
                              "verifications", "relations", "sdd_evidence",
-                             "tasks", "rework"})
+                             "tasks", "rework", "skill_contracts",
+                             "deviations"})
     stage = props["stages"]["items"]
     assert set(stage["properties"]) == set(Stage().to_dict())
     worker = stage["properties"]["worker"]
@@ -588,6 +589,13 @@ V009_H1_NEW_COMPONENTS = {"TaskNode", "TaskContainmentEdge",
 #: 7a91152). RunDetail's required list is untouched; the Event Protocol
 #: is untouched (pure read plane over the steps/sdd/verification views
 #: the fact stream already derives — semantic-pipeline §17 red line).
+#: v0.0.11 RE-PIN gate-2 application blade (schema-spec 附錄 A applied):
+#: the eight new components join the EXCLUSION roster — additive defs,
+#: absent at BASE, aggregate digest NOT re-pinned (R7 discipline).
+V011_A0_NEW_COMPONENTS = {"SkillContractEntry", "DeviationEntry",
+                          "DeviationSource", "ContractWindow",
+                          "ContractVersionRef", "DeclaredStepRow",
+                          "CandidateList", "EvidenceEventRef"}
 V009_K1_NEW_COMPONENTS = {"ReworkInstance", "ReworkAttempt",
                           "ReworkSummary"}
 #: canonical-JSON sha256 of the RunSummary PROPERTIES AT BASE 7a91152
@@ -706,7 +714,8 @@ def test_event_protocol_and_ingest_components_hash_pinned_to_base():
               and n not in V008_R3B_EDITED
               and n not in V0081_T1_NEW_COMPONENTS
               and n not in V009_H1_NEW_COMPONENTS
-              and n not in V009_K1_NEW_COMPONENTS}
+              and n not in V009_K1_NEW_COMPONENTS
+              and n not in V011_A0_NEW_COMPONENTS}
     assert not set(frozen) ^ (set(Schemas) - AMENDED - V007_NEW_COMPONENTS
                               - V0071_NEW_COMPONENTS
                               - V0071_T3_NEW_COMPONENTS
@@ -715,7 +724,8 @@ def test_event_protocol_and_ingest_components_hash_pinned_to_base():
                               - V008_R3B_EDITED
                               - V0081_T1_NEW_COMPONENTS
                               - V009_H1_NEW_COMPONENTS
-                              - V009_K1_NEW_COMPONENTS)  # roster sanity
+                              - V009_K1_NEW_COMPONENTS
+                              - V011_A0_NEW_COMPONENTS)  # roster sanity
     agg = hashlib.sha256(_canon(frozen).encode()).hexdigest()
     assert agg == FROZEN_AGGREGATE_SHA256_BASE, (
         "AMENDED-schema-EXCLUSIVE touch detected on the frozen surface — "
