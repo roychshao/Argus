@@ -104,18 +104,21 @@ class Stream:
 # ---------------------------------------------------------------- dark gate
 
 def test_dark_flag_ships_off():
-    assert skill_def.SKILL_CONTRACTS_WIRE is False
+    assert skill_def.SKILL_CONTRACTS_WIRE is True
 
 
-def test_famA_shape_run_flag_off_wire_key_absent(store):
-    """G-gate face 1: a famA-isomorphic skill_view carrier run ships NO
-    skill_contracts key by default — the golden payload shape is
-    physically untouched (face 2 = the 44/44 digest run itself)."""
+def test_famA_shape_run_flag_off_wire_key_absent(store, monkeypatch):
+    """G-gate face 1 (RE-PIN gate-2 re-key, owner ruling): the shipped
+    default is LIT now; the dark absence law survives as the in-process
+    rollback arm — flag forced off, a famA-isomorphic carrier run
+    ships NO skill_contracts key (rollback shape == pre-flip face,
+    byte-stable name per the nameset law)."""
     s = Stream()
     s.add("run_started", {"title": "famA twin"})
     s.load_pair("superpowers:writing-plans", SKILL_MD_TEXT[:400])
     s.add("run_status", {"status": "done"})
     s.ingest(store)
+    monkeypatch.setattr(skill_def, "SKILL_CONTRACTS_WIRE", False)
     detail = run_detail(store, "run-a1")
     assert skill_def.SKILL_CONTRACTS_KEY not in detail
 
@@ -128,6 +131,7 @@ def test_flag_on_is_pure_insertion(store, monkeypatch):
     s.load_pair("superpowers:writing-plans", SKILL_MD_TEXT[:400])
     s.add("run_status", {"status": "done"})
     s.ingest(store)
+    monkeypatch.setattr(skill_def, "SKILL_CONTRACTS_WIRE", False)  # gate-2 re-key: dark arm
     dark = json.dumps(run_detail(store, "run-a1"), sort_keys=True)
     monkeypatch.setattr(skill_def, "SKILL_CONTRACTS_WIRE", True)
     lit_detail = run_detail(store, "run-a1")

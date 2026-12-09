@@ -436,7 +436,7 @@ def test_at6b_board_faces_census_recheck(tmp_path):
 
 # ------------------------------------------------------------- AT-7 (R6)
 
-def test_at7_amendment_lands_while_zr_stays_dark(tmp_path):
+def test_at7_amendment_lands_while_zr_stays_dark(tmp_path, monkeypatch):
     """AT-7 dual-gate interaction, RE-KEYED at Z-R STAGE 1 (owner
     ruling 12/09, two-phase illumination): the B1 amendment landed and
     Z-R lit gate 1 — the A1 flag (gate of the skill_contracts face)
@@ -445,12 +445,13 @@ def test_at7_amendment_lands_while_zr_stays_dark(tmp_path):
     payload) and NO skill_contracts key. Name kept byte-stable for the
     nameset law; the pre-flip world this leg pinned survives as the
     in-process dark arms in test_v011_deviations.py (rollback proof)."""
-    assert skill_def.SKILL_CONTRACTS_WIRE is False
+    assert skill_def.SKILL_CONTRACTS_WIRE is True    # RE-PIN gate-2 blade LIT (owner ruling)
     assert deviations.DEVIATIONS_WIRE is True      # Z-R gate-1 flip
     store, client = _door(tmp_path)
     evs = _pair(CollectorMapper(), "zcar-7", FIXTURE_SKILL, skill_arg="fake-user-skill")
     assert client.post("/ingest", json={"events": evs,
                                         "origin": "live"}).status_code == 200
+    monkeypatch.setattr(skill_def, "SKILL_CONTRACTS_WIRE", False)  # re-key: dark arm keeps the AT-7 promise live
     detail = run_detail(store, "zcar-7")
     assert skill_def.SKILL_CONTRACTS_KEY not in detail
     assert deviations.DEVIATIONS_KEY in detail     # gate 2 satisfied by

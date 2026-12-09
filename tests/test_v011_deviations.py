@@ -953,7 +953,7 @@ def test_deviations_flag_ships_off():
     The dark-era face of this module survives as the in-process
     re-keyed legs below (rollback shape)."""
     assert deviations.DEVIATIONS_WIRE is True
-    assert skill_def.SKILL_CONTRACTS_WIRE is False
+    assert skill_def.SKILL_CONTRACTS_WIRE is True
 
 
 def test_flag_off_wire_key_absent(store, monkeypatch):
@@ -961,6 +961,7 @@ def test_flag_off_wire_key_absent(store, monkeypatch):
     the shipped default is lit now; False here == the pre-flip world,
     byte-stable absence law kept as a live leg)."""
     rid = _mount_run(store, monkeypatch=monkeypatch)   # lit=False
+    monkeypatch.setattr(skill_def, "SKILL_CONTRACTS_WIRE", False)  # RE-PIN gate-2 re-key (owner ruling): rollback arm, dark face live
     detail = run_detail(store, rid)
     assert deviations.DEVIATIONS_KEY not in detail
     assert skill_def.SKILL_CONTRACTS_KEY not in detail

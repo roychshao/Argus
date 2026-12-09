@@ -84,7 +84,7 @@ def test_gate1_ships_lit_single_surface_gate2_factory():
     carrier probe (gate 2) and the A1 flag are zero-movement here
     (stage-2 waiting list)."""
     assert deviations.DEVIATIONS_WIRE is True
-    assert skill_def.SKILL_CONTRACTS_WIRE is False   # stage 2
+    assert skill_def.SKILL_CONTRACTS_WIRE is True    # stage 2 LIT (RE-PIN gate-2 blade)
     assign = re.compile(r"^\s*DEVIATIONS_WIRE\s*=", re.M)
     hits = []
     for py in sorted((ROOT / "argus").rglob("*.py")):
@@ -127,7 +127,11 @@ def test_live_skill_run_lights_deviations_face(tmp_path):
     # rows NEVER fire without a detector (inert-window law) — the honest
     # stage-1 face of THIS corpus is the Unverified family only:
     assert {r["kind"] for r in rows} == {"Unverified"}
-    assert skill_def.SKILL_CONTRACTS_KEY not in detail
+    # RE-PIN gate-2 blade (owner ruling): gate 2 LIT — the A1 face now
+    # ships on a real skill_view run (pure insertion; roster legs 1-5
+    # evidence). Stage-boundary absence superseded.
+    assert skill_def.SKILL_CONTRACTS_KEY in detail
+    assert detail[skill_def.SKILL_CONTRACTS_KEY]
     # the engine face rides the SAME two gates; this generic corpus
     # carries no pairing observations -> honest absence (iron law 2):
     assert sequences.SEQUENCES_KEY not in detail
@@ -191,13 +195,22 @@ def test_fidelity_boundary_excerpt_era_face_unchanged(tmp_path,
     wire: the flip changes NOTHING on old-run faces."""
     store, client = _door(tmp_path)
     _excerpt_era_run(store)
-    lit = json.dumps(run_detail(store, "zr-era"), sort_keys=True)
+    lit_detail = run_detail(store, "zr-era")
+    lit = json.dumps(lit_detail, sort_keys=True)
     assert "deviations" not in lit                  # no face, no key
-    assert sequences.SEQUENCES_KEY not in json.loads(lit)
-    assert skill_def.SKILL_CONTRACTS_KEY not in json.loads(lit)
+    assert sequences.SEQUENCES_KEY not in lit_detail
+    # RE-PIN gate-2 re-key (owner ruling): the READ-PATH display face is
+    # era-neutral — the old run gains skill_contracts as a PURE
+    # INSERTION; adjudication faces (deviations/sequences) stay absent
+    # via the fidelity register (era window keeps ITS OWN contract →
+    # zero assertion rows → inert → iron law 2, law UNCHANGED).
+    assert skill_def.SKILL_CONTRACTS_KEY in lit_detail
     monkeypatch.setattr(deviations, "DEVIATIONS_WIRE", False)
+    monkeypatch.setattr(skill_def, "SKILL_CONTRACTS_WIRE", False)
     dark = json.dumps(run_detail(store, "zr-era"), sort_keys=True)
-    assert dark == lit                              # byte-for-byte
+    stripped = {k: v for k, v in lit_detail.items()
+                if k != skill_def.SKILL_CONTRACTS_KEY}
+    assert dark == json.dumps(stripped, sort_keys=True)   # byte-for-byte
 
 
 def test_fidelity_boundary_mechanism_is_the_probe_not_the_flag(tmp_path):

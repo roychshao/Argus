@@ -109,7 +109,7 @@ SKILL_CONTRACTS_KEY = "skill_contracts"
 #: wire-presence flag, dark by default (schema-spec §8 / plan §0-2).
 #: Flipping it = the separate, owner-approved knife Z-R; tests may set it
 #: in-process ONLY to prove the shape of the lit face.
-SKILL_CONTRACTS_WIRE = False
+SKILL_CONTRACTS_WIRE = True
 
 
 def _is_skill_view_call(ev: dict) -> bool:
