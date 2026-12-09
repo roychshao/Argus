@@ -1,0 +1,127 @@
+BLADE-B FORMAL EXECUTION PACKAGE — scratch verification LOG (mainline untouched)
+================================================================================
+Execution base sha : 1d059b2d5685c8edcc5f6391ea7cd6f2d87eb4b0 (branch v0.0.10 tip)
+Code identity vs the proposal base: `git diff --name-only 22cf642..HEAD` outside
+  docs/ == 0 files (machine-checked; tip is docs-only over the atomic-proposal
+  commit — every leg digest/byte/ledger of 22cf642 carries over verbatim).
+Scratch field      : git worktree (detached) @ 1d059b2 — .superpowers/wt-bexec
+Tmp hygiene        : SQLITE_TMPDIR=TMPDIR=<workspace tmp>（/tmp tmpfs 92% 満盤——
+  依 release-trio skill 先例，先清 /tmp/pytest-of-root 再跑；全程無 setup-ERROR 風暴）
+ALL edits were UNCOMMITTED scratch observations, reverted; worktree REMOVED at the
+end. The main tree's contracts/argus.openapi.yaml stayed byte-identical to the tip
+(sha256 bfea40b9…==钉值, re-checked after cleanup — 本刀主張：零套用).
+
+--------------------------------------------------------------------------------
+[B0] NAMESSET BASELINE (scratch, unmodified)
+--------------------------------------------------------------------------------
+pytest --collect-only -q => 1560 node ids (nameset-before.txt). == ledger 基線.
+
+[B1] BASELINE BEFORE (scratch, unmodified)
+--------------------------------------------------------------------------------
+golden harness (docs/evidence/v010-m2/golden_wire.py --root <scratch> --out harn-before):
+  "golden ok: 44 responses" / GOLDEN-SHA256 040c9591ea148d9d01e537185b3b18ceb664c5a5613a0182fe98b81c3ea9b7df
+  == the pinned rev2 aggregate — tip reproduction OK.
+FULL BOARD: 1556 passed, 3 skipped, 1 xfailed in 137.37s — green @ tip.
+
+--------------------------------------------------------------------------------
+[B2] APPENDIX APPLICATION (git apply of the proposal's real diff)
+--------------------------------------------------------------------------------
+git apply --check docs/evidence/v011-repin/atomic/diff-appendix-application-blade.txt
+  => clean. Applied: 4 files, +122/-6.
+  openapi numstat = 98 insertions / 0 deletions — 純附加證明 (numstat 98 0);
+  pre-image blob 4907be36e0215cd8… == diff 之 index line ✓ (基底相符)。
+  sha256(post-apply openapi) = 7b803544c810d446a948caf156567505b60c3582f18eda76d95c995d5c1524cf
+  == 提案 exemplar（amendment 行已在 diff 內）。sentinel :308 同步 = 該值。
+
+--------------------------------------------------------------------------------
+[B3] PRE-FIX PASS (draft render as-captured — all green BUT one latent defect)
+--------------------------------------------------------------------------------
+FULL BOARD (appendix in tree, flag STILL False): 1556 passed, 3 skipped, 1 xfailed
+  in 133.41s — 0F.
+FLIP-INVENTORY 18 腿 (#1–#16 appendix-driven + #21 + #22) + 2 appendix-SURFACE legs
+  + 4 file-law legs (to_dict key-set / additive-only knife leg / required-list
+  zero-diff vs v0.0.7.1 / pure-additive vs base) + sentinel family (含 re-pin 後新
+  param 名) + sym 14: => 40 passed in 1.48s — 全綠 in this state。
+  #21 (test_flag_on_is_pure_insertion) green BY CONSTRUCTION — flag untouched,
+  its in-process forced-dark capture rides the untouched default.
+nameset-after (此態): 1560 ids, 唯一變動行 = sentinel param (7b803544 版)。
+GOLDEN (此態): 44/44, aggregate 040c9591…, diff -rq vs harn-before == EMPTY.
+
+--------------------------------------------------------------------------------
+[B4] NEVER-FABRICATE SWEEP → 渲染缺陷捕獲 + 真 hash 重算 (hazard-sweep.md §3-L1)
+--------------------------------------------------------------------------------
+Draft202012Validator.check_schema ×8 new components → DeviationEntry FAIL:
+  phantom property 'not_observed_context:{ type' == 'string }' (staged 附錄 A 之
+  column-align `:{` 無空格非法 YAML；提案 diff 原樣搬入亦然——[R4] 盤面未察覺因
+  零列帶該鍵：grep not_observed_context argus/ tests/ == 0 hits)。
+grep ':{' 全檔 = 恰 1 處；其餘 7 元件鍵名解析全部乾淨。
+更正 = 一個空格（位元組級渲染更正，零語意變動，不觸 required 清單）:
+  sha256(openapi) FINAL = bafec6703daec69b27d3eb1c0494a04c09d4857d99463d92d2f933e7f2c2447a
+  sentinel :308 re-pinned 至該值（exemplar 7b803544 overridden——風險帳預言兌現）。
+  check_schema: 50/50 components OK (含 RunDetail 引用鏈)。
+  markers-only row {declared_via,detected_via,steps_status} validates ✓ (amendment 生效)。
+
+--------------------------------------------------------------------------------
+[B5] FULL BOARD — FINAL RENDERED STATE
+--------------------------------------------------------------------------------
+FULL BOARD (amended appendix + render fix, flag False):
+  => 1556 passed, 3 skipped, 1 xfailed in 134.60s — GREEN, 0F. EXPECTED 命中。
+File-wide leg sweep @ final state (7-red legs + v0071×2 + v0081_evidence 全檔 +
+  v009_k1_rework 全檔 + v011_skilldef 全檔 + #22 + knife-sentinel legs + sym×2):
+  => 156 passed in 1.69s。
+xfail strictness: test_tc14b_blocked_on_mapping --runxfail => 1 FAILED (0.04s)
+  — detector alive, xfail 恰 1、unmoved。
+Pure-additive law @ final: `git diff 1d059b2 -- contracts/argus.openapi.yaml`
+  '-' content lines == 0。
+Trio state: git diff --name-only = 4 files, ZERO under web/ and collector/ →
+  vitest/tsc/build 依 standing gate law 免跑（如實：本刀未跑，非跳過謊報）。
+
+--------------------------------------------------------------------------------
+[B6] GOLDEN ZERO-DRIFT PROOF (the headline evidence of the dark-state blade)
+--------------------------------------------------------------------------------
+golden harness @ final state (harn-after): 44 responses,
+  GOLDEN-SHA256 040c9591ea148d9d01e537185b3b18ceb664c5a5613a0182fe98b81c3ea9b7df
+  == pinned CURRENT rev2 aggregate（未動帳面——本刀零 digest 觸碰，帳面是 Blade-A 的）。
+diff -rq harn-before harn-after => EMPTY (GOLDEN-ZERO-DRIFT-FINAL)。
+  flag False → wire 面逐 byte 不變；schema 節先入對 44 腿零效應——此即
+  「兩刀之間停頓點仍全綠」論證的本刀實證形。
+
+--------------------------------------------------------------------------------
+[B7] NAMESET INTERLOCK (Blade-A check — 本刀獨有效應)
+--------------------------------------------------------------------------------
+nameset-before (1560) vs nameset-after (1560): diff == EXACTLY ONE LINE (598):
+  test_storage_migration_v006.py::test_redline_sentinels_unchanged_vs_base[contracts/argus.openapi.yaml-
+    bfea40b99ea4e57d8f5cb1df9742d2ddcacff69228f4a0ec216bf4f9a181ec3b]
+  -> …[contracts/argus.openapi.yaml-bafec6703daec69b27d3eb1c0494a04c09d4857d99463d92d2f933e7f2c2447a]
+  (sentinel hash 在 parametrize ID 內 → 重釘即改名，pre-known 協議效應。)
+ZERO ids added/removed/renamed elsewhere — Blade-A 的 9 re-keys（名稱皆不動之
+monkeypatch 形）+ 5 ledger digest 列（evidence-only）+ flag line（query-time）
+在本刀全部未觸碰，且本刀對其名冊效應為零。INTERLOCK CONFIRMED：
+nameset(本刀後) ＝ nameset(tip) ± sentinel 一行。
+
+--------------------------------------------------------------------------------
+[B8] ROLLBACK — RUN (not asserted-on-paper)
+--------------------------------------------------------------------------------
+git checkout -- contracts/argus.openapi.yaml tests/test_storage_migration_v006.py
+  tests/test_contracts.py tests/test_v010_m1_profiles.py  (= 本刀單一 commit 之
+  `git revert` 等形——套用刀唯一落地態即此四檔 + 一 commit)
+  openapi sha => bfea40b99ea4e57d… (== tip 釘值 byte-identical); :308 釘值還舊。
+FULL BOARD: 1556 passed, 3 skipped, 1 xfailed in 129.43s — GREEN。
+GOLDEN: 44 responses, 040c9591…; diff -rq vs harn-before => EMPTY
+  (ROLLBACK-GOLDEN-BYTE-EQUAL)。Verdict: 單 revert = 完整回滾，無殭屍狀態。
+
+--------------------------------------------------------------------------------
+[B9] FINAL-DIFF REPRODUCIBILITY + PACKAGE EXFIL
+--------------------------------------------------------------------------------
+自乾淨 tip 重套 final-diff.txt (git apply)：openapi sha => bafec670…（與 [B4]
+同值——diff 確定性✓）。`git diff` against 1d059b2 = package final-diff.txt
+(4 files, +122/-6; openapi +98/-0)。numstat: contracts 98/0 · test_contracts
+13/3 · test_storage_migration_v006 1/1 · test_v010_m1_profiles 10/2。
+
+--------------------------------------------------------------------------------
+[B10] SCRATCH HYGIENE (本刀主張：零套用)
+--------------------------------------------------------------------------------
+Scratch edits NEVER committed；rollback 後 worktree remove --force；
+git worktree list 無 wt-bexec；main tree `git status` 除本包 docs 檔外乾淨；
+contracts/argus.openapi.yaml sha256 == bfea40b9… == tip byte-identical；
+argus/skill_def.py:112 == False（gate 2 dark，未經本刀動搖——詳 gate2-confirm.txt）。

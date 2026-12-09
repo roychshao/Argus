@@ -1,0 +1,37 @@
+BLADE-B SENTINEL RE-PIN — 全釘點清單（old→new，一格不漏）
+================================================================
+基底：branch v0.0.10 tip 1d059b2（＝22cf642 程式碼面恆等，0 files outside docs/，機械核）
+套用後 openapi 檔 = docs/evidence/v011-bladeB/final-diff.txt 套完之本體
+
+NEW SENTINEL（實際計算值，非 exemplar）：
+  OLD  bfea40b99ea4e57d8f5cb1df9742d2ddcacff69228f4a0ec216bf4f9a181ec3b  (tip 現釘)
+  NEW  bafec6703daec69b27d3eb1c0494a04c09d4857d99463d92d2f933e7f2c2447a  (附錄A+amendment+渲染更正後)
+  sha256sum contracts/argus.openapi.yaml @ scratch applied-state = bafec670…（雙次套用皆同值：
+    第一次 git apply 修正版 diff → bafec670；rollback 後重套 final-diff.txt → bafec670。確定性✓）
+
+中間值如實呈（皆非真相源，僅歷史）：
+  f59fa918d3b35447…  = 附錄 A AS-DRAFTED（未 amendment）之檔 hash（atomic 提案刀 [R3] 捕獲）
+  7b803544c810d446…  = amendment 入但 `not_observed_context:{` 渲染缺陷在場之 hash
+                        （atomic 提案 final-diff 之 exemplar；本刀渲染更正後作廢）
+  grep -rn "7b803544\|f59fa918" tests/ scripts/ docker/ argus/ web/ collector/ → 0 命中（無殘釘）
+
+機能釘點（EQUALITY ASSERT — 必須改，已含在 final-diff 內）：
+  1. tests/test_storage_migration_v006.py:308   ← REDLINE_SENTINELS dict 之整檔 byte-hash 釘
+       bfea40b99ea4e57d8f5cb1df9742d2ddcacff69228f4a0ec216bf4f9a181ec3b
+    -> bafec6703daec69b27d3eb1c0494a04c09d4857d99463d92d2f933e7f2c2447a
+     注意：該 hash 同時是 parametrize 測試 ID 之一部分 →
+     tests/test_storage_migration_v006.py::test_redline_sentinels_unchanged_vs_base[contracts/argus.openapi.yaml-<hash>]
+     之名隨之移動（nameset 恰 1 行，見 nameset-diff.txt:598）。此為唯一名冊效應。
+
+資訊性提及（註解/文件——非斷言、零改動，屬歷史帳）：
+  2. argus/backend/query.py:131   provenance 註解（RE-PIN chain `f2d3aa31…→bfea40b9…` 縮寫鏈）—
+     非 assert；套用刀（Blade-A 或本刀）如需可加鏈尾，非義務。
+  3. docker/CHECKLIST.md:346      既有驗證清單歷史段（NOT RUN 帳）— 文檔。
+  4. CHANGELOG.md:268/:286、docs/ROADMAP.md:383、v009/v010/v011 ledgers、
+     docs/evidence/v010-m8/*、build_approval_package.py、v011-a4f/v011-zcar names_*.txt —
+     皆歷史證據/舊包腳本，盤上不執行、不中斷。
+  5. tests/ 內其餘 openapi 消費者（test_v008_usage.py:451 等）為 git-history 型（比 BASE_REF 內容/
+     純附加性，非檔 hash）：test_openapi_required_lists_zero_diff_vs_base 與
+     test_openapi_diff_vs_base_is_pure_additive 兩腿在 final-state 綠（B4/B5 實跑），零釘值。
+
+功能釘點總數＝1（測試檔）；nameset 效應＝1 行（同腿 param ID）。

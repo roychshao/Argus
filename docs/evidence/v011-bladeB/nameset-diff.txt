@@ -1,0 +1,4 @@
+598c598
+< tests/test_storage_migration_v006.py::test_redline_sentinels_unchanged_vs_base[contracts/argus.openapi.yaml-bfea40b99ea4e57d8f5cb1df9742d2ddcacff69228f4a0ec216bf4f9a181ec3b]
+---
+> tests/test_storage_migration_v006.py::test_redline_sentinels_unchanged_vs_base[contracts/argus.openapi.yaml-bafec6703daec69b27d3eb1c0494a04c09d4857d99463d92d2f933e7f2c2447a]
