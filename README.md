@@ -414,6 +414,28 @@ flaky counterexample corpus ships as TEST DATA ONLY
 (`tests/fixtures/sequences/a4_flaky_corpus.json`) — outside every
 decision path.
 
+### Skill contract wire — execution windows, deviations, Gate 2 lit (v0.0.11)
+
+The positioning pivot release: Argus now observes **how skills execute**, not
+just which methodology a run resembles. A per-load **skill-contract table**
+(`skill_contracts` on the RunDetail wire) pairs each `skill_view` load with
+its step vocabulary and — when an answering result exists — the full-text
+`contract_sha256` fingerprint (Z-CAR B1 preserves the whole payload at the
+collector write points; the 400-char excerpt era is over). Execution
+**windows** bound each contract instance; the **deviations** engine emits
+Missing / Skipped / Out of Order / Modified / Unverified rows with the
+window-scoped evidence laws of the REV design (a window ending is not a
+window completing; no coverage mapping, no Missing). Identity arms stay
+graded: `declared_via` / `detected_via` never fabricate — an unanswered load
+ships honestly without a fingerprint. UI: per-load rows render contract chips
+with the exact 64-hex hash; unverifications surface as chips, never pixels of
+inference. Everything shipped dark-first behind two gates; the final flip
+(Blade-A) re-pinned the five golden-leg digests and the aggregate to the
+owner-reviewed values, with the OpenAPI Appendix A schema (Blade-B) validating
+every lit face. The one permanent `xfail` is the roadmap marker for the
+coverage-mapping contract (form-2 completion stays dark by law until its
+carrier exists).
+
 ### Demo dataset generator (v0.0.4 T4)
 
 `python -m argus.demo seed [--store PATH] [--count N] [--seed S]`

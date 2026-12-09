@@ -4,6 +4,32 @@ All versions ship as local annotated tags on branch history (no remote);
 detail per blade lives in `docs/ROADMAP.md` and
 `docs/superpowers/plans/*-ledger.md`.
 
+## v0.0.11 — Skill Execution Observability（定位轉向版；Gate 2 點亮）— 2026-12-09
+
+- **法**：產品定位自「方法論辨識」轉為「技能執行觀察」（owner Q-P1 八裁 12/08：
+  辨識不給身分、宣稱直達事件流、Deviation 五態可選契約欄、Declared/Detected/
+  Verified 證據強度分級、Kanban 九狀態歸契約分類＋靜默註冊、方法論凍結、
+  定位句本版末換裝）。新契約全部 dark-first：双閘出廠 False，本版收官才翻閘二。
+- **刀群**：Phase-1 主干 A0–A6（schema 凍結→skill_def 契約層→通用抽取器
+  （含 CJK 閉集分類器 V4）→執行視窗 Model B→偏差引擎（四條件 Missing、FLOW
+  同窗律）→UI 面貌→零註冊收官閘；24 commits，自建 SKILL.md 經真門零特例通過）。
+  Z-CAR B1 全文載體修復（兩個 skill_view 寫點，差分語料證明非目標事件逐位元組
+  不變，93393 字元截斷廢止）。RE-PIN 五腿逐腿審查 5/5 PASS（trap/famA/famB/
+  famC/famE，11 列純插入、全部機械性誠實無指紋）→單刀原子套用（Blade-A）。
+  OpenAPI 附錄 A（Blade-B，required＝[declared_via, detected_via] 修正案守
+  never-fabricate）；L2 null 通道閉合（衍生側退步律，語料全休眠零漂證明）；
+  收官鏈驗證＝全新自造技能檔經真寫入通道，線上指紋三方對帳（檔案雜湊＝wire＝
+  UI 徽章）。翻紅教訓入法：一切驗證必含 committed-state 復跑（e407745→
+  0e2d825 post-mortem）。
+- **release trio**：0.0.10.1→0.0.11（query.RELEASE_VERSION＋app.version＋
+  test pin）；PRODUCED_BY 不動（直解掃描邏輯未變，0.0.7.1）；APP_BASE 重釘
+  1a4eccb3。金標準 43/44 逐位元組等＋唯一異腿＝instance 標籤腿＝三件套本身，
+  重構命中已批聚合 dc2e08dd4b91。
+- **盤上**：板 1565P+1X（nameset 1566；xfail＝涵蓋映射里程碑）、golden 44/44、
+  sym 14、vitest 1051、tsc/build 乾淨、三行走器全綠（r5 44 腿含契約面貌）、
+  全鏈 32 腿×2 逐位元組重現。11 項 Docker/GX10 主機驗證如實 NOT RUN
+  （docker/CHECKLIST），真實 Hermes writer→/ingest 為明確 host acceptance 項。
+
 ## v0.0.10.1 — 批准後插版（patch-insert：M6–M9＋P-093/P-094）— 2026-12-07
 
 owner 12/07 裁決：v0.0.10 批准之後的刀群（M6–M9＋P-093/P-094＋ROADMAP

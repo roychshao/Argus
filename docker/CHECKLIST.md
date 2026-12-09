@@ -453,3 +453,36 @@ digest 未變、CHECKLIST 指示表 #3/#5/#6/#7/#8 之構建等價腿於沙箱�
 Status：**NOT RUN**（0/4）— 全項待 Roy host 執行；v0.0.10 清單（0/6）、
 v0.0.9 清單（0/6）、v0.0.8.1 清單（0/5）、v0.0.8 清單（0/8）與更早各段
 未閉項照實掛賬，本版不宣稱解掉。
+
+## v0.0.11 後續驗證清單（產出未執行 — Docker/GX10 NOT RUN by directive；沙箱面已全綠含翻閘態）
+
+本版改動＝定位轉向＋雙閘收官：skill_def 契約層／全文載體 B1／執行視窗／
+偏差引擎／OpenAPI 附錄 A／Gate 2 點亮（Blade-A）。全部沙箱驗證已於
+committed 態跑畢（板 1565+1X、golden 44/44 @dc2e08dd、trio、walkers、
+sym14、全鏈 32 腿×2）；本節只收只有真機才能關掉的項：
+
+1. **版號抽審**：compose up → InstanceInfo **0.0.11**、`contract_version`
+   仍 **0.0.3**、`produced_by` 仍 **0.0.7.1**（本版直解掃描邏輯零動）。
+2. **真實 Hermes writer → Argus `/ingest` 一跳**（明確 host acceptance 項）：
+   本機 Hermes 執行一個真實技能 → collector 推送 → Argus 出現該 run。
+3. **全文載體真料面**：真機 skill_view 事件經 B1 寫點 → wire `contract_sha256`
+   與磁碟 SKILL.md `sha256sum` 逐字元相符（沙箱已證合成料三方對帳，真料差異由此關）。
+4. **有答覆載入的 UI 鏈**：瀏覽器實看 contract chip 指紋＝wire＝檔案雜湊。
+5. **偏差面真料驗證**：至少一個真實執行 → deviations 列 shape 經附錄 A
+   結構驗證零違例、Unverified 徽章不越證。
+6. **閘二线上完整性**：真機 store 直讀 RunDetail → `skill_contracts` 鍵在、
+   逐載入列、無答覆列誠實無指紋（零編造復核）。
+7. **重放冪等真機面**：同 run 重匯 → 衍生面逐位元組等值。
+8. **雙載不坍縮真料面**：同技能載入兩次 → wire 恰兩列（值同、序異）。
+9. **舊介面零回歸**：X7 超集投影面與 39 冻结腿對應面貌於真料零漂復核。
+10. **SSE 即時性**：事件流入 → contract/deviation 面即時重繪（零手動刷新）。
+11. **零契約如實態**：無技能載入 run → 鍵缺席＋誠實文字，零像素推論。
+
+沙箱已閉面（如實記）：pytest 板 1565+1X nameset 1566、golden 44/44
+（翻閘後聚合 dc2e08dd；標籤腿算法見 CHANGELOG v0.0.11 節）、e2e trio
+78+1、walkers v0081 30／v5 23／r5 44 全綠、sym 14、vitest 1051、
+tsc/build 乾淨、全鏈合成跑 32 腿×2 位元組等值、結構驗證 50/50。
+
+Status：**NOT RUN**（0/11）— 全項待 Roy host 執行；v0.0.10.1 清單（0/4）、
+v0.0.10 清單（0/6）、v0.0.9 清單（0/6）、v0.0.8.1 清單（0/5）、v0.0.8 清單
+（0/8）與更早各段未閉項照實掛賬，本版不宣稱解掉。

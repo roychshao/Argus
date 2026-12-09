@@ -180,7 +180,13 @@ CONTRACT_VERSION = "0.0.3"
 #: trace.py moves after the v0.0.10 tag are query-time view + profile
 #: plumbing; the load-bearing zero-drift proof is the M2/M8 wire golden
 #: digest 1bfc11af…31f231d2 UNCHANGED THROUGHOUT every knife.
-RELEASE_VERSION = "0.0.10.1"
+#: v0.0.11 — the flip release: skill-contract wire goes live (Gate 2
+#: True, Blade-A 977e0b8). Interpretation SCAN LOGIC is unchanged since
+#: 0.0.7.1, so PRODUCED_BY stays (the stamp rides the code that PRODUCES
+#: interpretation records; re-stamping would misrepresent older records).
+#: Golden aggregate rides 040c9591… through every pre-flip knife and
+#: re-keys to dc2e08dd4b91 at the flip (owner-reviewed five-leg pins).
+RELEASE_VERSION = "0.0.11"
 
 #: raw_ref grammar, storage-policy §1/§2
 _RAWREF_PREFIX = "raw://"
