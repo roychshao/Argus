@@ -372,7 +372,13 @@ def _session_status(meta: dict, an: dict) -> str:
             return "failed"
         if an["pending"]:
             return "unknown"
-        return k["end_reason_map"].get(er_l, "done")
+        # v0.0.10.2 honesty fix H1 (plan 2026-12-10-v00102-honesty.md):
+        # an end_reason wording that the VERIFIED map has never seen is
+        # unmapped — it does not borrow "done" anymore. Known corpus is
+        # unaffected (only cli_close/agent_close observed; census in the
+        # plan doc), so the law change is golden-neutral by construction.
+        mapped = k["end_reason_map"].get(er_l)
+        return mapped if mapped is not None else "unknown"
     return "running"
 
 

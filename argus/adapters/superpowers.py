@@ -139,8 +139,13 @@ def _reclassify_delegate(stage, children):
     if stage.worker and stage.worker.session_id:
         child = children.get(stage.worker.session_id)
     goal = _goal_text(stage, child)
-    kind = "review" if goal and _REVIEW_RE.search(goal) else "plan_task"
-    return dataclasses.replace(stage, kind=kind, name=goal[:_NAME_LIMIT] if goal else "")
+    if goal is None:
+        # v0.0.10.2 honesty fix H2: an unlinked delegate KEEPS its factory
+        # kind="other"/name="" — intent is not fabricated as plan_task for
+        # missing goal text (the task plane stays plan_task-only law).
+        return stage
+    kind = "review" if _REVIEW_RE.search(goal) else "plan_task"
+    return dataclasses.replace(stage, kind=kind, name=goal[:_NAME_LIMIT])
 
 
 def classify(run, children=None):

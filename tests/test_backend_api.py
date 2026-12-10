@@ -324,7 +324,7 @@ def test_instance_info_shape(client):
     # additive /stats amendment does NOT bump the contract key (ADR-0004
     # §Decision.4 — feature-probe, no breaking change). These two lines
     # must never re-converge to one constant.
-    assert info["version"] == "0.0.10.1"  # release trio (v0.0.10.1 knife)
+    assert info["version"] == "0.0.10.2"  # release trio (v0.0.10.2 honesty knife)
     assert info["capabilities"] == {"live_stream": True,
                                     "contract_version": "0.0.3"}
     post_ok(client, batch(mk_event("i1", 0)))

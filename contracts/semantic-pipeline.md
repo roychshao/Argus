@@ -802,3 +802,23 @@ plane answers `not_observed` (ADR-0002 honest state) and the wire
 carries no `hermes-kanban_evidence` key (absence ≠ empty, §15; C6/C7 =
 K2). `freshness` of any future board face is `event-derived` (Q3 — T-b
 declined).
+
+
+---
+
+## 22. §Honesty-Addendum — unmapped close wording, goal-less delegates, and the truncation register (v0.0.10.2 honesty blade, OWNER-approved 2026-12-10「開」; §1–§21 verbatim untouched, this section is pure addition)
+
+- **H1 end_reason 映射外的誠實**：一 run 的 `end_reason` 若為**未登記措辭**
+  （不在 `runtimes/hermes.py` 的 verified `end_reason_map`、亦不含
+  `fail_text_markers`），其 status 投影為 `unknown` — 不再借用 `done`。
+  對映 §10 判據精神：只有事實流可查的詞形才撐得起「完成」。
+- **H2 goal-less delegate**：無 goal／無 child title 可讀的委派 stage **保留出廠
+  `kind="other"`、`name=""`** — 意圖不得以預設值虛構；task 平面維持 plan_task-only
+  law（§H1/K1 設計紀律的延伸）。
+- **H6 截斷登記（追加第二來源）**：除本檔 §Full-Text 已登記的 goal-500 截斷外，
+  tool_result 側 `TOOL_RESULT_CAP=400` 落盤截斷同列**已知誠實限制**——回查 raw
+  僅能取回截斷前文本；判讀缺口的治法屬未來 Evidence Aggregation 層（寫入面全文
+  承載），現行契約不以任何截斷文本為可判前提。
+- **H7 recognition 值域補記**：§10 表之「四態」為初稿；v0.0.7.1 T1/C4（R13）已
+  加入 `ambiguous` 為實際第五態（`conflicts` 非空時先於 `recognized` 判）。
+  本條為文檔追碼，表格本體依 §1–§21 verbatim 紀律不改，判讀以本條為準。

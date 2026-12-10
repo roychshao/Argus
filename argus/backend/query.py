@@ -162,6 +162,11 @@ CONTRACT_VERSION = "0.0.3"
 #: port is behavior-preserving. "The stamp rides the scan logic, not
 #: the release label" (v0.0.6/0.0.7.1/0.0.8/0.0.8.1/0.0.9) applies
 #: verbatim.
+#: v0.0.10.2 honesty patch-insert (this knife, owner「開」12/10): the
+#: read-side honesty law (H1 unmapped close wording -> unknown, H2
+#: goal-less delegate stays unlabeled) + U1 census; PRODUCED_BY stays as
+#: for v0.0.10.1 (interpretation scan logic otherwise unchanged since
+#: 0.0.7.1). See docs/superpowers/plans/2026-12-10-v00102-honesty.md.
 #: v0.0.10.1 patch-insert (this knife, owner ruling 12/07): 0.0.10 ->
 #: 0.0.10.1 carries the POST-APPROVAL work on the v0.0.10 line (M6 ladder
 #: retirement + order refresh, M7 debt knife, M8 runner table 7->19, M9
@@ -176,7 +181,7 @@ CONTRACT_VERSION = "0.0.3"
 #: trace.py moves after the v0.0.10 tag are query-time view + profile
 #: plumbing; the load-bearing zero-drift proof is the M2/M8 wire golden
 #: digest 1bfc11af…31f231d2 UNCHANGED THROUGHOUT every knife.
-RELEASE_VERSION = "0.0.10.1"
+RELEASE_VERSION = "0.0.10.2"
 
 #: raw_ref grammar, storage-policy §1/§2
 _RAWREF_PREFIX = "raw://"

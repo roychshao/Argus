@@ -125,16 +125,18 @@ from fixtures.fakeruntime import runtime as fake
 STORAGE_BASE_SHA256 = (
     "aa00a7e6f8397cf2b4d379414da56aef32435ff525d8415a653146a2493d6723")
 APP_BASE_SHA256 = (
-    # UPDATE v0.0.10.1 patch-insert (this knife, as the pin comment
-    # instructs): APP_BASE re-pinned for the one-line FastAPI version bump
-    # 0.0.10->0.0.10.1 — release label trio (query.RELEASE_VERSION +
-    # app.version + test_backend_api pin), patch-insert convention
-    # precedent v0.0.8.1. Route roster, middleware, and all behaviour
-    # untouched (this knife's whole diff of app.py vs the v0.0.10 T4
-    # closeout = the version line + its comment); STORAGE stays
-    # byte-zero vs the v0.0.9 lineage ON PURPOSE — v0.0.10.1 is a pure
-    # read-side/label release.
-    "91c8ba48d3a245be6580be7a75f46bfc4ba03c93b8eb445706d7b3082d8da8b9")
+    # UPDATE v0.0.10.2 honesty knife (this blade, as the pin comment
+    # instructs): APP_BASE re-pinned 91c8ba48 -> 5028bcf4 for the one-line
+    # FastAPI version bump 0.0.10.1->0.0.10.2 (+ its comment) — release
+    # label trio (query.RELEASE_VERSION + app.version + test_backend_api
+    # pin), patch-insert precedent v0.0.10.1. Route roster, middleware,
+    # behaviour in app.py: untouched (whole diff = the label lines).
+    # STORAGE stays byte-zero vs the v0.0.9 lineage ON PURPOSE — honesty
+    # blade is pure read-side (H1 runtimes/, H2 adapters/, U1 dashboard/;
+    # zero bytes under collector/ events/ storage/ ingest/ normalizers/
+    # per plan 2026-12-10-v00102-honesty.md: H3/H4 deferred to Knife-2
+    # DECLARED-AMENDMENT route).
+    "5028bcf42a79411e465d16e28b02280d3f03c9d2914a5fe2da596303069a86e8")
 
 
 @pytest.fixture

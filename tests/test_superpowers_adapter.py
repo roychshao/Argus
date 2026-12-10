@@ -147,10 +147,12 @@ def test_review_stage_from_child_goal(tmp_path, home_builder):
     assert len(stage.name) == 60
 
 
-def test_unlinked_delegate_defaults_to_plan_task(tmp_path, home_builder):
-    # A delegate whose child vanished (no FK session at all) must still be
-    # rewritten (brief: kind='other' delegate -> review else plan_task)
-    # without crashing, with an empty name (no goal available).
+def test_unlinked_delegate_stays_unlabeled(tmp_path, home_builder):
+    # v0.0.10.2 honesty fix H2 RE-KEY (plan 2026-12-10-v00102-honesty.md;
+    # was test_unlinked_delegate_defaults_to_plan_task): a delegate whose
+    # child vanished must NOT have an intent fabricated for it — it is
+    # rewritten-free: kind stays the factory "other", name empty, no crash.
+    # (Renamed leg: nameset diff is this line only, disclosed here.)
     sessions = [
         {
             "id": "sp3",
@@ -174,7 +176,7 @@ def test_unlinked_delegate_defaults_to_plan_task(tmp_path, home_builder):
     out = classify(run, {})
 
     assert out.methodology == "superpowers"
-    assert out.stages[1].kind == "plan_task"
+    assert out.stages[1].kind == "other"   # honesty law: no goal, no claim
     assert out.stages[1].name == ""
 
 # ------------------------------------------- real-format marker placement (Task 2)

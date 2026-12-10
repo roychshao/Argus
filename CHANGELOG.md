@@ -4,6 +4,36 @@ All versions ship as local annotated tags on branch history (no remote);
 detail per blade lives in `docs/ROADMAP.md` and
 `docs/superpowers/plans/*-ledger.md`.
 
+## v0.0.10.2 — 誠實性插版（Stage-0 honesty blade）— 2026-12-10
+
+owner 12/10「開」批准（System 1 pivot 路線圖階段 0）。v0.0.11 回退
+（`f7b0341`）後 v0.0.10.x 線上的行為修正插版，慣例先例 v0.0.8.1/
+v0.0.10.1。三處「把不知道當成已知」的靜默預設改為誠實輸出：
+
+- **H1** `runtimes/hermes.py`：`end_reason` 為映射外未登記措辭 →
+  `unknown`（原借用 `done`）。已知語料 0 觸發（census 見 plan 檔）
+  ＝golden 中性。
+- **H2** `adapters/superpowers.py`：無 goal／無 child title 的委派 stage
+  保留出廠 `kind="other"`（原虛構 `plan_task` 入任務平面）。
+  既有行為釘 `test_unlinked_delegate_defaults_to_plan_task` →
+  re-key `test_unlinked_delegate_stays_unlabeled`（nameset diff＝該行，
+  於此披露）。
+- **U1** `dashboard/plugin_api.py`：新增 honest-unknown census
+  （`GET /census`，純函數 `census_from_runs`）——ADR-0005 觸發條件 1 的
+  量測軌。零 wire 面觸碰。
+- 契約：**§22 純附加**（H6 400 截斷登記、H7 recognition 第五態追碼補記；
+  §1–§21 verbatim 紀律遵守——行內插入觸犯 §15/16/19 加性守衛後改走
+  append 節，教訓入 ledger）。
+- 分刀裁定：H3（collector/skeleton.py fail-open）與 H4（normalizers
+  parse-fail→ok）在**紅線檔**上，本刀零觸碰（板紅線腿自證），另刀走
+  DECLARED AMENDMENT 程序待批。H5（min() tie-break）實讀代碼＝
+  v0.0.7.1 T1 已修，結案不重複做。
+
+release trio 0.0.10.1→0.0.10.2（APP_BASE 復釘 `91c8ba48…`→`5028bcf4…`，
+唯一 diff＝版本行＋註解）；STORAGE 釘 byte-zero 不動（本版存儲零觸）。
+閘：板 1243 nameset（+7 新腿 −0）全綠、golden 44/44 零漂移、vitest
+1003、sym 14、e2e trio 全量。plan=`docs/superpowers/plans/2026-12-10-v00102-honesty.md`。
+
 ## v0.0.10.1 — 批准後插版（patch-insert：M6–M9＋P-093/P-094）— 2026-12-07
 
 owner 12/07 裁決：v0.0.10 批准之後的刀群（M6–M9＋P-093/P-094＋ROADMAP

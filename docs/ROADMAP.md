@@ -394,3 +394,7 @@ Owner brief v0.0.7.1.1 評估 Kev-0.8B/4B 能否取代決定性規則做證據�
 <!-- ledger-insert v-next P-091 2026-12-06 -->
 
 - **P-095（架構裁決歸檔，12/07）**：Microkernel（插件總線）正式列為 **REJECTED**——依 `argus/runtimes_registry.py:31-33` 反插件裁決＋fakeflow 零-Core 擴充實證（tests/test_extensibility_fake_methodology.py），本倉任何刀不得重啟此議。
+
+<!-- ledger-insert v0.0.10.2 2026-12-10 -->
+
+- **v0.0.10.2（誠實性插版，12/10）**：v0.0.11 回退後 v0.0.10.x 線行為修正——H1 未登記 end_reason 措辭→unknown、H2 goal-less delegate 不再虛構 plan_task、U1 honest-unknown census（/census，ADR-0005 觸發條件 1 量測軌）；契約 §22 純附加（H6/H7 登記）。H3/H4 屬紅線檔，另刀待批。plan+ledger＝`docs/superpowers/plans/2026-12-10-v00102-honesty.md`。

@@ -189,6 +189,28 @@ def get_runs():
     return {"runs": [run.summary_row() for run in runs], "warnings": warnings}
 
 
+def census_from_runs(runs):
+    """v0.0.10.2 U1 (honesty plan §U1): the honest-unknown census — how much
+    the pipeline is DECLINING to answer, counted per verdict class. This is
+    the measurement rail for ADR-0005 re-evaluation trigger 1 (rising
+    unknown-share outside what the law covers); pure function, no reads."""
+    return {
+        "stages_unknown": sum(1 for r in runs for s in r.stages
+                              if s.status == "unknown"),
+        "delegates_goalless": sum(1 for r in runs for s in r.stages
+                                  if s.kind == "other" and s.name == ""),
+        "runs_unrecognized": sum(1 for r in runs
+                                 if r.methodology == "unrecognized"),
+        "runs_total": len(runs),
+    }
+
+
+@router.get("/census")
+def get_census():
+    runs, warnings = _load_cached(_home())
+    return {"census": census_from_runs(runs), "warnings": warnings}
+
+
 @router.get("/runs/{session_id}")
 def get_run(session_id: str):
     home = _home()
