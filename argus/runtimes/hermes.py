@@ -253,23 +253,40 @@ def _call_ids(entry: dict) -> list[str]:
             if entry.get(key) is not None]
 
 
+def _result_marker(content):
+    """TRI-STATE success-marker reading (v0.0.10.2 Knife-3, H4 honesty law:
+    OWNER「H4做」12/10): None == nothing readable was said (absent content
+    or unparseable prose — NO CLAIM), True == readable without a
+    success:false marker, False == the marker says failure. The OLD
+    binary law turned "unreadable" into a positive True on the history
+    arm; the carrier-less verdict is absence (steps.py:606 gate +
+    _ok_of already handle None — read side needs zero changes)."""
+    if content is None:
+        return None
+    if not isinstance(content, (dict, list)):
+        try:
+            content = json.loads(content)
+        except (json.JSONDecodeError, TypeError, ValueError):
+            _warn("-: malformed tool result JSON — ok absent (no claim), "
+                  "row kept and visible")
+            return None
+    if isinstance(content, dict):
+        return content.get("success") is not False
+    return True
+
+
 def _result_says_failure(content) -> bool:
     """success:false marker check on a tool result row's content.
 
     v0.0.1.1 Task 2 polish: a parse failure here does NOT skip the row (the
     call is kept, ok=True -- the result row exists); only this marker
     heuristic is skipped.  The warning wording now matches that behaviour.
+
+    v0.0.10.2 Knife-3 (H4): truth source is _result_marker — "says
+    failure" is now PRECISELY "was read and said no" (marker False), and
+    callers that need the honesty tri-state read _result_marker directly.
     """
-    if content is None:
-        return False
-    if not isinstance(content, (dict, list)):
-        try:
-            content = json.loads(content)
-        except (json.JSONDecodeError, TypeError, ValueError):
-            _warn("-: malformed tool result JSON — row kept, failure-marker "
-                  "heuristic skipped")
-            return False
-    return isinstance(content, dict) and content.get("success") is False
+    return _result_marker(content) is False
 
 
 def _analyze(home: Path, sid: str) -> dict:
@@ -343,7 +360,12 @@ def _analyze(home: Path, sid: str) -> dict:
                 if len(tools) < cap:
                     tools.append(ToolCall(
                         name=name,
-                        ok=bool(has_result) and not _result_says_failure(raw_result),
+                        # H4 tri-state (Knife-3): no result row at all ==
+                        # the old False (unanswered claim, untouched law);
+                        # result present but unreadable == None (absence),
+                        # NOT the old borrowed True.
+                        ok=(False if not has_result
+                            else _result_marker(raw_result)),
                         ts=_iso(r["ts"]),
                         args=_excerpt(args, k["args_excerpt_len"]) if args else None,
                     ))

@@ -102,7 +102,11 @@ def test_missing_session_id_is_a_mapper_error():
 # ------------------------------------------------------------ tool pair
 
 @pytest.mark.parametrize("status,want_ok", [
-    ("ok", True), ("error", False), ("blocked", False), ("cancelled", False),
+    # v0.0.10.2 Knife-3 (owner「H4做」12/10) RE-KEY: blocked/cancelled are
+    # did-not-complete statuses — neither pass nor fail; ok goes ABSENT
+    # (want_ok None), mirroring the R14' status law at the write face.
+    # Previously asserted False (pessimistic claim that the old law made).
+    ("ok", True), ("error", False), ("blocked", None), ("cancelled", None),
 ])
 def test_tool_pre_post_pair_same_tool_call_id(status, want_ok):
     m = _mk_mapper()
@@ -125,7 +129,10 @@ def test_tool_pre_post_pair_same_tool_call_id(status, want_ok):
     assert call["payload"]["name"] == "terminal"
     assert isinstance(call["payload"]["args_excerpt"], str)
     assert json.loads(call["payload"]["args_excerpt"]) == {"command": "ls"}
-    assert result["payload"]["ok"] is want_ok
+    if want_ok is None:
+        assert "ok" not in result["payload"], result["payload"]
+    else:
+        assert result["payload"]["ok"] is want_ok
     assert "a b" in result["payload"]["text_excerpt"]      # _norm whitespace fold
     assert result["metadata"]["status"] == status           # closed hook vocab mirrored
     assert result["metadata"]["duration_ms"] == 17

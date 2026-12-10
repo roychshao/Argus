@@ -590,6 +590,13 @@ V009_H1_NEW_COMPONENTS = {"TaskNode", "TaskContainmentEdge",
 #: the fact stream already derives — semantic-pipeline §17 red line).
 V009_K1_NEW_COMPONENTS = {"ReworkInstance", "ReworkAttempt",
                           "ReworkSummary"}
+#: v0.0.10.2 Knife-3 (OWNER「H4做」12/10): ToolResultPayload required-
+#: relaxation edit — an approved amendment, same register discipline as
+#: V008_T1_EDITED et al.: the component leaves the FROZEN set with proof
+#: (its two flags below); the frozen AGGREGATE digest stays UNTOUCHED —
+#: every OTHER pre-existing component must still be byte-identical vs
+#: BASE (the R7 no-re-pin law).
+V0102_H4_EDITED = {"ToolResultPayload"}
 #: canonical-JSON sha256 of the RunSummary PROPERTIES AT BASE 7a91152
 #: (the pre-amendment face — dev_activity and runtime included): the
 #: additive law proof — only the OPTIONAL duration_ms may join it.
@@ -647,6 +654,14 @@ def _canon(obj) -> str:
 #: exclusions still reddens. Pre-pin value d83d8eff… (= the same BASE set
 #: WITHOUT the RunSummary exclusion) is preserved as the marker below.
 FROZEN_AGGREGATE_SHA256_BASE = (
+    # RE-PIN v0.0.10.2 Knife-3 (OWNER「H4做」12/10): BASE minus the FULL
+    # roster INCLUDING V0102_H4_EDITED — both sides computed as ddf7264b…
+    # (proved equal at the knife: ToolResultPayload is the ONLY change in
+    # the span; any further drift outside the roster still reddens).
+    "ddf7264b76f01ca882cf9e04a23b42ae951484aacbbf5eb0d48508edd3364c37")
+#: lineage marker: the pin this knife replaced (v0.0.8-R3b roster, i.e.
+#: BASE minus roster WITHOUT the H4 exclusion).
+FROZEN_AGGREGATE_SHA256_BASE_PRE_H4 = (
     "a7bf5b2e232ac438e1e330fc8e4477b820b7056893bc3caa66ae8bcedf19c703")
 #: lineage marker: the v0.0.8-T1 pin (BASE minus roster WITHOUT the
 #: v0.0.8-R3b RunSummary exclusion).
@@ -706,7 +721,8 @@ def test_event_protocol_and_ingest_components_hash_pinned_to_base():
               and n not in V008_R3B_EDITED
               and n not in V0081_T1_NEW_COMPONENTS
               and n not in V009_H1_NEW_COMPONENTS
-              and n not in V009_K1_NEW_COMPONENTS}
+              and n not in V009_K1_NEW_COMPONENTS
+              and n not in V0102_H4_EDITED}
     assert not set(frozen) ^ (set(Schemas) - AMENDED - V007_NEW_COMPONENTS
                               - V0071_NEW_COMPONENTS
                               - V0071_T3_NEW_COMPONENTS
@@ -715,7 +731,8 @@ def test_event_protocol_and_ingest_components_hash_pinned_to_base():
                               - V008_R3B_EDITED
                               - V0081_T1_NEW_COMPONENTS
                               - V009_H1_NEW_COMPONENTS
-                              - V009_K1_NEW_COMPONENTS)  # roster sanity
+                              - V009_K1_NEW_COMPONENTS
+                              - V0102_H4_EDITED)  # roster sanity
     agg = hashlib.sha256(_canon(frozen).encode()).hexdigest()
     assert agg == FROZEN_AGGREGATE_SHA256_BASE, (
         "AMENDED-schema-EXCLUSIVE touch detected on the frozen surface — "

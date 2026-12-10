@@ -406,11 +406,24 @@ def test_contracts_diff_vs_base_is_pure_additive():
                     "needs a .git checkout; skip cleanly without one")
 def test_openapi_untouched_this_knife():
     """M1 is mechanism-only: zero wire change, so zero RE-PIN — the
-    openapi file must be byte-identical to BASE (§19 states the law)."""
+    openapi file must be byte-identical to BASE (§19 states the law).
+
+    RE-KEYED by the v0.0.10.2 Knife-3 schema amendment (OWNER「H4做」
+    12/10): ToolResultPayload required:[ok] -> OPTIONAL tristate joins
+    the file's legitimate-edit history (same discipline as the v0.0.11
+    RE-PIN blade did for 附錄 A): the diff must now contain NOTHING but
+    that one minus line + H4-commented additions; the whole-file hash
+    sentinel (test_storage_migration_v006) carries the re-pin, and
+    tests/test_v0102_h4_tristate.py pins the semantic law."""
     diff = subprocess.run(["git", "-C", str(ROOT), "diff", BASE_REF, "--",
                            "contracts/argus.openapi.yaml"],
                           capture_output=True, text=True, check=True).stdout
-    assert diff == "", diff
+    minus = [ln for ln in diff.splitlines()
+             if ln.startswith("-") and not ln.startswith("---")]
+    assert minus == ["-      required: [ok]"], minus
+    plus = [ln for ln in diff.splitlines()
+            if ln.startswith("+") and not ln.startswith("+++")]
+    assert plus, "H4 amendment must carry its documentation lines"
 
 
 def test_gate_law_roster_matches_contract_text():

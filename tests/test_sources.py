@@ -476,7 +476,11 @@ def test_malformed_tool_result_json_keeps_row_and_warns_honestly(tmp_path, home_
     run = get_run_detail(home, "mres")
     worker = run.stages[0].worker
     assert [c.name for c in worker.tools] == ["read_file"]  # row kept
-    assert worker.tools[0].ok is True
+    # v0.0.10.2 Knife-3 RE-KEY (OWNER「H4做」12/10): corrupted content used
+    # to borrow ok=True ("no failure marker found == success"). The honest
+    # tristate reads NOTHING from unreadable prose: ok is ABSENT (None on
+    # the model, key dropped on the wire). Row-kept + warning law unchanged.
+    assert worker.tools[0].ok is None
     warns = [w for w in sources.WARNINGS if "tool result" in w]
     assert len(warns) == 1
     assert "row kept" in warns[0] and "row skipped" not in warns[0]

@@ -915,6 +915,12 @@ def test_redline_files_zero_diff_vs_base():
          # fail-open (H3), wire-zero — keeper legs in
          # tests/test_v0102_honesty.py; everything else stays ZERO diff.
          ":(" + "exclude" + ")collector/skeleton.py",
+        # DECLARED AMENDMENT v0.0.10.2 Knife-3 (owner「H4做」12/10, plan
+        # 2026-12-10-v00102-h4-tristate.md): ok TRI-STATE write faces in
+        # collector/mapper.py + normalizers/hermes.py — readable rows byte-
+        # identical (keeper legs tests/test_v0102_h4_tristate.py).
+        ":(" + "exclude)collector/mapper.py",
+        ":(" + "exclude)argus/backend/normalizers/hermes.py",
          "argus/backend/ingest.py", "argus/backend/normalizers/",
          ":(exclude)argus/backend/normalizers/maps/"],
         capture_output=True, text=True).stdout.split()

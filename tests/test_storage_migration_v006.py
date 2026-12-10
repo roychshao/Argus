@@ -305,7 +305,15 @@ REDLINE_SENTINELS = {
     # H1 blade's steps.py zero-diff assert moved to the same
     # additive-only discipline there.
     "contracts/argus.openapi.yaml":
-        "bfea40b99ea4e57d8f5cb1df9742d2ddcacff69228f4a0ec216bf4f9a181ec3b",
+        # RE-PIN v0.0.10.2 Knife-3 (12/10, OWNER「H4做」— the approved
+        # schema amendment this pin governs): ToolResultPayload relaxes
+        # required:[ok] -> OPTIONAL tristate (absent == no claim readable;
+        # pure relaxation, every previously-valid payload stays valid,
+        # CONTRACT_VERSION untouched at 0.0.3 per ADR-0004). Sole delta is
+        # that one component's required line + appended descriptions.
+        # History: bfea40b9 (v0.0.6 lineage pin) — prior legitimate edits
+        # followed the same owner-ruling protocol.
+        "6cab6c70ede53dbce8ee54507ed9e3a120023b7139021d6d3c69cc402dd77afc",
     "argus/backend/normalizers/maps/hermes.toml":
         # RE-PIN v0.0.11 K1 (12/07, this blade, per the protocol above):
         # the ONLY legitimate edit is the owner-ratified C8/O3 runtime-

@@ -78,6 +78,7 @@ _iso = _rt._iso
 _mapping = _rt._mapping
 _parse_json = _rt._parse_json
 _result_says_failure = _rt._result_says_failure
+_result_marker = _rt._result_marker
 _session_status = _rt._session_status
 
 runtime_id = "hermes"
@@ -386,12 +387,19 @@ def _message_events(raw: dict, payload: dict, ctx: dict | None) -> list[dict]:
         # result-row-exists half of hermes.py's discipline, see :335) AND the
         # failure marker says it succeeded. Cross-row call matching is a
         # query-side concern; the raw twin carries everything.
-        ok = payload.get(k["msg_tool_call_id_column"]) is not None \
-            and not _result_says_failure(content)
+        # v0.0.10.2 Knife-3 (H4, OWNER「H4做」12/10): TRI-STATE — an
+        # UNREADABLE result no longer borrows ok=True; the key goes absent
+        # (_event drops None == iron-law-2 absence, never a null claim).
+        # Linkage law untouched: unlinked result row == False verbatim.
+        # DECLARED AMENDMENT to the normalizers/ red line — cited in the
+        # h1/k1/v0081 sentinel arms; keeper legs:
+        # tests/test_v0102_h4_tristate.py (readable rows byte-identical).
+        linked = payload.get(k["msg_tool_call_id_column"]) is not None
+        ok = False if not linked else _result_marker(content)
         return [_event(raw, payload, "message", occurred, trace, "tool_result",
-                       {"name": payload.get(k["msg_tool_name_column"]),
-                        "ok": bool(ok),
-                        "text_excerpt": _excerpt(content, TOOL_RESULT_CAP)})]
+                      {"name": payload.get(k["msg_tool_name_column"]),
+                       "ok": ok,
+                       "text_excerpt": _excerpt(content, TOOL_RESULT_CAP)})]
     return []  # system / other roles: raw persists verbatim, no fact stream
 
 

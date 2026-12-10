@@ -55,7 +55,9 @@ export interface RunListPage {
 
 export interface ToolCall {
   name: string;
-  ok: boolean;
+  ok?: boolean | null;   // v0.0.10.2 Knife-3 (H4): undefined/null == the
+                         // result said NOTHING readable (absence, never a
+                         // claim); true/false as positively/negatively read.
   ts: string | null;
   args: string | null;
 }

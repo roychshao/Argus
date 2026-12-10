@@ -753,6 +753,14 @@ def test_redline_files_zero_diff_vs_base():
          # fail-open (H3), wire-zero — keeper legs in
          # tests/test_v0102_honesty.py; everything else stays ZERO diff.
          ":(" + "exclude)collector/skeleton.py",
+         # DECLARED AMENDMENT v0.0.10.2 Knife-3 (owner「H4做」12/10, plan
+         # 2026-12-10-v00102-h4-tristate.md): normalizers/hermes.py
+         # role_tool + collector/mapper.py _post_tool_call gain the ok
+         # TRI-STATE (readable-unchanged rows byte-identical — keeper legs
+         # tests/test_v0102_h4_tristate.py; openapi relaxation RE-PIN'd at
+         # test_storage_migration_v006). Everything else stays ZERO diff.
+         ":(" + "exclude)collector/mapper.py",
+         ":(" + "exclude)argus/backend/normalizers/hermes.py",
          # DECLARED AMENDMENT v0.0.11 K1 (12/07, same-branch blade):
          # maps/ is runtime dictionary DATA whose §Version law requires
          # bumps (C8 kanban_* rows); normalizers CODE stays zero-diff.

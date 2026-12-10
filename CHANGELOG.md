@@ -28,17 +28,28 @@ v0.0.10.1。三處「把不知道當成已知」的靜默預設改為誠實輸�
   回傳值與全部 wire 位元組不動）——指紋通道故障不再冒充「合法未識別」。
   紅線採 DECLARED AMENDMENT 慣例（三份 sentinel 腿 h1/k1/v0081 補 arm＋
   授權引用，行為級 keeper＝本刀 2 條 differential 腿）。
-- 分刀裁定：H4（normalizers parse-fail→ok=True）實查牽動 canonical
-  ToolResultPayload `required:[ok]`＋openapi＋讀取面載體列舉——屬 **schema
-  amendment 刀**（需 RE-PIN 程序），非插版規模；如實登記於 ROADMAP open
-  items 待批（本盤同時確認其下游傷害有限：R14' 仍 not_observed，不發 passed）。
-  H5（min() tie-break）實讀代碼＝v0.0.7.1 T1 已修，結案不重複做。
+- **H4（Knife-3，owner「H4做」12/10）tool_result `ok` 三態化**：歷史臂
+  （normalizers role_tool／analyzer）與 live 臂（collector mapper）統一
+  為「讀到才說」——可讀無失敗標記＝true、讀到失敗＝false、**讀不懂／
+  blocked／cancelled／status 缺席＝欄位整個不寫**（iron law 2 absence，
+  不發 null 也不猜）。讀取面零改動（`steps._ok_of`/carrier gate 本來就
+  None-safe——本刀由既有代碼自證）。契約面＝ToolResultPayload
+  `required:[ok]`→optional（純放寬，非破壞，CONTRACT_VERSION 留 0.0.3）；
+  openapi 全檔釘 RE-PIN `bfea40b9→6cab6c70`＋frozen-aggregate 雙側等值證明
+  `ddf7264b`（BASE/current minus roster 逐位相同＝羅之外零漂）＋h1/m1
+  openapi 守衛腿宣告修訂臂＋required-list 腿登记豁免；紅線 normalizers/
+  collector 兩檔走 DECLARED AMENDMENT×3 腿。行為釘 re-key×2
+  （test_sources malformed 腿 True→None、mapper blocked/cancelled 參數
+  False→absent，均引 owner 裁決）。
+- H5（min() tie-break）實讀代碼＝v0.0.7.1 T1 已修，結案不重複做。
 
 release trio 0.0.10.1→0.0.10.2（APP_BASE 復釘 `91c8ba48…`→`5028bcf4…`，
 唯一 diff＝版本行＋註解）；STORAGE 釘 byte-zero 不動（本版存儲零觸）。
-閘：板 1245 nameset（+9 新腿：H1/H2/U1 七腿＋H3 兩腿）全綠、golden
-13 腿 selection（`-k golden`）零漂移、vitest 1003、sym 14、e2e trio
-全量。plan=`docs/superpowers/plans/2026-12-10-v00102-honesty.md`。
+閘：板 **1251P+1S 0F** nameset 1252（H1/H2/U1 七腿＋H3 兩腿＋H4 七腿）、
+golden 零漂移（含 bulk-10k／m2 port 面）、vitest 1004（+1 chip 源钉）、
+tsc/build 淨、openapi schema legs 綠。
+plan=`docs/superpowers/plans/2026-12-10-v00102-honesty.md`＋
+`2026-12-10-v00102-h4-tristate.md`。
 
 ## v0.0.10.1 — 批准後插版（patch-insert：M6–M9＋P-093/P-094）— 2026-12-07
 

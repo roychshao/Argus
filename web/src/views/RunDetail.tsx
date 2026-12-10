@@ -136,8 +136,8 @@ function ActivityRow({ tool, index }: { tool: TimelineRow["activities"][number];
         <span className="font-mono text-ink truncate-1" title={tool.name}>{tool.name}</span>
         {/* color + text dual-coded; hues as dot only */}
         <span className="inline-flex items-center gap-1 text-ink">
-          <span aria-hidden className={`w-2 h-2 rounded-full ${tool.ok ? "bg-success" : "bg-error"}`} />
-          {tool.ok ? "Success" : "Failed"}
+          <span aria-hidden className={`w-2 h-2 rounded-full ${tool.ok === true ? "bg-success" : tool.ok === false ? "bg-error" : "bg-ink-soft"}`} />
+          {tool.ok === true ? "Success" : tool.ok === false ? "Failed" : "Not observed"}
         </span>
         <span className="text-ink-soft">{tool.ts ? fmtTime(tool.ts) : "Time not provided"}</span>
         {needsExcerpt && (

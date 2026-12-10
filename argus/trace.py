@@ -12,7 +12,9 @@ from typing import Literal
 @dataclass
 class ToolCall:
     name: str
-    ok: bool
+    ok: bool | None      # v0.0.10.2 Knife-3 (H4): tri-state — None == the
+                         # result existed but said NOTHING readable
+                         # (absence, never a claim); True/False as before.
     ts: str | None = None
     # v0.0.1.1: first 200 chars of the call's JSON `arguments` string as
     # stored on the assistant row (verified real format) — methodology-

@@ -239,9 +239,18 @@ class CollectorMapper:
         result = kw.get("result")
         if result is not None and not isinstance(result, str):
             result = json.dumps(result, default=str)
+        # v0.0.10.2 Knife-3 (H4, OWNER「H4做」12/10): TRI-STATE ok on the
+        # LIVE arm too — ok==True ONLY for status "ok", False ONLY for an
+        # explicit "error"; blocked/cancelled/unknown/silent hook status
+        # (did-not-complete is neither pass nor fail, R14' status law
+        # mirrored at the write face) => key ABSENT (dropped by _event).
+        # DECLARED AMENDMENT to the collector/ red line, cited in the
+        # h1/k1/v0081 sentinel arms; keeper legs in
+        # tests/test_v0102_h4_tristate.py (ok/error rows byte-identical).
+        ok = {"ok": True, "error": False}.get((status or "").lower())
         return [self._event("tool_result", "post_tool_call", sid, kw,
                             payload={"name": _str_or_none(kw.get("tool_name")),
-                                     "ok": status == "ok",
+                                     "ok": ok,
                                      "text_excerpt": _excerpt(result, TOOL_RESULT_CAP)
                                      if result else None})]
 

@@ -460,8 +460,17 @@ def _base_doc():
 def test_openapi_required_lists_zero_diff_vs_base():
     """1B discipline: required lists NEVER move. Every component that
     existed at v0.0.7.1 carries a byte-identical required list today."""
+    # v0.0.10.2 Knife-3 EXEMPTION (OWNER「H4做」12/10, plan
+    # 2026-12-10-v00102-h4-tristate.md): ToolResultPayload's required list
+    # [ok] -> absent BY OWNER RULING — the ONE approved drift; the pure
+    # relaxation keeps every previously-valid payload valid (ok is now
+    # OPTIONAL tristate). All other components: required NEVER move.
     base = _base_doc()["components"]["schemas"]
     for name, sch in base.items():
+        if name == "ToolResultPayload":
+            assert Schemas["ToolResultPayload"].get("required", []) == [], \
+                "H4 amendment must be the ONLY change: required relaxed, not replaced"
+            continue
         want = sch.get("required", [])
         got = Schemas.get(name, {}).get("required", [])
         assert got == want, f"{name}: required list drifted vs {BASE_REF}"

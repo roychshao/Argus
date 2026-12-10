@@ -792,9 +792,16 @@ def test_openapi_diff_vs_base_is_pure_additive():
     diff = subprocess.run(["git", "-C", str(ROOT), "diff", BASE_REF, "--",
                            "contracts/argus.openapi.yaml"],
                           capture_output=True, text=True, check=True).stdout
+    # DECLARED AMENDMENT v0.0.10.2 Knife-3 (OWNER「H4做」12/10, plan
+    # 2026-12-10-v00102-h4-tristate.md): the ONLY sanctioned '-' line in
+    # the span is ToolResultPayload's `required: [ok]` — the approved
+    # relaxation to OPTIONAL tristate. Whole-file hash sentinel re-pinned
+    # (test_storage_migration_v006: 6cab6c70) + semantic keeper legs
+    # tests/test_v0102_h4_tristate.py. Any OTHER minus line still reddens.
+    ALLOWED_MINUS = {"-      required: [ok]"}
     minus = [ln for ln in diff.splitlines()
              if ln.startswith("-") and not ln.startswith("---")]
-    assert not minus, minus
+    assert not set(minus) - ALLOWED_MINUS, minus
 
 
 @pytest.mark.skipif(not (ROOT / ".git").exists(),
@@ -830,6 +837,14 @@ def test_redline_files_zero_diff_vs_base():
          # ..._failure_is_visible_not_silent in tests/test_v0102_honesty.py).
          # Every other file under these trees still carries ZERO diff here.
          ":(" + "exclude)collector/skeleton.py",
+         # DECLARED AMENDMENT v0.0.10.2 Knife-3 (owner「H4做」12/10, plan
+         # 2026-12-10-v00102-h4-tristate.md): normalizers/hermes.py
+         # role_tool + collector/mapper.py _post_tool_call gain the ok
+         # TRI-STATE (readable-unchanged rows byte-identical — keeper legs
+         # tests/test_v0102_h4_tristate.py; openapi relaxation RE-PIN'd at
+         # test_storage_migration_v006). Everything else stays ZERO diff.
+         ":(" + "exclude)collector/mapper.py",
+         ":(" + "exclude)argus/backend/normalizers/hermes.py",
          # DECLARED AMENDMENT v0.0.11 K1 (12/07, same-branch blade, the
          # K1-amendment pattern above): maps/ is runtime DICTIONARY DATA
          # whose own contract (activity-taxonomy §Version) REQUIRES a

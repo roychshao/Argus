@@ -546,12 +546,23 @@ components:
       type: object
       additionalProperties: false
       description: The result of a tool invocation.
-      required: [ok]
+      # v0.0.10.2 Knife-3 (H4, OWNER「H4做」12/10): `ok` relaxes from
+      # REQUIRED-boolean to OPTIONAL-tristate — absence == the result said
+      # NOTHING readable (no claim; neither pass nor fail). Relaxation is
+      # non-breaking: every previously-valid payload stays valid;
+      # CONTRACT_VERSION stays 0.0.3 (feature-probe discipline, ADR-0004).
       properties:
         name:
           type: string
         ok:
           type: boolean
+          description: >-
+            true == positively read success (no failure marker / hook
+            status "ok"); false == negatively read (success:false marker,
+            explicit "error", or unlinked result row); ABSENT == nothing
+            was said (malformed content, silent or blocked/cancelled
+            hook status). Absence is not null and not a guess (iron law
+            2, ADR-0002).
         text_excerpt:
           type: string
 

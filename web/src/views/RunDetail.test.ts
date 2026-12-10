@@ -580,3 +580,19 @@ describe("M9 Relations fold — disclosure DOM, aria state, keyboard + copy laws
     expect(fold).not.toMatch(/innerWidth|matchMedia/);
   });
 });
+
+
+// ---- v0.0.10.2 Knife-3 (H4): the tool-call ok chip is TRI-STATE ------
+// Structural pin per this file's readSrc discipline: the binary ternary
+// (ok ? Success : Failed) silently equated "unreadable" with "failed" —
+// forbidden by the absence law. Mutation guard: reverting to `tool.ok ?`
+// reddens the source-shape legs below.
+describe("H4 tristate ok chip (source shape)", () => {
+  const src = stripComments(readSrc("./RunDetail.tsx"));
+  it("renders Not observed for an absent ok, never Failed", () => {
+    expect(src).toContain('tool.ok === true ? "Success"');
+    expect(src).toContain('tool.ok === false ? "Failed"');
+    expect(src).toContain('"Not observed"');
+    expect(src).not.toMatch(/tool\.ok\s*\?\s*"Success"/);   // binary law gone
+  });
+});
