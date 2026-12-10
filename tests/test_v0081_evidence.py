@@ -910,6 +910,11 @@ def test_redline_files_zero_diff_vs_base():
     changed = subprocess.run(
         ["git", "-C", str(ROOT), "diff", "--name-only", BASE_REF, "HEAD", "--",
          "argus/events.py", "collector/", "argus/backend/storage.py",
+         # DECLARED AMENDMENT v0.0.10.2 Knife-2 (owner「a」12/10, plan
+         # 2026-12-10-v00102-honesty.md): collector/skeleton.py loud
+         # fail-open (H3), wire-zero — keeper legs in
+         # tests/test_v0102_honesty.py; everything else stays ZERO diff.
+         ":(" + "exclude" + ")collector/skeleton.py",
          "argus/backend/ingest.py", "argus/backend/normalizers/",
          ":(exclude)argus/backend/normalizers/maps/"],
         capture_output=True, text=True).stdout.split()

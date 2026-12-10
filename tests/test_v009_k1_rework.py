@@ -748,6 +748,11 @@ def test_redline_files_zero_diff_vs_base():
          "argus/events.py", "argus/backend/storage.py",
          "argus/backend/ingest.py", "argus/backend/sse.py",
          "argus/backend/normalizers", "collector/",
+         # DECLARED AMENDMENT v0.0.10.2 Knife-2 (owner「a」12/10, plan
+         # 2026-12-10-v00102-honesty.md): collector/skeleton.py loud
+         # fail-open (H3), wire-zero — keeper legs in
+         # tests/test_v0102_honesty.py; everything else stays ZERO diff.
+         ":(" + "exclude)collector/skeleton.py",
          # DECLARED AMENDMENT v0.0.11 K1 (12/07, same-branch blade):
          # maps/ is runtime dictionary DATA whose §Version law requires
          # bumps (C8 kanban_* rows); normalizers CODE stays zero-diff.

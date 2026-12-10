@@ -24,15 +24,21 @@ v0.0.10.1。三處「把不知道當成已知」的靜默預設改為誠實輸�
 - 契約：**§22 純附加**（H6 400 截斷登記、H7 recognition 第五態追碼補記；
   §1–§21 verbatim 紀律遵守——行內插入觸犯 §15/16/19 加性守衛後改走
   append 節，教訓入 ledger）。
-- 分刀裁定：H3（collector/skeleton.py fail-open）與 H4（normalizers
-  parse-fail→ok）在**紅線檔**上，本刀零觸碰（板紅線腿自證），另刀走
-  DECLARED AMENDMENT 程序待批。H5（min() tie-break）實讀代碼＝
-  v0.0.7.1 T1 已修，結案不重複做。
+- **H3** `collector/skeleton.py`：指紋掃描 fail-open **轉為有聲**（warnings.warn；
+  回傳值與全部 wire 位元組不動）——指紋通道故障不再冒充「合法未識別」。
+  紅線採 DECLARED AMENDMENT 慣例（三份 sentinel 腿 h1/k1/v0081 補 arm＋
+  授權引用，行為級 keeper＝本刀 2 條 differential 腿）。
+- 分刀裁定：H4（normalizers parse-fail→ok=True）實查牽動 canonical
+  ToolResultPayload `required:[ok]`＋openapi＋讀取面載體列舉——屬 **schema
+  amendment 刀**（需 RE-PIN 程序），非插版規模；如實登記於 ROADMAP open
+  items 待批（本盤同時確認其下游傷害有限：R14' 仍 not_observed，不發 passed）。
+  H5（min() tie-break）實讀代碼＝v0.0.7.1 T1 已修，結案不重複做。
 
 release trio 0.0.10.1→0.0.10.2（APP_BASE 復釘 `91c8ba48…`→`5028bcf4…`，
 唯一 diff＝版本行＋註解）；STORAGE 釘 byte-zero 不動（本版存儲零觸）。
-閘：板 1243 nameset（+7 新腿 −0）全綠、golden 44/44 零漂移、vitest
-1003、sym 14、e2e trio 全量。plan=`docs/superpowers/plans/2026-12-10-v00102-honesty.md`。
+閘：板 1245 nameset（+9 新腿：H1/H2/U1 七腿＋H3 兩腿）全綠、golden
+13 腿 selection（`-k golden`）零漂移、vitest 1003、sym 14、e2e trio
+全量。plan=`docs/superpowers/plans/2026-12-10-v00102-honesty.md`。
 
 ## v0.0.10.1 — 批准後插版（patch-insert：M6–M9＋P-093/P-094）— 2026-12-07
 

@@ -398,3 +398,8 @@ Owner brief v0.0.7.1.1 評估 Kev-0.8B/4B 能否取代決定性規則做證據�
 <!-- ledger-insert v0.0.10.2 2026-12-10 -->
 
 - **v0.0.10.2（誠實性插版，12/10）**：v0.0.11 回退後 v0.0.10.x 線行為修正——H1 未登記 end_reason 措辭→unknown、H2 goal-less delegate 不再虛構 plan_task、U1 honest-unknown census（/census，ADR-0005 觸發條件 1 量測軌）；契約 §22 純附加（H6/H7 登記）。H3/H4 屬紅線檔，另刀待批。plan+ledger＝`docs/superpowers/plans/2026-12-10-v00102-honesty.md`。
+
+- **OPEN（12/10，Knife-2 裁定登記）H4 tool_result 三態化**：`ok` 由布林改
+  {true,false,absent}（parse-fail 時缺席＝無宣告）——觸面：openapi
+  ToolResultPayload required、events.py 詞彙、normalizers 寫面、R14' 載體
+  列舉、golden face。屬 schema amendment 刀（RE-PIN 程序），**未批不動**。

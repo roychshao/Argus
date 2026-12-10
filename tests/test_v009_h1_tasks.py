@@ -821,6 +821,15 @@ def test_redline_files_zero_diff_vs_base():
          "argus/events.py", "argus/backend/storage.py",
          "argus/backend/ingest.py", "argus/backend/sse.py",
          "argus/backend/normalizers", "collector/",
+         # DECLARED AMENDMENT v0.0.10.2 Knife-2 (owner「a」12/10, plan
+         # 2026-12-10-v00102-honesty.md): collector/skeleton.py gains the
+         # LOUD fail-open (H3: warnings.warn on fingerprint-scan failure;
+         # return value and every wire byte unchanged — the zero-DRIFT
+         # intent is preserved and strengthened by the behavioural keeper
+         # legs test_skeleton_fingerprint_normal_path_unregressed /
+         # ..._failure_is_visible_not_silent in tests/test_v0102_honesty.py).
+         # Every other file under these trees still carries ZERO diff here.
+         ":(" + "exclude)collector/skeleton.py",
          # DECLARED AMENDMENT v0.0.11 K1 (12/07, same-branch blade, the
          # K1-amendment pattern above): maps/ is runtime DICTIONARY DATA
          # whose own contract (activity-taxonomy §Version) REQUIRES a

@@ -93,3 +93,34 @@ def test_census_counts_honest_unknowns():
                  "runs_total": 2}
     # dimensions overlap by design: a goal-less delegate is unknown AND
     # goalless; the census counts per VERDICT CLASS, not partitioned sets.
+
+
+# ------------------------------------------------------------------ T-H3
+# (Knife-2, owner「a」12/10 — appended; see plan LEDGER)
+def test_skeleton_fingerprint_failure_is_visible_not_silent():
+    # the fail-open stays non-crashing (the host contract), but it must
+    # LOUDLY warn — silent fingerprint loss masquerades as a legitimately
+    # unrecognized run.
+    import warnings
+    import collector.skeleton as sk
+    import argus.backend.runtimes_registry as reg
+    real = reg.fingerprints
+    try:
+        def boom():
+            raise RuntimeError("registry exploded")
+        reg.fingerprints = boom
+        with warnings.catch_warnings(record=True) as w:
+            warnings.simplefilter("always")
+            assert sk.extract_fingerprint_markers("anything superpowers:x") == []
+        msgs = [str(x.message) for x in w]
+        assert any("fingerprint" in m.lower() for m in msgs), msgs
+    finally:
+        reg.fingerprints = real
+
+
+def test_skeleton_fingerprint_normal_path_unregressed():
+    # the warn-fix must not change the happy path: markers still survive
+    # skeletonization through the registry (data-driven, no literals).
+    from collector.skeleton import extract_fingerprint_markers
+    hits = extract_fingerprint_markers('x superpowers:writing-plans y')
+    assert any("writing-plans" in h for h in hits), hits

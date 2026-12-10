@@ -70,7 +70,18 @@ def extract_fingerprint_markers(text):
     try:
         for _adapter, pattern in sorted(runtimes_registry.fingerprints().items()):
             found.update(pattern.findall(text))
-    except Exception:
+    except Exception as exc:
+        # v0.0.10.2 honesty fix H3 (Knife-2, owner「a」12/10; DECLARED
+        # AMENDMENT to the collector/ red line — this file only, cited in
+        # the sentinel pathspecs): the fail-open STAYS non-crashing into
+        # the host, but it is no longer SILENT — losing the fingerprint
+        # channel must be visible as a degraded scan, not masquerade as a
+        # legitimately-unrecognized run.
+        import warnings
+        warnings.warn(f"skeleton: fingerprint scan failed ({type(exc).__name__}); "
+                      "fingerprint channel degraded to empty for this text — "
+                      "unrecognized projections may be scan failures, not absence",
+                      stacklevel=2)
         return []                       # fail-open: worst case a run
         # loses its fingerprint (visible as unrecognized methodology, never
         # a crash into the host).
