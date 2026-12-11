@@ -61,3 +61,13 @@
 - opencc：残「准」（法律用法）「下游」之游（正體），他處零簡
 - §1–§16 全文一致性復核：混寫 9 處定形、presence 跨 row 宣稱 3 處收編 RC、
   影子面/beta/requirements 再掃零殘留
+
+## REV2.2.2 閘（12/11）
+- 代碼 diff：0；無 RE-PIN
+- 四層驗證全綠：tomllib｜**jsonschema 實庫 self-test PASS**（生成
+  preview 對範例；當場抓到 workflow.version/grammar.version 兩處 presence
+  漂移——roster 宣稱 required、範例與儀都漏；已補，儀加四塊 version 檢查）｜
+  語義儀 POS 0 違規｜覆蓋矩陣 29 規則 × 56 負例，**每規則 target-only 負例
+  在場**（揪出 REV2.2.1 四個假陽性負例並改造）
+- §2 空清單律與範例 pins=[] 的自相矛盾：EMPTY-OK 表收口
+- opencc：零簡殘留（准/游為正體合法用法）

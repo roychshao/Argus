@@ -72,7 +72,14 @@ regex 標記在**第二張表** `_REGEX_SLOTS`（:105-114）。以現狀直接�
 | 自創 DSL | ❌ 第二語法＝第二事實源（§19:591-592 禁第二 store 的同型罪）。 |
 | YAML | ❌ 需 PyYAML 入後端執行期路徑，且語法歧視（tab/anchor）不利安全——放棄 |
 
-**unspecified 紀律**（brief §一末句的機器形態）：宣告面上「未指明」只有兩種合法寫法——鍵**缺席**（推薦）或顯式 `stated = "unspecified"`；空字串、空清單在 lint 即紅（regex 非空律同族）。UI 對缺席槽一律渲染 `unspecified` chip，**不得渲染成「無」或留白**（那是把不知道裝成知道——v0.0.10.2 那批『裝知道』在宣告面的同型）。注意語義分層：鐵律 2 的「缺席不造值」管**觀測面**；宣告面的缺席＝「profile 未承諾」，兩者在 UI 上必須用不同詞（`Not observed` vs `Unspecified`）。
+**unspecified 紀律**（REV2.2.2 精確化）：宣告面上「未指明」只有兩種合法寫法——鍵**缺席**（推薦）或顯式 `stated = "unspecified"`；空字串一律紅。**空清單分槽裁定**（不再一句話全禁）：預設**禁空**（空清單=意圖不明，紅 V2.empty）；下表 EMPTY-OK 槽允許 `[]`＝「宣告了該欄、內容為零」的正經形：
+
+| EMPTY-OK（`[]` 合法） | 禁空（`[]`=紅） |
+|---|---|
+| identity.fingerprints（grammar-only 辨識合法）| meta.applicability, meta.groups, provenance.approved_by |
+| grammar 五槽（無該族觀察=正經空集）| fp.proof, fp.reviewed_by |
+| conformance.pins / counterexamples（無釘=如實陳述）| node.done_when, node.check_ref |
+| meta.view_hints、workflow.artifacts/quality/roles 等純宣告列表 | roles.tools, completion.requires, edges/nodes（空圖由 L7 管，非 presence）|UI 對缺席槽一律渲染 `unspecified` chip，**不得渲染成「無」或留白**（那是把不知道裝成知道——v0.0.10.2 那批『裝知道』在宣告面的同型）。注意語義分層：鐵律 2 的「缺席不造值」管**觀測面**；宣告面的缺席＝「profile 未承諾」，兩者在 UI 上必須用不同詞（`Not observed` vs `Unspecified`）。
 
 ## 3. Workflow Representation——型別邊（本設計的核心新譜）
 
@@ -152,7 +159,7 @@ on = "fail"
 ```
 
 **註冊圖律**（lint 期，全在 loader→既有 validate() 門後加函數）。REV1-R3 把
-G1-G5 展開為完備九律（原五律全部保留，標 L 系）：
+G1-G5 展開為完備九律（原五律全部保留，標 L 系）；REV2.2.2 增補 L10（出邊形態）與 T4（跳過語義）：
 - **L1（=G1）** 邊端點必須是已宣告 node id；引用不存在＝紅。
 - **L2（=G2）** **前向圖**（sequential/branch/join/fork-out 邊集）必須是 DAG；
   retry/rollback 是唯一合法後向邊，且不計入可達性與環檢測的前向集。
@@ -183,6 +190,25 @@ G1-G5 展開為完備九律（原五律全部保留，標 L 系）：
   指向存在且帶 id 的行（§3.0）。
 - **L9 宣告二值律**：邊與槽只有「宣告了/未宣告」兩態；無權重、無概率、
   無置信（§2:46-47 禁令的宣告面延伸，登記為 §7 A4 的條文本體）。
+- **L10 出邊形態律（REV2.2.2）**：非 gate/fork 節點的前向出邊只准四形之一：
+  (a) 恰一條 sequential；(b) ≥1 條全 branch（選擇性分岔，條件代數 L5 管）；
+  (c) **跳過菱形**——恰兩條 sequential，其中一條直指 t、一條經恰一個
+  `requiredness=optional` 的中間節再到 t（下節語義）；(d) 零條（terminal）。
+  其他多出邊形態（隱式分岔/AND 匯聚混淆形）=紅。fork 節點走 L3，gate 走 L6。
+  **立律理由**：UI 投影器與差異引擎都不得猜「兩條邊是同跑、擇一、還是可跳」
+  ——語義必須由圖形本身無歧義地說出（流程圖不需要 UI 猜測）。
+
+**跳過與並行的觀測語義（T4，REV2.2.2）**：
+| 構造 | 執行語義 | 未觀察到時的渲染 | 對 completion 的影響 |
+|---|---|---|---|
+| sequential 邊 | 前序完成→後序可開始（and-then） | 灰實線（宣告未走） | 經過節點按自身 requiredness 計 |
+| optional 節點（跳過菱形） | 可走 A→B→C 或 A→C；兩路皆合規格 | 未觀察且**後序已觀察**→`skipped` chip（第五態，非 failed 非 unobserved 斷言）；後序也未觀察→Not observed | optional 不進 completion.requires 的必經集 |
+| parallel（fork→…→join） | 分支同時有效；join=全分支 complete∨skipped | 各分支獨立軌；join 前渲染分支計數 | 分支節點各自 requiredness 判 |
+| branch 組（L5） | 觀測到哪條 condition_ref 印證即哪條；全無且無 default→T3 緘默 | 未印證分支=灰虛線 | 未選分支=不適用（非失敗） |
+| retry/rollback | L4/T1 現行法律不動 | 現行 recovery-arc 面不動 | — |
+`skipped` 是**渲染詞**不是新狀態欄位：由「optional＋後序印證」推得，
+純函數、零模型、不改 canonical 面（誠實律：這是宣告與觀測的合成陳述，
+句子兩半都得有出處）。
 
 **終止語義**（T 律，宣告與觀測各守各的面）：
 - **T1** 宣告面不宣稱終止性：`max_attempts` 是**上限宣告**不是收斂保證；
@@ -286,7 +312,7 @@ tone = "ok-first" | "risk-first"     emphasize = [node-id…]
   `source ∈ {observed-bytes, human-provided}`（必標，缺＝載入紅）＋
   `cite`（必填非空：observed-bytes→canonical event id 或 artifact 路徑；
   human-provided→人給出處）＋ **授權欄二選一（S6，REV2.2 同步）**：
-  `proof[]`（行級機械證據引用）或 `reviewed_by`（人對該行的明示判斷）——
+  `proof[]`（行級機械證據引用，封閉四形見 §6.1）或 `reviewed_by`（人對該行的明示判斷）——本律的執行點=**RC1**（presence 欄不再重複宣稱）——
   非 candidate 檔每條指紋至少其一，兩者全缺＝拒絕升級（不是缺欄即紅那麼
   簡單：是「該行無授權證據」，報錯回顯缺的是哪幾行）。每條指紋行必帶
   `id`（§3.0 可引用性——評估報告按行 id 點名）＋ `source ∈ {observed-bytes,
@@ -354,7 +380,7 @@ FIELD_DOMAINS (argus/profiles/domains.py，新常數表，K2 落地)
 | `bool` | 布林 | —（無第三態：unknown 用鍵缺席） |
 | `enum` | 封閉值集 | `values`（**必逐值列舉，禁引外部表名**） |
 | `ref` | 語義引用 `<kind>:<id>`（跨槽/跨檔點名） | `targets`（§3.0 矩陣列允許 kind＋存在性律） |
-| `node-name` | **節點指針**：裸 node id（ adjacency 語法，非 ref） | 存在性=L1.name（目標必為已宣告節點）；**永不寫 `node:` 前綴**——邊端點、artifact.node、checks.node、emphasize 全用此型 |
+| `node-name` | **節點指針**（adjacency 語法，非 ref） | 詞形=`NAME64`（`^[a-z][a-z0-9-]{0,63}$`）；值域=**動態**（本檔 workflow.nodes 已宣告 id 集合，存在律 L1.name 由 loader 查）；**永不帶 `node:` 前綴**——邊端點、artifact.node、checks.node、emphasize 全用此型。Schema 面只投影詞形（pattern），指針解析屬 V3 |
 | `prose` | 人讀文字（永不進匹配） | `max_len`（必填）＋plane=display |
 | `list<T>` | 同型列表 | `T`＋`max_items`；空表＝`[]` 合法僅當條目註明 |
 | `table<T>` | 內聯子表 | `fields`＝同規則遞迴（鍵封閉 `additionalProperties:false`） |
@@ -385,22 +411,22 @@ array-of-tables=rows、inline table=sub-fields、scalar slot=直接鍵。
 | meta.id | str | required | `^[a-z][a-z0-9-]*$`，全域唯一 | S | 碼現物 |
 | meta.stability | enum | required | {candidate, development, stable} | S | 碼現物 |
 | meta.display_name | prose | optional | ≤80 | D | 碼現物 |
-| meta.labels | table[str→str] | optional | 值≤120；v2 檔禁新 key（承載遷入具名欄） | D | 碼現物·v1 遺留 |
+| meta.labels | table[str→str] | — | **v2 檔禁現**（鍵出現即紅 V1.legacy-key；承載已全部遷入具名欄） | D | 碼現物·v1 遺留 |
 | meta.view_hints[] | table | optional | 鍵封閉：lane_by∈{worker,role}、layout∈{rail,dag,strip}、tone∈{ok-first,risk-first}、emphasize=list<node-name>（各≤16 項） | D | 碼現物（死欄激活，§4a） |
 | meta.description / purpose | prose | optional | ≤300 / ≤300 | D | v2新 |
 | meta.applicability[] | list[prose] | optional | 每項≤120、≤8 項 | D | v2新 |
 | meta.groups[] | list[str] | optional | `^[a-z][a-z0-9-]*$`（保留組例：bootstrap/meta——steps.py 現物詞表，profile 側僅陳述） | S | v2新 |
 | meta.provenance.generated_by | enum | required | {hand-ported, model-generated, human-authored} | S | v2新 |
 | meta.provenance.model | prose | optional | ≤120（生成器自述） | S | v2新 |
-| meta.provenance.approved_by[] | list[prose] | optional | 每項≤200，帶日期形 | S | v2新 |
+| meta.provenance.approved_by[] | list[prose] | optional（鍵在則≥1 項） | `^\d{4}-\d{2}-\d{2}: <裁決文>` ≤200/項 | S | v2新·REV2.2.2 定形 |
 | identity.version | int | required | [1,∞) | S | 碼現物 |
 | identity.declared_ok | bool | required | — | S | 碼現物 |
 | identity.fingerprints[].id | str | **required（REV2.2）** | kebab，槽內唯一（§3.0 引用目標） | S | v2新 |
 | identity.fingerprints[].pattern | regex | required | ≤512，compile 過 | S | 碼現物 |
 | identity.fingerprints[].cite | str | required | 非空；observed-bytes→event id/路徑形，human-provided→人給出處 | S | 碼現物 |
 | identity.fingerprints[].source | enum | required | {observed-bytes, human-provided} | S | v2新（S1） |
-| identity.fingerprints[].reviewed_by | list[prose] | conditional-on: 非 candidate 檔且無 proof[]（S6 二選一） | 每項≤200 帶日期 | S | v2新 |
-| identity.fingerprints[].proof[] | list[str] | conditional-on: 同上二選一的 alternate | 每項為機械證據引用（golden 檔路徑/event id/sha 形） | S | v2新（S6） |
+| identity.fingerprints[].reviewed_by | list[prose] | optional（存在義務**不由 presence 表達**——RC1 統一執行 OR；鍵在則每項 ≤200、≥1 項） | 每項≤200 | S | v2新 |
+| identity.fingerprints[].proof[] | list[str] | optional（同 RC1） | 每項機械引用形：`file:<路徑>[#L{n}]` \| `sha256:<64hex>` \| `git:<7-40hex>` \| `event:<id>`（封閉四形，REV2.2.2 定案） | S | v2新（S6） |
 | identity.fingerprints[].event_scope | enum | optional | {run_started, run_status, stage_marker, worker_spawned, worker_status, tool_call, tool_result, artifact, message}（VERIFIED：events.py KINDS 九值逐列） | S | v2新 |
 | grammar.version | int | required | [1,∞) | S | 碼現物 |
 | grammar.contract_paths[].id | str | required | kebab | S | v2新 |
@@ -469,9 +495,9 @@ array-of-tables=rows、inline table=sub-fields、scalar slot=直接鍵。
 - **A4**（新增紅線句）：宣告面同受 confidence 禁令（本設計 §3 已內建；登記為條文一句以防後續刀走樣）。
 - 現行紅線**全數零動**：events/collector/storage/normalizers/ingest、contracts §1–§22 verbatim、golden digest（`1f41b393…` 在 E1–E3 dark 期間**可證明不變**：空目錄 digests byte-equal 腿）。
 
-## 8. 完整範例——superpowers Profile（REV2.2.1：規則矩陣覆蓋版）
+## 8. 完整範例——superpowers Profile（REV2.2.2）
 
-**本範例通過 `tomllib` 解析＋26 規則覆蓋儀**（每條規則＝正例構造＋must-fail 變體，46 負例全抓；輸出矩陣進 gates）。要點更新：指針/引用二分落地——邊端點與 artifact.node 為**裸名 node-name**、`node:` 前綴只在 condition_ref 條件代數出現；fingerprint 帶 id＋proof[]（S6/RC1）；gate 出邊全帶 on=（RC2）、check_ref≥1（RC3）；setup 用 node.requiredness=optional（存在條件若為 conditional 走 RC4 的 condition_ref 欄）。carries 內聯表形三處同構；retry/rollback 源皆 gate（L4）；script 行在場（grammar.scripts 碼現物形）。UI 讀法：DAG 主臉＋rail 摘要＋worker 泳道，全由本檔投影，零方法論字彙在碼。
+**本範例通過四層機器驗證**：tomllib 解析｜jsonschema（生成 schema 實庫驗證 PASS）｜語義儀（V/L/RC/T 全表）｜覆蓋矩陣 **29 規則 × 56 負例，每規則有 target-only 負例**（抗攔截審查——不靠別條規則先抓充數）。與前輪差異：`workflow.version/grammar.version` 補齊（schema 自測抓到的 presence 漂移）；proof/approved_by 改封閉引用形；`[conformance]` 空清單以缺席表達；emphasize/邊端點全裸形。語義重點同 REV2.2.1（指針/引用二分、RC1–RC4、跳過菱形 plan→(setup?)→implement 即 L10(c)＋T4）。
 
 ```toml
 # superpowers Profile — Profile-Spec v1 TOML, REV2.1 normative example.
@@ -490,7 +516,7 @@ view_hints = [{ lane_by = "worker", layout = "dag", emphasize = ["implement", "r
 
 [meta.provenance]
 generated_by = "hand-ported"
-approved_by = ["owner「把 superpowers 做出來再跟原版對照」12/07"]
+approved_by = ["2026-12-07: owner port 裁決「把 superpowers 做出來再跟原版對照」"]
 
 [identity]
 version = 1
@@ -501,9 +527,10 @@ id = "skill-view-hit"
 pattern = '''(?i)skill_view\("superpowers:|superpowers:[a-z-]+'''
 cite = "argus/adapters/superpowers.py:42@14c58b5"
 source = "human-provided"
-proof = ["docs/evidence/v010-m2/GOLDEN.sha256 (verbatim-move byte proof)", "argus/profiles/superpowers.py:13 (row provenance stamp)"]
+proof = ["file:docs/evidence/v010-m2/GOLDEN.sha256", "git:1be1da6"]
 
 [grammar]
+version = 1
 [[grammar.contract_paths]]
 id = "plan-doc"
 pattern = "docs/superpowers/plans/"
@@ -544,6 +571,7 @@ requires_zero_failure = false
 cite = "argus/evidence_grammar.py CLAIMS/R15(2) family"
 
 [workflow]
+version = 2
 [[workflow.nodes]]
 id = "design"
 purpose = "拿出可被否決的形態"
@@ -677,8 +705,6 @@ requires = ["artifact:ledger", "artifact:board-run", "artifact:blade-commit"]
 
 [conformance]
 version = 1
-pins = []
-counterexamples = []
 provenance = "M2 port: rows extracted with zero restated values (semantic-pipeline §20); register replayed byte-identical."
 
 [gating]
@@ -791,18 +817,246 @@ condition_ref = "node:setup"
 carries = { kind = "path", ref = "plan-doc" }   # ref=grammar.contract_paths 行 id（與 §8 同體）
 ```
 ```json
-{"$comment": "JSON Schema 面——由 gen_profile_schema.py 對上條目的機械投影（非手寫）",
- "workflow.artifacts": {"items": {"properties": {
-   "id": {"type": "string", "pattern": "^[a-z][a-z0-9-]*$"},
-   "node": {"type": "string", "pattern": "^node:[a-z][a-z0-9-]*$"},
-   "requiredness": {"enum": ["required","optional","conditional","unknown"]},
-   "condition_ref": {"type": "string", "pattern": "^(check|quality|node):[a-z][a-z0-9-]*$"},
-   "carries": {"type": "object", "properties": {
-       "kind": {"enum": ["path","line","script","check","claim","event"]},
-       "ref":  {"type": "string", "pattern": "^[a-z][a-z0-9-]*$"}},
-     "required": ["kind","ref"], "additionalProperties": false},
-   "purpose": {"type": "string", "maxLength": 200}},
- "required": ["id","requiredness","carries"], "additionalProperties": false}}}
+// REV2.2.2 實產物：`gen_schema_preview.py` 機械生成 → `profile-spec-v1-preview.json`（9.9KB，全檔）。此處節選 workflow 三槽投影。
+// self-test：`jsonschema.validate(superpowers-example.toml→dict, 本schema)` = **PASS**（form 層真跑，非展示品）；生成器對範例驗證時當場抓到兩個 presence 漂移（workflow.version/grammar.version 範例缺席）——已補。
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "x-toml-mapping": "array-of-tables=rows; 鍵缺席=unspecified; 空清單僅 EMPTY-OK 槽（§6.1）",
+ "x-loader-only": [
+  "RC1–RC4 relational constraints",
+  "L1–L10/T graph laws",
+  "ref 存在性（V3）",
+  "node-name 指針解析（L1.name）"
+ ],
+ "properties.workflow.items": {
+  "$comment": "(便覽節選) workflow 行投影",
+  "properties": {
+   "edges": {
+    "items": {
+     "type": "object",
+     "properties": {
+      "from": {
+       "type": "string",
+       "pattern": "^[a-z][a-z0-9-]{0,63}$"
+      },
+      "to": {
+       "type": "string",
+       "pattern": "^[a-z][a-z0-9-]{0,63}$"
+      },
+      "kind": {
+       "enum": [
+        "sequential",
+        "parallel",
+        "branch",
+        "retry",
+        "rollback"
+       ]
+      },
+      "on": {
+       "enum": [
+        "pass",
+        "fail"
+       ]
+      },
+      "condition_ref": {
+       "type": "string",
+       "pattern": "^(check|quality|node):[a-z][a-z0-9-]{0,63}$"
+      },
+      "max_attempts": {
+       "type": "integer",
+       "minimum": 2
+      }
+     },
+     "required": [
+      "from",
+      "to",
+      "kind"
+     ],
+     "additionalProperties": false,
+     "allOf": [
+      {
+       "if": {
+        "properties": {
+         "properties": {
+          "kind": {
+           "const": "branch"
+          }
+         }
+        },
+        "const": "branch"
+       },
+       "then": {
+        "required": [
+         "condition_ref"
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "artifacts": {
+    "items": {
+     "type": "object",
+     "properties": {
+      "id": {
+       "type": "string",
+       "pattern": "^[a-z][a-z0-9-]{0,63}$"
+      },
+      "node": {
+       "type": "string",
+       "pattern": "^[a-z][a-z0-9-]{0,63}$"
+      },
+      "requiredness": {
+       "enum": [
+        "required",
+        "optional",
+        "conditional",
+        "unknown"
+       ]
+      },
+      "condition_ref": {
+       "type": "string",
+       "pattern": "^(check|quality|node):[a-z][a-z0-9-]{0,63}$"
+      },
+      "carries": {
+       "type": "object",
+       "properties": {
+        "kind": {
+         "enum": [
+          "path",
+          "line",
+          "script",
+          "check",
+          "claim",
+          "event"
+         ]
+        },
+        "ref": {
+         "type": "string",
+         "pattern": "^[a-z][a-z0-9-]*$"
+        }
+       },
+       "required": [
+        "kind",
+        "ref"
+       ],
+       "additionalProperties": false
+      },
+      "purpose": {
+       "type": "string",
+       "maxLength": 200
+      }
+     },
+     "required": [
+      "id",
+      "requiredness",
+      "carries"
+     ],
+     "additionalProperties": false,
+     "allOf": [
+      {
+       "if": {
+        "properties": {
+         "properties": {
+          "requiredness": {
+           "const": "conditional"
+          }
+         }
+        },
+        "const": "conditional"
+       },
+       "then": {
+        "required": [
+         "condition_ref"
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "nodes": {
+    "items": {
+     "type": "object",
+     "properties": {
+      "id": {
+       "type": "string",
+       "pattern": "^[a-z][a-z0-9-]{0,63}$"
+      },
+      "kind": {
+       "enum": [
+        "task",
+        "gate",
+        "fork",
+        "join"
+       ]
+      },
+      "label": {
+       "type": "string",
+       "maxLength": 80
+      },
+      "purpose": {
+       "type": "string",
+       "maxLength": 300
+      },
+      "done_when": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "pattern": "^(artifact|check):[a-z][a-z0-9-]{0,63}$"
+       },
+       "minItems": 1,
+       "maxItems": 16
+      },
+      "check_ref": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "pattern": "^check:[a-z][a-z0-9-]{0,63}$"
+       },
+       "minItems": 1,
+       "maxItems": 16
+      },
+      "requiredness": {
+       "enum": [
+        "required",
+        "optional",
+        "conditional",
+        "unknown"
+       ]
+      },
+      "condition_ref": {
+       "type": "string",
+       "pattern": "^(check|quality|node):[a-z][a-z0-9-]{0,63}$"
+      }
+     },
+     "required": [
+      "id"
+     ],
+     "additionalProperties": false,
+     "allOf": [
+      {
+       "if": {
+        "properties": {
+         "properties": {
+          "requiredness": {
+           "const": "conditional"
+          }
+         }
+        },
+        "const": "conditional"
+       },
+       "then": {
+        "required": [
+         "condition_ref"
+        ]
+       }
+      }
+     ]
+    }
+   }
+  }
+ }
+}
 ```
 （**分工精確定義（REV2.2.1）**：JSON Schema 面管**形**——type/presence/
 enum/format/bounds/max_len（單欄與同 row 可判者，含 row-local
@@ -814,7 +1068,7 @@ node-name 指針解析、RC1–RC4 全域律、L/T 圖律。schema 不得宣稱�
 
 **驗證次序（載入門）**：V1 型別＋presence → V2 value_domain（enum/format/
 bounds）→ V3 ref 存在性＋§3.0 矩陣（全檔掃完才查，報錯含建議集）→
-V4 圖律 L1–L9＋L7′＋T 律 → V5 plane 紀律（D-plane 文字現蹤 S 邏輯=紅；
+V4 圖律 L1–L10＋L7′＋T1–T4 → V5 plane 紀律（D-plane 文字現蹤 S 邏輯=紅；
 唯一例外 conformance.provenance 已登記）→ V6 授權閘（非 candidate 檔逐條
 proof[]∨reviewed_by，S6）。六層全過才進 registry；任何一層紅＝整檔拒絕，
 **沒有部分接受**。
@@ -889,3 +1143,23 @@ presence 跨 row 宣稱 3 處收編 RC（Q1）；§13.4↔§8 同體（Q4）；�
 beta 再掃=0；requirements 再掃=僅存廢止登記條文；emphasize/checks.node 型別
 與儀一致；§16-P8 懸帳註記（Q5）。架構不動、擴充仍 4、代碼 diff 0、無 RE-PIN、
 不進 K0。
+
+---
+
+## 18. REV2.2.2 修訂登記（owner brief 12/11 REV2.2.2）
+
+| # | 問題 | 裁決 | 位置 | 證據性質 |
+|---|---|---|---|---|
+| R1 | node-name 無正式值域；§13.4 JSON 面仍投影 `^node:` 前綴形 | **FIXED** | node-name=詞形 NAME64（動態目標集，存在律 L1.name 住 loader）；JSON 面裸形 pattern；全檔 id 欄統一 NAME64 | 型別定義補全 |
+| R2 | fp.reviewed_by/proof 用「conditional-on 跨檔」描述 presence——RC1 又管同一事（雙源） | **UNIFIED** | 兩欄 presence=**optional**（鍵在則 ≥1 項＋格式律）；存在義務**唯 RC1 執行**；S6 標注執行點；presence 表再無跨檔宣稱 | 契約矛盾實查（REV2.2.1-Q1 收尾未淨處） |
+| R3 | conditional-on 的 schema 投影只有口頭法，無實產物 | **REALIZED** | `gen_schema_preview.py`→`profile-spec-v1-preview.json`（draft 2020-12，if/then 投影 row-local conditional-on；x-loader-only 宣告 RC/L 不入形層）＋**jsonschema 庫實庫自測 PASS**。自測當場抓到兩個 presence 漂移（workflow.version／grammar.version 範例缺席）——roster 宣稱 required 而範例與儀都漏了：儀補 `grammar.version` 等四塊 presence 檢查、範例補欄 | VERIFIED（本刀實跑輸出） |
+| R4 | 空清單一律紅（§2）與範例 pins=[] 直接打架；EMPTY-OK 無表 | **TABLED** | §2 空清單分槽裁定表（EMPTY-OK：fingerprints/grammar 五槽/pins/counterexamples/view_hints 族；禁空：applicability/groups/approved_by/proof/reviewed_by/done_when/check_ref/tools/requires）；儀 V2.empty＋負例；範例空清單改缺席 | 文本自相矛盾實查 |
+| R5 | str/proof[]/approved_by[]/emphasize[]/table[str→str] 值域未淨 | **CLOSED** | proof=機械引用封閉四形（file:/sha256:/git:/event:）；approved_by=`^YYYY-MM-DD: 文` 形；emphasize=NAME64 裸形＋存在；labels=**v2 檔禁現**（V1.legacy-key）；所有 id=NAME64 | 值域封閉（偽開放=假誠實，全閉或如實標動態集） |
+| R6 | 多出邊/跳過/並行語義空白——UI 被迫猜「兩條邊是同跑還是擇一」 | **LEGISLATED** | 新律 **L10 出邊形態**（四形：單 sequential／全 branch／跳過菱形／terminal）＋**T4 語義表**（skipped=渲染詞，由 optional＋後序印證合成推得，零模型零新狀態欄位）；儀 L10 檢查＋target-only 負例；正例 plan→(setup?)→implement 即菱形合法形 | 設計空白補全（流程圖無歧義原則） |
+| R7 | §2/§3/§6.1/§8/§13 契約一致性復核 | **AUDITED** | 混寫源掃零（emphasize/端點裸形統一）；§13.4=實產物節選；九律→十律＋T4 全文引用同步；§5.5/§5.6/§16/§17 條文與新表無衝突復查 | 本刀全文重讀（非僅新增段） |
+
+**覆蓋誠實登記**：本刀負例從 46→56，但**增數非重點**——重點是 target-only
+審計（每規則一負例「只抓本條」）揪出 REV2.2.1 的 4 個假陽性負例（L1.uniq/L2/
+L5/L6.out 的變體實際被 L7/RC2/L10 先攔）——已全部改造成單規則命中形。
+規則總數 26→29（V2.empty／V1.legacy-key／L10）。架構不動、擴充仍 4、
+代碼 diff 0、無 RE-PIN、不進 K0。

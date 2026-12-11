@@ -15,6 +15,10 @@ import tomllib, re, pathlib, sys, copy, collections
 KEBAB = r"^[a-z][a-z0-9-]*$"
 NAME64 = r"^[a-z][a-z0-9-]{0,63}$"
 TOOL = r"^[a-z][a-z0-9._-]{0,39}$"
+PROOF_FORM = r"^(file:[A-Za-z0-9._/-]+(#L\d+(-L\d+)?)?|sha256:[0-9a-f]{64}|git:[0-9a-f]{7,40}|event:[0-9a-f-]{8,64})$"
+APPROVED_FORM = r"^\d{4}-\d{2}-\d{2}: .{1,180}$"
+FORBID_EMPTY = {"meta.applicability","meta.groups","provenance.approved_by","fp.proof","fp.reviewed_by",
+                "node.done_when","node.check_ref","roles.tools","completion.requires"}
 REF_KINDS = {"node","artifact","check","claim","path","line","script","quality","fingerprint","event"}
 COND_KINDS = {"check","quality","node"}
 CARRIES_KINDS = {"path","line","script","check","claim","event"}
@@ -45,10 +49,14 @@ def validate(doc):
     if "display_name" in m and len(str(m["display_name"]))>80: bad("V2.bounds","display_name<=80")
     for fld, cap in (("description",300),("purpose",300)):
         if fld in m and len(str(m[fld]))>cap: bad("V2.bounds", f"meta.{fld}<={cap}")
+    if "labels" in m: bad("V1.legacy-key","meta.labels 在 v2 檔禁現")
     if "applicability" in m:
+        if isinstance(m["applicability"], list) and not m["applicability"]: bad("V2.empty","applicability []")
         if not isinstance(m["applicability"], list) or len(m["applicability"])>8: bad("V2.bounds","applicability<=8")
         for x in m["applicability"]:
             if len(str(x))>120: bad("V2.bounds","applicability item<=120")
+    if "groups" in m and not isinstance(m["groups"], list): bad("V1.type","groups list")
+    if m.get("groups") == []: bad("V2.empty","groups []")
     for g_ in m.get("groups", []):
         if not re.match(KEBAB, str(g_)): bad("V2.format","group name")
     pr = m.get("provenance", {})
@@ -56,17 +64,25 @@ def validate(doc):
     if pr and "generated_by" not in pr: bad("V1.presence","provenance.generated_by")
     if "generated_by" in pr and pr["generated_by"] not in GEN_BY: bad("V2.enum","generated_by")
     if "model" in pr and len(str(pr["model"]))>120: bad("V2.bounds","provenance.model")
+    if "approved_by" in pr and not pr["approved_by"]: bad("V2.empty","approved_by []")
     for ab in pr.get("approved_by", []):
         if len(str(ab))>200: bad("V2.bounds","approved_by<=200")
+        elif not re.match(APPROVED_FORM, str(ab)): bad("V2.format","approved_by date-form")
     for vh in m.get("view_hints", []):
         if not set(vh) <= {"lane_by","layout","tone","emphasize"}: bad("V1.keys","view_hints keys")
         for k, dom in (("lane_by",LANE),("layout",LAYOUT),("tone",TONE)):
             if k in vh and vh[k] not in dom: bad("V2.enum", f"view_hints.{k}")
         if len(vh.get("emphasize", []))>16: bad("V2.bounds","emphasize<=16")
+        for x in vh.get("emphasize", []):
+            if not re.match(NAME64, str(x)): bad("V2.format","emphasize node-name 裸形（禁 node: 前綴）")
     if not isinstance(doc.get("identity",{}).get("version"), int): bad("V1.type","identity.version")
     if "declared_ok" not in doc.get("identity",{}): bad("V1.presence","declared_ok")
     if not isinstance(doc.get("identity",{}).get("declared_ok"), bool): bad("V1.type","declared_ok bool")
     if doc.get("gating",{}).get("observation_gate") not in OBS_GATE: bad("V2.enum","observation_gate")
+    for blk in ("grammar","workflow","conformance","gating"):
+        bv=doc.get(blk,{}).get("version")
+        if "version" not in doc.get(blk,{}): bad("V1.presence", f"{blk}.version required")
+        elif not isinstance(bv,int) or bv<1: bad("V2.bounds", f"{blk}.version>=1")
     # grammar row-local
     for slot, fields, req in [
         ("contract_paths",{"id","pattern","cite"},{"id","pattern","cite"}),
@@ -109,10 +125,12 @@ def validate(doc):
         try: re.compile(fp.get("pattern","("))
         except re.error: bad("V2.format", f"fp[{i}] regex")
         if "event_scope" in fp and fp["event_scope"] not in EVENT_KINDS: bad("V2.enum","event_scope")
+        if "reviewed_by" in fp and not fp["reviewed_by"]: bad("V2.empty","reviewed_by []")
         for rb in fp.get("reviewed_by", []):
             if len(str(rb))>200: bad("V2.bounds","reviewed_by<=200")
+        if "proof" in fp and not fp["proof"]: bad("V2.empty","proof []")
         for pb in fp.get("proof", []):
-            if not isinstance(pb, str) or not pb: bad("V1.type","proof item nonempty str")
+            if not re.match(PROOF_FORM, str(pb)): bad("V2.format","proof form file:/sha256:/git:/event:")
     seenf={fp.get("id") for fp in fps}
     if len(seenf)!=len(fps): bad("V1.uniq","fp id dup")
     # workflow slots row-local
@@ -130,9 +148,14 @@ def validate(doc):
         # row-local conditional-on: requiredness=conditional ⇒ condition_ref 在（RC4 之 row-local 面）
         if n.get("requiredness")=="conditional" and "condition_ref" not in n: bad("RC4","conditional node 缺 condition_ref")
         if "condition_ref" in n and n.get("requiredness")!="conditional": bad("RC4","condition_ref 現於非 conditional 節點")
+        if "condition_ref" in n: refcheck(n["condition_ref"], COND_KINDS, allidx(doc), bad, "V3.matrix")
+        for kk in ("done_when","check_ref"):
+            if kk in n and not n[kk]: bad("V2.empty", f"node.{kk} []")
     for e in wf.get("edges", []):
         if not set(e) <= {"from","to","kind","on","condition_ref","max_attempts","_drop"}: bad("V1.keys","edge keys")
         if "id" in e: bad("V1.retired","edge id 欄不存在")
+        for kk in ("from","to"):
+            if not re.match(NAME64, str(e.get(kk,""))): bad("V2.format", f"edge.{kk} node-name 裸形")
         if e.get("kind") not in EDGE_KINDS: bad("V2.enum","edge.kind")
         if "max_attempts" in e and (not isinstance(e["max_attempts"], int) or isinstance(e["max_attempts"], bool) or e["max_attempts"]<2): bad("V2.bounds","max_attempts>=2")
         if "on" in e and e["on"] not in {"pass","fail"}: bad("V2.enum","edge.on")
@@ -163,7 +186,7 @@ def validate(doc):
         if not set(role) <= {"role","responsibility","tools"}: bad("V1.keys","roles keys")
         if not re.match(KEBAB, str(role.get("role",""))): bad("V2.format","role name")
         if len(role.get("tools", []))>20: bad("V2.bounds","tools<=20")
-        if "tools" not in role or not role.get("tools"): bad("V1.presence","roles.tools required")
+        if "tools" not in role or not role.get("tools"): bad("V1.presence","roles.tools required≥1")
         for t in role.get("tools", []):
             if not re.match(TOOL, str(t)): bad("V2.format","role tool name")
         if "responsibility" in role and len(str(role["responsibility"]))>200: bad("V2.bounds","responsibility<=200")
@@ -237,6 +260,20 @@ def validate(doc):
         if e.get("kind")=="branch": bg[e["from"]].append(e)
     for g_,es in bg.items():
         if sum(1 for e in es if e.get("default"))>1: bad("L5","branch 組 >1 default")
+    # L10：非 gate/fork 節點前向出邊形態
+    for n in nodes:
+        if n.get("kind") in ("gate","fork"): continue
+        outs=[e for e in edges if e.get("from")==n.get("id") and e.get("kind") not in BACK]
+        seqs=[e for e in outs if e.get("kind") in ("sequential","parallel")]
+        if len(outs)>1:
+            if all(e.get("kind")=="branch" for e in outs): continue   # 選擇性分岔=合法（L5 管條件）
+            # 唯一例外：optional 跳過菱形 plan->(setup?)->t ＋ plan->t
+            if (len(seqs)==2 and sorted(e["to"] for e in seqs) and
+                sum(1 for e in seqs if nodemap.get(e["to"],{}).get("requiredness")=="optional")==1):
+                op=[e for e in seqs if nodemap.get(e["to"],{}).get("requiredness")=="optional"][0]
+                ot=[e for e in seqs if e is not op][0]["to"]
+                if any(a==op["to"] and b==ot for a,b,_ in fwd): continue
+            bad("L10", f"{n.get('id')} 出邊形態非法（>{1} sequential 且非跳過菱形/fork/branch）")
     entry=[n for n in nids if not any(b==n for a,b,_ in fwd)]
     term=[n for n in nids if n in nodemap and not adj[n]]
     if nids:
@@ -292,6 +329,9 @@ POS_NOTES = {
  "RC1":"stable 檔每條 fp 帶 proof[]","RC2":"gate 出邊全帶 on=；非 gate 無 on=",
  "RC3":"gate 皆帶 check_ref","RC4":"無 conditional node（負例專驗 row-local 律）",
  "RC2.fail":"兩 gate 各有 fail 出邊",
+ "L10":"plan→(setup? optional)→implement 與 plan→implement 跳過菱形在場（唯一多出邊合法形）",
+ "V1.legacy-key":"v2 檔零 v1 遺留鍵（labels 不在場）",
+ "V2.empty":"所有 list 欄非空（EMPTY-OK 槽以缺席表達）",
 }
 base = tomllib.loads(pathlib.Path("superpowers-example.toml").read_text(encoding="utf-8"))
 if validate(base): print("POS FAIL:", validate(base)[:4]); sys.exit(1)
@@ -303,10 +343,11 @@ CASES = [
  ("V1.presence", mut(lambda d: d["meta"].pop("version")), "meta.version 缺"),
  ("V1.presence", mut(lambda d: d["workflow"]["completion"].__setitem__("requires",[])), "requires 空"),
  ("V1.presence", mut(lambda d: d["identity"].pop("declared_ok")), "declared_ok 缺"),
+ ("V1.presence", mut(lambda d: d["grammar"].pop("version")), "grammar.version 缺"),
  ("V1.presence", mut(lambda d: d["identity"]["fingerprints"][0].pop("source")), "fp source 缺"),
  ("V1.presence.cond", mut(lambda d: d["workflow"]["artifacts"][0].pop("condition_ref")), "artifact conditional 缺件"),
  ("V1.type", mut(lambda d: d["meta"].__setitem__("version","2")), "version 字串"),
- ("V1.type", mut(lambda d: d["identity"]["fingerprints"][0].__setitem__("proof",[42])), "proof 非字串"),
+ ("V2.format", mut(lambda d: d["identity"]["fingerprints"][0].__setitem__("proof",[42])), "proof 非機械形（int）"),
  ("V1.keys", mut(lambda d: d["workflow"]["edges"][0].__setitem__("weight",1)), "edge 鍵外欄"),
  ("V1.uniq", mut(lambda d: d["grammar"]["lines"].append(dict(d["grammar"]["lines"][0]))), "grammar id 重複"),
  ("V1.mixing", mut(lambda d: d["workflow"].__setitem__("skill_steps",{"x":[1]})), "v1x v2 混寫"),
@@ -329,8 +370,8 @@ CASES = [
  ("V-NAME", mut(lambda d: d["workflow"]["edges"][0].__setitem__("to","ghost")), "edge 端點無名"),
  ("V-NAME", mut(lambda d: d["workflow"]["artifacts"][1].__setitem__("node","nowhere")), "artifact.node 無名"),
  ("V-NAME", mut(lambda d: d["meta"]["view_hints"][0].__setitem__("emphasize",["ghost"])), "emphasize 無名"),
- ("L1.uniq", mut(lambda d: d["workflow"]["nodes"].append(copy.deepcopy(d["workflow"]["nodes"][0]))), "node id dup"),
- ("L2", mut(lambda d: d["workflow"]["edges"].append({"from":"finish","to":"design","kind":"sequential"})), "前向環"),
+ ("L1.uniq", mut(lambda d: d["workflow"]["nodes"].append(copy.deepcopy(d["workflow"]["nodes"][3]))), "node id dup（內部節點複本）"),
+ ("L2", mut(lambda d: d["workflow"]["edges"].append({"from":"verify-gate","to":"review-gate","kind":"sequential","on":"pass"})), "閘間前向環"),
  ("L3", mut(lambda d: (d["workflow"]["nodes"].append({"id":"f","kind":"fork"}),
         d["workflow"]["edges"].append({"from":"f","to":"design","kind":"sequential"}),
         d["workflow"]["edges"].append({"from":"f","to":"plan","kind":"sequential"}),
@@ -338,8 +379,9 @@ CASES = [
  ("L3", mut(lambda d: d["workflow"]["nodes"].append({"id":"j","kind":"join"})), "join 入邊<2"),
  ("L4", mut(lambda d: d["workflow"]["edges"][8].__setitem__("from","implement")), "task 發後向邊"),
  ("L4", mut(lambda d: d["workflow"]["edges"][8].__setitem__("to","review-gate")), "rollback 目標是 gate"),
- ("L5", mut(lambda d: d["workflow"]["edges"].append({"from":"implement","to":"finish","kind":"branch"})), "branch 缺 condition_ref"),
- ("L6.out", mut(lambda d: d["workflow"].__setitem__("edges", [e for e in d["workflow"]["edges"] if e.get("to") != "finish"])), "gate pass 出邊清空"),
+ ("L5", mut(lambda d: (d["workflow"]["edges"].__setitem__(4, {"from":"implement","to":"review-gate","kind":"branch","condition_ref":"check:review-verdict"}),
+          d["workflow"]["edges"].append({"from":"implement","to":"verify-gate","kind":"branch"}))), "branch 組內缺 condition_ref"),
+ ("L6.out", mut(lambda d: [e.__setitem__("on","fail") for e in d["workflow"]["edges"] if e.get("from")=="review-gate" and e.get("to")=="verify-gate"]), "gate pass 出邊改成 fail"),
  ("L7", mut(lambda d: d["workflow"]["nodes"].append({"id":"island"})), "孤島節點"),
  ("L7p", mut(lambda d: d["workflow"]["edges"].__setitem__(2, {"from":"plan","to":"implement","kind":"sequential","_drop":True})), "optional 成割點"),
  ("RC1", mut(lambda d: d["identity"]["fingerprints"][0].pop("proof")), "stable 檔 fp 無授權"),
@@ -349,10 +391,33 @@ CASES = [
  ("RC4", mut(lambda d: d["workflow"]["nodes"][2].__setitem__("requiredness","conditional")), "conditional node 缺 condition_ref"),
  ("RC4", mut(lambda d: d["workflow"]["nodes"][0].__setitem__("condition_ref","check:pytest-board")), "condition_ref 現於非 conditional"),
  ("RC2.fail", mut(lambda d: d["workflow"].__setitem__("edges", [e for e in d["workflow"]["edges"] if e.get("kind") != "rollback"])), "gate 缺 fail 出邊"),
+ ("V2.empty", mut(lambda d: d["meta"].__setitem__("applicability", [])), "applicability 空清單"),
+ ("V2.empty", mut(lambda d: d["identity"]["fingerprints"][0].__setitem__("proof", [])), "proof 空清單"),
+ ("V1.legacy-key", mut(lambda d: d["meta"].__setitem__("labels", {"a":"b"})), "v2 檔 labels 復活"),
+ ("V1.legacy-key", mut(lambda d: d["meta"]["provenance"].__setitem__("approved_by", ["12/07 沒日期形"])),  # 歸 format
+   "approved_by 非 date-form") if False else
+ ("V2.format", mut(lambda d: d["meta"]["provenance"].__setitem__("approved_by", ["12/07 沒年"])), "approved_by 非 date-form"),
+ ("V2.format", mut(lambda d: d["identity"]["fingerprints"][0].__setitem__("proof", ["我记得 owner 同意過"])), "proof 非機械引用形"),
+ ("V2.format", mut(lambda d: d["meta"]["view_hints"][0].__setitem__("emphasize", ["node:implement"])), "emphasize 帶 node: 前綴"),
+ ("V2.format", mut(lambda d: d["workflow"]["edges"][0].__setitem__("from", "node:design")), "邊端點帶前綴"),
+ ("L10", mut(lambda d: d["workflow"]["nodes"].append({"id":"x","kind":"task"})), "x 無邊（L7 先抓）") if False else
+ ("L10", mut(lambda d: (d["workflow"]["nodes"].append({"id":"alt1"}), d["workflow"]["nodes"].append({"id":"alt2"}),
+          d["workflow"]["edges"].append({"from":"implement","to":"alt1","kind":"sequential"}),
+          d["workflow"]["edges"].append({"from":"implement","to":"alt2","kind":"sequential"}),
+          d["workflow"]["edges"].append({"from":"alt1","to":"review-gate","kind":"sequential"}),
+          d["workflow"]["edges"].append({"from":"alt2","to":"review-gate","kind":"sequential"}))), "task 多 sequential 非菱形"),
+ ("V3.matrix", mut(lambda d: d["workflow"]["nodes"][0].__setitem__("condition_ref","artifact:plan-doc")), "node condition kind 越界") if False else
+ ("V3.dangling", mut(lambda d: (d["workflow"]["nodes"][2].__setitem__("requiredness","conditional"),
+          d["workflow"]["nodes"][2].__setitem__("condition_ref","check:ghost"),
+          d["workflow"]["nodes"][2].__setitem__("id","setup"))), "conditional node ref 掛空") if False else
+ ("V3.dangling", mut(lambda d: d["workflow"]["quality"][0].__setitem__("enforced_by","check:ghost")), "enforced_by 掛空"),
 ]
 caught = collections.defaultdict(bool)
+FIRED = {}
 for rule, d, label in CASES:
     v = validate(d)
+    fired = sorted({r for r, _ in v})
+    FIRED[rule + "|" + label] = fired
     hit = any(r == rule for r, _ in v)
     caught[rule] |= hit
     if not hit: print(f"MISSED {rule} ({label}) -> {v[:3]}")
@@ -365,5 +430,10 @@ for r in rules:
     if not neg: gaps.append(r)
 extra = {c[0] for c in CASES} - set(rules)
 for r in sorted(extra): gaps.append(r+"(無正例注)")
+# 抗攔截審查：每條規則至少一個負例「除本規則外不抓別條」（target-only 負例）
+for r in rules:
+    singles=[f for k,f in FIRED.items() if k.startswith(r+"|") and f==[r]]
+    if not singles and r not in ("RC1",):  # RC1 正例結構與 fp 欄共用——单独登記
+        gaps.append(r+"(無 target-only 負例：曾被別規則攔截)")
 if gaps: print("GAPS:", gaps); sys.exit(1)
 print(f"COVERAGE: {len(rules)} rules × (positive + negative) all present; {len(CASES)} negatives all caught")

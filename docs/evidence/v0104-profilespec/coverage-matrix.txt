@@ -2,6 +2,7 @@ POS: 0 violations
 
 == Entry → Constraint → Test 覆蓋矩陣 ==
 L1.uniq            pos=example[節點 id 唯一]  neg=CAUGHT
+L10                pos=example[plan→(setup? optional)→implement 與 plan→]  neg=CAUGHT
 L2                 pos=example[前向 DAG]  neg=CAUGHT
 L3                 pos=example[fork/join（本例無 fork——負例專驗）]  neg=CAUGHT
 L4                 pos=example[retry/rollback 源皆 gate]  neg=CAUGHT
@@ -16,6 +17,7 @@ RC3                pos=example[gate 皆帶 check_ref]  neg=CAUGHT
 RC4                pos=example[無 conditional node（負例專驗 row-local 律）]  neg=CAUGHT
 V-NAME             pos=example[edges/artifact.node/emphasize 裸名指向存在節點]  neg=CAUGHT
 V1.keys            pos=example[六區塊鍵封閉（正例全合法）]  neg=CAUGHT
+V1.legacy-key      pos=example[v2 檔零 v1 遺留鍵（labels 不在場）]  neg=CAUGHT
 V1.mixing          pos=example[v2 檔零 v1 槽]  neg=CAUGHT
 V1.presence        pos=example[meta/grammar/fp/completion 必填欄在範例全數在場]  neg=CAUGHT
 V1.presence.cond   pos=example[conditional artifact 帶 condition_ref（pla]  neg=CAUGHT
@@ -23,8 +25,9 @@ V1.retired         pos=example[requirements/edge-id 不存在於 v2 檔]  neg=CA
 V1.type            pos=example[version int/bool 型在場]  neg=CAUGHT
 V1.uniq            pos=example[id 唯一]  neg=CAUGHT
 V2.bounds          pos=example[長度/界全合]  neg=CAUGHT
+V2.empty           pos=example[所有 list 欄非空（EMPTY-OK 槽以缺席表達）]  neg=CAUGHT
 V2.enum            pos=example[stability/kind/requiredness/on/event_sco]  neg=CAUGHT
 V2.format          pos=example[id/regex/名字欄全合法]  neg=CAUGHT
 V3.dangling        pos=example[全部引用目標存在]  neg=CAUGHT
 V3.matrix          pos=example[check_ref/done_when/requires/enforced_by]  neg=CAUGHT
-COVERAGE: 26 rules × (positive + negative) all present; 46 negatives all caught
+COVERAGE: 29 rules × (positive + negative) all present; 56 negatives all caught

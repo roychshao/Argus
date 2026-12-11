@@ -14,7 +14,7 @@ view_hints = [{ lane_by = "worker", layout = "dag", emphasize = ["implement", "r
 
 [meta.provenance]
 generated_by = "hand-ported"
-approved_by = ["owner「把 superpowers 做出來再跟原版對照」12/07"]
+approved_by = ["2026-12-07: owner port 裁決「把 superpowers 做出來再跟原版對照」"]
 
 [identity]
 version = 1
@@ -25,9 +25,10 @@ id = "skill-view-hit"
 pattern = '''(?i)skill_view\("superpowers:|superpowers:[a-z-]+'''
 cite = "argus/adapters/superpowers.py:42@14c58b5"
 source = "human-provided"
-proof = ["docs/evidence/v010-m2/GOLDEN.sha256 (verbatim-move byte proof)", "argus/profiles/superpowers.py:13 (row provenance stamp)"]
+proof = ["file:docs/evidence/v010-m2/GOLDEN.sha256", "git:1be1da6"]
 
 [grammar]
+version = 1
 [[grammar.contract_paths]]
 id = "plan-doc"
 pattern = "docs/superpowers/plans/"
@@ -68,6 +69,7 @@ requires_zero_failure = false
 cite = "argus/evidence_grammar.py CLAIMS/R15(2) family"
 
 [workflow]
+version = 2
 [[workflow.nodes]]
 id = "design"
 purpose = "拿出可被否決的形態"
@@ -201,8 +203,6 @@ requires = ["artifact:ledger", "artifact:board-run", "artifact:blade-commit"]
 
 [conformance]
 version = 1
-pins = []
-counterexamples = []
 provenance = "M2 port: rows extracted with zero restated values (semantic-pipeline §20); register replayed byte-identical."
 
 [gating]
