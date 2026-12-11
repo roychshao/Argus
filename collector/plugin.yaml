@@ -1,0 +1,32 @@
+# Argus collector — Hermes native plugin manifest (v0.0.10.3 knife-2).
+# Manifest shape cites docs/developer-guide/plugins (fetched 12/11):
+# plugin.yaml + __init__ exposing register(ctx); python_dependencies is
+# EMPTY by design — the collector is stdlib-only (fail-open, host-safe).
+# NOTE: the host->register config seam is UNVERIFIED (U1): until a real
+# Hermes load confirms ctx settings delivery, the collector ALSO reads
+# ARGUS_COLLECTOR_* env (config.from_env) — the declared keys below match
+# those env overrides name-for-name so either seam can feed them.
+name: argus-collector
+version: "0.0.10.3"
+manifest_version: 2
+api_version: 1
+description: >-
+  Argus push collector: official Hermes observer hooks -> CanonicalEvent
+  wire -> POST {base_url}/ingest. Fail-open; spool write-ahead; stdlib-only.
+license: MIT
+homepage: https://github.com/royshao/argus
+tags: [observability, gateway, hooks]
+python_dependencies: []
+config_schema:
+  base_url:
+    type: str
+    default: "http://127.0.0.1:8230"
+    description: Argus backend origin receiving POST /ingest (origin=live).
+  profile:
+    type: str
+    default: "default"
+    description: Hermes profile this collector instance tags events with.
+  tier:
+    type: str
+    default: "full"
+    description: Event tier (full|skeleton) carried in CanonicalEvent metadata.

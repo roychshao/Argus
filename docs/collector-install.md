@@ -22,12 +22,8 @@ python3 -m argus.backend.importer ~/.hermes
 mkdir -p ~/.hermes/plugins/argus-collector
 cp -r <argus-repo>/collector/* ~/.hermes/plugins/argus-collector/
 
-# 2) plugin 清單（Hermes 插件面；register(ctx) 由 plugin_entry 提供）
-cat > ~/.hermes/plugins/argus-collector/plugin.yaml <<'EOF'
-name: argus-collector
-description: Argus push collector (observer hooks -> POST /ingest)
-version: 0.0.5
-EOF
+# 2) （v0.0.10.3 起 plugin.yaml 已隨倉庫帶入，上面 cp 一步到位；
+#     設定走 ARGUS_COLLECTOR_* env 或 plugin.yaml config_schema 兩條腿）
 
 # 3) 後端要在跑（預設 port 8230）；起 Hermes——插件自動載入並開始推播
 ```

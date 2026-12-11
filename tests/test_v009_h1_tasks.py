@@ -844,6 +844,14 @@ def test_redline_files_zero_diff_vs_base():
          # tests/test_v0102_h4_tristate.py; openapi relaxation RE-PIN'd at
          # test_storage_migration_v006). Everything else stays ZERO diff.
          ":(" + "exclude)collector/mapper.py",
+        # DECLARED AMENDMENT v0.0.10.3 knife-2 (owner「先進倉好了」12/11,
+        # plan 2026-12-11-v00103-progress.md): collector/ gains plugin.yaml
+        # (native manifest) + __init__ register re-export (U0 seam fix) —
+        # zero RUNTIME behaviour change: mapper/spool/config untouched, the
+        # re-export imports the same object. Keeper legs in
+        # tests/test_v0103_collector_manifest.py (byte-pins both files).
+        ":(" + "exclude" + ")collector/plugin.yaml",
+        ":(" + "exclude" + ")collector/__init__.py",
          ":(" + "exclude)argus/backend/normalizers/hermes.py",
          # DECLARED AMENDMENT v0.0.11 K1 (12/07, same-branch blade, the
          # K1-amendment pattern above): maps/ is runtime DICTIONARY DATA

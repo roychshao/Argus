@@ -920,6 +920,14 @@ def test_redline_files_zero_diff_vs_base():
         # collector/mapper.py + normalizers/hermes.py — readable rows byte-
         # identical (keeper legs tests/test_v0102_h4_tristate.py).
         ":(" + "exclude)collector/mapper.py",
+        # DECLARED AMENDMENT v0.0.10.3 knife-2 (owner「先進倉好了」12/11,
+        # plan 2026-12-11-v00103-progress.md): collector/ gains plugin.yaml
+        # (native manifest) + __init__ register re-export (U0 seam fix) —
+        # zero RUNTIME behaviour change: mapper/spool/config untouched, the
+        # re-export imports the same object. Keeper legs in
+        # tests/test_v0103_collector_manifest.py (byte-pins both files).
+        ":(" + "exclude" + ")collector/plugin.yaml",
+        ":(" + "exclude" + ")collector/__init__.py",
         ":(" + "exclude)argus/backend/normalizers/hermes.py",
          "argus/backend/ingest.py", "argus/backend/normalizers/",
          ":(exclude)argus/backend/normalizers/maps/"],
