@@ -80,3 +80,10 @@
 - RC2.fail 過律自我撤回（L6 明文 fail 集≥0）；event: 出引用空間；
   (from,on) 唯一性錯誤主張撤回；stated= 口頭法刪除
 - 三處 cross-check 掃零：event:/stated/裸正則 in roster
+
+## REV2.2.4 閘（12/11，三點定點）
+- 代碼 diff：0；無 RE-PIN
+- Schema 層：正例 PASS＋must-reject 三探針全 REJECTED（實檔跑）；
+  §13.4 正文節選自修正後 preview 重抽（破版滯留清除，檔文一致複驗：
+  properties.properties 殘留 0、if+required 三處在場）
+- 語義儀 28 規則×57 負例維持全抓；opencc 零簡殘留

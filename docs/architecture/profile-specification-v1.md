@@ -770,7 +770,7 @@ observation_gate = "identity_scoped"
 
 | 刀 | 內容 | 風險面 | 依賴 |
 |---|---|---|---|
-| **K0** | Owner 批 A1–A4＋本檔入 contracts §23 附錄節（純 append） | 零代碼 | — |
+| **K0** | Owner 批 **A1–A6**（§7 修訂案 A1–A4＋§19 裁決 A5/A6——L10 局部拓撲與格式別名表同樣需批准才生效）＋本檔入 contracts §23 附錄節（純 append） | 零代碼 | — |
 | **K1** | E4 辨識橋（steps.py 讀閘＋roster 釘換形 DECLARED AMENDMENT）——最凍的表面、最小 diff，先做先爆 | **高**（redline-adjacent＋owner-frozen pin） | K0 |
 | **K2** | E2 workflow/meta v2 槽＋圖 lint G1–G5（`profiles/__init__.py` 純擴充；內建 Profile 以 v1 缺席律共存） | 中（非紅線，但讀面三-site 釘要跑） | K0 |
 | **K3** | E1 TOML loader＋import-profile CLI＋候選態門（development 檔加載不進辨識）；dark 證明腿＝空目錄 golden digest byte-equal | 中（後端新模組×2） | K2 |
@@ -784,12 +784,15 @@ confidence/擬合分數；UI 主題引擎；自動 learning/自動改檔；`/api
 
 ## 10. OWNER 待批登記（僅真未決項）
 
-- **A. A1–A4 法律修訂**逐條簽（本設計全部前置於此）。
+- **A. 法律修訂與設計裁決 A1–A6** 逐條簽（§7 案 A1–A4＋§19 裁決 A5–A6；
+  命名空間註記：§7=契約法律、§19=設計裁決，K0 批准範圍=全六條。本設計全部前置於此）。
 - **B. K4 的 RE-PIN 授權**（可提前給「簽可即 RE-PIN」形如 H4 先例，免得刀間卡等）。
 - **C. forge 觸發預設**：「零擬合時問一次」（推薦）vs「每次開發任務都可手動觸發」。
 - **D. 內建 superpowers 名稱顯示**：維持（推薦，§1 表第 1 行）vs 純簽名化。
 - **E.（REV2.1 新增）stability 三態是否精簡為兩跳**：development 態保留
   （過渡觀察＋candidate 徽標，§5.5）vs candidate→stable 直接升級。
+  **狀態=仍待批准**（REV2.2.3 未裁決亦未撤回——正文 §5.5/S2 的「若保留」
+  措辭依賴本項，不得因修訂輪替而靜默消失；REV2.2.4 依 owner 指正恢復明示）。
 
 ## 11. 交付要求對賬（brief 四.1–7）
 
@@ -814,7 +817,7 @@ confidence/擬合分數；UI 主題引擎；自動 learning/自動改檔；`/api
 | R4 | 模型生成指紋無來源/授權界 | **TIGHTENED** | 新增 §5.6 S1-S4：來源二類必標（無 source 即載入紅——想像指紋沒有合法出生路徑）、影子隔離由 stability 閘**結構性**保證（K1 加 no-identity-leak 釘）、升級逐條簽（行級授權鏈）、形態帽沿用既有 lint | 「先擋出生、再隔離存在、後逐條授權」——三層中僅第一層是新規則，其餘是把 R1/E4 既有機制的法律講到行級，最小介入 |
 | R5 | Prompt/TOML/lint 三份契約無同源保證 | **CONFIRMED＋EXTERNALIZED** | §2 單一同源節：唯一源=`_ROW_SLOTS`（profiles/__init__.py:85 現存），schema 由 script 機器生成、prompt 由 schema 生成、等值釘 pytest leg；schema 為 docs 資產零 RE-PIN | _ROW_SLOTS 已是 lint 的事實源——第三份契約若手寫即第二事實源；生成鏈讓「同一份契約」從口號變結構 |
 
-**未變清單**（原設計已成立、REV1 一字不動）：六區塊與可缺席/版本化律、TOML 定案、E1–E4 名與邊界、view_hints 外部化＋11 點硬編碼處置、命名雙規則＋結構簽名降格、風險排序 K0–K6、不做清單、§7 修訂案 A1–A4 全文。
+**未變清單**（原設計已成立、REV1 一字不動）：六區塊與可缺席/版本化律、TOML 定案、E1–E4 名與邊界、view_hints 外部化＋11 點硬編碼處置、命名雙規則＋結構簽名降格、風險排序 K0–K6、不做清單、§7 修訂案 A1–A4 全文（設計裁決另見 §19 A5–A6）。
 **擴充計數**：仍＝4（R2 的 grammar id 槽與 R4 的 source 欄屬 E2 槽位細節；R1 是 E4 閘的第二讀分支；R5 是 K2 的 script 資產——無一新增 E）。本刀代碼 diff＝0。
 
 
@@ -872,7 +875,7 @@ carries = { kind = "path", ref = "plan-doc" }   # ref=grammar.contract_paths 行
 ```
 ```json
 // REV2.2.2 實產物：`gen_schema_preview.py` 機械生成 → `profile-spec-v1-preview.json`（9.9KB，全檔）。此處節選 workflow 三槽投影。
-// self-test：`jsonschema.validate(superpowers-example.toml→dict, 本schema)` = **PASS**（form 層真跑，非展示品）。**REV2.2.3 must-reject 三探針**（self-test 實跑）：branch 缺 condition_ref→REJECTED｜conditional node→REJECTED｜conditional artifact→REJECTED。**本刀最重要的更正**：REV2.2.2 的 if/then 投影在形層其實全失能——雙重巢狀 bug ＋ jsonschema 的 `if` 對缺鍵物件空洞為真（修法：if 必帶 `required:[trigger欄]`，已入生成器註解）。當時宣稱的 PASS 只證明正例通過、未證明防堵——「以 PASS 數代替契約審查」正是 owner 警告的模式，教訓登記 §19-A4。另曾抓到兩個 presence 漂移（workflow/grammar.version）——已補。
+// self-test：`jsonschema.validate(superpowers-example.toml→dict, 本schema)` = **PASS**（form 層真跑，非展示品）。**REV2.2.3 must-reject 三探針**（self-test 實跑）：branch 缺 condition_ref→REJECTED｜conditional node→REJECTED｜conditional artifact→REJECTED。**本刀最重要的更正**：REV2.2.2 的 if/then 投影在形層其實全失能——雙重巢狀 bug ＋ jsonschema 的 `if` 對缺鍵物件空洞為真（修法：if 必帶 `required:[trigger欄]`，已入生成器註解）。當時宣稱的 PASS 只證明正例通過、未證明防堵——「以 PASS 數代替契約審查」正是 owner 警告的模式，教訓登記 §19-A4。另曾抓到兩個 presence 漂移（workflow/grammar.version）——已補。**REV2.2.4**：本節選曾滯留破版（properties.properties）——實產物已修而正文沒跟著重生，又一例「檔對≠文對」；現節選由修正後 preview 重抽，三 if 結構如圖，對實檔跑 must-reject：branch/node/artifact 缺 condition_ref 三者 JSON Schema 本體=REJECTED（Loader 非唯一防線，得證）。
 {
  "$schema": "https://json-schema.org/draft/2020-12/schema",
  "x-toml-mapping": "array-of-tables=rows; 鍵缺席=unspecified; 空清單僅 EMPTY-OK 槽（§6.1）",
@@ -883,141 +886,21 @@ carries = { kind = "path", ref = "plan-doc" }   # ref=grammar.contract_paths 行
   "node-name 指針解析（L1.name）"
  ],
  "properties.workflow.items": {
-  "$comment": "(便覽節選) workflow 行投影",
+  "$comment": "(便覽節選——REV2.2.4 自修正後的實產物重新抽取，三處 if 皆帶 required:[trigger欄])",
   "properties": {
    "edges": {
     "items": {
-     "type": "object",
-     "properties": {
-      "from": {
-       "type": "string",
-       "pattern": "^[a-z][a-z0-9-]{0,63}$"
-      },
-      "to": {
-       "type": "string",
-       "pattern": "^[a-z][a-z0-9-]{0,63}$"
-      },
-      "kind": {
-       "enum": [
-        "sequential",
-        "parallel",
-        "branch",
-        "retry",
-        "rollback"
-       ]
-      },
-      "on": {
-       "enum": [
-        "pass",
-        "fail"
-       ]
-      },
-      "condition_ref": {
-       "type": "string",
-       "pattern": "^(check|quality|node):[a-z][a-z0-9-]{0,63}$"
-      },
-      "max_attempts": {
-       "type": "integer",
-       "minimum": 2
-      }
-     },
-     "required": [
-      "from",
-      "to",
-      "kind"
-     ],
-     "additionalProperties": false,
      "allOf": [
       {
        "if": {
         "properties": {
-         "properties": {
-          "kind": {
-           "const": "branch"
-          }
+         "kind": {
+          "const": "branch"
          }
         },
-        "const": "branch"
-       },
-       "then": {
         "required": [
-         "condition_ref"
+         "kind"
         ]
-       }
-      }
-     ]
-    }
-   },
-   "artifacts": {
-    "items": {
-     "type": "object",
-     "properties": {
-      "id": {
-       "type": "string",
-       "pattern": "^[a-z][a-z0-9-]{0,63}$"
-      },
-      "node": {
-       "type": "string",
-       "pattern": "^[a-z][a-z0-9-]{0,63}$"
-      },
-      "requiredness": {
-       "enum": [
-        "required",
-        "optional",
-        "conditional",
-        "unknown"
-       ]
-      },
-      "condition_ref": {
-       "type": "string",
-       "pattern": "^(check|quality|node):[a-z][a-z0-9-]{0,63}$"
-      },
-      "carries": {
-       "type": "object",
-       "properties": {
-        "kind": {
-         "enum": [
-          "path",
-          "line",
-          "script",
-          "check",
-          "claim",
-          "event"
-         ]
-        },
-        "ref": {
-         "type": "string",
-         "pattern": "^[a-z][a-z0-9-]*$"
-        }
-       },
-       "required": [
-        "kind",
-        "ref"
-       ],
-       "additionalProperties": false
-      },
-      "purpose": {
-       "type": "string",
-       "maxLength": 200
-      }
-     },
-     "required": [
-      "id",
-      "requiredness",
-      "carries"
-     ],
-     "additionalProperties": false,
-     "allOf": [
-      {
-       "if": {
-        "properties": {
-         "properties": {
-          "requiredness": {
-           "const": "conditional"
-          }
-         }
-        },
-        "const": "conditional"
        },
        "then": {
         "required": [
@@ -1030,74 +913,40 @@ carries = { kind = "path", ref = "plan-doc" }   # ref=grammar.contract_paths 行
    },
    "nodes": {
     "items": {
-     "type": "object",
-     "properties": {
-      "id": {
-       "type": "string",
-       "pattern": "^[a-z][a-z0-9-]{0,63}$"
-      },
-      "kind": {
-       "enum": [
-        "task",
-        "gate",
-        "fork",
-        "join"
-       ]
-      },
-      "label": {
-       "type": "string",
-       "maxLength": 80
-      },
-      "purpose": {
-       "type": "string",
-       "maxLength": 300
-      },
-      "done_when": {
-       "type": "array",
-       "items": {
-        "type": "string",
-        "pattern": "^(artifact|check):[a-z][a-z0-9-]{0,63}$"
-       },
-       "minItems": 1,
-       "maxItems": 16
-      },
-      "check_ref": {
-       "type": "array",
-       "items": {
-        "type": "string",
-        "pattern": "^check:[a-z][a-z0-9-]{0,63}$"
-       },
-       "minItems": 1,
-       "maxItems": 16
-      },
-      "requiredness": {
-       "enum": [
-        "required",
-        "optional",
-        "conditional",
-        "unknown"
-       ]
-      },
-      "condition_ref": {
-       "type": "string",
-       "pattern": "^(check|quality|node):[a-z][a-z0-9-]{0,63}$"
-      }
-     },
-     "required": [
-      "id"
-     ],
-     "additionalProperties": false,
      "allOf": [
       {
        "if": {
         "properties": {
-         "properties": {
-          "requiredness": {
-           "const": "conditional"
-          }
+         "requiredness": {
+          "const": "conditional"
          }
         },
-        "const": "conditional"
+        "required": [
+         "requiredness"
+        ]
+       },
+       "then": {
+        "required": [
+         "condition_ref"
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "artifacts": {
+    "items": {
+     "allOf": [
+      {
+       "if": {
+        "properties": {
+         "requiredness": {
+          "const": "conditional"
+         }
+        },
+        "required": [
+         "requiredness"
+        ]
        },
        "then": {
         "required": [
@@ -1111,6 +960,7 @@ carries = { kind = "path", ref = "plan-doc" }   # ref=grammar.contract_paths 行
   }
  }
 }
+
 ```
 （**分工精確定義（REV2.2.1）**：JSON Schema 面管**形**——type/presence/
 enum/format/bounds/max_len（單欄與同 row 可判者，含 row-local
@@ -1239,3 +1089,15 @@ L5/L6.out 的變體實際被 L7/RC2/L10 先攔）——已全部改造成單規�
 - target-only：57 負例每規則至少一條「只命中本規則」；A4/A5 新增負例均為單發。
 
 架構不動、擴充仍 4、代碼 diff 0、無 RE-PIN、不進 K0。
+
+---
+
+## 20. REV2.2.4 修訂登記（owner brief 12/11 REV2.2.4，三點定點修正）
+
+| # | 問題 | 裁決 | 位置 | 證據性質 |
+|---|---|---|---|---|
+| B1 | K0 批准範圍滯留 A1–A4，§19 裁決 A5/A6 游離於批准鏈外 | **UNIFIED** | §9-K0、§10-A、§11 未變清單三處同步 A1–A6；並註明兩個 A 命名空間（§7=契約法律／§19=設計裁決），K0=全六條 | 範圍漏洞實查 |
+| B2 | §13.4 正文節選仍是破版 `properties.properties`（實產物 REV2.2.3 已修，正文未跟著重生——「檔對≠文對」） | **FIXED** | 節選改由修正後 preview 機械重抽：三處 `if` 皆 `properties+required:[trigger欄]`；對實檔 must-reject 三探針 REJECTED（Schema 本體防堵，Loader 非唯一防線）；生成器註解已定稿投影規則 | VERIFIED（本刀實跑輸出） |
+| B3 | 待批項 E（stability 三態）在 REV2.2.3 正文review中未獲狀態交代 | **RESTORED＋標態** | §10-E 明示「仍待批准」（未裁決未撤回；§5.5/S2「若保留」措辭依賴本項）；建立慣例：待批項只准改狀態、不准靜默消失 | owner 指正＋文本核對（E 條文本原在，缺的是狀態標記） |
+
+範圍：三點定點＋本登記，無其他改動。架構不動、擴充 4、代碼 diff 0、無 RE-PIN、不進 K0。
