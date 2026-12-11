@@ -30,7 +30,7 @@
 import { describe, expect, it } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { RelationsBlock } from "./RunDetail";
+import { RelationsBlock, ProgressStrip } from "./RunDetail";
 import type { RelationEdge, RunDetail } from "../api";
 const fsSpec = "node:fs";
 const fs = (await import(fsSpec)) as unknown as {
@@ -594,5 +594,47 @@ describe("H4 tristate ok chip (source shape)", () => {
     expect(src).toContain('tool.ok === false ? "Failed"');
     expect(src).toContain('"Not observed"');
     expect(src).not.toMatch(/tool\.ok\s*\?\s*"Success"/);   // binary law gone
+  });
+});
+
+// ------------------------------------------------- v0.0.10.3 ProgressStrip
+describe("ProgressStrip (v0.0.10.3)", () => {
+  const phase = (name: string, status: string, workers: string[] = ["main"]) => ({
+    phase: name, status,
+    span: null,
+    instances: workers.map((w) => ({ marker: `${w}#${name}`, skill: name,
+      event_id: `e-${name}`, seq: 0, ts: null, worker_id: w, ordinal: 1 })),
+  });
+  const d = (steps: unknown) => ({
+    run_id: "r1", title: "R", started: null,
+    methodology: "superpowers", recognition: "recognized",
+    stages: [], steps,
+  }) as unknown as RunDetail;
+  const render = (det: RunDetail) =>
+    renderToStaticMarkup(createElement(ProgressStrip, { detail: det }));
+
+  it("mounts ONLY with a declared phase list — no steps key, no strip", () => {
+    expect(render(d(undefined))).toBe("");
+    expect(render(d({ phases: [] }))).toBe("");
+    expect(render(d({ phases: [phase("plan", "done"), phase("review", "running", ["w-rev"]),
+      phase("gate", "unobserved")] }))).toContain('data-testid="progress-strip"');
+  });
+
+  it("counts + now/who + declared-not-observed in one line", () => {
+    const html = render(d({ phases: [
+      phase("brainstorm", "done"), phase("plan", "done"),
+      phase("implement", "running", ["w-impl"]),
+      phase("review", "unobserved"), phase("gate", "unobserved")] }));
+    expect(html).toContain("2/5 phases done");
+    expect(html).toContain("now: implement");
+    expect(html).toContain("implement · w-impl");  // worker attribution visible
+    expect(html).toContain("declared, not yet observed");
+    expect(html).toContain("2 declared");
+    expect(html).not.toMatch(/stalled|idle/);      // no clock, no claim
+  });
+
+  it("failed folds into the count, never into done (law)", () => {
+    const html = render(d({ phases: [phase("a", "done"), phase("b", "failed")] }));
+    expect(html).toContain("1/2 phases done · 1 failed");
   });
 });

@@ -102,6 +102,8 @@ import { redactedExcerpt, redactString } from "../redact";
 import { fullValueTitle } from "../truncate";
 import { recognitionCopy, railRows,
   workerLinkUnconfirmed, WORKER_LINK_UNCONFIRMED_TEXT } from "../stepsModel";
+// v0.0.10.3 progress strip — the recognition dividend in one line.
+import { progressFacts, stallSeconds, wallNow } from "../progressModel";
 import InterpretationPanel from "./InterpretationPanel";
 import SuperpowersWorkflow from "./SuperpowersWorkflow";
 import ArtifactLane from "./ArtifactLane";
@@ -374,6 +376,45 @@ function VerificationTable({ detail }: { detail: RunDetailData }) {
         </table>
       )}
     </section>
+  );
+}
+
+// v0.0.10.3 — the progress strip. One line, mounted at the head of the
+// timeline zone, present IFF a declared phase list exists (recognition
+// dividend; law: unobserved phases are the profile's declaration, never a
+// future claim; failed never folds into done — statuses consumed verbatim).
+export function ProgressStrip({ detail }: { detail: RunDetailData }) {
+  const prog = progressFacts(railRows(detail));
+  if (!prog) return null;
+  const live = deriveRunStatus(detail) === "running";
+  const idle = live ? stallSeconds(prog.lastActivity, wallNow()) : null;
+  return (
+    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 mt-1"
+         data-testid="progress-strip">
+      <b className="text-sm" data-testid="progress-count">
+        {prog.done}/{prog.total} phases done
+        {prog.failed > 0 && ` · ${prog.failed} failed`}
+        {prog.unknown > 0 && ` · ${prog.unknown} unconfirmed`}
+      </b>
+      {prog.running.map((r) => (
+        <span key={r.phase} className="chip" data-testid="progress-now">
+          now: {r.phase}{r.workers.length > 0 && ` · ${r.workers.join(", ")}`}
+        </span>
+      ))}
+      {prog.unobserved.length > 0 && (
+        <span className="ds-small text-ink-soft" data-testid="progress-declared">
+          {prog.unobserved.length} declared, not yet observed: {prog.unobserved.join(", ")}
+        </span>
+      )}
+      {idle !== null && idle >= 300 && (
+        <span className="ds-small text-warning" data-testid="progress-idle">
+          no event for {idle >= 3600 ? `${Math.floor(idle / 3600)}h ` : ""}{Math.max(1, Math.round((idle % 3600) / 60))}m
+        </span>
+      )}
+      {live && idle === null && (
+        <span className="ds-small text-ink-soft">last activity: time not provided</span>
+      )}
+    </div>
   );
 }
 
@@ -896,6 +937,7 @@ export default function RunDetail({ runId, invalidateSignal, datasourceEndpoint 
               <span className="ds-kpi-label">Workflow timeline</span>
               <span className="ds-small ml-auto">width = elapsed · top track: run · bottom: stages · click a stage to filter events</span>
             </div>
+            <ProgressStrip detail={detail} />
             {!rail && workerLinkUnconfirmed(detail) && (
               <p className="text-xs text-ink" data-testid="worker-link-note">
                 {WORKER_LINK_UNCONFIRMED_TEXT}
