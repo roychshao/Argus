@@ -50,3 +50,14 @@
 - opencc 繁檢：残余仅法律用法「准」與「下游」之游（正體）
 - 全量 pytest：本 tree 無代碼改動，沿 used tip 1257P+1S（下腿於 commit 後復跑）
 - committed-state 復跑：首跑 3F+27E 系 /tmp 剛被 chromium 繪圖填滿之抖動；**復跑 1258 passed（全綠）**，nameset 與基線相同
+
+## REV2.2.1 閘（12/11，一致性收口）
+- 代碼 diff：0（docs/evidence only；無 RE-PIN）
+- 覆蓋儀重寫：規則 id 全表化 **26 條**×（正例構造＋must-fail 變體）＝
+  **46 負例全抓＋正例 0 違規**（coverage-matrix.txt＝儀原始輸出）
+- 儀自身缺陷被抓並修復（誠實登記）：RC2「gate 出邊缺 on=」死條件（負例
+  曾由 L6.out 頂數＝假覆蓋）、allidx kind/slot 鍵倒置
+- tomllib：PASS；§8/§13.4/roster 三處同體（指針裸名/引用 kind:id）
+- opencc：残「准」（法律用法）「下游」之游（正體），他處零簡
+- §1–§16 全文一致性復核：混寫 9 處定形、presence 跨 row 宣稱 3 處收編 RC、
+  影子面/beta/requirements 再掃零殘留

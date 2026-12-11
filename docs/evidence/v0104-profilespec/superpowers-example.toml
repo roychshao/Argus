@@ -10,7 +10,7 @@ description = "Skill-driven development: design -> plan -> setup -> TDD -> revie
 purpose = "把 agent 開發過程變成可審計的工程流程"
 applicability = ["多步驟軟體開發", "需要 review/gate 的交付"]
 groups = ["bootstrap", "meta"]
-view_hints = [{ lane_by = "worker", layout = "dag", emphasize = ["node:implement", "node:review-gate"] }]
+view_hints = [{ lane_by = "worker", layout = "dag", emphasize = ["implement", "review-gate"] }]
 
 [meta.provenance]
 generated_by = "hand-ported"
@@ -150,32 +150,32 @@ on = "fail"
 
 [[workflow.artifacts]]
 id = "plan-doc"
-node = "node:plan"
+node = "plan"
 requiredness = "conditional"
 condition_ref = "node:setup"
 carries = { kind = "path", ref = "plan-doc" }
 
 [[workflow.artifacts]]
 id = "ledger"
-node = "node:implement"
+node = "implement"
 requiredness = "required"
 carries = { kind = "line", ref = "ledger-lines" }
 
 [[workflow.artifacts]]
 id = "board-run"
-node = "node:verify-gate"
+node = "verify-gate"
 requiredness = "required"
 carries = { kind = "check", ref = "pytest-board" }
 
 [[workflow.artifacts]]
 id = "blade-commit"
-node = "node:finish"
+node = "finish"
 requiredness = "required"
 carries = { kind = "claim", ref = "commit" }
 
 [[workflow.artifacts]]
 id = "run-report"
-node = "node:finish"
+node = "finish"
 requiredness = "optional"
 carries = { kind = "event", ref = "report" }
 
