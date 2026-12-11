@@ -1,21 +1,18 @@
-<meta charset="utf-8"><style>body{font:14px/1.7 "Noto Sans CJK TC",sans-serif;background:#f6efe6;color:#282522;padding:34px;max-width:900px}
-h1{font-size:21px} b.t{color:#a65e36} li{margin:4px 0}</style>
-<h1>Profile Specification v1 — 一頁总裁決</h1>
-<p><b class="t">裁決：SUFFICIENT-WITH-EXTENSION(4)</b>——六區塊 Profile 系統（profiles/__init__.py:119-194）已承載 brief 十項的絕大部分；主調是<b>外部化現有結構，不發明新架構</b>。</p>
+<!doctype html><html><head><meta charset="utf-8"><style>
+body{background:#0d1117;color:#e6edf3;font-family:-apple-system,'Noto Sans TC',sans-serif;padding:44px 54px;font-size:15px;line-height:1.7}
+h1{color:#79c0ff;font-size:27px;border-bottom:2px solid #30363d;padding-bottom:10px}
+.k{display:inline-block;background:#161b22;border:1px solid #30363d;border-radius:8px;padding:3px 12px;margin:4px 6px 4px 0;color:#7ee787;font-size:13px}
+.warn{background:#161b22;border-left:4px solid #f85149;padding:10px 16px;margin:14px 0;color:#ffa198}
+.ok{color:#7ee787} li{margin:6px 0} strong{color:#ffdf7e}
+</style></head><body>
+<h1>Profile Specification v1 — REV2.1（最終輪）</h1>
+<p><span class="k">架構不動</span><span class="k">六區塊 TOML</span><span class="k">E1–E4＝4</span><span class="k">代碼 diff 0</span><span class="k">不進 K0</span></p>
 <ul>
-<li><b>責任重切</b>：客戶端模型 Understand・Name・Author；Argus Validate・Match・Observe・Verify。名字回語義面，結構簽名降為結構同一性（你對 FIT-DON'T-NAME 的修正照辦）。</li>
-<li><b>格式定案 TOML</b>（declared.toml 先例、stdlib tomllib、註冊即 lint 語義原樣）；JSON Schema 只當生成器契約面。</li>
-<li><b>核心新譜只有一個</b>：workflow 型別邊（sequential/parallel/branch/retry/rollback/gate + DAG 圖律 G1-G5）——並行/分支/循環/回退自此可宣告、可繪製；條件一律引用行 id，自由文字禁當依賴承載。</li>
-<li><b>UI 由資料驅動</b>：激活死欄位 view_hints；前端 11 處 superpowers 硬編碼逐點裁決（remove/replace/move/freeze-then-retire）；三張臉（DAG/進度/泳道）零方法論字彙。</li>
-<li><b>誠實三閘</b>：候選態用既有 stability 詞表（development 檔不進辨識讀路）；authored_from_run 永不計入印證；升級 beta 需一次「非生成 run」命中＋人工簽核。</li>
-<li><b>需 owner 簽的法律修訂 4 條</b>（A1 承載裁決、A3 辨識橋選項 b、A4 宣告面 confidence 禁令、A2 屬確認性質）；現行紅線與 golden 全數零動（E1-E3 dark 證明腿：空目錄 digest byte-equal）。</li>
-<li><b>分刀 7 支，按風險排序</b>：K1 辨識橋（最凍表面先行）→ K2 槽位 → K3 匯入門 → K4 wire+RE-PIN → K5 UI → K6 forge skill。明確不做清單在 §9。</li>
+<li><strong class="ok">§5.5 矛盾清除</strong>：REV1 影子面/UI candidate 卡殘塊刪除；三階段統一（評估報告→辨識→promotion），詞表更正 <code>beta</code>→<code>candidate/development/stable</code>（代碼實物）。</li>
+<li><strong class="ok">FIELD_DOMAINS 單源成文</strong>：新 §6.1 生成鏈（→_ROW_SLOTS/_REGEX_SLOTS/JSON Schema/Prompt＋等值釘）與六區塊逐欄 roster；下游手寫值域＝違反單源，機檢。</li>
+<li><strong class="ok">carries 一種表形</strong> <code>{kind, ref}</code>；requirements 槽廢止 → node.requiredness＋新律 L7'（optional 非割點）。</li>
+<li><strong class="ok">範例機器驗證</strong>：tomllib＋134 項 schema/L1–L9/T1–T3 檢查 PASS（實跑抓到兩個靜語法錯——人工自查作廢是正確要求）。</li>
+<li><strong class="ok">指紋授權改行級證據（S6）</strong>：批量批准≠逐條授權；superpowers 行級機械證據實查存在（port 標注＋wire golden）；kanban 拿不出同款證據就降 development，不佔 stable。</li>
 </ul>
-<p style="border-top:2px solid #a65e36;padding-top:10px;margin-top:14px"><b class="t">REV1（12/11 修訂）五項全落地、零新擴充</b>：
-R1 循環死結以「Candidate Evaluation 寄生 §18 影子面」解開（發現現成引擎，不發新機制）；
-R2 引用紀律統一（顯式 id、kind:id、刪同物兩名的 workflow.verification 槽——v0 自相矛盾如實認帳）；
-R3 圖律展開 L1–L9＋終止律 T1–T3（一 fork 一 join、後向邊不計可達、宣告不保收斂、completion 不合成單一判定）；
-R4 指紋來源必標＋影子隔離＋行級簽核（想像指紋無合法出生路徑）；
-R5 Prompt/TOML/lint 三份視圖同源=_ROW_SLOTS 機器生成鏈，schema 屬 docs 資產零 RE-PIN。擴充計數仍＝4。</p>
-<p style="border-top:2px solid #a65e36;padding-top:10px"><b class="t">REV2（五項修正＋值域契約）要點</b>：範例全圖重構過 L1-L9（review/verify 改判 gate，retry/rollback 的源必須是閘門——律不為範例低頭）；指紋三欄統一（source/cite/reviewed_by），hand-ported 走「事實回填」不走例外；REV1 的「candidate 寄生 §18 平行面」經代碼實查<b>證偽</b>（該面不讀指紋、渲染指紋命中踩紅線），承載體改為離線 profile-evaluate 工具＋報告檔簽核——產品面對 candidate 全盲，比 REV1 更嚴；artifact 識別收攏為 carries 六值（grammar 五族＋artifact 事件，零新語法源）；同源契約修正：_ROW_SLOTS 只蓋三區塊、enum/型別四散——E2 新立 FIELD_DOMAINS 一張表為唯一源，舊表降為派生視圖；Entry Value Constraints 成文為 §13（值域四元組／三態 unknown／六層驗證序，全長在 E1/E2 上）。擴充計數仍＝4，代碼 diff＝0。</p>
-<p>全文＝docs/architecture/profile-specification-v1.md（208 行）；基線 eaca53a：golden 44 腿 SHA 1f41b393…、full 1257P+1S、簡字掃描 0。</p>
+<div class="warn">待批 E（新）：development 過渡態保留與否（三態 vs 兩跳）。其餘＝A–D（§10）。本刀止於設計，等 owner 審查後才排 K0。</div>
+</body></html>

@@ -33,3 +33,11 @@
   fixed: §3 edge example contradicted REV2-L4 (retry source not a gate) ->
   gate-anchored; ghost cite §7-A5 -> A4; 单调/来/经/准 family wording.
 - extensions 4 -> 4. No code, no RE-PIN, K0 not entered. Awaiting owner.
+
+## REV2.1 閘（12/11 最終輪，docs-only）
+- 代碼 diff：**0**（git status 僅 docs/evidence 八檔；無 RE-PIN，sha 未動）
+- 全量 pytest（pre-commit tree==本 commit tree）：**1257 passed, 1 skipped** (54.7s)
+- golden/contract pin legs：20 passed
+- `gen_example.py` → `tomllib` 解析 **OK**；`validate_example.py`：**PASS 134 checks**（roster+L1–L9+L7'+T1–T3+V 層）
+- opencc 繁檢：残余仅「准」字（正体法律用法）；beta 誤記已全文更正/登記（§5.5、§15-M1）
+- 實跑抓到的真錯（證明機器驗證非形式）：(1) 標頭同行內聯鍵=非法 TOML；(2) setup optional 的 requirements 槽雙源 → L7' 收斂

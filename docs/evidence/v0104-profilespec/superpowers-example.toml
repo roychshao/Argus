@@ -1,0 +1,192 @@
+# superpowers Profile — Profile-Spec v1 TOML, REV2.1 normative example.
+# Machine-checked by validate_example.py (tomllib + roster + L1-L9/T1-T3).
+
+[meta]
+version = 2
+id = "superpowers"
+stability = "stable"
+display_name = "Superpowers"
+description = "Skill-driven development: design -> plan -> setup -> TDD -> review -> verification -> finish."
+purpose = "把 agent 開發過程變成可審計的工程流程"
+applicability = ["多步驟軟體開發", "需要 review/gate 的交付"]
+groups = ["bootstrap", "meta"]
+view_hints = [{ lane_by = "worker", layout = "dag", emphasize = ["implement", "review-gate"] }]
+
+[meta.provenance]
+generated_by = "hand-ported"
+approved_by = ["owner「把 superpowers 做出來再跟原版對照」12/07"]
+
+[identity]
+version = 1
+declared_ok = true
+
+[[identity.fingerprints]]
+pattern = '''(?i)skill_view\("superpowers:|superpowers:[a-z-]+'''
+cite = "argus/adapters/superpowers.py:42@14c58b5"
+source = "human-provided"
+proof = ["docs/evidence/v010-m2/GOLDEN.sha256 (verbatim-move byte proof)", "argus/profiles/superpowers.py:13 (row provenance stamp)"]
+
+[grammar]
+[[grammar.contract_paths]]
+id = "plan-doc"
+pattern = "docs/superpowers/plans/"
+cite = "argus/evidence_grammar.py:102 (SDD_PLAN_ROOT)"
+
+[[grammar.lines]]
+id = "ledger-lines"
+kind = "task-complete"
+pattern = '''Task\s+\d+:\s*complete\b'''
+cite = "argus/evidence_grammar.py:166 (LEDGER_LINES task-complete)"
+
+[[grammar.claims]]
+id = "commit"
+kind = "task-complete"
+pattern = '''(?i)(git commit|[0-9a-f]{7})'''
+cite = "argus/evidence_grammar.py:470 (CLAIMS)"
+
+[[grammar.checks]]
+id = "pytest-board"
+check = "test"
+tool = "terminal"
+pattern = '''pytest( |$)'''
+requires_zero_failure = true
+cite = "argus/check_grammars.py:201 (CHECK_SUMMARY_GRAMMARS test rows)"
+
+[[grammar.checks]]
+id = "review-verdict"
+check = "review"
+tool = "ledger"
+pattern = '''(?i)verdict: *(approved|changes)'''
+requires_zero_failure = false
+cite = "argus/evidence_grammar.py CLAIMS/R15(2) family"
+
+[workflow]
+[[workflow.nodes]]
+id = "design"
+
+[[workflow.nodes]]
+id = "plan"
+
+[[workflow.nodes]]
+id = "setup"
+requiredness = "optional"
+
+[[workflow.nodes]]
+id = "implement"
+
+[[workflow.nodes]]
+id = "review-gate"
+kind = "gate"
+check_ref = ["check:review-verdict"]
+
+[[workflow.nodes]]
+id = "verify-gate"
+kind = "gate"
+check_ref = ["check:pytest-board"]
+
+[[workflow.nodes]]
+id = "finish"
+
+[[workflow.edges]]
+from = "design"
+to = "plan"
+kind = "sequential"
+
+[[workflow.edges]]
+from = "plan"
+to = "setup"
+kind = "sequential"
+
+[[workflow.edges]]
+from = "plan"
+to = "implement"
+kind = "sequential"
+
+[[workflow.edges]]
+from = "setup"
+to = "implement"
+kind = "sequential"
+
+[[workflow.edges]]
+from = "implement"
+to = "review-gate"
+kind = "sequential"
+
+[[workflow.edges]]
+from = "review-gate"
+to = "verify-gate"
+kind = "sequential"
+on = "pass"
+
+[[workflow.edges]]
+from = "review-gate"
+to = "implement"
+kind = "retry"
+on = "fail"
+
+[[workflow.edges]]
+from = "verify-gate"
+to = "finish"
+kind = "sequential"
+on = "pass"
+
+[[workflow.edges]]
+from = "verify-gate"
+to = "implement"
+kind = "rollback"
+on = "fail"
+
+[[workflow.artifacts]]
+id = "plan-doc"
+node = "plan"
+requiredness = "conditional"
+condition_ref = "node:setup"
+carries = { kind = "path", ref = "plan-doc" }
+
+[[workflow.artifacts]]
+id = "ledger"
+node = "implement"
+requiredness = "required"
+carries = { kind = "line", ref = "ledger-lines" }
+
+[[workflow.artifacts]]
+id = "board-run"
+node = "verify-gate"
+requiredness = "required"
+carries = { kind = "check", ref = "pytest-board" }
+
+[[workflow.artifacts]]
+id = "blade-commit"
+node = "finish"
+requiredness = "required"
+carries = { kind = "claim", ref = "commit" }
+
+[[workflow.quality]]
+id = "gold-law"
+statement = "gold 絕不規則自輸出"
+enforced_by = "check:review-verdict"
+
+[[workflow.quality]]
+id = "rerun-law"
+statement = "每刀 committed-state 復跑"
+
+[[workflow.roles]]
+role = "implementer"
+tools = ["terminal", "patch", "write_file"]
+
+[[workflow.roles]]
+role = "reviewer"
+tools = ["read_file"]
+
+[workflow.completion]
+requires = ["artifact:ledger", "artifact:board-run", "artifact:blade-commit"]
+
+[conformance]
+version = 1
+pins = []
+counterexamples = []
+provenance = "M2 port: rows extracted with zero restated values (semantic-pipeline §20); register replayed byte-identical."
+
+[gating]
+version = 1
+observation_gate = "identity_scoped"
