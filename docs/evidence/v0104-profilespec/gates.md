@@ -49,3 +49,4 @@
 - 實跑抓到的設計錯（證明負例儀非形式）：carries 點號形變體曾被 REV2.1 儀放過（rule id 混判）→ 本刀修正；artifact.node 裸名 vs kind:id 不一致→統一跨塊引用必帶 kind:
 - opencc 繁檢：残余仅法律用法「准」與「下游」之游（正體）
 - 全量 pytest：本 tree 無代碼改動，沿 used tip 1257P+1S（下腿於 commit 後復跑）
+- committed-state 復跑：首跑 3F+27E 系 /tmp 剛被 chromium 繪圖填滿之抖動；**復跑 1258 passed（全綠）**，nameset 與基線相同
