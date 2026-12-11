@@ -822,3 +822,44 @@ declined).
 - **H7 recognition 值域補記**：§10 表之「四態」為初稿；v0.0.7.1 T1/C4（R13）已
   加入 `ambiguous` 為實際第五態（`conflicts` 非空時先於 `recognized` 判）。
   本條為文檔追碼，表格本體依 §1–§21 verbatim 紀律不改，判讀以本條為準。
+
+## 23. §Workflow-Profile-Spec — externalizable workflow profiles: TOML carrier through the registration gate, and the client-agent forge skill (Profile Spec blade, OWNER-approved 2026-12-12; §1–§22 verbatim untouched, this section is pure addition)
+
+**承載外部化律（A1——§19 承載修訂）.** The §19 six-block Profile system
+(`meta`/`identity`/`grammar`/`workflow`/`conformance`/`gating`, each independently
+versioned) is no longer carrier-exclusive pure Python. **純 Python 承載為內建
+Profile 之形態；外部作者存在後，資料檔（TOML）經既有註冊門匯入——「註冊即 lint、
+零 runtime validator」語義原樣保持.** §19 本體逐字不動（additive-append 律）；本
+§23 即承載修訂登記處（§22 先例形）。live table 仍是 `argus.profiles.PROFILES`
+——內建與匯入 Profile 同落那一張表；第二個 profile store 仍禁止（§4.2
+single-adaptation-point law）。
+
+**Loader 位置（A2——裁決確認，無文字改動）.** TOML loader 為非葉後端模組
+（`argus/backend/profile_files.py`）＋import-profile 工具；葉目錄 `argus/profiles/`
+的 stdlib-only 帽維持。import-direction／AST 釘自動滿足。
+
+**辨識橋（A3——E4 走選項 b）.** 外部 Profile 指紋經 registry→FINGERPRINTS 派生＋
+stability 閘達 identity 面（§21.3 選項 b——必選解，否則 §5 候態無處擱置）。roster
+釘 `test_extensibility_fake_runtime.py:181/:377` 依 RE-PIN 程序換形為
+`⊇ {"superpowers"}`＋stability 閘腿。
+
+**宣告面誠實（A4——新紅線句）.** Profile 宣告面同受 confidence 禁令——與觀測面
+一致（§3）：Profile 任何處不得有 confidence／擬合分數。登記為條文一句，防後續刀走樣。
+
+**設計裁決登記（A5/A6）.** A5——L10 跳過菱形局部拓撲定稿（D(u,m,t) 五元組條件＋
+六種紅形枚舉；三條 target-only 負例；過律自我加嚴的 RC2.fail 撤回，規則計數
+29→28，如實登記）。A6——格式別名表 11 別名（ID/REF/RE/TOOLNAME/FAMILY/PROOFREF/
+DPROSE/PROSE(n)/PATHIDX/TESTID/ENUM）為 roster 格式／長度欄唯一來源，禁止散落正則。
+
+**forge skill（K6）— client-agent 自動擷取，OWNER 2026-12-12.** 一個
+`argus-profile-forge` skill 讓任何 client agent 在開發時把自身 workflow 擷取成
+Profile：agent 檢查 Argus 是否 enabled；是則把 workflow 寫成 TOML Profile、經註冊
+門匯入。skill 的 prompt 由 Profile JSON Schema **生成**（單源 FIELD_DOMAINS →
+schema → prompt；人不手抄值域），故 skill 與 schema 不會脫節。此自動觸發裁決覆蓋
+§10-C「零擬合時問一次」推薦項；Profile 重用／client 端保存由實作側決定。
+
+**未變.** 六區塊 roster、可缺席／各自獨立版本化律、TOML 定案、E1–E4 名與邊界、
+註冊即 lint／零 runtime validator、以及反範圍蠕變清單（無 profile marketplace／
+簽名分發／runtime schema validator／confidence 分數）全部照舊。完整規範文字：
+`docs/architecture/profile-specification-v1.md`（REV2.2.4）；機器證據：
+`docs/evidence/v0104-profilespec/`。
