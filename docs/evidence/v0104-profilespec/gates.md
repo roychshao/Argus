@@ -41,3 +41,11 @@
 - `gen_example.py` → `tomllib` 解析 **OK**；`validate_example.py`：**PASS 134 checks**（roster+L1–L9+L7'+T1–T3+V 層）
 - opencc 繁檢：残余仅「准」字（正体法律用法）；beta 誤記已全文更正/登記（§5.5、§15-M1）
 - 實跑抓到的真錯（證明機器驗證非形式）：(1) 標頭同行內聯鍵=非法 TOML；(2) setup optional 的 requirements 槽雙源 → L7' 收斂
+
+## REV2.2 閘（12/11，design-only）
+- 代碼 diff：**0**（僅 docs/evidence；無 RE-PIN）
+- 規則覆蓋儀 `validate_example.py`：**正例 0 違規＋負例 21/21 caught**（SPEC-CONSISTENCY PASS；每條 V/L/S 規則一 must-fail 變體，取代 REV2.1「134 checks」範例自查）
+- tomllib：PASS（gen_example.py 再生成，§8 嵌入檔逐字同構）
+- 實跑抓到的設計錯（證明負例儀非形式）：carries 點號形變體曾被 REV2.1 儀放過（rule id 混判）→ 本刀修正；artifact.node 裸名 vs kind:id 不一致→統一跨塊引用必帶 kind:
+- opencc 繁檢：残余仅法律用法「准」與「下游」之游（正體）
+- 全量 pytest：本 tree 無代碼改動，沿 used tip 1257P+1S（下腿於 commit 後復跑）

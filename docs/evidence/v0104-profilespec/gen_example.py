@@ -19,7 +19,7 @@ a('description = "Skill-driven development: design -> plan -> setup -> TDD -> re
 a('purpose = "把 agent 開發過程變成可審計的工程流程"')
 a('applicability = ["多步驟軟體開發", "需要 review/gate 的交付"]')
 a('groups = ["bootstrap", "meta"]')
-a('view_hints = [{ lane_by = "worker", layout = "dag", emphasize = ["implement", "review-gate"] }]')
+a('view_hints = [{ lane_by = "worker", layout = "dag", emphasize = ["node:implement", "node:review-gate"] }]')
 a()
 a("[meta.provenance]")
 a('generated_by = "hand-ported"')
@@ -30,6 +30,7 @@ a("version = 1")
 a("declared_ok = true")
 a()
 a("[[identity.fingerprints]]")
+a('id = "skill-view-hit"')
 a("pattern = " + Q3 + r'''(?i)skill_view\("superpowers:|superpowers:[a-z-]+''' + Q3)
 a('cite = "argus/adapters/superpowers.py:42@14c58b5"')
 a('source = "human-provided"')
@@ -53,6 +54,12 @@ a('kind = "task-complete"')
 a("pattern = " + Q3 + "(?i)(git commit|[0-9a-f]" + "{7})" + Q3)
 a('cite = "argus/evidence_grammar.py:470 (CLAIMS)"')
 a()
+a("[[grammar.scripts]]")
+a('id = "task-done"')
+a('name = "task-done"')
+a("invoke_pattern = " + Q3 + r"(?:^|[;&|]\s*)(?:(?:bash|sh|zsh|python3?|uv run)\s+)?(?:[\w./-]*/)?task\-done(?:\.sh)?\b" + Q3)
+a('cite = "argus/profiles/superpowers.py _SCRIPT_ROWS（verbatim row）"')
+a()
 a("[[grammar.checks]]")
 a('id = "pytest-board"')
 a('check = "test"')
@@ -70,17 +77,23 @@ a("requires_zero_failure = false")
 a('cite = "argus/evidence_grammar.py CLAIMS/R15(2) family"')
 a()
 a("[workflow]")
-NODES = [("design",), ("plan",), ("setup", "optional"), ("implement",),
-         ("review-gate", None, "gate", "check:review-verdict"),
-         ("verify-gate", None, "gate", "check:pytest-board"), ("finish",)]
-for spec in NODES:
+NODES = [  # (id, requiredness, kind, done_when[], purpose, check_ref[])
+    ("design", None, None, [], "拿出可被否決的形態", []),
+    ("plan", None, None, [], "切成可執行的刀", []),
+    ("setup", "optional", None, [], "把可重復的環境步驟固化", []),
+    ("implement", None, None, ["artifact:ledger"], None, []),
+    ("review-gate", None, "gate", [], None, ["check:review-verdict"]),
+    ("verify-gate", None, "gate", [], None, ["check:pytest-board"]),
+    ("finish", None, None, ["artifact:blade-commit"], None, []),
+]
+for nid, req, kind, done, purpose, crefs in NODES:
     a("[[workflow.nodes]]")
-    a('id = "%s"' % spec[0])
-    if len(spec) > 1 and spec[1]:
-        a('requiredness = "%s"' % spec[1])
-    if len(spec) > 2 and spec[2]:
-        a('kind = "%s"' % spec[2])
-        a('check_ref = ["%s"]' % spec[3])
+    a('id = "%s"' % nid)
+    if kind: a('kind = "%s"' % kind)
+    if req: a('requiredness = "%s"' % req)
+    if purpose: a('purpose = "%s"' % purpose)
+    if done: a("done_when = [%s]" % ", ".join('"%s"' % x for x in done))
+    if crefs: a("check_ref = [%s]" % ", ".join('"%s"' % x for x in crefs))
     a()
 EDGES = [
     ("design", "plan", "sequential", None, None),
@@ -107,10 +120,11 @@ ARTS = [
     ("board-run", "verify-gate", "required", None, "check", "pytest-board"),
     ("blade-commit", "finish", "required", None, "claim", "commit"),
 ]
+ARTS.append(("run-report", "finish", "optional", None, "event", "report"))
 for aid, node, req, cond, ck, ref in ARTS:
     a("[[workflow.artifacts]]")
     a('id = "%s"' % aid)
-    a('node = "%s"' % node)
+    a('node = "node:%s"' % node)
     a('requiredness = "%s"' % req)
     if cond: a('condition_ref = "%s"' % cond)
     a('carries = { kind = "%s", ref = "%s" }' % (ck, ref))

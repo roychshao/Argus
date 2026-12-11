@@ -24,7 +24,7 @@ brief 十項中的絕大部分；需要且只需要四個擴充（§6 E1–E4）
 |---|---|---|
 | 1 Identity（名稱/描述/目的/適用情境） | `MetaBlock.display_name/labels`（:126-127）；名字語義在 §3 open-string methodology＋§21.1「names live in runtime map」 | **extend meta v2**：+`description, purpose, applicability[]`（純陳述欄，永不進 matcher——§20 runtime-neutrality law :708-729） |
 | 2 Structure（階段/順序/依賴/分支/循環/回退） | `WorkflowBlock.phases/phase_order`（:157-159）＋觀測面 `order_notes`（steps.py:115）＝**只有線性序** | **extend workflow v2**：`nodes[]`（含 `requiredness` 欄——REV2.1 起 optionality 住節點，`requirements` 槽廢止）＋型別化 `edges[]`（§3）——本設計最大的新槽 |
-| 3 Steps（目的/行為/輸入/輸出/完成條件） | `skill_steps` 描述符（StepLayer：step_id/title/status/evidence/observable，openapi :2261-2310） | **extend**：step 行 +`purpose?`、+`done_when`（引用 check/artifact 的 `kind:id`，不寫自由文字條件——REV1-R2 形） |
+| 3 Steps（目的/行為/輸入/輸出/完成條件） | **宣告面**：`WorkflowBlock.skill_steps`（v1 碼現物，dict step_id→descriptor）；**觀測面**：StepLayer（openapi :2261-2310） | **REV2.2 承載裁決**：Step 的正式宣告承載 = **`workflow.nodes[kind=task]`**（+`purpose?` prose≤300 D-plane、+`done_when[]` 引用 `artifact:*`/`check:*`——不寫自由文字條件）。輸入/輸出**不設欄位**：輸入=入邊與上游 artifacts、輸出=該節點的 `workflow.artifacts[].node` 反向鍵——另設欄位即第二事實源。`skill_steps` 降為 **v1 遺留槽**（v2 檔禁用，§6.1 括注）；觀測面 StepLayer **一字不動**（它是 run 的投影，不是宣告）。§1/§6.1 roster/§8 範例/UI 投影四處自此同一個 step 概念 |
 | 4 Artifacts（檔案/內容/用途/必要性） | 觀測面 `grammar.contract_paths`（路徑即認，§15 :341「未列路徑＝不認」）；期待面**無槽** | **add workflow.artifacts 槽**：行＝{id, node?, path→grammar.path id, purpose?, requiredness}——**引用 grammar path 行 id，不重複 pattern**（X1 反重複釘；REV1-R2 統一形） |
 | 5 Verification（驗證方式/通過條件/證據） | `grammar.checks`（含 `requires_zero_failure`，:150）＋讀面 `verifications` | **extend checks 行**：+`id`、+`node?`（錨到節點）；**期待面不再另立 verification 槽**（REV1-R2：v0 的 workflow.verification 與 grammar.checks 是同物兩名，消歧收攏到 grammar 側） |
 | 6 Quality Criteria | 無第一級槽；最接近＝checks＋claims 行 | **add（刻意最小）**：`quality[]` 行＝{statement（陳述）, enforced_by?→check/claim 行 id}；**無 enforced_by 者 UI 必須如實標 `unspecified`**——品質標準不許假裝有機械檢查 |
@@ -56,15 +56,19 @@ regex 標記在**第二張表** `_REGEX_SLOTS`（:105-114）。以現狀直接�
   `_REGEX_SLOTS` 由它**派生**（K2 重構，lint 行為逐字不變＋等值釘）；
   schema 生成器與等值釘都只讀 `FIELD_DOMAINS`——同源宣稱自此**為真**，
   因為它是一張表而不是一句話。
-- `scripts/gen_profile_schema.py`（K2 資產，docs/script 非紅線）從
-  `_ROW_SLOTS`＋槽型註解**機器生成** `docs/schema/profile-spec-v1.json`
-  （JSON Schema draft 2020-12；TOML↔JSON 映射表寫進 schema 頂部
-  `x-toml-mapping`：array of tables→rows、缺席→unspecified）；
+- `scripts/gen_profile_schema.py`（K2 資產，docs/script 非紅線）**只讀
+  FIELD_DOMAINS** 機器生成 `docs/schema/profile-spec-v1.json`（JSON Schema
+  draft 2020-12；TOML↔JSON 映射表寫進 schema 頂部 `x-toml-mapping`：
+  array of tables→rows、缺席→unspecified）。**REV2.2：生成鏈的每個下游
+  （lint、schema、prompt）的唯一輸入都是 FIELD_DOMAINS 本體**——
+  `_ROW_SLOTS`/`_REGEX_SLOTS` 是它的派生視圖（K2 起由表長出，不再是源）；
+  任何「schema 從 _ROW_SLOTS＋註解生成」的舊表述自本節起作廢。
 - forge 的 prompt 由該 schema 文件生成（人不手抄）；TOML 驗證=既有
   validate()（不動）。
-- **等值釘**：一支 pytest leg 雙向比對 schema 的 required/optional 全集
-  vs `_ROW_SLOTS`——兩邊漂移即紅。schema 是 docs 資產：**零 wire、零
-  openapi、零 RE-PIN**（本刀與全部後續刀皆然）。
+- **等值釘（三腿，REV2.2 定稿）**：(a) 派生 `_ROW_SLOTS`/`_REGEX_SLOTS` ==
+  現行手寫表（K2 重構前後逐字等）；(b) 生成 schema 的 required/enum/format
+  全集 == FIELD_DOMAINS 逐條投影；(c) 生成 prompt 的值域字串 == schema 同欄。
+  任何一腿漂移即紅。schema 是 docs 資產：**零 wire、零 openapi、零 RE-PIN**。
 | 自創 DSL | ❌ 第二語法＝第二事實源（§19:591-592 禁第二 store 的同型罪）。 |
 | YAML | ❌ 需 PyYAML 入後端執行期路徑，且語法歧視（tab/anchor）不利安全——放棄 |
 
@@ -72,25 +76,71 @@ regex 標記在**第二張表** `_REGEX_SLOTS`（:105-114）。以現狀直接�
 
 ## 3. Workflow Representation——型別邊（本設計的核心新譜）
 
-**§3.0 引用紀律（REV1-R2）**：凡可被引用的宣告行必須自帶 `id`
-（`^[a-z][a-z0-9-]*$`，檔內唯一，lint 強制）；引用一律寫成
-`<kind>:<id>`，kind 封閉集 = {node, edge, artifact, check, claim, path,
-quality}（path=grammar.contract_paths 行）。grammar 各行新增可選 `id`
-槽（屬 E2 的槽位細節，非新擴充）。**禁自動序號 id**：加行會平移序號、
-默改引用——這是簽名/釘值系統的老教訓。任何指向無 id 行的引用在載入
-期即紅。
+**§3.0 引用紀律（REV2.2 定稿——取代 REV1-R2）**：
+
+- **可引用行必帶必填 `id`**（`^[a-z][a-z0-9-]*$`，檔內全域唯一——跨槽
+  共一個命名空間？否：**槽內唯一＋kind 前綴消歧**）。**禁自動序號 id**
+  （加行平移序號＝默改引用）。v2 TOML 檔中「可被引用但 id 缺席」＝載入紅。
+- **引用文法** `<kind>:<id>`，kind 封閉集 = **{node, artifact, check,
+  claim, path, line, script, quality, fingerprint, event}**（REV2.1 缺
+  line/script/fingerprint，REV2.2 補齊；`edge` **移除**——沒有任何引用
+  以 edge 為目標，故 edge 不設 id 欄，由 (from,on) 對唯一標識。此即
+  brief 八.的裁決：edge id 不必要，其餘可引用行 id 全數必填）。
+- path=grammar.contract_paths、line=grammar.lines、script=grammar.scripts、
+  claim=grammar.claims、check=grammar.checks、fingerprint=identity.
+  fingerprints、event=EventKind 九值常數（非行 id）。
+- **引用矩陣**（誰能引什麼——Schema/roster/圖律三者同表的三個投影）：
+
+| 引用槽位 | 允許 kind | 目標存在性律 |
+|---|---|---|
+| node.check_ref[] | check | L6：gate ≥1；行必存在 |
+| edge.condition_ref（branch） | check \| quality \| node | L5：值域三元，node: 義=該節點有實例觀察（二值） |
+| artifact.condition_ref（conditional） | check \| quality \| node | 同上（與 branch 同一條件代數，不另造語法） |
+| artifact.carries | {kind=path\|line\|script\|check\|claim\|event, ref} | ref∈該 kind 行 id；event 的 ref∈九值 |
+| completion.requires[] | artifact \| check | L8：行必存在 |
+| quality.enforced_by | check \| claim | 存在即可；無=不強制 |
+| conformance.pins[].grammar_row | path\|line\|script\|check\|claim:<id> | v2 形；v1 碼形 `slot[index]` 見 §6.1 遺留條 |
+| fingerprint.proof[] | 自由字串引用（golden 檔/event id/sha） | 不作圖律檢查，S6 材料 |
+
+**一般 reference 與條件 reference 的分別由此矩陣定義**：條件形只有
+`condition_ref` 一種（branch 與 artifact conditional 共用同一 kind 值域
+{check,quality,node}）；一般 reference 不得冒充條件欄，條件欄不得存自由文字。
 
 `workflow.edges` 行（全部引用同檔節點 id，節點 id 在檔內唯一，lint 強制）：
 
 ```toml
-[[workflow.nodes]]  id = "plan"        # 既有 phases 升格：名稱+描述照舊，+id
-[[workflow.nodes]]  id = "review"
-[[workflow.nodes]]  id = "gate"  kind = "gate"        # 節點型閉集：task|gate|join|fork
-[[workflow.edges]]  from = "plan"   to = "implement"  kind = "sequential"
-[[workflow.edges]]  from = "a"      to = "b"          kind = "parallel"    # 同組並行用 join/fork 節點表達，parallel 僅為同層標記
-[[workflow.edges]]  from = "implement" to = "review"  kind = "branch"  condition_ref = "check:tests-green"   # 條件必須引用 check/quality 行 id，自由文字禁止（brief 二.末條；REV1-R2 引用形）
-[[workflow.edges]]  from = "review-gate" to = "implement"  kind = "retry"  on = "fail"  max_attempts = 3?   # 循環的唯一合法形態：gate 發出的標記邊（REV2-L4）
-[[workflow.edges]]  from = "deploy-gate"  to = "plan"       kind = "rollback" on = "fail"  # 源必須是 gate、目標在前向圖先於源
+# REV2.2：本塊改寫為**合法 TOML**（REV2.1 教訓：標頭同行內聯鍵非法——
+# 舊塊是示意僭越成偽法，作廢）。語義註解移到行上註釋。
+[[workflow.nodes]]
+id = "plan"            # 既有 phases 升格：名稱+描述照舊，+id；kind 預設 task
+[[workflow.nodes]]
+id = "review"
+kind = "gate"          # 節點型閉集：task|gate|join|fork；gate 必帶 check_ref（L6）
+check_ref = ["check:tests-green"]
+[[workflow.edges]]
+from = "plan"
+to = "implement"
+kind = "sequential"
+[[workflow.edges]]
+from = "a"
+to = "b"
+kind = "parallel"      # 同組並行用 fork/join 節點表達（L3），parallel 僅同層標記
+[[workflow.edges]]
+from = "implement"
+to = "review"
+kind = "branch"
+condition_ref = "check:tests-green"   # 條件必引矩陣值域，自由文字禁止（§3.0）
+[[workflow.edges]]
+from = "review"
+to = "implement"
+kind = "retry"
+on = "fail"            # 循環唯一合法形態：gate 出邊＋on=（L4/L6）
+max_attempts = 3       # 界：>=2（1 次重試無意義，寫 1 意圖在別處）
+[[workflow.edges]]
+from = "review"
+to = "plan"
+kind = "rollback"      # 源=gate、目標在前向圖先於源；目標不得是 gate（L4）
+on = "fail"
 ```
 
 **註冊圖律**（lint 期，全在 loader→既有 validate() 門後加函數）。REV1-R3 把
@@ -227,20 +277,25 @@ tone = "ok-first" | "risk-first"     emphasize = [node-id…]
 - **S1 欄位統一（REV2）**：指紋行的來源語義由**三欄合力**定義，無第四形：
   `source ∈ {observed-bytes, human-provided}`（必標，缺＝載入紅）＋
   `cite`（必填非空：observed-bytes→canonical event id 或 artifact 路徑；
-  human-provided→人給出處）＋ `reviewed_by`（**非 candidate 檔必填**，
-  升級時逐條補齊，缺欄＝拒絕升級）。每條指紋行必帶 `source ∈ {observed-bytes,
+  human-provided→人給出處）＋ **授權欄二選一（S6，REV2.2 同步）**：
+  `proof[]`（行級機械證據引用）或 `reviewed_by`（人對該行的明示判斷）——
+  非 candidate 檔每條指紋至少其一，兩者全缺＝拒絕升級（不是缺欄即紅那麼
+  簡單：是「該行無授權證據」，報錯回顯缺的是哪幾行）。每條指紋行必帶
+  `id`（§3.0 可引用性——評估報告按行 id 點名）＋ `source ∈ {observed-bytes,
   human-provided}` ＋ `cite`：observed-bytes 的 cite 必須指向生成 run 的
   canonical event id 或 artifact 路徑（loader 驗 cite 欄非空＋格式；抽樣
   核對屬簽核程序，見 S4）；human-provided 的 cite 記錄人給來源。**模型
   憑想像寫的 pattern 無合法 source 值可填——載入即紅**，從機制上不存在
   「未經核可的候選指紋」的合法出生路徑。
-- **S2 影子隔離**：`stability=development` 檔的指紋只活在影子面（§5.5
-  Candidate Evaluation），經 K1 橋的 stability 閘**結構性進不了** identity
-  面與 §12 tuple——此為 roster 釘可鎖的性質（K1 刀加 no-identity-leak leg：
-  development 檔存在時 FINGERPRINTS 派生集合現行釘完全相同）。
-- **S3 升級逐條簽**：`--approve` 脫 candidate 時 CLI 必須列每條指紋的評估命中
-  樣本（run id＋匹配位元組摘錄）供人判；簽核後 `reviewed_by` 逐條寫入
-  provenance——指紋的授權鏈是**行級**不是檔案級。
+- **S2 隔離（REV2.2——影子面一詞作廢）**：candidate 檔指紋只被離線
+  `profile-evaluate` 讀（§5.5），經 K1 橋的 stability 閘**結構性進不了**
+  identity 面與 §12 tuple——roster 釘可鎖（K1 刀加 no-identity-leak leg：
+  candidate 檔存在時 FINGERPRINTS 派生集合與現行釘完全相同）。development
+  檔（若保留，§10-E）指紋可進辨識但渲染帶過渡徽標。
+- **S3 升級逐條簽**：`--approve` 脫 candidate 時 CLI 必須**逐條列出示數**：
+  該行評估命中樣本（run id＋匹配位元組摘錄，取自評估報告檔）＋該行當前的
+  授權滿足形（`proof[]` 或 `reviewed_by`，S6 二選一）；人判通過後新行的
+  `reviewed_by` 寫入——授權鏈是**行級**不是檔案級。
 - **S4 形態帽**：pattern 長度 ≤512、必過 `re.compile`（既有 lint）、
   cite 存在性——沿用 §4 rule 2 詞表，不加新 validator。
 - **S5 既有檔遷移（REV2.1 重寫——S6 證據法則適用於一切行）**：
@@ -268,57 +323,122 @@ tone = "ok-first" | "risk-first"     emphasize = [node-id…]
 | **E3** | wire 增鍵：`steps.graph`（節點/邊宣告投觀測）＋`profile_meta`（UI 投影所需最小集）——**additive、dark**（無 v2 profile 存在＝鍵缺席＝現行位元組） | openapi＋query.py steps_view | RE-PIN 程序（H4 先例雙側等值證明）；property-roster 釘追加；§12 tuple 絕不入（§11 law） |
 | **E4** | 辨識橋：外部 profile 的指紋可達 identity 面——**既有債務**（§21.3，roster 釘 `set(FINGERPRINTS)=={"superpowers"}` owner-frozen，選項 a/b/c 已備） | `steps.py` 讀閘＋roster 釘 re-pin | 選項 b（registry→FINGERPRINTS 派生＋stability 閘）**是本設計的必選解**，否則 §5 候態無處擱置 |
 
-## 6.1 FIELD_DOMAINS：唯一生成鏈與完整 Entry Roster（REV2.1）
+## 6.1 FIELD_DOMAINS：唯一生成鏈與完整 Entry Roster（REV2.2）
 
 **生成鏈（單源多投影，鏈外無定義）**：
 ```
 FIELD_DOMAINS (argus/profiles/domains.py，新常數表，K2 落地)
-   ├─→ _ROW_SLOTS / _REGEX_SLOTS   （派生視圖；lint 碼改讀派生，行為逐字不變）
-   ├─→ JSON Schema docs/schema/profile-spec-v1.json（gen_profile_schema.py）
+   ├─→ lint（validate() 讀表驅動；_ROW_SLOTS/_REGEX_SLOTS 由表派生）
+   ├─→ JSON Schema docs/schema/profile-spec-v1.json（gen_profile_schema.py，只讀表）
    ├─→ Client Agent Prompt（同 schema 文件渲染，人不手抄值域）
-   └─→ 等值釘（pytest：四端對映一致，漂移即紅）
+   └─→ 等值釘三腿（§2：派生視圖==現行表 / schema==表投影 / prompt==schema）
 ```
-下游**禁止再維護任何形式的表**：任何手寫 dict/枚舉字面量出現於 loader/schema/
-prompt 任一端＝違反單源，K2 的 grep 釘（`forbidden-literal` leg）機檢。
+下游**禁止再維護任何形式的表**。roster 每欄標注**出身**：
+`碼現物`＝本刀代碼實查存在（VERIFIED）；`v2新`＝設計新增（未實作，K2 生效）。
 
-**六區塊完整 Entry Roster**（欄位=類型/必要/值域/格式/界/ref/plane；
-`S`=semantics（可被匹配與圖律讀）`D`=display（只呈現，永不匹配））：
+**型別系統（正式定義——presence 規則與 value_domain 規則分離）**：
 
-| block.slot | key | type | req | values/format | plane |
+| primitive | 語義 | value_domain 承載形 |
+|---|---|---|
+| `str` | 機器名（id/name/family） | `format`（正則必填）＋`max_len` |
+| `regex` | Python re 形 | 必過 `re.compile`＋`max_len=512` |
+| `int` | 整數 | `bounds [min,max]`（必填，含 version=1..N） |
+| `bool` | 布林 | —（無第三態：unknown 用鍵缺席） |
+| `enum` | 封閉值集 | `values`（**必逐值列舉，禁引外部表名**） |
+| `ref` | 引用 `<kind>:<id>` | `targets`（§3.0 矩陣列允許 kind＋存在性律） |
+| `prose` | 人讀文字（永不進匹配） | `max_len`（必填）＋plane=display |
+| `list<T>` | 同型列表 | `T`＋`max_items`；空表＝`[]` 合法僅當條目註明 |
+| `table<T>` | 內聯子表 | `fields`＝同規則遞迴（鍵封閉 `additionalProperties:false`） |
+
+**presence 修飾（與值域正交）**：`required`（缺＝紅）／`optional`（缺席=
+unspecified，合法）／`conditional-on:<pred>`（謂詞由本表其他欄判定，如
+`conditional-on: requiredness=conditional`）。**值域只在鍵存在時檢查**。
+
+**巢狀結構規範**：block → slot → row（可引用行必帶 `id`）→ field；
+array-of-tables=rows、inline table=sub-fields、scalar slot=直接鍵。
+
+**完整 Roster（六區塊，碼現物/v2新 如標）**：
+
+| block.slot.field | type | presence | value_domain | plane | 出身 |
 |---|---|---|---|---|---|
-| meta | version | int | ✓ | ≥1 | S |
-| meta | id | str | ✓ | `^[a-z][a-z0-9-]*$`（全域唯一鍵） | S |
-| meta | stability | enum | ✓ | candidate\|development\|stable（VERIFIED STABILITIES） | S |
-| meta | display_name / description / purpose | prose | – | ≤80/≤300/≤300 | D |
-| meta | applicability | list[prose] | – | 每項≤120，≤8 項 | D |
-| meta | groups | list[str] | – | 保留組名（bootstrap/meta 為內建保留例） | S |
-| meta | view_hints[] | table | – | 鍵封閉：lane_by∈worker\|role、layout∈rail\|dag\|strip、tone∈ok-first\|risk-first、emphasize→node:*[] | D |
-| meta.provenance | generated_by | enum | ✓ | hand-ported\|model-generated\|human-authored | S |
-| meta.provenance | model / approved_by[] | prose / list[prose] | – | approved_by 每項帶日期形 | S |
-| identity | version / declared_ok | int / bool | ✓/✓ | ≥1；declared≠executed 法不動 | S |
-| identity.fingerprints[] | pattern | regex | ✓ | 編譯過、≤512 | S |
-| identity.fingerprints[] | cite | prose-ref | ✓ | 非空；observed-bytes→event id/路徑 | S |
-| identity.fingerprints[] | source | enum | ✓ | observed-bytes\|human-provided（S1） | S |
-| identity.fingerprints[] | reviewed_by | prose | 條件 | 非 candidate 檔且無 proof[] 時必填（S6） | S |
-| identity.fingerprints[] | proof[] | list[ref] | 條件 | 行級機械證據引用（golden 檔/event id/sha） | S |
-| identity.fingerprints[] | event_scope | enum | – | 詞表＝EventKind 九值 | S |
-| grammar.contract_paths[] | id/pattern/cite | str/regex/prose | ✓/✓/✓ | kebab；編譯；非空 | S |
-| grammar.lines[] | id/kind/pattern/cite | str/enum/regex/prose | ✓/✓/✓/✓ | kind∈7 詞表（VERIFIED evidence_grammar:166-186） | S |
-| grammar.scripts[] | id/name/invoke_pattern/task_arg/cite | str | ✓/✓/✓/–/✓ | name 唯一 | S |
-| grammar.claims[] | id/kind/pattern/cite | str | ✓/✓/✓/✓ | kind∈CLAIMS 詞表 | S |
-| grammar.checks[] | id/check/tool/pattern/requires_zero_failure/cite/node | str/enum/str/regex/bool/prose/node-ref | ✓/✓/✓/✓/–/✓/– | check∈{test,build,lint,review,contract,ledger}；node 若填必存在 | S |
-| workflow.nodes[] | id/kind/label/check_ref[]/requiredness | str/enum/prose/list[check-ref]/enum | ✓/–/–/–/– | kind∈task\|gate\|fork\|join；requiredness∈required\|optional\|conditional\|unknown；gate⇒check_ref≥1（L6） | S |
-| workflow.edges[] | id/from/to/kind/on/condition_ref/max_attempts | str×3+enum×3+int | –/✓/✓/✓/–/–/– | from/to∈nodes；kind∈sequential\|parallel\|branch\|retry\|rollback；on∈pass\|fail（僅 gate 出邊）；condition_ref∈{check,quality,node}:id；max_attempts≥2 | S |
-| workflow.artifacts[] | id/node/requiredness/condition_ref/carries/purpose | str/node-ref/enum/cond-ref/table/prose | ✓/–/✓/條件/✓/– | carries={kind∈六值, ref}（§3.5）；conditional⇒condition_ref 必在值域 | S |
-| workflow.quality[] | id/statement/enforced_by | str/prose/ref | ✓/✓/– | statement≤300（D）；enforced_by→check:/claim:（S，缺席=UI 標 Unspecified） | S/D |
-| workflow.roles[] | role/responsibility/tools[] | prose/prose/list[str] | ✓/–/✓ | tools 為陳述（不產生匹配——角色歸因永遠在 worker 觀測面） | D/S分欄 |
-| workflow.completion | requires[]/note | list[ref]/prose | ✓/– | 每 ref 存在（L8）；note 僅呈現 | S |
-| conformance | version/pins[]/counterexamples[]/provenance | int/list/list/prose | ✓/–/–/– | pins{grammar_row→行 id,test_id}；counterexamples{rule,test_id}；test_id 存在律照舊 | S |
-| gating | version/observation_gate | int/enum | ✓/✓ | identity_scoped\|grammar_scoped（VERIFIED §18 兩值） | S |
-
-（`workflow.phases/phase_order/skill_steps/evidence_classes` 為 **v1 遺留槽**：
-v2 檔准缺席、同檔禁與 nodes/edges 混寫（混寫=紅）；內建 Profile 在 K2 前繼續
-以 v1 碼形存在——兩軌是遷移態不是永久形，退場點=K5 完工。）
+| meta.version | int | required | bounds [1,∞) | S | 碼現物 |
+| meta.id | str | required | `^[a-z][a-z0-9-]*$`，全域唯一 | S | 碼現物 |
+| meta.stability | enum | required | {candidate, development, stable} | S | 碼現物 |
+| meta.display_name | prose | optional | ≤80 | D | 碼現物 |
+| meta.labels | table[str→str] | optional | 值≤120；v2 檔禁新 key（承載遷入具名欄） | D | 碼現物·v1 遺留 |
+| meta.view_hints[] | table | optional | 鍵封閉：lane_by∈{worker,role}、layout∈{rail,dag,strip}、tone∈{ok-first,risk-first}、emphasize=list<ref node>（各≤16 項） | D | 碼現物（死欄激活，§4a） |
+| meta.description / purpose | prose | optional | ≤300 / ≤300 | D | v2新 |
+| meta.applicability[] | list[prose] | optional | 每項≤120、≤8 項 | D | v2新 |
+| meta.groups[] | list[str] | optional | `^[a-z][a-z0-9-]*$`（保留組例：bootstrap/meta——steps.py 現物詞表，profile 側僅陳述） | S | v2新 |
+| meta.provenance.generated_by | enum | required | {hand-ported, model-generated, human-authored} | S | v2新 |
+| meta.provenance.model | prose | optional | ≤120（生成器自述） | S | v2新 |
+| meta.provenance.approved_by[] | list[prose] | optional | 每項≤200，帶日期形 | S | v2新 |
+| identity.version | int | required | [1,∞) | S | 碼現物 |
+| identity.declared_ok | bool | required | — | S | 碼現物 |
+| identity.fingerprints[].id | str | **required（REV2.2）** | kebab，槽內唯一（§3.0 引用目標） | S | v2新 |
+| identity.fingerprints[].pattern | regex | required | ≤512，compile 過 | S | 碼現物 |
+| identity.fingerprints[].cite | str | required | 非空；observed-bytes→event id/路徑形，human-provided→人給出處 | S | 碼現物 |
+| identity.fingerprints[].source | enum | required | {observed-bytes, human-provided} | S | v2新（S1） |
+| identity.fingerprints[].reviewed_by | list[prose] | conditional-on: 非 candidate 檔且無 proof[]（S6 二選一） | 每項≤200 帶日期 | S | v2新 |
+| identity.fingerprints[].proof[] | list[str] | conditional-on: 同上二選一的 alternate | 每項為機械證據引用（golden 檔路徑/event id/sha 形） | S | v2新（S6） |
+| identity.fingerprints[].event_scope | enum | optional | {run_started, run_status, stage_marker, worker_spawned, worker_status, tool_call, tool_result, artifact, message}（VERIFIED：events.py KINDS 九值逐列） | S | v2新 |
+| grammar.version | int | required | [1,∞) | S | 碼現物 |
+| grammar.contract_paths[].id | str | required | kebab | S | v2新 |
+| grammar.contract_paths[].pattern | regex | required | ≤512 | S | 碼現物 |
+| grammar.contract_paths[].cite | str | required | 非空 | S | 碼現物 |
+| grammar.lines[].id | str | required | kebab | S | v2新 |
+| grammar.lines[].kind | enum | required | {task-complete, fix-round, ruling, parked, final-review, minor-deferred, ledger-identity}（VERIFIED：LEDGER_LINES 七值逐列） | S | 碼現物 |
+| grammar.lines[].pattern / cite | regex / str | required / required | ≤512 / 非空 | S | 碼現物 |
+| grammar.scripts[].id | str | required | kebab | S | v2新 |
+| grammar.scripts[].name | str | required | `^[a-z][a-z0-9-]*$`，檔內唯一 | S | 碼現物 |
+| grammar.scripts[].invoke_pattern / task_arg | regex | required / optional | ≤512 | S | 碼現物 |
+| grammar.scripts[].cite | str | required | 非空 | S | 碼現物 |
+| grammar.claims[].id | str | required | kebab | S | v2新 |
+| grammar.claims[].kind | enum | required | 同 lines.kind 七值表（碼現物子集：task-complete；共用詞表=一個 enum 定義兩處引用，非第二張表） | S | 碼現物 |
+| grammar.claims[].pattern / cite | regex / str | required / required | ≤512 / 非空 | S | 碼現物 |
+| grammar.checks[].id | str | required | kebab | S | v2新 |
+| grammar.checks[].check | str | required | `^[a-z][a-z0-9-]*$`（**工具家族名非封閉 enum**——碼現物詞表 {build,lint,test} 不閉合，強列舉=假封閉；封閉性由格式＋cite 承擔） | S | 碼現物·REV2.2 更正 |
+| grammar.checks[].tool | str | required | `^[a-z][a-z0-9._-]*$` ≤40（碼現物 12+ 值家族同款命名法） | S | 碼現物 |
+| grammar.checks[].pattern | regex | required | ≤512 | S | 碼現物 |
+| grammar.checks[].requires_zero_failure | bool | optional | 預設 false | S | 碼現物 |
+| grammar.checks[].node | ref | optional | targets={node}（綁定驗證所屬步驟） | S | v2新 |
+| grammar.checks[].cite | str | required | 非空 | S | 碼現物（_ROW_SLOTS 列 optional→v2 升必填，§7-A2 案） |
+| workflow.version | int | required | [1,∞)；v2 檔=2 | S | 碼現物 |
+| workflow.nodes[].id | str | required | kebab，槽內唯一 | S | v2新 |
+| workflow.nodes[].kind | enum | optional | {task, gate, fork, join}；預設 task | S | v2新 |
+| workflow.nodes[].label | prose | optional | ≤80 | D | v2新 |
+| workflow.nodes[].purpose | prose | optional | ≤300（brief 一.3「步驟目的」的正式落點——§1 row3 裁決） | D | v2新 |
+| workflow.nodes[].done_when[] | list[ref] | optional | targets={artifact, check}（完成條件引用形，禁自由文字） | S | v2新 |
+| workflow.nodes[].check_ref[] | list[ref] | conditional-on: kind=gate（≥1） | targets={check}；L6 | S | v2新 |
+| workflow.nodes[].requiredness | enum | optional | {required, optional, conditional, unknown}；conditional⇒done_when 內 condition_ref 同規則 | S | v2新 |
+| workflow.edges[].from / to | ref(node) | required | 端點必存在（L1） | S | v2新 |
+| workflow.edges[].kind | enum | required | {sequential, parallel, branch, retry, rollback} | S | v2新 |
+| workflow.edges[].on | enum | conditional-on: 源節點 kind=gate 的出邊（L6：每條必帶）；非 gate 出邊禁現 | {pass, fail} | S | v2新 |
+| workflow.edges[].condition_ref | ref | conditional-on: kind=branch | targets={check, quality, node}（§3.0 條件代數） | S | v2新 |
+| workflow.edges[].max_attempts | int | optional | bounds [2,∞) | S | v2新 |
+| workflow.artifacts[].id | str | required | kebab | S | v2新 |
+| workflow.artifacts[].node | ref | optional | targets={node} | S | v2新 |
+| workflow.artifacts[].requiredness | enum | required | {required, optional, conditional, unknown} | S | v2新 |
+| workflow.artifacts[].condition_ref | ref | conditional-on: requiredness=conditional | targets={check, quality, node} | S | v2新 |
+| workflow.artifacts[].carries | table | required | `fields: {kind: enum{path,line,script,check,claim,event}; ref: 依 kind 判——行類→該 kind 槽存在 id；event→kebab 產物類型名（格式封閉，碼現物 ArtifactPayload.kind 非 enum，VERIFIED）}`；鍵封閉 | S | v2新 |
+| workflow.artifacts[].purpose | prose | optional | ≤200 | D | v2新 |
+| workflow.quality[].id | str | required | kebab | S | v2新 |
+| workflow.quality[].statement | prose | required | ≤300（呈現文本；強制語義全住 enforced_by） | D | v2新 |
+| workflow.quality[].enforced_by | ref | optional | targets={check, claim}（L8；缺席=不強制，UI 標 Unspecified） | S | v2新 |
+| workflow.roles[].role | str | required | `^[a-z][a-z0-9-]*$`（角色名；UI 顯示名=陳述於 responsibility） | S | v2新 |
+| workflow.roles[].responsibility | prose | optional | ≤200 | D | v2新 |
+| workflow.roles[].tools[] | list[str] | required | 每項 `^[a-z][a-z0-9._-]*$` ≤40、≤20 項；陳述性（不產生匹配——歸因永遠住 worker 觀測面，§4c 豁免條同族） | S | v2新 |
+| workflow.completion.requires[] | list[ref] | required（≥1） | targets={artifact, check}；L8 | S | v2新 |
+| workflow.completion.note | prose | optional | ≤200 | D | v2新 |
+| workflow.phases / phase_order / skill_steps / evidence_classes | v1 槽 | v2 檔禁現（混寫=紅） | phases: table[str→str]；phase_order: list[str]；skill_steps: table（碼現物 StepLayer 宣告側）；evidence_classes: list enum{skill-marker, declared, tool-call, tool-result, test-run, git-commit, artifact, message, delegation, status}（10 值逐列，VERIFIED profiles/superpowers.py） | 混 | 碼現物·遺留 |
+| conformance.version | int | required | [1,∞) | S | 碼現物 |
+| conformance.pins[].grammar_row | ref | required | v2 形 targets={path,line,script,check,claim}；v1 碼形 `slot[index]` 僅 v1 檔合法（派生規則見 §6.1 生成鏈註） | S | 碼現物+v2 形 |
+| conformance.pins[].test_id | str | required | `::` 分隔 pytest node id 形；測試必存在（既有釘律照舊） | S | 碼現物 |
+| conformance.counterexamples[].rule | str | required | `^[A-Z0-9-]+$`（規則 id 名） | S | 碼現物 |
+| conformance.counterexamples[].test_id | str | required | 同上 | S | 碼現物 |
+| conformance.provenance | prose | optional | ≤2000（**prose-in-S 唯一例外登記**：審計文本，永不進匹配/呈現邏輯） | S* | 碼現物 |
+| gating.version | int | required | [1,∞) | S | 碼現物 |
+| gating.observation_gate | enum | required | {grammar_scoped, identity_scoped} | S | 碼現物 |
 
 ## 7. 需要 OWNER 修訂的法律條款（逐字提案，核可前本設計全部擱置）
 
@@ -328,9 +448,9 @@ v2 檔准缺席、同檔禁與 nodes/edges 混寫（混寫=紅）；內建 Profi
 - **A4**（新增紅線句）：宣告面同受 confidence 禁令（本設計 §3 已內建；登記為條文一句以防後續刀走樣）。
 - 現行紅線**全數零動**：events/collector/storage/normalizers/ingest、contracts §1–§22 verbatim、golden digest（`1f41b393…` 在 E1–E3 dark 期間**可證明不變**：空目錄 digests byte-equal 腿）。
 
-## 8. 完整範例——superpowers Profile（REV2.1：機器驗證版）
+## 8. 完整範例——superpowers Profile（REV2.2：規則覆蓋版）
 
-**本範例已通過 `tomllib` 解析＋134 項 schema/圖律機器檢查**（執行器＝`docs/evidence/v0104-profilespec/validate_example.py`，本檔逐字＝`superpowers-example.toml`，生成器＝`gen_example.py`——三檔都在證據目錄，K2 起由 FIELD_DOMAINS 單源再驗）。REV1/REV2 的人工圖律自查作廢：實跑立即抓到兩處真錯（標頭同行內聯鍵是非法 TOML；setup 的 optional 宣告原先靠 requirements 槽＋旁路邊雙重表達——REV2.1 收為 node.requiredness＋L7' 單源）。語義重點：`design→plan→(setup?)→implement→review-gate→verify-gate→finish`，兩個 gate 以 `on=pass/fail` 出邊，retry/rollback 源皆閘門（L4）；artifacts 全部經 `carries={kind,ref}` 綁定到既有 grammar 行（零重複 pattern）。UI 讀法：DAG 主臉＋rail 摘要＋worker 泳道，全部由本檔投影，零方法論字彙在碼。
+**本範例通過 `tomllib` 解析＋規則覆蓋儀**（`validate_example.py`：正例 0 違規＋21 條負例全部被抓——每條 FIELD_DOMAINS/L 律/引用矩陣規則都有 must-fail 變體，覆蓋的是**規則**不是範例本身）。三檔在證據目錄：生成器 `gen_example.py`、儀 `validate_example.py`、本檔逐字 `superpowers-example.toml`。K2 起本節 TOML 由 FIELD_DOMAINS 單源再驗。要點：fingerprint 帶 `id`（§3.0 可引用）＋`proof[]`（S6 行級證據）；step=task 節點（`purpose`/`done_when` 引用形）；跨塊引用全 `kind:id`（`node:plan`、`node:implement`），邊端點裸名；`carries` 內聯表形三處同構；retry/rollback 源皆 gate（L4）；artifacts 經 carries 綁 grammar 行（path/line/check/claim/event 五種都上場，script 行以 `grammar.scripts` 現物在場）。UI 讀法：DAG 主臉＋rail 摘要＋worker 泳道，全部由本檔投影，零方法論字彙在碼。
 
 ```toml
 # superpowers Profile — Profile-Spec v1 TOML, REV2.1 normative example.
@@ -345,7 +465,7 @@ description = "Skill-driven development: design -> plan -> setup -> TDD -> revie
 purpose = "把 agent 開發過程變成可審計的工程流程"
 applicability = ["多步驟軟體開發", "需要 review/gate 的交付"]
 groups = ["bootstrap", "meta"]
-view_hints = [{ lane_by = "worker", layout = "dag", emphasize = ["implement", "review-gate"] }]
+view_hints = [{ lane_by = "worker", layout = "dag", emphasize = ["node:implement", "node:review-gate"] }]
 
 [meta.provenance]
 generated_by = "hand-ported"
@@ -356,6 +476,7 @@ version = 1
 declared_ok = true
 
 [[identity.fingerprints]]
+id = "skill-view-hit"
 pattern = '''(?i)skill_view\("superpowers:|superpowers:[a-z-]+'''
 cite = "argus/adapters/superpowers.py:42@14c58b5"
 source = "human-provided"
@@ -379,6 +500,12 @@ kind = "task-complete"
 pattern = '''(?i)(git commit|[0-9a-f]{7})'''
 cite = "argus/evidence_grammar.py:470 (CLAIMS)"
 
+[[grammar.scripts]]
+id = "task-done"
+name = "task-done"
+invoke_pattern = '''(?:^|[;&|]\s*)(?:(?:bash|sh|zsh|python3?|uv run)\s+)?(?:[\w./-]*/)?task\-done(?:\.sh)?\b'''
+cite = "argus/profiles/superpowers.py _SCRIPT_ROWS（verbatim row）"
+
 [[grammar.checks]]
 id = "pytest-board"
 check = "test"
@@ -398,16 +525,20 @@ cite = "argus/evidence_grammar.py CLAIMS/R15(2) family"
 [workflow]
 [[workflow.nodes]]
 id = "design"
+purpose = "拿出可被否決的形態"
 
 [[workflow.nodes]]
 id = "plan"
+purpose = "切成可執行的刀"
 
 [[workflow.nodes]]
 id = "setup"
 requiredness = "optional"
+purpose = "把可重復的環境步驟固化"
 
 [[workflow.nodes]]
 id = "implement"
+done_when = ["artifact:ledger"]
 
 [[workflow.nodes]]
 id = "review-gate"
@@ -421,6 +552,7 @@ check_ref = ["check:pytest-board"]
 
 [[workflow.nodes]]
 id = "finish"
+done_when = ["artifact:blade-commit"]
 
 [[workflow.edges]]
 from = "design"
@@ -473,28 +605,34 @@ on = "fail"
 
 [[workflow.artifacts]]
 id = "plan-doc"
-node = "plan"
+node = "node:plan"
 requiredness = "conditional"
 condition_ref = "node:setup"
 carries = { kind = "path", ref = "plan-doc" }
 
 [[workflow.artifacts]]
 id = "ledger"
-node = "implement"
+node = "node:implement"
 requiredness = "required"
 carries = { kind = "line", ref = "ledger-lines" }
 
 [[workflow.artifacts]]
 id = "board-run"
-node = "verify-gate"
+node = "node:verify-gate"
 requiredness = "required"
 carries = { kind = "check", ref = "pytest-board" }
 
 [[workflow.artifacts]]
 id = "blade-commit"
-node = "finish"
+node = "node:finish"
 requiredness = "required"
 carries = { kind = "claim", ref = "commit" }
+
+[[workflow.artifacts]]
+id = "run-report"
+node = "node:finish"
+requiredness = "optional"
+carries = { kind = "event", ref = "report" }
 
 [[workflow.quality]]
 id = "gold-law"
@@ -550,7 +688,7 @@ confidence/擬合分數；UI 主題引擎；自動 learning/自動改檔；`/api
 - **C. forge 觸發預設**：「零擬合時問一次」（推薦）vs「每次開發任務都可手動觸發」。
 - **D. 內建 superpowers 名稱顯示**：維持（推薦，§1 表第 1 行）vs 純簽名化。
 - **E.（REV2.1 新增）stability 三態是否精簡為兩跳**：development 態保留
-  （過渡观察＋candidate 徽標，§5.5）vs candidate→stable 直接升級。
+  （過渡觀察＋candidate 徽標，§5.5）vs candidate→stable 直接升級。
 
 ## 11. 交付要求對賬（brief 四.1–7）
 
@@ -579,63 +717,78 @@ confidence/擬合分數；UI 主題引擎；自動 learning/自動改檔；`/api
 **擴充計數**：仍＝4（R2 的 grammar id 槽與 R4 的 source 欄屬 E2 槽位細節；R1 是 E4 閘的第二讀分支；R5 是 K2 的 script 資產——無一新增 E）。本刀代碼 diff＝0。
 
 
-## 13. Entry Value Constraints（REV2 新增節——owner brief 二.1–7）
+## 13. Entry Value Constraints（REV2.2 重整——presence 與 value_domain 分離）
 
-**原則**：profile 檔每個 entry（欄位）的合法值域是**資料不是口頭法**；
-Argus 永不補值，客戶端模型永不越界。落地為三個機制、零新擴充
-（全部長在 E2 的 FIELD_DOMAINS 與 E1 的載入門上）。
+**原則**：profile 檔每個 entry 的合法值是**資料不是口頭法**；Argus 永不
+補值，客戶端模型永不越界。全部規則住在 §6.1 型別系統＋FIELD_DOMAINS 一張
+表；本節只定驗證次序與錯誤接口。
 
-**13.1 值域四元組**：`FIELD_DOMAINS` 每個 key 宣告
-`{type, requiredness, values|bounds|format, plane}`：
-- `type ∈ {str, int, bool, ref, enum, prose, table-row}`
-- `requiredness ∈ {required, optional}`——**required 缺值＝載入紅**（brief 二.3）
-- `enum` 必附封閉值集；`int` 必附界（如 `max_attempts ≥ 2`）；`str.format`
-  走正則（id 欄=`^[a-z][a-z0-9-]*$`）；`ref` 欄必經 §3.0 kind:id＋存在性檢核
-- `plane=semantics`（辨識/圖律/引用可讀）者**禁 prose**；`plane=display`
-  （description/purpose/statement 族）允許自由文字＋長度帽——文字永不進匹配
-  （§20 runtime-neutrality 的 profile 側對偶，VERIFIED 出處 :708-729）。
+**13.1 兩組獨立規則（REV2.2 結構重整）**：
+- **Presence 規則**（鍵在不在）：`required` 缺鍵＝紅；`optional` 缺鍵＝
+  unspecified（合法，UI 渲染 chip）；`conditional-on:<pred>` 由 pred 欄
+  （同 row 其他鍵）決定——謂詞只准引用本表欄位值，不准引用外部狀態。
+- **Value_domain 規則**（鍵在時值合不合法）：type → enum values → format
+  regex → bounds → ref targets（存在性另立 V3 層）。presence 通過才有
+  value_domain 檢查——**兩組規則永不分離於任何一個欄位，但各自單源**。
+- 型別與巢狀結構的正式定義見 §6.1 型別系統表（原 REV2.1「四元組」並入：
+  type∈九 primitive；requiredness→presence；values/bounds/format/ref-targets
+  →value_domain；plane 不變）。
 
-**13.2 unknown 語義（brief 二.5）**：三態明確——
-`required`→必填（缺＝紅）；`optional`→**缺席即不確定**（合法）；
-特定欄位（如 artifact.requiredness）值集含 `unknown` 顯式值。
-**禁**以空字串、空清單、`null` 表達未知（lint 拒收）；模型「無法判定」時的
-正確動作是**省略整個鍵**，不是發明值。
+**13.2 unknown 語義（不變）**：三態——required 缺＝紅；optional 缺席＝
+unspecified（合法）；特定 enum 欄（requiredness 族）值集內含顯式 `unknown`。
+**禁**空字串/空清單/null 表達未知；模型無法判定的正確動作=**省略整個鍵**。
 
-**13.3 生成器契約三句（brief 二.1/2/4）**：forge prompt 由 schema 生成時
-自動帶入每欄值域（enum 列出全部合法值、ref 欄列出可引 id 清單）；模型越界
-（自創 enum 值/超界整數/不存在 ref）在**載入期即拒**——錯誤訊息必須回顯
-合法值集（錯誤要能被模型下一輪自我修正——這是給 forge 迴圈的回饋接口，
-仍非 runtime validator：發生在 import-profile 一次性門）。
+**13.3 生成器契約三句（不變＋補一）**：forge prompt 由 schema 生成自動帶
+值域；越界在載入期拒，錯誤回顯合法值集；**（REV2.2 補）載入器內部規則
+必須從 FIELD_DOMAINS 讀取——validate()/schema/prompt 三者的值域字串若
+不同源，等值釘腿 (b)(c) 紅**。
 
-**13.4 範例三視圖**（同一 FIELD_DOMAINS 條目的三個投影）：
+**13.4 範例三視圖（同一 FIELD_DOMAINS 條目的三個投影——carries 結構三處全同）**：
 ```python
-# FIELD_DOMAINS 條目（源）
+# 源（FIELD_DOMAINS 條目）
 "workflow.artifacts": {
-  "id":     {"type": "str", "required": True, "format": KEBAB, "plane": "semantics"},
-  "node":   {"type": "ref", "required": False, "values": "node:*", "plane": "semantics"},
-  "carries":{"type": "enum","required": True, "values": ["path","line","script","check","claim","event"], "plane": "semantics"},
-  "requiredness": {"type": "enum", "required": True, "values": ["required","optional","conditional","unknown"], "plane": "semantics"},
-  "purpose":{"type": "prose","required": False, "max_len": 200, "plane": "display"},
+  "id":            {"type": "str",  "presence": "required", "format": KEBAB, "plane": "S"},
+  "node":          {"type": "ref",  "presence": "optional", "targets": ["node"], "plane": "S"},
+  "requiredness":  {"type": "enum", "presence": "required", "values": ["required","optional","conditional","unknown"], "plane": "S"},
+  "condition_ref": {"type": "ref",  "presence": "conditional-on: requiredness=conditional", "targets": ["check","quality","node"], "plane": "S"},
+  "carries":       {"type": "table","presence": "required", "fields": {
+      "kind": {"type": "enum", "presence": "required", "values": ["path","line","script","check","claim","event"]},
+      "ref":  {"type": "str",  "presence": "required", "format": "依 kind 選槽：行類=KEBAB 且該 kind 槽存在此 id；event=KEBAB 產物類型名"}},
+      "plane": "S"},
+  "purpose":       {"type": "prose","presence": "optional", "max_len": 200, "plane": "D"},
 }
 ```
 ```toml
-# TOML 書寫面（一鍵一行，標頭獨立——REv2.1 實測教訓：TOML 不接受
-# 標頭同行內聯鍵；carries 內聯表形見 §3.5）
+# TOML 面（與 §8 範例、§3.5 定義逐字同構）
 [[workflow.artifacts]]
 id = "plan-doc"
 requiredness = "conditional"
+condition_ref = "node:setup"
 carries = { kind = "path", ref = "sdd-plan-root" }
 ```
 ```json
-{"$comment": "JSON Schema 生成面（節選）",
- "properties": {"carries": {"oneOf": [{"properties":{"path":{"pattern":"^path:[a-z][a-z0-9-]*$"}}}, {"properties":{"line":{"...":}}}, "…六選一，additionalProperties:false"]},
-  "requiredness": {"enum": ["required","optional","conditional","unknown"]}},
- "required": ["id","carries","requiredness"], "additionalProperties": false}
+{"$comment": "JSON Schema 面——由 gen_profile_schema.py 對上條目的機械投影（非手寫）",
+ "workflow.artifacts": {"items": {"properties": {
+   "id": {"type": "string", "pattern": "^[a-z][a-z0-9-]*$"},
+   "node": {"type": "string", "pattern": "^node:[a-z][a-z0-9-]*$"},
+   "requiredness": {"enum": ["required","optional","conditional","unknown"]},
+   "condition_ref": {"type": "string", "pattern": "^(check|quality|node):[a-z][a-z0-9-]*$"},
+   "carries": {"type": "object", "properties": {
+       "kind": {"enum": ["path","line","script","check","claim","event"]},
+       "ref":  {"type": "string", "pattern": "^[a-z][a-z0-9-]*$"}},
+     "required": ["kind","ref"], "additionalProperties": false},
+   "purpose": {"type": "string", "maxLength": 200}},
+ "required": ["id","requiredness","carries"], "additionalProperties": false}}}
 ```
-**驗證規則總表**（載入門執行順序）：V1 型別→V2 requiredness→V3 enum/format/
-bounds→V4 ref 存在性（全檔掃完才查，報錯含建議集）→V5 圖律 L1-L9→
-V6 provenance 閘（stability≠development 時 reviewed_by 齊備）。六層全過才
-進 registry——「不合規不得接受」（二.6）＝V1-V6 任何一層紅即整檔拒絕，
+（存在性核對（ref 目標行存在）超出 JSON Schema 表達力，住 V3 層——
+schema 管形，loader 管義，這是 §2「JSON Schema 不當執行期驗證器」的
+原語，未動。）
+
+**驗證次序（載入門）**：V1 型別＋presence → V2 value_domain（enum/format/
+bounds）→ V3 ref 存在性＋§3.0 矩陣（全檔掃完才查，報錯含建議集）→
+V4 圖律 L1–L9＋L7′＋T 律 → V5 plane 紀律（D-plane 文字現蹤 S 邏輯=紅；
+唯一例外 conformance.provenance 已登記）→ V6 授權閘（非 candidate 檔逐條
+proof[]∨reviewed_by，S6）。六層全過才進 registry；任何一層紅＝整檔拒絕，
 **沒有部分接受**。
 
 ## 14. REV2 修訂登記（owner brief 12/11 REV2）
@@ -666,3 +819,26 @@ V6 provenance 閘（stability≠development 時 reviewed_by 齊備）。六層�
 | M6 | S5「續用整體裁決句」=把批量批准冒充逐條授權 | **REFRAMED** | S5 重寫＋**S6 逐條證據法則**：非 candidate 的每條指紋需行級 proof[] 或逐條 reviewed_by，缺＝拒絕升級；superpowers 行級證據實查存在（port 標注＋GOLDEN.sha256，VERIFIED）；kanban 若不可得→降 development，不佔 stable | VERIFIED：superpowers.py:12-13,42,67＋docs/evidence/v010-m2/ |
 
 **架構零改**（六區塊/TOML/E1-E4/K 序不動）、**擴充仍＝4**（S6 與 L7' 是規則收緊；§6.1 是 E2 的正文化）。代碼 diff＝0、無 RE-PIN、不進 K0。
+
+---
+
+## 16. REV2.2 修訂登記（owner brief 12/11 REV2.2，design-only）
+
+| # | 問題 | 裁決 | 位置 | 證據性質 |
+|---|---|---|---|---|
+| P1 | §2 仍寫「schema 從 `_ROW_SLOTS`＋槽型註解生成」——與 §6.1 FIELD_DOMAINS 單源鏈同檔打架 | **CLEANED** | §2 生成鏈改「lint/schema/prompt 唯一輸入=FIELD_DOMAINS」；等值釘定稿三腿 (a)(b)(c) | 文本矛盾實查（REV2.1 殘留） |
+| P2 | presence 與 value_domain 混寫在「四元組」裡；型別無正式定義 | **RESTRUCTURED** | §13 重整：型別系統 9 primitives（str/regex/int/bool/enum/ref/prose/list/table）＋presence 三修飾（required/optional/conditional-on）＋值域檢查僅鍵在時跑；巢狀規範 block>slot>row>field | 設計定案（roster 全欄按此重排） |
+| P3 | 引用 kind 缺 line/script/fingerprint；branch/artifact 條件與一般引用無分別 | **COMPLETED** | §3.0 引用矩陣：kind 封閉集 10 值；`edge` 從可引用集**移除**；條件代數統一 condition_ref∈{check,quality,node}（branch 與 artifact conditional 共用）；完成/強制/承載各槽值域逐列 | 設計定案＋VERIFIED（events.py KINDS 九值、ArtifactPayload.kind 非 enum） |
+| P4 | S1 寫「非 candidate 必填 reviewed_by」與 S6「proof∨reviewed_by」矛盾；S2/S3 殘「影子面」 | **UNIFIED** | S1 改二選一＋報錯點名缺證行；S2 影子面一詞作廢（candidate=離線評估、development=過渡徽標）；S3 逐條出示 proof/ reviewed_by 滿足形；roster/範例同步（fp +id +proof[]） | 文本矛盾實查＋VERIFIED（superpowers wire golden 行級證據在案） |
+| P5 | carries 三視圖不同構（13.4 JSON 面還是 oneOf 手寫形） | **UNIFIED** | 三視圖全同 `{kind, ref}`；JSON 面改為**機械投影示例**（type:object/required/pattern——由表生成，非手寫） | 設計定案（§13.4 重寫） |
+| P6 | 「134 checks」只是範例自查——規則無 must-fail 覆蓋 | **UPGRADED** | 規則覆蓋儀：正例 0 違規＋21 負例（每規則一變體）**21/21 caught**；覆蓋矩陣即 gates 輸出 | VERIFIED（本刀實跑） |
+| P7 | Step 承載位置未裁決（§1 row3 說 skill_steps、roster 說 nodes——同檔兩源） | **ADJUDICATED** | **Step 正式宣告承載 = workflow.nodes[kind=task]**（+purpose ≤300 D、+done_when[] refs）；輸入/輸出=邊與 artifacts 的反向鍵，不設欄；skill_steps=v1 遺留槽禁混寫；觀測面 StepLayer 一字不動 | 設計裁決＋VERIFIED（StepLayer 欄位實查 step_id/title/status/evidence/observable） |
+| P8 | edge id 必要性未裁；可引用行 id 必填與否散落 | **ADJUDICATED** | edge **不設 id**（無引用目標；(from,on) 唯一標識，L5/L6 已保證組內無歧義）；所有可被引用槽（fingerprints/grammar 五行/nodes/artifacts/quality/roles? 名即 id）在 v2 檔 **id 必填**，指向無 id 行=紅；v1 碼形 `slot[index]`（pins）僅限 v1 檔 | 設計裁決＋VERIFIED（碼行無 id 欄、pins 用 slot[index] 形） |
+
+**更正登記（誠實欄）**：REV2.1 roster 宣稱 checks.check 封閉六值——實查碼現物
+只有 {build,lint,test} 三值且非 loader enum（開放命名域）。REV2.2 改判：
+`check`=格式封閉（kebab）＋cite 必填的**名**欄，不冒充 enum（issue 6「不得
+引用未列出的外部詞表」的正確解是**如實宣告開放性**，不是偽造封閉）。
+tool/event-ref 同理按格式封閉。
+
+架構六區塊/TOML/E1–E4 不動；擴充計數仍 4；代碼 diff 0；無 RE-PIN；不進 K0。

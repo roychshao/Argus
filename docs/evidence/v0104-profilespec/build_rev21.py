@@ -34,16 +34,18 @@ h1{color:#79c0ff;font-size:27px;border-bottom:2px solid #30363d;padding-bottom:1
 .warn{background:#161b22;border-left:4px solid #f85149;padding:10px 16px;margin:14px 0;color:#ffa198}
 .ok{color:#7ee787} li{margin:6px 0} strong{color:#ffdf7e}
 </style></head><body>
-<h1>Profile Specification v1 — REV2.1（最終輪）</h1>
+<h1>Profile Specification v1 — REV2.2（規則覆蓋定稿）</h1>
 <p><span class="k">架構不動</span><span class="k">六區塊 TOML</span><span class="k">E1–E4＝4</span><span class="k">代碼 diff 0</span><span class="k">不進 K0</span></p>
 <ul>
-<li><strong class="ok">§5.5 矛盾清除</strong>：REV1 影子面/UI candidate 卡殘塊刪除；三階段統一（評估報告→辨識→promotion），詞表更正 <code>beta</code>→<code>candidate/development/stable</code>（代碼實物）。</li>
-<li><strong class="ok">FIELD_DOMAINS 單源成文</strong>：新 §6.1 生成鏈（→_ROW_SLOTS/_REGEX_SLOTS/JSON Schema/Prompt＋等值釘）與六區塊逐欄 roster；下游手寫值域＝違反單源，機檢。</li>
-<li><strong class="ok">carries 一種表形</strong> <code>{kind, ref}</code>；requirements 槽廢止 → node.requiredness＋新律 L7'（optional 非割點）。</li>
-<li><strong class="ok">範例機器驗證</strong>：tomllib＋134 項 schema/L1–L9/T1–T3 檢查 PASS（實跑抓到兩個靜語法錯——人工自查作廢是正確要求）。</li>
-<li><strong class="ok">指紋授權改行級證據（S6）</strong>：批量批准≠逐條授權；superpowers 行級機械證據實查存在（port 標注＋wire golden）；kanban 拿不出同款證據就降 development，不佔 stable。</li>
+<li><strong class="ok">生成鏈清汙</strong>：§2「_ROW_SLOTS＋註解生成 schema」舊述刪除——lint/schema/prompt 唯一輸入=FIELD_DOMAINS；等值釘三腿定稿。</li>
+<li><strong class="ok">值域契約重整</strong>：presence（鍵在否）與 value_domain（值合法否）正式分離；9 個型別原語＋巢狀規範；roster 每欄標<strong>碼現物 / v2新</strong>出身。</li>
+<li><strong class="ok">引用文法補齊</strong>：kind 集 10 值（+line/script/fingerprint，edge 移除）；branch/artifact 條件共用同一條件代數；引用矩陣成文（Schema=L 律=roster 三投影）。</li>
+<li><strong class="ok">指紋授權單一規則</strong>：S6 proof[]∨reviewed_by 行級二選一統一 S1/S3/roster/範例；「影子面」一詞從文件消滅。</li>
+<li><strong class="ok">Step 承載裁決</strong>：Step = workflow.nodes[kind=task]（purpose/done_when 引用形）；輸入/輸出=邊與 artifacts 反向鍵，不設欄；v1 skill_steps 遺留禁混寫。</li>
+<li><strong class="ok">驗證升級</strong>：134-check 自查作廢 → <strong>規則覆蓋儀</strong>：正例 0 違規＋21 條 must-fail 變體 21/21 被抓（每條規則有負例，覆蓋的是規則不是範例）。</li>
+<li><strong class="ok">誠實更正</strong>：checks.check 六值 enum 係偽封閉——碼現物 {build,lint,test} 非閉集，改判「格式封閉＋cite 必填」的名欄。</li>
 </ul>
-<div class="warn">待批 E（新）：development 過渡態保留與否（三態 vs 兩跳）。其餘＝A–D（§10）。本刀止於設計，等 owner 審查後才排 K0。</div>
+<div class="warn">待批：A–E（§10）。架構/六區塊/TOML/E1–E4 不動、擴充=4、代碼 diff 0、不進 K0。本刀止於設計，等 owner 審查。</div>
 </body></html>"""
 (EV / "exec-onepager.html").write_text(exec_html, encoding="utf-8")
 

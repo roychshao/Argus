@@ -10,7 +10,7 @@ description = "Skill-driven development: design -> plan -> setup -> TDD -> revie
 purpose = "把 agent 開發過程變成可審計的工程流程"
 applicability = ["多步驟軟體開發", "需要 review/gate 的交付"]
 groups = ["bootstrap", "meta"]
-view_hints = [{ lane_by = "worker", layout = "dag", emphasize = ["implement", "review-gate"] }]
+view_hints = [{ lane_by = "worker", layout = "dag", emphasize = ["node:implement", "node:review-gate"] }]
 
 [meta.provenance]
 generated_by = "hand-ported"
@@ -21,6 +21,7 @@ version = 1
 declared_ok = true
 
 [[identity.fingerprints]]
+id = "skill-view-hit"
 pattern = '''(?i)skill_view\("superpowers:|superpowers:[a-z-]+'''
 cite = "argus/adapters/superpowers.py:42@14c58b5"
 source = "human-provided"
@@ -44,6 +45,12 @@ kind = "task-complete"
 pattern = '''(?i)(git commit|[0-9a-f]{7})'''
 cite = "argus/evidence_grammar.py:470 (CLAIMS)"
 
+[[grammar.scripts]]
+id = "task-done"
+name = "task-done"
+invoke_pattern = '''(?:^|[;&|]\s*)(?:(?:bash|sh|zsh|python3?|uv run)\s+)?(?:[\w./-]*/)?task\-done(?:\.sh)?\b'''
+cite = "argus/profiles/superpowers.py _SCRIPT_ROWS（verbatim row）"
+
 [[grammar.checks]]
 id = "pytest-board"
 check = "test"
@@ -63,16 +70,20 @@ cite = "argus/evidence_grammar.py CLAIMS/R15(2) family"
 [workflow]
 [[workflow.nodes]]
 id = "design"
+purpose = "拿出可被否決的形態"
 
 [[workflow.nodes]]
 id = "plan"
+purpose = "切成可執行的刀"
 
 [[workflow.nodes]]
 id = "setup"
 requiredness = "optional"
+purpose = "把可重復的環境步驟固化"
 
 [[workflow.nodes]]
 id = "implement"
+done_when = ["artifact:ledger"]
 
 [[workflow.nodes]]
 id = "review-gate"
@@ -86,6 +97,7 @@ check_ref = ["check:pytest-board"]
 
 [[workflow.nodes]]
 id = "finish"
+done_when = ["artifact:blade-commit"]
 
 [[workflow.edges]]
 from = "design"
@@ -138,28 +150,34 @@ on = "fail"
 
 [[workflow.artifacts]]
 id = "plan-doc"
-node = "plan"
+node = "node:plan"
 requiredness = "conditional"
 condition_ref = "node:setup"
 carries = { kind = "path", ref = "plan-doc" }
 
 [[workflow.artifacts]]
 id = "ledger"
-node = "implement"
+node = "node:implement"
 requiredness = "required"
 carries = { kind = "line", ref = "ledger-lines" }
 
 [[workflow.artifacts]]
 id = "board-run"
-node = "verify-gate"
+node = "node:verify-gate"
 requiredness = "required"
 carries = { kind = "check", ref = "pytest-board" }
 
 [[workflow.artifacts]]
 id = "blade-commit"
-node = "finish"
+node = "node:finish"
 requiredness = "required"
 carries = { kind = "claim", ref = "commit" }
+
+[[workflow.artifacts]]
+id = "run-report"
+node = "node:finish"
+requiredness = "optional"
+carries = { kind = "event", ref = "report" }
 
 [[workflow.quality]]
 id = "gold-law"
