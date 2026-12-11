@@ -24,13 +24,13 @@ brief 十項中的絕大部分；需要且只需要四個擴充（§6 E1–E4）
 |---|---|---|
 | 1 Identity（名稱/描述/目的/適用情境） | `MetaBlock.display_name/labels`（:126-127）；名字語義在 §3 open-string methodology＋§21.1「names live in runtime map」 | **extend meta v2**：+`description, purpose, applicability[]`（純陳述欄，永不進 matcher——§20 runtime-neutrality law :708-729） |
 | 2 Structure（階段/順序/依賴/分支/循環/回退） | `WorkflowBlock.phases/phase_order`（:157-159）＋觀測面 `order_notes`（steps.py:115）＝**只有線性序** | **extend workflow v2**：新增 `edges[]`（型別化，§3）——這是本設計最大的新槽 |
-| 3 Steps（目的/行為/輸入/輸出/完成條件） | `skill_steps` 描述符（StepLayer：step_id/title/status/evidence/observable，openapi :2261-2310） | **extend**：step 行 +`purpose?`、+`done_when`（引用 verification/artifact 行 id，不寫自由文字條件） |
-| 4 Artifacts（檔案/內容/用途/必要性） | 觀測面 `grammar.contract_paths`（路徑即認，§15 :341「未列路徑＝不認」）；期待面**無槽** | **add workflow.artifacts 槽**：行＝{phase_ref?, cite→grammar 行 id, purpose?, requiredness}——**引用 grammar 行，不重複 pattern**（X1 反重複釘） |
-| 5 Verification（驗證方式/通過條件/證據） | `grammar.checks`（含 `requires_zero_failure`，:150）＋讀面 `verifications` | **extend checks 行**：+`phase_ref?`（錨到步驟）；通過條件已由行語義表達，不新造語言 |
+| 3 Steps（目的/行為/輸入/輸出/完成條件） | `skill_steps` 描述符（StepLayer：step_id/title/status/evidence/observable，openapi :2261-2310） | **extend**：step 行 +`purpose?`、+`done_when`（引用 check/artifact 的 `kind:id`，不寫自由文字條件——REV1-R2 形） |
+| 4 Artifacts（檔案/內容/用途/必要性） | 觀測面 `grammar.contract_paths`（路徑即認，§15 :341「未列路徑＝不認」）；期待面**無槽** | **add workflow.artifacts 槽**：行＝{id, node?, path→grammar.path id, purpose?, requiredness}——**引用 grammar path 行 id，不重複 pattern**（X1 反重複釘；REV1-R2 統一形） |
+| 5 Verification（驗證方式/通過條件/證據） | `grammar.checks`（含 `requires_zero_failure`，:150）＋讀面 `verifications` | **extend checks 行**：+`id`、+`node?`（錨到節點）；**期待面不再另立 verification 槽**（REV1-R2：v0 的 workflow.verification 與 grammar.checks 是同物兩名，消歧收攏到 grammar 側） |
 | 6 Quality Criteria | 無第一級槽；最接近＝checks＋claims 行 | **add（刻意最小）**：`quality[]` 行＝{statement（陳述）, enforced_by?→check/claim 行 id}；**無 enforced_by 者 UI 必須如實標 `unspecified`**——品質標準不許假裝有機械檢查 |
 | 7 Roles & Tools | 觀測面 worker lanes（run stages）；宣告面**無槽** | **add workflow.roles**：{role, responsibility?, tools[]}——UI 泳道 `lane_by: role` 的依據；worker↔role 對應是**觀測**，永不反推 |
 | 8 Exceptions（失敗/重試/替代路徑） | 觀測面 rework 三訊號道（§17）；宣告面**無槽** | **由 edges 型別承擔**（retry/rollback/branch 邊即替代路徑；`max_attempts?` 僅為陳述，不產生判定）——**不新造 block** |
-| 9 Completion（整體完成條件） | `run_status.end_reason`（觀測）；宣告面**無槽** | **add workflow.completion**：{requires: verification/artifact 行 id[], note?}；觀測端完成判定法律不動（§10 ladder、iron law 1） |
+| 9 Completion（整體完成條件） | `run_status.end_reason`（觀測）；宣告面**無槽** | **add workflow.completion**：{requires: ("check:|artifact:")id[], note?}；觀測端完成判定法律不動（§10 ladder、iron law 1） |
 | 10 Provenance（來源/模型/版本/核可） | `ConformanceBlock.provenance`（str，:173） | **extend meta v2**：`provenance{generated_by?, model?, approved_by[]?, authored_from_run?}`——核可紀錄是**結構**，不再是一串 prose |
 
 區塊集合**維持六個**（owner 11/28 裁決 3「blocks 模組化、可缺席、各自獨立版本化」原樣）。
@@ -40,13 +40,34 @@ brief 十項中的絕大部分；需要且只需要四個擴充（§6 E1–E4）
 | 候選 | 判定 |
 |---|---|
 | **TOML（stdlib tomllib）** | ✅ **定案**。與 `declared.toml`（§5，現行唯一資料檔通道，先例完整：檔缺＝空集、不報錯）同格式同族語法；tomllib 為 stdlib——後端（非 profiles 葉）import 不破 stdlib-only 釘（`test_v0081_evidence.py:659-665` 的 AST 帽只罩 `argus/profiles/__init__.py`，葉本身**不動**） |
-| JSON Schema 當執行期驗證器 | ❌ 違反 §19:604-606「零 runtime schema validator」。但 **JSON Schema 保留為生成器契約面**：一份Published schema＝客戶端模型的 prompt 源與離線 lint 依據（註冊期 lint 仍是唯一法律執行點） |
+| JSON Schema 當執行期驗證器 | ❌ 違反 §19:604-606「零 runtime schema validator」。但 **JSON Schema 保留為生成器契約面**（REV1-R5 定稿其出身：見下） |
+
+**單一同源契約（REV1-R5）**：三份視圖必須是同一份法律的三個投影——
+- **唯一源** = `argus/profiles/__init__.py:85 _ROW_SLOTS`（註冊期 lint 的
+  legal-roster 表，已存在）；
+- `scripts/gen_profile_schema.py`（K2 資產，docs/script 非紅線）從
+  `_ROW_SLOTS`＋槽型註解**機器生成** `docs/schema/profile-spec-v1.json`
+  （JSON Schema draft 2020-12；TOML↔JSON 映射表寫進 schema 頂部
+  `x-toml-mapping`：array of tables→rows、缺席→unspecified）；
+- forge 的 prompt 由該 schema 文件生成（人不手抄）；TOML 驗證=既有
+  validate()（不動）。
+- **等值釘**：一支 pytest leg 雙向比對 schema 的 required/optional 全集
+  vs `_ROW_SLOTS`——兩邊漂移即紅。schema 是 docs 資產：**零 wire、零
+  openapi、零 RE-PIN**（本刀與全部後續刀皆然）。
 | 自創 DSL | ❌ 第二語法＝第二事實源（§19:591-592 禁第二 store 的同型罪）。 |
 | YAML | ❌ 需 PyYAML 入後端執行期路徑，且語法歧視（tab/anchor）不利安全——放棄 |
 
 **unspecified 紀律**（brief §一末句的機器形態）：宣告面上「未指明」只有兩種合法寫法——鍵**缺席**（推薦）或顯式 `stated = "unspecified"`；空字串、空清單在 lint 即紅（regex 非空律同族）。UI 對缺席槽一律渲染 `unspecified` chip，**不得渲染成「無」或留白**（那是把不知道裝成知道——v0.0.10.2 那批『裝知道』在宣告面的同型）。注意語義分層：鐵律 2 的「缺席不造值」管**觀測面**；宣告面的缺席＝「profile 未承諾」，兩者在 UI 上必須用不同詞（`Not observed` vs `Unspecified`）。
 
 ## 3. Workflow Representation——型別邊（本設計的核心新譜）
+
+**§3.0 引用紀律（REV1-R2）**：凡可被引用的宣告行必須自帶 `id`
+（`^[a-z][a-z0-9-]*$`，檔內唯一，lint 強制）；引用一律寫成
+`<kind>:<id>`，kind 封閉集 = {node, edge, artifact, check, claim, path,
+quality}（path=grammar.contract_paths 行）。grammar 各行新增可選 `id`
+槽（屬 E2 的槽位細節，非新擴充）。**禁自動序號 id**：加行會平移序號、
+靜默改引用——這是簽名/釘值系統的老教訓。任何指向無 id 行的引用在載入
+期即紅。
 
 `workflow.edges` 行（全部引用同檔節點 id，節點 id 在檔內唯一，lint 強制）：
 
@@ -56,14 +77,44 @@ brief 十項中的絕大部分；需要且只需要四個擴充（§6 E1–E4）
 [[workflow.nodes]]  id = "gate"  kind = "gate"        # 節點型閉集：task|gate|join|fork
 [[workflow.edges]]  from = "plan"   to = "implement"  kind = "sequential"
 [[workflow.edges]]  from = "a"      to = "b"          kind = "parallel"    # 同組並行用 join/fork 節點表達，parallel 僅為同層標記
-[[workflow.edges]]  from = "implement" to = "review"  kind = "branch"  condition_ref = "quality:2"   # 條件必須引用 verification/quality 行 id，自由文字禁止（brief 二.末條）
+[[workflow.edges]]  from = "implement" to = "review"  kind = "branch"  condition_ref = "check:tests-green"   # 條件必須引用 check/quality 行 id，自由文字禁止（brief 二.末條；REV1-R2 引用形）
 [[workflow.edges]]  from = "review" to = "implement"  kind = "retry"     max_attempts = 3?   # 循環的唯一合法形態：標記邊
 [[workflow.edges]]  from = "gate"  to = "plan"        kind = "rollback"
 ```
 
-**註冊圖律**（lint 期，全在 loader→既有 validate() 門後加函數）：
-G1 邊端點必須存在；G2 `sequential+branch+join/fork+gate` 子圖必須是 DAG（循環僅以 retry/rollback 標記邊存在——可判定「設計意圖循環 vs 宣告錯誤」）；G3 rollback 目標必須在 DAG 序中先行；G4 每個 gate 至少一條 verification_ref；G5 completion 引用只準指向已宣告行。
-**邊只有二值語義（宣告了/沒有）**；不引入權重、概率、置信（§2:46-47 confidence 禁令延伸到宣告面——這是新紅線句，§7 A5）。
+**註冊圖律**（lint 期，全在 loader→既有 validate() 門後加函數）。REV1-R3 把
+G1-G5 展開為完備九律（原五律全部保留，標 L 系）：
+- **L1（=G1）** 邊端點必須是已宣告 node id；引用不存在＝紅。
+- **L2（=G2）** **前向圖**（sequential/branch/join/fork-out 邊集）必須是 DAG；
+  retry/rollback 是唯一合法後向邊，且不計入可達性與環檢測的前向集。
+- **L3** fork/join 配對律：`kind=fork` 節點 ≥2 條前向出邊；這些分支**必須**
+  匯聚到同一 `kind=join` 節點（入邊≥2），分支間禁互連（cross-edge），每個
+  fork 分支上除 join 外不得再有第二 join 提前匯聚（一 fork 一 join）。
+  parallel 標記邊僅允許存在於同一 fork→join 組內。
+- **L4（=G3）** rollback 目標必須在前向圖中先於源節點（DAG 序回退）；
+  retry 源與目標必須同層（一組節點自反），目標端不得是 gate。
+- **L5** branch 出邊每條帶 `condition_ref`，**同組至多一條 `default = true`**；
+  全組無 default 合法（語義見終止律 T3）。
+- **L6（=G4）** gate 節點：≥1 條 `check_ref`（grammar.checks 行 id）＋恰
+  兩組前向出邊（pass 邊 condition_ref 指同 check；fail 邊可 branch 組）——
+  「有進無出」的 gate 是宣告錯誤。
+- **L7** 可達性：恰一個 entry（無前向入邊的 node），所有 node 自 entry 可達
+  且全部可達某 terminal（無前向出邊，後向邊不計）。孤島節點＝紅——寧可
+  讓作者刪掉它，不允許留一張畫不出路徑的宣告圖。
+- **L8** 引用完整（=G5 擴大）：completion/quality/artifact 的每個 ref 必須
+  指向存在且帶 id 的行（§3.0）。
+- **L9 宣告二值律**：邊與槽只有「宣告了/未宣告」兩態；無權重、無概率、
+  無置信（§2:46-47 禁令的宣告面延伸，登記為 §7 A4 的條文本體）。
+
+**終止語義**（T 律，宣告與觀測各守各的面）：
+- **T1** 宣告面不宣稱終止性：`max_attempts` 是**上限宣告**不是收斂保證；
+  觀測重複數 > 宣告上限 → 渲染分歧徽標（現行 ordinal ×N 面＋一句宣告超限，
+  復用機制非新譜）。退避無限迴圈由 L2+L4 的結構律排除，不由宣告「保證」。
+- **T2** run 的實際終止永遠由觀測面 `run_status`（iron law 1）說——
+  completion 槽是「方法論宣稱完成所需條件」清單，逐條渲染 verified/
+  unverified/unobserved 三臉，**絕不合成單一「完成」判定**。
+- **T3** 觀測走到 branch 組而無邊被印證、亦無 default 邊 → 宣告面語言僅
+  「no declared path forward observed」；不得推斷卡死或失敗（缺席不造值）。
 
 ## 4. UI 消費設計——語義面與呈現面分離
 
@@ -94,10 +145,40 @@ tone = "ok-first" | "risk-first"     emphasize = [node-id…]
 2. **生成**：prompt 由 published JSON Schema 導出（元件目錄教訓同款：schema→prompt 自動生成，人不手抄）。模型必答四件事：命名＋目的＋相位切分＋每相位「做到時會看到什麼」；**其他一切欄位準缺席**（unspecified 合法）。幻覺高壓區（grammar pattern）**不要求模型發明天線**：優先引用既有語法行 id；無可引用者標 `unspecified`，留待 bootstrap 從真實事件長出。
 3. **匯入之門**：`argus import-profile <file.toml>`（與 `python -m argus.backend.importer` 同族的離線工具；**不開 HTTP 端點**——端點名要進 PINNED_OPS 凍結表，成本無必要）。落點 `$ARGUS_DATA/profiles/<id>.toml`（目錄缺＝空集，§5 先例同語法）。
 4. **位置法**（ADR-0006 Alternative rejected 條款）：profile 檔必須住**觀察者側**（Argus 資料目錄），永不隨事件/會話攜帶——本設計天然滿足。
-5. **候選態與自我驗證隔離**（brief 三.7）：
-   - 匯入預設 `meta.stability = "development"`（OTel 三級既有詞表!）——**development 檔的 fingerprints/edges 由門加載但不進辨識讀路**（K2 bridge 的讀閘：僅 `beta|stable` 參與辨識）；
-   - `authored_from_run` 必錄：該 run 的 preview **永遠標注「生成自本次 run」**，不計入印證次數；
-   - 升級 `beta` 需 ≥1 次**非生成 run** 的擬合命中（升級由人下 `--approve`，核可紀錄入 provenance——「no self-approval」形態）。
+5. **Candidate Evaluation ≠ Recognition：兩面分離**（REV1-R1，修 v0 的循環）：
+   v0 寫「升級需一次非生成 run 的擬合命中」，但 development 檔根本不進辨識
+   讀路——非生成 run 無從產生命中，循環死結。REV1 的解法**不發新機制**：
+   candidate 面寄生在 §18 已立法的 **grammar_scoped 平行面**上。
+   - **Candidate Evaluation（影子面）**：`stability=development` 的 profile，
+     其 grammar/fingerprint 行由 §18 平行渲染機構對**任意 run** 做 only-
+     observation 評估（CLI `argus profile-evaluate <id> [--run <id>]`；
+     UI candidate 卡）。§18 紅線原樣約束此面：hit **永不寫 methodology、
+     永不進 §12 tuple、永不成為第三種 evidence[].type、永不發方法論歸因
+     句**——影子面的詞只有 observed / not observed。
+   - **正式 Recognition**：只讀 `beta|stable` 檔（K1 橋的 stability 閘）。
+   - **升級判準**：≥1 次非生成 run 的影子命中（`authored_from_run` 那次
+     永不計數，Preview 標注照舊）＋人工 `--approve`（逐指紋 reviewed_by
+     入 provenance）。影子報告即簽核材料——迴圈就此閉合，且**零新擴充**
+     （E4 的閘多一個讀分支，§18 的面早寫好在等接線）。
+
+### 5.6 Fingerprint 的來源、驗證與授權邊界（REV1-R4）
+客戶端模型生成 profile 時，identity.fingerprints 是最危險的一格（假指紋
+＝假辨識）。規則四條，全部機器可執：
+- **S1 來源必標（合法二類，第三類是禁令）**：每條指紋行必帶 `source ∈ {observed-bytes,
+  human-provided}` ＋ `cite`：observed-bytes 的 cite 必須指向生成 run 的
+  canonical event id 或 artifact 路徑（loader 驗 cite 欄非空＋格式；抽樣
+  核對屬簽核程序，見 S4）；human-provided 的 cite 記錄人給來源。**模型
+  憑想像寫的 pattern 無合法 source 值可填——載入即紅**，從機制上不存在
+  「未經核可的候選指紋」的合法出生路徑。
+- **S2 影子隔離**：`stability=development` 檔的指紋只活在影子面（§5.5
+  Candidate Evaluation），經 K1 橋的 stability 閘**結構性進不了** identity
+  面與 §12 tuple——此為 roster 釘可鎖的性質（K1 刀加 no-identity-leak leg：
+  development 檔存在時 FINGERPRINTS 派生集合現行釘完全相同）。
+- **S3 升級逐條簽**：`--approve` 升 beta 時 CLI 必須列每條指紋的影子命中
+  樣本（run id＋匹配位元組摘錄）供人判；簽核後 `reviewed_by` 逐條寫入
+  provenance——指紋的授權鏈是**行級**不是檔案級。
+- **S4 形態帽**：pattern 長度 ≤512、必過 `re.compile`（既有 lint）、
+  cite 存在性——沿用 §4 rule 2 詞表，不加新 validator。
 
 ## 6. 四項擴充（SUFFICIENT-WITH-**EXTENSION(4)** 的 n=4）
 
@@ -151,18 +232,20 @@ declared_ok = true
 [[workflow.edges]] from = "setup"   to = "implement"  kind = "sequential"
 [[workflow.edges]] from = "implement" to = "review"   kind = "sequential"
 [[workflow.edges]] from = "review"  to = "implement"  kind = "retry"      # rework 迴圈的宣告面
-[[workflow.edges]] from = "review"  to = "ship-gate"  kind = "branch"  condition_ref = "verification:ledger-check"
+[[workflow.edges]] from = "review"  to = "ship-gate"  kind = "branch"  condition_ref = "check:ledger-check"
 [[workflow.edges]] from = "ship-gate" to = "finish"   kind = "sequential"
 [[workflow.requirements]] node = "setup" requirement = "optional"          # worktree 非必經
-[[workflow.artifacts]] node = "plan" grammar_ref = "contract_paths:0" requiredness = "required"   # SDD_PLAN_ROOT 引用不重複
-[[workflow.artifacts]] node = "implement" kind = "test-run" requiredness = "required"
-[[workflow.verification]] id = "ledger-check" grammar_ref = "checks:0"     # CHECK_SUMMARY_GRAMMARS R15(2)
-[[workflow.quality]] statement = "gold 絕不規則自輸出" enforced_by = "verification:ledger-check"
-[[workflow.quality]] statement = "每刀 committed-state 復跑"                # 無 enforced_by → UI 標 unspecified
+[[workflow.artifacts]] id = "plan-doc"  node = "plan"     path = "path:sdd-plan-root"  requiredness = "required"
+[[workflow.artifacts]] id = "test-runs" node = "implement" check = "check:pytest-board" requiredness = "required"
+[[grammar.checks]] id = "pytest-board"    tool = "terminal" pattern = "pytest( |$)" requires_zero_failure = true  # cite→check_grammars 行
+[[grammar.checks]] id = "ledger-check"    tool = "ledger"   pattern = "(?i)^\\\\| *(P-[0-9]+|GATE)" requires_zero_failure = false  # CHECK_SUMMARY R15(2)
+[[grammar.contract_paths]] id = "sdd-plan-root" pattern = "docs/superpowers/plans/" cite = "evidence_grammar.py:102"
+[[workflow.quality]] id = "gold-law" statement = "gold 絕不規則自輸出" enforced_by = "check:ledger-check"
+[[workflow.quality]] id = "rerun-law" statement = "每刀 committed-state 復跑"   # 無 enforced_by → UI 渲染 Unspecified
 [[workflow.roles]] role = "planner"  tools = ["skill_view:writing-plans"]
 [[workflow.roles]] role = "implementer" tools = ["terminal", "patch"]
 [[workflow.roles]] role = "reviewer" tools = ["delegate_task"]
-[[workflow.completion]] requires = ["verification:ledger-check", "artifact:plan"]
+[[workflow.completion]] requires = ["check:ledger-check", "artifact:plan-doc", "artifact:test-runs"]
 [grammar]  # contract_paths/lines/scripts/claims/checks——行內容與 M2 抽取源逐字同（cite 逐行，§20 zero-restated 法）
 [conformance] version = 1   # pins/counterexamples 維持測試釘對賬
 
@@ -206,3 +289,18 @@ confidence/擬合分數；UI 主題引擎；自動 learning/自動改檔；`/api
 順序備註）。
 
 *本刀代碼 diff＝0。等待 owner 審查。*
+
+---
+
+## 12. REV1 修訂登記（owner brief 12/11 REV1）
+
+| # | 問題 | 裁決 | 修法與位置 | 理由 |
+|---|---|---|---|---|
+| R1 | development 檔進不了辨識 →「非生成 run 命中」永不可得（循環） | **REFRAMED** | §5.5 重寫：Candidate Evaluation 寄生 §18 grammar_scoped 平行面（影子面），Recognition 只讀 beta/stable；升級=影子命中＋逐條簽 | 循環真實存在（v0 疏漏）。解法用**既有合法載體**（§18 已立法、K1 本就待接線），零新擴充——grep 先行發現現成引擎，符合反重複法 |
+| R2 | verification 同物兩名（workflow.verification vs grammar.checks）、completion/artifact 引用格式三處不一致 | **TIGHTENED＋認錯** | 新增 §3.0 引用紀律（顯式 id、`kind:id`、禁自動序號）；§1 表 4/5/9 行與 §3 例、§8 例統一改形；workflow.verification 槽**刪除**（收攏進 grammar.checks 的 id/node 擴充） | v0 的 §8 違反了自己 §1 的表——設計書自我矛盾是實作期第一毒源；自動序號引用在加行時靜默改語義，簽名系統老教訓 |
+| R3 | G1-G5 不足以判 DAG/parallel/fork-join/retry/rollback 合法性，終止語義空白 | **TIGHTENED（展開非改寫）** | §3 圖律展開 L1-L9＋終止律 T1-T3：一 fork 一 join、後向邊僅 retry/rollback 且不計可達、branch default 唯一、gate 必有進出、孤島即紅；宣告不保收斂、completion 不合成單一判定、無路可走觀測面緘默 | 原五律皆對但留縫：無 join 配對律的 parallel 畫不出圖；無 default 律的 branch 會誘導「卡死=失敗」推論——T 律把每條縫的**誠實出口**先寫死 |
+| R4 | 模型生成指紋無來源/授權界 | **TIGHTENED** | 新增 §5.6 S1-S4：來源二類必標（無 source 即載入紅——想像指紋沒有合法出生路徑）、影子隔離由 stability 閘**結構性**保證（K1 加 no-identity-leak 釘）、升級逐條簽（行級授權鏈）、形態帽沿用既有 lint | 「先擋出生、再隔離存在、後逐條授權」——三層中僅第一層是新規則，其餘是把 R1/E4 既有機制的法律講到行級，最小介入 |
+| R5 | Prompt/TOML/lint 三份契約無同源保證 | **CONFIRMED＋EXTERNALIZED** | §2 單一同源節：唯一源=`_ROW_SLOTS`（profiles/__init__.py:85 現存），schema 由 script 機器生成、prompt 由 schema 生成、等值釘 pytest leg；schema 為 docs 資產零 RE-PIN | _ROW_SLOTS 已是 lint 的事實源——第三份契約若手寫即第二事實源；生成鏈讓「同一份契約」從口號變結構 |
+
+**未變清單**（原設計已成立、REV1 一字不動）：六區塊與可缺席/版本化律、TOML 定案、E1–E4 名與邊界、view_hints 外部化＋11 點硬編碼處置、命名雙規則＋結構簽名降格、風險排序 K0–K6、不做清單、§7 修訂案 A1–A4 全文。
+**擴充計數**：仍＝4（R2 的 grammar id 槽與 R4 的 source 欄屬 E2 槽位細節；R1 是 E4 閘的第二讀分支；R5 是 K2 的 script 資產——無一新增 E）。本刀代碼 diff＝0。

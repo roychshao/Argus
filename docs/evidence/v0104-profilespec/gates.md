@@ -12,3 +12,11 @@
   + blocker register; frontend hardcoding inventory 11 sites + wire types),
   file:line cites carried into §6-§8 verbatim.
 - code diff: NONE (docs/ only; see GATE-DIFF assertion in commit flow).
+
+## REV1 (owner brief 12/11 REV1, design-only)
+- baseline unchanged tip `02bdc47`+docs（REV1 純 docs，基線引用同 v0：
+  golden 44 legs 1f41b393…、sym 14、full 1257+1S——REV1 刀未動碼，複用同盤）。
+- opencc scan over REV1-added/edited content: 0（含 视图/可达/批准/干預/字節
+  族修正；群/干 variant-noise 以改寫消解）。
+- revision registry = design doc §12（5 項 verdicts：REFRAMED / TIGHTENED×3 /
+  CONFIRMED+EXTERNALIZED）；擴充計數 4→4（無新增）；代碼 diff＝0。
