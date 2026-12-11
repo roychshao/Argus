@@ -20,3 +20,16 @@
   族修正；群/干 variant-noise 以改寫消解）。
 - revision registry = design doc §12（5 項 verdicts：REFRAMED / TIGHTENED×3 /
   CONFIRMED+EXTERNALIZED）；擴充計數 4→4（無新增）；代碼 diff＝0。
+
+## REV2 (owner brief 12/11 REV2, design-only)
+- code probes this knife (read-only): profiles/__init__.py:85-114 (_ROW_SLOTS
+  covers 3 blocks' row slots; enums ~:74-80; regex table separate) ·
+  steps.py:1465-1471 (_evidence_view closed plane = grammar rows, never
+  fingerprints) · test_extensibility_fake_runtime.py:178-181 (FINGERPRINTS
+  roster; §21.3 bridge unwired) · events.py:44 · superpowers.py:88-109.
+- boards reused from tip baseline (docs-only, zero code diff): golden 44 legs
+  1f41b393…, sym 14, full 1257+1S.
+- opencc zero-simplified scan on REV2 content: 0. Self-review caught and
+  fixed: §3 edge example contradicted REV2-L4 (retry source not a gate) ->
+  gate-anchored; ghost cite §7-A5 -> A4; 单调/来/经/准 family wording.
+- extensions 4 -> 4. No code, no RE-PIN, K0 not entered. Awaiting owner.
