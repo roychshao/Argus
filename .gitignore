@@ -4,3 +4,5 @@ fixtures/real/
 .vite/
 node_modules/
 .venv/
+*.egg-info/
+uv.lock
