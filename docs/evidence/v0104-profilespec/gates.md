@@ -71,3 +71,12 @@
   在場**（揪出 REV2.2.1 四個假陽性負例並改造）
 - §2 空清單律與範例 pins=[] 的自相矛盾：EMPTY-OK 表收口
 - opencc：零簡殘留（准/游為正體合法用法）
+
+## REV2.2.3 閘（12/11）
+- 代碼 diff：0；無 RE-PIN
+- 四層：tomllib｜jsonschema 正例 PASS＋**must-reject 三探針全 REJECTED**
+  （修前 NOT CAUGHT 記錄在案——REV2.2.2 形層防堵原為虛工：雙重巢狀 bug＋
+  if 空洞為真，兩者皆修）｜語義儀 POS 0｜28 規則×57 負例 target-only 全抓
+- RC2.fail 過律自我撤回（L6 明文 fail 集≥0）；event: 出引用空間；
+  (from,on) 唯一性錯誤主張撤回；stated= 口頭法刪除
+- 三處 cross-check 掃零：event:/stated/裸正則 in roster

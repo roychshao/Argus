@@ -12,7 +12,6 @@ L7                 pos=example[單 entry 全可達]  neg=CAUGHT
 L7p                pos=example[setup optional 非割點]  neg=CAUGHT
 RC1                pos=example[stable 檔每條 fp 帶 proof[]]  neg=CAUGHT
 RC2                pos=example[gate 出邊全帶 on=；非 gate 無 on=]  neg=CAUGHT
-RC2.fail           pos=example[兩 gate 各有 fail 出邊]  neg=CAUGHT
 RC3                pos=example[gate 皆帶 check_ref]  neg=CAUGHT
 RC4                pos=example[無 conditional node（負例專驗 row-local 律）]  neg=CAUGHT
 V-NAME             pos=example[edges/artifact.node/emphasize 裸名指向存在節點]  neg=CAUGHT
@@ -30,4 +29,4 @@ V2.enum            pos=example[stability/kind/requiredness/on/event_sco]  neg=CA
 V2.format          pos=example[id/regex/名字欄全合法]  neg=CAUGHT
 V3.dangling        pos=example[全部引用目標存在]  neg=CAUGHT
 V3.matrix          pos=example[check_ref/done_when/requires/enforced_by]  neg=CAUGHT
-COVERAGE: 29 rules × (positive + negative) all present; 56 negatives all caught
+COVERAGE: 28 rules × (positive + negative) all present; 57 negatives all caught

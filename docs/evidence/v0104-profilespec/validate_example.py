@@ -19,7 +19,7 @@ PROOF_FORM = r"^(file:[A-Za-z0-9._/-]+(#L\d+(-L\d+)?)?|sha256:[0-9a-f]{64}|git:[
 APPROVED_FORM = r"^\d{4}-\d{2}-\d{2}: .{1,180}$"
 FORBID_EMPTY = {"meta.applicability","meta.groups","provenance.approved_by","fp.proof","fp.reviewed_by",
                 "node.done_when","node.check_ref","roles.tools","completion.requires"}
-REF_KINDS = {"node","artifact","check","claim","path","line","script","quality","fingerprint","event"}
+REF_KINDS = {"node","artifact","check","claim","path","line","script","quality","fingerprint"}  # event 不佔引用空間（REV2.2.3：ArtifactKind 住 carries table 規則）
 COND_KINDS = {"check","quality","node"}
 CARRIES_KINDS = {"path","line","script","check","claim","event"}
 STABILITIES = {"candidate","development","stable"}
@@ -249,7 +249,6 @@ def validate(doc):
             outs=[e for e in edges if e.get("from")==n.get("id")]
             if not outs: bad("L6.out","gate 無出邊")
             elif not any(e.get("on")=="pass" for e in outs): bad("L6.out","gate 缺 pass 出邊")
-            if not any(e.get("on")=="fail" for e in outs): bad("RC2.fail","gate 缺 fail 出邊")
         if n.get("kind")=="fork":
             jo=[b for a,b,_ in fwd if a==n.get("id")]
             if len(jo)<2: bad("L3","fork 出邊<2")
@@ -260,20 +259,32 @@ def validate(doc):
         if e.get("kind")=="branch": bg[e["from"]].append(e)
     for g_,es in bg.items():
         if sum(1 for e in es if e.get("default"))>1: bad("L5","branch 組 >1 default")
-    # L10：非 gate/fork 節點前向出邊形態
+    # L10 出邊形態律（REV2.2.3 完整局部拓撲）：
+    # 多出邊 task 唯一合法形=跳過菱形 D(u,m,t)：恰兩條 u 出邊(皆 sequential)
+    # =u->m 與 u->t；m 恰一前向入邊(=u)與恰一前向出邊(=m->t sequential 無 on/
+    # condition_ref)；m.kind=task、m.requiredness=optional；t!=u,m。
+    # 串接(m->m2->t)、m 多入/多出、m 為 gate/fork/join、旁路邊帶 on/條件——全紅。
+    def fwd_out(x): return [e for e in edges if e.get("from")==x and e.get("kind") not in BACK]
+    def fwd_in(x):  return [e for e in edges if e.get("to")==x and e.get("kind") not in BACK]
     for n in nodes:
         if n.get("kind") in ("gate","fork"): continue
-        outs=[e for e in edges if e.get("from")==n.get("id") and e.get("kind") not in BACK]
-        seqs=[e for e in outs if e.get("kind") in ("sequential","parallel")]
-        if len(outs)>1:
-            if all(e.get("kind")=="branch" for e in outs): continue   # 選擇性分岔=合法（L5 管條件）
-            # 唯一例外：optional 跳過菱形 plan->(setup?)->t ＋ plan->t
-            if (len(seqs)==2 and sorted(e["to"] for e in seqs) and
-                sum(1 for e in seqs if nodemap.get(e["to"],{}).get("requiredness")=="optional")==1):
-                op=[e for e in seqs if nodemap.get(e["to"],{}).get("requiredness")=="optional"][0]
-                ot=[e for e in seqs if e is not op][0]["to"]
-                if any(a==op["to"] and b==ot for a,b,_ in fwd): continue
-            bad("L10", f"{n.get('id')} 出邊形態非法（>{1} sequential 且非跳過菱形/fork/branch）")
+        outs=fwd_out(n.get("id"))
+        if len(outs)<=1: continue
+        if all(e.get("kind")=="branch" for e in outs): continue
+        if (len(outs)==2 and all(e.get("kind")=="sequential" for e in outs)):
+            br_e=[e for e in outs if nodemap.get(e["to"],{}).get("requiredness")=="optional"]
+            sk_e=[e for e in outs if e not in br_e]
+            if len(br_e)==1 and len(sk_e)==1:
+                mid=br_e[0]["to"]; tgt=sk_e[0]["to"]
+                if (nodemap.get(mid,{}).get("kind","task")=="task"
+                    and len(fwd_in(mid))==1 and len(fwd_out(mid))==1):
+                    m_out=fwd_out(mid)[0]
+                    if m_out.get("to")==tgt and m_out.get("kind")=="sequential" and "on" not in m_out and "condition_ref" not in m_out:
+                        continue
+        bad("L10", f"{n.get('id')} 多出邊非合法形（L10 局部拓撲見註）")
+    for n in nodes:
+        if n.get("kind") not in (None,"task") and len(fwd_out(n.get("id")))>1 and all(e.get("kind")=="sequential" for e in fwd_out(n.get("id"))) and n.get("kind")=="join":
+            bad("L10","join 多出邊非 branch（fork 語義須顯式 kind=fork）")
     entry=[n for n in nids if not any(b==n for a,b,_ in fwd)]
     term=[n for n in nids if n in nodemap and not adj[n]]
     if nids:
@@ -328,7 +339,6 @@ POS_NOTES = {
  "L6.out":"兩 gate 各有 pass+fail 出邊","L7":"單 entry 全可達","L7p":"setup optional 非割點",
  "RC1":"stable 檔每條 fp 帶 proof[]","RC2":"gate 出邊全帶 on=；非 gate 無 on=",
  "RC3":"gate 皆帶 check_ref","RC4":"無 conditional node（負例專驗 row-local 律）",
- "RC2.fail":"兩 gate 各有 fail 出邊",
  "L10":"plan→(setup? optional)→implement 與 plan→implement 跳過菱形在場（唯一多出邊合法形）",
  "V1.legacy-key":"v2 檔零 v1 遺留鍵（labels 不在場）",
  "V2.empty":"所有 list 欄非空（EMPTY-OK 槽以缺席表達）",
@@ -390,7 +400,6 @@ CASES = [
  ("RC3", mut(lambda d: d["workflow"]["nodes"][4].pop("check_ref")), "gate 無 check_ref"),
  ("RC4", mut(lambda d: d["workflow"]["nodes"][2].__setitem__("requiredness","conditional")), "conditional node 缺 condition_ref"),
  ("RC4", mut(lambda d: d["workflow"]["nodes"][0].__setitem__("condition_ref","check:pytest-board")), "condition_ref 現於非 conditional"),
- ("RC2.fail", mut(lambda d: d["workflow"].__setitem__("edges", [e for e in d["workflow"]["edges"] if e.get("kind") != "rollback"])), "gate 缺 fail 出邊"),
  ("V2.empty", mut(lambda d: d["meta"].__setitem__("applicability", [])), "applicability 空清單"),
  ("V2.empty", mut(lambda d: d["identity"]["fingerprints"][0].__setitem__("proof", [])), "proof 空清單"),
  ("V1.legacy-key", mut(lambda d: d["meta"].__setitem__("labels", {"a":"b"})), "v2 檔 labels 復活"),
@@ -401,11 +410,13 @@ CASES = [
  ("V2.format", mut(lambda d: d["meta"]["view_hints"][0].__setitem__("emphasize", ["node:implement"])), "emphasize 帶 node: 前綴"),
  ("V2.format", mut(lambda d: d["workflow"]["edges"][0].__setitem__("from", "node:design")), "邊端點帶前綴"),
  ("L10", mut(lambda d: d["workflow"]["nodes"].append({"id":"x","kind":"task"})), "x 無邊（L7 先抓）") if False else
- ("L10", mut(lambda d: (d["workflow"]["nodes"].append({"id":"alt1"}), d["workflow"]["nodes"].append({"id":"alt2"}),
-          d["workflow"]["edges"].append({"from":"implement","to":"alt1","kind":"sequential"}),
-          d["workflow"]["edges"].append({"from":"implement","to":"alt2","kind":"sequential"}),
-          d["workflow"]["edges"].append({"from":"alt1","to":"review-gate","kind":"sequential"}),
-          d["workflow"]["edges"].append({"from":"alt2","to":"review-gate","kind":"sequential"}))), "task 多 sequential 非菱形"),
+ ("L10", mut(lambda d: d["workflow"]["edges"].append({"from":"implement","to":"alt","kind":"sequential"})), "多出邊非菱形(alt 懸空先抓 L7)") if False else
+ ("L10", mut(lambda d: d["workflow"]["edges"].append({"from":"setup","to":"finish","kind":"sequential"})), "菱形 m 多出邊"),
+ ("L10", mut(lambda d: (d["workflow"]["nodes"].append({"id":"s2","requiredness":"optional"}),
+          d["workflow"].__setitem__("edges", [dict(e, **({"to":"s2"} if (e.get("from")=="setup" and e.get("to")=="implement") else {})) for e in d["workflow"]["edges"]]+[{"from":"s2","to":"implement","kind":"sequential"}]))), "菱形 m 串接第二 optional"),
+ ("L10", mut(lambda d: d["workflow"]["edges"].append({"from":"plan","to":"setup","kind":"sequential","on":"pass"})), "非 gate 邊帶 on（RC2 先抓）") if False else
+ ("L10", mut(lambda d: [d["workflow"]["nodes"][2].__setitem__("kind","gate"),
+          d["workflow"]["nodes"][2].__setitem__("check_ref",["check:pytest-board"])]+[e.__setitem__("on","pass") for e in d["workflow"]["edges"] if e.get("from")=="setup"]), "菱形 m 是 gate"),
  ("V3.matrix", mut(lambda d: d["workflow"]["nodes"][0].__setitem__("condition_ref","artifact:plan-doc")), "node condition kind 越界") if False else
  ("V3.dangling", mut(lambda d: (d["workflow"]["nodes"][2].__setitem__("requiredness","conditional"),
           d["workflow"]["nodes"][2].__setitem__("condition_ref","check:ghost"),

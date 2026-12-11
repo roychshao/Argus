@@ -24,8 +24,11 @@ COND  = "^(check|quality|node):" + NAME64[1:]
 def row(props, required=None, cond=None):
     o = {"type": "object", "properties": props,
          "required": required or [], "additionalProperties": False}
-    if cond:
-        o["allOf"] = [{"if": {"properties": cond[0], "const": cond[1]},
+    if cond:  # cond=(trigger_field, trigger_value, obligated_field)
+        # 教科書坑（REV2.2.3 實測）：if 對缺鍵物件空洞為真——trigger 欄必須
+        # 同時 required，否則「沒宣告=觸發」。投影規則定稿：
+        o["allOf"] = [{"if": {"properties": {cond[0]: {"const": cond[1]}},
+                              "required": [cond[0]]},
                        "then": {"required": [cond[2]]}}]
     return o
 
@@ -48,7 +51,7 @@ NODE = row({"id":{"type":"string","pattern":NAME64},
             "requiredness":{"enum":["required","optional","conditional","unknown"]},
             "condition_ref":{"type":"string","pattern":COND}},
            required=["id"],
-           cond=({"properties":{"requiredness":{"const":"conditional"}}}, "conditional", "condition_ref"))
+           cond=("requiredness", "conditional", "condition_ref"))
 
 EDGE = row({"from":{"type":"string","pattern":NAME64},   # node-name：裸形，無 node: 前綴
             "to":{"type":"string","pattern":NAME64},
@@ -57,7 +60,7 @@ EDGE = row({"from":{"type":"string","pattern":NAME64},   # node-name：裸形，
             "condition_ref":{"type":"string","pattern":COND},
             "max_attempts":{"type":"integer","minimum":2}},
            required=["from","to","kind"],
-           cond=({"properties":{"kind":{"const":"branch"}}}, "branch", "condition_ref"))
+           cond=("kind", "branch", "condition_ref"))
 
 ART = row({"id":{"type":"string","pattern":NAME64},
            "node":{"type":"string","pattern":NAME64},
@@ -68,7 +71,7 @@ ART = row({"id":{"type":"string","pattern":NAME64},
                "ref":{"type":"string","pattern":KEBAB}},"required":["kind","ref"],"additionalProperties":False},
            "purpose":{"type":"string","maxLength":200}},
           required=["id","requiredness","carries"],
-          cond=({"properties":{"requiredness":{"const":"conditional"}}}, "conditional", "condition_ref"))
+          cond=("requiredness", "conditional", "condition_ref"))
 
 schema = {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -164,3 +167,19 @@ except ImportError:
     print("(jsonschema lib absent — form-layer self-test deferred to K2)")
 except Exception as e:
     print("JSONSCHEMA:", type(e).__name__, str(e)[:200])
+else:
+    # conditional-on 的 must-reject 自測（REV2.2.3 issue 4：if/then 必須真防堵）
+    import copy
+    probes = []
+    d = copy.deepcopy(doc); d["workflow"]["edges"].append({"from":"implement","to":"finish","kind":"branch"})
+    probes.append(("branch 缺 condition_ref", d))
+    d = copy.deepcopy(doc); d["workflow"]["nodes"][2]["requiredness"]="conditional"
+    probes.append(("conditional node 缺 condition_ref", d))
+    d = copy.deepcopy(doc); d["workflow"]["artifacts"][0].pop("condition_ref")
+    probes.append(("conditional artifact 缺 condition_ref", d))
+    for label, bad in probes:
+        try:
+            jsonschema.validate(bad, schema)
+            print(f"SCHEMA-PROBE {label}: NOT REJECTED —— if/then 失效")
+        except jsonschema.ValidationError:
+            print(f"SCHEMA-PROBE {label}: REJECTED OK")

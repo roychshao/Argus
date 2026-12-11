@@ -474,13 +474,13 @@
        {
         "if": {
          "properties": {
-          "properties": {
-           "requiredness": {
-            "const": "conditional"
-           }
+          "requiredness": {
+           "const": "conditional"
           }
          },
-         "const": "conditional"
+         "required": [
+          "requiredness"
+         ]
         },
         "then": {
          "required": [
@@ -538,13 +538,13 @@
        {
         "if": {
          "properties": {
-          "properties": {
-           "kind": {
-            "const": "branch"
-           }
+          "kind": {
+           "const": "branch"
           }
          },
-         "const": "branch"
+         "required": [
+          "kind"
+         ]
         },
         "then": {
          "required": [
@@ -619,13 +619,13 @@
        {
         "if": {
          "properties": {
-          "properties": {
-           "requiredness": {
-            "const": "conditional"
-           }
+          "requiredness": {
+           "const": "conditional"
           }
          },
-         "const": "conditional"
+         "required": [
+          "requiredness"
+         ]
         },
         "then": {
          "required": [
