@@ -1977,3 +1977,14 @@ body {
   font-weight: 700;
   font-family: var(--font-mono);
 }
+/* Halo: the dipping rework arc runs UNDER the node row and would strike
+   straight through the 'rework ×N' count label. paint-order:stroke paints
+   a canvas-colored stroke BEHIND the glyphs, so the edge is masked where
+   it crosses the text and the count stays readable. Token-only (no hex). */
+.wf-rework-marker,
+.wf-rework-marker-quiet {
+  paint-order: stroke;
+  stroke: var(--color-canvas);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
