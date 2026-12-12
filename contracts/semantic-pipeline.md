@@ -838,10 +838,15 @@ single-adaptation-point law）。
 （`argus/backend/profile_files.py`）＋import-profile 工具；葉目錄 `argus/profiles/`
 的 stdlib-only 帽維持。import-direction／AST 釘自動滿足。
 
-**辨識橋（A3——E4 走選項 b）.** 外部 Profile 指紋經 registry→FINGERPRINTS 派生＋
-stability 閘達 identity 面（§21.3 選項 b——必選解，否則 §5 候態無處擱置）。roster
-釘 `test_extensibility_fake_runtime.py:181/:377` 依 RE-PIN 程序換形為
-`⊇ {"superpowers"}`＋stability 閘腿。
+**辨識橋（A3——E4 走選項 b）— ⛔ CUT，未實作（Roy 12/11 裁決）.** 裁決：「不再在乎
+方法論是哪個，只要按 profile 定義把 workflow 呈現就好」。本段所述 E4 橋＝擴充方法論
+辨識，撞此裁決；且其標的 §21.3 欠帳已隨 12/8 pivot Q-P8 隨除。K1 刀因此砍掉（葉、無
+刀依賴）。下文留記錄、不實作——roster 釘 `set(FINGERPRINTS)=={"superpowers"}` 維持
+現狀不動、不換形。關聯上下文＝12/8 pivot Q-P1/Q-P2。
+~~外部 Profile 指紋經 registry→FINGERPRINTS 派生＋stability 閘達 identity 面（§21.3
+選項 b——必選解，否則 §5 候態無處擱置）。roster 釘
+`test_extensibility_fake_runtime.py:181/:377` 依 RE-PIN 程序換形為 `⊇ {"superpowers"}`
+＋stability 閘腿。~~
 
 **宣告面誠實（A4——新紅線句）.** Profile 宣告面同受 confidence 禁令——與觀測面
 一致（§3）：Profile 任何處不得有 confidence／擬合分數。登記為條文一句，防後續刀走樣。
