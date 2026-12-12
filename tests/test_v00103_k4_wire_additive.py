@@ -1,4 +1,4 @@
-"""v0.0.11 K4 — the E3 wire faces: `steps.graph` + `profile_meta`
+"""v0.0.10.3 K4 — the E3 wire faces: `steps.graph` + `profile_meta`
 (+ `steps.reserved_groups`, the K5 carrier) driven by the ON-DISK
 declared TOML profiles. 12/12 全砍 REWRITE (Roy ruling):
 

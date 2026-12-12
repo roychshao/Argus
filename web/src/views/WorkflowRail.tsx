@@ -1,4 +1,4 @@
-// WorkflowRail — v0.0.11 K5 (§4b/§4c): the RAIL carrier — the GENERIC
+// WorkflowRail — v0.0.10.3 K5 (§4b/§4c): the RAIL carrier — the GENERIC
 // projected face. Renders the ui_plan's nodes in projection order (the
 // descriptor's declaration order; observed-only phases trail) as an
 // ordered rail with their joined status words, the declaration-slot

@@ -1,4 +1,4 @@
-// uiProjector.test.ts — v0.0.11 K5 (§4b) pure-projector legs (TDD).
+// uiProjector.test.ts — v0.0.10.3 K5 (§4b) pure-projector legs (TDD).
 // The projector is the UI's SINGLE generated face: given the profile's
 // declared workflow graph + view_hints + the observation face, the
 // ui_plan is generated from data. Pins:

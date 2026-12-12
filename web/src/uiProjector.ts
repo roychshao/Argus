@@ -1,4 +1,4 @@
-// uiProjector — v0.0.11 K5 (§4b): the PURE, DETERMINISTIC, MODEL-FREE
+// uiProjector — v0.0.10.3 K5 (§4b): the PURE, DETERMINISTIC, MODEL-FREE
 // UI projection.
 //
 //   ui_plan = project(profile.workflow + view_hints, steps observation)

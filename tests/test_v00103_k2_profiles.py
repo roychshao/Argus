@@ -1,4 +1,4 @@
-"""v0.0.11 knife K2 — the declaration laws: validate() v2 slots + the
+"""v0.0.10.3 knife K2 — the declaration laws: validate() v2 slots + the
 registered-graph laws L1-L10 (Profile-Spec §3/§6.1; Roy 12/12 ruling).
 
 12/12 全砍 rewritten:

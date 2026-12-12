@@ -47,7 +47,7 @@ FIELD_DOMAINS。ARITY 與載入器的 TOML 形狀一致（``profile_files`` 的
 row 槽處理＋``_lint_v2_declarations`` 的 inline-table 處理），並依
 §9-K6 任務簡報逐條列於此。
 
-等值釘（§6.1:67-70，tests/test_v011_k6_schema.py）：(a) v2 門的槽／欄
+等值釘（§6.1:67-70，tests/test_v00103_k6_schema.py）：(a) v2 門的槽／欄
 ＝FIELD_DOMAINS 投影；(b) 生成 schema 的 required/enum/pattern 全集＝
 FIELD_DOMAINS 逐條投影；(c) forge prompt 的值域字串＝schema 同欄。
 schema 是 docs 資產：**零 wire、零 openapi、零 RE-PIN**。

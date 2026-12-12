@@ -1,4 +1,4 @@
-// WorkflowStrip — v0.0.11 K5 (§4b/§4c): the strip carrier. The
+// WorkflowStrip — v0.0.10.3 K5 (§4b/§4c): the strip carrier. The
 // compact horizontal face: the plan's nodes in projection order (the
 // declared graph order, observed-only phases trailing) as a strip of
 // chips. Renders the plan ONLY — NO face is keyed on a run's identity

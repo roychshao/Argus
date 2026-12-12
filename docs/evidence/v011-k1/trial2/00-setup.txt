@@ -1,7 +1,0 @@
-# trial2 setup (2026-12-07, K1 fix round 1)
-HERMES_KANBAN_HOME=/tmp/k1fix-trial2-home (throwaway — host home NEVER opened)
-scratch board slug=k1fixtrial2
-board DB path (resolved): /tmp/k1fix-trial2-home/kanban.db
-host default DB (untouched): /root/.hermes/kanban.db exists=False
-hermes-src: /workspace/.hermes-src/hermes-agent @ git.14c58b59 (kanban_tools handlers called as tool entry points: _handle_create/_handle_comment/_handle_block/_handle_unblock/_handle_complete/_handle_show/_handle_list)
-board metadata (create_board — the kanban/boards/<slug>/board.json manifest surface, grammar contract_paths row): {"slug": "k1fixtrial2", "name": "K1 fix-round-1 trial2 scratch", "description": "", "icon": "", "color": "", "default_workdir": null, "project_id": null, "created_at": 1796648466, "archived": false, "db_path": "/tmp/k1fix-trial2-home/kanban/boards/k1fixtrial2/kanban.db"}

@@ -1,4 +1,4 @@
-"""Argus v0.0.11 — demo corpus generator (PURE profile-driven, 12/12
+"""Argus v0.0.10.3 — demo corpus generator (PURE profile-driven, 12/12
 全砍 architecture).
 
 ``python -m argus.demo seed [DIR] [--store PATH] [--count N] [--seed S]``

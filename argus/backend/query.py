@@ -52,7 +52,7 @@ TOKEN_COST_ABSENT_REASON = "Source provided no token or cost data."
 CONTRACT_VERSION = "0.0.3"
 #: 12/12 全砍（刀 2+3）：old-direction read model 砍除、wire 收窄、
 #: openapi+golden RE-PIN — the release label moves.
-RELEASE_VERSION = "0.0.11.0"
+RELEASE_VERSION = "0.0.10.3"
 
 #: storage-policy §5 projection table (verbatim rows; off-table values ->
 #: 'unknown' — never 'done', iron law 1).

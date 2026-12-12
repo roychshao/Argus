@@ -1,4 +1,4 @@
-"""v0.0.11 knife K3 — the E1 TOML loader + the import-profile tool + the
+"""v0.0.10.3 knife K3 — the E1 TOML loader + the import-profile tool + the
 dark-proof leg (docs/architecture/profile-specification-v1.md §6-E1 / §5.3 /
 §9-K3; Roy 12/12 ruling).
 

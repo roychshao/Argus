@@ -1,4 +1,4 @@
-"""v0.0.11 K5 — the projector wire faces: `steps.reserved_groups`
+"""v0.0.10.3 K5 — the projector wire faces: `steps.reserved_groups`
 (§4c migration: the frontend literal groups moved to the profile side)
 + the §4a view_hints ACTIVATION (the door closes the vocabulary) + the
 dark legs. 12/12 全砍 REWRITE (Roy ruling):

@@ -25,7 +25,7 @@ const ALIAS_CLASS =
 const FILES = [
   "views/RunDetail.tsx", "views/Datasources.tsx",
   "views/RunsList.tsx", "views/StatsCards.tsx", "views/shared.tsx", "App.tsx",
-  // v0.0.11 K5: the PROJECTED carriers + the pure projector
+  // v0.0.10.3 K5: the PROJECTED carriers + the pure projector
   // (the alias scan must cover them too).
   "views/WorkflowDag.tsx", "views/WorkflowStrip.tsx", "views/WorkflowRail.tsx",
   "uiProjector.ts",

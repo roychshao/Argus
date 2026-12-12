@@ -1,4 +1,4 @@
-"""v0.0.11 knife K6 — the profile schema generator + the three equality
+"""v0.0.10.3 knife K6 — the profile schema generator + the three equality
 pins (Profile-Spec §9-K6 / §6.1 REV2.2 / §13.3; docs-side asset).
 
 The knife law this file enforces:

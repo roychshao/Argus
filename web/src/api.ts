@@ -88,7 +88,7 @@ export interface RunStage {
 
 // ---- the DECLARED faces (new-direction carrier; K4/K5) --------------
 
-// v0.0.11 K4 additive read model (openapi WorkflowGraph /
+// v0.0.10.3 K4 additive read model (openapi WorkflowGraph /
 // WorkflowGraphNode / WorkflowGraphEdge): the declared workflow graph.
 // Typed fields = what the read faces consume; the wire is closed
 // (additionalProperties:false) and the domains live in the backend
@@ -115,7 +115,7 @@ export interface WorkflowGraph {
   edges?: WorkflowGraphEdge[];
 }
 
-/** v0.0.11 K4 additive (openapi RunDetail.profile_meta): the MINIMAL
+/** v0.0.10.3 K4 additive (openapi RunDetail.profile_meta): the MINIMAL
  *  UI-projection set — profile id + declared display prose ONLY. NO
  *  stability / fingerprint / recognition / promotion data ever rides
  *  this face (Roy 12/12: the identity plane is phased out — K1 cut). */
@@ -213,10 +213,10 @@ export interface RunDetail {
    *  projection — gated by FACTS, not methodology. ABSENT == "No task
    *  data observed for this run." */
   tasks?: TaskProjection;
-  /** v0.0.11 K4: the MINIMAL UI-projection set (profile id + declared
+  /** v0.0.10.3 K4: the MINIMAL UI-projection set (profile id + declared
    *  display prose ONLY). ABSENT == no on-disk declaration. */
   profile_meta?: ProfileMeta;
-  /** v0.0.11 K4/K5: the DECLARED faces — steps.graph +
+  /** v0.0.10.3 K4/K5: the DECLARED faces — steps.graph +
    *  steps.reserved_groups. ABSENT == not declared (dark law). */
   steps?: StepsFace;
 }

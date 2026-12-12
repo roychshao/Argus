@@ -32,7 +32,7 @@ import {
   type RunDetail as RunDetailData, type RunStatus,
 } from "../api";
 import { useDatasourceEntries } from "../endpointSync";
-// v0.0.11 K5 (§4b/§4c): the pure projector + the data-driven carriers
+// v0.0.10.3 K5 (§4b/§4c): the pure projector + the data-driven carriers
 // the plan picks. The dispatch on plan.carrier renders rail/dag/strip
 // purely from the run's declared profile data — the rail arm is the
 // generic default. No methodology-specific carrier exists (DELETED,
