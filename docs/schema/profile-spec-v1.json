@@ -1,0 +1,452 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Argus Profile v1 — meta+workflow 宣告面（FIELD_DOMAINS 機器投影）",
+  "description": "Profile-Spec §6.1（REV2.2）生成鏈的中繼站：lint（validate()）與本 schema 與 Client-Agent prompt 的唯一輸入都是 argus/profiles/domains.py:FIELD_DOMAINS。本檔由 scripts/gen_profile_schema.py 機器生成——人不手抄；docs 資產，零 wire、零 openapi、零 RE-PIN。",
+  "x-toml-mapping": {
+    "array_of_tables": "rows",
+    "absent_key": "unspecified"
+  },
+  "x-v1-legacy-forbidden": {
+    "meta": [
+      "labels"
+    ],
+    "workflow": [
+      "evidence_classes",
+      "phase_order",
+      "phases",
+      "skill_steps"
+    ]
+  },
+  "x-loader-only": [
+    "meta 區塊缺席＝不得註冊（validate() 職責，§2）",
+    "RC1–RC4 關係制約（RC4 的 row-local 雙向律由載入器執行；schema 以 x-conditional-on 註記供 prompt 引用）",
+    "L1–L10 註冊圖律（endpoint／DAG／reachable／ref 存在性）",
+    "ref 的 <kind>:<id> 前綴律與存在性（V3／§3.0 matrix）",
+    "node-name 指針解析（L1.name）",
+    "workflow.completion.requires ≥1（roster §6.1:532，載入器特別律——FIELD_DOMAINS 無 min_items 鍵，不投影）"
+  ],
+  "type": "object",
+  "properties": {
+    "meta": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{0,63}$",
+          "maxLength": 64
+        },
+        "stability": {
+          "type": "string",
+          "enum": [
+            "candidate",
+            "development",
+            "stable"
+          ]
+        },
+        "display_name": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "purpose": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "applicability": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "maxItems": 8
+        },
+        "groups": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$"
+          }
+        },
+        "reserved_groups": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$"
+          }
+        },
+        "view_hints": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "lane_by": {
+                "type": "string",
+                "enum": [
+                  "worker",
+                  "role"
+                ]
+              },
+              "layout": {
+                "type": "string",
+                "enum": [
+                  "rail",
+                  "dag",
+                  "strip"
+                ]
+              },
+              "tone": {
+                "type": "string",
+                "enum": [
+                  "ok-first",
+                  "risk-first"
+                ]
+              },
+              "emphasize": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9-]{0,63}$"
+                },
+                "maxItems": 16
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          }
+        },
+        "provenance": {
+          "type": "object",
+          "properties": {
+            "generated_by": {
+              "type": "string",
+              "enum": [
+                "hand-ported",
+                "model-generated",
+                "human-authored"
+              ]
+            },
+            "model": {
+              "type": "string",
+              "maxLength": 120
+            },
+            "approved_by": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}: .{1,180}$"
+              }
+            }
+          },
+          "required": [
+            "generated_by"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "version",
+        "id",
+        "stability"
+      ],
+      "additionalProperties": false
+    },
+    "workflow": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "nodes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]{0,63}$",
+                "maxLength": 64
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "task",
+                  "gate",
+                  "fork",
+                  "join"
+                ]
+              },
+              "label": {
+                "type": "string",
+                "maxLength": 80
+              },
+              "purpose": {
+                "type": "string",
+                "maxLength": 300
+              },
+              "done_when": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "x-ref-targets": [
+                    "artifact",
+                    "check"
+                  ]
+                }
+              },
+              "check_ref": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "x-ref-targets": [
+                    "check"
+                  ]
+                }
+              },
+              "requiredness": {
+                "type": "string",
+                "enum": [
+                  "required",
+                  "optional",
+                  "conditional",
+                  "unknown"
+                ]
+              },
+              "condition_ref": {
+                "type": "string",
+                "x-ref-targets": [
+                  "check",
+                  "quality",
+                  "node"
+                ],
+                "x-conditional-on": "requiredness=conditional"
+              }
+            },
+            "required": [
+              "id"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "edges": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]{0,63}$"
+              },
+              "to": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]{0,63}$"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "sequential",
+                  "parallel",
+                  "branch",
+                  "retry",
+                  "rollback"
+                ]
+              },
+              "on": {
+                "type": "string",
+                "enum": [
+                  "pass",
+                  "fail"
+                ]
+              },
+              "condition_ref": {
+                "type": "string",
+                "x-ref-targets": [
+                  "check",
+                  "quality",
+                  "node"
+                ],
+                "x-conditional-on": "kind=branch"
+              },
+              "max_attempts": {
+                "type": "integer",
+                "minimum": 2
+              },
+              "default": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "from",
+              "to",
+              "kind"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "artifacts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]{0,63}$",
+                "maxLength": 64
+              },
+              "node": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]{0,63}$"
+              },
+              "requiredness": {
+                "type": "string",
+                "enum": [
+                  "required",
+                  "optional",
+                  "conditional",
+                  "unknown"
+                ]
+              },
+              "condition_ref": {
+                "type": "string",
+                "x-ref-targets": [
+                  "check",
+                  "quality",
+                  "node"
+                ],
+                "x-conditional-on": "requiredness=conditional"
+              },
+              "carries": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "path",
+                      "line",
+                      "script",
+                      "check",
+                      "claim",
+                      "event"
+                    ]
+                  },
+                  "ref": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]{0,63}$"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "ref"
+                ],
+                "additionalProperties": false
+              },
+              "purpose": {
+                "type": "string",
+                "maxLength": 200
+              }
+            },
+            "required": [
+              "id",
+              "requiredness",
+              "carries"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "quality": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]{0,63}$",
+                "maxLength": 64
+              },
+              "statement": {
+                "type": "string",
+                "maxLength": 300
+              },
+              "enforced_by": {
+                "type": "string",
+                "x-ref-targets": [
+                  "check",
+                  "claim"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "statement"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "roles": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "role": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]{0,63}$",
+                "maxLength": 64
+              },
+              "responsibility": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "tools": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9._-]{0,39}$"
+                },
+                "maxItems": 20
+              }
+            },
+            "required": [
+              "role",
+              "tools"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "completion": {
+          "type": "object",
+          "properties": {
+            "requires": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "x-ref-targets": [
+                  "artifact",
+                  "check"
+                ]
+              }
+            },
+            "note": {
+              "type": "string",
+              "maxLength": 200
+            }
+          },
+          "required": [
+            "requires"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "version"
+      ],
+      "additionalProperties": false
+    }
+  }
+}
