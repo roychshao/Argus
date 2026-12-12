@@ -659,10 +659,37 @@ def test_grammar_module_is_pure_stdlib():
                 assert alias.name in ("hashlib", "re"), alias.name
     leaf = ast.parse((ROOT / "argus" / "profiles" / "__init__.py")
                      .read_text(encoding="utf-8"))
+    # K2 (Profile-Spec §6.1 single-source law, recorded gap): the leaf's
+    # validate() reads FIELD_DOMAINS from the sibling leaf domains.py — the
+    # v0.0.8-era pin below predated domains.py and forbade the in-package
+    # edge the spec's generation chain REQUIRES ("lint reads THIS table").
+    # Resolution = the M7 scoped exception one screen up: exactly ONE
+    # relative import of a stdlib-only target (domains.py imports nothing but
+    # re/types/__future__), zero I/O, zero backend edge, no cycle (domains
+    # imports nothing from the package). The stdlib-only law HOLDS
+    # TRANSITIVELY — domains.py itself is scanned right below.
+    domains_edges = 0
     for node in ast.walk(leaf):
         if isinstance(node, ast.ImportFrom):
+            if node.level == 1 and node.module == "domains":
+                domains_edges += 1
+                continue
             assert node.level == 0 and node.module in ("dataclasses",
                                                        "types", "re"), \
+                node.module
+        elif isinstance(node, ast.Import):
+            for alias in node.names:
+                assert alias.name in ("re",), alias.name
+    assert domains_edges == 1, (
+        "the leaf must import the domains value-table exactly once "
+        "(single-source law, Profile-Spec §6.1) — got "
+        f"{domains_edges}")
+    dom = ast.parse((ROOT / "argus" / "profiles" / "domains.py")
+                    .read_text(encoding="utf-8"))
+    for node in ast.walk(dom):
+        if isinstance(node, ast.ImportFrom):
+            assert node.level == 0 and node.module in ("__future__", "re",
+                                                       "types"), \
                 node.module
         elif isinstance(node, ast.Import):
             for alias in node.names:
