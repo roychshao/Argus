@@ -879,6 +879,20 @@ components:
         per-run INSPECTION layer, not a competing metric), and NO rate
         field ships (§3.2: no defensible denominator exists — counts
         only, cause never named).
+        Amendment 2026-12-12 (v0.0.11 K4, OWNER-pre-authorized additive
+        per the Profile-Spec §10-B「簽可即 RE-PIN」+ design §6-E3/§9-K4):
+        TWO further OPTIONAL READ keys join the field set —
+        `profile_meta` (component ProfileMeta; the minimal UI-
+        projection set the K5 projector needs) and the `steps` object's
+        OPTIONAL `graph` (component WorkflowGraph; the run profile's
+        DECLARED workflow nodes/edges — the K2 v2 declaration slots —
+        projected onto the observation face). DARK law: with NO v2
+        profile declaring a workflow graph BOTH keys are ABSENT and the
+        wire bytes are UNCHANGED (the golden-digest pin); required
+        lists and every pre-existing field stay byte-identical (R7).
+        profile_meta carries NO stability/fingerprint/recognition/
+        promotion data — the identity plane is phased out (K1 cut) and
+        the wire gates on NOTHING.
       required: [run_id, title, started, methodology, stages]
       properties:
         run_id:
@@ -1028,6 +1042,48 @@ components:
                     type: string
                   to_phase:
                     type: string
+            graph:
+              type: object
+              additionalProperties: false
+              description: >-
+                AMENDMENT 2026-12-12 (v0.0.11 K4, OWNER-pre-authorized
+                additive; Profile-Spec §6-E3): the run profile's
+                DECLARED workflow graph — nodes/edges projected from the
+                K2 v2 declaration slots onto the observation face.
+                Declaration fidelity: rows ride VERBATIM (the projection
+                re-states, never re-judges); the value domains stay
+                argus/profiles/domains.py's single source (open strings
+                here — no second closed enum table on the wire). §12
+                tuple law: JSON lists/dicts only, never Python tuples.
+                Appears ONLY when the run's methodology resolves to a
+                registered profile that DECLARES the graph — otherwise
+                ABSENT (DARK law: no v2 profile == current wire bytes);
+                it rides INSIDE `steps` (no descriptor -> no steps face
+                -> no carrier — never invented). required list
+                [phases, order_notes] UNCHANGED (R7).
+              required: [nodes]
+              properties:
+                nodes:
+                  type: array
+                  minItems: 1
+                  description: >-
+                    Declared workflow nodes in declaration order — the
+                    step declaration face (Profile-Spec §1 row 3:
+                    workflow.nodes[kind=task] is THE step declaration;
+                    kind rides verbatim, the rail choice is the UI
+                    projector's (K5)).
+                  items:
+                    $ref: '#/components/schemas/WorkflowGraphNode'
+                edges:
+                  type: array
+                  minItems: 1
+                  description: >-
+                    Declared typed edges in declaration order. ABSENT ==
+                    no edges declared (the absence law — never rendered
+                    empty); edges imply nodes (L1 at the register door),
+                    so a declared graph always carries `nodes`.
+                  items:
+                    $ref: '#/components/schemas/WorkflowGraphEdge'
         verification_hints:
           type: array
           description: >-
@@ -1274,6 +1330,8 @@ components:
                 $ref: '#/components/schemas/ReworkInstance'
             summary:
               $ref: '#/components/schemas/ReworkSummary'
+        profile_meta:
+          $ref: '#/components/schemas/ProfileMeta'
         stages:
           type: array
           items:
@@ -2308,6 +2366,167 @@ components:
           items:
             type: string
             pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+
+    ProfileMeta:
+      type: object
+      additionalProperties: false
+      description: >-
+        NEW COMPONENT v0.0.11 K4 (AMENDMENT 2026-12-12, OWNER-pre-
+        authorized additive; Profile-Spec §6-E3): the MINIMAL
+        UI-projection set the K5 projector needs — the profile id +
+        the declared display prose ONLY. NO stability / fingerprint /
+        recognition / promotion data ever rides this face (Roy 12/12:
+        the identity plane is phased out — K1 cut; MetaBlock.stability
+        stays in the leaf and the wire gates on NOTHING). Absent slots
+        stay ABSENT (the absence law — never rendered empty/none).
+      required: [id]
+      properties:
+        id:
+          type: string
+          description: The profile's own meta.id (the single key, spec §2).
+        display_name:
+          type: string
+          description: >-
+            Declared display name (the v1 slot, unchanged); ABSENT ==
+            not declared — consumers fall back to `id`, never invent a
+            name.
+        description:
+          type: string
+          description: >-
+            Declared one-line description (the v2 prose slot, D-plane —
+            never matched); ABSENT == not declared.
+
+    WorkflowGraph:
+      type: object
+      additionalProperties: false
+      description: >-
+        NEW COMPONENT v0.0.11 K4 (AMENDMENT 2026-12-12, OWNER-pre-
+        authorized additive; Profile-Spec §6-E3): the DECLARED workflow
+        graph — the K2 v2 declaration slots (nodes/edges) projected
+        onto the observation face as `steps.graph`. Declaration
+        fidelity: rows ride VERBATIM (the projection re-states, never
+        re-judges); the value domains stay argus/profiles/domains.py's
+        single source. §12 tuple law: the wire is JSON/list, never
+        Python tuples.
+      required: [nodes]
+      properties:
+        nodes:
+          type: array
+          minItems: 1
+          description: >-
+            Declared workflow nodes in declaration order (the step
+            declaration face: workflow.nodes[kind=task] is THE step
+            declaration, Profile-Spec §1 row 3 — kind rides verbatim,
+            the rail choice is the UI projector's).
+          items:
+            $ref: '#/components/schemas/WorkflowGraphNode'
+        edges:
+          type: array
+          minItems: 1
+          description: >-
+            Declared typed edges in declaration order. ABSENT == no
+            edges declared (the absence law — never rendered empty);
+            edges imply nodes (L1 at the register door), so `nodes` is
+            the required face.
+          items:
+            $ref: '#/components/schemas/WorkflowGraphEdge'
+
+    WorkflowGraphNode:
+      type: object
+      additionalProperties: false
+      description: >-
+        NEW COMPONENT v0.0.11 K4 (AMENDMENT 2026-12-12, OWNER-pre-
+        authorized additive; Profile-Spec §6-E3): one DECLARED workflow
+        node row, projected VERBATIM. The value domains (kind,
+        requiredness, the ref slots) live in argus/profiles/domains.py
+        — the single source (§6.1 generation chain); this schema
+        restates them as OPEN strings with a pointer, never a second
+        closed enum table (the drift birthplace the chain forbids).
+      required: [id]
+      properties:
+        id:
+          type: string
+          description: The node's declared id (the graph's key, L1).
+        kind:
+          type: string
+          description: >-
+            Node kind — the domains.py NODE_KINDS vocabulary (task/
+            gate/fork/join); the projection re-states the DECLARED
+            value, never a defaulted one.
+        label:
+          type: string
+          description: Declared display label (prose, D-plane).
+        purpose:
+          type: string
+          description: Declared purpose prose (D-plane).
+        done_when:
+          type: array
+          items:
+            type: string
+          description: >-
+            Declared done-when refs — the closed artifact:*/check:*
+            reference forms (never free-text conditions).
+        check_ref:
+          type: array
+          items:
+            type: string
+          description: Declared check refs (the gate rows' anchor, RC3).
+        requiredness:
+          type: string
+          description: >-
+            Requiredness — the domains.py REQUIREDNESS vocabulary;
+            optionality lives on the node since REV2.1.
+        condition_ref:
+          type: string
+          description: >-
+            Declared condition ref (the conditional-requiredness
+            carrier, RC4 — closed reference form).
+
+    WorkflowGraphEdge:
+      type: object
+      additionalProperties: false
+      description: >-
+        NEW COMPONENT v0.0.11 K4 (AMENDMENT 2026-12-12, OWNER-pre-
+        authorized additive; Profile-Spec §6-E3): one DECLARED typed
+        edge row, projected VERBATIM (the retry/rollback kinds ARE the
+        exceptions declaration, §1 row 8 — max_attempts is a STATEMENT,
+        never a judgment source). Value domains live in
+        argus/profiles/domains.py — the single source; open strings
+        here, never a second closed enum table.
+      required: [from, to, kind]
+      properties:
+        from:
+          type: string
+          description: The source node id (L1-declared).
+        to:
+          type: string
+          description: The target node id (L1-declared).
+        kind:
+          type: string
+          description: >-
+            Edge kind — the domains.py EDGE_KINDS vocabulary
+            (sequential/parallel/branch/retry/rollback).
+        'on':
+          type: string
+          description: >-
+            Gate outcome the edge rides (the domains.py ON_VALUES
+            vocabulary, RC2: gate out-edges only).
+        condition_ref:
+          type: string
+          description: >-
+            Declared condition ref (the branch carrier, L5 — closed
+            reference form).
+        max_attempts:
+          type: integer
+          description: >-
+            Declared attempt ceiling — a STATEMENT only (§1 row 8: it
+            never produces a judgment); the domains.py bounds are the
+            single source.
+        default:
+          type: boolean
+          description: >-
+            Declared branch default (L5: at most one per branch group;
+            a statement, never a routing judgment).
 
     EventPage:
       type: object

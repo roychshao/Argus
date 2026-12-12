@@ -36,6 +36,7 @@ import bisect
 import json
 import re
 from datetime import datetime, timedelta, timezone
+from types import MappingProxyType
 
 from .. import steps
 from .. import tasks as _tasks
@@ -1125,6 +1126,76 @@ def _land_verification_steps(verifications: list[dict],
                 break
 
 
+# --------------------------------------------- v0.0.11 K4 wire-additive (E3)
+#
+# Profile-Spec §6-E3 / §9-K4 (Roy 12/12 pre-authorization §10-B「簽可即
+# RE-PIN」): the TWO ADDITIVE, DARK read keys — `steps.graph` (the
+# profile's DECLARED workflow graph, projected from the K2 WorkflowBlock
+# v2 slots onto the observation face) + `profile_meta` (the minimal
+# UI-projection set the K5 projector needs). ONE gate: the run's
+# methodology resolves to a REGISTERED profile whose workflow block
+# DECLARES the graph (nodes/edges non-empty). The built-ins are v1 (no
+# graph slots) -> gate CLOSED -> BOTH keys ABSENT -> wire bytes UNCHANGED
+# (the golden-digest dark proof, tests/test_v011_k4_wire_additive.py).
+#
+# profile_meta is a pure DISPLAY projection: NO stability / fingerprint /
+# recognition / promotion data rides it (the identity plane is phased out
+# — K1 cut; MetaBlock.stability stays in the leaf and the wire gates on
+# NOTHING — Roy 12/12). The projection RE-STATES the registered rows
+# verbatim (declaration fidelity — it never re-judges; every value domain
+# stays whatever validate() reads from argus/profiles/domains.py — the
+# single source; no second table is built here).
+
+
+def _json_native(value):
+    """§12 tuple law (the wire is JSON/list, never Python tuples):
+    freeze()d profile rows are tuples of MappingProxyType — projected to
+    plain lists/dicts at THIS single conversion site (recursively;
+    unfrozen rows are handled defensively so the face is JSON-native
+    whatever door handed the profile over)."""
+    if isinstance(value, (tuple, list)):
+        return [_json_native(v) for v in value]
+    if isinstance(value, (dict, MappingProxyType)):
+        return {k: _json_native(v) for k, v in value.items()}
+    return value
+
+
+def _declared_graph(prof) -> dict | None:
+    """E3 `steps.graph`: project the DECLARED workflow graph onto the
+    observation face — the nodes/edges rows verbatim, JSON-native.
+    None == NOT DECLARED (no profile, no workflow block, or empty slots
+    — the built-in v1 pair) -> the key stays ABSENT (dark law).
+    Slot-level absence law: a slot that is not declared stays a key
+    ABSENT from the graph (never rendered empty); edges imply nodes (L1
+    at the register door), so a declared graph always carries `nodes` —
+    the schema's required face."""
+    wf = prof.workflow if prof is not None else None
+    if wf is None or not (wf.nodes or wf.edges):
+        return None
+    graph: dict = {}
+    if wf.nodes:
+        graph["nodes"] = [_json_native(row) for row in wf.nodes]
+    if wf.edges:
+        graph["edges"] = [_json_native(row) for row in wf.edges]
+    return graph
+
+
+def _profile_meta(prof) -> dict:
+    """E3 `profile_meta`: the MINIMAL UI-projection set (K5) — the
+    profile id + the declared display prose ONLY (display_name: the v1
+    slot; description: the v2 slot). Absent slots stay ABSENT (never
+    rendered empty/none — the absence law). NO stability / fingerprint /
+    recognition / promotion data ever rides this face (Roy 12/12: the
+    identity plane is phased out — K1 cut; the wire gates on nothing)."""
+    meta = prof.meta
+    out = {"id": meta.id}
+    if meta.display_name is not None:
+        out["display_name"] = meta.display_name
+    if meta.description is not None:
+        out["description"] = meta.description
+    return out
+
+
 def run_detail(store: Store, run_id: str) -> dict:
     """GET /api/v1/runs/{run_id} — RunDetail == openapi shape (R-L); stages
     expose the public fields only (the internal _runtime tag is filtered).
@@ -1155,6 +1226,25 @@ def run_detail(store: Store, run_id: str) -> dict:
     # all runs derive), the artifacts view needs no raw at all.
     texts = _raw_sweep_texts(store, f["events"])
     steps_view, hints = _steps_projection(store, run_id, f["events"], texts)
+    # v0.0.11 K4 (Profile-Spec §6-E3 / §9-K4): the two ADDITIVE, DARK
+    # wire keys. ONE gate — the run's methodology resolves to a
+    # registered profile that DECLARES the v2 workflow graph (nodes/
+    # edges). The built-in v1 profiles (and unrecognized runs) keep the
+    # gate CLOSED: both keys ABSENT, wire bytes unchanged (the golden
+    # 1f41b393… dark proof). steps.graph rides INSIDE the steps face
+    # (the spec's own "steps." prefix: no descriptor -> no steps -> no
+    # carrier — a steps face is NEVER invented for the graph);
+    # profile_meta is the RunDetail-level display projection. The
+    # lookup rides the registry accessor (the sanctioned crossing —
+    # query.py routes every runtime question through it, the
+    # workflows()/skill_steps() pattern); the live table is never read
+    # raw here (§20 door law).
+    prof = _registry.profiles().get(f["methodology"])
+    graph = _declared_graph(prof)
+    if graph is not None:
+        detail["profile_meta"] = _profile_meta(prof)
+        if steps_view is not None:
+            steps_view["graph"] = graph
     if steps_view is not None:
         detail["steps"] = steps_view
     if hints is not None:

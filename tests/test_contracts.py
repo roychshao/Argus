@@ -326,11 +326,17 @@ def test_run_detail_matches_run_to_dict_shape():
     # key `rework` joins them (read-time rework attempt-sequence
     # projection, semantic-pipeline §17) — required list STILL
     # unchanged (R7).
+    # v0.0.11 K4 (AMENDMENT 2026-12-12, OWNER-pre-authorized additive
+    # per the Profile-Spec §10-B「簽可即 RE-PIN」+ design §6-E3): the
+    # optional READ key `profile_meta` joins them (the minimal
+    # UI-projection set — DARK: absent unless the run's profile
+    # DECLARES the v2 workflow graph) — required list STILL unchanged
+    # (R7).
     assert set(props) == ((set(Run("s").to_dict()) - {"session_id"})
                           | {"run_id", "dev_activity", "recognition",
                              "steps", "verification_hints", "artifacts",
                              "verifications", "relations", "sdd_evidence",
-                             "tasks", "rework"})
+                             "tasks", "rework", "profile_meta"})
     stage = props["stages"]["items"]
     assert set(stage["properties"]) == set(Stage().to_dict())
     worker = stage["properties"]["worker"]
@@ -588,8 +594,19 @@ V009_H1_NEW_COMPONENTS = {"TaskNode", "TaskContainmentEdge",
 #: 7a91152). RunDetail's required list is untouched; the Event Protocol
 #: is untouched (pure read plane over the steps/sdd/verification views
 #: the fact stream already derives — semantic-pipeline §17 red line).
-V009_K1_NEW_COMPONENTS = {"ReworkInstance", "ReworkAttempt",
-                          "ReworkSummary"}
+V009_K1_NEW_COMPONENTS = {"ReworkInstance", "ReworkAttempt", "ReworkSummary"}
+#: v0.0.11 K4 (Profile-Spec §6-E3 / §9-K4, OWNER-pre-authorized additive
+#: per §10-B「簽可即 RE-PIN」): the E3 wire-additive keys name FOUR new
+#: components — same R7 discipline as the rosters above: additive, never
+#: existed at BASE, join the exclusion WITHOUT re-pinning the aggregate
+#: digest (the digest still proves every PRE-EXISTING component
+#: byte-identical vs BASE 7a91152). The two new RUN-side keys
+#: (RunDetail.profile_meta + the steps object's graph) ride the
+#: already-excluded RunDetail — inline/or $ref, the aggregate sees
+#: neither; the DARK/runtime half (golden digest 1f41b393… unchanged)
+#: is pinned by tests/test_v011_k4_wire_additive.py.
+V011_K4_NEW_COMPONENTS = {"ProfileMeta", "WorkflowGraph",
+                          "WorkflowGraphNode", "WorkflowGraphEdge"}
 #: v0.0.10.2 Knife-3 (OWNER「H4做」12/10): ToolResultPayload required-
 #: relaxation edit — an approved amendment, same register discipline as
 #: V008_T1_EDITED et al.: the component leaves the FROZEN set with proof
@@ -722,7 +739,8 @@ def test_event_protocol_and_ingest_components_hash_pinned_to_base():
               and n not in V0081_T1_NEW_COMPONENTS
               and n not in V009_H1_NEW_COMPONENTS
               and n not in V009_K1_NEW_COMPONENTS
-              and n not in V0102_H4_EDITED}
+              and n not in V0102_H4_EDITED
+              and n not in V011_K4_NEW_COMPONENTS}
     assert not set(frozen) ^ (set(Schemas) - AMENDED - V007_NEW_COMPONENTS
                               - V0071_NEW_COMPONENTS
                               - V0071_T3_NEW_COMPONENTS
@@ -732,7 +750,8 @@ def test_event_protocol_and_ingest_components_hash_pinned_to_base():
                               - V0081_T1_NEW_COMPONENTS
                               - V009_H1_NEW_COMPONENTS
                               - V009_K1_NEW_COMPONENTS
-                              - V0102_H4_EDITED)  # roster sanity
+                              - V0102_H4_EDITED
+                              - V011_K4_NEW_COMPONENTS)  # roster sanity
     agg = hashlib.sha256(_canon(frozen).encode()).hexdigest()
     assert agg == FROZEN_AGGREGATE_SHA256_BASE, (
         "AMENDED-schema-EXCLUSIVE touch detected on the frozen surface — "
@@ -895,7 +914,12 @@ def test_amendment_adds_optional_keys_only():
 def test_steps_object_shape_frozen_verbatim():
     steps = Schemas["RunDetail"]["properties"]["steps"]
     assert steps["type"] == "object" and steps["additionalProperties"] is False
-    assert set(steps["properties"]) == {"phases", "order_notes"}
+    # v0.0.11 K4 AMENDED (Profile-Spec §6-E3, property-roster pin 追加):
+    # the OPTIONAL `graph` key joins the steps face (the profile's
+    # DECLARED workflow graph — nodes/edges projected from the K2 v2
+    # slots; DARK: absent unless a v2 profile declares one). required
+    # STAYS the frozen two (R7 — graph is OPTIONAL, additive-only).
+    assert set(steps["properties"]) == {"phases", "order_notes", "graph"}
     assert set(steps["required"]) == {"phases", "order_notes"}
     ph = steps["properties"]["phases"]["items"]
     # v0.0.7.1 T3 AMENDED: `steps` joins the phase row as an OPTIONAL

@@ -313,7 +313,31 @@ REDLINE_SENTINELS = {
         # that one component's required line + appended descriptions.
         # History: bfea40b9 (v0.0.6 lineage pin) — prior legitimate edits
         # followed the same owner-ruling protocol.
-        "6cab6c70ede53dbce8ee54507ed9e3a120023b7139021d6d3c69cc402dd77afc",
+        # RE-PIN v0.0.11 K4 (12/12, this blade, per the protocol above):
+        # the ONLY legitimate openapi edits are the OWNER-pre-authorized
+        # ADDITIVE E3 wire touch (Profile-Spec §6-E3/§9-K4; §10-B
+        # 「簽可即 RE-PIN」): RunDetail +`profile_meta` (OPTIONAL READ key,
+        # NEW component ProfileMeta — the minimal UI-projection set) +
+        # the steps object +`graph` (OPTIONAL READ key, NEW components
+        # WorkflowGraph/WorkflowGraphNode/WorkflowGraphEdge — the
+        # profile's DECLARED workflow nodes/edges projected onto the
+        # observation face) + the RunDetail/steps description amendment
+        # notes. required lists UNCHANGED everywhere (R7 — proven by
+        # tests/test_v008_usage.py::test_openapi_required_lists_zero_
+        # diff_vs_base and tests/test_v011_k4_wire_additive.py::
+        # test_schema_side_additive_rep_in); the four NEW components
+        # join the frozen-aggregate exclusion roster as
+        # V011_K4_NEW_COMPONENTS in tests/test_contracts.py (additive
+        # defs — absent at BASE 7a91152, the aggregate digest is NOT
+        # re-pinned; the H4-precedent 雙側等值證明 — BASE/current minus
+        # roster 逐位相同 — lives in test_v011_k4_wire_additive.py::
+        # test_rep_in_double_side_equivalence). Pure-additive proof:
+        # `git diff HEAD -- <this file>` carries ZERO '-' content lines.
+        # Runtime side DARK: the wire golden digest 1f41b393… is
+        # UNCHANGED with no v2 profile declaring a graph (the dark legs
+        # in tests/test_v011_k4_wire_additive.py). Re-pin hash =
+        # sha256sum of the working file at this commit.
+        "bc1c7a420e53faefe20a8e610fb2e5f2592419bcad67183765ba695ee186a55c",
     "argus/backend/normalizers/maps/hermes.toml":
         # RE-PIN v0.0.11 K1 (12/07, this blade, per the protocol above):
         # the ONLY legitimate edit is the owner-ratified C8/O3 runtime-
