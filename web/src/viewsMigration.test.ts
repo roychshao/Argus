@@ -18,22 +18,24 @@ const ALIAS_CLASS =
   /(?:hover:|focus:)?(?:bg|text|border|ring|from|to|via|divide|accent|outline|decoration)-(?:bg|panel-alt|panel|line|primary-hover|primary|orange-accent)\b(?![-\w])/;
 // (panel-alt before panel; negative lookahead keeps text-ink-soft etc. safe)
 
+// 12/12 全砍 re-pin: the roster is the SHIPPED view set — the cut views
+// (InterpretationPanel / FailureFacets / WorkflowLanes / ReworkSection /
+// ArtifactLane / VerificationPanel) left the alias-retirement scan with
+// the identification faces (DELETED — zero trace).
 const FILES = [
-  "views/RunDetail.tsx", "views/InterpretationPanel.tsx", "views/Datasources.tsx",
+  "views/RunDetail.tsx", "views/Datasources.tsx",
   "views/RunsList.tsx", "views/StatsCards.tsx", "views/shared.tsx", "App.tsx",
-  // v0.0.11 K5: the retired methodology-specific carrier left the
-  // roster (DELETED — zero trace); the PROJECTED carriers + the pure
-  // projector join it (the alias scan must cover them too).
+  // v0.0.11 K5: the PROJECTED carriers + the pure projector
+  // (the alias scan must cover them too).
   "views/WorkflowDag.tsx", "views/WorkflowStrip.tsx", "views/WorkflowRail.tsx",
   "uiProjector.ts",
-  // v0.0.8 T5: the analytics views join the alias-retirement roster.
-  "views/TrendChart.tsx", "views/FailureFacets.tsx",
-  // v0.0.8 R3: the Dashboard route view (the zones moved out of RunsList).
+  // v0.0.8 T5: the analytics view joins the alias-retirement roster.
+  "views/TrendChart.tsx",
+  // v0.0.8 R3: the Dashboard route view.
   "views/Dashboard.tsx",
-  // v0.0.9 H2: the fact-gated Task Hierarchy section joins the roster.
+  // v0.0.9 H2: the fact-gated Task Hierarchy section.
   "views/TaskHierarchy.tsx",
-  // v0.0.9 W1: the lanes face and the run-level Rework section join it.
-  "views/WorkflowLanes.tsx", "views/ReworkSection.tsx",
+  "views/OverviewBadges.tsx",
 ];
 
 describe("alias retirement (v0.0.3.2 T5)", () => {

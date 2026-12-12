@@ -22,13 +22,13 @@ const fs = (await import(fsSpec)) as unknown as {
   readFileSync(path: URL, encoding: string): string;
 };
 import { project, type ProjectorInput, type UiPlan } from "./uiProjector";
-import { BOOTSTRAP_GROUP, META_GROUP } from "./stepsModel";
+import { BOOTSTRAP_GROUP, META_GROUP } from "./wfTerms";
 import type { StepPhase, WorkflowGraph } from "./api";
 
 const src = fs.readFileSync(new URL("./uiProjector.ts", import.meta.url), "utf8");
 
 const phase = (name: string, status: StepPhase["status"]): StepPhase =>
-  ({ phase: name, status, span: null, instances: [] });
+  ({ phase: name, status });
 
 const graph = (over: Partial<WorkflowGraph> = {}): WorkflowGraph => ({
   nodes: [

@@ -9,7 +9,7 @@
 // whose profile declares no layout lands here and renders from the
 // declared data alone.
 import type { UiPlan } from "../uiProjector";
-import { UNSPECIFIED_TEXT, stepStatusWord } from "../stepsModel";
+import { UNSPECIFIED_TEXT, stepStatusWord } from "../wfTerms";
 
 /** The four declaration slots in render order (the plan's shape). */
 const SLOT_ORDER = ["layout", "lane_by", "tone", "emphasize"] as const;

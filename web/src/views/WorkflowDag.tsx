@@ -19,7 +19,7 @@
 // against the order notes (the plan's recovery join — traversal is
 // never inferred).
 import type { UiPlan, UiPlanNode } from "../uiProjector";
-import { UNSPECIFIED_TEXT, stepStatusWord } from "../stepsModel";
+import { UNSPECIFIED_TEXT, stepStatusWord } from "../wfTerms";
 
 /** The four declaration slots in render order (the plan's shape). */
 const SLOT_ORDER = ["layout", "lane_by", "tone", "emphasize"] as const;

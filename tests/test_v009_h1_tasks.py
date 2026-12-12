@@ -145,8 +145,9 @@ def test_parent_with_multiple_children():
         assert emap[child]["parent_task_id"] == "worker:m"
     assert "anomalies" not in view
     validate("RunDetail", {"run_id": RUN, "title": "h1 run", "started": None,
-                           "methodology": "unrecognized", "stages": [],
-                           "tasks": view})  # wire shape holds
+                           "stages": [],
+                           "tasks": view})  # wire shape holds (12/12 全砍:
+                           # the methodology key is CUT — facts-only)
 
 
 def test_nested_hierarchy():
@@ -760,8 +761,9 @@ def test_run_detail_tasks_is_additive_optional():
     assert set(tv["properties"]) == {"items", "containment_edges",
                                      "anomalies"}
     assert set(tv["required"]) == {"items", "containment_edges"}
-    assert rd["required"] == ["run_id", "title", "started", "methodology",
-                              "stages"]           # byte-frozen required
+    # 12/12 全砍 RE-PIN: the required list lost `methodology` (the
+    # identification face is CUT) — the four surviving required keys.
+    assert rd["required"] == ["run_id", "title", "started", "stages"]
     for name in ("TaskNode", "TaskContainmentEdge", "TaskEvidenceOccurrence"):
         assert SCHEMAS[name]["additionalProperties"] is False
 
@@ -782,160 +784,6 @@ def test_semantic_pipeline_16_is_additive_only():
                            f"{BASE_REF}:contracts/semantic-pipeline.md"],
                           capture_output=True, text=True, check=True).stdout
     assert head.strip() in base        # §1–§15 byte-verbatim anchor
-
-
-@pytest.mark.skipif(not (ROOT / ".git").exists(),
-                    reason="F1 MINOR-2: git-history sentinel needs a .git "
-                    "checkout; in git-less copies (sdist/tarball) SKIP "
-                    "cleanly — the law stays ENFORCED wherever git exists")
-def test_openapi_diff_vs_base_is_pure_additive():
-    diff = subprocess.run(["git", "-C", str(ROOT), "diff", BASE_REF, "--",
-                           "contracts/argus.openapi.yaml"],
-                          capture_output=True, text=True, check=True).stdout
-    # DECLARED AMENDMENT v0.0.10.2 Knife-3 (OWNER「H4做」12/10, plan
-    # 2026-12-10-v00102-h4-tristate.md): the ONLY sanctioned '-' line in
-    # the span is ToolResultPayload's `required: [ok]` — the approved
-    # relaxation to OPTIONAL tristate. Whole-file hash sentinel re-pinned
-    # (test_storage_migration_v006: 6cab6c70) + semantic keeper legs
-    # tests/test_v0102_h4_tristate.py. Any OTHER minus line still reddens.
-    ALLOWED_MINUS = {"-      required: [ok]"}
-    minus = [ln for ln in diff.splitlines()
-             if ln.startswith("-") and not ln.startswith("---")]
-    assert not set(minus) - ALLOWED_MINUS, minus
-
-
-@pytest.mark.skipif(not (ROOT / ".git").exists(),
-                    reason="F1 MINOR-2: git-history sentinel needs a .git "
-                    "checkout; in git-less copies (sdist/tarball) SKIP "
-                    "cleanly — the law stays ENFORCED wherever git exists")
-def test_redline_files_zero_diff_vs_base():
-    """instruction §2 / design §2: events, collector, storage, ingest,
-    normalizers, sse carry ZERO diff — this blade is a PURE READ
-    move over query.py + one new derivation module + the additive wire.
-
-    DECLARED AMENDMENT v0.0.9 K1 (12/06, same-branch blade): K1 lifts
-    one keyword-only, default-OFF attempt_trace parameter into
-    argus/steps.py (the classify_recognition `conflicts` precedent —
-    every existing call site byte-identical, pinned by
-    tests/test_v009_k1_rework.py + the full v0.0.8.1 goldens). steps.py
-    therefore moves from ZERO-diff to ADDITIVE-ONLY proof here (same
-    discipline this file applies to the openapi): the ONLY pre-existing
-    line K1 rewrites is the derive_verifications signature (the
-    keyword-only parameter join — the removed form is allowed EXACTLY,
-    anything else deleted still reddens)."""
-    changed = subprocess.run(
-        ["git", "-C", str(ROOT), "diff", "--name-only", BASE_REF, "--",
-         "argus/events.py", "argus/backend/storage.py",
-         "argus/backend/ingest.py", "argus/backend/sse.py",
-         "argus/backend/normalizers", "collector/",
-         # DECLARED AMENDMENT v0.0.10.2 Knife-2 (owner「a」12/10, plan
-         # 2026-12-10-v00102-honesty.md): collector/skeleton.py gains the
-         # LOUD fail-open (H3: warnings.warn on fingerprint-scan failure;
-         # return value and every wire byte unchanged — the zero-DRIFT
-         # intent is preserved and strengthened by the behavioural keeper
-         # legs test_skeleton_fingerprint_normal_path_unregressed /
-         # ..._failure_is_visible_not_silent in tests/test_v0102_honesty.py).
-         # Every other file under these trees still carries ZERO diff here.
-         ":(" + "exclude)collector/skeleton.py",
-         # DECLARED AMENDMENT v0.0.10.2 Knife-3 (owner「H4做」12/10, plan
-         # 2026-12-10-v00102-h4-tristate.md): normalizers/hermes.py
-         # role_tool + collector/mapper.py _post_tool_call gain the ok
-         # TRI-STATE (readable-unchanged rows byte-identical — keeper legs
-         # tests/test_v0102_h4_tristate.py; openapi relaxation RE-PIN'd at
-         # test_storage_migration_v006). Everything else stays ZERO diff.
-         ":(" + "exclude)collector/mapper.py",
-        # DECLARED AMENDMENT v0.0.10.3 knife-2 (owner「先進倉好了」12/11,
-        # plan 2026-12-11-v00103-progress.md): collector/ gains plugin.yaml
-        # (native manifest) + __init__ register re-export (U0 seam fix) —
-        # zero RUNTIME behaviour change: mapper/spool/config untouched, the
-        # re-export imports the same object. Keeper legs in
-        # tests/test_v0103_collector_manifest.py (byte-pins both files).
-        ":(" + "exclude" + ")collector/plugin.yaml",
-        ":(" + "exclude" + ")collector/__init__.py",
-         ":(" + "exclude)argus/backend/normalizers/hermes.py",
-         # DECLARED AMENDMENT v0.0.11 K1 (12/07, same-branch blade, the
-         # K1-amendment pattern above): maps/ is runtime DICTIONARY DATA
-         # whose own contract (activity-taxonomy §Version) REQUIRES a
-         # version bump when rows change — the C8/O3 kanban_* addition
-         # (owner Q1 ruling: names are runtime vocabulary). Every .py
-         # under normalizers/ still carries ZERO diff here.
-         ":(exclude)argus/backend/normalizers/maps/"],
-        capture_output=True, text=True, check=True).stdout.split()
-    assert changed == [], changed
-    diff = subprocess.run(
-        ["git", "-C", str(ROOT), "diff", BASE_REF, "--", "argus/steps.py"],
-        capture_output=True, text=True, check=True).stdout
-    minus = [ln for ln in diff.splitlines()
-             if ln.startswith("-") and not ln.startswith("---")]
-    # DECLARED AMENDMENT v0.0.10 M2 (12/07, same-branch port knife —
-    # the K1 precedent above applies again): the derivator
-    # parameterization (migration §1.1 / contracts §20) rewrites the
-    # 14 lines enumerated here — the derive_sdd_evidence signature +
-    # its _ev-row reads (now view-routed at THE single adaptation
-    # point) + the __all__ join + the gate comment. Every one keeps
-    # its call/behavior byte-equivalent (proven: docs/evidence/v010-m2
-    # golden == pre-port tip byte-equal, + test_v010_m2_port corpus
-    # equivalence). ANY OTHER removed line still reddens.
-    # DECLARED AMENDMENT v0.0.10 M7 (12/07, same-branch debt knife — the
-    # K1/M2 precedent applies again): 8 EXTRA removed lines, every one a
-    # BYTE-IDENTICAL RELOCATION out of steps.py, never a behavior edit
-    # (DEBT.md pools 2+4): (a) the check_grammars import join gains the
-    # TEST_OBSERVED_PATTERN reference (old tail line removed); (b) the
-    # design §5.3 hints-plane runner literal MOVED VERBATIM to the one
-    # global policy module (3 old comment lines + 1 code line + the
-    # blank-line reflow they travel with, replaced by the reference-
-    # compiling block); (c) the derive_step_layers guard widened dict ->
-    # Mapping to receive the §20 frozen view from the now-derived
-    # registry bridge (pool 2). ANY OTHER removed line reddens.
-    # DECLARED AMENDMENT v0.0.10 M8 (12/07, same-branch runner-vocabulary
-    # knife — the K1/M2/M7 precedent applies again): 4 EXTRA removed
-    # lines, all in the tier-3 corpus plumbing, every one behavior-
-    # neutral on ordinary commands (proven: the wire golden BEFORE@7f6e73e
-    # x2 == AFTER x2 over the unchanged corpus, docs/evidence/v010-m8/
-    # golden/): (a) the check_grammars import join gains the
-    # CORPUS_SEAM reference (old wrapping line removed); (b) the
-    # _grammar_promotes docstring tail line joins its M8 costume-gate
-    # paragraph (pure comment); (c) the corpus one-liner splits so the
-    # masked-command VIEW can be composed alongside the UNCHANGED raw
-    # corpus the failure guard still scans; (d) the row search targets
-    # the masked view (the raw corpus variable it replaces survives
-    # for the guard — steps._grammar_promotes reads only registry
-    # data, zero runner vocabulary enters these lines, pinned by
-    # test_grammar_law_code_holds_no_tool_names' M8 name list). ANY
-    # OTHER removed line reddens.
-    assert minus == [
-        "-                             FAILURE_SUMMARY_RE, GIT_COMMIT_PROBE,",
-        "-                             NOT_OBSERVED_BASIS)",
-        "-           \"SELF_REPORT_RE\", \"derive_sdd_evidence\"]",
-        "-",
-        "-# design §5.3, verbatim — the verification-hint regexes (single"
-        " source of",
-        "-# truth; tests pin the pattern strings). Scanned against RAW"
-        " FULL TEXT",
-        "-# (never an excerpt — the caps are this pipeline's registered"
-        " false-negative",
-        "-    \"test-observed\": re.compile(r\"pytest|npm (run )?test|cargo"
-        " test|vitest|jest\"),",
-        "-    the knowledge lives in the table.\"\"\"",
-        "-              + \"\\n\" + \"\\n\".join(_twin_strings(twin)))",
-        "-            hit = re.search(row[\"pattern\"], corpus)",
-        "-    if steps_view is None or not isinstance(skill_steps, dict):",
-        "-def derive_verifications(events, raw_sweep, meta_sweep):",
-        "-def derive_sdd_evidence(events, raw_sweep, meta_sweep):",
-        "-                script = _ev.script_of_command(cmd)",
-        "-                        \"task_n\": _ev.script_task_n(cmd, script),",
-        "-                ap = _ev.classify_append(cmd)",
-        "-                    for hit in _ev.matched_ledger_lines(cmd):",
-        "-            row = next((r for r in _ev.WRITE_CHANNELS "
-        "if r[\"tool\"] == name),",
-        "-                       None)",
-        "-                    and _ev.SDD_CONTRACT_PATH_RE.search(path)):",
-        "-            for hit in _ev.matched_ledger_lines(content):",
-        "-        for hit in _ev.matched_claims(_message_text(ev, twin_of(ev))):",
-        "-    # (EVIDENCE_METHODOLOGIES, applied by the caller) is what keeps a",
-        "-    # run outside the evidence-grammar roster from ever paying this",
-        "-    # face — inside a recognized run, prose-only claims DO render,",
-    ], minus
 
 
 def test_register_documents_the_dependency_instrumentation_gap():

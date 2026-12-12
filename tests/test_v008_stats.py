@@ -1,15 +1,15 @@
 """v0.0.8 T2 — stats_view aggregation deepening (plan Task 2).
 
-Six additive faces on GET /api/v1/stats — PURE read-time derivation (R-B:
-zero storage writes, zero touch of the interpretation comparison tuple):
+12/12 全砍 REWRITE: the four surviving deep faces on GET /api/v1/stats —
+PURE read-time derivation from the event facts (R-B: zero storage
+writes; the interpretation plane is CUT, nothing to touch):
 
-    by_tool, worker_perf, failure_facets, bottleneck, trends, tokens
+    by_tool, worker_perf, trends, tokens
 
 HONESTY LAWS this file pins (brief §Global Constraints):
   * every metric carries n/missing_n (or null == "nothing observed");
   * absent != 0 (no usage facts -> tokens all-null, missing_n = runs);
   * interrupted never folds into done (STATUS_MAP law);
-  * no cause vocabulary anywhere in failure_facets (ruling 4A);
   * p50 is NEAREST-RANK (sorted, index (n-1)//2 — lower middle on even n),
     identical to the v0.0.4 duration law pinned in test_backend_stats.
 
@@ -40,8 +40,6 @@ MUTATION KNIVES this file must catch:
       test_twin_double_carrying_run_takes_last_by_seq RED;
   (h) forced seq-ADJACENCY by_tool pairing (mutant M5 / F-T2-R3) ->
       test_by_tool_pairing_never_assumes_seq_adjacency RED;
-  (i) exit_code_hist per-record (no event dedup; mutant M6 / F-T2-R4) ->
-      test_exit_code_hist_re_quoted_result_event_counts_once RED;
   (j) trends range seeded from the string-MIN `since` (F-T2-R1 bug) ->
       test_trends_mixed_offset_cohort_equality RED;
   (k) by_tool pairing that grabs the GLOBALLY oldest unanswered call
@@ -71,7 +69,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DOC = yaml.safe_load((ROOT / "contracts" / "argus.openapi.yaml").read_text())
-MARKER = "superpowers:brainstorming"
 
 
 def validate(name, payload):
@@ -448,11 +445,6 @@ def test_by_tool_pairing_keys_on_name_not_global_oldest(client):
     ]
 
 
-def test_bottleneck_slowest_tool_is_p50_based(btcorpus):
-    assert stats(btcorpus)["bottleneck"]["slowest_tool"] == \
-        {"name": "read_file", "p50_ms": 250}
-
-
 # ------------------------------------------------------- worker_perf law
 
 # WP-CORPUS (2026-12-06 UTC): fold = _project_status of the LAST
@@ -514,228 +506,6 @@ def test_worker_perf_excludes_the_main_group(wpcorpus):
     worker_perf counts worker streams only (a 4-worker run contributes 4,
     never 5)."""
     assert sum(r["runs_n"] for r in stats(wpcorpus)["worker_perf"]) == 4
-
-
-# ------------------------------------------------- failure_facets (4A law)
-
-# FF-CORPUS (2026-12-07, one minute apart by seq via raw twins — the
-# verification plane needs structured result twins, same shape as the
-# v0.0.7.1 T5 mini-corpus):
-#  f1  started / msg(MARKER twin) / call(terminal pytest -q twin) /
-#      result(ok, twin exit_code 0, "5 passed") / msg(finishing twin) /
-#      msg(executing-plans twin) / done
-#  f2  started / call(terminal pytest twin) / result(ok TRUE twin BUT
-#      exit_code 1, "2 failed") / failed     (R9 exit plane beats ok-blind)
-#  m1  started / stage_marker(review) x2 / stage_marker(gate) / done
-# expectations:
-#   exit_code_hist {"0": 1, "1": 1}          (counts only — zero cause words)
-#   failed_verifications 1
-#   by_stage_kind {"review": 2, "gate": 1}
-
-
-def _ff_ingest(client, store, run, events, twins):
-    from argus.backend.ingest import ingest_events
-    status, out = ingest_events(
-        store, {"events": events, "origin": "historical_import",
-                "_raw_twins": twins})
-    assert status == 200, out
-
-
-@pytest.fixture
-def ffcorpus(client, store):
-    def evt(seq, kind, payload, eid, ts, run):
-        return {"event_id": eid, "occurred_at": ts,
-                "source": {"runtime": "hermes", "native_id": f"n{seq}",
-                           "native_type": "message",
-                           "raw_ref": f"raw://h/{eid}"},
-                "trace": {"run_id": run}, "seq": seq, "kind": kind,
-                "payload": payload}
-
-    def twin(eid, ts, payload):
-        return {"ref": f"raw://h/{eid}",
-                "raw": {"raw_id": f"raw://h/{eid}", "received_at": ts,
-                        "dataset_id": "h", "runtime": "hermes",
-                        "native_id": eid[:8], "payload": payload}}
-
-    def build(run, build_kind):
-        events, twins, seq = [], [], 0
-
-        def add(kind, payload, *, tw=None):
-            nonlocal seq
-            eid = new_event_id()
-            ts = f"2026-12-07T00:00:{seq:02d}+00:00"
-            e = evt(seq, kind, payload, eid, ts, run)
-            events.append(e)
-            twins.append(twin(eid, ts, tw if tw is not None else e))
-            seq += 1
-        add("run_started", {"title": run})
-        if build_kind == "ver":
-            add("message", {"role": "user", "text": "go now"},
-                tw={"role": "user", "content": f"go {MARKER} now"})
-            cmd = json.dumps({"command": "pytest -q tests/f.py"})
-            add("tool_call", {"name": "terminal", "args_excerpt": cmd},
-                tw={"role": "assistant", "content": "",
-                    "tool_calls": json.dumps([{"id": "tf1", "function": {
-                        "name": "terminal", "arguments": cmd}}])})
-            add("tool_result", {"name": "terminal", "ok": True,
-                               "text_excerpt": "5 passed in 0.30s"},
-                tw={"role": "tool",
-                    "content": json.dumps({"output": "5 passed in 0.30s",
-                                          "exit_code": 0, "error": None})})
-            add("message", {"role": "user", "text": "wrap"},
-                tw={"role": "user",
-                    "content": "superpowers:finishing-a-development-branch"})
-            add("message", {"role": "user", "text": "impl"},
-                tw={"role": "user",
-                    "content": "superpowers:executing-plans"})
-            add("run_status", {"status": "done"})
-        elif build_kind == "fail":
-            cmd = json.dumps({"command": "pytest -q"})
-            add("tool_call", {"name": "terminal", "args_excerpt": cmd},
-                tw={"role": "assistant", "content": "",
-                    "tool_calls": json.dumps([{"id": "tf2", "function": {
-                        "name": "terminal", "arguments": cmd}}])})
-            add("tool_result", {"name": "terminal", "ok": True,
-                                "text_excerpt": "2 failed"},
-                tw={"role": "tool",
-                    "content": json.dumps({"output": "2 failed",
-                                          "exit_code": 1,
-                                          "error": None})})
-            add("run_status", {"status": "failed"})
-        else:                                  # stage markers
-            add("stage_marker", {"stage_name": "r1", "stage_kind": "review"})
-            add("stage_marker", {"stage_name": "r2", "stage_kind": "review"})
-            add("stage_marker", {"stage_name": "g1", "stage_kind": "gate"})
-            add("run_status", {"status": "done"})
-        _ff_ingest(client, store, run, events, twins)
-
-    build("f1", "ver")
-    build("f2", "fail")
-    build("m1", "markers")
-    return client
-
-
-def test_failure_facets_counts_only_zero_cause_vocabulary(ffcorpus):
-    ff = stats(ffcorpus)["failure_facets"]
-    assert ff["exit_code_hist"] == {"0": 1, "1": 1}
-    assert ff["failed_verifications"] == 1
-    assert ff["by_stage_kind"] == {"review": 2, "gate": 1}
-    # 4A: no cause words ever enter the facets (they live in the event
-    # plane's EXCERPTS, which stats never quotes).
-    blob = json.dumps(ff)
-    for word in ("reason", "because", "cause"):
-        assert word not in blob
-
-
-def test_exit_code_hist_counts_each_result_event_once(ffcorpus):
-    """Same exit_code on TWO events == 2; ONE event surfacing through
-    several verification records == 1 (dedup by event_id, honest per
-    OBSERVATION not per record)."""
-    hist = stats(ffcorpus)["failure_facets"]["exit_code_hist"]
-    assert hist == {"0": 1, "1": 1}
-    assert sum(hist.values()) == 2
-
-
-def test_exit_code_hist_re_quoted_result_event_counts_once(client, store):
-    """KNIFE (i) = review mutant M6 (F-T2-R4): ONE result event quoted by
-    TWO verification records — a compound command (`ruff check . &&
-    pytest -q`) matches the lint AND test check classes, so
-    derive_verifications emits two (check, command) records whose
-    evidence BOTH carry the same result event's structured exit_code.
-    The dedup law counts the OBSERVATION once (event_id); a per-record
-    mutant that drops the setdefault yields {"0": 2} — RED here.
-    Corpus q1 (2026-12-08): started / call(terminal, twin tool_calls) /
-    result(ok, twin exit_code 0) / done. records_total == 2 proves the
-    re-quote surface actually exists (a corpus degraded to one record
-    would make the dedup decorative again)."""
-    from argus.backend.ingest import ingest_events
-
-    cmd = json.dumps({"command": "ruff check . && pytest -q"})
-    e_start, e_call, e_res, e_end = (new_event_id() for _ in range(4))
-
-    def evt(seq, kind, payload, eid, ts):
-        return {"event_id": eid, "occurred_at": ts,
-                "source": {"runtime": "hermes", "native_id": f"n{seq}",
-                           "native_type": "message",
-                           "raw_ref": f"raw://h/{eid}"},
-                "trace": {"run_id": "q1"}, "seq": seq, "kind": kind,
-                "payload": payload}
-
-    def twin(eid, ts, payload):
-        return {"ref": f"raw://h/{eid}",
-                "raw": {"raw_id": f"raw://h/{eid}", "received_at": ts,
-                        "dataset_id": "h", "runtime": "hermes",
-                        "native_id": eid[:8], "payload": payload}}
-
-    events = [
-        evt(0, "run_started", {"title": "q1"}, e_start,
-            "2026-12-08T00:00:00+00:00"),
-        evt(1, "tool_call", {"name": "terminal", "args_excerpt": cmd},
-            e_call, "2026-12-08T00:00:01+00:00"),
-        evt(2, "tool_result", {"name": "terminal", "ok": True,
-                               "text_excerpt": "5 passed in 0.30s"},
-            e_res, "2026-12-08T00:00:02+00:00"),
-        evt(3, "run_status", {"status": "done"}, e_end,
-            "2026-12-08T00:00:03+00:00"),
-    ]
-    twins = [
-        twin(e_start, "2026-12-08T00:00:00+00:00", events[0]),
-        twin(e_call, "2026-12-08T00:00:01+00:00",
-             {"role": "assistant", "content": "",
-              "tool_calls": json.dumps([{"id": "tq1", "function": {
-                  "name": "terminal", "arguments": cmd}}])}),
-        twin(e_res, "2026-12-08T00:00:02+00:00",
-             {"role": "tool",
-              "content": json.dumps({"output": "All checks passed!\n"
-                                                 "5 passed in 0.30s",
-                                     "exit_code": 0, "error": None})}),
-        twin(e_end, "2026-12-08T00:00:03+00:00", events[3]),
-    ]
-    status, out = ingest_events(
-        store, {"events": events, "origin": "historical_import",
-                "_raw_twins": twins})
-    assert status == 200, out
-    body = stats(client)
-    assert body["verification"]["records_total"] == 2   # two record legs
-    hist = body["failure_facets"]["exit_code_hist"]
-    assert hist == {"0": 1}          # ONE event, TWO quotes == count 1
-    assert sum(hist.values()) == 1
-
-
-def test_failure_facets_empty_store_is_empty_maps(client):
-    ff = stats(client)["failure_facets"]
-    assert ff == {"exit_code_hist": {}, "failed_verifications": 0,
-                  "by_stage_kind": {}}
-
-
-# ------------------------------------------------------ bottleneck facets
-
-def test_bottleneck_rework_hotspots_are_counts_not_causes(ffcorpus):
-    """f1 mirrors the v0.0.7.1 a-ver shape: finish -> implement order_note
-    (phase-rank decrease). The hotspot is a COUNT; the payload names no
-    cause (4A law — rework_hotspots[] carries phases + n only)."""
-    spots = stats(ffcorpus)["bottleneck"]["rework_hotspots"]
-    assert spots == [{"from_phase": "finish", "to_phase": "implement",
-                      "rework_n": 1}]
-
-
-def test_bottleneck_slowest_stage_consistency_invariant(ffcorpus):
-    """slowest_stage_p50 reads the SAME descriptor step rows as
-    avg_step_duration_ms: both null when nothing measurable, and when
-    present the shape is {step_id, p50_ms}."""
-    body = stats(ffcorpus)
-    slow = body["bottleneck"]["slowest_stage_p50"]
-    assert (slow is None) == (body["avg_step_duration_ms"] is None)
-    if slow is not None:
-        assert set(slow) == {"step_id", "p50_ms"}
-        assert isinstance(slow["step_id"], str)
-        assert slow["p50_ms"] >= 0
-
-
-def test_bottleneck_empty_store_all_null(client):
-    assert stats(client)["bottleneck"] == {
-        "slowest_stage_p50": None, "slowest_tool": None,
-        "rework_hotspots": []}
 
 
 # ---------------------------------------------------------- trends laws
@@ -946,22 +716,19 @@ def test_stats_view_is_pure_read(ucorpus, store):
     assert digest() == before
 
 
-def test_all_faces_validate_on_rich_corpus(ucorpus, btcorpus, wpcorpus,
-                                           ffcorpus):
-    """One combined corpus can't share a store across fixtures; the
-    schema gate runs per face-corpus via stats() — this pins the merged
-    read: every face key present on a non-empty store."""
-    body = stats(ucorpus)
-    for key in ("by_tool", "worker_perf", "failure_facets", "bottleneck",
-                "trends", "tokens"):
-        assert key in body, key
+FACES_10 = ("totals", "duration", "window", "synthetic_datasets",
+            "tool_calls_total", "by_tool", "worker_perf", "trends",
+            "tokens", "missing")
 
 
-def test_new_faces_are_optional_backward_compat(ucorpus):
-    """required list untouched (R7 convention): a pre-v0.0.8 payload
-    (keys ABSENT) still validates."""
-    body = stats(ucorpus)
-    for k in ("by_tool", "worker_perf", "failure_facets", "bottleneck",
-              "trends", "tokens"):
-        del body[k]
-    validate("StatsResponse", body)
+def test_all_faces_validate_and_required_on_rich_corpus(ucorpus, btcorpus,
+                                                         wpcorpus):
+    """12/12 全砍: the ten surviving faces validate AND are REQUIRED on
+    the wire — the optional-face backward-compat convention is dead (the
+    re-pinned schema requires them). The CUT faces leave zero trace
+    (pinned in tests/test_backend_stats.py)."""
+    for corpus in (ucorpus, btcorpus, wpcorpus):
+        body = stats(corpus)
+        validate("StatsResponse", body)
+        for key in FACES_10:
+            assert key in body, key

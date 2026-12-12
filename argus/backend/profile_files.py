@@ -5,43 +5,42 @@ docs/architecture/profile-specification-v1.md).
 What this module is
 -------------------
 The OFFLINE carrier that lets an external author's profile live as a ``.toml``
-file and join the EXISTING registration mechanism. One sentence law (spec §5.3
-匯入之門): profile 經既有 ``validate()``／``register()`` 門註冊 ——「註冊即
-lint、零 runtime validator」的語義原樣保持。The loader does NOT invent a second
-validation path and does NOT maintain a second value-domain table: every
-value domain is whatever ``argus.profiles.validate`` already reads from
+file and join the宣告門. One sentence law (spec §5.3 匯入之門): profile 經
+``validate()`` 門驗證 ——「宣告即 lint、零 runtime validator」的語義原樣保持
+（12/12 全砍：註冊/凍結機械已砍，門即 validate()）。The loader does NOT
+invent a second validation path and does NOT maintain a second value-domain
+table: every value domain is whatever ``argus.profiles.validate`` already reads from
 ``argus/profiles/domains.py:FIELD_DOMAINS`` (single source, §6.1).
 
 Why it lives in the BACKEND, not the profiles leaf (spec §6 E1 葉目錄零改)
 -------------------------------------------------------------------------
 The profiles leaf (``argus/profiles/__init__.py`` + ``domains.py``) is pinned
-stdlib-only by tests/test_v0081_evidence.py. ``import tomllib`` here (a non-leaf
-backend module, same family as ``argus.backend.importer`` /
-``argus.backend.ingest``) keeps that pin untouched: the leaf gains NO new edge,
-the loader gains the file I/O. The leaf is ZERO-CHANGED by K3.
+stdlib-only by the leaf-purity tests. ``import tomllib`` here (a non-leaf
+backend module, same family as ``argus.backend.ingest``) keeps that pin
+untouched: the leaf gains NO new edge, the loader gains the file I/O.
 
 The two states (Roy 12/12 ruling — obey exactly)
 ------------------------------------------------
 A profile's lifecycle has ONLY two states: parseable+presentable, or not.
 There is NO third "enters recognition" state and NO stability/candidate/
-promotion gate built around ``MetaBlock.stability`` (that field + the
-``STABILITIES`` tuple are v0.0.10 現物 and stay, but K3 wires NO recognition
-logic to them). The loader parses + validates + (optionally) registers; the
-CLI stores the file. Nothing here classifies, promotes, or gates recognition.
+promotion gate built around ``MetaBlock.stability`` (the field stays; its
+value domain is read from the single source ``domains.FIELD_DOMAINS``).
+The loader parses + validates; the CLI stores the file. Nothing here
+classifies, promotes, or gates recognition.
 
-Dark by construction (§9 K3 dark-proof leg)
--------------------------------------------
-K3 adds a loader + an offline CLI. NEITHER is wired into the read API or the
-ingest door, so the wire golden digest (docs/evidence/v0104-profilespec/
-golden-run/GOLDEN.sha256, ``1f41b393…``) is byte-equal while the profiles dir
-is empty (目錄缺＝空集, §5 precedent). tests/test_v011_k3_profiles.py proves
-the dark leg.
+Declared faces on the wire (12/12 全砍 ruling)
+----------------------------------------------
+The read API (``argus.backend.query``) projects the DECLARED profile faces
+(steps.graph / profile_meta / steps.reserved_groups) from the TOML files in
+this dir — no registration table, no identification. An empty/missing dir
+is an EMPTY SET (目錄缺＝空集): the declared faces stay absent and the wire
+carries facts only.
 
-CLI (spec §5.3): ``argus import-profile <file.toml>`` — same offline family as
-``python -m argus.backend.importer``; run as ``python -m
-argus.backend.profile_files <file.toml>``. NO HTTP endpoint (an endpoint name
-would need a PINNED_OPS freeze-table entry — unnecessary, §5.3). Destination:
-``$ARGUS_DATA/profiles/<id>.toml`` (missing dir = empty set, §5 precedent).
+CLI (spec §5.3): ``argus import-profile <file.toml>`` — offline tool, run as
+``python -m argus.backend.profile_files <file.toml>``. NO HTTP endpoint (an
+endpoint name would need a PINNED_OPS freeze-table entry — unnecessary,
+§5.3). Destination: ``$ARGUS_DATA/profiles/<id>.toml`` (missing dir = empty
+set, §5 precedent).
 """
 from __future__ import annotations
 
@@ -52,39 +51,22 @@ import sys
 import tomllib
 from pathlib import Path
 
-from ..profiles import (ConformanceBlock, GatingBlock, GrammarBlock,
-                        IdentityBlock, MetaBlock, Profile, WorkflowBlock,
-                        validate)
+from ..profiles import MetaBlock, Profile, WorkflowBlock, validate
 
 __all__ = [
     "parse_profile_file", "profile_from_data", "load_profile_file",
     "profiles_dir", "import_profile_file", "main",
 ]
 
-#: The ONLY legal top-level tables — the six profile blocks (spec §2).
-_BLOCK_TABLES = ("meta", "identity", "grammar", "workflow", "conformance",
-                 "gating")
+#: The ONLY legal top-level tables — 12/12 全砍后的兩段宣告（spec §2 收窄：
+#: identity/grammar/conformance/gating 四段已砍）。
+_BLOCK_TABLES = ("meta", "workflow")
 
 #: block -> dataclass. The loader constructs these; it never re-declares a
 #: value domain (validate() is the single source's door).
 _BLOCK_TYPES = {
     "meta": MetaBlock,
-    "identity": IdentityBlock,
-    "grammar": GrammarBlock,
     "workflow": WorkflowBlock,
-    "conformance": ConformanceBlock,
-    "gating": GatingBlock,
-}
-
-#: block -> array-of-tables slots. A TOML ``[[block.row]]`` arrives as a list
-#: of row dicts; the registration door requires a TUPLE of rows, so the loader
-#: converts. (List-valued SCALAR slots — applicability/groups/view_hints/
-#: phase_order/... — follow the same list->tuple dataclass convention.)
-_ROW_SLOTS = {
-    "identity": ("fingerprints",),
-    "grammar": ("contract_paths", "lines", "scripts", "claims", "checks"),
-    "workflow": ("nodes", "edges", "artifacts", "quality", "roles"),
-    "conformance": ("pins", "counterexamples"),
 }
 
 
@@ -148,13 +130,14 @@ def profile_from_data(data: dict) -> Profile:
 # ------------------------------------------------------- the validate door --
 
 def load_profile_file(path):
-    """Read + parse + map a profile ``.toml`` and run it through the EXISTING
+    """Read + parse + map a profile ``.toml`` and run it through the
     ``validate()`` door (argus/profiles/__init__.py). Returns the validated
-    :class:`Profile`. Does NOT register (no in-memory side effect): the
-    import-profile tool STORES the file; registration is the caller's choice
-    (``argus.profiles.register``). Raises ``OSError`` (missing/unreadable),
-    ``tomllib.TOMLDecodeError`` (malformed), ``ValueError`` (structure or
-    value defect — the door's law, single source FIELD_DOMAINS)."""
+    :class:`Profile`. 註冊機械已砍（12/12 全砍）——本函式零 in-memory
+    副作用；the import-profile tool STORES the file, and the read API
+    (query.py) projects declared faces from the stored dir. Raises
+    ``OSError`` (missing/unreadable), ``tomllib.TOMLDecodeError``
+    (malformed), ``ValueError`` (structure or value defect — the door's
+    law, single source FIELD_DOMAINS)."""
     data = parse_profile_file(path)
     profile = profile_from_data(data)
     validate(profile)

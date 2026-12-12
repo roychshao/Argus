@@ -1,36 +1,41 @@
-// OverviewBadges — v0.0.7.1 T4 zone-1 four-badge strip (owner brief §6:
-// Run Overview must show Run 狀態／方法論辨識狀態／Outcome 狀態／證據
-// 完整度 and NEVER a single green success badge; Review Focus 5: the four
-// states are independent, mutually non-overwriting). All derivation is
-// PURE (../outcomeModel.ts) — this component renders the four cells
-// verbatim: zero rollup logic lives here (pin-tested), each cell titles
-// the ONE source field it reads, and the completeness cell lists its
-// rule IDs (R12 — words + IDs, never a percentage).
-//
-// Layout: a 4-column grid >=768px, 2x2 below (theme.css .ov-badges, CSS
-// media query only — zero JS width branching); cells are static, touch
-// law applies to the interactive parts elsewhere. Truncation: single
-// layer (.truncate-1 + full value on title — 截斷只准一層 law).
-import type { RunDetail as RunDetailData } from "../api";
-import { overviewBadges } from "../outcomeModel";
+// OverviewBadges — 12/12 全砍 REWRITE: the compact badge strip under the
+// Run Overview. 12/12 全砍后的 badge set is the FACT-only trio:
+//   * status   — the run's fold status (dual-coded, shared StatusChip);
+//   * tasks    — the fact-gated wire projection observed / not observed
+//                (stated absence, never a 0-claim);
+//   * profile  — the DECLARED profile chip (id + display prose; K4/K5
+//                minimal face). ABSENT == nothing declared -> the chip
+//                renders the stated "no declaration" face, never blank.
+// The old recognition/outcome/evidence-completeness badges (outcomeModel)
+// are CUT with the identification faces — no badge keys on a run's
+// identity anymore (Roy 12/12 structural law).
+import type { RunDetail } from "../api";
 import { Badge } from "./shared";
 
-export default function OverviewBadges({ detail, ruleHits }:
-  { detail: RunDetailData; ruleHits?: number }) {
-  const badges = overviewBadges(detail, { ruleHits });
+export default function OverviewBadges({ detail }: { detail: RunDetail }) {
   return (
-    <div data-testid="overview-badges" className="ov-badges" aria-label="Four-badge overview status">
-      {badges.map((b) => (
-        <div key={b.key} data-testid={`badge-${b.key}`} className="ov-cell" title={b.source}>
-          <p className="ov-cap">{b.caption}</p>
-          <Badge tone={b.tone} title={`${b.source}${b.note ? ` · ${b.note}` : ""}`}>
-            <span className="font-mono truncate-1">{b.value}</span>
-          </Badge>
-          {b.note && (
-            <p className="ov-note truncate-1" title={b.note}>{b.note}</p>
-          )}
-        </div>
-      ))}
+    <div className="flex flex-wrap gap-2 mt-2" data-testid="overview-badges">
+      {detail.tasks ? (
+        <Badge tone="info" title="tasks: wire projection observed">
+          Tasks observed
+        </Badge>
+      ) : (
+        <Badge tone="neutral" title="tasks: no task fact in this run's stream">
+          No task data
+        </Badge>
+      )}
+      {detail.profile_meta ? (
+        <Badge tone="muted-purple"
+               title={`profile: ${detail.profile_meta.id}`}>
+          <span className="font-mono truncate-1">
+            {detail.profile_meta.display_name ?? detail.profile_meta.id}
+          </span>
+        </Badge>
+      ) : (
+        <Badge tone="neutral" title="profile: no declared profile face on this run">
+          No declared profile
+        </Badge>
+      )}
     </div>
   );
 }

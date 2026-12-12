@@ -1,61 +1,47 @@
-// Runs EXPLORER — the standalone #/runs route (v0.0.8 R3; binding anchor:
-// docs/evidence/v008-redesign/mock-runs.html). The R2/V4 IA surgery moved
-// the observability zones to the Dashboard route: this page is table-first,
-// page-wide, with the anchor pagehead (h1 + "N in view" + search + filter
-// chips) and the master-detail pair at >=1280px (review V4): list on the
-// 12-col span-8, the detail on span-4 — an UNSELECTED run renders the
-// guidance panel, never a blank column.
+// Runs EXPLORER — the standalone #/runs route (12/12 全砍 REWRITE).
+// The 全砍 wire cut the methodology face: the six-column table becomes
+// FIVE columns — Run (name + id secondary line) / Status / Runtime /
+// Duration / Started. The Duration face (v0.0.8 R3b, owner ruling B
+// 12/05): the server's optional duration_ms renders via the ONE shared
+// fmtDuration; an unmeasured run carries no key -> the honest em-dash +
+// title "timing in run view" (ruling A stays the absent face —
+// durations are NEVER derived client-side from partial fields).
 //
-// Six columns (brief §7, binding): Run (name + id secondary line) /
-// Status / Methodology / Runtime / Duration / Started. The Duration face
-// (v0.0.8 R3b, owner ruling B 12/05): the server's optional duration_ms
-// renders via the SHARED runRow.fmtDuration; an unmeasured run carries no
-// key -> the honest em-dash + title "timing in run view" (ruling A stays
-// the absent face — durations are NEVER derived client-side from partial
-// fields (runRow honesty law, pinned in runRow.test.ts)).
-//
-// Filters: the SAME server-side params as before (runtime / methodology /
-// status ride listRuns — datasourceTabReset / endpointSync / registry pins
-// stay true). The anchor's filter CHIPS are disclosures wrapping those
-// exact controls; the search box is CLIENT-side over the loaded page
-// (name/id substring) because the listRuns contract has no q param — the
-// API is frozen this blade (design §6 iron law).
+// Filters: runtime / status ride listRuns (the methodology filter param
+// is CUT with the identification face). The filter CHIPS are
+// disclosures wrapping those exact controls; the search box is
+// CLIENT-side over the loaded page (name/id substring) because the
+// listRuns contract has no q param.
 //
 // >=1280px master-detail: click/Enter selects in place; below that the
-// rows navigate the existing #/run/<id> deep links (unchanged scheme —
-// ArtifactLane.test.ts pins runRouteLink). <768px the table collapses to
-// labelled blocks via theme.css (data-label) and the shell is topnav.
-// Offline -> ErrorPanel; zero rows -> "no runs" copy; filters exclude all
-// -> "No runs match the current filters" + clear-filters action; first
-// load -> skeleton rows. The fetch/filter/cursor/SSE state machine below
-// is deliberately identical to v0.0.3.1 (no regressions).
-
+// rows navigate the existing #/run/<id> deep links (unchanged scheme).
+// <768px the table collapses to labelled blocks via theme.css
+// (data-label) and the shell is topnav. Offline -> ErrorPanel; zero rows
+// -> "no runs" copy; filters exclude all -> "No runs match the current
+// filters" + clear-filters action; first load -> skeleton rows. The
+// fetch/filter/cursor/SSE state machine is unchanged (no regressions).
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { listRuns, type ListRunsParams, type RunSummary } from "../api";
 import { useDatasourceEntries, useDatasourceTab } from "../endpointSync";
-import { runRowModel, type RunRowSource } from "../runRow";
 import { fullValueTitle } from "../truncate";
 import RunDetail from "./RunDetail";
 import {
-  StatusChip, MethodologyBadge, NoDevActivityChip, CopyButton, fmtTime,
-  ErrorPanel, RuntimeChip, Button, Input, Select, Tabs, useViewportWidth,
-  NO_DATASOURCE_TEXT,
+  StatusChip, CopyButton, fmtTime, ErrorPanel, RuntimeChip, Button,
+  Input, Select, Tabs, useViewportWidth, NO_DATASOURCE_TEXT,
 } from "./shared";
 
 const PAGE_SIZE = 25;
 
 // --- table topology pure maps (views/RunsList.test.ts pins) ---------------
-/** Columns are BINDING (v0.0.8 R3 brief §7, moving the v0.0.3.2 five-column
- *  ruling): exactly these six. The ledger records the 5->6 edit (Duration
- *  joins, Status moves ahead of Methodology per the anchor row order). */
-export const RUN_TABLE_COLUMNS = ["Run", "Status", "Methodology", "Runtime", "Duration", "Started"] as const;
+/** Columns are BINDING (12/12 全砍：the Methodology column is CUT —
+ *  five columns, the ledger records the 6->5 edit). */
+export const RUN_TABLE_COLUMNS = ["Run", "Status", "Runtime", "Duration", "Started"] as const;
 
 /** Fixed-layout column widths (%), one per column — CF-6.1 sizing law
  *  carried: sized so the status column's chip BOX fits its longest single
- *  line at every shell width AND the six uppercase-free headers never
- *  clip mid-word (R3 vision pass: 7% squeezed 'Duration' to 'Durati').
- *  Run keeps the wrap budget, Duration stays the narrowest real header. */
-export const RUN_COL_WIDTHS = [24, 20, 16, 11, 12, 17] as const;
+ *  line at every shell width AND the five uppercase-free headers never
+ *  clip mid-word. */
+export const RUN_COL_WIDTHS = [30, 24, 14, 14, 18] as const;
 
 /** >=1280px: master-detail (list + RunDetail panel). Below: route pages. */
 export function runsLayout(width: number): "master-detail" | "list-full" {
@@ -75,32 +61,44 @@ export function openRunAction(masterDetail: boolean, runId: string):
   return masterDetail ? { kind: "select" } : { kind: "navigate", hash: `#/run/${encodeURIComponent(runId)}` };
 }
 
-/** RunSummary -> the six columns via the SHARED runRow model (line model
- *  unchanged except Duration: v0.0.8 R3b renders the server's duration_ms
- *  through runRow.fmtDuration — the ONE shared formatter; runtime split
- *  verbatim, untitled fallback honest). */
-export function runTableCells(row: RunRowSource) {
-  const m = runRowModel(row);
+/** avg/whole ms -> readable span (the ONE shared formatter — the old
+ *  runRow.fmtDuration home is CUT; this is its new single home). */
+export function fmtDuration(ms: number): string {
+  const s = ms / 1000;
+  if (s < 90) return `${Math.max(1, Math.round(s))}s`;
+  const m = s / 60;
+  if (m < 90) return `${m.toFixed(m < 10 ? 1 : 0)}min`;
+  return `${(m / 60).toFixed(1)}h`;
+}
+
+/** RunSummary -> the five columns (12/12 全砍：inline fact mapping —
+ *  the runRow identification model is CUT; honest fallbacks unchanged:
+ *  untitled -> "Untitled", runtime split verbatim, duration server-only
+ *  or null). */
+export function runTableCells(row: RunSummary) {
+  const runtimeIds = row.runtime
+    ? row.runtime.split(",").map((s) => s.trim()).filter(Boolean)
+    : null;
   return {
-    runId: m.runId,
-    objective: m.objective,
-    hasTitle: m.hasTitle,
-    methodology: m.source,
-    status: m.status,
-    runtimeIds: m.runtimeIds,
-    started: m.timing.started, // raw ISO passthrough — fmtTime is the view's job
-    durationText: m.timing.durationText, // server duration_ms, or null (absent)
-    progressText: m.progress.text,
-    devActivity: row.dev_activity,
+    runId: row.run_id,
+    objective: row.title ?? "Untitled",
+    hasTitle: row.title !== null && row.title !== undefined,
+    status: row.status,
+    runtimeIds: runtimeIds && runtimeIds.length > 0 ? runtimeIds : null,
+    started: row.started, // raw ISO passthrough — fmtTime is the view's job
+    // server duration_ms, or null (absent) — NEVER a client derivation
+    durationText: typeof row.duration_ms === "number"
+      ? fmtDuration(row.duration_ms) : null,
+    progressText: `${row.stages_done}/${row.stages_total}`,
   };
 }
 
 // ---------------- Duration column (ruling B: server value, honest dash) ---
 /** v0.0.8 R3b (owner ruling B, ledger 12/05): a measured run ships
  *  duration_ms (the backend's ONE law) -> the cell renders the formatted
- *  span via the SHARED runRow.fmtDuration (never raw ms digits). An
- *  unmeasured run carries no key -> ruling A's honest em-dash + timing
- *  pointer stays the ABSENT face, unchanged. */
+ *  span via fmtDuration (never raw ms digits). An unmeasured run carries
+ *  no key -> ruling A's honest em-dash + timing pointer stays the ABSENT
+ *  face, unchanged. */
 export const DURATION_CELL_TITLE = "timing in run view";
 export function durationCellText(durationText: string | null): string {
   return durationText ?? "—";
@@ -118,9 +116,9 @@ export function visibleRuns(runs: RunSummary[], query: string): RunSummary[] {
 }
 
 /** Any active narrowing (server filters OR the search box)? Drives the
- *  empty-state choice below. */
-export function hasActiveNarrowing(f: { runtime: string; methodology: string; status: string }, query: string): boolean {
-  return Boolean(f.runtime || f.methodology || f.status || query.trim());
+ *  empty-state choice below. 12/12 全砍：the methodology filter is gone. */
+export function hasActiveNarrowing(f: { runtime: string; status: string }, query: string): boolean {
+  return Boolean(f.runtime || f.status || query.trim());
 }
 
 export const NO_RUNS_COPY = "No runs yet — this datasource has no execution records.";
@@ -155,7 +153,7 @@ const TableHead = () => (
       {RUN_COL_WIDTHS.map((w, i) => <col key={RUN_TABLE_COLUMNS[i]} style={{ width: `${w}%` }} />)}
     </colgroup>
     <thead>
-      {/* R3 header-fit law (vision pass): at the list-full bands the six
+      {/* R3 header-fit law (vision pass): at the list-full bands the five
           labels must still print whole — the cell padding steps 12->8
           below the lg breakpoint (token-equivalent space-3/space-2),
           buying each narrow column its label's width. */}
@@ -174,7 +172,6 @@ function SkeletonRows() {
             <div className="h-4 w-2/3 rounded band-muted animate-pulse" />
             <div className="mt-2 h-3 w-1/2 rounded band-muted animate-pulse" />
           </td>
-          <td><div className="h-4 w-16 rounded band-muted animate-pulse" /></td>
           <td><div className="h-4 w-16 rounded band-muted animate-pulse" /></td>
           <td><div className="h-4 w-12 rounded band-muted animate-pulse" /></td>
           <td><div className="h-4 w-8 rounded band-muted animate-pulse" /></td>
@@ -223,7 +220,7 @@ function GuidancePanel() {
         ↗
       </div>
       <div className="mt-3 font-semibold text-ink">Select a run</div>
-      <p className="ds-small mt-1">its summary, workflow and evidence appear here.</p>
+      <p className="ds-small mt-1">its summary, workflow and tasks appear here.</p>
       <p className="ds-small mt-1">Shortcut: Enter on a focused row.</p>
     </div>
   );
@@ -245,10 +242,10 @@ export default function RunsList({ invalidateSignal, datasourceEndpoint }:
   // R3: the search box is client-side (the listRuns contract carries no q
   // param — API frozen, design §6). It never touches the fetch machine.
   const [query, setQuery] = useState("");
-  // R3: the /stats zones moved to the Dashboard route — this view no
-  // longer fetches or renders them (single source, one cadence owner).
-  const [filters, setFilters] = useState<{ runtime: string; methodology: string; status: string }>({
-    runtime: "", methodology: "", status: "",
+  // 12/12 全砍：the methodology filter is CUT (no identification rides
+  // the wire) — the filter state carries runtime + status only.
+  const [filters, setFilters] = useState<{ runtime: string; status: string }>({
+    runtime: "", status: "",
   });
 
   const ds = datasources[active];
@@ -261,7 +258,6 @@ export default function RunsList({ invalidateSignal, datasourceEndpoint }:
       const params: ListRunsParams = {
         limit: PAGE_SIZE,
         runtime: filters.runtime || undefined,
-        methodology: filters.methodology || undefined,
         status: (filters.status || undefined) as ListRunsParams["status"],
         cursor: nextCursor ?? undefined,
       };
@@ -286,10 +282,6 @@ export default function RunsList({ invalidateSignal, datasourceEndpoint }:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fetchPage, active]);
 
-  // stats refetch: R3 — MOVED OUT with the zones to views/Dashboard.tsx
-  // (mount / datasource switch + the SSE invalidation tick — the same
-  // cadence contract, now owned by one view).
-
   // SSE frame -> invalidate the current page fetch (never a fake row insert).
   // App-level debounce keeps a burst to one refetch; appended "更多" pages
   // reset to page 1 on invalidate — honest, the cursor stays available.
@@ -309,7 +301,7 @@ export default function RunsList({ invalidateSignal, datasourceEndpoint }:
   };
 
   const clearFilters = () => {
-    setFilters({ runtime: "", methodology: "", status: "" });
+    setFilters({ runtime: "", status: "" });
     setQuery("");
   };
 
@@ -347,15 +339,6 @@ export default function RunsList({ invalidateSignal, datasourceEndpoint }:
               <option value="running">running</option>
               <option value="unknown">unknown</option>
             </Select>
-          </FilterChip>
-          <FilterChip kind="methodology" active={Boolean(filters.methodology)}
-                      summary={filters.methodology || "all"}>
-            <Input
-              aria-label="methodology filter"
-              placeholder="methodology"
-              value={filters.methodology}
-              onChange={(e) => setFilters((f) => ({ ...f, methodology: e.target.value }))}
-            />
           </FilterChip>
           <FilterChip kind="runtime" active={Boolean(filters.runtime)}
                       summary={filters.runtime || "all"}>
@@ -412,17 +395,16 @@ export default function RunsList({ invalidateSignal, datasourceEndpoint }:
           <TableHead />
           <tbody aria-busy={loading}>
             {rows.map((r) => {
-              // Cells come from the SHARED runRow model (honesty rules live
-              // there): Duration shows the server's formatted duration_ms
-              // when the row carries it — the em-dash + pointer otherwise
-              // (never a client-side derivation).
+              // Cells come from the inline fact mapping (12/12 全砍：the
+              // runRow identification model is CUT): Duration shows the
+              // server's formatted duration_ms when the row carries it —
+              // the em-dash + pointer otherwise (never a client-side
+              // derivation).
               const m = runTableCells(r);
               const selected = masterDetail && selectedId === m.runId;
               // v0.0.4.1 T1 (Roy ruling) row typography: Run column title =
               // .clamp-2 (two lines, full value on title), run_id / chips =
-              // .truncate-1 single line (full value on title + CopyButton);
-              // R3/V3: the dev-activity chip joins that law — no wrapping
-              // chrome inside the Status cell, no Stages-line collision.
+              // .truncate-1 single line (full value on title + CopyButton).
               return (
                 <tr
                   key={m.runId}
@@ -447,12 +429,8 @@ export default function RunsList({ invalidateSignal, datasourceEndpoint }:
                   <td data-label="Status">
                     <div className="flex flex-col gap-1 items-start min-w-0">
                       <StatusChip status={m.status} />
-                      <NoDevActivityChip devActivity={m.devActivity} />
                       <span className="text-xs text-ink-soft">Stages {m.progressText}</span>
                     </div>
-                  </td>
-                  <td data-label="Methodology">
-                    <MethodologyBadge methodology={m.methodology} />
                   </td>
                   <td data-label="Runtime">
                     {m.runtimeIds && <RuntimeChip ids={m.runtimeIds} />}

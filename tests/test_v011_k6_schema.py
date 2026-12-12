@@ -28,9 +28,11 @@ The knife law this file enforces:
           fields (the skill package is repo-EXTERNAL at
           ``../argus-profile-forge/``; the leg skips — loudly recorded —
           when the package is not co-located);
-  * DARK (§9-K6) — zero wire, zero openapi, zero RE-PIN: the wire golden
-    digest (``1f41b393…``) stays byte-equal (the K3 dark-leg pattern
-    re-run), and no runtime module references the schema asset.
+  * DARK (§9-K6) — zero wire, zero openapi drift beyond the 全砍 cut:
+    the wire golden digest moves WITH the wire cut (Roy 12/12: the wire
+    CHANGED — the pin is RE-PINNED with the regenerated harness run; the
+    old 1f41b393… digest is dead), the K3 dark-leg pattern re-runs it,
+    and no runtime module references the schema asset.
 
 RECORDED gaps (recorded, not bypassed):
   * ``meta.display_name`` is tabled in FIELD_DOMAINS (prose ≤80) but the
@@ -129,14 +131,19 @@ def test_a1_generator_reads_only_the_single_source():
 
 
 def test_a2_block_rosters_are_disjoint():
-    """FIELD_DOMAINS covers {meta, workflow}; the hand-written v1 rosters
-    cover {identity, grammar, conformance} — DISJOINT. No slot is tabled
-    twice (the §6.1 single-source law, structurally)."""
+    """12/12 全砍: FIELD_DOMAINS covers {meta, workflow} — and the
+    hand-written v1 rosters (_ROW_SLOTS/_REGEX_SLOTS, the
+    identity/grammar/conformance/gating blocks) are CUT with the
+    registration machinery. The leaf carries NO second table at all:
+    the single-source law is now structural (validate() reads the table
+    directly; there is nothing left that could table a slot twice)."""
     assert set(D.FIELD_DOMAINS) == {"meta", "workflow"}
-    assert set(P._ROW_SLOTS) == {"identity", "grammar", "conformance"}
-    assert not (set(D.FIELD_DOMAINS) & set(P._ROW_SLOTS))
-    assert not (set(D.FIELD_DOMAINS) & set(P._REGEX_SLOTS))
-    assert set(P._REGEX_SLOTS) <= {"identity", "grammar"}
+    assert not hasattr(P, "_ROW_SLOTS")
+    assert not hasattr(P, "_REGEX_SLOTS")
+    # the CUT blocks leave zero trace on the leaf vocabulary
+    for gone in ("IdentityBlock", "GrammarBlock", "ConformanceBlock",
+                 "GatingBlock"):
+        assert not hasattr(P, gone), gone
 
 
 def test_a3_v2_door_slot_coverage():

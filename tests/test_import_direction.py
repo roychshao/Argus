@@ -1,29 +1,26 @@
 """v0.0.4 T1 — import-direction lint (design spec §1 依賴方向鐵律).
 
-The rule: NO module under argus/backend/ may import argus.runtimes.* or
-argus.adapters.* directly. ``runtimes_registry.py`` is the single crossing
-point; core pipeline modules ask the registry (lookup / tool_map_for /
-fingerprints / the bridge accessors), and per-runtime bridge modules
-(normalizers/<runtime>.py) reach runtime/adapter internals only through
-those accessors — so a grep for the forbidden packages in the backend tree
-hits exactly one file. Third-party integrations live OUTSIDE argus/ and
-import ONLY argus.backend.runtimes_registry — the direction the lint
-protects.
+12/12 全砍 REWRITE: the crossing point itself is GONE — the backend no
+longer has a registry to cross through. ``runtimes_registry.py``,
+``argus/runtimes/`` and ``argus/adapters/`` all left with the cut, so the
+EXEMPT roster is EMPTY: NO module under argus/backend/ may import
+argus.runtimes.* or argus.adapters.* — full stop, zero exemptions. The
+lint now pins the tree stays clean; the positive control rides synthetic
+sources (the scanner grammar is proven, not vacuously green).
 
 AST-based like the v0.0.3.2 lock-discipline tests (tests/test_backend_
 storage.py): relative imports are resolved against each file's package, so
 the pre-T1 ``from ...runtimes.hermes import ...`` spelling is caught, not
 just the absolute form; ``from .. import runtimes`` (attribute form, no
 module string) is caught via the alias names; and an importlib literal is
-caught too (laundering). The positive control pins the scan's honesty:
-the registry's own crossings must be visible to the very same checker.
+caught too (laundering).
 """
 import ast
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 BACKEND = REPO_ROOT / "argus" / "backend"
-EXEMPT = {"runtimes_registry.py"}          # THE single crossing point
+EXEMPT: frozenset = frozenset()   # 12/12 全砍: the crossing point is GONE
 FORBIDDEN = ("argus.runtimes", "argus.adapters")
 
 
@@ -97,18 +94,20 @@ def test_backend_modules_never_cross_into_runtime_or_adapter_packages():
                  for py in files
                  if py.name not in EXEMPT and (hits := _scan_file(py))}
     assert not offenders, (
-        "import-direction violation (design §1): only runtimes_registry.py "
-        f"may import argus.runtimes/argus.adapters — {offenders}")
+        "import-direction violation (design §1): 12/12 全砍 — the "
+        f"registry crossing point is GONE, zero exemptions remain — {offenders}")
 
 
-def test_positive_control_the_registry_itself_crosses():
-    """The lint is not vacuously green: the exempt file must show BOTH
-    crossings through the exact same scanner (if the scanner grammar ever
-    breaks, this fails loudly instead of blessing the tree)."""
-    hits = _scan_file(BACKEND / "runtimes_registry.py")
+def test_positive_control_synthetic_crossings_are_caught():
+    """The lint is not vacuously green: the forbidden spellings (the ones
+    the CUT registry once rode) are caught through the exact same scanner
+    — synthetic sources, since the real crossing point is gone."""
+    hits = _scan_source("from argus.runtimes.hermes import x\n"
+                        "from argus.adapters import superpowers\n",
+                        "argus.backend.x", False)
     targets = {name for _, name in hits}
-    assert any(t.startswith("argus.runtimes") for t in targets), targets
-    assert any(t.startswith("argus.adapters") for t in targets), targets
+    assert "argus.runtimes.hermes" in targets, targets
+    assert "argus.adapters" in targets, targets
 
 
 # --------------------------------------------------- grammar self-tests
@@ -140,12 +139,6 @@ def test_absolute_and_dynamic_forms_are_caught():
     assert _scan_source(
         "import importlib\nimportlib.import_module('argus.runtimes.hermes')\n",
         "argus.backend.x", False) == [(2, "[dynamic] argus.runtimes.hermes")]
-
-
-def test_registry_own_import_is_not_flagged():
-    # what the bridge DOES look like: importing the registry itself is legal
-    assert _scan_source("from .. import runtimes_registry as _registry\n",
-                        "argus.backend.normalizers.hermes", False) == []
 
 
 # ------------------------------------------- v0.0.10 M1: profiles leaf law
@@ -208,7 +201,8 @@ def test_profiles_lint_positive_control():
         (1, "argus.backend")]
     assert _scan_profiles_source("import re\nfrom dataclasses import dataclass\n",
                                  "argus.profiles", True) == []
-    # the legal direction, through the ORIGINAL scanner: registry's import
-    # of the profiles package must not trip the backend lint
+    # the legal direction, through the ORIGINAL scanner: the backend's
+    # declared-profile carrier (profile_files) imports the profiles
+    # package — backend -> profiles must not trip the backend lint
     assert _scan_source("from .. import profiles as _profiles_pkg\n",
-                        "argus.backend.runtimes_registry", False) == []
+                        "argus.backend.profile_files", False) == []

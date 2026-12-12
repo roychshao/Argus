@@ -1,25 +1,26 @@
 // v0.0.4 T4 — Runs 頁統計卡 — REBUILT v0.0.8 R2 into the four-zone 12-col
 // observability dashboard (binding anchor:
-// docs/evidence/v008-redesign/mock-dashboard.html + design §6):
+// docs/evidence/v008-redesign/mock-dashboard.html + design §6), then
+// CUT to the fact-only faces by the 12/12 全砍 ruling (zero backward
+// compat — the identification cards left with them):
 //
 //   Zone 1  KPI BAND   — ONE continuous bordered strip (ds-strip), five
 //            unequal cells span 4/2/2/2/2: Total runs (26px numeral +
-//            10px four-tone composition bar + counts line) | Success rate
+//            four-tone composition bar + counts line) | Success rate
 //            | Failure rate | P50 duration (+avg +denominator) | Tokens
 //            (honest two-state, absent face BYTE-EQUAL to query.py).
 //   Zone 2  Trends     — span 8 TrendChart (upgraded in views/TrendChart)
-//            + span 4 panel: Methodology composition bar + legend chips,
-//            Run status bar + counts.
+//            + span 4 panel: Run status bar + counts.
 //   Zone 3  Performance — span 7 tool table (inline calls bar + per-name
 //            FIFO caption) + span 5 worker_perf + span 5 flow metrics.
-//   Zone 4  Failure & Flow — span 5 failure facets (histogram empty state
-//            NEVER blank) + span 4 bottleneck + span 3 rework hotspots.
+//   Zone 4  — the failure-facets / bottleneck / rework panels are CUT
+//            with the removed faces; the zone ships nothing stale.
 //
-// The PURE models below are UNCHANGED from v0.0.8 T5 — every behavioral/
-// honesty pin in StatsCards.test.ts rides them. The view stays thin: it
-// maps model output to the anchor's ds-* primitives (Section, StatusChip,
-// Tooltip, .ds-strip/.ds-grid/.ds-panel/.ds-kpi-*). Colors: var() tokens
-// only (tokens.test.ts census); numerals tabular via the ds scale.
+// The PURE models below carry every behavioral/honesty pin in
+// StatsCards.test.ts. The view stays thin: it maps model output to the
+// anchor's ds-* primitives (Section, StatusChip, Tooltip,
+// .ds-strip/.ds-grid/.ds-panel/.ds-kpi-*). Colors: var() tokens only
+// (tokens.test.ts census); numerals tabular via the ds scale.
 //
 // Honesty surfaces the model MUST keep (all still rendered):
 //   * by_status is the FOUR-bucket projection (done/failed/running/
@@ -27,8 +28,6 @@
 //     never color-only (counts line + chips dual-code the bar).
 //   * the duration cell keeps its denominator ("N runs counted") —
 //     unterminated runs are excluded by the server, never estimated.
-//   * methodology shares divide by totals.runs with the 0-division guard
-//     (share null -> equal-width fallback, never NaN%).
 //   * tokens absent -> the single constant line (byte-equal pin), never a
 //     0; an absent fact is never rendered as zero anywhere.
 //   * analytics sections appear ONLY when the server ships the face
@@ -37,9 +36,7 @@
 
 import { useState } from "react";
 import type { RunStatus, StatsResponse, ToolPerfRow, WorkerPerfRow } from "../api";
-import { methodologyTone } from "../runRow";
 import TrendChart from "./TrendChart";
-import FailureFacets from "./FailureFacets";
 import { Badge, Button, type BadgeTone } from "./shared";
 import { Section } from "../components/Section";
 import { StatusChip, type ChipTone } from "../components/StatusChip";
@@ -63,23 +60,6 @@ export interface StatusCell {
   tone: BadgeTone;
 }
 
-export interface MethodologyCell {
-  name: string;
-  count: number | null;
-  /** count / totals.runs, null when either side is missing or runs == 0
-   *  (0-division guard — the bar segment falls back to equal width). */
-  share: number | null;
-}
-
-/** v0.0.7.1 T5 — verification record tally cell (RECORDS, not runs). */
-export interface VerificationCell {
-  status: "passed" | "failed" | "partial" | "not_observed" | "not_applicable";
-  label: string;
-  /** null == field absent (old server) -> NOT_AVAILABLE, never 0-filled. */
-  count: number | null;
-  tone: BadgeTone;
-}
-
 /** v0.0.7.1 T5 — one metric line of the base-metrics card; every value
  *  arrives from the payload, the hint is the server-declared triplet
  *  (樣本 n｜缺 missing_n) — 每卡樣本數＋缺失率上UI (plan §5.1). */
@@ -90,15 +70,15 @@ export interface MetricRow {
 }
 
 export interface StatsCardModel {
-  kind: "total" | "status" | "duration" | "methodology" | "verification" | "metrics" | "tokens";
+  // 12/12 全砍：the methodology + verification card kinds are CUT with
+  // the identification faces — the model carries the fact-only five.
+  kind: "total" | "status" | "duration" | "metrics" | "tokens";
   label: string;
   /** every rendered number arrives here as a string derived from the
    *  payload; "Not available" is the ONLY filler. */
   value: string;
   hint?: string;
   statuses?: StatusCell[];
-  segments?: MethodologyCell[];
-  verifications?: VerificationCell[];
   rows?: MetricRow[];
 }
 
@@ -170,59 +150,11 @@ export function statsViewModel(
       : undefined,
   };
 
-  let segments: MethodologyCell[] | undefined;
-  let methValue: string;
-  if (data?.by_methodology && typeof data.by_methodology === "object") {
-    const entries = Object.entries(data.by_methodology).filter(([, n]) => isNum(n));
-    segments = entries
-      .sort((a, b) => (b[1] as number) - (a[1] as number) || (a[0] < b[0] ? -1 : 1))
-      .map(([name, count]) => ({
-        name,
-        count: count as number,
-        share: runs !== null && runs > 0 ? (count as number) / runs : null,
-      }));
-    // card headline: the corpus size the distribution splits (data-derived
-    // fallback to the segment sum when totals is absent).
-    methValue = String(runs ?? segments.reduce((a, s) => a + (s.count ?? 0), 0));
-  } else {
-    methValue = NOT_AVAILABLE;
-  }
-  const methodology: StatsCardModel = {
-    kind: "methodology",
-    label: "Methodology Distribution",
-    value: methValue,
-    segments,
-  };
-
-  // ---- v0.0.7.1 T5: 驗證證據 card + 基礎指標 card. Every number rides
-  // the payload; absent key == NOT_AVAILABLE (0-fill forbidden — 缺資料
-  // 不可當 0 law; a present 0 renders a true "0"). The triplet hints
-  // (樣本 n｜缺 m) come from data.missing ONLY — never recomputed here.
-  const VER_BUCKETS: Array<VerificationCell> = [
-    { status: "passed", label: "Passed", tone: "success", count: null },
-    { status: "failed", label: "Failed", tone: "error", count: null },
-    { status: "partial", label: "Partial", tone: "info", count: null },
-    { status: "not_observed", label: "Not observed", tone: "neutral", count: null },
-    { status: "not_applicable", label: "Not applicable", tone: "neutral", count: null },
-  ];
-  const ver = data?.verification;
-  const verCells: VerificationCell[] = VER_BUCKETS.map((b) => ({
-    ...b,
-    count: isNum(ver?.[b.status]) ? (ver![b.status] as number) : null,
-  }));
-  const verTriplet = data?.missing?.verification_records;
-  const verification: StatsCardModel = {
-    kind: "verification",
-    label: "Verification Evidence",
-    value: isNum(ver?.records_total) ? String(ver!.records_total) : NOT_AVAILABLE,
-    // n runs 有記錄｜缺 m runs — ONLY when the server asserted both
-    // halves; a missing object never fabricates the footnote.
-    hint: isNum(verTriplet?.n) && isNum(verTriplet?.missing_n)
-      ? `${verTriplet!.n} runs with records | missing ${verTriplet!.missing_n}`
-      : undefined,
-    verifications: verCells,
-  };
-
+  // ---- 基礎指標 card. Every number rides the payload; absent key ==
+  // NOT_AVAILABLE (0-fill forbidden — 缺資料不可當 0 law; a present 0
+  // renders a true "0"). The triplet hints (樣本 n｜缺 m) come from
+  // data.missing ONLY — never recomputed here. 12/12 全砍：the rework +
+  // avg-step rows are CUT with the removed faces.
   const tripHint = (k: string): string | null => {
     const t = data?.missing?.[k];
     return t && isNum(t.n) && isNum(t.missing_n)
@@ -234,7 +166,6 @@ export function statsViewModel(
     if (isNum(t.value)) return String(t.value);
     return t.reason ?? NOT_AVAILABLE;          // null value + reason ==
   };                                          // honest 來源未提供 (token/cost)
-  const avgStep = data?.avg_step_duration_ms;
   const metrics: StatsCardModel = {
     kind: "metrics",
     label: "Base Metrics",
@@ -245,12 +176,6 @@ export function statsViewModel(
       { label: "Tool calls", value: isNum(data?.tool_calls_total)
           ? String(data!.tool_calls_total) : NOT_AVAILABLE,
         hint: tripHint("tool_calls_total") },
-      { label: "Rework — sequence recovery", value: isNum(data?.rework_count)
-          ? String(data!.rework_count) : NOT_AVAILABLE,
-        hint: tripHint("rework_count") },
-      { label: "Avg step duration", value: isNum(avgStep) ? fmtDuration(avgStep!)
-          : NOT_AVAILABLE,
-        hint: tripHint("step_duration_ms") },
       { label: "Token", value: tripValue("token"),
         hint: tripHint("token") },
       { label: "Cost", value: tripValue("cost"), hint: tripHint("cost") },
@@ -302,8 +227,6 @@ export function statsViewModel(
       total,
       { kind: "status", label: "Status", value: statusSum, statuses },
       duration,
-      methodology,
-      verification,
       metrics,
       tokens,
     ],
@@ -488,11 +411,10 @@ function SyntheticBanner({ datasets }: { datasets: string[] }) {
       {open && (
         <div className="mt-2 text-xs text-ink-soft flex flex-col gap-1">
           <p>
-            This store was seeded by <code className="font-mono">python -m argus.demo seed</code>
-            {" "}: a realistic Hermes home is synthesized, then imported through the
-            <b> front-door pipeline</b> — the same ingest door as any historical import.
-            The product never auto-seeds at startup. Every event's provenance expands
-            to the source line in the generated file.
+            This store carries datasets whose ids ride the <code className="font-mono">demo:</code>{" "}
+            prefix — synthetic data imported through the <b>front-door pipeline</b> (the same
+            ingest door as any historical import). The product never auto-seeds at startup.
+            Every event's provenance expands to the source line in the generated file.
           </p>
           <ul className="font-mono break-all">
             {datasets.map((d) => <li key={d}>{d}</li>)}
@@ -646,8 +568,6 @@ export default function StatsCards({
   const k = kpiBandModel(error ? null : data);
   const card = (kind: StatsCardModel["kind"]) => v.cards.find((c) => c.kind === kind)!;
   const statusCard = card("status");
-  const methCard = card("methodology");
-  const verCard = card("verification");
   const metricsCard = card("metrics");
   const tokensCard = card("tokens");
   const runs = k.runs;
@@ -661,8 +581,6 @@ export default function StatsCards({
   const statusAbsent = (statusCard.statuses ?? []).every((s) => s.count === null);
   const statusEqual = runs === null || runs === 0;
   const trends = !error && data?.trends ? data.trends : null;
-  const zone4 = !!(data?.failure_facets || data?.bottleneck
-    || (!error && data?.verification));
   return (
     <div className="stats-cards flex flex-col gap-2" aria-label="Stats cards">
       {v.banner && <SyntheticBanner datasets={v.banner.datasets} />}
@@ -710,7 +628,9 @@ export default function StatsCards({
         ))}
       </div>
 
-      {/* ---- Zone 2 — Trends: chart span 8 + composition panel span 4 ---- */}
+      {/* ---- Zone 2 — Trends: chart span 8 + run-status panel span 4
+          (12/12 全砍：the methodology composition panel is CUT with the
+          identification face — the run-status bar carries the zone). ---- */}
       <Section label="Trends" id="sect-trends">
         <div className="ds-grid">
           {trends && (
@@ -720,32 +640,7 @@ export default function StatsCards({
           )}
           <div className={`ds-panel min-w-0 ${trends ? "col-span-12 lg:col-span-4" : "col-span-12"}`}
                data-testid="composition-panel">
-            <div className="ds-kpi-label">{methCard.label}</div>
-            {methCard.segments && methCard.segments.length > 0 && (
-              <>
-                <CompBar testId="comp-bar-methodology" equal={!methCard.segments.some((s) => s.share !== null)}
-                  cells={methCard.segments.map((s) => ({
-                    key: s.name, share: s.share,
-                    tone: methodologyTone(s.name) as BadgeTone,
-                  }))} />
-                <div className="mt-2 flex flex-col gap-1">
-                  {methCard.segments.map((s) => (
-                    <div key={s.name} className="flex items-center gap-2 min-w-0">
-                      <StatusChip tone={chipTone(methodologyTone(s.name))}
-                                  label={s.name} size="sm" title={s.name} />
-                      <span className="ds-small">
-                        {s.count === null ? NOT_AVAILABLE : s.count}
-                        {s.share !== null && ` · ${Math.round(s.share * 100)}%`}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </>
-            )}
-            {methCard.segments && methCard.segments.length === 0 && (
-              <span className="ds-small">No runs yet — no distribution to show.</span>
-            )}
-            <div className="ds-kpi-label mt-4">Run status</div>
+            <div className="ds-kpi-label">Run status</div>
             {!statusAbsent && <CompBar testId="comp-bar-runstatus" cells={statusCells} equal={statusEqual} />}
             <div className="ds-small mt-1">{countsLine(statusCard.statuses ?? [])}</div>
             <div className="mt-2 flex flex-wrap gap-x-2 gap-y-1">
@@ -784,23 +679,6 @@ export default function StatsCards({
           </div>
         </div>
       </Section>
-
-      {/* ---- Zone 4 — Failure & Flow: facets span 5 + bottleneck span 4 +
-          rework hotspots span 3. Gated on the faces (honest absence),
-          EXCEPT a server that ships only the v0.0.7.1 verification face
-          still gets its evidence panel (no honesty-face regression). ---- */}
-      {zone4 && (
-        <Section label="Failure & Flow" id="sect-failure-flow">
-          <div className="ds-grid">
-            <FailureFacets
-              facets={error ? undefined : data?.failure_facets}
-              bottleneck={error ? undefined : data?.bottleneck}
-              verification={error ? null : verCard}
-              runsFailed={statusCard.statuses?.find((s) => s.status === "failed")?.count ?? null}
-            />
-          </div>
-        </Section>
-      )}
     </div>
   );
 }

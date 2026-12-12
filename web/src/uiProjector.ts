@@ -32,7 +32,7 @@
 // store — the vitest legs feed it directly.
 
 import type { StepPhase, WorkflowGraph } from "./api";
-import { BOOTSTRAP_GROUP, META_GROUP } from "./stepsModel";
+import { BOOTSTRAP_GROUP, META_GROUP } from "./wfTerms";
 
 /** A declared view-hint row (the §4a closed vocabulary — values are
  *  OPEN strings here: the door (validate()/FIELD_DOMAINS) owns the

@@ -18,7 +18,6 @@ import {
   type ReactNode, type SelectHTMLAttributes,
 } from "react";
 import type { RunStatus } from "../api";
-import { methodologyState, methodologyTone, UNRECOGNIZED } from "../runRow";
 
 // Viewport width (resize-tracked) — the pure breakpoint MAPS live in App
 // (shellMode) and RunsList (runsLayout); this is only the measurement.
@@ -83,35 +82,6 @@ export function StatusChip({ status }: { status: RunStatus }) {
   return (
     <Badge tone={s.tone} pulse={s.pulse} title={`status: ${status}`}>
       {s.label}
-    </Badge>
-  );
-}
-
-// Tone comes from the SOLE mapping table (tokens.css header) via runRow.ts —
-// views must not hand-pick hues.
-export function MethodologyBadge({ methodology }: { methodology: string }) {
-  const state = methodologyState(methodology);
-  const tone = methodologyTone(methodology);
-  return (
-    <Badge tone={tone} title={`methodology: ${methodology || UNRECOGNIZED}`}>
-      <span className="font-mono truncate-1">{state === "recognized" ? methodology : "unrecognized"}</span>
-    </Badge>
-  );
-}
-
-// dev_activity === false -> honest chip (warning hue as dot/border only);
-// null/absent/true -> show nothing (not asserted == not claimed).
-// v0.0.8 R3 (review V3): the chip is SHELL CHROME, not a content area —
-// the old `whitespace-normal` let it wrap to 4-5 lines inside narrow table
-// columns (87x78px box, 151px row). Word-wrap is a content privilege; this
-// renders through .truncate-1 (single line + ellipsis, .chip already clips)
-// and the full sentence rides the title.
-export function NoDevActivityChip({ devActivity }: { devActivity?: boolean | null }) {
-  if (devActivity !== false) return null;
-  return (
-    <Badge tone="warning" title="No development activity observed - dev_activity: false"
-           className="border-warning/50">
-      <span className="min-w-0 truncate-1">No development activity observed</span>
     </Badge>
   );
 }

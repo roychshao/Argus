@@ -85,11 +85,12 @@ it(".clamp-2 = two-line line-clamp + overflow hidden", () => {
 // (payload/evidence blocks, error text, goal excerpts, card numbers —
 // v0.0.4.1 rule: wrapping is a content privilege, never an identifier
 // default). Keys are paths relative to src/.
+// 12/12 全砍 re-pin: the allowlist shrank with the cut — the old args
+// pre / stage Start-End lines / InterpretationPanel payload pre / the
+// v0.0.6 events-page pre are GONE; the ONE surviving RunDetail content
+// sink is the masked payload pre (redact-before-render, F1 law).
 const CONTENT_ALLOWLIST: Array<{ file: string; re: RegExp; why: string }> = [
-  { file: "views/RunDetail.tsx", re: /whitespace-pre-wrap break-all[^"]*">\{red\.text\}/, why: "args pre block" },
-  { file: "views/RunDetail.tsx", re: /text-xs text-ink-soft break-words min-w-0/, why: "stage Start/End fixed-label line" },
-  { file: "views/RunDetail.tsx", re: /whitespace-pre-wrap break-all band-muted[^>]*>\{prev\.maskedText\}<\/pre>/, why: "v0.0.6 events page payload pre (masked-only sink)" },
-  { file: "views/InterpretationPanel.tsx", re: /whitespace-pre-wrap break-all band-muted/, why: "payload pre block" },
+  { file: "views/RunDetail.tsx", re: /rd-payload whitespace-pre-wrap break-all">\{red\.text\}/, why: "event payload pre — masked-only sink (red.text)" },
   { file: "views/Datasources.tsx", re: /text-xs text-error break-all">Connection failed/, why: "connection error message" },
   { file: "views/StatsCards.tsx", re: /className="font-mono break-all">/, why: "synthetic banner dataset list (expanded content)" },
   // v0.0.8 R2 dashboard rebuild: the card grid became the four zones — the
@@ -99,13 +100,9 @@ const CONTENT_ALLOWLIST: Array<{ file: string; re: RegExp; why: string }> = [
   { file: "views/StatsCards.tsx", re: /ds-kpi-note mt-1 break-words/, why: "R2 band note — content sentence face" },
   { file: "views/StatsCards.tsx", re: /text-ink font-semibold break-words/, why: "R2 flow-metrics row value — server reason text (content value)" },
   { file: "views/shared.tsx", re: /text-sm mt-1 text-ink break-all">\{message\}/, why: "ErrorPanel message text" },
-  { file: "views/VerificationPanel.tsx", re: /font-mono text-ink break-all/, why: "v0.0.7.1 verification command text (content value, full on title)" },
-  // v0.0.9 H2 task hierarchy: task titles are SOURCE PROSE (goal_excerpt/
-  // stage_name) — §2.3 "long task names wrap safely" is the content
-  // privilege; identities stay truncate-1 on the same rows.
-  { file: "views/TaskHierarchy.tsx", re: /th-title[^"]*break-words/, why: "H2 task title (tree row + list table) — source prose" },
-  { file: "views/TaskHierarchy.tsx", re: /block min-w-0 break-words/, why: "H2 containment value sentence — wraps in the stacked mobile list face" },
-  { file: "views/TaskHierarchy.tsx", re: /text-ink-soft break-words min-w-0/, why: "H2 edge basis / anomaly detail / timing line — server-stated sentences" },
+  // 12/12 全砍: the VerificationPanel + TaskHierarchy break-* content
+  // sites left with the identification cut (the new TaskHierarchy renders
+  // the wire projection verbatim — ids truncate-1, zero break-*).
 ];
 
 it("zero break-* outside the CONTENT allowlist (identifier containers clean)", () => {
@@ -128,8 +125,9 @@ it("zero break-* outside the CONTENT allowlist (identifier containers clean)", (
 
 it("identifier chip spans in shared.tsx carry truncate-1 and no break rule", () => {
   const shared = readSrc("./views/shared.tsx");
+  // 12/12 全砍: MethodologyBadge left with the identification cut —
+  // the chip roster is RuntimeChip alone.
   for (const [name, re] of [
-    ["MethodologyBadge", /MethodologyBadge[\s\S]*?className="font-mono truncate-1"[^>]*>/],
     ["RuntimeChip", /RuntimeChip[\s\S]*?className="font-mono truncate-1"[^>]*>/],
   ] as const) {
     const m = shared.match(re);
@@ -188,17 +186,9 @@ it("V3 law: .chip is single-line BY CSS (nowrap + clip — the height floor)", (
   expect(block![1]).toMatch(/overflow:\s*hidden/);
 });
 
-it("V3 law: NoDevActivityChip renders truncate-1, no whitespace/break escape", () => {
-  const shared = readSrc("./views/shared.tsx");
-  const fn = shared.match(/export function NoDevActivityChip[\s\S]*?\n}/);
-  expect(fn, "NoDevActivityChip missing from shared.tsx").toBeTruthy();
-  expect(fn![0]).toMatch(/min-w-0 truncate-1/);
-  expect(fn![0], "chip text must never re-wrap (whitespace-normal/break-* is the V3 defect)").not.toMatch(
-    /whitespace-normal|break-(words|all)/,
-  );
-  // single-line clipping keeps the FULL sentence reachable on the title
-  expect(fn![0]).toMatch(/title="No development activity observed - dev_activity: false"/);
-});
+// 12/12 全砍: the NoDevActivityChip V3 pin is CUT with the component
+// (it left shared.tsx with the dev_activity face). The .chip CSS law
+// above stays — it pins the theme, not the dead chip.
 
 it("R3 Duration cell: the em-dash is the absent face; title only without a carrier (R3b ruling B)", () => {
   const list = readSrc("./views/RunsList.tsx");

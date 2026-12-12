@@ -1,53 +1,30 @@
-"""v0.0.11 knife K2 — the Profile-Spec v2 declaration slots + registered-graph
-laws L1–L10 (docs/architecture/profile-specification-v1.md §3/§6.1/§9-K2).
+"""v0.0.11 knife K2 — the declaration laws: validate() v2 slots + the
+registered-graph laws L1-L10 (Profile-Spec §3/§6.1; Roy 12/12 ruling).
 
-The knife law this file enforces:
+12/12 全砍 rewritten:
+  * the registration/freeze machinery is CUT — there is NO PROFILES table,
+    NO register/get/unregister door; validate() is the ONE door and the
+    leaf carries NO built-in profiles (superpowers/hermes-kanban left with
+    the cut);
+  * identity/grammar/conformance/gating blocks are CUT — the Profile
+    carries meta + workflow ONLY;
+  * the grammar observation families (check/claim/path/line/script) are
+    CUT: every ref of those kinds is UNRESOLVABLE at L8 (red at the law,
+    recorded in _law_l8_ref_integrity). Consequence, pinned below: a GATE
+    node is undeclarable (L6 requires >=1 check_ref; check_ref's only
+    domain kind is check:; L8 reds check: refs) — the §8 gate arcs are
+    gone with the identity plane;
+  * the value domains stay argus/profiles/domains.py:FIELD_DOMAINS — the
+    single source (the loader/validate build NO second table).
 
-  * PURE EXTENSION — the workflow/meta v2 slots are OPTIONAL dataclass fields
-    with absence-neutral defaults; the built-in v1 profiles (superpowers /
-    hermes-kanban) keep registering and validating UNCHANGED (an absent v2
-    slot == "not declared", never rendered empty/none — spec §2 禁空/EMPTY-OK);
-  * SINGLE SOURCE — every v2 value domain is READ from
-    ``argus/profiles/domains.py:FIELD_DOMAINS``; there is NO second value-domain
-    table in ``argus/profiles/__init__.py`` (spec §6.1:381-389);
-  * v1-forbidden-in-v2 — the four v1 workflow legacy slots and ``meta.labels``
-    are FORBIDDEN in a v2 file (version >= 2); mixed write == red;
-  * the registered-graph laws L1–L10 (§3:177-218) run as named functions at
-    the register door, each with a positive case and a target-only negative
-    (anti-interception review, §8:554 — the negative names ITS law, not another
-    rule catching first).
-
-RECORDED gaps / interpretations (recorded, not bypassed):
-  * ``edges.default`` is mandated by L5 (§3:193) but omitted from the §6.1
-    roster — the field spec was added to domains.py per the task's "extend
-    domains.py if a field spec is missing" rule.
-  * L10's "diamond edge carries on=/condition_ref = red" form is SUBSUMED by
-    L6/RC2 (on= on a non-gate out-edge) and the row-level conditional-presence
-    rule (condition_ref on a non-branch edge); those fire first, so L10 does
-    not re-check it and no target-only L10 case for it is constructible.
-  * A pure forward cycle also trips L7 (no terminal); the L2 negative below is
-    built with a gate exit so L2 fires target-only.
-  * ``emphasize``/view_hints is the v1 loose tuple — its activation is a later
-    knife; L1.name covers edge endpoints + artifact.node + checks.node only.
-  * T1–T3 (§3:232-240) are observation-side termination laws with NO
-    register-time lint face (T1's loop exclusion is structural via L2+L4).
-
-Registration hygiene mirrors the M1/M2 suites: every registration is torn down.
+Registration hygiene: N/A — no table exists to tear down.
 """
 import pytest
 
 from argus import profiles as P
 from argus.profiles import domains as D
-from argus.profiles import hermes_kanban as HK
-from argus.profiles import superpowers as SP
 
-
-@pytest.fixture
-def clean_table():
-    before = dict(P.PROFILES)
-    yield
-    P.PROFILES.clear()
-    P.PROFILES.update(before)
+ROOT = __import__("pathlib").Path(__file__).resolve().parents[1]
 
 
 # --------------------------------------------------------------- builders ---
@@ -74,37 +51,22 @@ def _edge(src, dst, kind, **kw):
     return row
 
 
-def _grammar2():
-    """grammar rows carrying ids — the §3.0 referenceability anchor for L8."""
-    return P.GrammarBlock(
-        version=1,
-        contract_paths=({"id": "plan-doc", "pattern": "docs/plans/",
-                         "cite": "k2-test"},),
-        lines=({"id": "ledger-lines", "kind": "task-complete",
-                "pattern": r"Task\s+\d+", "cite": "k2-test"},),
-        claims=({"id": "commit", "kind": "task-complete",
-                 "pattern": r"(?i)git commit", "cite": "k2-test"},),
-        checks=({"id": "review-verdict", "check": "review", "tool": "ledger",
-                 "pattern": r"(?i)verdict", "cite": "k2-test"},
-                {"id": "pytest-board", "check": "test", "tool": "terminal",
-                 "pattern": r"pytest( |$)", "cite": "k2-test"},
-                {"id": "x", "check": "test", "tool": "terminal",
-                 "pattern": r"x", "cite": "k2-test"},),
-    )
-
-
 def _full_v2_profile(pid="k2-probe"):
-    """The §8 normative superpowers example, as a dataclass Profile — the
-    positive baseline that exercises EVERY v2 slot and passes L1–L10."""
+    """The maximal LEGAL v2 profile post-全砍 — meta + workflow ONLY, task
+    nodes, a skip diamond (setup optional), sequential edges, event-carries
+    artifacts (the open observation-side kind), quality rows, roles,
+    completion. NO gate node (undeclarable: L6 needs check_ref; every
+    check: ref is unresolvable at L8 — recorded). Passes L1-L10."""
     meta = _meta2(
         pid=pid,
-        description="Skill-driven development: design -> plan -> setup -> "
-                    "TDD -> review -> verification -> finish.",
+        description="Task-driven development: design -> plan -> setup -> "
+                    "implement -> finish.",
         purpose="把 agent 開發過程變成可審計的工程流程",
-        applicability=("多步驟軟體開發", "需要 review/gate 的交付"),
+        applicability=("多步驟軟體開發",),
         groups=("bootstrap", "meta"),
+        reserved_groups=("deliverables",),
         provenance={"generated_by": "hand-ported",
-                    "approved_by": ("2026-12-07: owner port 裁決",)},
+                    "approved_by": ("2026-12-12: K2 全砍裁決",)},
     )
     wf = _wf2(
         nodes=(
@@ -112,10 +74,6 @@ def _full_v2_profile(pid="k2-probe"):
             _node("plan", purpose="切成可執行的刀"),
             _node("setup", requiredness="optional"),
             _node("implement", done_when=("artifact:ledger",)),
-            _node("review-gate", kind="gate",
-                  check_ref=("check:review-verdict",)),
-            _node("verify-gate", kind="gate",
-                  check_ref=("check:pytest-board",)),
             _node("finish", done_when=("artifact:blade-commit",)),
         ),
         edges=(
@@ -123,31 +81,20 @@ def _full_v2_profile(pid="k2-probe"):
             _edge("plan", "setup", "sequential"),
             _edge("plan", "implement", "sequential"),
             _edge("setup", "implement", "sequential"),
-            _edge("implement", "review-gate", "sequential"),
-            _edge("review-gate", "verify-gate", "sequential", on="pass"),
-            _edge("review-gate", "implement", "retry", on="fail",
-                  max_attempts=3),
-            _edge("verify-gate", "finish", "sequential", on="pass"),
-            _edge("verify-gate", "implement", "rollback", on="fail"),
+            _edge("implement", "finish", "sequential"),
         ),
         artifacts=(
-            {"id": "plan-doc", "node": "plan", "requiredness": "conditional",
-             "condition_ref": "node:setup",
-             "carries": {"kind": "path", "ref": "plan-doc"}},
-            {"id": "ledger", "node": "implement", "requiredness": "required",
-             "carries": {"kind": "line", "ref": "ledger-lines"}},
-            {"id": "board-run", "node": "verify-gate",
+            {"id": "ledger", "node": "implement",
              "requiredness": "required",
-             "carries": {"kind": "check", "ref": "pytest-board"}},
+             "carries": {"kind": "event", "ref": "task-complete"}},
             {"id": "blade-commit", "node": "finish",
              "requiredness": "required",
-             "carries": {"kind": "claim", "ref": "commit"}},
+             "carries": {"kind": "event", "ref": "commit-created"}},
             {"id": "run-report", "node": "finish", "requiredness": "optional",
              "carries": {"kind": "event", "ref": "report"}},
         ),
         quality=(
-            {"id": "gold-law", "statement": "gold 絕不規則自輸出",
-             "enforced_by": "check:review-verdict"},
+            {"id": "gold-law", "statement": "gold 絕不規則自輸出"},
             {"id": "rerun-law", "statement": "每刀 committed-state 復跑"},
         ),
         roles=(
@@ -155,66 +102,44 @@ def _full_v2_profile(pid="k2-probe"):
              "tools": ("terminal", "patch", "write_file")},
             {"role": "reviewer", "tools": ("read_file",)},
         ),
-        completion={"requires": ("artifact:ledger", "artifact:board-run",
-                                 "artifact:blade-commit")},
+        completion={"requires": ("artifact:ledger", "artifact:blade-commit")},
     )
-    return P.Profile(meta=meta, grammar=_grammar2(), workflow=wf)
+    return P.Profile(meta=meta, workflow=wf)
 
 
-# ============================================== 1. positive: the whole v2 ====
+# ============================== 1. positive: the whole v2 ===
 
 def test_full_v2_profile_validates():
     P.validate(_full_v2_profile())            # no raise — every slot legal
 
 
-def test_full_v2_profile_registers_and_is_readable(clean_table):
-    prof = _full_v2_profile(pid="k2-register")
-    P.register(prof)
-    got = P.get("k2-register")
-    assert got is prof
-    # every v2 slot is declared and readable (never empty-rendered)
-    assert got.workflow.nodes and got.workflow.edges
-    assert got.workflow.artifacts and got.workflow.quality
-    assert got.workflow.roles and got.workflow.completion
-    assert got.meta.description and got.meta.provenance
-    # M2 freeze law: re-validating the REGISTERED (frozen) profile passes —
-    # rows are read-only views, the same law sees the same values.
-    P.validate(got)
+def test_the_profiles_leaf_exposes_no_registration_surface():
+    # 12/12 全砍: the registration/freeze machinery is GONE — no PROFILES
+    # table, no register/get/unregister. validate() is the one door.
+    for attr in ("PROFILES", "register", "get", "unregister",
+                 "GrammarBlock", "IdentityBlock", "ConformanceBlock",
+                 "GatingBlock"):
+        assert not hasattr(P, attr), attr
 
 
-def test_frozen_v2_rows_are_readonly_views(clean_table):
-    from types import MappingProxyType
-    prof = _full_v2_profile(pid="k2-frozen")
-    P.register(prof)
-    assert isinstance(prof.workflow.nodes[0], MappingProxyType)
-    with pytest.raises(TypeError):
-        prof.workflow.nodes[0]["id"] = "x"     # row rebind raises
+def test_builtin_profile_modules_are_cut():
+    # superpowers + hermes_kanban left with the 全砍: the profiles leaf
+    # carries ONLY the declaration vocabulary (__init__ + domains).
+    names = sorted(p.name for p in (ROOT / "argus" / "profiles").iterdir()
+                   if p.suffix == ".py")
+    assert names == ["__init__.py", "domains.py"]
 
 
-# ============================================ 2. absence law (built-ins) ====
-
-def test_builtin_profiles_are_v1_and_absent_v2():
-    # superpowers + hermes-kanban ride v1 slots; the v2 slots are ABSENT
-    # (None/()) — the absence law, never rendered empty/none.
-    for prof in (SP.PROFILE, HK.PROFILE):
-        P.validate(prof)                       # still legal, unchanged
-        assert prof.meta.version == 1
-        assert prof.meta.description is None
-        assert prof.meta.purpose is None
-        assert prof.meta.applicability == ()
-        assert prof.meta.groups == ()
-        assert prof.meta.provenance is None
-        assert prof.workflow.version == 1
-        assert prof.workflow.nodes == ()
-        assert prof.workflow.edges == ()
-        assert prof.workflow.artifacts == ()
-        assert prof.workflow.quality == ()
-        assert prof.workflow.roles == ()
-        assert prof.workflow.completion is None
+def test_profile_carries_meta_and_workflow_only():
+    prof = _full_v2_profile()
+    assert not hasattr(prof, "grammar")
+    assert not hasattr(prof, "identity")
+    assert not hasattr(prof, "conformance")
+    assert not hasattr(prof, "gating")
 
 
 def test_v1_workflow_slots_still_legal_at_version_one():
-    # the built-in shape: version=1 + v1 slots present is NOT mixed-write red
+    # the v1 shape: version=1 + v1 slots present is NOT mixed-write red
     prof = P.Profile(meta=P.MetaBlock(version=1, id="v1-legacy"),
                      workflow=P.WorkflowBlock(
                          version=1,
@@ -222,7 +147,7 @@ def test_v1_workflow_slots_still_legal_at_version_one():
     P.validate(prof)
 
 
-# ======================================= 3. v1-forbidden-in-v2 (mixed=red) ==
+# ======================= 3. v1-forbidden-in-v2 (mixed=red) ==
 
 @pytest.mark.parametrize("slot,value", [
     ("phases", {"plan": "p"}),
@@ -231,11 +156,9 @@ def test_v1_workflow_slots_still_legal_at_version_one():
     ("evidence_classes", ("artifact",)),
 ])
 def test_v1_workflow_slots_forbidden_in_v2(slot, value):
-    wf = _wf2(nodes=(_node("a"),))
-    wf_kwargs = {slot: value}
     prof = P.Profile(
         meta=_meta2(),
-        workflow=P.WorkflowBlock(version=2, nodes=(_node("a"),), **wf_kwargs))
+        workflow=P.WorkflowBlock(version=2, nodes=(_node("a"),), **{slot: value}))
     with pytest.raises(ValueError, match="FORBIDDEN in a v2 workflow"):
         P.validate(prof)
 
@@ -361,8 +284,7 @@ def test_provenance_unknown_key_rejected():
     prof = P.Profile(
         meta=_meta2(provenance={"generated_by": "hand-ported",
                                 "extra": "x"}))
-    # inline tables share the row-slot validator -> the v1-house phrase
-    with pytest.raises(ValueError, match="unknown slot"):
+    with pytest.raises(ValueError, match="unknown"):
         P.validate(prof)
 
 
@@ -444,22 +366,8 @@ def test_l1_negative_ghost_artifact_node():
             nodes=(_node("a"),),
             artifacts=({"id": "x", "node": "ghost",
                         "requiredness": "required",
-                        "carries": {"kind": "line", "ref": "ledger-lines"}},),
-        ),
-        grammar=_grammar2())
-    with pytest.raises(ValueError, match="L1"):
-        P.validate(prof)
-
-
-def test_l1_negative_ghost_checks_node():
-    # grammar.checks[].node is the L1.name pointer (roster:504) — build the
-    # block immutably (GrammarBlock is frozen); a ghost target is red.
-    g = P.GrammarBlock(
-        version=1,
-        checks=({"id": "x", "check": "test", "tool": "terminal",
-                 "pattern": "x", "cite": "k2", "node": "ghost"},))
-    prof = P.Profile(meta=_meta2(), grammar=g,
-                     workflow=_wf2(nodes=(_node("a"),)))
+                        "carries": {"kind": "event", "ref": "report"}},),
+        ))
     with pytest.raises(ValueError, match="L1"):
         P.validate(prof)
 
@@ -467,38 +375,32 @@ def test_l1_negative_ghost_checks_node():
 # ------------------------------------------------------- L2 forward is DAG --
 
 def test_l2_negative_forward_cycle():
-    # b<->c forward cycle; a is the entry; gate c gives the terminal exit so
+    # b<->c forward cycle; a is the entry; c->t gives the terminal exit so
     # L7 passes and L2 fires target-only (anti-interception).
-    g = _grammar2()
     prof = P.Profile(
-        meta=_meta2(), grammar=g,
+        meta=_meta2(),
         workflow=_wf2(
-            nodes=(_node("a"), _node("b"),
-                   _node("c", kind="gate", check_ref=("check:x",)),
-                   _node("t")),
+            nodes=(_node("a"), _node("b"), _node("c"), _node("t")),
             edges=(_edge("a", "b", "sequential"),
                    _edge("b", "c", "sequential"),
-                   _edge("c", "b", "sequential", on="pass"),
-                   _edge("c", "t", "sequential", on="pass"))))
+                   _edge("c", "b", "sequential"),
+                   _edge("c", "t", "sequential"))))
     with pytest.raises(ValueError, match="L2"):
         P.validate(prof)
 
 
-def test_l2_positive_retry_rollback_are_backward():
-    # the §8 retry/rollback arcs are backward — excluded from the DAG check
-    P.validate(_full_v2_profile())
+# -------------------------------------- L3 fork/join pairing --
 
-
-# ------------------------------------------------------ L3 fork/join pairing --
-
-def _fork_join_wf(**edge_over):
-    edges = (_edge("f", "b1", "parallel"), _edge("f", "b2", "parallel"),
-             _edge("b1", "j", "sequential"), _edge("b2", "j", "sequential"),
-             _edge("j", "end", "sequential"))
+def _fork_join_wf():
     return _wf2(nodes=(_node("start"), _node("f", kind="fork"),
                        _node("b1"), _node("b2"), _node("j", kind="join"),
                        _node("end")),
-                edges=(_edge("start", "f", "sequential"),) + edges)
+                edges=(_edge("start", "f", "sequential"),
+                       _edge("f", "b1", "parallel"),
+                       _edge("f", "b2", "parallel"),
+                       _edge("b1", "j", "sequential"),
+                       _edge("b2", "j", "sequential"),
+                       _edge("j", "end", "sequential")))
 
 
 def test_l3_positive_fork_converges_to_one_join():
@@ -539,10 +441,6 @@ def test_l3_negative_parallel_outside_group():
 
 # --------------------------------------------- L4 backward-edge constraints --
 
-def test_l4_positive_gate_retry_rollback():
-    P.validate(_full_v2_profile())            # §8 arcs are gate-sourced
-
-
 def test_l4_negative_retry_from_non_gate():
     # b->a retry: source b is a task — no authority to declare a way back.
     # The retry is backward, so L7's entry/terminal still pass => L4 only.
@@ -552,20 +450,6 @@ def test_l4_negative_retry_from_non_gate():
             nodes=(_node("a"), _node("b")),
             edges=(_edge("a", "b", "sequential"),
                    _edge("b", "a", "retry", max_attempts=2))))
-    with pytest.raises(ValueError, match="L4"):
-        P.validate(prof)
-
-
-def test_l4_negative_rollback_to_gate():
-    prof = P.Profile(
-        meta=_meta2(), grammar=_grammar2(),
-        workflow=_wf2(
-            nodes=(_node("a"), _node("g1", kind="gate",
-                                     check_ref=("check:x",)),
-                   _node("g2", kind="gate", check_ref=("check:x",))),
-            edges=(_edge("a", "g1", "sequential"),
-                   _edge("g1", "g2", "sequential", on="pass"),
-                   _edge("g2", "g1", "rollback", on="fail"))))
     with pytest.raises(ValueError, match="L4"):
         P.validate(prof)
 
@@ -595,14 +479,12 @@ def test_l5_negative_two_defaults_one_group():
 
 
 # ----------------------------------------------------- L6 gate discipline ---
-
-def test_l6_positive_gates_fully_marked():
-    P.validate(_full_v2_profile())
-
+# 12/12 全砍: gates are UNDECLARABLE (L6 needs >=1 check_ref; check_ref's
+# only domain kind is check:; L8 reds every check: ref — the grammar rows
+# are gone). The negative discipline still fires target-only below; the
+# positive gate battery left with the identity plane.
 
 def test_l6_negative_gate_without_check_ref():
-    # gate with a legal pass out-edge but EMPTY check_ref (RC3) — the graph
-    # is otherwise sound (no cycle: a->g->b), so L6 fires target-only.
     wf = _wf2(
         nodes=(_node("a"), _node("g", kind="gate"), _node("b")),
         edges=(_edge("a", "g", "sequential"),
@@ -617,7 +499,7 @@ def test_l6_negative_gate_no_out_edge():
         nodes=(_node("a"), _node("g", kind="gate",
                                  check_ref=("check:x",))),
         edges=(_edge("a", "g", "sequential"),))
-    prof = P.Profile(meta=_meta2(), grammar=_grammar2(), workflow=wf)
+    prof = P.Profile(meta=_meta2(), workflow=wf)
     with pytest.raises(ValueError, match="L6"):
         P.validate(prof)
 
@@ -634,13 +516,12 @@ def test_l6_negative_on_on_non_gate():
 
 def test_l6_negative_fail_edge_sequential_kind():
     # a fail edge (on=fail) must be retry|rollback|branch — sequential is red.
-    # The edge is forward, so L4 does not intercept; L6 fires target-only.
     wf = _wf2(
         nodes=(_node("a"), _node("g", kind="gate",
                                  check_ref=("check:x",)), _node("b")),
         edges=(_edge("a", "g", "sequential"),
                _edge("g", "b", "sequential", on="fail")))
-    prof = P.Profile(meta=_meta2(), grammar=_grammar2(), workflow=wf)
+    prof = P.Profile(meta=_meta2(), workflow=wf)
     with pytest.raises(ValueError, match="L6"):
         P.validate(prof)
 
@@ -684,7 +565,7 @@ def test_l8_positive_all_refs_resolve():
 def test_l8_negative_dangling_completion_ref():
     prof = _full_v2_profile()
     object.__setattr__(prof.workflow, "completion",
-                       {"requires": ("check:nope",)})
+                       {"requires": ("artifact:nope",)})
     with pytest.raises(ValueError, match="L8"):
         P.validate(prof)
 
@@ -700,7 +581,18 @@ def test_l8_negative_dangling_quality_enforced_by():
 
 def test_l8_negative_dangling_done_when():
     wf = _wf2(nodes=(_node("a", done_when=("artifact:nope",)),), edges=())
-    prof = P.Profile(meta=_meta2(), grammar=_grammar2(), workflow=wf)
+    prof = P.Profile(meta=_meta2(), workflow=wf)
+    with pytest.raises(ValueError, match="L8"):
+        P.validate(prof)
+
+
+def test_l8_negative_grammar_family_refs_are_red():
+    # 12/12 全砍 recorded law: the grammar observation families
+    # (check/claim/path/line/script) have NO id-carrying rows left — a
+    # check: ref passes the domain (check ∈ DONE_WHEN_TARGETS) but is
+    # UNRESOLVABLE at L8. Red at the law.
+    wf = _wf2(nodes=(_node("a", done_when=("check:nope",)),), edges=())
+    prof = P.Profile(meta=_meta2(), workflow=wf)
     with pytest.raises(ValueError, match="L8"):
         P.validate(prof)
 
@@ -739,8 +631,13 @@ def test_l9_negative_weight_key():
 # ------------------------------------------- L10 out-edge shape law ---------
 
 def test_l10_positive_skip_diamond():
-    # §8 plan -> (setup?) -> implement is the legal diamond D(u,m,t)
-    P.validate(_full_v2_profile())
+    # plan -> (setup?) -> implement is the legal diamond D(u,m,t)
+    wf = _wf2(nodes=(_node("u"), _node("m", requiredness="optional"),
+                      _node("t")),
+              edges=(_edge("u", "m", "sequential"),
+                     _edge("u", "t", "sequential"),
+                     _edge("m", "t", "sequential")))
+    P.validate(P.Profile(meta=_meta2(), workflow=wf))
 
 
 def test_l10_negative_m_not_optional():
@@ -784,23 +681,3 @@ def test_l10_negative_mixed_sequential_branch():
     prof = P.Profile(meta=_meta2(), workflow=wf)
     with pytest.raises(ValueError, match="L10"):
         P.validate(prof)
-
-
-# ------------------------------------- register() door integration ----------
-
-def test_register_rejects_invalid_v2_before_storing(clean_table):
-    before = set(P.PROFILES)
-    bad = P.Profile(meta=_meta2(pid="k2-bad"),
-                    workflow=_wf2(nodes=(_node("a", kind="weird"),)))
-    with pytest.raises(ValueError):
-        P.register(bad)
-    assert set(P.PROFILES) == before          # nothing stored
-    assert P.get("k2-bad") is None
-
-
-def test_unregister_then_reregister_v2(clean_table):
-    prof = _full_v2_profile(pid="k2-cycle")
-    P.register(prof)
-    assert P.get("k2-cycle") is prof
-    P.unregister("k2-cycle")
-    assert P.get("k2-cycle") is None

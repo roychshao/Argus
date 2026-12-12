@@ -3,12 +3,12 @@
 
 Routes == the pinned openapi roster (tests/test_contracts.py): POST /ingest,
 GET /api/v1/instance, GET /api/v1/runs, GET /api/v1/runs/{run_id}, GET
-/api/v1/runs/{run_id}/events, GET /api/v1/stream, GET
-/api/v1/runs/{run_id}/interpretation, GET /api/v1/stats (v0.0.4 T3 additive
-contract amendment, OWNER approved 12/01) — nothing else is added (the
+/api/v1/runs/{run_id}/events, GET /api/v1/stream, GET /api/v1/stats (v0.0.4 T3 additive
+contract amendment, OWNER approved 12/01) — nothing else is added (12/12
+全砍：the /interpretation route is CUT with the interpretation module; the
 Datasource Registry is Dashboard-side state, integration-contract §3, hence
-no /import endpoint: home imports stay CLI/importer-side and enter through
-the same ingest door, ruling R-G).
+no /import endpoint: home imports stay CLI-side and enter through the same
+ingest door, ruling R-G).
 
 Error discipline: 4xx/5xx is always an ErrorEnvelope (kickoff knife-2 pin) —
 FastAPI's default 422 is re-mapped to 400 invalid-request, query params are
@@ -22,7 +22,8 @@ handlers can publish from their worker threads (sse.py).
 v0.0.3 blade 8 (CT1): ``build_app()`` is the zero-arg uvicorn factory —
 ``uvicorn argus.backend.app:build_app --factory``. It reads ARGUS_DB
 (default ``~/.argus/argus.db``, parents created) and ARGUS_DATA (the dir
-holding declared.toml; consumed at scan time by ingest.declared_with_warning),
+holding the declared profile TOMLs; consumed at read time by
+query._declared_profiles),
 assembles the SAME routes as create_app (one shared assembly function, no
 fork), and serves the built web dashboard (web/dist) from the same origin.
 create_app(store, bus) is untouched for tests.
@@ -42,7 +43,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .ingest import MAX_BODY_BYTES, ingest_events
-from .query import (decode_cursor, interpretation_view, instance_info,
+from .query import (decode_cursor, instance_info,
                     list_runs_page, run_detail, run_events_page, run_exists,
                     stats_view)
 from .sse import RECONNECT_TOO_OLD, EventBus
@@ -85,12 +86,10 @@ def create_app(store: Store, bus: EventBus | None = None) -> FastAPI:
         bus.bind_loop(asyncio.get_running_loop())
         yield
 
-    # v0.0.10.2 patch-insert release label — trio (query.RELEASE_VERSION +
-    # here + tests/test_backend_api.py), patch-insert convention precedent
-    # v0.0.8.1/v0.0.10.1, same channel as v0.0.4-v0.0.10. Honesty blade
-    # (plan 2026-12-10-v00102-honesty.md): H1/H2 read-side law fixes +
-    # U1 dashboard census; route roster untouched.
-    app = FastAPI(title="Argus backend", version="0.0.10.2", lifespan=lifespan,
+    # 12/12 全砍（刀 2+3）release label — trio (query.RELEASE_VERSION +
+    # here + tests), same channel as v0.0.4-v0.0.10. The old-direction read
+    # model is cut; the wire narrows to facts + declared profile faces.
+    app = FastAPI(title="Argus backend", version="0.0.11.0", lifespan=lifespan,
                   docs_url=None, redoc_url=None, openapi_url=None)
     # v0.0.6.1 fix — cross-origin datasource reads (ROADMAP principle 5:
     # "Datasource-driven Dashboard: 一個 Dashboard 可連多個 Argus
@@ -177,9 +176,8 @@ def create_app(store: Store, bus: EventBus | None = None) -> FastAPI:
         if len(body_bytes) > MAX_BODY_BYTES:  # wire-body cap, zero reads
             # R-DUAL-4MB face 1 (audit C): guards the PARSE layer against
             # oversized wire bytes. The door re-checks the canonical
-            # serialization (ingest_events, ingest.py) — importer paths
-            # never see the wire but stay capped. 'exceeds' semantics: an
-            # EXACTLY-at-cap body passes on both faces.
+            # serialization (ingest_events, ingest.py). 'exceeds' semantics:
+            # an EXACTLY-at-cap body passes on both faces.
             return JSONResponse(
                 _envelope("batch-too-large",
                     "wire body exceeds the 4 MB batch cap — "
@@ -193,7 +191,7 @@ def create_app(store: Store, bus: EventBus | None = None) -> FastAPI:
                 status_code=400)
         if isinstance(batch, dict) and set(batch) - {"events", "origin"}:
             # IngestRequest additionalProperties:false — the door's private
-            # keys (_raw_twins/_declared) are NOT wire fields (R-G).
+            # key (_raw_twins) is NOT a wire field (R-G).
             # S1: the offending key NAMES are input — withheld from the
             # wire body, logged server-side only.
             _logger.debug("unknown top-level key(s): %s",
@@ -234,7 +232,6 @@ def create_app(store: Store, bus: EventBus | None = None) -> FastAPI:
         return list_runs_page(
             store,
             runtime=request.query_params.get("runtime"),
-            methodology=request.query_params.get("methodology"),
             status=request.query_params.get("status"),
             limit=limit, cursor=cur)
 
@@ -259,13 +256,6 @@ def create_app(store: Store, bus: EventBus | None = None) -> FastAPI:
             return JSONResponse(_envelope("run-not-found", run_id),
                                     status_code=404)
         return run_events_page(store, run_id, after_seq=after_seq, limit=limit)
-
-    @app.get("/api/v1/runs/{run_id}/interpretation")
-    def get_run_interpretation(run_id: str):
-        if not run_exists(store, run_id):
-            return JSONResponse(_envelope("run-not-found", run_id),
-                                    status_code=404)
-        return interpretation_view(store, run_id)
 
     @app.get("/api/v1/stats")
     def get_stats(request: Request):
@@ -332,8 +322,9 @@ def build_app() -> FastAPI:
     """Zero-arg uvicorn factory: `uvicorn argus.backend.app:build_app --factory`.
 
     ENV: ARGUS_DB (store path, default ~/.argus/argus.db, parents created);
-    ARGUS_DATA (dir holding declared.toml — read at scan time by
-    ingest.declared_with_warning; defaulted to ~/.argus here). Assembles the
+    ARGUS_DATA (dir holding the declared profile TOMLs under profiles/ —
+    read at query time by query._declared_profiles; defaulted to ~/.argus
+    here). Assembles the
     SAME routes as create_app (one assembly function, ruling R-G spirit) and
     additionally serves web/dist from the same origin.
     """

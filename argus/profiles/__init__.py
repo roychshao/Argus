@@ -1,62 +1,24 @@
-"""Methodology Evidence Profiles — the registration mechanism (v0.0.10 M1;
-first full profile: superpowers, M2).
+"""宣告式 Profile 葉 — MetaBlock + WorkflowBlock + Profile + validate()。
 
-What this package is
---------------------
-The SPECIFICATION + REGISTRY halves of the owner-ruled pattern (Strategy +
-Specification + Registry, SPL variability discipline; owner ruling
-2026-12-07, docs/instructions/2026-12-06-v009-owner-decisions.txt). One
-``Profile`` is the unified registration unit for EVERYTHING descriptive
-about a methodology in Argus — identity carriers, observation grammars,
-workflow descriptors, presentation hints, conformance pins, and the
-gate declaration — as pure data. Formal spec:
-``docs/architecture/methodology-evidence-profile.md`` (六段 contract, §2).
-Gate law: ``contracts/semantic-pipeline.md`` §18 (observation gating) and
-§19 (profile registration — the law this module implements).
+12/12 Roy 裁決「全砍，零向後兼容」（刀 2+3 合併）后的新方向核心：方法論
+辨識面（identity/grammar/conformance/gating 四段、註冊/凍結機械、指紋比對）
+全數移除；profile 只剩「宣告資料」兩段——meta（身分與呈現）＋ workflow
+（工作流描述，含 K2 v2 圖宣告槽）。宣告檔是 TOML（``argus.backend.
+profile_files`` 載入＋ CLI 匯入），值域單源永住 ``domains.py``
+（FIELD_DOMAINS——本葉不另立第二張值域表）。
 
-One sentence law (spec §1): 純資料＋純 matcher；它不做判定，判定者讀它.
-Profiles carry no judgment. Nothing here reads events, classifies runs,
-or touches the identity plane's resolution ladder.
+validate() 是唯一的宣告門：meta 結構律（version/id/stability，stability
+值域讀自 domains 單源）＋ v2 宣告槽表律（§6.1）＋ L9 宣告二值律 ＋ 圖律
+L1–L10（§3）。RECORDED：圖律中凡引用 grammar 觀測族的解析（L1 的
+checks.node 指針、L8 的 check:/claim:/path:/line:/script: id 族）隨
+GrammarBlock 共砍——那些族已無 id 載體列，此類 ref 在 L8 為紅。
 
-Six blocks, all optional, each independently versioned (owner ruling 3:
-「blocks 模組化、可缺席、各自獨立版本化」). A block set to ``None`` is
-ABSENT — absence closes that plane (UI column absent, never null/empty —
-iron law 2). ``meta`` absent means the profile has no id and MUST NOT be
-registered (spec §2).
-
-Carrier ruling (owner 12/07): pure-Python modules
-``argus/profiles/<profile-id>.py`` — stdlib imports plus the EXTRACTION
-edge §20 legalizes: a ported profile may import the pure grammar leaves
-(``argus.evidence_grammar`` / ``argus.check_grammars``) to derive its
-grammar rows (extraction, not duplication — no second source of truth
-for the same values); zero I/O; MUST NOT import ``argus.backend``/
-``argus.runtimes``/``argus.adapters`` (the lint's closed roster — an
-``argus.steps`` import from a profile module would PASS the lint and is
-forbidden only by this sentence; M1 review minor 4). No YAML/TOML loader
-and NO runtime schema validator until an external author exists (phase-2
-report §7 item 2; the tests-only-jsonschema separation of
-tests/test_contracts.py is load-bearing). M1 shipped the MECHANISM; M2
-lands the first full profile (``argus/profiles/superpowers.py``), whose
-six blocks are EXTRACTED from the five scattered sources
-(docs/architecture/methodology-migration.md §1).
-
-Registration-time validation ("註冊即 lint", spec §4 rule 2) raises
-ValueError at ``register()`` — the house precedent is
-``runtimes_registry.register`` refusing shadowed fingerprints. After a
-successful registration, read faces trust the table: nothing validates
-at query time. Trust implies FROZEN: ``register()`` (and the registry's
-6th-slice door) run ``freeze()`` right after the lint passes, replacing
-every block slot with a read-only view of the SAME data (slot rebind and
-row rebind through the Profile raise; the module-level grammar tables
-the rows were extracted from stay governed by their own verbatim pins —
-§20). The conformance block's test_id EXISTENCE law (spec §4 rule 2's
-last clause) is enforced at pytest collection time by the conformance
-suite (tests/test_v010_m2_port.py), not by register() — I/O at register
-time would break the pure-carrier ruling (M1 review minor 1 deferral,
-scoped here per the §20 append).
+契約錨：``contracts/semantic-pipeline.md`` §23（FROZEN——只動實作，不动
+契約文字）；§23-A3 Roy 12/11 裁決：「不再在乎方法論是哪個，只要按
+profile 定義把 workflow 呈現就好」。
 """
 import re
-from dataclasses import dataclass, field, fields as _fields
+from dataclasses import dataclass, field
 from types import MappingProxyType
 
 # K2 (Profile-Spec §6.1 single-source law): the v2 declaration slots are
@@ -67,68 +29,12 @@ from types import MappingProxyType
 from .domains import (ALIAS_PATTERNS, FIELD_DOMAINS, ID,
                       V1_LEGACY_META_SLOTS, V1_LEGACY_WORKFLOW_SLOTS)
 
-__all__ = [
-    "MetaBlock", "IdentityBlock", "GrammarBlock", "WorkflowBlock",
-    "ConformanceBlock", "GatingBlock", "Profile", "OBSERVATION_GATES",
-    "STABILITIES", "validate", "freeze", "register", "unregister", "get",
-    "profile_ids", "PROFILES", "has_grammar", "grammar_profile_ids",
-]
-
-# ------------------------------------------------------------ legal rosters
-
-#: §18's two values — the observation_gate slot's closed vocabulary.
-OBSERVATION_GATES = frozenset({"identity_scoped", "grammar_scoped"})
-
-#: OTel-style three-level stability marker (spec §2 meta block).
-STABILITIES = frozenset({"development", "candidate", "stable"})
-
+__all__ = ["MetaBlock", "WorkflowBlock", "Profile", "validate"]
 #: kebab-string id grammar (spec §2: ``id: <kebab-string>`` = the ADR-0003
 #: open value-domain's registration anchor).
 _KEBAB_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 
-# ------------------------------------------------------- row slot rosters ---
-# Grammar rows are dicts; the roster is the law: an unknown key is a typo
-# that silently never matches — refuse at registration, not at observation.
-
-_ROW_SLOTS: dict[str, dict[str, tuple[tuple[str, ...], tuple[str, ...]]]] = {
-    # block -> row-slot -> (required keys, optional keys)
-    # K2 (Profile-Spec §6.1 roster): grammar rows gain the OPTIONAL ``id``
-    # key (v2新 — the §3.0 referenceability anchor: L8 resolves check:/claim:/
-    # path:/line:/script: refs against these ids) and checks rows gain the
-    # OPTIONAL ``node`` key (the L1.name node-pointer, roster line 504).
-    # Pure extension: v1 rows without the keys stay legal, built-ins unchanged.
-    "identity": {
-        "fingerprints": (("pattern", "cite"), ("event_scope",)),
-    },
-    "grammar": {
-        "contract_paths": (("pattern", "cite"), ("id",)),
-        "lines": (("kind", "pattern", "cite"), ("id",)),
-        "scripts": (("name", "invoke_pattern", "cite"), ("task_arg", "id")),
-        "claims": (("kind", "pattern", "cite"), ("id",)),
-        "checks": (("check", "tool", "pattern"), (
-            "requires_zero_failure", "cite", "id", "node")),
-    },
-    "conformance": {
-        "pins": (("grammar_row", "test_id"), ()),
-        "counterexamples": (("rule", "test_id"), ()),
-    },
-}
-
-#: which row keys hold a regex that must compile, per block/slot
-_REGEX_SLOTS: dict[str, dict[str, tuple[str, ...]]] = {
-    "identity": {"fingerprints": ("pattern",)},
-    "grammar": {
-        "contract_paths": ("pattern",),
-        "lines": ("pattern",),
-        "scripts": ("invoke_pattern",),
-        "claims": ("pattern",),
-        "checks": ("pattern",),
-    },
-}
-
-
 # ------------------------------------------------------------- the blocks ---
-
 @dataclass(frozen=True)
 class MetaBlock:
     """身分與呈現段：id、穩定度、標籤、視圖提示。缺席＝整個 profile 無 id,
@@ -160,37 +66,11 @@ class MetaBlock:
     purpose: str | None = None
     applicability: tuple = ()
     groups: tuple = ()
-    # K5 (§4c migration row): reserved DESCRIPTOR GROUP labels the profile
-    # DECLARES (the stepsModel.ts literals moved to the profile side). The
-    # backend steps.py reserved names stay the runtime mirror — untouched
-    # (zero-diff); the wire carries this declared list, additive+dark:
-    # absent == not declared == current bytes (the golden law).
+    # K5 (§4c migration row)：預留描述者群組標籤——前端字面群組已搬至
+    # profile 邊；wire 只承載这份宣告列表，additive+dark：缺席 == 未
+    # 宣告 == 鍵不存在（absence law，12/12 全砍後無 runtime mirror）。
     reserved_groups: tuple = ()
     provenance: dict | None = None
-
-
-@dataclass(frozen=True)
-class IdentityBlock:
-    """身分載體段：指紋 regex 行＋declared 資格。空 fingerprints ＝無指紋
-    方法論（Path B 的合法常態）。只有本段的指紋可餵 methodology 欄
-    （spec §3：其他段永不作為身分輸入）。"""
-    version: int
-    fingerprints: tuple = ()          # rows: {pattern, cite, event_scope?}
-    declared_ok: bool = False
-
-
-@dataclass(frozen=True)
-class GrammarBlock:
-    """觀測語法段：contract paths / ledger lines / scripts / claims / checks
-    —「認行形不讀心」的五族決定性語法行，逐行自帶 cite（法律出處）。"""
-    version: int
-    contract_paths: tuple = ()        # rows: {pattern, cite}
-    lines: tuple = ()                 # rows: {kind, pattern, cite}
-    scripts: tuple = ()               # rows: {name, invoke_pattern, task_arg?, cite}
-    claims: tuple = ()                # rows: {kind, pattern, cite}
-    checks: tuple = ()                # rows: {check, tool, pattern, requires_zero_failure}
-
-
 @dataclass(frozen=True)
 class WorkflowBlock:
     """工作流描述子段：v1 = phases、phase_order、skill_steps、evidence_classes。
@@ -219,40 +99,13 @@ class WorkflowBlock:
     quality: tuple = ()               # rows: {id, statement, enforced_by?}
     roles: tuple = ()                 # rows: {role, responsibility?, tools}
     completion: dict | None = None    # {requires: (ref…), note?}
-
-
-@dataclass(frozen=True)
-class ConformanceBlock:
-    """一致性釘段：每語法行↔每 pin test（TCK 式 coverage）、每規則≥1條
-    近反例、逐字抽取出處。test_id 的 pytest 收集期存在性校驗（spec §4
-    rule 2 末項）由 conformance 套件在收集期執行（M1 review minor 1 的
-    deferral scope，經 §20 明文）——register() 保持零 I/O。"""
-    version: int
-    pins: tuple = ()                  # rows: {grammar_row, test_id}
-    counterexamples: tuple = ()       # rows: {rule, test_id}
-    provenance: str | None = None
-
-
-@dataclass(frozen=True)
-class GatingBlock:
-    """觀測閘門宣告段：§18 兩值。缺席＝identity_scoped（現行 §15 法律）。"""
-    version: int
-    observation_gate: str = "identity_scoped"
-
-
 @dataclass(frozen=True)
 class Profile:
-    """The unified registration unit — a dataclass of six optional data
-    blocks (spec §2 shape). Pure data: no methods beyond object machinery,
-    no I/O, no judgment. Typed slots mirror the RuntimeSpec precedent
-    (runtimes_registry.py:199-209)."""
+    """宣告單元 — meta ＋ workflow 兩段（12/12 全砍后的新方向：只剩宣告
+    資料）。Pure data: no methods beyond object machinery, no I/O, no
+    judgment. 載體為 TOML 宣告檔（backend/profile_files.py 載入）。"""
     meta: MetaBlock | None = None
-    identity: IdentityBlock | None = None
-    grammar: GrammarBlock | None = None
     workflow: WorkflowBlock | None = None
-    conformance: ConformanceBlock | None = None
-    gating: GatingBlock | None = None
-
 
 # ------------------------------------------------------------ validation ---
 
@@ -266,61 +119,6 @@ def _require_int_version(block_name: str, version) -> None:
         raise ValueError(
             f"profile block {block_name!r}: version must be >= 1, "
             f"got {version!r}")
-
-
-def _check_rows(block_name: str, slot: str, rows) -> None:
-    required, optional = _ROW_SLOTS[block_name][slot]
-    if not isinstance(rows, tuple):
-        raise ValueError(
-            f"profile block {block_name!r}.{slot}: rows must be a tuple "
-            f"of dicts, got {type(rows).__name__}")
-    for i, row in enumerate(rows):
-        if not isinstance(row, (dict, MappingProxyType)):
-            # M2 freeze law: re-validating an ALREADY-REGISTERED profile
-            # (the registry door replays the lint on every spec merge)
-            # sees the frozen read-only VIEWS — same values, same law.
-            raise ValueError(
-                f"profile {block_name}.{slot}[{i}]: row must be a dict, "
-                f"got {type(row).__name__}")
-        missing = [k for k in required if k not in row]
-        if missing:
-            raise ValueError(
-                f"profile {block_name}.{slot}[{i}]: missing required "
-                f"slot(s) {missing} — legal roster is "
-                f"{sorted(set(required) | set(optional))}")
-        unknown = [k for k in row if k not in required and k not in optional]
-        if unknown:
-            raise ValueError(
-                f"profile {block_name}.{slot}[{i}]: unknown slot name(s) "
-                f"{unknown} — a typo here silently never matches; legal "
-                f"roster is {sorted(set(required) | set(optional))}")
-        for key in _REGEX_SLOTS.get(block_name, {}).get(slot, ()):
-            pattern = row[key]
-            if not isinstance(pattern, str) or not pattern:
-                raise ValueError(
-                    f"profile {block_name}.{slot}[{i}].{key}: must be a "
-                    f"non-empty regex string, got {pattern!r}")
-            try:
-                re.compile(pattern)
-            except re.error as exc:
-                raise ValueError(
-                    f"profile {block_name}.{slot}[{i}].{key}: regex does "
-                    f"not compile: {pattern!r} ({exc})") from None
-        if "cite" in required:
-            cite = row["cite"]
-            if not isinstance(cite, str) or not cite.strip():
-                raise ValueError(
-                    f"profile {block_name}.{slot}[{i}].cite: must be a "
-                    f"non-empty provenance string — every "
-                f"grammar row carries its legal source (spec §4 rule 2), "
-                f"got {cite!r}")
-        if "test_id" in row and (not isinstance(row["test_id"], str)
-                                 or not row["test_id"].strip()):
-            raise ValueError(
-                f"profile {block_name}.{slot}[{i}].test_id: must be a "
-                f"non-empty test id string, got {row['test_id']!r}")
-
-
 # ===========================================================================
 # K2 — the v2 declaration door (Profile-Spec §3 graph laws + §6.1 single source)
 # ===========================================================================
@@ -628,8 +426,6 @@ def _lint_l9(profile: Profile, pid: str) -> None:
         for slot in ("nodes", "edges", "artifacts", "quality", "roles",
                      "completion"):
             walk(getattr(wf, slot), f"workflow.{slot}")
-
-
 # ------------------------------------------------------- graph laws L1–L10 ---
 # Each law is a named function invoked at register time (through validate()).
 # They read the declared graph only; a missing/!declared slot is the absence
@@ -643,11 +439,9 @@ def _wf_node_ids(wf) -> set:
 def _wf_node_kinds(wf) -> dict:
     return {row["id"]: row.get("kind", "task") for row in wf.nodes
             if isinstance(row, (dict, MappingProxyType)) and "id" in row}
-
-
 def _law_l1_endpoints(profile: Profile, pid: str) -> None:
     """L1 (§3:179 + §3.0 matrix:127): edge endpoints AND every node-pointer
-    (artifact.node, grammar checks.node, AND — K5 §4a activation —
+    (artifact.node, AND — K5 §4a activation —
     meta.view_hints[].emphasize) must be a declared node id. A pointer to
     a non-existent node = red. The v1 loose rows are retired at the door
     (_lint_v2_declarations reds them for v2); only declared table rows
@@ -668,15 +462,6 @@ def _law_l1_endpoints(profile: Profile, pid: str) -> None:
             raise ValueError(
                 f"profile {pid!r} workflow L1: artifacts[{i}].node {node!r} "
                 f"is not a declared node id")
-    grammar = profile.grammar
-    if grammar is not None:
-        for i, c in enumerate(grammar.checks):
-            node = c.get("node") if isinstance(c, (dict, MappingProxyType)) \
-                else None
-            if node is not None and node not in ids:
-                raise ValueError(
-                    f"profile {pid!r} L1: grammar.checks[{i}].node {node!r} "
-                    f"is not a declared node id")
     # K5 (§4a): emphasize entries are node pointers — L1.name law: the
     # target must be a declared node. Only declared table rows carry
     # emphasize; the law runs under the has_graph gate like every other
@@ -692,8 +477,6 @@ def _law_l1_endpoints(profile: Profile, pid: str) -> None:
                         f"profile {pid!r} L1: meta.view_hints[{i}]"
                         f".emphasize[{j}] {name!r} is not a declared node "
                         f"id (node ids: {sorted(ids)})")
-
-
 def _law_l2_forward_dag(wf, pid: str) -> None:
     """L2 (§3:180-181): the FORWARD graph (every edge except retry/rollback)
     must be a DAG. retry/rollback are the only legal backward edges and are
@@ -1013,8 +796,6 @@ def _law_l7_reachability(wf, pid: str) -> None:
             raise ValueError(
                 f"profile {pid!r} workflow L7: node {n!r} cannot reach any "
                 f"terminal (no forward out-edges) (§3 L7)")
-
-
 def _law_l8_ref_integrity(profile: Profile, pid: str) -> None:
     """L8 (§3:205-206, =G5 expanded): every ref in the v2 declaration must
     point at an EXISTING, id-carrying row (§3.0 matrix). RECORDED: the verbatim
@@ -1023,24 +804,17 @@ def _law_l8_ref_integrity(profile: Profile, pid: str) -> None:
     (node.check_ref/done_when/condition_ref, edge.condition_ref,
     artifact.condition_ref/carries, quality.enforced_by, completion.requires).
     carries kind=event → ArtifactKind name (ID format, OPEN set): format-only,
-    no existence check (observation-side confirmation, §3.0:108-114)."""
+    no existence check (observation-side confirmation, §3.0:108-114).
+    RECORDED (12/12 全砍): the grammar observation families
+    (check/claim/path/line/script) are CUT — no id-carrying rows remain
+    for them; refs of those kinds are red at this law.
+    """
     wf = profile.workflow
-    grammar = profile.grammar
     node_ids = _wf_node_ids(wf)
     artifact_ids = {r["id"] for r in wf.artifacts
                     if isinstance(r, (dict, MappingProxyType)) and "id" in r}
     quality_ids = {r["id"] for r in wf.quality
                    if isinstance(r, (dict, MappingProxyType)) and "id" in r}
-    # grammar id sets per observation family (rows that carry an id)
-    grammar_ids = {}
-    if grammar is not None:
-        for slot, kind in (("contract_paths", "path"), ("lines", "line"),
-                           ("scripts", "script"), ("claims", "claim"),
-                           ("checks", "check")):
-            grammar_ids[kind] = {
-                r["id"] for r in getattr(grammar, slot)
-                if isinstance(r, (dict, MappingProxyType)) and "id" in r}
-
     def resolves(kind: str, rid: str) -> bool:
         if kind == "node":
             return rid in node_ids
@@ -1048,8 +822,9 @@ def _law_l8_ref_integrity(profile: Profile, pid: str) -> None:
             return rid in artifact_ids
         if kind == "quality":
             return rid in quality_ids
-        # grammar families
-        return rid in grammar_ids.get(kind, set())
+        # the grammar families are CUT (12/12 全砍)：check:/claim:/path:/
+        # line:/script: refs have no id-carrying rows left -> unresolvable.
+        return False
 
     def check_ref(ref, where):
         kind, _, rid = ref.partition(":")
@@ -1097,8 +872,6 @@ def _law_l8_ref_integrity(profile: Profile, pid: str) -> None:
     if isinstance(completion, (dict, MappingProxyType)):
         for ref in completion.get("requires", ()) or ():
             check_ref(ref, "completion.requires")
-
-
 def _law_l10_out_shapes(wf, pid: str) -> None:
     """L10 (§3:209-218): a non-gate/fork node's FORWARD out-edges (structural
     = sequential|branch; parallel markers are L3's, recorded) must match one
@@ -1290,49 +1063,33 @@ def _lint_v2_declarations(profile: Profile, pid: str) -> None:
 
     # --- registered-graph laws L1–L10 ---
     _lint_v2_graph(profile, pid)
-
-
 def validate(profile: Profile) -> None:
-    """Register-time structural lint (spec §4 rule 2). Raises ValueError on
-    the first defect; returns None when the profile is legal. This is the
-    ONLY validation point — read faces trust the table afterwards (§19:
-    zero runtime schema validators)."""
+    """宣告門 lint（spec §4 rule 2，12/12 全砍後收窄）：meta 結構律 ＋
+    v2 宣告槽表律 ＋ 圖律 L1–L10。Raises ValueError on the first defect;
+    returns None when the profile is legal. identity/grammar/conformance/
+    gating 四段已砍——Profile 只承載 meta ＋ workflow。"""
     if not isinstance(profile, Profile):
         raise ValueError(
-            f"register() takes a Profile, got {type(profile).__name__}")
+            f"validate() takes a Profile, got {type(profile).__name__}")
     meta = profile.meta
     if meta is None:
         raise ValueError(
             "profile has no meta block — without an id it cannot be "
-            "registered (spec §2: absent meta means no id, no registration)")
+            "declared (spec §2: absent meta means no id)")
     _require_int_version("meta", meta.version)
     if not isinstance(meta.id, str) or not _KEBAB_RE.match(meta.id):
         raise ValueError(
             f"profile meta.id must be a kebab-string "
             f"(^[a-z0-9]+(-[a-z0-9]+)*$), got {meta.id!r}")
-    if meta.stability not in STABILITIES:
+    stab_values = FIELD_DOMAINS["meta"]["stability"]["values"]
+    if meta.stability not in stab_values:
         raise ValueError(
             f"profile {meta.id!r} meta.stability must be one of "
-            f"{sorted(STABILITIES)}, got {meta.stability!r}")
-    if profile.identity is not None:
-        blk = profile.identity
-        _require_int_version("identity", blk.version)
-        _check_rows("identity", "fingerprints", blk.fingerprints)
-        if not isinstance(blk.declared_ok, bool):
-            raise ValueError(
-                f"profile {meta.id!r} identity.declared_ok must be a bool, "
-                f"got {blk.declared_ok!r}")
-    if profile.grammar is not None:
-        blk = profile.grammar
-        _require_int_version("grammar", blk.version)
-        for slot in ("contract_paths", "lines", "scripts", "claims",
-                     "checks"):
-            _check_rows("grammar", slot, getattr(blk, slot))
+            f"{sorted(stab_values)}, got {meta.stability!r}")
     if profile.workflow is not None:
         blk = profile.workflow
         _require_int_version("workflow", blk.version)
         if not isinstance(blk.phases, (dict, MappingProxyType)):
-            # frozen-view tolerance, same law as _check_rows rows
             raise ValueError(
                 f"profile {meta.id!r} workflow.phases must be a dict "
                 f"{{name: description}}, got {type(blk.phases).__name__}")
@@ -1342,142 +1099,6 @@ def validate(profile: Profile) -> None:
                 f"profile {meta.id!r} workflow.phase_order must be a "
                 f"tuple of phase names (bootstrap/meta are reserved "
                 f"groups), got {blk.phase_order!r}")
-    if profile.conformance is not None:
-        blk = profile.conformance
-        _require_int_version("conformance", blk.version)
-        for slot in ("pins", "counterexamples"):
-            _check_rows("conformance", slot, getattr(blk, slot))
-    if profile.gating is not None:
-        blk = profile.gating
-        _require_int_version("gating", blk.version)
-        if blk.observation_gate not in OBSERVATION_GATES:
-            raise ValueError(
-                f"profile {meta.id!r} gating.observation_gate must be one "
-                f"of §18's two values {sorted(OBSERVATION_GATES)}, "
-                f"got {blk.observation_gate!r}")
     # K2 (Profile-Spec §9 K2): the v2 declaration face — workflow/meta v2
-    # slots + the registered-graph laws L1–L10. Runs AFTER the v1 law above so
-    # built-in v1 profiles (absent v2 slots) and every existing defect message
-    # are byte-for-byte unchanged (the absence law + pure-extension law).
+    # slots + the registered-graph laws L1–L10.
     _lint_v2_declarations(profile, meta.id)
-
-
-# ------------------------------------------------------------- freeze ------
-# Trust-after-register (contracts §19) presumes the registered object is
-# actually immutable where it matters: every block slot becomes a
-# read-only VIEW of the same data (M1 review minor 3, closed here). No
-# copies of grammar row dicts — MappingProxyType wraps the ORIGINAL dict,
-# so the extraction's single-source law holds (the values seen through
-# the profile are literally the values in the module tables); slot
-# rebind and row rebind through the Profile raise TypeError. Lists in
-# tuple slots convert to tuples (an immutable sequence of the same
-# elements); lists nested INSIDE shared row dicts are module data,
-# governed by their own verbatim pin tests. Idempotent.
-
-def _freeze_value(v):
-    if isinstance(v, MappingProxyType):
-        return v                            # already frozen (idempotent)
-    if isinstance(v, dict):
-        return MappingProxyType(v)          # a view, not a copy
-    if isinstance(v, list):
-        return tuple(v)
-    if isinstance(v, tuple):
-        return tuple(_freeze_value(x) for x in v)
-    return v
-
-
-def freeze(profile: Profile) -> Profile:
-    """Replace every block slot with a read-only view (§19 trust law /
-    contracts §20; run by BOTH registration doors right after the lint).
-    Returns the SAME Profile object — object identity across doors is
-    the M1 seam law and must not be disturbed."""
-    if not isinstance(profile, Profile):
-        raise ValueError(
-            f"freeze() takes a Profile, got {type(profile).__name__}")
-    for blk in (profile.meta, profile.identity, profile.grammar,
-                profile.workflow, profile.conformance, profile.gating):
-        if blk is None:
-            continue
-        for f in _fields(blk):
-            current = getattr(blk, f.name)
-            frozen = _freeze_value(current)
-            if frozen is not current:
-                object.__setattr__(blk, f.name, frozen)
-    return profile
-
-
-# ------------------------------------------------------------ the registry ---
-
-#: profile id -> Profile. THE live table (same object across accessor
-#: calls — same binding mechanics as _FINGERPRINTS/_WORKFLOWS in
-#: runtimes_registry.py; that registry's per-runtime ``profiles`` slice
-#: merges into THIS one table: one source of truth, §19).
-PROFILES: dict[str, Profile] = {}
-
-
-def register(profile: Profile, *, runtime_id: str | None = None) -> None:
-    """Public registration API (the direct door; runtime-carried profiles
-    join through the registry's 6th slice, which lands in the SAME table).
-    Validates at registration time — a defect raises ValueError before
-    anything is stored. Re-registering the identical object under its own
-    id is a no-op; a DIFFERENT profile claiming a live id is refused
-    (shadowing is the birthplace of attribution bugs — the house rule
-    from fingerprints/workflows, spec §4 rule 1; the registry's slice
-    path carries the richer owner-attribution message).
-
-    VALIDATE -> FREEZE -> STORE (the §19 order: a defect raises before the
-    object is touched; a stored profile is always frozen).
-
-    ``runtime_id`` is a provenance stamp in the error text only — the
-    id is the single key, the carrier runtime is never a second axis."""
-    validate(profile)
-    freeze(profile)
-    pid = profile.meta.id
-    existing = PROFILES.get(pid)
-    if existing is not None and existing is not profile:
-        raise ValueError(
-            f"profile id {pid!r} is already registered to a different "
-            f"profile"
-            + ("" if runtime_id is None else f" (registering runtime "
-               f"{runtime_id!r} slice)")
-            + " — pick a distinct profile id")
-    PROFILES[pid] = profile
-
-
-def unregister(profile_id: str) -> Profile | None:
-    """Remove one profile (test seam for mutation proofs — mirrors
-    runtimes_registry.unregister; honest degradation after removal is the
-    §18/§19 law, not an error). Returns the profile or None."""
-    return PROFILES.pop(profile_id, None)
-
-
-def get(profile_id: str) -> Profile | None:
-    """Lookup by id. None means NOT REGISTERED — callers degrade honestly
-    (§18: an unregistered profile's grammar_scoped face renders nowhere);
-    never guess, never raise."""
-    return PROFILES.get(profile_id)
-
-
-def profile_ids() -> list[str]:
-    return sorted(PROFILES)
-
-
-def has_grammar(profile: "Profile") -> bool:
-    """THE grammar-capability predicate (v0.0.10 M7, DEBT.md pool 1): a
-    profile claims an evidence face exactly when its grammar block is
-    present. Single home of the predicate — the gate face
-    (steps.evidence_plane_open, contracts §20) and the derived roster
-    below read the SAME law, so the two lanes can never drift."""
-    return profile.grammar is not None
-
-
-def grammar_profile_ids() -> frozenset[str]:
-    """Derived view over the LIVE table (M7 「註冊即出欄」): the ids of
-    REGISTERED profiles whose grammar block is present. Computed at
-    every call — registration appears, withdrawal disappears, no
-    hand-maintained list exists anywhere. This is the successor of the
-    retired static ``EVIDENCE_METHODOLOGIES`` frozenset (kept as the
-    compatibility face via ``argus/evidence_grammar.py`` module
-    __getattr__); the grammar_scoped extension lane (P-091) reads it."""
-    return frozenset(pid for pid, prof in PROFILES.items()
-                     if has_grammar(prof))

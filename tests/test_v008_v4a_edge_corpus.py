@@ -477,16 +477,12 @@ def _import_with_twins(client, store, run, events, twins):
     assert status == 200, out
 
 
-def test_tool_failure_retry_rework_and_partial_verification(client, store):
-    """EDGE (d): a RED then GREEN retry of the SAME command with NO
-    change evidence between them -> the v0071 law reads the chain
-    red-green-incomplete and the verification status PARTIAL — never a
-    quiet pass, never a silent fail. The retry arc is counted in the
-    tool facets (calls 2 = ok_n 1 + fail_n 1, both spans measured); the
-    rework arc (finish -> implement phase drop) rides rework_count AND
-    bottleneck.rework_hotspots as a COUNT (4A: no cause words). The
-    denoms stay honest: sum(counts) == records_total, missing map
-    states n."""
+def test_tool_failure_retry_counts_in_the_tool_facets(client, store):
+    """EDGE (d) — 12/12 全砍 trim: a RED then GREEN retry of the SAME
+    command. The retry arc is counted in the tool facets (calls 2 =
+    ok_n 1 + fail_n 1, both spans measured); the verification/rework/
+    bottleneck faces are CUT — the retry law now lives on the tool
+    facet alone (pure event derivation)."""
     run = "rt1"
     seq = [0]
     events, twins = [], []
@@ -545,42 +541,21 @@ def test_tool_failure_retry_rework_and_partial_verification(client, store):
     assert term == {"name": "terminal", "calls": 2, "ok_n": 1, "fail_n": 1,
                     "p50_ms": 1000}
     assert body["tool_calls_total"] == 2
-    # ---- failure facets: BOTH exit codes counted once per result event.
-    ff = body["failure_facets"]
-    assert ff["exit_code_hist"] == {"0": 1, "1": 1}
-    assert ff["failed_verifications"] == 0   # PARTIAL, not a silent fail
-    # ---- the verification surface: the chain broke -> partial.
-    ver = body["verification"]
-    assert ver["partial"] == 1
-    assert (ver["passed"] + ver["failed"] + ver["partial"]
-            + ver["not_observed"] + ver["not_applicable"]) \
-        == ver["records_total"]              # no record lost, none invented
-    assert ver["self_reported"] == 0
-    assert body["runs_with_verification"] == 1
-    m = body["missing"]["verification_records"]
-    assert m == {"value": ver["records_total"], "n": 1, "missing_n": 0}
-    # ---- rework arc: a COUNT in BOTH faces (4A law — phases + n only).
-    assert body["rework_count"] == 1
-    assert body["missing"]["rework_count"] == {"value": 1, "n": 1,
-                                               "missing_n": 0}
-    assert body["bottleneck"]["rework_hotspots"] == [
-        {"from_phase": "finish", "to_phase": "implement", "rework_n": 1}]
-    blob = json.dumps(body["bottleneck"])
-    for word in ("reason", "because", "cause"):
-        assert word not in blob
+    # ---- the CUT faces leave zero trace on this corpus (absence law).
+    for gone in ("failure_facets", "bottleneck", "verification",
+                 "runs_with_verification", "rework_count"):
+        assert gone not in body, gone
 
 
 # ========================= §4(e) missing usage / duration / verification combos
 
 def test_missing_combo_faces_stay_honest_across_all_deep_faces(client):
-    """EDGE (e): ONE run missing USAGE + verification (a command-less
-    tool call — no grammar-readable check exists, so ZERO records with
-    an honest missing-map basis) and ONE run with NO terminal
-    (duration UNMEASURED — never INVALID, never 0). The
-    combos propagate honestly: trends token columns null where no fact
-    was observed, tokens.missing_n = the runs WITHOUT usage, the
-    duration facet keeps invalid_n ABSENT (unmeasured != invalid), the
-    bottleneck faces go null, by_tool carries the pending third state."""
+    """EDGE (e) — 12/12 全砍 trim: ONE run carrying USAGE and ONE run
+    with NO terminal (duration UNMEASURED — never INVALID, never 0).
+    The combos propagate honestly: trends token columns null where no
+    fact was observed, tokens.missing_n = the runs WITHOUT usage, the
+    duration facet keeps invalid_n ABSENT (unmeasured != invalid),
+    by_tool carries the pending third state."""
     post_ok(client, batch(
         mk("u1", 0, "run_started", {}, "2026-12-01T10:00:00+00:00"),
         mk("u1", 1, "tool_call", {"name": "probe", "args_excerpt": "{}"},
@@ -621,21 +596,10 @@ def test_missing_combo_faces_stay_honest_across_all_deep_faces(client):
     probe, = body["by_tool"]
     assert probe == {"name": "probe", "calls": 1, "ok_n": 0, "fail_n": 0,
                      "p50_ms": None}
-    # bottleneck: nothing measurable -> both slowest faces null.
-    assert body["bottleneck"]["slowest_tool"] is None
-    assert body["bottleneck"]["slowest_stage_p50"] is None
-    # verification: u1's command-less probe call (no grammar-readable
-    # command) yields NO record at all — the honest answer is records 0
-    # with the missing map stating n/missing_n (absence is LEDGED,
-    # never dressed as a not_observed "check" that was never declared).
-    ver = body["verification"]
-    assert ver["records_total"] == 0
-    assert sum(ver[k] for k in ("passed", "failed", "partial",
-                                "not_observed", "not_applicable")) \
-        == ver["records_total"]              # no record lost, none invented
-    assert body["runs_with_verification"] == 0
-    m = body["missing"]["verification_records"]
-    assert m == {"value": 0, "n": 0, "missing_n": body["totals"]["runs"]}
+    # the CUT faces leave zero trace (absence law — never null/empty).
+    for gone in ("failure_facets", "bottleneck", "verification",
+                 "runs_with_verification", "rework_count"):
+        assert gone not in body, gone
 
 
 # ==================================================== §4(f) zero-duration run
@@ -674,7 +638,6 @@ def test_clock_skew_single_corpus_sweeps_every_face(client):
         runs_n but NO duration (p50/avg null);
       * tool pair: result BEFORE the call        -> by_tool keeps
         calls/ok_n but NO duration (p50 null);
-      * bottleneck: reads the same excluded population -> null;
       * trends: the skewed terminal event still sets the clock RANGE
         (event_times are stamps, not durations) — the until boundary
         lands on the LATEST valid stamp, and the run buckets at its
@@ -714,8 +677,6 @@ def test_clock_skew_single_corpus_sweeps_every_face(client):
     slow, = body["by_tool"]
     assert slow == {"name": "slow", "calls": 1, "ok_n": 1, "fail_n": 0,
                     "p50_ms": None}
-    assert body["bottleneck"]["slowest_tool"] is None
-    assert body["bottleneck"]["slowest_stage_p50"] is None
     # trends faces: the range follows the CLOCK (event stamps), the
     # cohort follows the START (12:00 hour). Buckets 11:00 and 12:00.
     tr = body["trends"]
@@ -752,12 +713,12 @@ def test_empty_store_true_zeros_stated_basis_and_no_ledgers(client):
     assert "unbucketed_runs" not in body["trends"]
     assert "unbucketed_failed_n" not in body["trends"]
     assert body["by_tool"] == [] and body["worker_perf"] == []
-    assert body["failure_facets"] == {"exit_code_hist": {},
-                                      "failed_verifications": 0,
-                                      "by_stage_kind": {}}
-    assert body["bottleneck"] == {"slowest_stage_p50": None,
-                                  "slowest_tool": None,
-                                  "rework_hotspots": []}
+    # the CUT faces leave zero trace even on the empty store (absence
+    # law — the ten surviving faces are all that ship).
+    for gone in ("failure_facets", "bottleneck", "verification",
+                 "runs_with_verification", "rework_count",
+                 "by_methodology"):
+        assert gone not in body, gone
     # the stated basis: absent data says WHY, never a dressed zero.
     from argus.backend.query import TOKEN_COST_ABSENT_REASON
     assert body["missing"]["token"] == {"value": None, "n": 0,

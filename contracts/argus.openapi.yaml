@@ -116,12 +116,6 @@ paths:
           description: Filter by source runtime id (e.g. "hermes").
           schema:
             type: string
-        - name: methodology
-          in: query
-          required: false
-          description: Filter by interpreted methodology (e.g. "superpowers", "unrecognized").
-          schema:
-            type: string
         - name: status
           in: query
           required: false
@@ -236,7 +230,8 @@ paths:
         capabilities.live_stream is true (ADR-0004 negotiation). Each frame's
         `id:` field carries the canonical event_id; the `data:` payload is a
         StreamEvent notification {event_id, run_id, seq, kind} — fact stream
-        only, interpretation is read from the per-run interpretation endpoint.
+        only (12/12 全砍: the interpretation endpoint is CUT — no
+        identification rides the stream).
         Reconnect via Last-Event-ID: frames already delivered under that id
         MUST NOT be re-sent (at-least-once over the event_id idempotency key,
         contracts/reliability-spec.md §Idempotency).
@@ -247,43 +242,13 @@ paths:
             text/event-stream:
               schema:
                 $ref: '#/components/schemas/StreamEvent'
-  /api/v1/runs/{run_id}/interpretation:
-    get:
-      operationId: getRunInterpretation
-      summary: Interpretation records of one run — latest plus full revision chain.
-      description: >-
-        Read face of the Interpretation Store (contracts/semantic-pipeline.md
-        §Record/§Revision). current == latest record of the supersedes chain
-        (null when the run has no interpretation yet); history == all records
-        ascending by created_at. Re-adjudication appends — nothing is ever
-        mutated in place.
-      parameters:
-        - name: run_id
-          in: path
-          required: true
-          description: Run identifier as carried in CanonicalEvent.trace.run_id.
-          schema:
-            type: string
-      responses:
-        '200':
-          description: Latest interpretation record plus the revision chain.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/InterpretationResponse'
-        '404':
-          description: Unknown run_id; error.code "run-not-found".
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorEnvelope'
   /api/v1/stats:
     get:
       operationId: getStats
       summary: Aggregated stats snapshot — v0.0.4 ADDITIVE contract amendment (OWNER approved 2026-12-01).
       description: >-
-        Pure read-projection aggregation (runs + status + interpretation
-        latest-chain + duration + honest synthetic-dataset probe) riding the
+        Pure read-projection aggregation (runs + status + duration
+        + honest synthetic-dataset probe) riding the
         locked store read paths; no new tables, storage schema untouched.
         Approved by OWNER 2026-12-01/12-02 rulings as the stats-card
         carrier; this amendment is ADDITIVE ONLY — zero changes to existing
@@ -744,16 +709,16 @@ components:
       type: object
       additionalProperties: false
       description: >-
-        List-row projection == argus/trace.py Run.summary_row() shape with
-        session_id renamed to run_id (v0.0.2 ruling). status is the trace.py
-        4-value projection (storage-policy §5), NOT the 6-value EventStatus.
-        Amendment 2026-12-01 (Roy): OPTIONAL `runtime`. Amendment
-        2026-12-05 (v0.0.8 R3b, OWNER-approved additive, owner
-        ruling B, ledger 12/05): OPTIONAL `duration_ms` (component face of
-        the ONE run-duration law shared with GET /api/v1/stats; absent ==
-        unmeasured, never null/0) — required list UNCHANGED (R7
-        discipline).
-      required: [run_id, title, started, methodology, stages_done, stages_total, status]
+        List-row projection == the facts-only read model (12/12 全砍:
+        no methodology, no dev_activity — the interpretation-record
+        face is CUT; absent keys never degrade to null). status is
+        the 4-value run-status projection (storage-policy §5), NOT
+        the 6-value EventStatus. OPTIONAL `runtime` (contract
+        amendment 2026-12-01, Roy). OPTIONAL `duration_ms` (v0.0.8
+        R3b, owner ruling B): the component face of the ONE
+        run-duration law shared with GET /api/v1/stats; absent ==
+        unmeasured, never null/0.
+      required: [run_id, title, started, stages_done, stages_total, status]
       properties:
         run_id:
           type: string
@@ -761,8 +726,6 @@ components:
           type: ["string", "null"]
         started:
           type: ["string", "null"]
-        methodology:
-          type: string
         stages_done:
           type: integer
           minimum: 0
@@ -792,19 +755,6 @@ components:
             it, running/open does not). OPTIONAL READ key — an
             unmeasured run OMITS the key entirely (never null, never 0;
             required list unchanged, consumers MUST tolerate absence).
-            Additive proof: this property block is the file's only shape
-            edit vs the pre-amendment face; the BASE nine-property face
-            is byte-frozen by
-            tests/test_contracts.py::test_run_summary_amendment_is_additive_only
-            and RunSummary joins the frozen-aggregate exclusion roster
-            (declared RE-PIN in tests/test_storage_migration_v006.py).
-        dev_activity:
-          type: ["boolean", "null"]
-          description: >-
-            Optional since v0.0.2.1 (semantic-pipeline §Dev-Activity):
-            development activity observed for this run — true / false
-            ("no development activity observed") / null (insufficient data);
-            absent == not asserted, consumers MUST tolerate absence.
 
     RunListPage:
       type: object
@@ -824,76 +774,22 @@ components:
       type: object
       additionalProperties: false
       description: >-
-        One run == argus/trace.py Run.to_dict() shape with session_id renamed
-        to run_id; nested Stage/Worker/ToolCall objects mirror their to_dict()
-        field sets exactly (additionalProperties false everywhere).
-        Amendment 2026-12-02 (v0.0.6), OWNER-approved additive: three
-        OPTIONAL READ keys — recognition (§Recognition), steps and
-        verification_hints (§Derivation) — join the pre-existing field set;
-        required list unchanged, pre-existing fields zero-diff.
-        Amendment 2026-12-03 (v0.0.7), OWNER-approved additive (ledger-R7):
-        one further OPTIONAL READ key — `artifacts` (design §3.3) — joins
-        the field set; required list STILL unchanged (components
-        ArtifactEntry/ArtifactOccurrence named for the UI to mirror).
-        Amendment 2026-12-03b (v0.0.7.1 T2, OWNER-approved additive;
-        design C1/C7, ruling R9): OPTIONAL READ key `verifications`
-        (component VerificationRecord) joins the field set; required
-        list STILL unchanged; `verification_hints` DEPRECATED (coexists
-        exactly one version — CHANGELOG note).
-        Amendment 2026-12-03c (v0.0.7.1 T3, OWNER-approved additive;
-        design C3/R11 + C9, rulings R14'/R15): OPTIONAL READ key
-        `relations` (component RelationEdge) joins the field set and the
-        `steps` phase rows gain the OPTIONAL nested `steps` list
-        (component StepLayer) — stage rows keep the v0.0.6 four-key
-        shape byte-identical, order_notes untouched; required lists
-        STILL unchanged everywhere (R7 discipline).
-        Amendment 2026-12-05 (v0.0.8.1 T1, OWNER-approved additive;
-        design 2026-12-05-argus-v0081 §2.3, controller ruling v0081-T1):
-        OPTIONAL READ key `sdd_evidence` (components SddTaskEvidence/
-        SddEvidenceLine/SddScriptRun) joins the field set — the
-        three-tier SDD evidence derivation (contracts/semantic-pipeline
-        .md §15); required list STILL unchanged, the Event Protocol
-        untouched (this blade is a PURE READ-plane move: zero new event
-        kinds, zero storage/ingest/normalizer/collector diff).
-        Amendment 2026-12-06 (v0.0.9 H1, OWNER-approved additive per the
-        12/06 instruction §2 + design 2026-12-06-argus-v009 §0):
-        OPTIONAL READ key `tasks` (components TaskNode/
-        TaskContainmentEdge/TaskEvidenceOccurrence) joins the field set
-        — the read-time task-hierarchy projection (contracts
-        /semantic-pipeline.md §16); required list STILL unchanged, the
-        Event Protocol STILL untouched (pure read plane over the facts
-        the stream already ships: containment edges ride
-        trace.parent_worker_id ONLY; no dependency field can exist —
-        the event model carries no dependency carrier, §16).
-        Amendment 2026-12-06 (v0.0.9 K1, OWNER-approved additive per the
-        12/06 instruction §3 + design 2026-12-06-argus-v009 §0 Rework
-        row): OPTIONAL READ key `rework` (components ReworkInstance/
-        ReworkAttempt/ReworkSummary) joins the field set — the
-        read-time REWORK attempt-sequence projection over the three
-        deterministic signals (ledger fix-round lines / steps
-        order_notes / verification failed→re-run chains; contracts
-        /semantic-pipeline.md §17); required list STILL unchanged, the
-        Event Protocol STILL untouched (pure read plane: lane 2 REUSES
-        the steps projection's order_notes byte-for-byte — the
-        dashboard's rework_count law is untouched, this face is the
-        per-run INSPECTION layer, not a competing metric), and NO rate
-        field ships (§3.2: no defensible denominator exists — counts
-        only, cause never named).
-        Amendment 2026-12-12 (v0.0.11 K4, OWNER-pre-authorized additive
-        per the Profile-Spec §10-B「簽可即 RE-PIN」+ design §6-E3/§9-K4):
-        TWO further OPTIONAL READ keys join the field set —
-        `profile_meta` (component ProfileMeta; the minimal UI-
-        projection set the K5 projector needs) and the `steps` object's
-        OPTIONAL `graph` (component WorkflowGraph; the run profile's
-        DECLARED workflow nodes/edges — the K2 v2 declaration slots —
-        projected onto the observation face). DARK law: with NO v2
-        profile declaring a workflow graph BOTH keys are ABSENT and the
-        wire bytes are UNCHANGED (the golden-digest pin); required
-        lists and every pre-existing field stay byte-identical (R7).
-        profile_meta carries NO stability/fingerprint/recognition/
-        promotion data — the identity plane is phased out (K1 cut) and
-        the wire gates on NOTHING.
-      required: [run_id, title, started, methodology, stages]
+        One run == the PURE FACT face (12/12 全砍, zero backward
+        compat): run facts (run_id/title/started/stages) + the
+        fact-gated tasks projection (components TaskNode/
+        TaskContainmentEdge/TaskEvidenceOccurrence; read-time task
+        hierarchy, contracts/semantic-pipeline.md §16) + the DECLARED
+        profile faces ($ARGUS_DATA/profiles TOML — profile_meta +
+        steps.graph + steps.reserved_groups, the K4/K5 carrier).
+        DARK law: with NO valid declared profile on disk the declared
+        faces are ALL ABSENT and the wire carries facts only. The
+        methodology/recognition/dev_activity/verification/
+        verification_hints/relations/artifacts/rework/sdd_evidence
+        faces are CUT (Roy 12/12 ruling) — absent keys, never
+        null/empty degradation (the absence law). stages rows expose
+        the public fields only (the internal _runtime tag is filtered
+        at the projection site).
+      required: [run_id, title, started, stages]
       properties:
         run_id:
           type: string
@@ -901,321 +797,33 @@ components:
           type: ["string", "null"]
         started:
           type: ["string", "null"]
-        methodology:
-          type: string
-        dev_activity:
-          type: ["boolean", "null"]
-          description: >-
-            Optional since v0.0.2.1 (semantic-pipeline §Dev-Activity):
-            development activity observed for this run; absent == not
-            asserted, consumers MUST tolerate absence.
-        recognition:
-          type: ["string", "null"]
-          enum: [recognized, insufficient-evidence, unrecognized, unknown, ambiguous, null]
-          description: >-
-            AMENDMENT 2026-12-02 (v0.0.6), OWNER-approved additive
-            (semantic-pipeline §Recognition): observational completeness of
-            the methodology judgment, orthogonal to `methodology` (whose
-            identification semantics are unchanged, ADR-0002). Query-time
-            projection; null surfaces a legacy pre-v0.0.6 record whose stored
-            column is NULL. OPTIONAL field — NOT in `required`; consumers
-            MUST tolerate both absence (old servers) and null. AMENDMENT
-            2026-12-03 (v0.0.7.1 T1, OWNER-approved additive; design C4/R13):
-            `ambiguous` appended — >=2 registered adapters carry STRONG-tier
-            evidence in one run, so no single-methodology attribution is
-            claimed; additive fifth value, all prior values unchanged.
         steps:
           type: object
           additionalProperties: false
           description: >-
-            AMENDMENT 2026-12-02 (v0.0.6), OWNER-approved additive
-            (semantic-pipeline §Derivation; design §5.2): query-time
-            derivation of the methodology workflow rail from the canonical
-            fact stream plus the fingerprint sweep — NOT stored, never part
-            of the revision tuple, replay-deterministic. Appears ONLY when
-            the run's methodology resolves to a registered workflow
-            descriptor; otherwise the key is ABSENT (never null, never an
-            empty rail) — consumers MUST tolerate absence and fall back to
-            the generic view. Shape frozen per ledger-R5 (verbatim below).
-          required: [phases, order_notes]
+            The DECLARED workflow faces (12/12 全砍 new direction): the
+            on-disk TOML profile declarations ($ARGUS_DATA/profiles)
+            projected onto the read face — `graph` = the declared
+            workflow nodes/edges verbatim (component WorkflowGraph;
+            the K2 v2 declaration slots; declaration fidelity: rows
+            ride VERBATIM) and `reserved_groups` = the binding
+            profile's DECLARED reserved descriptor group labels (the
+            frontend literal groups moved to the profile side).
+            Absence law: `steps` appears ONLY when the binding
+            profile declares a graph or reserved_groups; each key
+            gates on its own declaration (never null, never empty);
+            no valid declaration on disk == the whole key ABSENT.
           properties:
-            phases:
-              type: array
-              description: >-
-                Descriptor phases in declaration order; zero-instance
-                phases ride status `unobserved` (display state, observed-
-                absence — NOT a failure claim; wording rules: §Derivation).
-              items:
-                type: object
-                additionalProperties: false
-                required: [phase, status, span, instances]
-                properties:
-                  phase:
-                    type: string
-                  steps:
-                    type: array
-                    description: >-
-                      AMENDMENT 2026-12-03c (v0.0.7.1 T3, additive key —
-                      the frozen four keys above keep their exact
-                      shapes): the run's Step-level projection (brief §1
-                      Stage→Step→Activity): the SKILL_STEPS descriptor
-                      rows of the phase's invoked skills rendered as
-                      evidence-graded steps. Empty == the phase's skills
-                      carry no explicit numbered steps (stage-direct,
-                      design C9 — never invented); absent == a run from
-                      before this amendment. Step STATUS is event-
-                      derived ONLY — done requires the step's cited
-                      evidence classes to have >=1 observed event (a
-                      skill invocation marker is not a step completion;
-                      wording law rides §Derivation).
-                    items:
-                      $ref: '#/components/schemas/StepLayer'
-                  status:
-                    type: string
-                    enum: [done, failed, running, unknown, unobserved]
-                    description: >-
-                      Event-derived ONLY (F-T1-R1 fold): done == every
-                      owning worker's latest status is done AND the run
-                      itself ended (run_status done|failed); any failed ->
-                      failed; any running -> running; interrupted/timed_out/
-                      missing/ambiguous -> unknown (interrupted is NOT
-                      completion); zero instances -> unobserved. Markers
-                      locate phases, they never establish status.
-                  span:
-                    type: ["object", "null"]
-                    additionalProperties: false
-                    required: [start, end]
-                    description: >-
-                      min/max of instance timestamps; null when no
-                      instance carries a ts (no invented clocks).
-                    properties:
-                      start:
-                        type: ["string", "null"]
-                      end:
-                        type: ["string", "null"]
-                  instances:
-                    type: array
-                    description: >-
-                      Every marker observation in seq order; repeats are
-                      the OBSERVED FACT "Nth occurrence" (retry/rework
-                      wording lives in the UI layer, §Derivation).
-                    items:
-                      type: object
-                      additionalProperties: false
-                      required: [marker, skill, event_id, seq, ts, worker_id, ordinal]
-                      properties:
-                        marker:
-                          type: string
-                          description: Verbatim fingerprint hit (semantic-pipeline §Evidence).
-                        skill:
-                          type: string
-                          description: Marker suffix (descriptor key).
-                        event_id:
-                          type: string
-                          pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
-                          description: Canonical event carrying the observation.
-                        seq:
-                          type: integer
-                          minimum: 0
-                        ts:
-                          type: ["string", "null"]
-                          description: Event occurred_at; null == clock not provided.
-                        worker_id:
-                          type: string
-                          description: Owning worker; root worker == run_id.
-                        ordinal:
-                          type: integer
-                          minimum: 1
-                          description: 1-based per-skill occurrence counter.
-            order_notes:
-              type: array
-              description: >-
-                Rework as sequence recovery only (§Derivation): phase-rank
-                decrease against the running max in seq order; both
-                instances stay listed; NO cause is claimed.
-              items:
-                type: object
-                additionalProperties: false
-                required: [from_phase, to_phase]
-                properties:
-                  from_phase:
-                    type: string
-                  to_phase:
-                    type: string
             graph:
-              type: object
-              additionalProperties: false
-              description: >-
-                AMENDMENT 2026-12-12 (v0.0.11 K4, OWNER-pre-authorized
-                additive; Profile-Spec §6-E3): the run profile's
-                DECLARED workflow graph — nodes/edges projected from the
-                K2 v2 declaration slots onto the observation face.
-                Declaration fidelity: rows ride VERBATIM (the projection
-                re-states, never re-judges); the value domains stay
-                argus/profiles/domains.py's single source (open strings
-                here — no second closed enum table on the wire). §12
-                tuple law: JSON lists/dicts only, never Python tuples.
-                Appears ONLY when the run's methodology resolves to a
-                registered profile that DECLARES the graph — otherwise
-                ABSENT (DARK law: no v2 profile == current wire bytes);
-                it rides INSIDE `steps` (no descriptor -> no steps face
-                -> no carrier — never invented). required list
-                [phases, order_notes] UNCHANGED (R7).
-              required: [nodes]
-              properties:
-                nodes:
-                  type: array
-                  minItems: 1
-                  description: >-
-                    Declared workflow nodes in declaration order — the
-                    step declaration face (Profile-Spec §1 row 3:
-                    workflow.nodes[kind=task] is THE step declaration;
-                    kind rides verbatim, the rail choice is the UI
-                    projector's (K5)).
-                  items:
-                    $ref: '#/components/schemas/WorkflowGraphNode'
-                edges:
-                  type: array
-                  minItems: 1
-                  description: >-
-                    Declared typed edges in declaration order. ABSENT ==
-                    no edges declared (the absence law — never rendered
-                    empty); edges imply nodes (L1 at the register door),
-                    so a declared graph always carries `nodes`.
-                  items:
-                    $ref: '#/components/schemas/WorkflowGraphEdge'
+              $ref: '#/components/schemas/WorkflowGraph'
             reserved_groups:
               type: array
               description: >-
-                AMENDMENT 2026-12-12 (v0.0.11 K5, OWNER-pre-authorized
-                additive; Profile-Spec §4c): the run profile's DECLARED
-                reserved descriptor group labels — the frontend literal
-                groups (stepsModel.ts) moved to the profile side; the
-                wire adds the group-name list field. The backend steps.py
-                reserved names stay the runtime mirror (untouched —
-                zero-diff redline; the profile side only STATES them).
-                Name domain: argus/profiles/domains.py's single source
-                (open strings here — no second table on the wire; §12
-                tuple law: JSON lists only, never Python tuples).
-                Appears ONLY when the run's methodology resolves to a
-                registered profile that DECLARES meta.reserved_groups
-                AND a steps face exists — otherwise ABSENT (DARK law per
-                key: the built-in v1 pair declares none -> current wire
-                bytes, golden digest byte-equal). required list
-                [phases, order_notes] UNCHANGED (R7).
+                Declared reserved-group labels in declaration order.
+                ABSENT == the binding profile declares none (never
+                rendered empty).
               items:
                 type: string
-        verification_hints:
-          type: array
-          description: >-
-            AMENDMENT 2026-12-02 (v0.0.6), OWNER-approved additive
-            (semantic-pipeline §Derivation; design §5.3): query-time
-            verification clues from the SAME raw-full-text sweep as `steps`
-            (never excerpts) — test/VCS activity observed, NOT an outcome
-            claim (no exit-code parsing, no pass assertions; `ok` is the
-            paired tool_result boolean verbatim). Appears together with
-            `steps` (descriptor gate), never null; absent == generic view.
-          items:
-            type: object
-            additionalProperties: false
-            required: [hint, event_id, ts, ok]
-            properties:
-              hint:
-                type: string
-                description: >-
-                  Deterministic pattern name (current vocabulary:
-                  test-observed, vcs-observed — open string value space,
-                  deliberately NOT an enum: future patterns are additive).
-              event_id:
-                type: string
-                pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
-                description: The canonical event whose raw text matched.
-              ts:
-                type: ["string", "null"]
-                description: Event occurred_at; null == clock not provided.
-              ok:
-                type: ["boolean", "null"]
-                description: >-
-                  Paired tool_result `ok` verbatim when answered; null ==
-                  no result event observed (honest absence).
-        verifications:
-          type: array
-          description: >-
-            AMENDMENT 2026-12-03 (v0.0.7.1 T2, OWNER-approved additive;
-            design C1/C6/C7, ruling R9): query-time Verification
-            derivation v2 — the evidence closed loop (Test/Build/Lint/
-            Review checks with traceable outcome evidence). Derived for
-            EVERY run (the C7 gate widening: unrecognized runs get the
-            Verification panel too); rides the SAME single raw-twin sweep
-            the steps/hints channels already make — exit_code/status are
-            read ONLY here (the payload `ok` plane is byte-unchanged).
-            NOT stored, replay-deterministic, additive like `steps`.
-            Appears ONLY when at least one verification observation (or
-            self-reported prose claim) exists — absent == nothing
-            observed, an empty list never ships (iron law 2).
-            `verification_hints` is DEPRECATED from this version and
-            coexists exactly one version (CHANGELOG note; consumers move
-            in the next blade, never in this one).
-          items:
-            $ref: '#/components/schemas/VerificationRecord'
-        artifacts:
-          type: array
-          description: >-
-            AMENDMENT 2026-12-03 (v0.0.7), OWNER-approved additive (ledger-R7;
-            design §3.3): query-time roll-up of the run's `artifact` events
-            (the Route-A producer, T1) — per distinct path, its declaration
-            occurrences with worker, paired tool_result outcome and
-            methodology stage. NOT stored, replay-deterministic, zero new
-            SQL. Appears ONLY when the run carries artifact events;
-            otherwise the key is ABSENT (never an empty list, never null —
-            iron law 2) — consumers MUST tolerate absence and fall back to
-            the generic view. Entry order = first occurrence (seq);
-            occurrences seq-ascending. `ok`/`call_name`/`stage` null ==
-            not observed (no paired result / no paired declaring call /
-            no evidence-backed phase attribution) — never a success or
-            stage default (design §2 Anti-goals: calling a write tool !=
-            the file was created).
-          items:
-            $ref: '#/components/schemas/ArtifactEntry'
-        relations:
-          type: array
-          description: >-
-            AMENDMENT 2026-12-03c (v0.0.7.1 T3, OWNER-approved additive;
-            design C3/R11; owner brief §4): graded relations over the
-            keys the run ALREADY ships — pure query-time derivation,
-            zero new SQL, zero new entities (C3: no Task/Project
-            entities; no new ids — edge ends are event ids, worker ids
-            and derivation record ids). Appears ONLY when at least one
-            edge was derived — absent == nothing observed, an empty
-            list never ships (iron law 2). Strength law (R11): explicit ID /
-            parent-child session / source-event carrier == confirmed; same
-            path / temporal proximity / name similarity == inferred ONLY, and
-            `basis` states the carrier or the heuristic verbatim.
-          items:
-            $ref: '#/components/schemas/RelationEdge'
-        sdd_evidence:
-          type: array
-          description: >-
-            AMENDMENT 2026-12-05 (v0.0.8.1 T1, OWNER-approved additive;
-            design 2026-12-05-argus-v0081 §2.3 + controller ruling
-            v0081-T1): the SDD EVIDENCE rail — pure query-time derivation
-            over the run's own event stream (never stored, never part of
-            an interpretation revision, same-pass raw sweep). Three-tier
-            evidence law (contracts/semantic-pipeline.md §15): mechanical
-            (registered SDD script + green result pairing) > file-landed
-            (write-semantic event on a contract path, or an append
-            command whose verbatim bytes carry a ledger line) >
-            claim-only (assistant prose alone — self_reported, status
-            not_observed, NEVER promoted, ADR-0002). Conflicts render
-            DUAL (ruling 4A): claim and file lines ship side by side,
-            graded, no cause attribution. Appears ONLY when the run's
-            methodology resolves to an evidence-grammar registered
-            methodology AND at least one carrier or script invocation was
-            observed — ABSENT == no methodology carrier observed, an
-            empty list never ships (iron law 2). required list and every
-            pre-existing field zero-diff (R7 discipline).
-          items:
-            $ref: '#/components/schemas/SddTaskEvidence'
         tasks:
           type: object
           additionalProperties: false
@@ -1310,47 +918,6 @@ components:
                     type: array
                     items:
                       type: string
-        rework:
-          type: object
-          additionalProperties: false
-          description: >-
-            AMENDMENT 2026-12-06 (v0.0.9 K1, OWNER-approved additive per
-            the 12/06 instruction §3 + design §0 Rework row): the
-            read-time REWORK attempt-sequence projection over the run's
-            own canonical stream (`argus/rework.py:derive_rework`, pure,
-            zero new SQL, zero second raw sweep — the builder-check #6
-            family; semantic-pipeline §17). An INSTANCE is an observed
-            recurrence on one of exactly THREE deterministic signal
-            lanes — `ledger_fix_round` (landed `Task N: fix round R/5`
-            ledger lines; prose claims NEVER count), `phase_regression`
-            (the steps projection's order_notes, one instance per note:
-            byte-compatible with the dashboard rework_count/hotspots —
-            not a competing metric), `verification_retry` (a failed
-            check followed by a NEW execution of the same identifiable
-            target, linked by command equality [confirmed] or the R9
-            chain's similarity/cross arms [inferred]). A rework count
-            is NEVER proof of why (§3.1): no cause vocabulary anywhere
-            on this face. NO RATE FIELD SHIPS — no defensible
-            denominator exists (§3.2, counts only). Appears ONLY when
-            at least one instance was observed — ABSENT == "No rework
-            observed." (never null, never an empty outer object, iron
-            law 2). Repeated activity whose attempts could not be
-            reliably linked rides `linkage: inferred` or stays unlisted
-            per the forbidden-inference list — it is never silently
-            upgraded to confirmed (mutation-pinned).
-          required: [instances, summary]
-          properties:
-            instances:
-              type: array
-              minItems: 1
-              description: >-
-                Observed rework instances in derivation order (first
-                attempt seq, then id) — attempts chronological,
-                deterministic under replay/shuffle/hash-seed.
-              items:
-                $ref: '#/components/schemas/ReworkInstance'
-            summary:
-              $ref: '#/components/schemas/ReworkSummary'
         profile_meta:
           $ref: '#/components/schemas/ProfileMeta'
         stages:
@@ -1411,440 +978,7 @@ components:
                   tools_total:
                     type: integer
                     minimum: 0
-                    description: Real tool-call count before the 500-row cap (trace.py honest-total field).
-
-    ArtifactEntry:
-      type: object
-      additionalProperties: false
-      description: >-
-        NEW COMPONENT v0.0.7 (AMENDMENT 2026-12-03, OWNER-approved additive,
-        ledger-R7; design §3.3): one distinct file path declared by the
-        run's `artifact` events, with its occurrence sequence. Relations
-        are the OBSERVED TIME SEQUENCE over the same path (design §2
-        Non-goals: no typed relation graph).
-      required: [path, kind, occurrences]
-      properties:
-        path:
-          type: string
-          description: >-
-            Verbatim source-declared path (absolute or relative — never
-            normalized, never invented; T1 grammar rule).
-        kind:
-          type: string
-          description: >-
-            Artifact kind from the events (ADR-0001: the generic `file`
-            only in v0.0.7 — no plan/report classification is invented).
-        occurrences:
-          type: array
-          minItems: 1
-          description: Every artifact event for this path, seq-ascending.
-          items:
-            $ref: '#/components/schemas/ArtifactOccurrence'
-
-    ArtifactOccurrence:
-      type: object
-      additionalProperties: false
-      description: >-
-        NEW COMPONENT v0.0.7 (AMENDMENT 2026-12-03, OWNER-approved additive,
-        ledger-R7; design §3.3): one `artifact` event in the fact stream —
-        the source's CLAIM that a grammar-table write tool operated on the
-        path (calling a write tool != the file was created; the outcome is the paired
-        result's verdict, never implied).
-      required: [event_id, seq, occurred_at, worker_id, ok, call_name, stage]
-      properties:
-        event_id:
-          type: string
-          pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
-          description: The canonical artifact event (raw hop reaches its source).
-        seq:
-          type: integer
-          minimum: 0
-        occurred_at:
-          type: ["string", "null"]
-          description: Event timestamp verbatim; null == clock not provided.
-        worker_id:
-          type: string
-          description: >-
-            trace.worker_id with the established root fallback (absent ==
-            the run's main worker, _worker_groups discipline).
-        ok:
-          type: ["boolean", "null"]
-          description: >-
-            The PAIRED tool_call's tool_result `ok` verbatim (name-FIFO,
-            query precedent :160-187 — pairing runs via the shared
-            source.raw_ref row and the grammar-hit ordinal, never a seq
-            adjacency, ledger F-T1-R1). null == no result event observed
-            for that call (not observed — never a success default, Review
-            Focus 4).
-        call_name:
-          type: ["string", "null"]
-          description: >-
-            Name of the paired declaring tool_call (write_file/patch/... —
-            grammar table, T1). null == the artifact pairs to no call on
-            the canonical plane (honest absence).
-        stage:
-          type: ["string", "null"]
-          description: >-
-            Methodology phase iff the artifact ts falls inside that
-            phase's span AND its worker is one of the phase's owning
-            instances (steps_view derivation, design §3.3); null == no
-            evidence-backed attribution (unrecognized run, null span,
-            non-owner worker — all not observed, never guessed).
-
-    VerificationRecord:
-      type: object
-      additionalProperties: false
-      description: >-
-        NEW COMPONENT v0.0.7.1 (AMENDMENT 2026-12-03b, OWNER-approved
-        additive; design C1/C2/C6/C7, ruling R9; owner brief §3): ONE
-        verification target (check x command) derived query-time over the
-        run's tool_call/tool_result streams. NEVER a stored fact (C2: zero
-        new event kind — pure derivation, builder-check #6 line). Status
-        semantics (§3, verbatim): passed == traceable SUCCESS evidence;
-        failed == traceable FAILURE evidence; partial == some checks
-        passed/failed or an unverifiable red->green fix chain;
-        not_observed == insufficient evidence (NEVER a silent pass or
-        fail); not_applicable == explicit non-applicability (not
-        derivable from the event plane in this version — value reserved).
-        Source priority (R9, binding): status (live metadata) > exit_code
-        (raw twin) > ok (payload) > prose; every carrier rides its own
-        evidence entry so contradictions stay VISIBLE. self_reported is an
-        INDEPENDENT flag: prose claims never promote to verified (§3).
-      required: [id, check, status, self_reported, tool, command, evidence,
-                 links, tdd]
-      properties:
-        id:
-          type: string
-          description: >-
-            Deterministic derivation key (run/check/command hash) —
-            stable across replays, never a stored identity (C2).
-        check:
-          type: string
-          enum: [test, build, lint, review]
-        status:
-          type: string
-          enum: [passed, failed, partial, not_observed, not_applicable]
-        self_reported:
-          type: boolean
-          description: >-
-            True ONLY for the record born from assistant prose while the
-            run carries no test-outcome evidence; its status is always
-            not_observed (self-report != verified, never promoted).
-        tool:
-          type: ["string", "null"]
-          description: Name of the executing tool (terminal/...); null == self-reported record.
-        command:
-          type: ["string", "null"]
-          description: >-
-            The verbatim command string from the structured carrier
-            (args_excerpt JSON or the raw twin's tool_calls arguments —
-            json.loads, NEVER a regex over prose). null == no structured
-            command observed.
-        basis:
-          type: ["string", "null"]
-          description: >-
-            AMENDMENT 2026-12-03c (v0.0.7.1 T3, ruling R14'; optional):
-            WHY the status reads not_observed although the command's
-            EXECUTION completed (exit 0 / hook ok) — the registered
-            check-grammar table (argus/check_grammars.py, R15) found no
-            result summary to cite: "Command finished normally; outcome not observed."
-            null == every other state of the law answered directly
-            (passed on evidence, failed on a nonzero exit/error status,
-            or a plain no-result absence). Optional key — a
-            pre-amendment server simply omits it.
-        evidence:
-          type: array
-          minItems: 1
-          description: >-
-            Every observation for this target, seq order: one prose
-            command entry per occurrence plus one entry per outcome
-            carrier of each answered result (the §3 raw evidence hop).
-          items:
-            $ref: '#/components/schemas/VerificationEvidence'
-        links:
-          type: object
-          additionalProperties: false
-          required: [step, artifacts]
-          description: >-
-            Relation links (§4 grading): `step` — T3 LANDED: the step_id
-            whose evidence span contains a verification evidence
-            timestamp (RunDetail steps projection, span membership only,
-            never a proximity guess); null == no step span observed
-            around any evidence ts (not observed — unrecognized runs, runs
-            without a descriptor, or evidence outside every span).
-            LANDING RULING (T3, restated here per review F-T3-R4 — the
-            sentence was missing from this description): among the spans
-            containing ANY evidence ts the winner is the FIRST BY START
-            ORDER, ties broken by sorted step_id — the span-side sort
-            makes the verdict independent of caller enumeration/dict
-            order; NOT the earliest hit in evidence-arrival order.
-            `artifacts` carries the CHANGE EVIDENCE of an observed
-            red->green chain — positional (between the pair), hence
-            always strength inferred.
-          properties:
-            step:
-              type: ["string", "null"]
-              pattern: '^[^:]+:\d+$'
-            artifacts:
-              type: array
-              items:
-                type: object
-                additionalProperties: false
-                required: [event_id, path, strength]
-                properties:
-                  event_id:
-                    type: string
-                  path:
-                    type: string
-                  strength:
-                    type: string
-                    enum: [confirmed, inferred]
-        tdd:
-          type: object
-          additionalProperties: false
-          required: [cycle, red, green, strength]
-          description: >-
-            The §3 TDD chain READ HONESTLY: red-green ONLY when a failed
-            verification, code-changing artifacts, and a later same-
-            target pass are ALL observed (event ids on every link);
-            GREEN-only never claims a RED (UI copy: "tests passed; RED not
-            observed"); an unobserved chain is red-green-incomplete, never a
-            silent promotion; command equality => confirmed, candidate
-            similarity / cross-worker / proximity-only => inferred
-            (anti-temporal-guessing, design C6). No REFACTOR claims exist without
-            change evidence AFTER a GREEN plus a further same-target
-            pass — this version emits no such cycle (enum closed).
-          properties:
-            cycle:
-              type: string
-              enum: [red-green-incomplete, red-green, green-only, none]
-            red:
-              type: ["string", "null"]
-              description: >-
-                Canonical event id carrying the FAILURE (result when
-                paired, else the call); null == no RED observed.
-            green:
-              type: ["string", "null"]
-              description: >-
-                Canonical event id carrying the PASS; null == none.
-            strength:
-              type: string
-              enum: [confirmed, inferred]
-
-    VerificationEvidence:
-      type: object
-      additionalProperties: false
-      description: >-
-        NEW COMPONENT v0.0.7.1 (AMENDMENT 2026-12-03b): one carrier — the
-        event, WHERE the fact came from (source, R9 priority surface),
-        its structured exit_code when that source IS the exit code, the
-        link strength (C6/R11: id pairing == confirmed, name-FIFO ==
-        inferred), and the raw:// hop (§3 raw evidence reference).
-      required: [event_id, source, exit_code, strength, raw_ref, ts]
-      properties:
-        event_id:
-          type: string
-          pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
-          description: Canonical event carrying the observed fact.
-        source:
-          type: string
-          enum: [ok, exit_code, status, prose, summary]
-          description: >-
-            Which plane answered — status (live event metadata, collector
-            mapper mirror) / exit_code (structured raw-twin JSON) / ok
-            (payload plane) / prose (command observation or self-report) /
-            summary (AMENDMENT 2026-12-03c, v0.0.7.1 T3 rulings R14'+R15
-            additive enum append: a registered check-grammar hit on the
-            result's FULL twin text — the evidence that carries a
-            tier-3 `passed` verdict; execution completed alone never
-            establishes it — owner brief §3: running a test command does not
-            mean the tests passed).
-        exit_code:
-          type: ["integer", "null"]
-          description: >-
-            The twin's verbatim exit code for source exit_code; null for
-            every OTHER source (null == the carrier never carried one —
-            absence, never 0 and never a guess).
-        strength:
-          type: string
-          enum: [confirmed, inferred]
-        raw_ref:
-          type: string
-          description: source.raw_ref hop — reaches the verbatim raw twin (§3).
-        ts:
-          type: ["string", "null"]
-          description: Event occurred_at verbatim; null == clock not provided.
-
-    RelationEdge:
-      type: object
-      additionalProperties: false
-      description: >-
-        NEW COMPONENT v0.0.7.1 T3 (AMENDMENT 2026-12-03c, OWNER-approved
-        additive; design C3/R11; owner brief §4): ONE graded relation
-        between two identified things the run already ships — ends are
-        typed ids (run / worker / tool_call / activity / artifact /
-        verification), NEVER a new entity or a fabricated uuid. The
-        grading law is the whole point: `strength` confirmed == an
-        explicit id, parent/child session, source event or verifiable
-        reference carries the edge; inferred == same path, temporal
-        proximity, or name similarity — candidate-grade ONLY. `basis`
-        states the carrier or names the heuristic VERBATIM — it is the
-        audit trail, never filler. Ordering is derivation-deterministic
-        (kind rank, then a-end seq, then b-end seq).
-      required: [kind, a_type, a_id, b_type, b_id, strength, basis]
-      properties:
-        kind:
-          type: string
-          enum: [delegation, produced, verified-by, candidate]
-          description: >-
-            delegation == run/worker/spawn attribution; produced == an
-            artifact occurrence and its declaring tool_call; verified-by
-            == a verification record and chain-observed artifacts;
-            candidate == similarity/proximity-only pair worth showing,
-            asserting nothing.
-        a_type:
-          type: string
-          enum: [run, worker, tool_call, activity, artifact, verification]
-        a_id:
-          type: string
-          description: >-
-            Identity of the a-end: run_id / worker session id / canonical
-            event_id / derivation record id — the same identifiers the
-            other RunDetail faces already ship (R11: no new ids).
-        b_type:
-          type: string
-          enum: [run, worker, tool_call, activity, artifact, verification]
-        b_id:
-          type: string
-        strength:
-          type: string
-          enum: [confirmed, inferred]
-        basis:
-          type: string
-          minLength: 1
-          description: The carrier or the heuristic, in words (R11).
-
-    SddTaskEvidence:
-      type: object
-      additionalProperties: false
-      description: >-
-        NEW COMPONENT v0.0.8.1 T1 (AMENDMENT 2026-12-05, OWNER-approved
-        additive; design 2026-12-05-argus-v0081 §2.2, controller ruling
-        v0081-T1): the per-task SDD evidence record — the answer to
-        「Task N 號稱完成——支撐它的是哪個檔案哪一行、由哪個事件觀察到」.
-        `task_n` None == run-level evidence (identity header, plan-level
-        ruling rows, task-numberless script invocations). Ordering: the
-        run-level record first, tasks ascending. `status` law (design §1,
-        all-A owner rulings): mechanical == a registered script invocation
-        answered GREEN (structured exit_code == 0, else live-arm status
-        "ok" — owner ruling 1A: the call+result pairing IS the carrier,
-        the ledger append lives INSIDE the script); file-landed == at
-        least one line carried by an observed write/append on a contract
-        path; not_observed == claims only (self_reported NEVER promotes,
-        ADR-0002) or unanswered/red script runs only — 缺資料 != 通過.
-        Conflict law (ruling 4A): a prose claim and the ledger diverging
-        ship DUAL inside `lines`, each graded — no cause attribution.
-        Attribution law (ruling 2A): every entry counts in the run whose
-        events carry it.
-      required: [task_n, status, lines, script_runs]
-      properties:
-        task_n:
-          type: ["integer", "null"]
-          minimum: 0
-        status:
-          type: string
-          enum: [mechanical, file-landed, not_observed]
-        lines:
-          type: array
-          description: >-
-            Ledger-line observations, derivation-deterministic seq order.
-            A line seen on several channels dedups to its STRONGEST
-            observation (first occurrence wins on ties).
-          items:
-            $ref: '#/components/schemas/SddEvidenceLine'
-        script_runs:
-          type: array
-          description: >-
-            Registered SDD script invocations observed in the run's
-            command face, seq order — verbatim observations; `green`
-            null == the pairing never answered (absence, never a
-            default).
-          items:
-            $ref: '#/components/schemas/SddScriptRun'
-
-    SddEvidenceLine:
-      type: object
-      additionalProperties: false
-      description: >-
-        NEW COMPONENT v0.0.8.1 T1: ONE ledger-line observation. `kind` is
-        the registered grammar row (the 7 kinds of
-        argus/evidence_grammar.LEDGER_LINES); `text` is the VERBATIM
-        matched line (never an excerpt — §Full-Text law); `text_digest`
-        is its sha256 hex (stable cross-channel identity); `strength`
-        file-landed == carried by an observed write (channel 1) or
-        append-command byte (channel 2); claim-only == assistant prose
-        ONLY — never promoted. `path` is the contract path the carrier
-        names (null for prose claims); `event_id` + `raw_ref` are the
-        jump-to-Raw-Events anchors (no new ids, R11 discipline).
-      required: [kind, text, text_digest, strength, event_id]
-      properties:
-        kind:
-          type: string
-          enum: [task-complete, fix-round, ruling, parked, final-review,
-                 minor-deferred, ledger-identity]
-        text:
-          type: string
-        text_digest:
-          type: string
-          pattern: "^[0-9a-f]{64}$"
-        strength:
-          type: string
-          enum: [file-landed, claim-only]
-        path:
-          type: ["string", "null"]
-        event_id:
-          type: string
-        raw_ref:
-          type: string
-        ts:
-          type: ["string", "null"]
-
-    SddScriptRun:
-      type: object
-      additionalProperties: false
-      description: >-
-        NEW COMPONENT v0.0.8.1 T1: one observed invocation of a registered
-        SDD script (the 5 names of
-        argus/evidence_grammar.SDD_SCRIPTS — `task-done`, `task-brief`,
-        `task-start`, `review-package`, `sdd-workspace`). Mechanical
-        carrier iff `green` true (owner ruling 1A). `task_n` comes ONLY
-        from the command's task-number grammar — never a positional
-        guess. `result_event_id` null == the call was never answered.
-      required: [script, event_id, green]
-      properties:
-        script:
-          type: string
-          enum: [task-done, task-brief, task-start, review-package,
-                 sdd-workspace]
-        task_n:
-          type: ["integer", "null"]
-          minimum: 0
-        green:
-          type: ["boolean", "null"]
-          description: >-
-            true == exit_code 0 (or live-arm status "ok" when no
-            structured code exists); false == answered NOT-green; null ==
-            outcome never observed (absence, never a default).
-        exit_code:
-          type: ["integer", "null"]
-        event_id:
-          type: string
-        result_event_id:
-          type: ["string", "null"]
-        raw_ref:
-          type: string
-        ts:
-          type: ["string", "null"]
+                    description: Real tool-call count before the 500-row cap (honest-total field).
 
     TaskNode:
       type: object
@@ -1996,397 +1130,6 @@ components:
             source.raw_ref of the carrying event (iron law 3 pointer
             into the Raw Store) — the jump-off target for evidence
             inspection.
-
-    ReworkInstance:
-      type: object
-      additionalProperties: false
-      description: >-
-        NEW COMPONENT v0.0.9 K1 (AMENDMENT 2026-12-06, OWNER-approved
-        additive per the 12/06 instruction §3 + design §0 Rework row):
-        ONE observed rework instance — a recurrence supported by one
-        of the THREE deterministic signal lanes and NOTHING else
-        (semantic-pipeline §17). `linkage` grades the attempt link
-        with the R9 chain's OWN vocabulary: confirmed == the link is
-        an explicit recorded fact (command equality on one worker
-        stream; a landed ledger line; the rail law's phase-rank
-        decrease); inferred == the chain's similarity/cross arms
-        (target-token overlap, cross-stream command equality) —
-        visible, never counted as confirmed repetition (§3.4).
-        `resolution` states ONLY what a later observed fact said
-        (resolved/unresolved); key ABSENT == the answer was never
-        observed — never defaulted. No cause field can exist (§3.1
-        no-blame law).
-      required: [id, signal, linkage, target, attempt_count, first_seq,
-                 last_seq, attempts, evidence]
-      properties:
-        id:
-          type: string
-          pattern: '^rw-[0-9a-f]{12}$'
-          description: >-
-            Deterministic identity: sha1(run|signal|lane-key) — stable
-            across replays of the same batch, distinct per instance.
-        signal:
-          type: string
-          enum: [phase_regression, ledger_fix_round, verification_retry]
-          description: >-
-            The ONE deterministic signal that supports this instance
-            (argus/rework.py REWORK_SIGNALS).
-        linkage:
-          type: string
-          enum: [confirmed, inferred]
-          description: >-
-            The R9 chain's existing grade vocabulary, re-aimed at
-            attempt sequences (§17).
-        target:
-          type: object
-          additionalProperties: false
-          minProperties: 1
-          description: >-
-            WHAT was revisited, per lane: ledger_fix_round -> task_n;
-            phase_regression -> phases{from,to}; verification_retry ->
-            check/command (+tool where the call named one;
-            linked_from_command on a similarity-linked cross-target
-            chain). Identity fields ONLY — no display prose.
-          properties:
-            task_n:
-              type: integer
-              minimum: 0
-            phases:
-              type: object
-              additionalProperties: false
-              required: [from, to]
-              properties:
-                from:
-                  type: string
-                to:
-                  type: string
-            check:
-              type: string
-              enum: [build, lint, review, test]
-            command:
-              type: string
-            tool:
-              type: ["string", "null"]
-            linked_from_command:
-              type: string
-              description: >-
-                Lane 3 similarity arm: the DIFFERENT command whose
-                failed observation links into this sequence (the chain's
-                pool law — an observed command fact, never a paraphrase).
-        attempt_count:
-          type: integer
-          minimum: 1
-          description: >-
-            OBSERVED recurrences: landed fix-round lines (lane 1); to-
-            phase executions of the revisited phase (lane 2 — the rail
-            law's own unit); attempts in the sequence (lane 3). A COUNT
-            of observations, never a rate (§3.2: no denominator).
-        first_seq:
-          type: integer
-          minimum: 0
-        last_seq:
-          type: integer
-          minimum: 0
-        workers:
-          type: array
-          minItems: 1
-          items:
-            type: string
-          description: >-
-            Distinct worker streams seen on the attempts (sorted); root
-            stream under its run id (the trace law). ABSENT == every
-            attempt's trace was silent (never a guessed attribution).
-        resolution:
-          type: string
-          enum: [resolved, unresolved]
-          description: >-
-            What a LATER fact said: lane 1 == a landed task-complete
-            line for the SAME Task N after the last round; lane 2 ==
-            the to-phase's existing status fold done/failed (REWORK_-
-            PHASE_LAW — markers never establish status, only the
-            status projection is read); lane 3 == the sequence's LAST
-            answered outcome passed/failed. Key ABSENT == the outcome
-            was never stated by the facts (an unanswered last attempt
-            rides summary.unanswered_instance_ids, §3.2). NEVER
-            defaulted.
-        attempts:
-          type: array
-          minItems: 1
-          description: >-
-            The observed attempt SEQUENCE, chronological (seq, then
-            event_id) — deterministic under input shuffle and replay.
-          items:
-            $ref: '#/components/schemas/ReworkAttempt'
-        evidence:
-          type: array
-          minItems: 1
-          description: >-
-            The provenance hop union behind the sequence (every
-            carrying/answering event, deduped, seq order) — the jump-
-            off anchors for the Raw Events inspector (§3.3: each
-            attempt links to its underlying events).
-          items:
-            type: object
-            additionalProperties: false
-            required: [event_id, seq]
-            properties:
-              event_id:
-                type: string
-                pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
-              seq:
-                type: integer
-                minimum: 0
-              occurred_at:
-                type: string
-                description: >-
-                  Event clock verbatim where the carrier has one; ABSENT
-                  == no clock observed (Not observed, never null, never
-                  zero).
-              raw_ref:
-                type: string
-                description: >-
-                  source.raw_ref pointer into the Raw Store where the
-                  carrier exposes one; ABSENT == hop derived from a
-                  projection row without a twin ref of its own.
-
-    ReworkAttempt:
-      type: object
-      additionalProperties: false
-      description: >-
-        NEW COMPONENT v0.0.9 K1: ONE observed attempt inside a rework
-        instance — the event that executed/landed the revisited item,
-        its clock and worker WHERE CARRIED, plus the lane-specific
-        `detail`. `outcome` exists ONLY where a carrier ANSWERED (lane
-        3 verdicts: passed/failed/unanswered/not_observed — the chain's
-        own outcome vocabulary); lanes 1/2 attempts carry NO outcome
-        field: the underlying fact records a ROUND or an OCCURRENCE,
-        never a verdict, and absence renders as "Not observed", never a
-        guessed success (§3.3). `gap_ms` == elapsed whole milliseconds
-        since the PREVIOUS attempt's clock where BOTH parse and the
-        delta is non-negative (v0.0.8 V1 validity law mirrored; absent
-        == timing not observed).
-      required: [seq, event_id]
-      properties:
-        seq:
-          type: integer
-          minimum: 0
-          description: >-
-            The attempt carrier's canonical seq (fact-stream order —
-            the one ordering this face trusts).
-        event_id:
-          type: string
-          pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
-          description: >-
-            The attempt's carrying event — lane 3: the tool_call; lane
-            1: the write/append that landed the line; lane 2: the
-            marker observation.
-        raw_ref:
-          type: string
-        occurred_at:
-          type: string
-          description: >-
-            Attempt clock verbatim; ABSENT == no clock observed (Not
-            observed, never zero).
-        worker_id:
-          type: string
-          description: >-
-            The attempt's worker stream (trace law); ABSENT == never
-            attributed.
-        outcome:
-          type: string
-          enum: [passed, failed, unanswered, not_observed]
-          description: >-
-            Lane 3 only — the occurrence verdict in the chain's own
-            vocabulary: unanswered == the call has no answering carrier
-            (absence is not failure and not success, §3.2). ABSENT on
-            lanes whose fact states no verdict.
-        gap_ms:
-          type: integer
-          minimum: 0
-          description: >-
-            Elapsed ms since the previous attempt's clock (both
-            endpoints parsed, non-negative); ABSENT == timing not
-            observed or clock invalid (never zero-filled, never
-            negative).
-        detail:
-          type: object
-          additionalProperties: false
-          minProperties: 1
-          description: >-
-            The lane-specific observation, verbatim from the fact it
-            rides (never a paraphrase): lane 1 path/text_digest/
-            strength/round/of; lane 2 phase/skill/marker/ordinal/
-            phase_status; lane 3 check/command/tool/result_event_id.
-          properties:
-            path:
-              type: string
-            text_digest:
-              type: string
-            strength:
-              type: string
-              enum: [file-landed]
-              description: >-
-                Lane 1: landed ledger lines only — claim-only lines
-                are NEVER attempts (§3.1: prose is a claim, not proof).
-            round:
-              type: integer
-              minimum: 0
-              description: >-
-                The OBSERVED round number R of the landed fix-round
-                line (FIX_ROUND_RE group 1 — shape read, verdict-
-                content never interpreted).
-            of:
-              type: integer
-              minimum: 1
-            phase:
-              type: string
-            skill:
-              type: string
-            marker:
-              type: string
-              description: >-
-                Verbatim fingerprint hit (semantic-pipeline §Evidence).
-            ordinal:
-              type: integer
-              minimum: 1
-              description: >-
-                The descriptor's "Nth occurrence" fact (steps §5.2
-                repeats law).
-            phase_status:
-              type: string
-              enum: [done, failed, running, unknown, unobserved]
-              description: >-
-                The phase row's EXISTING fold (Roy amendment 1 — read,
-                never re-derived here).
-            check:
-              type: string
-              enum: [build, lint, review, test]
-            command:
-              type: string
-            tool:
-              type: ["string", "null"]
-            result_event_id:
-              type: string
-              description: >-
-                The answering tool_result of this occurrence (lane 3);
-                ABSENT == the call was never answered (the chain's own
-                pairing law) — the attempt rides outcome unanswered.
-
-    ReworkSummary:
-      type: object
-      additionalProperties: false
-      description: >-
-        NEW COMPONENT v0.0.9 K1: the run-level roll-up behind the
-        compact summary view (§3.3: summary first, expansion into
-        `instances`). COUNTS only — no rate, no denominator, no cause.
-        by_signal.phase_regression == the run's contribution to the
-        dashboard rework_count (the SAME order_notes summed — count
-        consistency is mutation-pinned, §3.4). The linkage split
-        states how much of the total is inferred.
-      required: [instances, by_signal, confirmed_n, inferred_n]
-      properties:
-        instances:
-          type: integer
-          minimum: 1
-          description: >-
-            Total observed rework instances of THIS run (==
-            len(instances)).
-        by_signal:
-          type: object
-          additionalProperties: false
-          required: [phase_regression, ledger_fix_round,
-                     verification_retry]
-          properties:
-            phase_regression:
-              type: integer
-              minimum: 0
-            ledger_fix_round:
-              type: integer
-              minimum: 0
-            verification_retry:
-              type: integer
-              minimum: 0
-        confirmed_n:
-          type: integer
-          minimum: 0
-        inferred_n:
-          type: integer
-          minimum: 0
-          description: >-
-            Weakly-LINKED sequences (§3.4: repeated activity that
-            could not be reliably linked stays inferred — never folded
-            into a confirmed count, never hidden).
-        unresolved_instance_ids:
-          type: array
-          minItems: 1
-          items:
-            type: string
-          description: >-
-            Instances whose LAST observed outcome fact is a failure
-            (resolution unresolved) — repeated attempts that remain
-            unresolved (§3.2). Present iff non-empty; absent == none
-            observed unresolved (NOT proof none exists).
-        unanswered_instance_ids:
-          type: array
-          minItems: 1
-          items:
-            type: string
-          description: >-
-            Instances whose last attempt was called but never answered
-            (outcome unanswered, no resolution fact) — the fourth
-            state, distinct from unresolved (§3.2). Present iff
-            non-empty.
-
-    StepLayer:
-      type: object
-      additionalProperties: false
-      description: >-
-        NEW COMPONENT v0.0.7.1 T3 (AMENDMENT 2026-12-03c, OWNER-approved
-        additive; brief §1 Stage→Step→Activity, design C9): one rendered
-        descriptor step inside a phase row. `step_id`/`title` are the
-        SKILL_STEPS descriptor's OWN row identity (frozen adapter table —
-        provenance-marked, never invented at read time); `status` is
-        EVENT-derived ONLY: done == run ended + every owning worker done
-        + >=1 evidence event for EVERY cited evidence class of the step
-        (marker count != completion count); unobserved == nothing observable was
-        observed for the row (or the step is internal by descriptor
-        definition, observable:False — a display state, never a claim);
-        unknown == partial evidence or an unfinished/ambiguous owner
-        fold — never guessed, never defaulted to done. `evidence` lists
-        the canonical event ids observed for the row's classes inside
-        the instance window(s) — the Activity layer of the step, and
-        the raw hops a UI drawer reaches through.
-      required: [step_id, title, status, evidence]
-      properties:
-        step_id:
-          type: string
-          pattern: '^[^:]+:\d+$'
-          description: Descriptor row identity (skill:N, table-frozen).
-        title:
-          type: string
-          description: Descriptor row title verbatim (SKILL.md wording).
-        status:
-          type: string
-          enum: [done, failed, running, unknown, unobserved]
-        observable:
-          type: boolean
-          description: >-
-            OPTIONAL additive v0.0.7.1 T4 (brief §1 Step layer, Review
-            Focus 5): the descriptor's OWN fact — false == the step is
-            internal by definition (observable:False in the adapter
-            table), so no event surface can evidence it; consumers
-            render "internal step — the source does not record it by design", never an
-            unobserved-lookalike. Absent == pre-amendment row (treat as
-            observable); required list UNCHANGED (R7).
-        evidence:
-          type: array
-          description: >-
-            Observed evidence events (seq order); EMPTY == nothing
-            observed for this row — never an inference of success from
-            an empty list, never invented ids.
-          items:
-            type: string
-            pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
 
     ProfileMeta:
       type: object
@@ -2588,203 +1331,34 @@ components:
         kind:
           $ref: '#/components/schemas/EventKind'
 
-    InterpretationRecord:
-      type: object
-      additionalProperties: false
-      description: >-
-        One versioned interpretation record of the Interpretation Store —
-        field table authoritative in contracts/semantic-pipeline.md §Record
-        (ADR-0001). Append-only: re-adjudication adds a record linked via
-        supersedes; records are never mutated in place (§Revision).
-      required: [interpretation_id, run_id, methodology, dev_activity, evidence, supersedes, produced_by, created_at]
-      properties:
-        interpretation_id:
-          type: string
-          pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
-          description: Record primary key — UUIDv7, same mint as event ids (reliability-spec §ID).
-        run_id:
-          type: string
-          description: The interpreted run.
-        methodology:
-          type: ["string", "null"]
-          description: >-
-            Adapter id or null (projected as "unrecognized" —
-            semantic-pipeline §Resolution). Open string value space
-            (ADR-0003 §1); null here, never in the RunSummary/RunDetail
-            projection.
-        dev_activity:
-          type: ["boolean", "null"]
-          description: Whether development activity was observed (semantic-pipeline §Dev-Activity).
-        recognition:
-          type: ["string", "null"]
-          enum: [recognized, insufficient-evidence, unrecognized, unknown, ambiguous, null]
-          description: >-
-            AMENDMENT 2026-12-02 (v0.0.6), OWNER-approved additive
-            (semantic-pipeline §Recognition; stored column added by the
-            v0.0.6 migration): the append-time observational-completeness
-            judgment. null == pre-v0.0.6 row (legacy NULL; the read face
-            derives the ladder live for presentation and never rewrites —
-            §Recognition backfill rule). OPTIONAL field: NOT in `required`,
-            old records without the key stay valid. AMENDMENT 2026-12-03
-            (v0.0.7.1 T1, OWNER-approved additive; design C4/R13): `ambiguous`
-            appended — >=2 registered adapters carry STRONG-tier evidence in
-            one run, so no single-methodology attribution is claimed; a
-            stored v0.0.7-and-earlier value can NEVER be ambiguous (additive
-            fifth value only).
-        evidence:
-          type: array
-          description: Deterministic evidence entries — the only two kinds, no confidence scores (ADR-0002).
-          items:
-            type: object
-            additionalProperties: false
-            required: [type, ref, value]
-            properties:
-              type:
-                type: string
-                enum: [fingerprint, declared]
-              ref:
-                type: string
-                description: Canonical event_id of the fingerprint hit, or "config://declared" for user declarations.
-              value:
-                type: string
-                description: The matched marker string, or the declared methodology name.
-        supersedes:
-          type: ["string", "null"]
-          description: Previous record id in the identification-history chain; null for the first version.
-        produced_by:
-          type: string
-          description: Component that produced this record (normalizer / adapter / user-declaration).
-        created_at:
-          type: string
-          format: date-time
-          description: UTC wall clock of record creation.
-
-    InterpretationResponse:
-      type: object
-      additionalProperties: false
-      description: >-
-        GET /api/v1/runs/{run_id}/interpretation payload — latest record
-        plus the full revision chain (semantic-pipeline §Revision).
-      required: [current, history]
-      properties:
-        current:
-          description: Latest record of the supersedes chain; null when the run has no interpretation record yet.
-          oneOf:
-            - $ref: '#/components/schemas/InterpretationRecord'
-            - type: "null"
-        history:
-          type: array
-          items:
-            $ref: '#/components/schemas/InterpretationRecord'
-          description: All records ascending by created_at — every judgment and its basis stays queryable.
-
     StatsResponse:
       type: object
       additionalProperties: false
       description: >-
-        GET /api/v1/stats payload — design spec §3 pinned shape (v0.0.4
-        additive amendment, OWNER approved 2026-12-01). Honest aggregate:
-        nulls where nothing is computable, true 0 on an empty store, never
-        dressed (v0.0.3.1 missing-field -> "Not available" discipline).
-        v0.0.7.1 T5 ADDITIVE amendment (plan §5, brief §5): the analytics
-        base — verification rollup, rework count, tool-call count, step
-        durations, per-metric denominators, token/cost as absent-with-
-        reason. EVERY key below is optional (required list untouched, R7
-        convention): a pre-v0.0.7.1 server omits them and clients render
-        "Not available" — an absent fact is never 0. Cost (binding for
-        clients): computing these runs the RunDetail derivation over the
-        WHOLE corpus (one bounded raw sweep per run, zero second sweep) —
-        same face, refetch ONLY on the list-invalidate cadence.
-        v0.0.8 T2 ADDITIVE deepening (plan Task 2): SIX more OPTIONAL
-        faces — by_tool / worker_perf / failure_facets / bottleneck /
-        trends / tokens — pure read-time derivation over the SAME single
-        sweep (required list STILL untouched, additionalProperties false
-        stays on, zero new raw reads). TWIN SELECTION LAW for tokens/
-        trends (F-T1-R2, declared): a run can carry TWO run_status facts
-        (the live arm pushes none, the import/reconcile arm backfills
-        usage); stats reads the LAST-BY-SEQ usage-CARRYING fact exactly
-        ONCE per run — a usage-less twin never erases it and nothing
-        double-counts. Import-first + late-grown usage keeps its STORED
-        (possibly stale) present value and a re-import of that store
-        rejects forever under the first-arrival door law — re-import is
-        NOT the full backfill door for that case; restated in the v0.0.8
-        CHANGELOG entry (T6 obligation).
-      required: [totals, by_methodology, duration, window, synthetic_datasets]
+        GET /api/v1/stats payload — the whole-corpus aggregate (12/12
+        全砍 shape): honest totals/by_status + duration (+invalid_n) +
+        window + the synthetic-dataset probe + tool_calls_total + the
+        T2 analytics faces (by_tool / worker_perf / trends / tokens) +
+        per-metric honesty denominators (missing). EVERY face is a
+        pure read-time derivation over ONE bounded sweep per run
+        (query.stats_view, zero second sweep); required list = the
+        four faces every server ships. The verification/rework/
+        failure_facets/bottleneck/by_methodology/avg_step_duration
+        faces are CUT (the interpretation-record plane is gone —
+        Roy 12/12 全砍) — absent keys, never null/empty degradation.
+        nulls where nothing is computable, true 0 on an empty store,
+        never dressed: an absent fact is never 0 ("Not available"
+        discipline). Cost (binding for clients): refetch ONLY on the
+        list-invalidate cadence.
+      required: [totals, duration, window, synthetic_datasets]
       properties:
-        runs_with_verification:
-          type: integer
-          minimum: 0
-          description: >-
-            Runs carrying >= 1 derived Verification record (C7: derivation
-            is gate-free — unrecognized runs count too). Denominator is
-            totals.runs; the complement is an evidence GAP, never a pass.
-            Self-reported-only runs COUNT HERE (their records are
-            status not_observed) — claim != verification evidence (wording law).
-        verification:
-          type: object
-          additionalProperties: false
-          description: >-
-            Verification RECORD counts by status, whole corpus. Every
-            status key is a count of RECORDS (not runs); sum(all five) ==
-            records_total. self_reported is the flag-carve of the same
-            records (backend law: they are always inside not_observed).
-          properties:
-            passed:
-              type: integer
-              minimum: 0
-              description: traceable success-result evidence (R14' tier law).
-            failed:
-              type: integer
-              minimum: 0
-              description: traceable failure evidence — outranks all in UI rollups.
-            partial:
-              type: integer
-              minimum: 0
-            not_observed:
-              type: integer
-              minimum: 0
-              description: >-
-                no sufficient evidence; NOT a pass and NOT a fail (unknown
-                != 0 law). Carries every self_reported row by backend law.
-            not_applicable:
-              type: integer
-              minimum: 0
-            records_total:
-              type: integer
-              minimum: 0
-            self_reported:
-              type: integer
-              minimum: 0
-              description: >-
-                honesty carve: Agent-claimed rows — never counted toward
-                passed/failed in ANY surface.
-        rework_count:
-          type: integer
-          minimum: 0
-          description: >-
-            sum of steps-projection order_notes (phase-rank decreases —
-            retry/rework COUNT; cause never named, rail semantics law).
-            Denominator missing.rework_count.n == runs whose methodology
-            resolves to a registered descriptor; other runs contribute
-            NEITHER count nor gap claim.
         tool_calls_total:
           type: integer
           minimum: 0
           description: >-
             canonical tool_call EVENTS across the corpus (a call without
             a result still counts — the call happening IS the observed
-            fact; its outcome lives in verification, not here).
-        avg_step_duration_ms:
-          type: ["number", "null"]
-          minimum: 0
-          description: >-
-            Arithmetic mean over descriptor STEP ROWS of (max - min)
-            evidence-event timestamps — observable rows with >= 1 parseable
-            clock only; descriptor-internal (observable:false) rows are
-            NOT-APPLICABLE and excluded from BOTH n and missing_n. null
-            when nothing measurable. NOT a completion claim: a duration
-            says the step's evidence events spanned a span of time
-            (marker count != completion count law).
+            fact).
         missing:
           type: object
           additionalProperties:
@@ -2815,8 +1389,7 @@ components:
                   "Source provided no token or cost data."),
           description: >-
             The denominators map — keys: run_duration_ms,
-            step_duration_ms, rework_count, tool_calls_total,
-            verification_records, token, cost.
+            tool_calls_total, token, cost.
         totals:
           type: object
           additionalProperties: false
@@ -2830,7 +1403,7 @@ components:
               additionalProperties: false
               required: [done, running, failed, unknown]
               description: >-
-                trace.py 4-value run-status projection (storage-policy §5);
+                4-value run-status projection (storage-policy §5);
                 the sum MUST equal totals.runs. §3 lists done|running|failed
                 — the explicit unknown bucket is honesty (runs whose status
                 was never terminated/known must not vanish), not scope.
@@ -2847,19 +1420,6 @@ components:
                 unknown:
                   type: integer
                   minimum: 0
-        by_methodology:
-          type: object
-          additionalProperties:
-            type: integer
-            minimum: 0
-          description: >-
-            §3 key grammar: registered methodology adapter ids (e.g.
-            "superpowers"), "declared:<name>" for runs whose LATEST
-            interpretation record stays silent on methodology but carries
-            declared evidence, and "unrecognized". Counted from the latest
-            record of each run's supersedes chain only — a superseded record
-            never double-counts. The sum MUST equal totals.runs; keys appear
-            only with count >= 1.
         duration:
           type: object
           additionalProperties: false
@@ -2924,7 +1484,7 @@ components:
           type: array
           description: >-
             v0.0.8 T2 ADDITIVE — per-tool roll-up over the whole corpus.
-            Pairing reuses the trace.py name-FIFO discipline (tool_call ->
+            Pairing reuses the name-FIFO discipline (tool_call ->
             tool_result of the SAME name within the SAME worker stream —
             never a seq-adjacency assumption; streams never cross). calls
             counts EVERY call; ok_n/fail_n count only calls a result
@@ -2981,97 +1541,6 @@ components:
               avg_ms:
                 type: ["number", "null"]
                 minimum: 0
-        failure_facets:
-          type: object
-          additionalProperties: false
-          required: [exit_code_hist, failed_verifications, by_stage_kind]
-          description: >-
-            v0.0.8 T2 ADDITIVE — COUNTS and DISTRIBUTIONS only; ruling
-            4A forbids ANY cause vocabulary here (the failure REASON
-            lives nowhere in stats — only observed outcome facts).
-            exit_code_hist: result-EVENT count per structured exit_code
-            value (one count per observation — the same result event
-            re-quoted by several verification records counts ONCE);
-            failed_verifications: verification RECORDS with status
-            failed (same number as verification.failed — pointer, not a
-            second derivation); by_stage_kind: stage_marker event count
-            per stage_kind fact observed (keys appear only with count
-            >= 1 — an empty map == no stage_marker facts, honest absence).
-          properties:
-            exit_code_hist:
-              type: object
-              additionalProperties:
-                type: integer
-                minimum: 0
-            failed_verifications:
-              type: integer
-              minimum: 0
-            by_stage_kind:
-              type: object
-              additionalProperties:
-                type: integer
-                minimum: 0
-        bottleneck:
-          type: object
-          additionalProperties: false
-          required: [slowest_stage_p50, slowest_tool, rework_hotspots]
-          description: >-
-            v0.0.8 T2 ADDITIVE — pure timing/count derivations over the
-            populations the other faces already expose (same p50 law
-            everywhere; ties resolve by sorted id/name). null == nothing
-            measurable, never a fake slowest. rework_hotspots counts the
-            steps-projection order_notes (phase-rank decreases) per
-            (from_phase, to_phase) pair — a hotspot COUNT; no cause, no
-            causal claim (rail semantics law, ruling 4A).
-          properties:
-            slowest_stage_p50:
-              description: >-
-                Descriptor STEP with the highest per-step p50 over the
-                SAME measurable step rows avg_step_duration_ms reads
-                (both null together — one population, two views).
-              oneOf:
-                - type: object
-                  additionalProperties: false
-                  required: [step_id, p50_ms]
-                  properties:
-                    step_id:
-                      type: string
-                    p50_ms:
-                      type: integer
-                      minimum: 0
-                - type: "null"
-            slowest_tool:
-              description: >-
-                by_tool row with the highest p50_ms (name tiebreak,
-                sorted); null when no tool latency is measurable.
-              oneOf:
-                - type: object
-                  additionalProperties: false
-                  required: [name, p50_ms]
-                  properties:
-                    name:
-                      type: string
-                    p50_ms:
-                      type: integer
-                      minimum: 0
-                - type: "null"
-            rework_hotspots:
-              type: array
-              items:
-                type: object
-                additionalProperties: false
-                required: [from_phase, to_phase, rework_n]
-                properties:
-                  from_phase:
-                    type: string
-                  to_phase:
-                    type: string
-                  rework_n:
-                    type: integer
-                    minimum: 1
-              description: >-
-                Sorted by rework_n DESC, then from_phase, then to_phase
-                (deterministic under any iteration order).
         trends:
           type: object
           additionalProperties: false

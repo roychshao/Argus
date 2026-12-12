@@ -1,22 +1,21 @@
 #!/usr/bin/env python3
-"""Argus v0.0.10 M2 — the WIRE GOLDEN harness (knife M2 acceptance, §4.3).
+"""Argus v0.0.11 — the WIRE GOLDEN harness (12/12 全砍 REGENERATION).
 
-Runs the FULL read API over one fixed corpus through the REAL doors
-(/ingest origin=live + a registered fakeflow carrier), dumps every
-response's exact wire bytes per request, and writes a SHA-256 manifest.
-The golden acceptance = the BEFORE tree (pre-port branch tip) and the
-AFTER tree (port tip) produce a byte-equal manifest over the SAME corpus
-fixtures (migration doc §3 M-1; owner ruling 12/07 "把 superpowers 做出來
-再跟原版對照"). No shadow dual mechanism is invented: this harness is
-evidence, not shipped code.
+Runs the FULL read API over the fixed synthetic corpus through the REAL
+door (/ingest origin=live), dumps every response's exact wire bytes per
+request, and writes a SHA-256 manifest.
+
+12/12 全砍 (Roy ruling): the wire CHANGED — the methodology/recognition/
+interpretation faces are CUT (no registry, no fingerprints, no
+/interpretation endpoint, no methodology filter). The committed golden
+pin (docs/evidence/v0104-profilespec/golden-run/GOLDEN.sha256) is
+RE-PINNED with this harness's run; the old 1f41b393… digest is dead.
 
 Determinism law:
   * all corpus events arrive through the live door with FIXED event_ids
-    (the sdd_home fixture streams + the inlined trap stream below), so no
-    uuid7 ids ride the wire;
-  * the ONE volatile field on the read plane is an interpretation
-    revision's ``created_at`` (wall clock at scan time): scrubbed to a
-    constant placeholder on BOTH sides, identically.
+    (the sdd_home fixture streams), so no uuid7 ids ride the wire;
+  * the read plane has NO volatile field anymore (the interpretation
+    revision's wall-clock created_at left with the cut) — no scrubbing.
 
 Usage:
   python3 golden_wire.py --root <repo-root> --out <dir>
@@ -27,31 +26,6 @@ import json
 import sys
 import tempfile
 from pathlib import Path
-
-SCRUB = "<SCRUBBED-CREATED-AT>"
-SCRUB_ID = "<SCRUBBED-INTERPRETATION-ID>"
-
-
-def _scrub(x):
-    if isinstance(x, dict):
-        return {k: (SCRUB if k == "created_at"
-                    else SCRUB_ID if k == "interpretation_id"
-                    else _scrub(v))
-                for k, v in x.items()}
-    if isinstance(x, list):
-        return [_scrub(v) for v in x]
-    return x
-
-
-def _fixed_ids(n, seed):
-    """Deterministic UUIDv7-shaped constants (fixed ms + keyed hash, never
-    uuid-at-call-time)."""
-    ts = format(1764460800000, "012x")          # fixed instant
-    out = []
-    for i in range(n):
-        h = hashlib.sha256(f"{seed}:{i}".encode()).hexdigest()
-        out.append(f"{ts[:8]}-{ts[8:12]}-7{h[:3]}-a{h[3:6]}-{h[6:18]}")
-    return out
 
 
 def build_client(root):
@@ -66,28 +40,11 @@ def build_client(root):
     return TestClient(app), store
 
 
-def register_fakeflow(root):
-    """The fakeflow carrier, registered EXACTLY as
-    tests/fixtures/fakemethodology does (live-only runtime, fingerprint
-    slice only — NO profile: the no-grammar-inheritance default)."""
-    import re
-    from argus.backend import runtimes_registry
-    from pathlib import Path as _P
-    spec = runtimes_registry.RuntimeSpec(
-        runtime_id="fakemethodsource",
-        canonicalize=lambda raw: [],
-        read=None,
-        row_order=lambda raw: (0, 0.0, ""),
-        warn=lambda m: None,
-        maps_dir=_P(root) / "tests" / "fixtures" / "fakemethodology" / "maps",
-        mapping_version="fakeflow-v1",
-        fingerprints={"fakeflow": re.compile(r"fakeflow:[a-z]+")},
-        reader_hint="golden_wire.py (synthetic, evidence-only)",
-    )
-    runtimes_registry.register(spec)
-
-
 def seed(root, client):
+    """The fixed corpus: the sdd_home synthetic streams (fixed event_ids,
+    deterministic ingest order). 12/12 全砍: the fakeflow trap corpus is
+    CUT with the identification plane — the trap pinned methodology
+    NON-inheritance, a concept that no longer exists."""
     streams = json.loads((Path(root) / "fixtures" / "synthetic"
                           / "sdd_home" / "streams.json").read_text())[
         "streams"]
@@ -95,53 +52,16 @@ def seed(root, client):
         r = client.post("/ingest", json={"events": streams[fam],
                                          "origin": "live"})
         assert r.status_code == 200, (fam, r.text)
-    # ---- the trap corpus (fakeflow-tagged run carrying superpowers
-    # ---- contract bytes): fixed ids, live door, no superpowers marker.
-    ids = _fixed_ids(4, "argus-v010-m2-golden-trap")
-    trap = [
-        {"event_id": ids[0], "occurred_at": "2026-11-30T02:00:00+00:00",
-         "source": {"runtime": "fakemethodsource", "native_id": "g01",
-                    "native_type": "message",
-                    "raw_ref": f"raw://live/{ids[0]}"},
-         "trace": {"run_id": "golden-trap"}, "seq": 0, "kind": "run_started",
-         "payload": {"title": "golden trap — foreign tag, sp bytes"}},
-        {"event_id": ids[1], "occurred_at": "2026-11-30T02:00:01+00:00",
-         "source": {"runtime": "fakemethodsource", "native_id": "g02",
-                    "native_type": "message",
-                    "raw_ref": f"raw://live/{ids[1]}"},
-         "trace": {"run_id": "golden-trap"}, "seq": 1, "kind": "tool_call",
-         "payload": {"name": "skill_view",
-                     "args_excerpt": '{"name": "fakeflow:plan"}'}},
-        {"event_id": ids[2], "occurred_at": "2026-11-30T02:00:02+00:00",
-         "source": {"runtime": "fakemethodsource", "native_id": "g03",
-                    "native_type": "message",
-                    "raw_ref": f"raw://live/{ids[2]}"},
-         "trace": {"run_id": "golden-trap"}, "seq": 2, "kind": "tool_call",
-         "payload": {"name": "write_file",
-                     "args_excerpt": json.dumps(
-                         {"path": ".superpowers/sdd/t1/progress.md",
-                          "content": "Task 1: complete (commits a..b, "
-                                     "review clean)."})}},
-        {"event_id": ids[3], "occurred_at": "2026-11-30T02:00:03+00:00",
-         "source": {"runtime": "fakemethodsource", "native_id": "g04",
-                    "native_type": "message",
-                    "raw_ref": f"raw://live/{ids[3]}"},
-         "trace": {"run_id": "golden-trap"}, "seq": 3, "kind": "run_status",
-         "payload": {"status": "done"}},
-    ]
-    r = client.post("/ingest", json={"events": trap, "origin": "live"})
-    assert r.status_code == 200, r.text
 
 
 def requests_seq(root, client):
     """The endpoint sweep: (label, path) in deterministic order, covering
-    EVERY wire face the corpus can produce (runs list + filters + keyset
-    paging, per-run detail/events/interpretation, stats, instance)."""
+    EVERY surviving wire face (runs list + status filter + keyset paging,
+    per-run detail/events, stats, instance). 12/12 全砍: the methodology
+    filters and the /interpretation leg are CUT with the read-plane
+    identification faces."""
     calls = [("instance", "/api/v1/instance"),
              ("runs", "/api/v1/runs"),
-             ("runs-methodology-superpowers",
-              "/api/v1/runs?methodology=superpowers"),
-             ("runs-methodology-fakeflow", "/api/v1/runs?methodology=fakeflow"),
              ("runs-status-done", "/api/v1/runs?status=done"),
              ("stats", "/api/v1/stats")]
     # full runs roster via keyset paging (limit=1), deterministic order
@@ -157,8 +77,6 @@ def requests_seq(root, client):
         calls.append((label, path))
     for run_id in sorted(all_runs):
         calls.append((f"run-{run_id}", f"/api/v1/runs/{run_id}"))
-        calls.append((f"interp-{run_id}",
-                      f"/api/v1/runs/{run_id}/interpretation"))
         for i, (label, path) in enumerate(_paged_walk(
                 client, f"/api/v1/runs/{run_id}/events?limit=5", "ev")):
             calls.append((f"evts-{run_id}-{i:02d}", path))
@@ -190,13 +108,12 @@ def main():
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     client, store = build_client(root)
-    register_fakeflow(root)
     seed(root, client)
     manifest = {}
     for label, path in requests_seq(root, client):
         r = client.get(path)
         assert r.status_code == 200, (path, r.status_code)
-        body = json.dumps(_scrub(r.json()), sort_keys=True,
+        body = json.dumps(r.json(), sort_keys=True,
                           ensure_ascii=False).encode("utf-8")
         (out / f"{label}.json").write_bytes(body)
         manifest[label] = hashlib.sha256(body).hexdigest()

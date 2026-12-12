@@ -2,44 +2,40 @@
 dark-proof leg (docs/architecture/profile-specification-v1.md §6-E1 / §5.3 /
 §9-K3; Roy 12/12 ruling).
 
-The knife law this file enforces:
+The knife law this file enforces (12/12 全砍 rewritten):
 
   * E1 CARRIER — ``argus/backend/profile_files.py`` is a NON-LEAF backend
     module that reads a profile ``.toml`` with stdlib ``tomllib`` and runs it
-    through the EXISTING ``validate()``/``register()`` door; the profiles leaf
-    (``argus/profiles/``) is ZERO-CHANGED (葉目錄零改) so the stdlib-only AST
-    pin (tests/test_v0081_evidence.py) stays untouched;
+    through the EXISTING ``validate()`` door; the profiles leaf
+    (``argus/profiles/``) carries NO tomllib edge (stdlib-only AST pin);
+  * ZERO SIDE EFFECTS — the registration/freeze machinery is CUT (Roy
+    12/12): ``load_profile_file`` validates and returns; it mutates NO
+    in-memory table and writes NO file. The leaf exposes no PROFILES /
+    register / get surface at all. The import-profile tool STORES the
+    source bytes VERBATIM at ``$ARGUS_DATA/profiles/<id>.toml``; the read
+    plane (query.py) projects the declared faces from the stored dir;
   * SINGLE SOURCE — the loader builds NO second value-domain table: every
     value domain is whatever ``argus.profiles.validate`` already reads from
     ``argus/profiles/domains.py:FIELD_DOMAINS`` (§6.1). The negative cases
     below (a bad ``stability`` enum, a bad edge ``kind``) are reds raised by
     that single-source door, not by the loader;
-  * TWO STATES ONLY (Roy 12/12) — a profile is parseable+presentable or not.
-    NO stability/candidate/promotion gate is built around
-    ``MetaBlock.stability`` (the field + STABILITIES stay, v0.0.10 現物); the
-    loader/classifier wire NO recognition logic (recorded, not bypassed);
-  * import-profile CLI — ``argus import-profile <file.toml>`` (offline, same
-    family as ``python -m argus.backend.importer``; NO HTTP endpoint, §5.3)
-    stores the source bytes VERBATIM at ``$ARGUS_DATA/profiles/<id>.toml``
-    (missing dir = empty set, §5 precedent);
-  * DARK PROOF (§9-K3) — while the profiles dir is empty (no v2 profile
-    exists) the wire golden digest is BYTE-EQUAL to the committed pin
-    (``1f41b393…``): K3 changes no read-plane behaviour.
+  * TWO STATES ONLY (Roy 12/12) — a profile is parseable+presentable or
+    not. NO stability/candidate/promotion gate is built around
+    ``MetaBlock.stability``: a development-stability file loads and
+    validates exactly like a stable one;
+  * TWO BLOCKS ONLY — 12/12 全砍: identity/grammar/conformance/gating are
+    CUT. The legal top-level tables are ``meta`` + ``workflow``; a file
+    carrying a ``[grammar]`` (or any other) table is refused at the door;
+  * import-profile CLI — ``argus import-profile <file.toml>`` (offline;
+    NO HTTP endpoint, §5.3) stores the source bytes VERBATIM (missing dir =
+    empty set, §5 precedent);
+  * DARK PROOF (§9-K3) — while the profiles dir is empty (no declared
+    profile exists) the declared wire faces stay ABSENT. The golden digest
+    moves with the 全砍 wire cut (the wire CHANGED — Roy authorized); the
+    committed pin is RE-PINNED with the regenerated harness run.
 
-RECORDED gap / interpretation (recorded, not bypassed):
-  * The §8 normative example's ``identity.fingerprints`` rows carry ``id`` /
-    ``source`` / ``proof`` keys, but the v1 registration roster
-    (``profiles/__init__.py`` ``_ROW_SLOTS["identity"]["fingerprints"]`` =
-    pattern/cite + event_scope) does NOT allow them — so the §8 example as a
-    WHOLE is refused at the current door. K3 must not touch the leaf
-    (葉目錄零改) and must not build recognition logic (``proof[]`` is the
-    §10-E/S6 recognition-adjacent evidence law), so the roster is NOT
-    extended here. The loader parses the §8 STRUCTURE (meta + workflow +
-    grammar …); the positive cases below use roster-conforming rows. The
-    identity gap is registered for a later knife that owns the identity plane.
-
-Registration hygiene mirrors the M1/M2/K2 suites: every registration is torn
-down (``clean_table``).
+Registration hygiene: N/A — there is no table anymore (the mechanism left
+with the 全砍; the leaf is a pure declaration vocabulary).
 """
 import os
 import subprocess
@@ -54,17 +50,10 @@ from argus.backend import profile_files as PF
 
 ROOT = Path(__file__).resolve().parents[1]
 
-#: the committed wire-golden pin the dark leg must reproduce byte-for-byte.
+#: the committed wire-golden pin the dark leg must reproduce byte-for-byte
+#: (RE-PINNED with the 全砍 wire cut — docs/evidence/v0104-profilespec).
 GOLDEN_PIN = ROOT / "docs" / "evidence" / "v0104-profilespec" / "golden-run" / "GOLDEN.sha256"
 GOLDEN_HARNESS = ROOT / "docs" / "evidence" / "v010-m2" / "golden_wire.py"
-
-
-@pytest.fixture
-def clean_table():
-    before = dict(P.PROFILES)
-    yield
-    P.PROFILES.clear()
-    P.PROFILES.update(before)
 
 
 def _write(tmp_path, text, name="profile.toml"):
@@ -73,9 +62,11 @@ def _write(tmp_path, text, name="profile.toml"):
     return p
 
 
-# A roster-conforming v2 profile mirroring the §8 structure (meta + workflow
-# + grammar; the workflow's refs resolve against the id-carrying grammar
-# rows). NO identity block — its §8 rows hit the recorded roster gap above.
+# A two-block v2 profile (meta + workflow ONLY — grammar is CUT) that passes
+# validate()/L1-L10 at the door: task nodes, a sequential chain, event-carries
+# artifacts (the open observation-side kind), quality rows, roles, completion.
+# NO gate node: gates ride check_ref, and every check:-family ref is unresolvable
+# post-全砍 (the grammar rows are gone) — a gate is undeclarable, recorded.
 VALID_TOML = """
 [meta]
 version = 2
@@ -85,26 +76,11 @@ description = "K3 loader probe — a minimal v2 profile."
 purpose = "驗證 TOML 載入門"
 applicability = ["驗證載入"]
 groups = ["meta"]
+reserved_groups = ["deliverables"]
 
 [meta.provenance]
 generated_by = "hand-ported"
 approved_by = ["2026-12-12: K3 載入門裁決"]
-
-[grammar]
-version = 1
-
-[[grammar.lines]]
-id = "ledger-lines"
-kind = "task-complete"
-pattern = "Task complete"
-cite = "k3-test"
-
-[[grammar.checks]]
-id = "review-verdict"
-check = "review"
-tool = "ledger"
-pattern = "verdict"
-cite = "k3-test"
 
 [workflow]
 version = 2
@@ -117,12 +93,11 @@ id = "implement"
 done_when = ["artifact:ledger"]
 
 [[workflow.nodes]]
-id = "review-gate"
-kind = "gate"
-check_ref = ["check:review-verdict"]
+id = "review"
 
 [[workflow.nodes]]
 id = "finish"
+done_when = ["artifact:blade-commit"]
 
 [[workflow.edges]]
 from = "design"
@@ -131,42 +106,40 @@ kind = "sequential"
 
 [[workflow.edges]]
 from = "implement"
-to = "review-gate"
+to = "review"
 kind = "sequential"
 
 [[workflow.edges]]
-from = "review-gate"
+from = "review"
 to = "finish"
 kind = "sequential"
-on = "pass"
-
-[[workflow.edges]]
-from = "review-gate"
-to = "implement"
-kind = "retry"
-on = "fail"
 
 [[workflow.artifacts]]
 id = "ledger"
 node = "implement"
 requiredness = "required"
-carries = { kind = "line", ref = "ledger-lines" }
+carries = { kind = "event", ref = "task-complete" }
+
+[[workflow.artifacts]]
+id = "blade-commit"
+node = "finish"
+requiredness = "required"
+carries = { kind = "event", ref = "commit-created" }
 
 [[workflow.quality]]
 id = "gold-law"
 statement = "gold 絕不規則自輸出"
-enforced_by = "check:review-verdict"
 
 [[workflow.roles]]
 role = "implementer"
-tools = ["terminal"]
+tools = ["terminal", "patch", "write_file"]
 
 [workflow.completion]
-requires = ["artifact:ledger"]
+requires = ["artifact:ledger", "artifact:blade-commit"]
 """
 
 
-# ============================== 1. loader positive (parse→validate→register) ==
+# ============================== 1. loader positive (parse→validate→return) ==
 
 def test_load_valid_toml_validates(tmp_path):
     prof = PF.load_profile_file(_write(tmp_path, VALID_TOML))
@@ -181,33 +154,39 @@ def test_load_valid_toml_maps_every_block(tmp_path):
     assert prof.meta.version == 2
     assert prof.meta.description and prof.meta.purpose
     assert prof.meta.applicability and prof.meta.groups
+    assert prof.meta.reserved_groups == ("deliverables",)
     assert prof.meta.provenance["generated_by"] == "hand-ported"
     # workflow v2 graph slots land as tuples of row dicts
     assert len(prof.workflow.nodes) == 4
-    assert len(prof.workflow.edges) == 4
+    assert len(prof.workflow.edges) == 3
     assert prof.workflow.artifacts and prof.workflow.quality
     assert prof.workflow.roles and prof.workflow.completion
-    # grammar rows land (the L8 referenceability anchors)
-    assert prof.grammar.lines and prof.grammar.checks
+    # 12/12 全砍: the Profile carries meta + workflow ONLY — no grammar
+    assert not hasattr(prof, "grammar")
+    assert not hasattr(P, "GrammarBlock")
 
 
-def test_load_valid_toml_registers(clean_table, tmp_path):
+def test_load_returns_a_profile_and_the_leaf_has_no_registration_surface(tmp_path):
+    # the registration/freeze machinery is CUT: no PROFILES table, no
+    # register/get/unregister — load returns the validated Profile and
+    # nothing else.
+    assert not hasattr(P, "PROFILES")
+    assert not hasattr(P, "register")
+    assert not hasattr(P, "get")
+    assert not hasattr(P, "unregister")
     prof = PF.load_profile_file(_write(tmp_path, VALID_TOML))
-    P.register(prof)                       # the SAME existing register door
-    assert P.get("k3-probe") is prof
-    P.validate(prof)                       # re-validating a frozen profile
+    assert isinstance(prof, P.Profile)
 
 
-def test_load_does_not_register_on_its_own(clean_table, tmp_path):
-    # load_profile_file validates but does NOT mutate the live table — the
-    # import tool stores the FILE; registration is the caller's choice.
-    before = set(P.PROFILES)
+def test_load_writes_nothing(tmp_path, monkeypatch):
+    # load_profile_file validates + returns; it stores NOTHING (the import
+    # tool is the only writer, and it is a separate door).
+    monkeypatch.setenv("ARGUS_DATA", str(tmp_path / "data"))
     PF.load_profile_file(_write(tmp_path, VALID_TOML))
-    assert set(P.PROFILES) == before
-    assert P.get("k3-probe") is None
+    assert not (tmp_path / "data").exists()
 
 
-# ============================ 2. loader negative (reject malformed/invalid) ==
+# ============================== 2. loader negative (reject malformed/invalid) ==
 
 def test_malformed_toml_rejected(tmp_path):
     with pytest.raises(tomllib.TOMLDecodeError):
@@ -220,9 +199,11 @@ def test_missing_file_rejected(tmp_path):
 
 
 def test_unknown_top_level_table_rejected(tmp_path):
-    text = VALID_TOML + "\n[foo]\nbar = 1\n"
-    with pytest.raises(ValueError, match="unknown top-level"):
-        PF.load_profile_file(_write(tmp_path, text))
+    # 12/12 全砍: the legal top-level tables are meta + workflow ONLY —
+    # a [grammar] (the CUT block) or any other table is refused.
+    for table in ("[grammar]\nversion = 1\n", "[foo]\nbar = 1\n"):
+        with pytest.raises(ValueError, match="unknown top-level"):
+            PF.load_profile_file(_write(tmp_path, VALID_TOML + "\n" + table))
 
 
 def test_unknown_block_key_rejected(tmp_path):
@@ -233,7 +214,7 @@ def test_unknown_block_key_rejected(tmp_path):
 
 
 def test_missing_meta_rejected(tmp_path):
-    # a profile with no meta block has no id -> cannot register (spec §2)
+    # a profile with no meta block has no id -> cannot be declared (spec §2)
     with pytest.raises(ValueError, match="no meta block"):
         PF.load_profile_file(_write(tmp_path, "[workflow]\nversion = 2\n"))
 
@@ -248,22 +229,21 @@ def test_bad_stability_rejected_by_single_source_door(tmp_path):
 
 
 def test_bad_edge_kind_rejected_by_single_source_door(tmp_path):
-    text = VALID_TOML.replace('to = "review-gate"\nkind = "sequential"',
-                              'to = "review-gate"\nkind = "diagonal"')
+    text = VALID_TOML.replace('to = "review"\nkind = "sequential"',
+                              'to = "review"\nkind = "diagonal"')
     with pytest.raises(ValueError, match="must be one of"):
         PF.load_profile_file(_write(tmp_path, text))
 
 
-def test_no_recognition_gate_built(clean_table, tmp_path):
+def test_two_state_law_development_stability_loads_identically(tmp_path):
     # Roy 12/12: a profile's lifecycle is TWO states only. Loading a
-    # development-stability file neither refuses it nor gates recognition —
-    # it parses+validates+registers exactly like any other (no third state).
+    # development-stability file neither refuses it nor gates anything —
+    # it parses+validates exactly like a stable one (no third state).
     text = VALID_TOML.replace('stability = "stable"',
                               'stability = "development"')
     prof = PF.load_profile_file(_write(tmp_path, text))
-    P.register(prof)
-    assert P.get("k3-probe") is prof        # registered, no promotion gate
     assert prof.meta.stability == "development"
+    P.validate(prof)                        # same door, same pass
 
 
 # ============================== 3. import-profile CLI (§5.3) ==
@@ -326,12 +306,11 @@ def test_loader_lives_in_backend_not_the_profiles_leaf():
 # ============================== 5. dark proof (§9-K3) ==
 
 def test_dark_proof_empty_profiles_dir_golden_digest_unchanged(tmp_path):
-    """THE dark leg: with the profiles dir EMPTY (no v2 profile exists), the
-    wire golden digest is byte-equal to the committed pin. K3 adds a loader +
-    an offline CLI and wires NEITHER into the read plane, so the golden
-    (docs/evidence/v0104-profilespec/golden-run/GOLDEN.sha256) is unchanged —
-    proven by re-running the golden harness in a fresh process (isolation:
-    the harness mutates the global runtime registry)."""
+    """THE dark leg: with the profiles dir EMPTY (no declared profile
+    exists), the wire golden digest is byte-equal to the committed pin —
+    the declared faces stay ABSENT (目錄缺＝空集). The pin itself was
+    RE-PINNED with the 全砍 wire cut (the wire CHANGED — Roy authorized);
+    proven by re-running the golden harness in a fresh process."""
     if not (GOLDEN_HARNESS.is_file() and GOLDEN_PIN.is_file()):
         pytest.skip("golden harness/pin not present in this tree")
     data = tmp_path / "argus-data"
@@ -347,19 +326,22 @@ def test_dark_proof_empty_profiles_dir_golden_digest_unchanged(tmp_path):
     pin = GOLDEN_PIN.read_text().strip()
     assert got == pin, (
         f"wire golden drifted while the profiles dir is empty: {got} != {pin}"
-        " — K3 must be dark (no read-plane change until a profile file is "
-        "loaded AND registered)")
+        " — the declared faces must stay absent with an empty dir")
 
 
-def test_dark_proof_read_faces_never_reference_the_loader():
-    """The in-process half of the dark claim: the read-plane modules carry no
-    reference to the loader/CLI (no endpoint, no wire key), and merely
-    importing the loader registers nothing — the wire cannot change."""
-    before = dict(P.PROFILES)
-    PF.parse_profile_file               # attribute touch only, no I/O
-    assert dict(P.PROFILES) == before   # importing/using registers nothing
-    for rel in ("argus/backend/app.py", "argus/backend/query.py"):
-        src = (ROOT / rel).read_text(encoding="utf-8")
-        assert "profile_files" not in src, rel
-        assert "import-profile" not in src, rel
-        assert "import_profile" not in src, rel
+def test_read_plane_projects_from_the_stored_dir_read_only():
+    """The new-direction dark claim: the read plane (query.py) reads the
+    declared TOMLs from $ARGUS_DATA/profiles through the profile_files
+    carrier — READ-ONLY. There is NO import endpoint, NO write face on the
+    HTTP plane; the only writer is the offline CLI (import_profile_file)."""
+    qsrc = (ROOT / "argus" / "backend" / "query.py").read_text(encoding="utf-8")
+    asrc = (ROOT / "argus" / "backend" / "app.py").read_text(encoding="utf-8")
+    # the read carrier rides query.py (declared faces project from disk)
+    assert "profile_files" in qsrc
+    # the HTTP plane exposes no import door (the CLI is the only writer)
+    assert "import_profile" not in asrc
+    assert "import-profile" not in asrc
+    assert "import_profile" not in qsrc
+    # and the loader module itself has no HTTP surface
+    assert "fastapi" not in (ROOT / "argus" / "backend" / "profile_files.py"
+                             ).read_text(encoding="utf-8").lower()

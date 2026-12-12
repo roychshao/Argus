@@ -1,24 +1,16 @@
 """The one ingestion door — POST /ingest semantics made callable
 (v0.0.3 blade 4/8, Task 5).
 
-Ruling R-G (no bypass): BOTH entry points run through ``ingest_events`` —
-the HTTP route (argus/backend/app.py) and the historical importer's write
-door (argus/backend/importer.py, whose ``door=None`` default calls this
-function directly, CLI path included). Idempotency dispositions for the same
-canonical events are therefore byte-identical via either door;
-tests/test_backend_api.py pins that equality. The per-event write sequence
-is: raw twin first (receipt is permanent, storage-policy §1/§4), canonical
-put (§3 honest idempotency), then the ruling R-J post-write hooks —
-activity_index assignment (tool_call/tool_result events of a REGISTERED
-runtime, activity map resolved through argus/backend/runtimes_registry.py —
-maps/<runtime>.toml, mapping_version from the toml else the runtime's
-registered fallback, 'hermes-v1' for Hermes), SSE publish of the
-StreamEvent per ACCEPTED canonical event after its write (R-K, bus-gated),
-and ``scan_run`` per batch-touched run — the scan rides EVERY door, bus or
-not: a run imported through any door has its interpretation record at
-latest the moment ingest_events returns (pre-review correction; ADR-0002 —
-identification is deterministic, not deferred; v0.0.3 acceptance: imported
-runs render with their methodology badge). Only SSE publish requires a bus.
+Ruling R-G (no bypass): the HTTP route (argus/backend/app.py) is THE door —
+``ingest_events`` carries every write. (12/12 全砍：the historical importer
+is CUT — no second door exists.) Idempotency dispositions for the same
+canonical events are byte-identical via the one door. The per-event write
+sequence is: raw twin first (receipt is permanent, storage-policy §1/§4),
+canonical put (§3 honest idempotency), then the R-K post-write hook — SSE
+publish of the StreamEvent per ACCEPTED canonical event after its write
+(bus-gated). The R-J hooks (activity_index assignment + the interpretation
+scan_run) are CUT with the registry/interpretation modules — no
+identification and no activity vocabulary ride the ingest door anymore.
 
 Ruling R-H — dataset identity: ``dataset_id`` is read from each event's
 ``source.raw_ref`` grammar (``raw://<dataset_id>/<event_id>``), never from a
@@ -37,47 +29,33 @@ else freshly minted — either way results[].event_id reports it. Per-event
 accepted/duplicate/rejected outcomes live inside the 200 IngestResponse
 (kickoff knife-2 pin).
 
-HTTP vs door extensions: a batch dict may carry the PRIVATE keys
+HTTP vs door extensions: a batch dict may carry the PRIVATE key
 ``_raw_twins`` (list of ``{"ref": raw_id, "raw": RawEvent-dict}`` — the
-importer's verbatim source rows; the event's raw_ref must name one) and
-``_declared`` (the declared map the caller wants scan_run to use). They
-never travel on the wire; when absent, each event's raw twin is the
+caller's verbatim source rows; the event's raw_ref must name one). It
+never travels on the wire; when absent, each event's raw twin is the
 received event JSON itself. The 4 MB body cap is a wire transport check
 computed over the public {events, origin} serialization.
 
 ## Re-import policy
 
-Out-of-order backfill: the importer renumbers ``seq`` per run over ALL
-events of the (re-)imported batch (ruling R4 recomputes 0..n-1), so a
-re-import under a DIFFERENT dataset_id whose events replay onto occupied
-``(run_id, seq)`` slots is refused honestly, event by event, as
-``rejected`` / ``seq-conflict`` (same-id different-content stays
-``id-conflict``) — first arrival is the fact and stored rows are never
-mutated (storage-policy §3). A re-import under the SAME dataset_id replays
-through the import_manifest ids and lands all-duplicate with zero rewrite.
-Task 8 carries this paragraph in the README.
+Out-of-order backfill: a re-import under a DIFFERENT dataset_id whose
+events replay onto occupied ``(run_id, seq)`` slots is refused honestly,
+event by event, as ``rejected`` / ``seq-conflict`` (same-id different-
+content stays ``id-conflict``) — first arrival is the fact and stored
+rows are never mutated (storage-policy §3). A re-import under the SAME
+dataset_id replays through the import_manifest ids and lands all-
+duplicate with zero rewrite.
 
-declared.toml honesty (Task 4 review): reading a CORRUPT
-``$ARGUS_DATA/declared.toml`` logs exactly one ``logging.warning`` per load
-and treats the channel as empty — never raises (§Declared: enhancement,
-never a precondition).
 """
 import json
-import logging
-import os
 import re
-import tomllib
 from datetime import datetime, timezone
-from pathlib import Path
 
 from ..events import CanonicalEvent, new_event_id
-from . import runtimes_registry as _registry
-from .interpretation import load_declared, scan_run
 from .sse import EventBus
 from .storage import Store, json_bytes_default
 
-__all__ = ["ingest_events", "declared_with_warning", "MAX_EVENTS",
-           "MAX_BODY_BYTES", "UUID7_RE"]
+__all__ = ["ingest_events", "MAX_EVENTS", "MAX_BODY_BYTES", "UUID7_RE"]
 
 #: openapi IngestRequest caps (components + /ingest 413 description).
 MAX_EVENTS = 500
@@ -88,8 +66,6 @@ UUID7_RE = re.compile(
     r"^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
 
 _ORIGINS = ("live", "historical_import")
-
-_logger = logging.getLogger("argus.backend.ingest")
 
 
 def _utc_now_iso() -> str:
@@ -103,65 +79,18 @@ def _envelope(code: str, message: str, details: dict | None = None) -> dict:
     return {"error": err}
 
 
-def declared_with_warning(path: Path | None = None) -> dict[str, str]:
-    """load_declared with the Task-4-review honesty: a CORRUPT file earns one
-    logging.warning per load, then counts as no declarations. A missing file
-    is silent (§Declared). This function never raises."""
-    if path is None:
-        path = Path(os.environ.get("ARGUS_DATA", "./argus-data")) / "declared.toml"
-    try:
-        if path.is_file():
-            with path.open("rb") as fh:
-                tomllib.load(fh)
-    except tomllib.TOMLDecodeError:
-        _logger.warning("declared.toml at %s is corrupt — treating it as no "
-                        "declarations (semantic-pipeline §Declared)", path)
-    except OSError:
-        pass  # unreadable == absent for the optional channel; load_declared restates
-    return load_declared(path)
-
-
 def _dataset_of(raw_ref: str) -> str:
     return raw_ref[len("raw://"):].rsplit("/", 1)[0]
 
 
-def _assign_activity(store: Store, ev: dict) -> None:
-    """Ruling R-J: activity_index rows for a REGISTERED runtime's
-    tool_call/tool_result events (category from the runtime's activity map —
-    ``maps/<runtime>.toml`` resolved and cached through the RuntimeRegistry,
-    unlisted tool => UNKNOWN, the §Mapping iron rule). v0.0.4 T1: the
-    hard-coded hermes branch became a registry lookup — same table, same
-    version precedence, same UNKNOWN floor for hermes; an UNREGISTERED
-    runtime keeps the old skip (no map to consult, classification is
-    enhancement, never a precondition: a conflicted re-append is logged and
-    swallowed, the ingest stands)."""
-    runtime = ev["source"]["runtime"]
-    if ev["kind"] not in _registry.TOOL_ACTIVITY_KINDS:
-        return
-    tool_map = _registry.tool_map_for(runtime)
-    if tool_map is None:
-        return  # runtime not registered under this id — no activity vocabulary
-    name = ev["payload"].get("name")
-    if not isinstance(name, str):
-        return  # §Index: activity is the source tool name verbatim — absent
-    #        stays absent (iron law 2); no name, no row, no guessing.
-    table, version = tool_map
-    category = table.get(name, "UNKNOWN")
-    try:
-        store.put_activity(ev["event_id"], category, name, version)
-    except ValueError as exc:  # id-conflict on re-mapping — honest, non-fatal
-        _logger.warning("activity_index refused for %s: %s", ev["event_id"], exc)
-
-
-def ingest_events(store: Store, batch: dict, *, bus: EventBus | None = None,
-                  declared: dict[str, str] | None = None) -> tuple[int, dict]:
+def ingest_events(store: Store, batch: dict, *,
+                  bus: EventBus | None = None) -> tuple[int, dict]:
     """Process one IngestRequest batch; returns (http_status, response_body).
-    Body may carry the private door keys ``_raw_twins`` / ``_declared``
-    (module docstring). Zero writes whenever the status is 400/413."""
+    Body may carry the private door key ``_raw_twins`` (module docstring).
+    Zero writes whenever the status is 400/413."""
     if not isinstance(batch, dict):
         return 400, _envelope("invalid-request", "body must be a JSON object")
     twins_raw = batch.get("_raw_twins")
-    batch_declared = batch.get("_declared")
     events = batch.get("events")
     origin = batch.get("origin")
 
@@ -245,7 +174,6 @@ def ingest_events(store: Store, batch: dict, *, bus: EventBus | None = None,
 
     # ---------------------------------------------------------------- write
     results: list[dict] = []
-    touched: set[str] = set()
     referenced: set[str] = set()
     for i, ev in prepared:
         ref = ev["source"]["raw_ref"]
@@ -266,27 +194,10 @@ def ingest_events(store: Store, batch: dict, *, bus: EventBus | None = None,
             res["reason"] = reason
         results.append(res)
         if disposition == "accepted":
-            _assign_activity(store, ev)        # R-J hook (always: pure data)
-            touched.add(ev["trace"]["run_id"])
             if bus is not None:                # R-K: publish AFTER the write
                 bus.publish({"event_id": ev["event_id"],
                              "run_id": ev["trace"]["run_id"],
                              "seq": ev["seq"], "kind": ev["kind"]})
     for ref in sorted(set(twins_by_ref) - referenced):   # zero-event receipts
         store.write_raw(twins_by_ref[ref])               # (system rows etc.)
-    if touched:
-        # R-J scan hook on EVERY door (pre-review correction): every
-        # batch-touched run has its latest interpretation the moment
-        # ingest_events returns — identification is deterministic, not
-        # deferred (ADR-0002; v0.0.3 acceptance: imported runs render with
-        # their methodology badge). Run-packed importer batches => once
-        # per run; a duplicate-only replay leaves `touched` empty and
-        # appends nothing. SSE publish (in the write loop) stays the ONLY
-        # bus-gated hook — a stream needs a bus, a judgment needs only
-        # the store.
-        use_declared = declared if declared is not None else (
-            batch_declared if batch_declared is not None
-            else declared_with_warning())
-        for run_id in sorted(touched):         # deterministic scan order
-            scan_run(store, run_id, use_declared)
     return 200, {"results": results}

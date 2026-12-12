@@ -180,8 +180,6 @@ describe("redactedExcerpt cut-mid-secret boundary (F1)", () => {
 // behavioural asymmetries are stated in the test names, not smoothed over.
 // ===========================================================================
 
-import { payloadPreview } from "./evidence";
-
 const GH36 = "a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8"; // 36 mixed alnum
 const GH = "ghp_" + GH36; // masked -> ghp_***q7R8
 const AKIA_BODY = "QZ7XK4VN9RB2TF5J"; // 16 × [0-9A-Z]
@@ -434,44 +432,6 @@ for (const cc of cutCases) {
   }
 }
 
-describe("T3-6b evidence side: payloadPreview (2000-char preview) crosses every token", () => {
-  const TARGET = 1993; // 2000 - 7: masked run's first4+'***' then ends exactly at the cut
-  const LONGJWT = "QZ7XK4VN9RB2TF5JC0H".repeat(105).slice(0, 1980); // bearer: the token itself spans the cut
-  const cases: Array<{ name: string; payload: (pad: number) => object; secret: string; anchor: string }> = [
-    { name: "github-pat", secret: GHUP, anchor: GHUP.slice(0, 12), payload: (p) => ({ data: DOT(p) + GHUP }) },
-    { name: "aws-access-key", secret: AK, anchor: AK.slice(0, 12), payload: (p) => ({ data: DOT(p) + AK }) },
-    { name: "slack-token", secret: XOXB, anchor: XOXB.slice(0, 10), payload: (p) => ({ data: DOT(p) + XOXB }) },
-    { name: "json-password", secret: PWVAL, anchor: PWVAL.slice(0, 10), payload: (p) => ({ password: DOT(p) + PWVAL }) },
-    { name: "pem-private-key", secret: PEM_BLOCK, anchor: "-----BEGIN RSA", payload: (p) => ({ data: DOT(p) + PEM_BLOCK }) },
-  ];
-  for (const c of cases) {
-    it(`${c.name}: payloadPreview.maskedText leaks zero middle chars at the 2000 cut; truncated from ORIGINAL length`, () => {
-      // Dot-pad is serialized verbatim, so anchor position == pad + const:
-      // probe once, shift the pad so the anchor lands exactly at TARGET.
-      const probe = JSON.stringify(c.payload(1900), null, 2);
-      const pad = 1900 + (TARGET - probe.indexOf(c.anchor));
-      const payload = c.payload(pad);
-      const full = JSON.stringify(payload, null, 2);
-      expect(full.indexOf(c.anchor)).toBe(TARGET);
-      expect(full.length).toBeGreaterThan(2000);
-      const prev = payloadPreview(payload);
-      expect(prev.truncated).toBe(true);
-      expect(prev.masked).toBe(true);
-      expect(prev.maskedText).not.toContain(middle(c.secret));
-      // raw opt-in field stays length-capped (the default UI never renders it)
-      expect(prev.text.length).toBeLessThanOrEqual(2000);
-    });
-  }
-  it("bearer-token: a 1980-char Bearer token crossing the 2000 cut shows only first4/***/last4", () => {
-    const prev = payloadPreview({ auth: `Bearer ${LONGJWT}` });
-    expect(prev.truncated).toBe(true);
-    expect(prev.masked).toBe(true);
-    expect(prev.maskedText).toContain("Bearer QZ7X***");
-    expect(prev.maskedText).not.toContain(LONGJWT.slice(100, 160));
-    expect(prev.maskedText).not.toContain(LONGJWT.slice(900, 960));
-  });
-});
-
 // --- T3-7: display-path audit (static grep as vitest case) ------------------
 // No jsdom/@testing-library exists in this workspace (vitest env=node), so
 // the audit runs over the SOURCE of every render path that can show
@@ -485,12 +445,13 @@ const fs = (await import(fsSpec)) as unknown as {
 };
 const readSrc = (rel: string) => fs.readFileSync(new URL(rel, import.meta.url), "utf8");
 
+// 12/12 全砍 re-pin: the InterpretationPanel sinks (payload showRaw /
+// banner / CF-T5.1 pair) left with the identification cut — the panel is
+// DELETED. The surviving display-path sinks: the args excerpt (F1) and
+// the masked payload <pre> (red.text, re-pinned 12/12).
 const COVERED_SINKS: Array<[string, string, RegExp]> = [
   ["RunDetail args -> redactedExcerpt (redact-before-slice, F1)", "views/RunDetail.tsx", /redactedExcerpt\(args/],
-  ["RunDetail activity <pre> renders the masked excerpt only", "views/RunDetail.tsx", /\{red\.text\}<\/pre>/],
-  ["InterpretationPanel payload: maskedText default, raw only via showRaw", "views/InterpretationPanel.tsx", /\{showRaw \? prev\.text : prev\.maskedText\}/],
-  ["InterpretationPanel states the raw/masked mode in the banner", "views/InterpretationPanel.tsx", /Now showing: unmasked raw text/],
-  ["CF-T5.1 (F-T4-R3 upgrade: position-bound PAIRS, not occurrence counts): both evidence-value sinks render title AND child through redactString inline", "views/InterpretationPanel.tsx", /title=\{redactString\(ev\.value\)\.text\}>\{redactString\(ev\.value\)\.text\}<\/span>/g],
+  ["RunDetail event payload <pre> renders the masked text only (12/12 全砍 re-pin)", "views/RunDetail.tsx", /\{red\.text\}<\/pre>/],
 ];
 const LEDGER_CARRIED_GAPS: Array<[string, string, RegExp, string]> = [
   // CF-T5.1 CLOSED by v0.0.3.2 T5: both evidence-value sinks in
@@ -553,10 +514,8 @@ describe("T3-7 display-path audit", () => {
     // sailed through. Every flagged expression must now mask inline or match
     // an allow-list entry on its own text.
     const ALLOW_LIST: Array<{ file: string; expr: RegExp; why: string }> = [
-      { file: "RunDetail.tsx", expr: /row\.goalExcerpt/,
-        why: "masked at source: runModel timelineRows runs redactedExcerpt over the full goal (CF-T4.1, pinned in runModel.test.ts)" },
-      { file: "RunDetail.tsx", expr: /args\.length|ARGS_EXCERPT_LEN/,
-        why: "banner renders integer character counts, never args content" },
+      { file: "RunDetail.tsx", expr: /excerpt\.text|excerpt\.truncated/,
+        why: "masked at source: redactedExcerpt over the args string (CF-T4.1, 12/12 全砍 REWRITE keeps the one excerpt face)" },
     ];
     const offenders: string[] = [];
     for (const f of fs.readdirSync(viewsDir).filter((n) => n.endsWith(".tsx"))) {

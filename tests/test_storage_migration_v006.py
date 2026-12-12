@@ -32,8 +32,9 @@ REPO = Path(__file__).resolve().parent.parent
 #: owner: whichever blade legitimately edits these files re-pins inside
 #: its own commit and declares it in its report.
 REDLINE_SENTINELS = {
-    "collector/spool.py":
-        "968f85e14d80d7311e2acd286bc0e6312c4386c20038c3a610948a63ed83642e",
+    # 12/12 全砍: the "collector/spool.py" sentinel left the roster —
+    # collector/ is CUT (it imported the cut runtimes_registry /
+    # artifacts_grammar; dead code, zero trace).
     # RE-PIN v0.0.7 T2 (this blade, per the protocol above): the ONLY
     # legitimate openapi edit is the OWNER-approved ledger-R7 additive
     # artifacts touch — RunDetail +`artifacts` (optional READ key,
@@ -355,17 +356,22 @@ REDLINE_SENTINELS = {
         # UNCHANGED — the built-in v1 pair declares no reserved_groups
         # (the dark legs in tests/test_v011_k5_projector_wire.py).
         # Re-pin hash = sha256sum of the working file at this commit.
-        "3df540ba0769ce111b3ad400f0606a866d20555ac8720b26be4ee8b7cedc93aa",
-    "argus/backend/normalizers/maps/hermes.toml":
-        # RE-PIN v0.0.11 K1 (12/07, this blade, per the protocol above):
-        # the ONLY legitimate edit is the owner-ratified C8/O3 runtime-
-        # vocabulary addition (design §8 Q1: kanban_* NAMES are runtime
-        # vocabulary; their lawful home is this map) — 15 kanban_* rows
-        # + the toml-local mapping_version stamp hermes-v1→v2 (§Version
-        # law: N bumps WHEN ROWS CHANGE; a pinned-forever map could
-        # never roster a tool). Every normalizers/*.py and all read-
-        # plane code stay ZERO-diff (pinned by the redline family).
-        "4df99500f1ae5ff5ab74351c75738a5465808664d2b309d127d16007fa73e2a2",
+        # RE-PIN v0.0.11 Knife 2+3 (12/12 全砍，零向後兼容 — OWNER
+        # ruling, this blade): the ONE legitimate openapi edit is the
+        # FULL CUT of the old-direction read plane — the
+        # /interpretation PATH, the `methodology` query param, and the
+        # Sdd*/Interpretation*/Verification*/Relation*/Artifact*/
+        # StepLayer/Rework* COMPONENTS all leave the spec; RunDetail/
+        # RunSummary/StatsResponse are REBUILT facts-only (the declared
+        # faces profile_meta/steps.graph/reserved_groups + Task* stay).
+        # The Event Protocol (CanonicalEvent/EventKind/EventStatus/
+        # x-argus-payload-by-kind) is SEALED and byte-unchanged. The
+        # sealed spec body (contracts/semantic-pipeline.md §23 +
+        # REV2.2.4 審查史) is NOT touched — implementation-only, per
+        # the ruling. The wire golden moves WITH the cut (old 1f41b393
+        # is dead; new digest pinned in the golden tree). Re-pin hash =
+        # sha256sum of the working file at this commit.
+        "5ad0fa630817959790a7b793736e66e9ce7b1fc72700c6c3df87364a42661aa2",
 }
 
 #: the pre-v0.0.6 interpretation table, verbatim BASE shape (8 columns,

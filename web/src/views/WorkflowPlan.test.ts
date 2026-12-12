@@ -37,7 +37,7 @@ const railSrc = fs.readFileSync(new URL("./WorkflowRail.tsx", import.meta.url), 
 const rdSrc = fs.readFileSync(new URL("./RunDetail.tsx", import.meta.url), "utf8");
 
 const phase = (name: string, status: StepPhase["status"]): StepPhase =>
-  ({ phase: name, status, span: null, instances: [] });
+  ({ phase: name, status });
 
 const graph: WorkflowGraph = {
   nodes: [
@@ -181,10 +181,17 @@ describe("K5 §4c — the RunDetail dispatch picks the carrier from the plan", (
   });
   it("the plan is projected from the wire face only (no identity input)", () => {
     expect(rdSrc).toContain("project({");
-    expect(rdSrc).toMatch(/graph: detail\.steps\?\.graph/);
-    expect(rdSrc).toMatch(/reservedGroups: detail\.steps\?\.reserved_groups/);
+    // 12/12 全砍: the projection reads the OPTIONAL wire faces verbatim
+    // (detail?.steps?.graph) — an absent declaration projects to null,
+    // never a derived stand-in.
+    expect(rdSrc).toMatch(/graph: detail\?\.steps\?\.graph/);
+    expect(rdSrc).toMatch(/reservedGroups: detail\?\.steps\?\.reserved_groups/);
   });
-  it("the rail gate still routes through railRows(detail) only (v0.0.6 law intact)", () => {
-    expect(rdSrc).toMatch(/railRows\(detail\)/);
+  it("the rail arm routes through the PROJECTED plan only (12/12 全砍: railRows/detail gate CUT with WorkflowLanes)", () => {
+    // the old railRows(detail) gate belonged to the retired lanes view;
+    // the rail now receives the projector output — no detail-shaped
+    // row model exists anymore.
+    expect(rdSrc).toMatch(/<WorkflowRail plan=\{plan\}/);
+    expect(rdSrc).not.toMatch(/railRows\(/);
   });
 });

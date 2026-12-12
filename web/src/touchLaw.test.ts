@@ -83,11 +83,11 @@ describe("V3 touch law — JSX carriers", () => {
     const banner = src.slice(src.indexOf("function SyntheticBanner"));
     expect(banner.slice(0, banner.indexOf("</button>"))).toContain("min-h-[40px]");
   });
-  it("the fact-stream + verification summaries carry the floor", () => {
+  it("the fact-stream row toggle carries the floor (12/12 全砍: VerificationPanel left with the cut)", () => {
+    // the old pin rode <summary> faces + VerificationPanel; the shipped
+    // fact-stream toggle is the EventRow head button — same 40px floor.
     expect(readSrc("views/RunDetail.tsx")).toMatch(
-      /summary className="min-h-\[40px\]/);
-    expect(readSrc("views/VerificationPanel.tsx")).toMatch(
-      /min-h-\[40px\][^"]*inline-flex/);
+      /rd-event-head min-h-\[40px\]/);
   });
 });
 
@@ -118,11 +118,14 @@ describe("v0.0.10 M5 touch law — section anchor chips", () => {
   });
 });
 
-describe("v0.0.10 M9 touch law — Relations fold summary row", () => {
-  it("the fold toggle button carries the 40px floor class (the same face the fact-stream summary ships)", () => {
+describe("v0.0.10 M9 touch law — the fold toggle floor (re-pinned 12/12 全砍)", () => {
+  it("the EventRow fold toggle carries the 40px floor class", () => {
+    // RelationsBlock/CompletenessBlock left with the identification cut;
+    // the surviving fold face is the event-row toggle — same law, same
+    // token floor, re-pinned at its new home.
     const src = readSrc("views/RunDetail.tsx");
-    const fold = src.slice(src.indexOf("function RelationsBlock"),
-                           src.indexOf("function CompletenessBlock"));
-    expect(fold.slice(0, fold.indexOf("</button>"))).toContain("min-h-[40px]");
+    const fn = src.match(/function EventRow[\s\S]*?\n}/);
+    expect(fn, "EventRow must ship").toBeTruthy();
+    expect(fn![0].slice(0, fn![0].indexOf("</button>"))).toContain("min-h-[40px]");
   });
 });
