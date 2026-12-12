@@ -55,8 +55,17 @@ its edge as parent_target_kind == "unresolved" (shown, never hidden).
 
 from typing import Any
 
-__all__ = ["derive_tasks", "TASK_CONTAINMENT_BASIS", "TASK_ID_WORKER",
-           "TASK_ID_MARKER"]
+__all__ = ["derive_tasks", "count_reworks", "TASK_CONTAINMENT_BASIS",
+           "TASK_ID_WORKER", "TASK_ID_MARKER"]
+
+#: The ONE declared edge kind that names the rework condition: a
+#: rollback out-edge is the profile's DECLARED way back (L4: only a gate
+#: holds rollback right), so its SOURCE stage is the gate whose
+#: re-observation fires the condition. The count law below keys on the
+#: declared edge rows ONLY — never on a wire event kind (the closed
+#: 9-kind vocabulary carries no 'rework'/'retry'/'attempt' kind, and
+#: this module adds none).
+ROLLBACK_EDGE_KIND = "rollback"
 
 #: Stable identity prefixes — the composite key of each projection lane.
 TASK_ID_WORKER = "worker:"
@@ -297,3 +306,63 @@ def derive_tasks(events: list[dict]) -> dict | None:
     if anomalies:
         out["anomalies"] = [anomalies[k] for k in sorted(anomalies)]
     return out
+
+
+def count_reworks(events: list[dict], rollback_edges) -> int | None:
+    """THE REWORK-COUNT LAW (Roy's rule, observation layer ONLY).
+
+    count = (the number of ``verify``-family stage_marker plan_task
+    events in the run) - 1. The rework condition is the DECLARED
+    rollback out-edge (e.g. verify -> implement, kind ``rollback`` —
+    the L4-declared way back); every re-emitted plan_task marker at
+    that edge's SOURCE stage is one OBSERVED firing of the condition:
+    the first observation is the gate itself, each later re-emission is
+    a rework. Nothing else counts — not statuses, not prose, not order.
+
+    The derivation is PURE over the run's canonical event list (the
+    derive_tasks discipline: stdlib-only, zero I/O, zero store access,
+    replay-deterministic). The client agent emits NO new signal (no
+    'rework'/'retry'/'attempt' kind exists on the wire — the closed
+    9-kind vocabulary is untouched) and NOTHING derived is stored or
+    projected onto a new wire field: the count rides the EXISTING
+    channels (the canonical events + the declared graph rows) or not
+    at all.
+
+    ``rollback_edges``: the declared workflow's edge rows (the wire /
+    profile row shape — mappings with ``from``/``kind`` keys, e.g.
+    ``run_detail``'s ``steps.graph.edges``). Per L4 (only a gate holds
+    rollback right) a rollback edge's source IS a gate; the source id
+    is the edge's ``from``.
+
+    Returns:
+      * ``None`` — no rollback edge is declared, OR the stream never
+        stated a plan_task marker at any rollback source: the rework
+        condition was never observed, so NO count exists. Absence is
+        never 0 (the 缺 != 0 iron law).
+      * ``n - 1`` for ``n >= 1`` — Roy's rule verbatim: one observation
+        yields 0 (the gate fired once, zero reworks — a REAL count),
+        two yield 1, three yield 2, and so on.
+    """
+    sources = {
+        str(e.get("from"))
+        for e in (rollback_edges or ())
+        if isinstance(e, dict)
+        and e.get("kind") == ROLLBACK_EDGE_KIND
+        and e.get("from") is not None
+    }
+    if not sources:
+        return None                      # condition not declared -> no count
+    n = 0
+    for ev in events or ():
+        if ev.get("kind") != "stage_marker":
+            continue
+        payload = ev.get("payload")
+        if not isinstance(payload, dict):
+            continue
+        if payload.get("stage_kind") != "plan_task":
+            continue                     # stage boundaries are not tasks
+        if payload.get("stage_name") in sources:
+            n += 1
+    if n == 0:
+        return None                      # never observed -> absence, not 0
+    return n - 1

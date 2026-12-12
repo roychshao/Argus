@@ -1968,3 +1968,12 @@ body {
   font-weight: 700;
   font-family: var(--font-mono);
 }
+/* the observed rework count ('rework ×N') on a SUBDUED edge: quiet ink
+   (the edge's own hue family) — the count is an observed fact, but the
+   face claims no active state; the warning hue stays the active face's. */
+.wf-rework-marker-quiet {
+  fill: var(--color-ink-soft);
+  font-size: 10px;
+  font-weight: 700;
+  font-family: var(--font-mono);
+}

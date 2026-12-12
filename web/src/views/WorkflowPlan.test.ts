@@ -347,4 +347,43 @@ describe("v0.0.14 rework — the backward (rollback) edge face", () => {
     expect(html).toContain("wf-edge-rework");
     expect(html).not.toContain("wf-edge-rework-active");
   });
+
+  it("COUNT face: verify x3 -> 'rework ×2' rides the edge (active AND subdued)", () => {
+    // the source's first-wins join says failed -> ACTIVE face, the
+    // observed count rides in warning ink
+    const active = project({
+      graph: reworkGraph,
+      phases: [phase("design", "done"), phase("implement", "done"),
+               phase("verify", "failed"), phase("verify", "failed"),
+               phase("verify", "done")],
+    });
+    const actHtml = renderToStaticMarkup(
+      createElement(WorkflowDag, { plan: active }));
+    expect(actHtml).toContain("wf-edge-rework-active");
+    expect(actHtml).toContain("rework ×2");
+    // the run CLOSED done (the last verify passed) -> the join says
+    // done -> SUBDUED face, but the observed count still rides (quiet
+    // ink — the face claims no active state)
+    const subdued = project({
+      graph: reworkGraph,
+      phases: [phase("design", "done"), phase("implement", "done"),
+               phase("verify", "done"), phase("verify", "done"),
+               phase("verify", "done")],
+    });
+    const subHtml = renderToStaticMarkup(
+      createElement(WorkflowDag, { plan: subdued }));
+    expect(subHtml).not.toContain("wf-edge-rework-active");
+    expect(subHtml).toContain("rework ×2");
+    expect(subHtml).toContain("wf-rework-marker-quiet");
+  });
+
+  it("NEVER a fake 0: one observation claims no count (today's face)", () => {
+    const plan = project({
+      graph: reworkGraph,
+      phases: [phase("verify", "failed")],
+    });
+    const html = renderToStaticMarkup(createElement(WorkflowDag, { plan }));
+    expect(html).not.toContain("rework ×");
+    expect(html).toContain(">rework</text>");   // the active face as today
+  });
 });

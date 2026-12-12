@@ -228,3 +228,65 @@ describe("K5 §4b — the plan is a plain data shape (JSON-native, tuple-law saf
     expect(JSON.parse(JSON.stringify(plan))).toEqual(plan);
   });
 });
+
+describe("v0.0.14 rework count — the plan carries the observed firing count (Roy's rule)", () => {
+  // the rework condition = the DECLARED rollback out-edge; the count =
+  // (observed plan_task markers at the edge's source stage) - 1 — the
+  // observation face carries one StepPhase per stage_marker task (the
+  // phaseModel 1:1 law), so counting phases per name IS counting
+  // markers. No wire field carries the number; it is derived here.
+  const reworkGraph: WorkflowGraph = {
+    nodes: [
+      { id: "implement", kind: "task" },
+      { id: "verify", kind: "gate" },
+    ],
+    edges: [
+      { from: "implement", to: "verify", kind: "sequential" },
+      { from: "verify", to: "implement", kind: "rollback", on: "fail" },
+    ],
+  };
+  const rb = (plan: UiPlan) =>
+    plan.edges.find((e) => e.kind === "rollback")!;
+  const v = (status: StepPhase["status"]): StepPhase =>
+    phase("verify", status);
+
+  it("verify x3 -> reworkCount 2 (markers - 1, the observation law)", () => {
+    const plan = project({
+      graph: reworkGraph,
+      phases: [v("failed"), v("failed"), v("done")],
+    });
+    expect(rb(plan).reworkCount).toBe(2);
+  });
+  it("a single observation claims NOTHING (null — never a fake 0)", () => {
+    const plan = project({ graph: reworkGraph, phases: [v("done")] });
+    expect(rb(plan).reworkCount).toBeNull();
+  });
+  it("no observation -> null (absence is never 0)", () => {
+    const plan = project({ graph: reworkGraph, phases: [] });
+    expect(rb(plan).reworkCount).toBeNull();
+  });
+  it("forward edges never carry a count; retry edges do not either", () => {
+    const plan = project({
+      graph: reworkGraph,
+      phases: [v("failed"), v("failed"), v("failed")],
+    });
+    expect(plan.edges.find((e) => e.kind === "sequential")!.reworkCount)
+      .toBeNull();
+    const retry = project({
+      graph: {
+        nodes: reworkGraph.nodes,
+        edges: [{ from: "verify", to: "implement", kind: "retry" }],
+      },
+      phases: [v("failed"), v("failed"), v("failed")],
+    });
+    expect(retry.edges[0].reworkCount).toBeNull();
+  });
+  it("markers at OTHER stages never move the count", () => {
+    const plan = project({
+      graph: reworkGraph,
+      phases: [phase("implement", "done"), phase("implement", "done"),
+               phase("implement", "done"), v("failed")],
+    });
+    expect(rb(plan).reworkCount).toBeNull();   // verify x1 -> no claim
+  });
+});

@@ -142,12 +142,14 @@ def test_seed_imports_through_the_one_door_with_provenance(tmp_path):
                     assert raw["payload"], f"empty raw twin {ref}"
                     walked += 1
                 after = page[-1]["seq"]
-        # hand-count: 2 cycles of (12+5+10+6+2) template events = 70
-        # (T1 walks design/implement/verify as stage_marker plan_tasks,
-        # T3 states design/implement + a child worker observes verify as
-        # failed, T4 states design — the declared phases are OBSERVED
+        # hand-count: count=10 over SIX templates = the first cycle
+        # (12+5+10+6+2+16) + the second pass of the first four
+        # (12+5+10+6) = 84 (T1 walks design/implement/verify as
+        # stage_marker plan_tasks, T3 states design/implement + a child
+        # worker observes verify as failed, T4 states design, T6 states
+        # the rework loop — verify x3 — the declared phases are OBSERVED
         # facts, not interpretation records).
-        assert walked == 70, f"corpus event count drifted: {walked}"
+        assert walked == 84, f"corpus event count drifted: {walked}"
         # the generated corpus file is the provenance source: every raw
         # row's payload re-reads VERBATIM from it (never rewritten).
         corpus = json.loads(Path(out["corpus"]).read_text(encoding="utf-8"))
@@ -184,29 +186,31 @@ def test_reimport_same_dataset_all_duplicate_zero_change(tmp_path):
     second = demo.seed(tmp_path / "data", seed_value=42, count=10)
     assert second["ingest"]["accepted"] == 0
     assert second["ingest"]["rejected"] == 0
-    assert second["ingest"]["duplicate"] == 70
+    assert second["ingest"]["duplicate"] == 84
     assert seed_stats(second["store"]) == stats1
 
 
 # ------------------------------------------------------------ corpus shape
 
 def test_corpus_covers_all_four_statuses_via_observation(tmp_path):
-    """count=10 hits every template exactly twice. The four by_status
-    buckets are reachable through OBSERVATION conditions only:
-      done    — run_status status=done (T1 x2, T2 x2)
+    """count=10 over SIX templates: the first four hit twice, unknown +
+    rework once each. The four by_status buckets are reachable through
+    OBSERVATION conditions only:
+      done    — run_status status=done (T1 x2, T2 x2, T6 x1 — the
+                rework loop CLOSES done: the last verify passes)
       failed  — run_status status=failed (T3 x2)
       running — run_status status=running, NON-terminal (T4 x2)
-      unknown — NO run_status fact at all, never defaulted (T5 x2)."""
+      unknown — NO run_status fact at all, never defaulted (T5 x1)."""
     out = demo.seed(tmp_path / "data", seed_value=42, count=10)
     s = seed_stats(out["store"])
     runs = s["totals"]["runs"]
     by = s["totals"]["by_status"]
     assert runs == 10
-    assert by == {"done": 4, "failed": 2, "running": 2, "unknown": 2}
+    assert by == {"done": 5, "failed": 2, "running": 2, "unknown": 1}
     assert sum(by.values()) == runs                     # honesty law
     # duration denominator: running (non-terminal) + unknown (no status
-    # fact) are EXCLUDED, never estimated -> count 6 < runs.
-    assert s["duration"]["count"] == 6 and s["duration"]["count"] < runs
+    # fact) are EXCLUDED, never estimated -> count 7 < runs.
+    assert s["duration"]["count"] == 7 and s["duration"]["count"] < runs
     assert s["duration"]["avg_ms"] is not None
     # window: a 30-day spread from the fixed demo epoch (design §4 carry).
     since, until = s["window"]["since"], s["window"]["until"]
@@ -220,17 +224,19 @@ def test_corpus_covers_all_four_statuses_via_observation(tmp_path):
     assert sum(b["runs_n"] for b in buckets) == runs
     assert sum(b["failed_n"] for b in buckets) == by["failed"]
     assert "unbucketed_runs" not in s["trends"]
-    # tool pairing facts (hand-computed from the template table).
-    assert s["tool_calls_total"] == 10
+    # tool pairing facts (hand-computed from the template table — the
+    # rework template adds 2 patch calls, both ok).
+    assert s["tool_calls_total"] == 12
     assert {r["name"]: (r["calls"], r["ok_n"], r["fail_n"])
             for r in s["by_tool"]} == {
-        "patch": (2, 2, 0), "read_file": (2, 2, 0),
+        "patch": (4, 4, 0), "read_file": (2, 2, 0),
         "terminal": (4, 2, 2), "write_file": (2, 2, 0)}
     # worker_perf: the two done-full child groups (fixed 290s span) +
-    # the two failed-template child groups (verify gate re-walk: 15s
+    # the rework-template child (the verify loop: 290s span, ends done)
+    # + the two failed-template child groups (verify gate re-walk: 15s
     # span, worker_status failed — the rework edge's active source).
     assert s["worker_perf"] == [
-        {"status_fold": "done", "runs_n": 2,
+        {"status_fold": "done", "runs_n": 3,
          "p50_ms": 290000, "avg_ms": 290000.0},
         {"status_fold": "failed", "runs_n": 2,
          "p50_ms": 15000, "avg_ms": 15000.0}]
@@ -447,7 +453,7 @@ def test_verify_prints_a_table_from_a_fresh_seed(tmp_path, capsys):
     printed = capsys.readouterr().out
     assert "by_status" in printed and "synthetic_datasets" in printed
     assert "demo:42" in printed
-    assert stats["totals"]["by_status"]["unknown"] == 2
+    assert stats["totals"]["by_status"]["unknown"] == 1
 
 
 def test_verify_temp_run_never_touches_the_real_data_home(tmp_path,

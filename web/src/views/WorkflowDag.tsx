@@ -17,7 +17,13 @@
 //     (retry/rollback) = the rework face — a distinct arc under the
 //     node row, ACTIVE (solid warning + 'rework' marker) when the
 //     source node's observed status is failed, subdued dashed
-//     otherwise. Arrowhead marker rides the path end.
+//     otherwise. Arrowhead marker rides the path end. When the plan
+//     carries a reworkCount (the observed marker count − 1, claimed
+//     only when >= 1 — a real firing), the marker reads 'rework ×N':
+//     warning ink on the active face, quiet ink on the subdued face;
+//     no count claim (null) renders exactly today's face — never a
+//     fake 0 (the count rides the EXISTING wire channels; see
+//     uiProjector's reworkCount law).
 //   - progress: done COUNT ratio bar + 「X/Y steps done」+ current
 //     step name (count law: never a clock derivation).
 //   - hint chips: rendered ONLY when at least one slot is declared
@@ -226,10 +232,16 @@ export default function WorkflowDag({ plan }: { plan: UiPlan }) {
                       fill="none">
                   <title>{`rework: ${e.kind} ${e.from} -> ${e.to}`}</title>
                 </path>
-                {active && (
+                {e.reworkCount !== null ? (
+                  <text x={(sx + tx) / 2} y={dip - 8} textAnchor="middle"
+                        className={active ? "wf-rework-marker"
+                                          : "wf-rework-marker-quiet"}>
+                    rework ×{e.reworkCount}
+                  </text>
+                ) : active ? (
                   <text x={(sx + tx) / 2} y={dip - 8} textAnchor="middle"
                         className="wf-rework-marker">rework</text>
-                )}
+                ) : null}
               </g>
             );
           }

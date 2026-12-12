@@ -96,6 +96,20 @@ export interface UiPlanEdge {
    *  (no dependency carrier ships on the wire; traversal is never
    *  inferred). */
   recovery: boolean;
+  /** The REWORK COUNT for this edge (the observation law, Roy): for a
+   *  declared ROLLBACK edge, (the number of observed plan_task markers
+   *  at the edge's SOURCE stage) - 1 — the rework condition's firing
+   *  count, derived purely from the observation face (the phaseModel
+   *  1:1 law: one StepPhase per stage_marker task — counting phases
+   *  per name IS counting markers). null == no count to claim: the
+   *  source was never observed, or observed exactly once (zero reworks
+   *  — a REAL zero the face never dresses as a claim; absence is never
+   *  0 either). Forward edges and non-rollback kinds never carry one.
+   *  The backend law (argus/tasks.count_reworks) keys on the SAME
+   *  declared rollback rows over the canonical events — no wire field
+   *  carries this number; it is derived here from the existing
+   *  channels or not at all. */
+  reworkCount: number | null;
 }
 
 export interface UiPlan {
@@ -212,13 +226,31 @@ export function project(input: ProjectorInput): UiPlan {
   for (const n of input.orderNotes ?? []) {
     notePairs.add(`${n.from_phase}->${n.to_phase}`);
   }
-  const edges: UiPlanEdge[] = (graph?.edges ?? []).map((e) => ({
-    from: e.from,
-    to: e.to,
-    kind: e.kind,
-    on: e.on,
-    recovery: notePairs.has(`${e.from}->${e.to}`),
-  }));
+  // --- the rework count (observation law, Roy): the rework condition
+  // is a declared ROLLBACK out-edge; its firing count = (the number of
+  // observed plan_task markers at the edge's SOURCE stage) - 1. The
+  // observation face carries one StepPhase per stage_marker task (the
+  // phaseModel 1:1 law), so counting phases per name IS counting
+  // markers. A source observed 0 or 1 times claims NOTHING (null):
+  // absence is never 0, and a single observation (zero reworks) is a
+  // real zero the face never dresses as a claim. The "rollback"
+  // literal is the rendering contract's own key (the same discipline
+  // as the carrier pick below) — the door owns the vocabulary. ---
+  const markerCount = new Map<string, number>();
+  for (const p of phases) {
+    markerCount.set(p.phase, (markerCount.get(p.phase) ?? 0) + 1);
+  }
+  const edges: UiPlanEdge[] = (graph?.edges ?? []).map((e) => {
+    const n = e.kind === "rollback" ? (markerCount.get(e.from) ?? 0) : 0;
+    return {
+      from: e.from,
+      to: e.to,
+      kind: e.kind,
+      on: e.on,
+      recovery: notePairs.has(`${e.from}->${e.to}`),
+      reworkCount: n >= 2 ? n - 1 : null,
+    };
+  });
 
   // --- progress facts: over the DECLARED workflow when a graph is
   // declared (the workflow's actual steps — 「當前做到哪裡」reads

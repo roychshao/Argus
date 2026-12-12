@@ -30,8 +30,9 @@ The corpus is PURE PROFILE-DRIVEN (Roy 12/11 §23-A3:「不再在乎方法論是
     honest absence of one (unknown is never defaulted to done) — never
     via identification buckets (those faces are CUT).
 
-Corpus shapes (templates cycle over `count` runs; the default count=10
-hits every template exactly twice, so all four buckets are reachable):
+Corpus shapes (templates cycle over `count` runs; SIX templates — the
+default count=10 hits the first four twice and unknown/rework once
+each, so all four buckets are reachable):
 
   * done-full  — run_started → a delegated worker child walks its stream
                  (worker_spawned / tool_call / tool_result /
@@ -48,6 +49,13 @@ hits every template exactly twice, so all four buckets are reachable):
   * unknown    — the transcript-pruned shape: run_started + a leftover
                  message, NO run_status fact → status unknown (iron law
                  1: never defaulted; also excluded from duration).
+  * rework     — the rework loop: the verify gate is observed THREE
+                 times (verify → failed → implement re-run → verify →
+                 failed → implement re-run → verify passes → run done),
+                 so the rework count for this run = 2 (the count law:
+                 observed gate markers − 1, argus/tasks.count_reworks).
+                 假設 executor 重跑時會重發 verify marker — 待真實
+                 executor 驗證.
 
 Determinism: everything derives from ``--seed S`` (default 42) via
 ``random.Random(S)`` — run starts spread over a 30-day window anchored
@@ -88,8 +96,9 @@ __all__ = ["build_corpus", "seed", "verify", "main", "resolve_store",
 
 #: brief default: fixed seed argument for the timestamp spread
 DEFAULT_SEED = 42
-#: default number of runs (5 templates => full status coverage from
-#: count >= 5; count=10 => every template exactly twice)
+#: default number of runs (6 templates => full status coverage from
+#: count >= 5; count=10 => the first four templates twice, unknown +
+#: rework once each)
 DEFAULT_COUNT = 10
 
 #: 30-day spread window (design §4: 時間戳遍歷 30 天), fixed anchor so the
@@ -347,8 +356,71 @@ def _tpl_unknown(rng, t0, run_id, child_id):
             ]}
 
 
+def _tpl_rework(rng, t0, run_id, child_id):
+    """The rework loop: the verify gate is OBSERVED MULTIPLE times —
+    the rework condition (the declared rollback edge verify->implement,
+    kind=rollback) fires, the run walks back through implement, and
+    verify is re-stated.
+
+    假設 executor 重跑時會重發 verify marker — 待真實 executor 驗證。
+    (ASSUMPTION, binding for this template: the executor RE-EMITS the
+    verify plan_task marker on each rework pass. The count law keys on
+    this re-emission — if a real executor merged re-runs into ONE
+    marker, this run would under-report; the honest-absence shape then
+    applies, never a fake number.)
+
+    Shape: the main stream states design + implement; a delegated child
+    walks verify -> (worker_status failed) -> implement re-run (main
+    stream patch work) -> verify again -> (failed) -> implement re-run
+    -> verify (passes, worker_status done); the run closes with
+    run_status done. The verify plan_task stage_marker appears EXACTLY
+    3 times in this run, so the rework count (count_reworks law:
+    observed gate markers - 1) = 2."""
+    dur = rng.uniform(25 * 60, 80 * 60)
+    return {"t0": t0, "run_id": run_id, "child_id": child_id, "dur": dur,
+            "events": [
+                (0, "run_started",
+                 {"title": "驗證閘門重跑迴圈（rework）",
+                  "model": MODELS[0]}, False),
+                (10, "stage_marker",
+                 {"stage_name": "design", "stage_kind": "plan_task"},
+                 False),
+                (20, "stage_marker",
+                 {"stage_name": "implement", "stage_kind": "plan_task"},
+                 False),
+                (25, "worker_spawned",
+                 {"goal_excerpt": "跑綠閘門，未綠就打回實作",
+                  "model": MODELS[1]}, True),
+                # verify pass 1 — the gate fires and says failed
+                (30, "stage_marker",
+                 {"stage_name": "verify", "stage_kind": "plan_task"}, True),
+                (105, "worker_status", {"status": "failed"}, True),
+                # implement re-run 1 — the main stream does the fix work
+                (125, "tool_call",
+                 {"name": "patch", "args_excerpt": "依驗證回報修補核心"},
+                 False),
+                (130, "tool_result", {"name": "patch", "ok": True}, False),
+                # verify pass 2 — the re-emitted marker, failed again
+                (150, "stage_marker",
+                 {"stage_name": "verify", "stage_kind": "plan_task"}, True),
+                (225, "worker_status", {"status": "failed"}, True),
+                # implement re-run 2
+                (245, "tool_call",
+                 {"name": "patch", "args_excerpt": "第二輪修補"}, False),
+                (250, "tool_result", {"name": "patch", "ok": True}, False),
+                # verify pass 3 — the re-emitted marker, passes
+                (270, "stage_marker",
+                 {"stage_name": "verify", "stage_kind": "plan_task"}, True),
+                (315, "worker_status", {"status": "done"}, True),
+                (330, "message",
+                 {"role": "assistant",
+                  "text": "三輪走完，綠閘門通過，交付完成。"}, False),
+                ("END", "run_status", {"status": "done"}, False),
+            ]}
+
+
 TEMPLATES = [_tpl_done_full, _tpl_done_quick, _tpl_failed, _tpl_running,
-             _tpl_unknown]
+             _tpl_unknown, _tpl_rework]
 
 #: UUIDv7 mint base (the fixed demo epoch, ms) — deterministic ids keep
 #: the re-import path all-duplicate without any ledger machinery.
