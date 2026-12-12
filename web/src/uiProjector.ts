@@ -160,10 +160,15 @@ export function project(input: ProjectorInput): UiPlan {
   // --- the §2:84 law face: slots the profile did not commit ---
   const unspecified = HINT_SLOTS.filter((s) => !declaredSlots.has(s));
 
-  // --- carrier pick: declared layout verbatim ?? observation-face
-  // default (pass-through + default — NO enumeration, NO validation;
-  // the door owns the vocabulary) ---
-  const carrier = layout ?? "rail";
+  // --- carrier pick: declared layout verbatim ?? the natural carrier.
+  // A declared graph WITH edges IS a dependency structure — the dag
+  // carrier is the honest rendering (an edge needs a graph face to be
+  // SEEN; the rail cannot show dependencies). A graph without edges
+  // (or no declaration) defaults to the rail. (pass-through + natural
+  // default — NO enumeration beyond the two carriers this face
+  // renders; the door owns the vocabulary) ---
+  const hasDeclaredEdges = (input.graph?.edges?.length ?? 0) > 0;
+  const carrier = layout ?? (hasDeclaredEdges ? "dag" : "rail");
 
   // --- nodes: declared graph first (declaration order), then the
   // observed-only phases (rail order); the status join is a data
@@ -215,14 +220,23 @@ export function project(input: ProjectorInput): UiPlan {
     recovery: notePairs.has(`${e.from}->${e.to}`),
   }));
 
-  // --- progress facts over the observation face (null == nothing
-  // observed; an absent face never renders a 0/0 claim) ---
-  const progress = phases.length > 0
+  // --- progress facts: over the DECLARED workflow when a graph is
+  // declared (the workflow's actual steps — 「當前做到哪裡」reads
+  // X-of-Y declared steps done), else over the observation face.
+  // null == nothing to count (no declared graph AND nothing observed;
+  // an absent face never renders a 0/0 claim) ---
+  const declaredNodes = graph?.nodes ?? [];
+  const progress = declaredNodes.length > 0
     ? {
-        done: phases.filter((p) => p.status === "done").length,
-        total: phases.length,
+        done: declaredNodes.filter((n) => statusOf.get(n.id) === "done").length,
+        total: declaredNodes.length,
       }
-    : null;
+    : phases.length > 0
+      ? {
+          done: phases.filter((p) => p.status === "done").length,
+          total: phases.length,
+        }
+      : null;
 
   // --- effective reserved groups: wire-declared list ?? the steps.py
   // runtime mirror (documented fallback — never the source) ---

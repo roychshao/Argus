@@ -5,23 +5,18 @@
 //      (profile_meta — id + display prose ONLY, K4/K5), copy run_id.
 //      NO methodology/recognition chip: identification rides nothing.
 //   2. Workflow      — the PROJECTED face: the pure projector
-//      (uiProjector) picks rail/dag/strip from the run's DECLARED
-//      profile data (steps.graph + steps.reserved_groups); every
-//      carrier renders the plan ONLY — NO face is keyed on a run's
-//      identity (the projector input carries no identity field; the
-//      structural enforcement of the ruling). Absent declaration ->
-//      the honest empty sentence (dark law: never blank, never 無).
-//   3. Tasks         — the fact-gated wire projection (detail.tasks);
-//      ABSENT == "No task data observed for this run."
-//   4. Stages        — the run's worker-group facts verbatim (name /
+//      (uiProjector) picks the carrier from the run's DECLARED profile
+//      data (steps.graph + steps.reserved_groups). A declared graph
+//      WITH edges renders the DAG carrier as a real GRAPH (nodes +
+//      dependency arrows, Roy 12/12: 「做成一個graph」); every carrier
+//      renders the plan ONLY — NO face is keyed on a run's identity.
+//      Absent declaration -> the honest empty sentence (dark law).
+//   3. Stages        — the run's worker-group facts verbatim (name /
 //      status / started / ended / model / goal / Tools (N) / summary).
-//   5. Raw Events    — LAST: the full paged fact stream with a
-//      client-side search box over the fields the row surfaces (kind /
-//      payload.name / payload.status / seq / raw_ref), kind + worker
-//      selects, and the inline inspector (redacted excerpt) as a
-//      clearly SECONDARY tier. Counts are stated over the LOADED pages
-//      only — the cursor pagination walk never claims to filter the
-//      whole stream.
+//   4. Raw Events    — LAST + FOLDED by default (Roy 12/12: 太醜+預測
+//      fold起來): the paged fact stream is the SECONDARY tier, shown
+//      on demand. The tasks projection no longer has its own zone — it
+//      rides the WORKFLOW graph as the observation face (phaseModel).
 // Honesty laws carried UNCHANGED: null/absent fields render the stated
 // fallback; 缺 != 0; unobserved is never a failure claim; the
 // no-href-hash law (F-T4-R1) binds every face; duration is NEVER
@@ -47,9 +42,7 @@ import { observedPhases } from "../phaseModel";
 import WorkflowDag from "./WorkflowDag";
 import WorkflowStrip from "./WorkflowStrip";
 import WorkflowRail from "./WorkflowRail";
-import TaskHierarchy from "./TaskHierarchy";
 import OverviewBadges from "./OverviewBadges";
-import { sectionAnchors } from "../anchorModel";
 import { redactedExcerpt, redactString } from "../redact";
 import { Section } from "../components/Section";
 import {
@@ -140,6 +133,9 @@ export default function RunDetail({ datasourceEndpoint, runId, invalidateSignal 
   const [query, setQuery] = useState("");
   const [kindFilter, setKindFilter] = useState("");
   const [workerFilter, setWorkerFilter] = useState("");
+  // Raw Events folds by default (Roy 12/12: 預測fold起來) — the fact
+  // stream is the SECONDARY tier; the graph face carries the reading.
+  const [eventsOpen, setEventsOpen] = useState(false);
 
   const load = useCallback(async () => {
     if (!ds) return;
@@ -218,7 +214,6 @@ export default function RunDetail({ datasourceEndpoint, runId, invalidateSignal 
     return <div className="p-4 text-ink-soft" data-testid="rd-loading">Loading…</div>;
   }
 
-  const anchors = sectionAnchors({ hasDatasource: Boolean(ds) });
   const main = detail.stages.find((s) => s.name === "main");
   const graph = detail.steps?.graph;
 
@@ -243,19 +238,11 @@ export default function RunDetail({ datasourceEndpoint, runId, invalidateSignal 
           <CopyButton text={detail.run_id} />
         </div>
         <OverviewBadges detail={detail} />
-        <div className="mt-2">
-          <nav className="rd-anchors" aria-label="Section anchors">
-            {anchors.map((a) => (
-              <button key={a.id} type="button" className="rd-anchor"
-                      onClick={() => document.getElementById(a.id)?.scrollIntoView()}>
-                {a.label}
-              </button>
-            ))}
-          </nav>
-        </div>
       </header>
 
-      {/* zone 2 — Workflow: the projected face (declared data only) */}
+      {/* zone 2 — Workflow: the PROJECTED face (declared data only).
+          The carrier pick (uiProjector) renders the dag graph when the
+          declared profile has edges — the dependency structure SEEN. */}
       <Section label="Workflow" id="workflow-heading">
         {graph ? (
           plan.carrier === "dag" ? <WorkflowDag plan={plan} />
@@ -268,16 +255,7 @@ export default function RunDetail({ datasourceEndpoint, runId, invalidateSignal 
         )}
       </Section>
 
-      {/* zone 3 — Tasks: the fact-gated wire projection */}
-      <Section label="Tasks" id="tasks-heading">
-        {detail.tasks ? (
-          <TaskHierarchy detail={detail.tasks} />
-        ) : (
-          <p className="text-ink-soft">No task data observed for this run.</p>
-        )}
-      </Section>
-
-      {/* zone 4 — Stages: the run's worker-group facts verbatim */}
+      {/* zone 3 — Stages: the run's worker-group facts verbatim */}
       <Section label="Stages" id="stages-heading">
         <ul className="flex flex-col gap-2">
           {detail.stages.map((s, i) => (
@@ -325,39 +303,59 @@ export default function RunDetail({ datasourceEndpoint, runId, invalidateSignal 
         )}
       </Section>
 
-      {/* zone 5 — Raw Events: the paged fact stream */}
+      {/* zone 4 — Raw Events: the paged fact stream, FOLDED by default
+          (Roy 12/12: 太醜+預測fold起來) — the secondary tier. */}
       {ds && (
-        <Section label="Raw Events" id="raw-events-heading">
-          <div className="flex flex-wrap gap-2 mb-2">
-            <Input placeholder="Search kind / name / status / seq / raw_ref"
-                   value={query} onChange={(e) => setQuery(e.target.value)}
-                   aria-label="Search events" />
-            <Select value={kindFilter} onChange={(e) => setKindFilter(e.target.value)}
-                    aria-label="Filter by kind">
-              <option value="">All kinds</option>
-              {kinds.map((k) => <option key={k} value={k}>{k}</option>)}
-            </Select>
-            <Select value={workerFilter} onChange={(e) => setWorkerFilter(e.target.value)}
-                    aria-label="Filter by worker">
-              <option value="">All workers</option>
-              {workers.map((w) => <option key={w} value={w}>{w}</option>)}
-            </Select>
+        <section className="ds-section" aria-labelledby="raw-events-heading">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="ds-sect" id="raw-events-heading">
+              Raw Events
+              {events.length > 0 && (
+                <span className="rd-fold-count"> · {events.length}</span>
+              )}
+            </h2>
+            <button type="button"
+                    className="rd-fold-btn"
+                    onClick={() => setEventsOpen(!eventsOpen)}
+                    aria-expanded={eventsOpen}
+                    data-testid="raw-events-toggle">
+              {eventsOpen ? "Hide" : "Show"}
+            </button>
           </div>
-          <p className="text-sm text-ink-soft mb-2" data-testid="events-count">
-            {shown.length} of {events.length} loaded events
-          </p>
-          <ul className="flex flex-col gap-1">
-            {shown.map((ev) => <EventRow key={ev.event_id} ev={ev} />)}
-          </ul>
-          {nextAfterSeq !== null && (
-            <Button className="mt-2" onClick={() => void loadEvents(nextAfterSeq)}>
-              Load more
-            </Button>
+          {eventsOpen && (
+            <>
+              <div className="flex flex-wrap gap-2 mb-2">
+                <Input placeholder="Search kind / name / status / seq / raw_ref"
+                       value={query} onChange={(e) => setQuery(e.target.value)}
+                       aria-label="Search events" />
+                <Select value={kindFilter} onChange={(e) => setKindFilter(e.target.value)}
+                        aria-label="Filter by kind">
+                  <option value="">All kinds</option>
+                  {kinds.map((k) => <option key={k} value={k}>{k}</option>)}
+                </Select>
+                <Select value={workerFilter} onChange={(e) => setWorkerFilter(e.target.value)}
+                        aria-label="Filter by worker">
+                  <option value="">All workers</option>
+                  {workers.map((w) => <option key={w} value={w}>{w}</option>)}
+                </Select>
+              </div>
+              <p className="text-sm text-ink-soft mb-2" data-testid="events-count">
+                {shown.length} of {events.length} loaded events
+              </p>
+              <ul className="flex flex-col gap-1">
+                {shown.map((ev) => <EventRow key={ev.event_id} ev={ev} />)}
+              </ul>
+              {nextAfterSeq !== null && (
+                <Button className="mt-2" onClick={() => void loadEvents(nextAfterSeq)}>
+                  Load more
+                </Button>
+              )}
+              {events.length === 0 && (
+                <p className="text-ink-soft">No events loaded for this run.</p>
+              )}
+            </>
           )}
-          {events.length === 0 && (
-            <p className="text-ink-soft">No events loaded for this run.</p>
-          )}
-        </Section>
+        </section>
       )}
     </div>
   );

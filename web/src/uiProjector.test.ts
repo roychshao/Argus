@@ -82,8 +82,18 @@ describe("K5 §4b — purity + determinism", () => {
 });
 
 describe("K5 §4b — carrier pick (pass-through + default, no validation)", () => {
-  it("no view_hints -> the observation-face default rail (built-in example IS rail)", () => {
+  it("no view_hints -> the NATURAL carrier: a declared graph WITH edges is a dag (dependencies need a graph face)", () => {
+    // Roy 12/12: the carrier pick's default is the NATURAL carrier —
+    // a graph carrying edges IS a dependency structure, so the dag
+    // carrier renders it (the rail cannot show dependencies).
     const plan = project({ graph: graph(), phases: [phase("plan", "done")] });
+    expect(plan.carrier).toBe("dag");
+    expect(plan.layout).toBeNull();
+  });
+  it("no view_hints + a graph WITHOUT edges -> the rail (no dependency structure to draw)", () => {
+    const plan = project({
+      graph: graph({ edges: [] }), phases: [phase("plan", "done")],
+    });
     expect(plan.carrier).toBe("rail");
     expect(plan.layout).toBeNull();
   });
@@ -183,6 +193,19 @@ describe("K5 §4b — progress facts + reserved groups", () => {
       phases: [phase("a", "done"), phase("b", "done"), phase("c", "failed")],
     });
     expect(plan.progress).toEqual({ done: 2, total: 3 });
+  });
+  it("a DECLARED graph counts the DECLARED total (當前做到哪裡 = X-of-Y steps)", () => {
+    // Roy 12/12: with a declared workflow the progress reads against
+    // the declared steps (the workflow's actual size), not the observed
+    // count — a run that stated 1 of 3 steps reads 0/3, not 0/1.
+    const plan = project({
+      graph: {
+        nodes: [{ id: "a" }, { id: "b" }, { id: "c" }],
+        edges: [],
+      },
+      phases: [phase("a", "done")],
+    });
+    expect(plan.progress).toEqual({ done: 1, total: 3 });
   });
   it("reservedGroups: the wire-declared list wins; the mirror is the fallback", () => {
     expect(project({ reservedGroups: ["alpha", "beta"] }).reservedGroups)

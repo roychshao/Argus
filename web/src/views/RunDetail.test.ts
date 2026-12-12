@@ -100,8 +100,12 @@ describe("12/12 全砍 structural law — the source carries no identification t
     expect(src).toContain('from "../uiProjector"');
     expect(src).toContain("plan.carrier");
   });
-  it("the tasks zone mounts on the wire key, never on a rail/steps branch", () => {
-    expect(src).toContain("detail.tasks");
-    expect(src).toContain("No task data observed for this run.");
+  it("the tasks face feeds the workflow graph (observedPhases), never a separate zone", () => {
+    // Roy 12/12: the tasks zone is REMOVED — the wire's tasks projection
+    // now rides the WORKFLOW graph as the observation face (the pure
+    // phaseModel derivation); there is no standalone Tasks section.
+    expect(src).toContain("detail?.tasks");
+    expect(src).toContain("observedPhases");
+    expect(src).not.toContain("No task data observed for this run.");
   });
 });

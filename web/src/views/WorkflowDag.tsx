@@ -1,50 +1,39 @@
-// WorkflowDag — v0.0.11 K5 (§4b/§4c): the DAG carrier. Renders the
-// ui_plan generated from data (declared graph + observation join +
-// declared hint slots); NO face is keyed on a run's identity — the
-// component reads the plan ONLY (the projector's structural
-// enforcement: there is no name to branch on).
+// WorkflowDag — the DAG carrier: a real GRAPH face (Roy 12/12:
+// 「做成一個graph，而不是一個一個排下來」). Nodes are boxes positioned
+// by longest-path level over the DECLARED edges; edges are drawn as
+// ARROWS — the dependency structure is SEEN, not listed. The plan is
+// read ONLY (no identity field; the projector's structural
+// enforcement).
 //
-// Layout: layered rows = longest-path levels over the DECLARED edges
-// (a forward DAG by the L2 register law — no cycles); observed-only
-// phases (no declared node) ride a trailing row — declared structure
-// first, extra observed facts after, never interleaved by guesswork.
+// Faces:
+//   - node box: status dot (hue channel) + label + status word (text
+//     channel) — dual-coding law; absence is a SHAPE (hollow ring for
+//     `Not observed`), never a color claim.
+//   - current node: the first declared node (projection order) whose
+//     status is not done — a heavier ring shows 「當前做到哪裡」. Only
+//     rendered when observations exist (never a fabricated current).
+//   - edges: walked (e.on) = accent solid; untraversed = neutral
+//     solid; recovery (exact pair join) = warning dashed. Arrowhead
+//     marker rides the path end.
+//   - progress: done COUNT ratio bar + 「X/Y steps done」+ current
+//     step name (count law: never a clock derivation).
+//   - hint chips: rendered ONLY when at least one slot is declared
+//     (today's wire carries none -> the face stays clean; the §2:84
+//     Unspecified law still binds the carriers that render them).
 //
-// Visual faces (graphics legs): every node carries a status DOT (the
-// hue channel) beside its status WORD (the text channel) — the
-// dual-coding law; absence is a SHAPE (a hollow ring for `Not
-// observed`), never a color claim. Between level rows a connector
-// chrome renders the forward flow of the layered layout (a layout
-// affordance — the edge list below remains the only edge-fact face).
-// The progress face renders a BAR whose fill is the done COUNT ratio
-// (never a clock derivation), tinted by the declared tone via the
-// rendering contract (toneClass: ok-first/risk-first literals, safe
-// fall-through to the default palette).
-//
-// Wording law (§2:84 + stepsModel): a node with no observation
-// renders `Not observed` (the OBSERVATION face's word); a declaration
-// slot the profile did not commit renders `Unspecified` (the
-// declaration face's word) — the two words are never mixed.
-//
-// Edges (§4d): an untraversed declared edge is gray-solid; the
-// recovery-arc styling rides ONLY an exact (from,to) pair match
-// against the order notes (the plan's recovery join — traversal is
-// never inferred).
-import { Fragment } from "react";
+// Wording law (§2:84): a node with no observation renders `Not
+// observed`; the two vocabularies never mix.
 import type { UiPlan, UiPlanNode } from "../uiProjector";
 import {
-  UNSPECIFIED_TEXT, phaseDotClass, progressPct, stepStatusWord,
-  toneClass,
+  UNSPECIFIED_TEXT, progressPct, stepStatusWord, toneClass,
 } from "../wfTerms";
 
-/** The four declaration slots in render order (the plan's shape). */
-const SLOT_ORDER = ["layout", "lane_by", "tone", "emphasize"] as const;
-
-function slotValue(plan: UiPlan, slot: string): string {
-  if (slot === "layout") return plan.layout ?? "";
-  if (slot === "lane_by") return plan.laneBy ?? "";
-  if (slot === "tone") return plan.tone ?? "";
-  return plan.emphasize.join(", ");
-}
+/** Node box geometry (SVG user units). */
+const NODE_W = 176;
+const NODE_H = 64;
+const GAP_X = 72;
+const GAP_Y = 36;
+const PAD = 16;
 
 /** Longest-path layering over the declared edges (forward DAG by L2 —
  *  a cycle is impossible at the register door; the fallback append
@@ -56,7 +45,6 @@ export function levelRows(nodes: UiPlanNode[], edges: { from: string; to: string
     if (preds.has(e.to)) preds.get(e.to)!.push(e.from);
   }
   const level = new Map<string, number>(ids.map((id) => [id, 0]));
-  // Kahn order over in-degree; relax longest-path levels.
   const indeg = new Map<string, number>(ids.map((id) => [id, 0]));
   for (const e of edges) {
     if (indeg.has(e.to)) indeg.set(e.to, indeg.get(e.to)! + 1);
@@ -83,89 +71,171 @@ export function levelRows(nodes: UiPlanNode[], edges: { from: string; to: string
   return rows;
 }
 
-export default function WorkflowDag({ plan }: { plan: UiPlan }) {
-  const observedOnly = plan.nodes.filter((n) => !n.declared);
+interface Pos { x: number; y: number; }
+
+/** Position every node: declared nodes by level (columns flow
+ *  left→right = dependency direction); observed-only nodes trail in
+ *  their own row after the declared levels. */
+function layoutNodes(plan: UiPlan): { pos: Map<string, Pos>; width: number; height: number } {
   const rows = levelRows(plan.nodes, plan.edges);
+  const pos = new Map<string, Pos>();
+  rows.forEach((row, level) => {
+    row.forEach((id, idx) => {
+      pos.set(id, { x: PAD + level * (NODE_W + GAP_X), y: PAD + idx * (NODE_H + GAP_Y) });
+    });
+  });
+  const observedOnly = plan.nodes.filter((n) => !n.declared);
+  const trailLevel = Math.max(rows.length, 1);
+  observedOnly.forEach((n, i) => {
+    pos.set(n.id, {
+      x: PAD + (i % trailLevel) * (NODE_W + GAP_X),
+      y: PAD + trailLevel * (NODE_H + GAP_Y) + Math.floor(i / trailLevel) * (NODE_H + GAP_Y),
+    });
+  });
+  const levelCount = Math.max(rows.length + (observedOnly.length > 0 ? 1 : 0), 1);
+  const maxPerRow = Math.max(1, ...rows.map((r) => r.length), observedOnly.length > 0 ? 1 : 0);
+  const width = PAD * 2 + levelCount * NODE_W + (levelCount - 1) * GAP_X;
+  const height = PAD * 2 + maxPerRow * NODE_H + (maxPerRow - 1) * GAP_Y
+    + (observedOnly.length > 0 ? NODE_H + GAP_Y : 0);
+  return { pos, width: Math.max(width, NODE_W + PAD * 2), height: Math.max(height, NODE_H + PAD * 2) };
+}
+
+/** The node's status class (the five-vocab face; off-vocabulary
+ *  degrades to unknown — honest, never a guess). */
+function nodeStatusClass(status: string | null): string {
+  if (status === "done") return "wf-node-done";
+  if (status === "failed") return "wf-node-failed";
+  if (status === "running") return "wf-node-running";
+  if (status === "unknown") return "wf-node-unknown";
+  return "wf-node-unobserved";
+}
+
+/** The current node: the first declared node (projection order) whose
+ *  status is not done — ONLY when observations exist (a claimed
+ *  current without any observation would be fabrication). null ==
+ *  nothing to claim (no observations, or all done). */
+function currentNodeId(plan: UiPlan): string | null {
+  const hasObservation = plan.nodes.some((n) => n.declared && n.status !== undefined);
+  if (!hasObservation) return null;
+  const cur = plan.nodes.find((n) => n.declared && n.status !== "done");
+  return cur?.id ?? null;
+}
+
+const SLOT_ORDER = ["layout", "lane_by", "tone", "emphasize"] as const;
+
+function slotValue(plan: UiPlan, slot: string): string {
+  if (slot === "layout") return plan.layout ?? "";
+  if (slot === "lane_by") return plan.laneBy ?? "";
+  if (slot === "tone") return plan.tone ?? "";
+  return plan.emphasize.join(", ");
+}
+
+export default function WorkflowDag({ plan }: { plan: UiPlan }) {
+  const { pos, width, height } = layoutNodes(plan);
   const byId = new Map(plan.nodes.map((n) => [n.id, n]));
   const tone = toneClass(plan.tone);
   const pct = progressPct(plan.progress);
+  const currentId = currentNodeId(plan);
+  const currentNode = currentId ? byId.get(currentId) : null;
+  // hint chips ONLY when something is declared (clean face today)
+  const anyDeclared = plan.unspecified.length < SLOT_ORDER.length;
+
   return (
     <div className={`wf-plan${tone ? ` ${tone}` : ""}`} data-testid="wf-dag">
-      {/* declaration-face chips: the plan's unspecified list drives
-          the Unspecified face (§2:84 — never 無/blank, never the
-          observation word); declared slots render their values */}
-      <div className="wf-plan-hints" data-testid="wf-plan-hints">
-        {SLOT_ORDER.map((slot) => {
-          const isUnspecified = plan.unspecified.includes(slot);
-          return (
-            <span key={slot}
-                  className={isUnspecified ? "chip wf-plan-unspecified" : "chip"}
-                  title={slot}>
-              {slot}: {isUnspecified ? UNSPECIFIED_TEXT : slotValue(plan, slot)}
-            </span>
-          );
-        })}
-      </div>
-      {/* layered declared structure + trailing observed facts */}
-      <div className="wf-plan-levels">
-        {rows.map((row, i) => (
-          <Fragment key={i}>
-            {i > 0 && <div className="wf-plan-conn" aria-hidden="true" />}
-            <div className="wf-plan-level">
-              {row.map((id) => {
-                const n = byId.get(id)!;
-                return (
-                  <span key={id}
-                        className={n.emphasized ? "chip wf-plan-emph" : "chip"}
-                        data-declared={n.declared ? "true" : "false"}
-                        title={n.id}>
-                    <span className={`wf-dot ${phaseDotClass(n.status)}`}
-                          aria-hidden="true" />
-                    <span className="font-mono">{n.label ?? n.id}</span>
-                    <span>{stepStatusWord(n.status ?? "unobserved")}</span>
-                  </span>
-                );
-              })}
-            </div>
-          </Fragment>
-        ))}
-        {observedOnly.length > 0 && (
-          <div className="wf-plan-level wf-plan-observed" data-testid="wf-plan-observed">
-            {observedOnly.map((n) => (
-              <span key={n.id} className="chip" data-declared="false"
-                    title={n.id}>
-                <span className={`wf-dot ${phaseDotClass(n.status)}`}
-                      aria-hidden="true" />
-                <span className="font-mono">{n.label ?? n.id}</span>
-                <span>{stepStatusWord(n.status ?? "unobserved")}</span>
+      {anyDeclared && (
+        <div className="wf-plan-hints" data-testid="wf-dag-hints">
+          {SLOT_ORDER.map((slot) => {
+            const isUnspecified = plan.unspecified.includes(slot);
+            return (
+              <span key={slot}
+                    className={isUnspecified ? "chip wf-plan-unspecified" : "chip"}
+                    title={slot}>
+                {slot}: {isUnspecified ? UNSPECIFIED_TEXT : slotValue(plan, slot)}
               </span>
-            ))}
-          </div>
-        )}
-      </div>
-      {/* declared edges: gray-solid untraversed; recovery rides the
-          exact pair join ONLY (§4d) */}
-      {plan.edges.length > 0 && (
-        <div className="wf-plan-edges">
-          {plan.edges.map((e, i) => (
-            <span key={i}
-                  className={e.recovery ? "wf-plan-edge wf-plan-edge-recovery" : "wf-plan-edge"}
-                  title={e.on ? `on: ${e.on}` : undefined}>
-              <span className="font-mono">{e.from}</span> → <span className="font-mono">{e.to}</span>
-              {" "}({e.kind}{e.recovery ? ", recovery observed" : ""})
-            </span>
-          ))}
+            );
+          })}
         </div>
       )}
-      {/* the progress face: the done COUNT ratio as a bar fill (a count
-          ratio, never a duration) + the stated facts; null progress
-          (nothing observed) renders no bar — absence is stated */}
+
+      {/* the graph: nodes as boxes, edges as arrows */}
+      <svg className="wf-graph" viewBox={`0 0 ${width} ${height}`}
+           role="img" aria-label="Workflow dependency graph"
+           data-testid="wf-graph-svg">
+        <defs>
+          <marker id="wf-arrow" viewBox="0 0 10 10" refX="9" refY="5"
+                  markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" className="wf-arrow-head" />
+          </marker>
+          <marker id="wf-arrow-walked" viewBox="0 0 10 10" refX="9" refY="5"
+                  markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" className="wf-arrow-head-walked" />
+          </marker>
+        </defs>
+
+        {/* edges first (under the nodes): bezier from source right
+            edge to target left edge; arrowhead rides the end */}
+        {plan.edges.map((e, i) => {
+          const s = pos.get(e.from);
+          const t = pos.get(e.to);
+          if (!s || !t) return null;
+          const sx = s.x + NODE_W;
+          const sy = s.y + NODE_H / 2;
+          const tx = t.x;
+          const ty = t.y + NODE_H / 2;
+          const mx = (sx + tx) / 2;
+          const d = `M ${sx} ${sy} C ${mx} ${sy}, ${mx} ${ty}, ${tx} ${ty}`;
+          const cls = e.recovery ? "wf-edge wf-edge-recovery"
+            : e.on ? "wf-edge wf-edge-walked"
+            : "wf-edge";
+          const marker = e.on ? "url(#wf-arrow-walked)" : "url(#wf-arrow)";
+          return (
+            <path key={i} d={d} className={cls} markerEnd={marker}
+                  fill="none">
+              {e.recovery
+                ? <title>recovery observed</title>
+                : e.on && <title>{`on: ${e.on}`}</title>}
+            </path>
+          );
+        })}
+
+        {/* nodes: box + status dot + label + status word */}
+        {plan.nodes.map((n) => {
+          const p = pos.get(n.id);
+          if (!p) return null;
+          const isCurrent = n.id === currentId;
+          const cls = `wf-node ${nodeStatusClass(n.status ?? null)}`
+            + (isCurrent ? " wf-node-current" : "")
+            + (n.emphasized ? " wf-node-emph" : "");
+          return (
+            <g key={n.id} className={cls}
+               transform={`translate(${p.x},${p.y})`}
+               data-declared={n.declared ? "true" : "false"}
+               data-testid={`wf-node-${n.id}`}>
+              <rect width={NODE_W} height={NODE_H} rx={12} className="wf-node-box" />
+              <circle cx={22} cy={24} r={5.5} className="wf-node-dot" />
+              <text x={38} y={29} className="wf-node-label">
+                {n.label ?? n.id}
+              </text>
+              <text x={22} y={49} className="wf-node-status">
+                {stepStatusWord(n.status ?? "unobserved")}
+              </text>
+            </g>
+          );
+        })}
+      </svg>
+
+      {/* progress face: done COUNT ratio + current step (「當前做到哪裡」) */}
       {plan.progress && pct !== null && (
-        <div className="wf-plan-progress" data-testid="wf-plan-progress">
+        <div className="wf-plan-progress" data-testid="wf-dag-progress">
           <div className="wf-bar" aria-hidden="true">
             <div className="wf-bar-fill" style={{ width: `${pct}%` }} />
           </div>
-          <span>{plan.progress.done}/{plan.progress.total} phases completed</span>
+          <span>
+            {plan.progress.done}/{plan.progress.total} steps done
+            {currentNode && (
+              <> · current: <span className="font-mono">{currentNode.label ?? currentNode.id}</span></>
+            )}
+          </span>
         </div>
       )}
     </div>

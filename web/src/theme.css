@@ -1743,13 +1743,10 @@ body {
      stay one line each (truncate-1 never needed — labels are short EN
      zone names). Static class literals — Tailwind content-scan purge-safe
      (V2 lesson). */
-  .rd-anchors {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-    min-width: 0;
-  }
-  .rd-anchor {
+  /* the Raw Events fold toggle (Roy 12/12: 預測fold起來) — a compact
+     control in the section header; the fact stream is the SECONDARY
+     tier, folded by default. */
+  .rd-fold-btn {
     display: inline-flex;
     align-items: center;
     gap: var(--space-1);
@@ -1766,7 +1763,7 @@ body {
       background-color var(--motion-fast) var(--ease-standard),
       border-color var(--motion-fast) var(--ease-standard);
   }
-  .rd-anchor:hover {
+  .rd-fold-btn:hover {
     background-color: var(--color-surface);
     border-color: var(--color-ink-soft);
   }
@@ -1858,6 +1855,83 @@ body {
   width: 0;
   border-left: 2px solid var(--color-border);
 }
+
+/* ---- v0.0.13 graph face: the DAG carrier as a real GRAPH (Roy
+   12/12: 「做成一個graph」). Nodes = boxes positioned by longest-path
+   level; edges = SVG arrows (the dependency structure SEEN). Colors
+   ONLY through tokens.css vars (hex-zero guard). */
+
+.wf-graph {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+/* node box: surface fill, border by status */
+.wf-node-box {
+  fill: var(--color-surface);
+  stroke: var(--color-border);
+  stroke-width: 1.5;
+}
+.wf-node-done .wf-node-box { stroke: var(--color-success); }
+.wf-node-failed .wf-node-box { stroke: var(--color-error); }
+.wf-node-running .wf-node-box { stroke: var(--color-running); }
+.wf-node-unknown .wf-node-box { stroke: var(--color-neutral); }
+.wf-node-unobserved .wf-node-box {
+  stroke: var(--color-ink-soft);
+  stroke-dasharray: 4 3;
+}
+/* current node: heavier ring (「當前做到哪裡」) */
+.wf-node-current .wf-node-box {
+  stroke-width: 2.5;
+  filter: drop-shadow(0 0 3px rgb(var(--color-accent-rgb) / 0.35));
+}
+/* emphasized node (declared emphasize slot): accent ring */
+.wf-node-emph .wf-node-box { stroke: var(--color-accent); }
+
+/* node status dot: hue channel (dual-coding law) */
+.wf-node-dot { fill: var(--color-neutral); }
+.wf-node-done .wf-node-dot { fill: var(--color-success); }
+.wf-node-failed .wf-node-dot { fill: var(--color-error); }
+.wf-node-running .wf-node-dot { fill: var(--color-running); }
+.wf-node-unknown .wf-node-dot { fill: var(--color-neutral); }
+/* unobserved: hollow ring (absence is a SHAPE, never a color claim) */
+.wf-node-unobserved .wf-node-dot {
+  fill: none;
+  stroke: var(--color-ink-soft);
+  stroke-width: 1.5;
+}
+
+/* node text */
+.wf-node-label {
+  fill: var(--color-ink);
+  font-size: 13px;
+  font-weight: 600;
+  font-family: var(--font-sans);
+}
+.wf-node-status {
+  fill: var(--color-ink-soft);
+  font-size: 11px;
+  font-family: var(--font-sans);
+}
+
+/* edges: neutral solid (untraversed) / accent solid (walked) /
+   warning dashed (recovery — exact pair join only) */
+.wf-edge {
+  stroke: var(--color-ink-soft);
+  stroke-width: 1.5;
+}
+.wf-edge-walked {
+  stroke: var(--color-accent);
+  stroke-width: 2;
+}
+.wf-edge-recovery {
+  stroke: var(--color-running);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 3;
+}
+.wf-arrow-head { fill: var(--color-ink-soft); }
+.wf-arrow-head-walked { fill: var(--color-accent); }
 
 /* the stage-row status rail: the wire's own stage statuses as a
    colored inset rail (visual status indicator; the StatusChip word

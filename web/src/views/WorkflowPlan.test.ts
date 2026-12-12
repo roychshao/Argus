@@ -68,35 +68,36 @@ describe("K5 §4b — WorkflowDag renders the plan's data", () => {
     expect(html).not.toContain("Unspecified"); // no declaration word on the node face
   });
   it("emphasize rides the declared pointer (the ring class lands on the node)", () => {
-    expect(html).toContain("wf-plan-emph");
+    expect(html).toContain("wf-node-emph");
   });
   it("the recovery styling rides the EXACT pair join only", () => {
-    expect(html).toContain("wf-plan-edge-recovery");
+    expect(html).toContain("wf-edge-recovery");
     expect(html).toContain("recovery observed");
   });
   it("progress facts render over the observation face", () => {
-    expect(html).toContain("1/2 phases completed");
+    expect(html).toContain("1/2 steps done");
   });
 });
 
 describe("K5 §2:84 — the two absence words NEVER mix on the faces", () => {
-  it("undeclared slots -> the declaration face says Unspecified (not 無/blank, not the observation word)", () => {
-    const plan = project({ graph });
-    const html = renderToStaticMarkup(createElement(WorkflowDag, { plan }));
-    const hints = html.slice(
-      html.indexOf("wf-plan-hints"),
-      html.indexOf("wf-plan-levels"),
-    );
-    expect(hints).toContain("Unspecified");
-    expect((hints.match(/Unspecified/g) ?? []).length).toBe(4); // every slot
-    expect(hints).not.toContain("Not observed");
+  it("the dag face is CLEAN when nothing is declared (no chip row); declared slots DO render", () => {
+    // Roy 12/12: the graph face carries the reading — the hint-chip row
+    // is noise when the profile committed NO slots. The §2:84
+    // Unspecified face stays pinned on the rail/strip carriers (which
+    // always render it). A declared slot, however, renders its value.
+    const bare = project({ graph });
+    const bareHtml = renderToStaticMarkup(createElement(WorkflowDag, { plan: bare }));
+    expect(bareHtml).not.toContain("wf-plan-hints");   // clean face
+    const declared = project({ graph, viewHints: [{ tone: "ok-first" }] });
+    const decHtml = renderToStaticMarkup(createElement(WorkflowDag, { plan: declared }));
+    expect(decHtml).toContain("wf-plan-hints");
+    expect(decHtml).toContain("tone: ok-first");
   });
   it("an unobserved declared node -> the observation face says Not observed (never Unspecified)", () => {
     const plan = project({ graph, phases: [phase("plan", "done")] });
     const html = renderToStaticMarkup(createElement(WorkflowDag, { plan }));
-    const levels = html.slice(html.indexOf("wf-plan-levels"));
-    expect(levels).toContain("Not observed");
-    expect(levels).not.toContain("Unspecified");
+    expect(html).toContain("Not observed");
+    expect(html).not.toContain("Unspecified");
   });
 });
 
@@ -173,8 +174,12 @@ describe("K5 graphics legs — dots, bar, tone, connectors (the visual faces)", 
   const html = renderToStaticMarkup(createElement(WorkflowDag, { plan }));
 
   it("every node face carries a status dot (dual-coded: dot + word)", () => {
-    expect(html).toContain("ds-dot-success");   // plan: done
-    expect(html).toContain("ds-dot-running");   // implement: running
+    // the SVG graph node carries the hue via the status class on the
+    // <g> (wf-node-done/wf-node-running) + the wf-node-dot circle —
+    // the dual-coding law (hue channel + the status WORD text).
+    expect(html).toContain("wf-node-done");     // plan: done
+    expect(html).toContain("wf-node-running");  // implement: running
+    expect(html).toContain("wf-node-dot");      // the dot channel
   });
   it("the progress face renders a bar whose fill is the done ratio", () => {
     expect(html).toContain("wf-bar");
@@ -183,9 +188,11 @@ describe("K5 graphics legs — dots, bar, tone, connectors (the visual faces)", 
   it("tone ok-first rides a root modifier (the declared tone tints the face)", () => {
     expect(html).toContain("wf-tone-ok");
   });
-  it("layered rows carry the level-connector chrome (layout, not fact)", () => {
-    // 2 longest-path levels -> exactly 1 between-rows connector
-    expect((html.match(/wf-plan-conn/g) ?? []).length).toBe(1);
+  it("the graph draws the declared edges as SVG arrows (the dependency face)", () => {
+    // 1 declared edge -> exactly 1 edge path (the dependency structure
+    // SEEN as an arrow, not listed as text)
+    expect((html.match(/class="wf-edge/g) ?? []).length).toBe(1);
+    expect(html).toContain("marker-end");
   });
 });
 
@@ -216,7 +223,10 @@ describe("K5 graphics legs — the same dot/bar/tone contract on rail + strip", 
   it("an UNOBSERVED node face rides the hollow dot (absence is a shape, not a hue)", () => {
     const p = project({ graph, phases: [] });
     const html = renderToStaticMarkup(createElement(WorkflowDag, { plan: p }));
-    expect(html).toContain("wf-dot-unobserved");
+    // the SVG graph node carries the unobserved face via wf-node-unobserved
+    // (the hollow-ring shape lives in CSS; the word face still states
+    // "Not observed")
+    expect(html).toContain("wf-node-unobserved");
     expect(html).not.toContain("wf-tone-");     // no tone declared -> no modifier
   });
   it("tone risk-first rides its own modifier on the dag face too", () => {
