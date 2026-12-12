@@ -1,0 +1,272 @@
+"""Hermes observer hooks -> Argus CanonicalEvent mapper (minimal rebuild).
+
+STANDALONE: no ``argus`` import (event-id minter vendored in u7.py), the
+status/end-reason/fail-marker tables INLINED (they came from the deleted
+``argus.runtimes.hermes`` via runtimes_registry), artifacts/tier/skeleton
+fan-outs CUT. Produces contract-shaped dicts the /ingest door validates.
+
+Mapping (hook kwargs per docs/developer-guide/observer-hooks):
+
+| hook                          | canonical event(s)                       |
+|-------------------------------|------------------------------------------|
+| on_session_start              | run_started                              |
+| on_session_end                | run_status (status NEVER defaulted done) |
+| on_session_reset              | FK link only, no event                   |
+| post_llm_call                 | message(user) + message(assistant)       |
+| pre_tool_call                 | tool_call {name, args_excerpt(200)}      |
+| post_tool_call                | tool_result {name, ok, text_excerpt(400)}|
+| subagent_start                | worker_spawned {goal_excerpt(500)}       |
+| subagent_stop                 | worker_status {status}                   |
+
+run_id = ROOT session id (parent-FK walk to the top, cycle-guarded).
+Id discipline: event_id minted HERE (UUIDv7 via vendored u7), raw_ref =
+``raw://live/<same-uuid>`` (the /ingest R-H dataset rule for origin=live),
+seq = arrival-ordered per-run counter.
+"""
+import json
+import threading
+from datetime import datetime, timezone
+
+from .u7 import new_event_id
+
+# ---- inlined status vocabulary (was argus.runtimes.hermes._mapping) --------
+_STATUS_MAP = {
+    "completed": "done",
+    "failed": "failed",
+    "interrupted": "failed",
+    "timed_out": "failed",
+    "running": "running",
+}
+_END_REASON_MAP = {
+    "cli_close": "done",
+    "agent_close": "done",
+}
+_FAIL_MARKERS = ("interrupted", "timed_out", "timed out", "failed",
+                 "crashed", "error")
+_ARGS_EXCERPT_LEN = 200
+
+# ---- caps (mirrored from the deleted normalizers/hermes.py) ---------------
+_MESSAGE_TEXT_CAP = 2000
+_TOOL_RESULT_CAP = 400
+_GOAL_CAP = 500
+
+# ---- observer fields mirrored into event metadata (source-native only) ----
+_MIRROR_KEYS = (
+    "session_id", "task_id", "turn_id", "api_request_id", "tool_call_id",
+    "parent_session_id", "child_session_id", "parent_turn_id",
+    "parent_subagent_id", "child_subagent_id", "child_role",
+    "duration_ms", "status", "error_type", "error_message",
+    "model", "platform", "telemetry_schema_version",
+    "completed", "interrupted", "reason", "is_first_turn",
+)
+
+
+def _now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
+
+
+def _excerpt(text, limit: int):
+    """First `limit` chars; absent/empty stays None (never fabricated)."""
+    if not text:
+        return None
+    if not isinstance(text, str):
+        text = str(text)
+    return text[:limit]
+
+
+def _text(content):
+    if not isinstance(content, str) or not content:
+        return None
+    return content[:_MESSAGE_TEXT_CAP]
+
+
+def _json_args(args):
+    if args is None:
+        return None
+    return args if isinstance(args, str) else json.dumps(args, default=str)
+
+
+def _str_or_none(value):
+    return value if isinstance(value, str) and value else None
+
+
+def derive_run_id(session_id: str, parents: dict) -> str:
+    """Walk child->parent to the root session id (cycle-guarded seen-set)."""
+    cur, seen = str(session_id), set()
+    while cur in parents and cur not in seen:
+        seen.add(cur)
+        nxt = parents[cur]
+        if nxt is None:
+            break
+        cur = str(nxt)
+    return cur
+
+
+def _safe(hook: str) -> str:
+    return "".join(c if c.isalnum() or c == "_" else "_" for c in str(hook))
+
+
+class CollectorMapper:
+    """Stateful hook->event mapper (FK map + per-run seq counters, locked)."""
+
+    def __init__(self, config=None):
+        self.config = config
+        self._parents: dict = {}   # child session -> parent session
+        self._seq: dict = {}       # run_id -> next seq
+        self._lock = threading.Lock()
+
+    def run_id_for(self, session_id: str) -> str:
+        return derive_run_id(str(session_id), self._parents)
+
+    def is_child(self, session_id: str) -> bool:
+        return str(session_id) in self._parents
+
+    def map_hook(self, hook: str, **kwargs):
+        """Pure-in/pure-out; raises ValueError on un-rootable payloads.
+        Unknown hooks -> [] (forward compat, docs: fields are additive)."""
+        with self._lock:
+            handler = getattr(self, f"_{_safe(hook)}", None)
+            if handler is None:
+                return []
+            return handler(kwargs)
+
+    # -------------------------------------------------- session lifecycle
+    def _on_session_start(self, kw):
+        sid = self._sid(kw)
+        if self.is_child(sid):
+            return []  # child identity owned by subagent_start
+        return [self._event("run_started", "on_session_start", sid, kw,
+                            payload={"title": _str_or_none(kw.get("title")),
+                                     "model": _str_or_none(
+                                         kw.get("model") or kw.get("response_model"))})]
+
+    def _on_session_end(self, kw):
+        sid = self._sid(kw)
+        if self.is_child(sid):
+            return []  # worker_status is the subagent_stop fact
+        reason = _str_or_none(kw.get("reason"))
+        return [self._event("run_status", "on_session_end", sid, kw,
+                            payload={"status": self._end_status(kw, reason),
+                                     "end_reason": reason})]
+
+    def _on_session_reset(self, kw):
+        old, new = kw.get("old_session_id"), kw.get("new_session_id")
+        if old and new:
+            self._parents.setdefault(str(new), str(old))
+        return []
+
+    # ---------------------------------------------------------- turn face
+    def _post_llm_call(self, kw):
+        sid = self._sid(kw)
+        out = []
+        for role, key in (("user", "user_message"),
+                          ("assistant", "assistant_response")):
+            text = _text(kw.get(key))
+            if text is not None:
+                out.append(self._event("message", "post_llm_call", sid, kw,
+                                       payload={"role": role, "text": text}))
+        return out
+
+    # --------------------------------------------------------- tool face
+    def _pre_tool_call(self, kw):
+        sid = self._sid(kw)
+        name = _str_or_none(kw.get("tool_name"))
+        if name is None:
+            raise ValueError("pre_tool_call without tool_name (contract-required "
+                             "payload 'name' is never fabricated)")
+        args = _json_args(kw.get("args"))
+        return [self._event("tool_call", "pre_tool_call", sid, kw,
+                            payload={"name": name,
+                                     "args_excerpt": _excerpt(args, _ARGS_EXCERPT_LEN)
+                                     if args else None})]
+
+    def _post_tool_call(self, kw):
+        sid = self._sid(kw)
+        status = _str_or_none(kw.get("status"))
+        result = kw.get("result")
+        if result is not None and not isinstance(result, str):
+            result = json.dumps(result, default=str)
+        # tri-state ok: True ONLY for "ok"; False ONLY for explicit "error";
+        # blocked/cancelled/unknown/silent => key ABSENT (dropped below).
+        ok = {"ok": True, "error": False}.get((status or "").lower())
+        return [self._event("tool_result", "post_tool_call", sid, kw,
+                            payload={"name": _str_or_none(kw.get("tool_name")),
+                                     "ok": ok,
+                                     "text_excerpt": _excerpt(result, _TOOL_RESULT_CAP)
+                                     if result else None})]
+
+    # ------------------------------------------------------ subagent face
+    def _subagent_start(self, kw):
+        parent, child = kw.get("parent_session_id"), kw.get("child_session_id")
+        if not child or not parent:
+            raise ValueError("subagent_start without parent/child session ids")
+        self._parents.setdefault(str(child), str(parent))
+        return [self._event("worker_spawned", "subagent_start", str(child), kw,
+                            payload={"goal_excerpt": _excerpt(kw.get("child_goal"), _GOAL_CAP)
+                                     if kw.get("child_goal") else None,
+                                     "model": _str_or_none(kw.get("model"))},
+                            worker=str(child), parent_worker=str(parent))]
+
+    def _subagent_stop(self, kw):
+        parent, child = kw.get("parent_session_id"), kw.get("child_session_id")
+        if not child:
+            raise ValueError("subagent_stop without child_session_id")
+        if parent:
+            self._parents.setdefault(str(child), str(parent))
+        raw = _str_or_none(kw.get("child_status") or kw.get("status"))
+        status = _STATUS_MAP.get(raw.lower(), "unknown") if raw else "unknown"
+        return [self._event("worker_status", "subagent_stop", str(child), kw,
+                            payload={"status": status},
+                            worker=str(child),
+                            parent_worker=str(parent) if parent else None)]
+
+    # ----------------------------------------------------------- helpers
+    def _sid(self, kw) -> str:
+        sid = kw.get("session_id")
+        if not sid:
+            raise ValueError("hook payload without session_id cannot root a run")
+        return str(sid)
+
+    def _end_status(self, kw, reason) -> str:
+        if kw.get("completed") is True:
+            return "done"
+        if kw.get("interrupted") is True:
+            return "interrupted"
+        if reason and any(m in reason.lower() for m in _FAIL_MARKERS):
+            return "failed"
+        if reason and reason.lower() in _END_REASON_MAP:
+            return _END_REASON_MAP[reason.lower()]
+        return "unknown"  # never a defaulted done
+
+    def _event(self, kind, hook, session_id, kw, payload,
+               worker=None, parent_worker=None) -> dict:
+        run_id = self.run_id_for(session_id)
+        seq = self._seq.get(run_id, 0)
+        self._seq[run_id] = seq + 1
+        event_id = new_event_id()
+        meta = {"origin": "live", "hook": hook}
+        if self.config is not None:
+            meta["profile"] = getattr(self.config, "profile", "default")
+        for key in _MIRROR_KEYS:
+            if key in kw and kw[key] is not None:
+                meta[key] = kw[key]
+        trace = {"run_id": run_id}
+        if worker is not None:
+            trace["worker_id"] = worker
+        elif kind not in ("run_started", "run_status"):
+            trace["worker_id"] = session_id
+        if parent_worker is None and self.is_child(session_id):
+            parent_worker = str(self._parents[str(session_id)])
+        if parent_worker is not None:
+            trace["parent_worker_id"] = parent_worker
+        return {
+            "event_id": event_id,
+            "occurred_at": _now_iso(),
+            "source": {"runtime": "hermes", "native_id": str(session_id),
+                       "native_type": hook, "raw_ref": f"raw://live/{event_id}"},
+            "trace": trace,
+            "seq": seq,
+            "kind": kind,
+            "payload": {k: v for k, v in payload.items() if v is not None},
+            "metadata": meta,
+        }

@@ -1,0 +1,223 @@
+"""argus-collector plugin entry — minimal rebuild (2026-12-12).
+
+Standalone Hermes native plugin: ``register(ctx)`` registers exactly the 8
+consumed observer hooks; a ``Collector`` holds an in-memory bounded queue +
+a daemon push thread that POSTs batches to ``/ingest``. Every callback is
+fail-open — nothing is raised to the host; a failure logs the hook + the
+exception CLASS only (never payload content). On persistent push failure the
+batch is re-queued (bounded) then dropped with a warning — never silent,
+never raised into the agent loop.
+
+SDK shape (docs/developer-guide/plugins + /observer-hooks): a plugin ships
+``plugin.yaml`` + ``__init__.py`` exposing ``register(ctx)``; callbacks
+accept ``**kwargs``; the host injects ``telemetry_schema_version``; network
+export is offloaded to a background thread (endorsed by the docs).
+
+CUT for minimal (vs the pre-全砍 collector): spool write-ahead, dead-letter,
+reconciler 對帳臂, delivery ledger, restart seq-restore. Additive later.
+"""
+import json
+import logging
+import random
+import threading
+import urllib.error
+import urllib.request
+from collections import deque
+
+from .config import CollectorConfig
+from .mapper import CollectorMapper
+
+_logger = logging.getLogger("argus.collector")
+
+#: every hook the collector consumes (the live-push core set).
+HOOK_NAMES = (
+    "on_session_start",
+    "on_session_end",
+    "on_session_reset",
+    "pre_tool_call",
+    "post_tool_call",
+    "post_llm_call",
+    "subagent_start",
+    "subagent_stop",
+)
+
+#: retryable transport/HTTP answers (0 == transport failure/timeout).
+_RETRY_STATUSES = frozenset({0, 408, 429})
+
+#: bounded in-memory queue (minimal — no disk spool). On overflow the oldest
+#: are dropped and counted (status().dropped), so the loss is observable.
+_QUEUE_MAX = 10_000
+
+
+class Collector:
+    """In-memory queue + fail-open handle + background push pump."""
+
+    def __init__(self, config=None, *, mapper=None):
+        self.config = config or CollectorConfig()
+        self.base_url = self.config.base_url
+        self.mapper = mapper or CollectorMapper(self.config)
+        self._pending = deque(maxlen=_QUEUE_MAX)
+        self._lock = threading.Lock()
+        self._stop = threading.Event()
+        self._thread = None
+        self._fail_streak = 0
+        self._dropped = 0
+        self._posted = 0
+
+    # ------------------------------------------------------ host surface
+    def handle(self, hook, **kwargs):
+        """The callback body registered with the host. Never raises."""
+        try:
+            events = self.mapper.map_hook(hook, **kwargs)
+            if events:
+                with self._lock:
+                    self._pending.extend(events)
+        except Exception as exc:  # fail-open: the host sees nothing
+            try:
+                _logger.warning("argus-collector hook %s failed fail-open (%s)",
+                                hook, type(exc).__name__)
+            except Exception:
+                pass
+
+    def peek(self):
+        with self._lock:
+            return list(self._pending)
+
+    # ------------------------------------------------------------- pump
+    def pump(self):
+        """Drain queue -> chunk -> POST /ingest. Returns a stats dict.
+
+        200 -> events leave the buffer. 413 on a multi-event chunk -> split
+        and retry the halves. Retryable (0/408/429/5xx) -> re-queue (front,
+        order-preserving) + arm the backoff. Other 4xx -> drop + warn (a
+        non-retryable schema/policy refusal is not re-sent)."""
+        with self._lock:
+            events = list(self._pending)
+            self._pending.clear()
+        if not events:
+            return {"posted": 0, "failed": False, "dropped": 0}
+        retry_buf = []
+        posted = 0
+        for chunk in self._chunks(events):
+            status, _body = self._post(chunk)
+            if status == 200:
+                posted += len(chunk)
+                self._fail_streak = 0
+            elif status == 413 and len(chunk) > 1:
+                mid = len(chunk) // 2
+                for sub in (chunk[:mid], chunk[mid:]):
+                    s, _ = self._post(sub)
+                    if s == 200:
+                        posted += len(sub)
+                    else:
+                        retry_buf.extend(sub)
+            elif status in _RETRY_STATUSES or status >= 500:
+                retry_buf.extend(chunk)  # transport pain: keep + back off
+                self._fail_streak += 1
+            else:  # non-retryable 4xx: drop (warn), never re-send
+                self._dropped += len(chunk)
+                self._fail_streak += 1
+                try:
+                    _logger.warning("argus-collector: /ingest answered "
+                                    "non-retryable HTTP %s — dropped %d event(s)",
+                                    status, len(chunk))
+                except Exception:
+                    pass
+        if retry_buf:
+            with self._lock:
+                before = len(self._pending)
+                self._pending.extendleft(reversed(retry_buf))
+                after = len(self._pending)
+                if after < before + len(retry_buf):  # queue overflow dropped some
+                    self._dropped += (before + len(retry_buf)) - after
+        self._posted += posted
+        return {"posted": posted, "failed": bool(retry_buf), "dropped": self._dropped}
+
+    def _chunks(self, batch):
+        """Split at <=batch_max_events and <=batch_max_bytes (door caps)."""
+        chunk, size = [], 256  # envelope headroom
+        for e in batch:
+            b = len(json.dumps(e, default=str).encode("utf-8")) + 1
+            if chunk and (len(chunk) >= self.config.batch_max_events
+                          or size + b > self.config.batch_max_bytes):
+                yield chunk
+                chunk, size = [], 256
+            chunk.append(e)
+            size += b
+        if chunk:
+            yield chunk
+
+    def next_retry_delay(self):
+        """Exp backoff base*2^(streak-1) capped, full jitter by default."""
+        delay = min(self.config.retry_base_s * (2 ** max(self._fail_streak - 1, 0)),
+                    self.config.retry_cap_s)
+        if self.config.retry_full_jitter and self._fail_streak:
+            delay = random.random() * delay
+        return delay
+
+    def status(self):
+        return {"pending": len(self._pending), "posted": self._posted,
+                "dropped": self._dropped, "fail_streak": self._fail_streak}
+
+    def _post(self, events):
+        body = json.dumps({"events": events, "origin": "live"}).encode("utf-8")
+        req = urllib.request.Request(
+            f"{self.base_url}/ingest", data=body, method="POST",
+            headers={"Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=self.config.timeout_s) as resp:
+                return resp.status, json.loads(resp.read())
+        except urllib.error.HTTPError as exc:
+            return exc.code, None
+        except Exception:  # URLError, timeout, refused...
+            return 0, None
+
+    # -------------------------------------------------------- background
+    def start(self):
+        if self._thread is not None:
+            return
+        self._thread = threading.Thread(target=self._loop, daemon=True,
+                                        name="argus-collector-push")
+        self._thread.start()
+
+    def _loop(self):
+        while not self._stop.is_set():
+            failed = False
+            try:
+                failed = self.pump().get("failed", False)
+            except Exception as exc:  # pump is fail-open toward the host too
+                try:
+                    _logger.warning("argus-collector pump iteration failed (%s)",
+                                    type(exc).__name__)
+                except Exception:
+                    pass
+                failed = True
+            self._stop.wait(self.next_retry_delay() if failed
+                            else self.config.poll_interval_s)
+
+    def stop(self, timeout=5.0):
+        self._stop.set()
+        if self._thread is not None:
+            self._thread.join(timeout=timeout)
+            self._thread = None
+
+
+# ------------------------------------------------------------- SDK surface
+def register(ctx, config=None):
+    """Hermes plugin entry point (the host calls ``register(ctx)``; the
+    optional config kwarg is the test/host override seam). Registers exactly
+    the consumed hooks (observer-hooks perf rule) + starts the push thread.
+    Returns the Collector (inspect/test seam)."""
+    col = Collector(config or CollectorConfig.from_env())
+    for hook in HOOK_NAMES:
+        ctx.register_hook(hook, _callback_for(col, hook))
+    if col.config.background:
+        col.start()
+    return col
+
+
+def _callback_for(col, hook):
+    def _cb(**kwargs):
+        col.handle(hook, **kwargs)
+    _cb.__name__ = f"argus_collector_{hook}"
+    return _cb
