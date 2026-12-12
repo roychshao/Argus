@@ -176,7 +176,12 @@ note = "ledger 寫完即完成"
 def _tpl_done_full(rng, t0, run_id, child_id):
     """The COMPLETE shape: a delegated worker child walks its stream while
     the main stream does its own tool pairs; closes with a usage-carrying
-    done fact (the tokens twin law: one usage contribution per run)."""
+    done fact (the tokens twin law: one usage contribution per run).
+    The child's stream also STATES the declared phases (design ->
+    implement -> verify as stage_marker plan_task events): the tasks
+    projection surfaces them as marker tasks whose status rides the
+    child's own worker_status fact — the workflow zone's observation
+    join binds real stated facts, never interpretation."""
     dur = rng.uniform(45 * 60, 3 * 3600)
     return {"t0": t0, "run_id": run_id, "child_id": child_id, "dur": dur,
             "events": [
@@ -190,6 +195,13 @@ def _tpl_done_full(rng, t0, run_id, child_id):
                  {"name": "terminal", "args_excerpt": "pytest tests/"},
                  True),
                 (25, "tool_result", {"name": "terminal", "ok": True}, True),
+                (30, "stage_marker",
+                 {"stage_name": "design", "stage_kind": "plan_task"}, True),
+                (40, "stage_marker",
+                 {"stage_name": "implement", "stage_kind": "plan_task"},
+                 True),
+                (50, "stage_marker",
+                 {"stage_name": "verify", "stage_kind": "plan_task"}, True),
                 (300, "worker_status", {"status": "done"}, True),
                 (400, "tool_call",
                  {"name": "read_file",
@@ -227,12 +239,21 @@ def _tpl_done_quick(rng, t0, run_id, child_id):
 def _tpl_failed(rng, t0, run_id, child_id):
     """The failing observation: a tool result that says failed, then the
     run's own terminal failed fact (end_reason rides nothing — the fact
-    plane carries status only)."""
+    plane carries status only). The main stream STATES design +
+    implement as plan_task markers before the deploy attempt; the
+    markers ride no worker stream, so their task status stays unknown
+    (the failed run_status is a RUN fact, never folded into a task)."""
     dur = rng.uniform(5 * 60, 70 * 60)
     return {"t0": t0, "run_id": run_id, "child_id": child_id, "dur": dur,
             "events": [
                 (0, "run_started",
                  {"title": "部署腳本上 CI（失敗中止）", "model": MODELS[2]},
+                 False),
+                (10, "stage_marker",
+                 {"stage_name": "design", "stage_kind": "plan_task"},
+                 False),
+                (20, "stage_marker",
+                 {"stage_name": "implement", "stage_kind": "plan_task"},
                  False),
                 (30, "tool_call",
                  {"name": "terminal", "args_excerpt": "deploy.sh --prod"},
@@ -248,12 +269,17 @@ def _tpl_failed(rng, t0, run_id, child_id):
 
 def _tpl_running(rng, t0, run_id, child_id):
     """The open run: run_status running is NOT a terminal end — the
-    duration denominator excludes it, never estimated (honesty carry)."""
+    duration denominator excludes it, never estimated (honesty carry).
+    The main stream states ONE phase (design) so far — implement and
+    verify stay NOT observed (the run never said; absence is stated)."""
     dur = rng.uniform(6 * 60, 90 * 60)
     return {"t0": t0, "run_id": run_id, "child_id": child_id, "dur": dur,
             "events": [
                 (0, "run_started",
                  {"title": "WIP：Tailwind v4 升級", "model": MODELS[0]},
+                 False),
+                (10, "stage_marker",
+                 {"stage_name": "design", "stage_kind": "plan_task"},
                  False),
                 (30, "tool_call",
                  {"name": "write_file",

@@ -69,6 +69,17 @@ describe("carrier dispatch — the projected face (K5, structural)", () => {
     // hand-rolled plan type to drift from the projector contract.
     expect(src).not.toMatch(/interface\s+\w*Plan\w*\s*\{/);
   });
+  it("the observation face rides the wire's TASKS projection (stage_marker join)", () => {
+    // the phases input is derived by the pure model from detail.tasks
+    // (marker task titles ARE the stated stage names) — never a
+    // stand-in, never an identity field.
+    expect(src).toContain('from "../phaseModel"');
+    expect(src).toMatch(/phases: observedPhases\(detail\?\.tasks\)/);
+  });
+  it("the stage rows carry a status rail (wire statuses only, visual)", () => {
+    expect(src).toContain("stage-rail");
+    expect(src).toMatch(/STAGE_RAIL_CLASS\[s\.status\]/);
+  });
   it("the absent-declaration face states the absence (never blank, never 無)", () => {
     expect(src).toContain("No declared workflow profile");
     expect(src).not.toMatch(/無/);

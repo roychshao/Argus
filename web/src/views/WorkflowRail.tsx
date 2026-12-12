@@ -1,15 +1,26 @@
 // WorkflowRail — v0.0.11 K5 (§4b/§4c): the RAIL carrier — the GENERIC
 // projected face. Renders the ui_plan's nodes in projection order (the
 // descriptor's declaration order; observed-only phases trail) as an
-// ordered rail of chips with their joined status words, the
-// declaration-slot chips (§2:84 Unspecified law), and the progress
-// facts. NO face is keyed on a run's identity — the component reads
-// the plan ONLY (the projector's structural enforcement: there is no
-// name to branch on). The rail is the observation-face default: a run
-// whose profile declares no layout lands here and renders from the
-// declared data alone.
+// ordered rail with their joined status words, the declaration-slot
+// chips (§2:84 Unspecified law), and the progress facts. NO face is
+// keyed on a run's identity — the component reads the plan ONLY (the
+// projector's structural enforcement: there is no name to branch on).
+// The rail is the observation-face default: a run whose profile
+// declares no layout lands here and renders from the declared data
+// alone.
+//
+// Visual faces (graphics legs): the rail is an ordered LIST — the
+// connector line under the node column is the ORDER semantics made
+// visible (CSS), and every node carries a status DOT beside its status
+// WORD (the dual-coding law; absence is a hollow ring, never a color
+// claim). The progress face renders a BAR whose fill is the done COUNT
+// ratio (never a clock), tinted by the declared tone via the
+// rendering contract (toneClass).
 import type { UiPlan } from "../uiProjector";
-import { UNSPECIFIED_TEXT, stepStatusWord } from "../wfTerms";
+import {
+  UNSPECIFIED_TEXT, phaseDotClass, progressPct, stepStatusWord,
+  toneClass,
+} from "../wfTerms";
 
 /** The four declaration slots in render order (the plan's shape). */
 const SLOT_ORDER = ["layout", "lane_by", "tone", "emphasize"] as const;
@@ -22,8 +33,11 @@ function slotValue(plan: UiPlan, slot: string): string {
 }
 
 export default function WorkflowRail({ plan }: { plan: UiPlan }) {
+  const tone = toneClass(plan.tone);
+  const pct = progressPct(plan.progress);
   return (
-    <div className="wf-plan wf-plan-rail" data-testid="wf-rail">
+    <div className={`wf-plan wf-plan-rail${tone ? ` ${tone}` : ""}`}
+         data-testid="wf-rail">
       {/* declaration-face chips: the plan's unspecified list drives the
           Unspecified face (§2:84 — never 無/blank, never the
           observation word) */}
@@ -45,15 +59,21 @@ export default function WorkflowRail({ plan }: { plan: UiPlan }) {
         {plan.nodes.map((n) => (
           <li key={n.id}
               className={n.emphasized ? "chip wf-plan-emph" : "chip"}
-              data-declared={n.declared ? "true" : "false"}>
-            <span className="font-mono">{n.id}</span>{" "}
-            {stepStatusWord(n.status ?? "unobserved")}
+              data-declared={n.declared ? "true" : "false"}
+              title={n.id}>
+            <span className={`wf-dot ${phaseDotClass(n.status)}`}
+                  aria-hidden="true" />
+            <span className="font-mono">{n.label ?? n.id}</span>
+            <span>{stepStatusWord(n.status ?? "unobserved")}</span>
           </li>
         ))}
       </ol>
-      {plan.progress && (
+      {plan.progress && pct !== null && (
         <div className="wf-plan-progress" data-testid="wf-rail-progress">
-          {plan.progress.done}/{plan.progress.total} phases completed
+          <div className="wf-bar" aria-hidden="true">
+            <div className="wf-bar-fill" style={{ width: `${pct}%` }} />
+          </div>
+          <span>{plan.progress.done}/{plan.progress.total} phases completed</span>
         </div>
       )}
     </div>

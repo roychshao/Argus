@@ -9,6 +9,17 @@
 // phases (no declared node) ride a trailing row — declared structure
 // first, extra observed facts after, never interleaved by guesswork.
 //
+// Visual faces (graphics legs): every node carries a status DOT (the
+// hue channel) beside its status WORD (the text channel) — the
+// dual-coding law; absence is a SHAPE (a hollow ring for `Not
+// observed`), never a color claim. Between level rows a connector
+// chrome renders the forward flow of the layered layout (a layout
+// affordance — the edge list below remains the only edge-fact face).
+// The progress face renders a BAR whose fill is the done COUNT ratio
+// (never a clock derivation), tinted by the declared tone via the
+// rendering contract (toneClass: ok-first/risk-first literals, safe
+// fall-through to the default palette).
+//
 // Wording law (§2:84 + stepsModel): a node with no observation
 // renders `Not observed` (the OBSERVATION face's word); a declaration
 // slot the profile did not commit renders `Unspecified` (the
@@ -18,8 +29,12 @@
 // recovery-arc styling rides ONLY an exact (from,to) pair match
 // against the order notes (the plan's recovery join — traversal is
 // never inferred).
+import { Fragment } from "react";
 import type { UiPlan, UiPlanNode } from "../uiProjector";
-import { UNSPECIFIED_TEXT, stepStatusWord } from "../wfTerms";
+import {
+  UNSPECIFIED_TEXT, phaseDotClass, progressPct, stepStatusWord,
+  toneClass,
+} from "../wfTerms";
 
 /** The four declaration slots in render order (the plan's shape). */
 const SLOT_ORDER = ["layout", "lane_by", "tone", "emphasize"] as const;
@@ -72,8 +87,10 @@ export default function WorkflowDag({ plan }: { plan: UiPlan }) {
   const observedOnly = plan.nodes.filter((n) => !n.declared);
   const rows = levelRows(plan.nodes, plan.edges);
   const byId = new Map(plan.nodes.map((n) => [n.id, n]));
+  const tone = toneClass(plan.tone);
+  const pct = progressPct(plan.progress);
   return (
-    <div className="wf-plan" data-testid="wf-dag">
+    <div className={`wf-plan${tone ? ` ${tone}` : ""}`} data-testid="wf-dag">
       {/* declaration-face chips: the plan's unspecified list drives
           the Unspecified face (§2:84 — never 無/blank, never the
           observation word); declared slots render their values */}
@@ -92,26 +109,35 @@ export default function WorkflowDag({ plan }: { plan: UiPlan }) {
       {/* layered declared structure + trailing observed facts */}
       <div className="wf-plan-levels">
         {rows.map((row, i) => (
-          <div key={i} className="wf-plan-level">
-            {row.map((id) => {
-              const n = byId.get(id)!;
-              return (
-                <span key={id}
-                      className={n.emphasized ? "chip wf-plan-emph" : "chip"}
-                      data-declared={n.declared ? "true" : "false"}>
-                  <span className="font-mono">{id}</span>{" "}
-                  {stepStatusWord(n.status ?? "unobserved")}
-                </span>
-              );
-            })}
-          </div>
+          <Fragment key={i}>
+            {i > 0 && <div className="wf-plan-conn" aria-hidden="true" />}
+            <div className="wf-plan-level">
+              {row.map((id) => {
+                const n = byId.get(id)!;
+                return (
+                  <span key={id}
+                        className={n.emphasized ? "chip wf-plan-emph" : "chip"}
+                        data-declared={n.declared ? "true" : "false"}
+                        title={n.id}>
+                    <span className={`wf-dot ${phaseDotClass(n.status)}`}
+                          aria-hidden="true" />
+                    <span className="font-mono">{n.label ?? n.id}</span>
+                    <span>{stepStatusWord(n.status ?? "unobserved")}</span>
+                  </span>
+                );
+              })}
+            </div>
+          </Fragment>
         ))}
         {observedOnly.length > 0 && (
           <div className="wf-plan-level wf-plan-observed" data-testid="wf-plan-observed">
             {observedOnly.map((n) => (
-              <span key={n.id} className="chip" data-declared="false">
-                <span className="font-mono">{n.id}</span>{" "}
-                {stepStatusWord(n.status ?? "unobserved")}
+              <span key={n.id} className="chip" data-declared="false"
+                    title={n.id}>
+                <span className={`wf-dot ${phaseDotClass(n.status)}`}
+                      aria-hidden="true" />
+                <span className="font-mono">{n.label ?? n.id}</span>
+                <span>{stepStatusWord(n.status ?? "unobserved")}</span>
               </span>
             ))}
           </div>
@@ -131,9 +157,15 @@ export default function WorkflowDag({ plan }: { plan: UiPlan }) {
           ))}
         </div>
       )}
-      {plan.progress && (
+      {/* the progress face: the done COUNT ratio as a bar fill (a count
+          ratio, never a duration) + the stated facts; null progress
+          (nothing observed) renders no bar — absence is stated */}
+      {plan.progress && pct !== null && (
         <div className="wf-plan-progress" data-testid="wf-plan-progress">
-          {plan.progress.done}/{plan.progress.total} phases completed
+          <div className="wf-bar" aria-hidden="true">
+            <div className="wf-bar-fill" style={{ width: `${pct}%` }} />
+          </div>
+          <span>{plan.progress.done}/{plan.progress.total} phases completed</span>
         </div>
       )}
     </div>

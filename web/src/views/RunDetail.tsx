@@ -43,6 +43,7 @@ import { useDatasourceEntries } from "../endpointSync";
 // generic default. No methodology-specific carrier exists (DELETED,
 // zero trace — Roy 12/12).
 import { project } from "../uiProjector";
+import { observedPhases } from "../phaseModel";
 import WorkflowDag from "./WorkflowDag";
 import WorkflowStrip from "./WorkflowStrip";
 import WorkflowRail from "./WorkflowRail";
@@ -71,6 +72,17 @@ function foldStatus(detail: RunDetailData): RunStatus {
   if (statuses.length > 0 && statuses.every((s) => s === "done")) return "done";
   return "unknown";
 }
+
+/** The stage-row status rail: the wire's own stage statuses rendered
+ *  as a colored rail (visual status indicator; the StatusChip word
+ *  beside it stays the text channel — dual-coded). Off-vocabulary ->
+ *  the neutral rail, never a guessed hue. */
+const STAGE_RAIL_CLASS: Record<RunStatus, string> = {
+  done: "stage-rail-done",
+  failed: "stage-rail-failed",
+  running: "stage-rail-running",
+  unknown: "stage-rail-unknown",
+};
 
 /** The event search predicate — field equality/substring ONLY over the
  *  fields the row surfaces (the clock law: occurred_at is deliberately
@@ -174,10 +186,14 @@ export default function RunDetail({ datasourceEndpoint, runId, invalidateSignal 
   // ---- the PROJECTED workflow face (zone 2) --------------------------
   // The projector input carries NO identity field (structural law):
   // declared graph + reserved groups in, plan out; the carrier pick is
-  // the declared layout verbatim with the rail default.
+  // the declared layout verbatim with the rail default. The OBSERVATION
+  // face rides the wire's tasks projection (the pure phaseModel
+  // derivation: stage_marker task titles ARE the stated stage names) —
+  // a stated absence projects to null statuses, never a stand-in.
   const plan = useMemo(() => project({
     graph: detail?.steps?.graph ?? null,
     reservedGroups: detail?.steps?.reserved_groups ?? null,
+    phases: observedPhases(detail?.tasks),
   }), [detail]);
 
   const kinds = useMemo(
@@ -265,7 +281,9 @@ export default function RunDetail({ datasourceEndpoint, runId, invalidateSignal 
       <Section label="Stages" id="stages-heading">
         <ul className="flex flex-col gap-2">
           {detail.stages.map((s, i) => (
-            <li key={`${s.name}-${i}`} className="card p-3" data-testid={`stage-row-${i}`}>
+            <li key={`${s.name}-${i}`}
+                className={`card p-3 stage-rail ${STAGE_RAIL_CLASS[s.status] ?? "stage-rail-unknown"}`}
+                data-testid={`stage-row-${i}`}>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-mono">{s.name || `worker ${i}`}</span>
                 <StatusChip status={s.status} />

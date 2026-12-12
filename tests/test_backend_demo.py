@@ -142,8 +142,11 @@ def test_seed_imports_through_the_one_door_with_provenance(tmp_path):
                     assert raw["payload"], f"empty raw twin {ref}"
                     walked += 1
                 after = page[-1]["seq"]
-        # hand-count: 2 cycles of (9+5+5+5+2) template events = 52
-        assert walked == 52, f"corpus event count drifted: {walked}"
+        # hand-count: 2 cycles of (12+5+7+6+2) template events = 64
+        # (T1 walks design/implement/verify as stage_marker plan_tasks,
+        # T3 states design/implement, T4 states design — the declared
+        # phases are OBSERVED facts, not interpretation records).
+        assert walked == 64, f"corpus event count drifted: {walked}"
         # the generated corpus file is the provenance source: every raw
         # row's payload re-reads VERBATIM from it (never rewritten).
         corpus = json.loads(Path(out["corpus"]).read_text(encoding="utf-8"))
@@ -180,7 +183,7 @@ def test_reimport_same_dataset_all_duplicate_zero_change(tmp_path):
     second = demo.seed(tmp_path / "data", seed_value=42, count=10)
     assert second["ingest"]["accepted"] == 0
     assert second["ingest"]["rejected"] == 0
-    assert second["ingest"]["duplicate"] == 52
+    assert second["ingest"]["duplicate"] == 64
     assert seed_stats(second["store"]) == stats1
 
 
@@ -323,6 +326,47 @@ def test_worker_and_task_faces_are_pure_facts(tmp_path):
         # a run with no worker_spawned / plan_task marker: NO tasks key
         d2 = run_detail(s, "demo-42-r02")             # template 2 (T2)
         assert "tasks" not in d2
+    finally:
+        s.close()
+
+
+def test_phase_markers_make_the_observation_face_real(tmp_path):
+    """The corpus STATES the declared phases: stage_marker plan_task
+    events ride the streams and the tasks projection surfaces them as
+    marker tasks (title == the stated stage name) — the workflow zone's
+    observation join has real data to bind. Status law rides the stream
+    itself: a marker on a worker stream takes that stream's
+    worker_status; a main-stream marker stays unknown (run_status is a
+    RUN fact, never a task status). T2/T5 keep the tasks key ABSENT
+    (dark law: the source never said -> no face)."""
+    out = demo.seed(tmp_path / "data", seed_value=42, count=10)
+    s = Store(out["store"])
+    try:
+        # T1 (done-full): the child walks design -> implement -> verify
+        d1 = run_detail(s, "demo-42-r01")
+        t1 = {t["title"]: t for t in d1["tasks"]["items"]
+              if t["source_kind"] == "stage_marker"}
+        assert set(t1) == {"design", "implement", "verify"}
+        # the child stream's worker_status done rides every marker task
+        assert all(t["status"] == "done" for t in t1.values())
+        assert all(t["worker_id"] == "demo-42-r01-c1"
+                   for t in t1.values())
+        # T3 (failed): main-stream markers — the stream never said a
+        # status, so unknown (never folded from the failed run_status)
+        d3 = run_detail(s, "demo-42-r03")
+        t3 = {t["title"]: t for t in d3["tasks"]["items"]
+              if t["source_kind"] == "stage_marker"}
+        assert set(t3) == {"design", "implement"}
+        assert all(t["status"] == "unknown" for t in t3.values())
+        # T4 (running): one stated phase; the rest stay NOT observed
+        d4 = run_detail(s, "demo-42-r04")
+        t4 = {t["title"]: t for t in d4["tasks"]["items"]
+              if t["source_kind"] == "stage_marker"}
+        assert set(t4) == {"design"}
+        assert t4["design"]["status"] == "unknown"
+        # T2/T5: no task facts -> the tasks key stays ABSENT
+        for rid in ("demo-42-r02", "demo-42-r05"):
+            assert "tasks" not in run_detail(s, rid)
     finally:
         s.close()
 

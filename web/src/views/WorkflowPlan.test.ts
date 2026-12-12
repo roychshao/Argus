@@ -162,6 +162,73 @@ describe("K5 §4b/§4c — STRUCTURAL no-name law on the carrier sources", () =>
   });
 });
 
+describe("K5 graphics legs — dots, bar, tone, connectors (the visual faces)", () => {
+  const plan = project({
+    graph,
+    viewHints: [{ layout: "dag", lane_by: "worker", tone: "ok-first",
+                  emphasize: ["plan"] }],
+    phases: [phase("plan", "done"), phase("implement", "running")],
+    orderNotes: [{ from_phase: "plan", to_phase: "implement" }],
+  });
+  const html = renderToStaticMarkup(createElement(WorkflowDag, { plan }));
+
+  it("every node face carries a status dot (dual-coded: dot + word)", () => {
+    expect(html).toContain("ds-dot-success");   // plan: done
+    expect(html).toContain("ds-dot-running");   // implement: running
+  });
+  it("the progress face renders a bar whose fill is the done ratio", () => {
+    expect(html).toContain("wf-bar");
+    expect(html).toMatch(/width:\s*50%/);       // 1 of 2 done
+  });
+  it("tone ok-first rides a root modifier (the declared tone tints the face)", () => {
+    expect(html).toContain("wf-tone-ok");
+  });
+  it("layered rows carry the level-connector chrome (layout, not fact)", () => {
+    // 2 longest-path levels -> exactly 1 between-rows connector
+    expect((html.match(/wf-plan-conn/g) ?? []).length).toBe(1);
+  });
+});
+
+describe("K5 graphics legs — the same dot/bar/tone contract on rail + strip", () => {
+  it("the rail face carries dots, bar fill and the tone modifier", () => {
+    const railPlan = project({
+      graph,
+      viewHints: [{ layout: "rail", tone: "ok-first" }],
+      phases: [phase("plan", "done"), phase("implement", "failed")],
+    });
+    const html = renderToStaticMarkup(createElement(WorkflowRail, { plan: railPlan }));
+    expect(html).toContain("ds-dot-success");
+    expect(html).toContain("ds-dot-error");
+    expect(html).toContain("wf-tone-ok");
+    expect(html).toMatch(/width:\s*50%/);
+  });
+  it("the strip face carries dots, a full bar and the risk tone modifier", () => {
+    const stripPlan = project({
+      graph,
+      viewHints: [{ layout: "strip", tone: "risk-first" }],
+      phases: [phase("plan", "done"), phase("implement", "done")],
+    });
+    const html = renderToStaticMarkup(createElement(WorkflowStrip, { plan: stripPlan }));
+    expect(html).toContain("ds-dot-success");
+    expect(html).toContain("wf-tone-risk");
+    expect(html).toMatch(/width:\s*100%/);
+  });
+  it("an UNOBSERVED node face rides the hollow dot (absence is a shape, not a hue)", () => {
+    const p = project({ graph, phases: [] });
+    const html = renderToStaticMarkup(createElement(WorkflowDag, { plan: p }));
+    expect(html).toContain("wf-dot-unobserved");
+    expect(html).not.toContain("wf-tone-");     // no tone declared -> no modifier
+  });
+  it("tone risk-first rides its own modifier on the dag face too", () => {
+    const p = project({
+      graph, viewHints: [{ tone: "risk-first" }],
+      phases: [phase("plan", "failed")],
+    });
+    const html = renderToStaticMarkup(createElement(WorkflowDag, { plan: p }));
+    expect(html).toContain("wf-tone-risk");
+  });
+});
+
 describe("K5 §4c — the RunDetail dispatch picks the carrier from the plan", () => {
   it("the carrier is picked by plan.carrier (dag/strip/rail arms — every arm generic)", () => {
     expect(rdSrc).toContain('plan.carrier === "dag"');
