@@ -203,6 +203,15 @@ FIELD_DOMAINS: dict[str, dict[str, dict[str, MappingProxyType]]] = {
             "enforced_by": _fs("ref", "optional",
                               targets=QUALITY_ENFORCED_BY_TARGETS),
         },
+        # --- workflow.checks[] (array of tables) ---
+        # check 族最小還原（Roy 裁決，12/12 全砍後）：check 族的 id 載體列
+        # 回到宣告面——L6 的 gate check_ref 因而有解析目標（L8 resolves
+        # check: against THESE rows）。其餘觀測族（claim/path/line/script）
+        # 維持砍除。列形状鏡像 quality 列（id+statement），無附加欄位。
+        "checks": {
+            "id": _fs("str", "required", format=ID, max_len=64),
+            "statement": _fs("prose", "required", max_len=300),
+        },
         # --- workflow.roles[] (array of tables; NOT a ref target) ---
         "roles": {
             "role": _fs("str", "required", format=ID, max_len=64),

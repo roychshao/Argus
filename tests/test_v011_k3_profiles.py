@@ -166,6 +166,36 @@ def test_load_valid_toml_maps_every_block(tmp_path):
     assert not hasattr(P, "GrammarBlock")
 
 
+def test_checks_slot_rides_the_generic_block_mapping(tmp_path):
+    # check 族最小還原（Roy 裁決）：[[workflow.checks]] 走 GENERIC 的
+    # _build_block 映射（TOML 鍵 → dataclass 欄位名）——載入器零硬編碼，
+    # WorkflowBlock 有 checks 欄位它就自動通過。gate + rollback 的
+    # rework 宣告在門上一次走過（L4/L6/L8 全驗）。
+    text = VALID_TOML.replace(
+        '[[workflow.edges]]\nfrom = "design"',
+        '''[[workflow.checks]]
+id = "green"
+statement = "綠閘門通過才算完成"
+
+[[workflow.edges]]
+from = "design"''', 1)
+    # review -> finish 改經 gate：review 升等為 gate（check_ref 解析）
+    text = text.replace('[[workflow.nodes]]\nid = "review"\n',
+                        '[[workflow.nodes]]\nid = "review"\n'
+                        'kind = "gate"\ncheck_ref = ["check:green"]\n', 1)
+    text = text.replace('[[workflow.edges]]\nfrom = "review"\nto = "finish"\n'
+                        'kind = "sequential"\n',
+                        '[[workflow.edges]]\nfrom = "review"\nto = "finish"\n'
+                        'kind = "sequential"\non = "pass"\n'
+                        '\n[[workflow.edges]]\nfrom = "review"\n'
+                        'to = "implement"\nkind = "rollback"\non = "fail"\n', 1)
+    prof = PF.load_profile_file(_write(tmp_path, text))
+    # 泛載入器把列映射成 tuple of row dicts（零硬編碼路徑）
+    assert prof.workflow.checks == ({"id": "green",
+                                     "statement": "綠閘門通過才算完成"},)
+    P.validate(prof)                       # the door passes (no raise)
+
+
 def test_load_returns_a_profile_and_the_leaf_has_no_registration_surface(tmp_path):
     # the registration/freeze machinery is CUT: no PROFILES table, no
     # register/get/unregister — load returns the validated Profile and

@@ -9,9 +9,10 @@ profile_files`` 載入＋ CLI 匯入），值域單源永住 ``domains.py``
 
 validate() 是唯一的宣告門：meta 結構律（version/id/stability，stability
 值域讀自 domains 單源）＋ v2 宣告槽表律（§6.1）＋ L9 宣告二值律 ＋ 圖律
-L1–L10（§3）。RECORDED：圖律中凡引用 grammar 觀測族的解析（L1 的
-checks.node 指針、L8 的 check:/claim:/path:/line:/script: id 族）隨
-GrammarBlock 共砍——那些族已無 id 載體列，此類 ref 在 L8 為紅。
+L1–L10（§3）。RECORDED：L8 的 check: 族已最小還原（Roy 裁決，全砍後）
+——workflow.checks 列是 id 載體，gate 的 check_ref 可解析（gate 因此
+可宣告）；claim/path/line/script 族維持砍除（12/12 全砍），此類 ref
+在 L8 為紅。
 
 契約錨：``contracts/semantic-pipeline.md`` §23（FROZEN——只動實作，不动
 契約文字）；§23-A3 Roy 12/11 裁決：「不再在乎方法論是哪個，只要按
@@ -78,10 +79,12 @@ class WorkflowBlock:
 
     K2 (Profile-Spec §3/§6.1) adds the typed workflow graph as OPTIONAL
     slots: ``nodes``/``edges`` (the registered graph, lint laws L1–L10),
-    ``artifacts``/``quality``/``roles`` (declaration rows) and ``completion``
-    (inline table). Absent (``()``/``None``) == not declared — the absence
-    law. The v1 slots stay; in a v2 workflow file (version >= 2) the four
-    v1 legacy slots are FORBIDDEN (mixed write == red, roster §6.1:534)."""
+    ``artifacts``/``quality``/``checks``/``roles`` (declaration rows —
+    ``checks`` is the minimally RESTORED check family, Roy ruling) and
+    ``completion`` (inline table). Absent (``()``/``None``) == not
+    declared — the absence law. The v1 slots stay; in a v2 workflow file
+    (version >= 2) the four v1 legacy slots are FORBIDDEN (mixed write
+    == red, roster §6.1:534)."""
     version: int
     phases: dict = field(default_factory=dict)
     phase_order: tuple = ()
@@ -97,6 +100,7 @@ class WorkflowBlock:
     artifacts: tuple = ()             # rows: {id, node?, requiredness,
                                       #        condition_ref?, carries, purpose?}
     quality: tuple = ()               # rows: {id, statement, enforced_by?}
+    checks: tuple = ()                # rows: {id, statement}
     roles: tuple = ()                 # rows: {role, responsibility?, tools}
     completion: dict | None = None    # {requires: (ref…), note?}
 @dataclass(frozen=True)
@@ -423,8 +427,8 @@ def _lint_l9(profile: Profile, pid: str) -> None:
             walk(getattr(meta, fname), f"meta.{fname}")
     wf = profile.workflow
     if wf is not None:
-        for slot in ("nodes", "edges", "artifacts", "quality", "roles",
-                     "completion"):
+        for slot in ("nodes", "edges", "artifacts", "quality", "checks",
+                     "roles", "completion"):
             walk(getattr(wf, slot), f"workflow.{slot}")
 # ------------------------------------------------------- graph laws L1–L10 ---
 # Each law is a named function invoked at register time (through validate()).
@@ -805,9 +809,12 @@ def _law_l8_ref_integrity(profile: Profile, pid: str) -> None:
     artifact.condition_ref/carries, quality.enforced_by, completion.requires).
     carries kind=event → ArtifactKind name (ID format, OPEN set): format-only,
     no existence check (observation-side confirmation, §3.0:108-114).
-    RECORDED (12/12 全砍): the grammar observation families
-    (check/claim/path/line/script) are CUT — no id-carrying rows remain
-    for them; refs of those kinds are red at this law.
+    RECORDED: the check family is RESTORED minimally (Roy ruling, after
+    the 12/12 全砍): check: refs resolve against the workflow.checks
+    id-carrying rows — L6's gate check_ref thereby has a resolution
+    target. The remaining grammar observation families
+    (claim/path/line/script) stay CUT — no id-carrying rows remain for
+    them; refs of those kinds are red at this law.
     """
     wf = profile.workflow
     node_ids = _wf_node_ids(wf)
@@ -815,6 +822,8 @@ def _law_l8_ref_integrity(profile: Profile, pid: str) -> None:
                     if isinstance(r, (dict, MappingProxyType)) and "id" in r}
     quality_ids = {r["id"] for r in wf.quality
                    if isinstance(r, (dict, MappingProxyType)) and "id" in r}
+    check_ids = {r["id"] for r in wf.checks
+                 if isinstance(r, (dict, MappingProxyType)) and "id" in r}
     def resolves(kind: str, rid: str) -> bool:
         if kind == "node":
             return rid in node_ids
@@ -822,8 +831,12 @@ def _law_l8_ref_integrity(profile: Profile, pid: str) -> None:
             return rid in artifact_ids
         if kind == "quality":
             return rid in quality_ids
-        # the grammar families are CUT (12/12 全砍)：check:/claim:/path:/
-        # line:/script: refs have no id-carrying rows left -> unresolvable.
+        # check 族最小還原（Roy 裁決）：check: 解析至 workflow.checks 列。
+        if kind == "check":
+            return rid in check_ids
+        # the remaining grammar families are CUT (12/12 全砍)：claim:/
+        # path:/line:/script: refs have no id-carrying rows left ->
+        # unresolvable.
         return False
 
     def check_ref(ref, where):
@@ -971,7 +984,7 @@ def _lint_v2_graph(profile: Profile, pid: str) -> None:
 
 
 #: v2 workflow row-slots (array-of-tables) validated against FIELD_DOMAINS.
-_V2_ROW_SLOTS = ("nodes", "edges", "artifacts", "quality", "roles")
+_V2_ROW_SLOTS = ("nodes", "edges", "artifacts", "quality", "checks", "roles")
 
 #: v2 meta scalar/list slots validated against FIELD_DOMAINS (the inline
 #: provenance table is handled separately as a row-slot-style table).

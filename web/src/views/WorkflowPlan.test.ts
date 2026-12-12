@@ -26,7 +26,7 @@ const fs = (await import(fsSpec)) as unknown as {
   readFileSync(path: URL, encoding: string): string;
 };
 import { project } from "../uiProjector";
-import WorkflowDag from "./WorkflowDag";
+import WorkflowDag, { levelRows } from "./WorkflowDag";
 import WorkflowStrip from "./WorkflowStrip";
 import WorkflowRail from "./WorkflowRail";
 import type { StepPhase, WorkflowGraph } from "../api";
@@ -270,5 +270,81 @@ describe("K5 §4c — the RunDetail dispatch picks the carrier from the plan", (
     // row model exists anymore.
     expect(rdSrc).toMatch(/<WorkflowRail plan=\{plan\}/);
     expect(rdSrc).not.toMatch(/railRows\(/);
+  });
+});
+
+// ---- v0.0.14 rework face (Roy ruling: restore the check family so
+// gates are declarable; the rollback edge renders end-to-end) --------
+describe("v0.0.14 rework — the backward (rollback) edge face", () => {
+  // the demo's declared structure: design → implement → verify(gate)
+  // → complete, plus the rework arc verify → implement (rollback,
+  // on=fail) — the L4-declared way back.
+  const reworkGraph: WorkflowGraph = {
+    nodes: [
+      { id: "design", kind: "task" },
+      { id: "implement", kind: "task" },
+      { id: "verify", kind: "gate" },
+      { id: "complete", kind: "task" },
+    ],
+    edges: [
+      { from: "design", to: "implement", kind: "sequential" },
+      { from: "implement", to: "verify", kind: "sequential" },
+      { from: "verify", to: "complete", kind: "sequential", on: "pass" },
+      { from: "verify", to: "implement", kind: "rollback", on: "fail" },
+    ],
+  };
+
+  it("levelRows EXCLUDES backward edges — levels ride the forward DAG only", () => {
+    // a rollback edge would close a cycle (verify→implement while
+    // implement→verify is forward) — the positioning graph must drop
+    // it: four forward levels, one node each.
+    const nodes = reworkGraph.nodes.map((n) => ({
+      id: n.id, declared: true, status: null, emphasized: false,
+    }));
+    const rows = levelRows(nodes, reworkGraph.edges!);
+    expect(rows).toEqual([["design"], ["implement"], ["verify"],
+                          ["complete"]]);
+  });
+
+  it("the projector passes the edge kind + on through (UiPlanEdge)", () => {
+    const plan = project({ graph: reworkGraph });
+    const rb = plan.edges.find((e) => e.kind === "rollback")!;
+    expect(rb).toMatchObject({ from: "verify", to: "implement",
+                               on: "fail" });
+  });
+
+  it("ACTIVE rework face: source failed -> solid warning + 'rework' marker", () => {
+    const plan = project({
+      graph: reworkGraph,
+      phases: [phase("design", "done"), phase("implement", "done"),
+               phase("verify", "failed")],
+    });
+    const html = renderToStaticMarkup(createElement(WorkflowDag, { plan }));
+    expect(html).toContain("wf-edge-rework");
+    expect(html).toContain("wf-edge-rework-active");
+    expect(html).toContain('data-active="true"');
+    expect(html).toContain(">rework</text>");
+    // React escapes the '>' in the title text (-> becomes -&gt;)
+    expect(html).toContain("rework: rollback verify -&gt; implement");
+  });
+
+  it("SUBDUED rework face: source not failed -> dashed, no marker", () => {
+    const plan = project({
+      graph: reworkGraph,
+      phases: [phase("design", "done"), phase("implement", "done"),
+               phase("verify", "done")],
+    });
+    const html = renderToStaticMarkup(createElement(WorkflowDag, { plan }));
+    expect(html).toContain("wf-edge-rework");
+    expect(html).not.toContain("wf-edge-rework-active");
+    expect(html).toContain('data-active="false"');
+    expect(html).not.toContain(">rework</text>");
+  });
+
+  it("an unobserved source stays SUBDUED (absence is never a failure claim)", () => {
+    const plan = project({ graph: reworkGraph, phases: [] });
+    const html = renderToStaticMarkup(createElement(WorkflowDag, { plan }));
+    expect(html).toContain("wf-edge-rework");
+    expect(html).not.toContain("wf-edge-rework-active");
   });
 });

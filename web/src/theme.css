@@ -1943,3 +1943,28 @@ body {
 .stage-rail-failed { box-shadow: inset var(--border-rail) 0 0 var(--color-error); }
 .stage-rail-running { box-shadow: inset var(--border-rail) 0 0 var(--color-running); }
 .stage-rail-unknown { box-shadow: inset var(--border-rail) 0 0 var(--color-neutral); }
+
+/* ---- v0.0.14 rework face (Roy ruling: restore the check family so
+   gates are declarable; wire the rework edge end-to-end). The backward
+   (retry/rollback) edge renders as a DISTINCT arrow dipping under the
+   node row: subdued = dashed ink-soft; ACTIVE (the SOURCE node's
+   observed status is failed) = solid warning stroke + a 'rework' text
+   marker + the warning arrowhead. Colors ONLY via tokens.css vars (the
+   hex-zero guard in tokens.test.ts scans this file). ---- */
+.wf-edge-rework {
+  stroke: var(--color-ink-soft);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+}
+.wf-edge-rework-active {
+  stroke: var(--color-warning);
+  stroke-width: 2;
+  stroke-dasharray: none;
+}
+.wf-arrow-head-rework { fill: var(--color-warning); }
+.wf-rework-marker {
+  fill: var(--color-warning);
+  font-size: 10px;
+  font-weight: 700;
+  font-family: var(--font-mono);
+}

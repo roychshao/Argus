@@ -142,11 +142,12 @@ def test_seed_imports_through_the_one_door_with_provenance(tmp_path):
                     assert raw["payload"], f"empty raw twin {ref}"
                     walked += 1
                 after = page[-1]["seq"]
-        # hand-count: 2 cycles of (12+5+7+6+2) template events = 64
+        # hand-count: 2 cycles of (12+5+10+6+2) template events = 70
         # (T1 walks design/implement/verify as stage_marker plan_tasks,
-        # T3 states design/implement, T4 states design — the declared
-        # phases are OBSERVED facts, not interpretation records).
-        assert walked == 64, f"corpus event count drifted: {walked}"
+        # T3 states design/implement + a child worker observes verify as
+        # failed, T4 states design — the declared phases are OBSERVED
+        # facts, not interpretation records).
+        assert walked == 70, f"corpus event count drifted: {walked}"
         # the generated corpus file is the provenance source: every raw
         # row's payload re-reads VERBATIM from it (never rewritten).
         corpus = json.loads(Path(out["corpus"]).read_text(encoding="utf-8"))
@@ -183,7 +184,7 @@ def test_reimport_same_dataset_all_duplicate_zero_change(tmp_path):
     second = demo.seed(tmp_path / "data", seed_value=42, count=10)
     assert second["ingest"]["accepted"] == 0
     assert second["ingest"]["rejected"] == 0
-    assert second["ingest"]["duplicate"] == 64
+    assert second["ingest"]["duplicate"] == 70
     assert seed_stats(second["store"]) == stats1
 
 
@@ -225,9 +226,14 @@ def test_corpus_covers_all_four_statuses_via_observation(tmp_path):
             for r in s["by_tool"]} == {
         "patch": (2, 2, 0), "read_file": (2, 2, 0),
         "terminal": (4, 2, 2), "write_file": (2, 2, 0)}
-    # worker_perf: the two done-full child groups (fixed 290s span).
-    assert s["worker_perf"] == [{"status_fold": "done", "runs_n": 2,
-                                 "p50_ms": 290000, "avg_ms": 290000.0}]
+    # worker_perf: the two done-full child groups (fixed 290s span) +
+    # the two failed-template child groups (verify gate re-walk: 15s
+    # span, worker_status failed — the rework edge's active source).
+    assert s["worker_perf"] == [
+        {"status_fold": "done", "runs_n": 2,
+         "p50_ms": 290000, "avg_ms": 290000.0},
+        {"status_fold": "failed", "runs_n": 2,
+         "p50_ms": 15000, "avg_ms": 15000.0}]
     # tokens twin law: only the done-full runs carry a usage fact
     # (fixed values: 1500/420/0.25 each -> x2).
     assert s["tokens"]["n_runs_with_usage"] == 2
@@ -266,10 +272,22 @@ def test_every_run_binds_the_declared_profile(tmp_path):
             steps = d["steps"]
             graph = steps["graph"]
             node_ids = {n["id"] for n in graph["nodes"]}
-            assert node_ids == {"design", "implement", "verify"}
+            # the rework structure: verify is a gate (check_ref resolves
+            # to the checks row) and `complete` is the terminal node.
+            assert node_ids == {"design", "implement", "verify", "complete"}
+            gates = {n["id"] for n in graph["nodes"]
+                     if n.get("kind") == "gate"}
+            assert gates == {"verify"}
             # L1 carried on the wire: every edge endpoint is a declared node
             for e in graph["edges"]:
                 assert e["from"] in node_ids and e["to"] in node_ids
+            # the rework edge rides the wire verbatim (kind + on)
+            rollback = [e for e in graph["edges"]
+                        if e["kind"] == "rollback"]
+            assert len(rollback) == 1
+            assert rollback[0]["from"] == "verify"
+            assert rollback[0]["to"] == "implement"
+            assert rollback[0]["on"] == "fail"
             assert steps["reserved_groups"] == ["bootstrap", "meta"]
         # the stored declaration is the carrier's verbatim copy and
         # re-passes the validate() door; the graph rows are verbatim.
@@ -352,12 +370,17 @@ def test_phase_markers_make_the_observation_face_real(tmp_path):
         assert all(t["worker_id"] == "demo-42-r01-c1"
                    for t in t1.values())
         # T3 (failed): main-stream markers — the stream never said a
-        # status, so unknown (never folded from the failed run_status)
+        # status, so unknown (never folded from the failed run_status);
+        # the child stream STATES verify and its worker_status failed
+        # rides it (the rework edge's ACTIVE source, end-to-end).
         d3 = run_detail(s, "demo-42-r03")
         t3 = {t["title"]: t for t in d3["tasks"]["items"]
               if t["source_kind"] == "stage_marker"}
-        assert set(t3) == {"design", "implement"}
-        assert all(t["status"] == "unknown" for t in t3.values())
+        assert set(t3) == {"design", "implement", "verify"}
+        assert t3["design"]["status"] == "unknown"
+        assert t3["implement"]["status"] == "unknown"
+        assert t3["verify"]["status"] == "failed"
+        assert t3["verify"]["worker_id"] == "demo-42-r03-c1"
         # T4 (running): one stated phase; the rest stay NOT observed
         d4 = run_detail(s, "demo-42-r04")
         t4 = {t["title"]: t for t in d4["tasks"]["items"]

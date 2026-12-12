@@ -92,6 +92,7 @@ _ARRAY_OF_TABLES = frozenset({
     ("workflow", "edges"),
     ("workflow", "artifacts"),
     ("workflow", "quality"),
+    ("workflow", "checks"),
     ("workflow", "roles"),
 })
 

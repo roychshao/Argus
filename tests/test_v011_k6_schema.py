@@ -72,7 +72,7 @@ GOLDEN_HARNESS = ROOT / "docs" / "evidence" / "v010-m2" / "golden_wire.py"
 _ARRAY_OF_TABLES = {
     ("meta", "view_hints"),
     ("workflow", "nodes"), ("workflow", "edges"), ("workflow", "artifacts"),
-    ("workflow", "quality"), ("workflow", "roles"),
+    ("workflow", "quality"), ("workflow", "checks"), ("workflow", "roles"),
 }
 
 

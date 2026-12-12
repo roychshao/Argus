@@ -13,8 +13,11 @@
 //     status is not done — a heavier ring shows 「當前做到哪裡」. Only
 //     rendered when observations exist (never a fabricated current).
 //   - edges: walked (e.on) = accent solid; untraversed = neutral
-//     solid; recovery (exact pair join) = warning dashed. Arrowhead
-//     marker rides the path end.
+//     solid; recovery (exact pair join) = warning dashed; BACKWARD
+//     (retry/rollback) = the rework face — a distinct arc under the
+//     node row, ACTIVE (solid warning + 'rework' marker) when the
+//     source node's observed status is failed, subdued dashed
+//     otherwise. Arrowhead marker rides the path end.
 //   - progress: done COUNT ratio bar + 「X/Y steps done」+ current
 //     step name (count law: never a clock derivation).
 //   - hint chips: rendered ONLY when at least one slot is declared
@@ -34,19 +37,32 @@ const NODE_H = 64;
 const GAP_X = 72;
 const GAP_Y = 36;
 const PAD = 16;
+/** The backward (retry/rollback) edge kinds — the ONLY legal backward
+ *  edges (spec §3 L2/L4). They NEVER drive the positioning graph: a
+ *  backward edge would close a cycle, so the longest-path levels ride
+ *  the FORWARD edges only (sequential/parallel/branch). The rework
+ *  face draws them as a distinct arc under the node row. */
+const BACKWARD_EDGE_KINDS = new Set(["retry", "rollback"]);
+/** Vertical headroom (SVG units) the rework arc dips below the lowest
+ *  node row — the viewBox grows so the arc never clips. */
+const REWORK_DIP = 44;
+const REWORK_HEADROOM = REWORK_DIP + 12;
 
 /** Longest-path layering over the declared edges (forward DAG by L2 —
  *  a cycle is impossible at the register door; the fallback append
- *  keeps the render honest if one ever arrives). */
-export function levelRows(nodes: UiPlanNode[], edges: { from: string; to: string }[]): string[][] {
+ *  keeps the render honest if one ever arrives). BACKWARD edges
+ *  (retry/rollback) are EXCLUDED from the positioning graph — they
+ *  would create a cycle; only forward edges drive levels. */
+export function levelRows(nodes: UiPlanNode[], edges: { from: string; to: string; kind?: string }[]): string[][] {
   const ids = nodes.map((n) => n.id);
+  const forward = edges.filter((e) => !BACKWARD_EDGE_KINDS.has(e.kind ?? ""));
   const preds = new Map<string, string[]>(ids.map((id) => [id, []]));
-  for (const e of edges) {
+  for (const e of forward) {
     if (preds.has(e.to)) preds.get(e.to)!.push(e.from);
   }
   const level = new Map<string, number>(ids.map((id) => [id, 0]));
   const indeg = new Map<string, number>(ids.map((id) => [id, 0]));
-  for (const e of edges) {
+  for (const e of forward) {
     if (indeg.has(e.to)) indeg.set(e.to, indeg.get(e.to)! + 1);
   }
   const queue = ids.filter((id) => (indeg.get(id) ?? 0) === 0);
@@ -95,8 +111,12 @@ function layoutNodes(plan: UiPlan): { pos: Map<string, Pos>; width: number; heig
   const levelCount = Math.max(rows.length + (observedOnly.length > 0 ? 1 : 0), 1);
   const maxPerRow = Math.max(1, ...rows.map((r) => r.length), observedOnly.length > 0 ? 1 : 0);
   const width = PAD * 2 + levelCount * NODE_W + (levelCount - 1) * GAP_X;
+  // the rework arc dips below the lowest row — grow the viewBox so it
+  // never clips (backward edges declared => headroom).
+  const hasBackward = plan.edges.some((e) => BACKWARD_EDGE_KINDS.has(e.kind));
   const height = PAD * 2 + maxPerRow * NODE_H + (maxPerRow - 1) * GAP_Y
-    + (observedOnly.length > 0 ? NODE_H + GAP_Y : 0);
+    + (observedOnly.length > 0 ? NODE_H + GAP_Y : 0)
+    + (hasBackward ? REWORK_HEADROOM : 0);
   return { pos, width: Math.max(width, NODE_W + PAD * 2), height: Math.max(height, NODE_H + PAD * 2) };
 }
 
@@ -170,14 +190,49 @@ export default function WorkflowDag({ plan }: { plan: UiPlan }) {
                   markerWidth="7" markerHeight="7" orient="auto-start-reverse">
             <path d="M 0 1 L 10 5 L 0 9 z" className="wf-arrow-head-walked" />
           </marker>
+          <marker id="wf-arrow-rework" viewBox="0 0 10 10" refX="9" refY="5"
+                  markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" className="wf-arrow-head-rework" />
+          </marker>
         </defs>
 
         {/* edges first (under the nodes): bezier from source right
-            edge to target left edge; arrowhead rides the end */}
+            edge to target left edge; arrowhead rides the end.
+            BACKWARD edges (retry/rollback) get their OWN face: a
+            distinct arc dipping UNDER the node row — ACTIVE (solid
+            warning + a 'rework' marker) when the SOURCE node's
+            observed status is failed, subdued (dashed) otherwise. */}
         {plan.edges.map((e, i) => {
           const s = pos.get(e.from);
           const t = pos.get(e.to);
           if (!s || !t) return null;
+          if (BACKWARD_EDGE_KINDS.has(e.kind)) {
+            const active = byId.get(e.from)?.status === "failed";
+            const sx = s.x + NODE_W / 2;
+            const sy = s.y + NODE_H;
+            const tx = t.x + NODE_W / 2;
+            const ty = t.y + NODE_H;
+            const dip = Math.max(sy, ty) + REWORK_DIP;
+            const d = `M ${sx} ${sy} C ${sx} ${dip}, ${tx} ${dip}, ${tx} ${ty}`;
+            const cls = active
+              ? "wf-edge wf-edge-rework wf-edge-rework-active"
+              : "wf-edge wf-edge-rework";
+            return (
+              <g key={i} data-testid={`wf-edge-rework-${e.from}-${e.to}`}
+                 data-active={active ? "true" : "false"}>
+                <path d={d} className={cls}
+                      markerEnd={active ? "url(#wf-arrow-rework)"
+                                        : "url(#wf-arrow)"}
+                      fill="none">
+                  <title>{`rework: ${e.kind} ${e.from} -> ${e.to}`}</title>
+                </path>
+                {active && (
+                  <text x={(sx + tx) / 2} y={dip - 8} textAnchor="middle"
+                        className="wf-rework-marker">rework</text>
+                )}
+              </g>
+            );
+          }
           const sx = s.x + NODE_W;
           const sy = s.y + NODE_H / 2;
           const tx = t.x;

@@ -39,7 +39,10 @@ hits every template exactly twice, so all four buckets are reachable):
                  pairs; the run closes with a usage-carrying done fact
                  (the tokens twin law).
   * done-quick — a short run: one tool pair → run_status done.
-  * failed     — a failing tool result → run_status failed.
+  * failed     — a failing tool result → run_status failed; a delegated
+                 child OBSERVES verify as failed (its worker_status),
+                 so the declared rework edge (verify→implement,
+                 rollback) renders ACTIVE on the graph face.
   * running    — an open run: run_status running (NOT terminal — the
                  duration denominator excludes it, never estimated).
   * unknown    — the transcript-pruned shape: run_started + a leftover
@@ -106,9 +109,12 @@ DEMO_PROFILE_ID = "demo-delivery"
 
 #: the demo declaration — a legal v2 profile (meta + workflow ONLY):
 #: the workflow graph (nodes/edges, lint laws L1–L10) + the activated
-#: view_hints rows (§4a closed vocabulary). Seeded through the E1 carrier
-#: door so the read model projects it onto every run. Roy 12/11 §23-A3:
-#: 「不再在乎方法論是哪個，只要按 profile 定義把 workflow 呈現就好」。
+#: view_hints rows (§4a closed vocabulary). verify 是 gate（check_ref
+#: 解析至 workflow.checks 列——check 族最小還原，Roy 裁決），on=fail 的
+#: rollback 邊 = rework 結構（L4：gate 才有回退權）。Seeded through the
+#: E1 carrier door so the read model projects it onto every run. Roy
+#: 12/11 §23-A3:「不再在乎方法論是哪個，只要按 profile 定義把 workflow
+#: 呈現就好」。
 DEMO_PROFILE_TOML = """\
 # Demo delivery Profile — the demo corpus's declared workflow
 # (Profile-Spec v2: meta + workflow ONLY). Seeded by
@@ -143,7 +149,13 @@ done_when = ["artifact:ledger"]
 [[workflow.nodes]]
 id = "verify"
 label = "Verify"
+kind = "gate"
+check_ref = ["check:verify-green"]
 purpose = "綠閘門通過才算完成"
+
+[[workflow.nodes]]
+id = "complete"
+label = "Complete"
 
 [[workflow.edges]]
 from = "design"
@@ -154,6 +166,22 @@ kind = "sequential"
 from = "implement"
 to = "verify"
 kind = "sequential"
+
+[[workflow.edges]]
+from = "verify"
+to = "complete"
+kind = "sequential"
+on = "pass"
+
+[[workflow.edges]]
+from = "verify"
+to = "implement"
+kind = "rollback"
+on = "fail"
+
+[[workflow.checks]]
+id = "verify-green"
+statement = "綠閘門通過才算完成"
 
 [[workflow.artifacts]]
 id = "ledger"
@@ -242,7 +270,11 @@ def _tpl_failed(rng, t0, run_id, child_id):
     plane carries status only). The main stream STATES design +
     implement as plan_task markers before the deploy attempt; the
     markers ride no worker stream, so their task status stays unknown
-    (the failed run_status is a RUN fact, never folded into a task)."""
+    (the failed run_status is a RUN fact, never folded into a task).
+    A delegated child re-walks the gates: it STATES verify as a
+    plan_task marker, and its own stream's worker_status says failed —
+    the verify stage is OBSERVED failed, so the declared rework edge
+    (verify→implement, rollback) renders ACTIVE on the graph face."""
     dur = rng.uniform(5 * 60, 70 * 60)
     return {"t0": t0, "run_id": run_id, "child_id": child_id, "dur": dur,
             "events": [
@@ -255,12 +287,18 @@ def _tpl_failed(rng, t0, run_id, child_id):
                 (20, "stage_marker",
                  {"stage_name": "implement", "stage_kind": "plan_task"},
                  False),
-                (30, "tool_call",
+                (25, "worker_spawned",
+                 {"goal_excerpt": "重跑驗證閘門", "model": MODELS[1]},
+                 True),
+                (30, "stage_marker",
+                 {"stage_name": "verify", "stage_kind": "plan_task"}, True),
+                (40, "worker_status", {"status": "failed"}, True),
+                (50, "tool_call",
                  {"name": "terminal", "args_excerpt": "deploy.sh --prod"},
                  False),
-                (35, "tool_result", {"name": "terminal", "ok": False},
+                (55, "tool_result", {"name": "terminal", "ok": False},
                  False),
-                (45, "message",
+                (65, "message",
                  {"role": "assistant", "text": "部署器離線，先暫停。"},
                  False),
                 ("END", "run_status", {"status": "failed"}, False),

@@ -8,12 +8,13 @@ registered-graph laws L1-L10 (Profile-Spec §3/§6.1; Roy 12/12 ruling).
     the cut);
   * identity/grammar/conformance/gating blocks are CUT — the Profile
     carries meta + workflow ONLY;
-  * the grammar observation families (check/claim/path/line/script) are
-    CUT: every ref of those kinds is UNRESOLVABLE at L8 (red at the law,
-    recorded in _law_l8_ref_integrity). Consequence, pinned below: a GATE
-    node is undeclarable (L6 requires >=1 check_ref; check_ref's only
-    domain kind is check:; L8 reds check: refs) — the §8 gate arcs are
-    gone with the identity plane;
+  * the grammar observation families: the check family is RESTORED
+    minimally (Roy ruling, after the cut) — workflow.checks rows are the
+    id carriers, so a GATE node IS declarable (L6 needs >=1 check_ref;
+    L8 resolves check: against the checks rows). The remaining families
+    (claim/path/line/script) stay CUT: every ref of those kinds is
+    UNRESOLVABLE at L8 (red at the law, recorded in
+    _law_l8_ref_integrity);
   * the value domains stay argus/profiles/domains.py:FIELD_DOMAINS — the
     single source (the loader/validate build NO second table).
 
@@ -55,8 +56,9 @@ def _full_v2_profile(pid="k2-probe"):
     """The maximal LEGAL v2 profile post-全砍 — meta + workflow ONLY, task
     nodes, a skip diamond (setup optional), sequential edges, event-carries
     artifacts (the open observation-side kind), quality rows, roles,
-    completion. NO gate node (undeclarable: L6 needs check_ref; every
-    check: ref is unresolvable at L8 — recorded). Passes L1-L10."""
+    completion. Task-only on purpose: the gate battery lives in its own
+    section below (gates ARE declarable since the check-family restore —
+    Roy ruling). Passes L1-L10."""
     meta = _meta2(
         pid=pid,
         description="Task-driven development: design -> plan -> setup -> "
@@ -478,11 +480,11 @@ def test_l5_negative_two_defaults_one_group():
         P.validate(prof)
 
 
-# ----------------------------------------------------- L6 gate discipline ---
-# 12/12 全砍: gates are UNDECLARABLE (L6 needs >=1 check_ref; check_ref's
-# only domain kind is check:; L8 reds every check: ref — the grammar rows
-# are gone). The negative discipline still fires target-only below; the
-# positive gate battery left with the identity plane.
+# --------------------------------------------- L6 gate discipline ---
+# check 族最小還原（Roy 裁決，全砍後）：gates ARE declarable — L6's
+# check_ref resolves against the workflow.checks rows at L8. The
+# negative discipline still fires target-only below; the POSITIVE gate
+# battery (gate + rollback rework) is restored in its own section.
 
 def test_l6_negative_gate_without_check_ref():
     wf = _wf2(
@@ -524,6 +526,81 @@ def test_l6_negative_fail_edge_sequential_kind():
     prof = P.Profile(meta=_meta2(), workflow=wf)
     with pytest.raises(ValueError, match="L6"):
         P.validate(prof)
+
+
+# ---------------- check 族最小還原（Roy 裁決，全砍後） ----------------
+# check 族以宣告列的形式回來：workflow.checks 是 id 載體——L8 的 check:
+# 解析至它，L6 的 gate check_ref 因而有解析目標，gate 因此可宣告。
+# rework 結構（verify gate + rollback 邊）在門上一次走過。
+
+def test_checks_slot_presence_projection():
+    # checks 列鏡像 quality 列：id + statement required、封閉 roster
+    # （未知鍵紅——L9 declaration binary）、statement ≤300。
+    P.validate(P.Profile(meta=_meta2(),
+                         workflow=_wf2(checks=({"id": "c1",
+                                               "statement": "綠閘門通過"},))))
+    prof = P.Profile(meta=_meta2(),
+                     workflow=_wf2(checks=({"statement": "綠閘門通過"},)))
+    with pytest.raises(ValueError, match="missing required field"):
+        P.validate(prof)
+    prof = P.Profile(meta=_meta2(),
+                     workflow=_wf2(checks=({"id": "c1"},)))
+    with pytest.raises(ValueError, match="missing required field"):
+        P.validate(prof)
+    prof = P.Profile(meta=_meta2(),
+                     workflow=_wf2(checks=({"id": "c1", "statement": "s",
+                                            "bogus": "x"},)))
+    with pytest.raises(ValueError, match="unknown slot name"):
+        P.validate(prof)
+    prof = P.Profile(meta=_meta2(),
+                     workflow=_wf2(checks=({"id": "c1",
+                                            "statement": "s" * 301},)))
+    with pytest.raises(ValueError, match="at most 300"):
+        P.validate(prof)
+
+
+def test_l8_positive_check_ref_resolves_against_a_declared_row():
+    # L8 正向：check: 解析至 workflow.checks 列（族回來了）。
+    wf = _wf2(nodes=(_node("a", done_when=("check:ok",)),),
+              checks=({"id": "ok", "statement": "s"},))
+    P.validate(P.Profile(meta=_meta2(), workflow=wf))
+
+
+def test_l8_positive_carries_check_resolves_against_a_declared_row():
+    # carries kind=check 解析至 checks 列（check 族是 id 載體）。
+    wf = _wf2(artifacts=({"id": "a1", "requiredness": "required",
+                          "carries": {"kind": "check", "ref": "ok"}},),
+              checks=({"id": "ok", "statement": "s"},))
+    P.validate(P.Profile(meta=_meta2(), workflow=wf))
+
+
+def test_l6_positive_gate_with_check_ref_is_declarable():
+    # L6 正向（還原的電池）：gate 帶可解析的 check_ref + on=pass 出邊，
+    # 門通過（全砍後 gate 不可宣告的現狀終結）。
+    wf = _wf2(nodes=(_node("a"),
+                     _node("g", kind="gate", check_ref=("check:green",)),
+                     _node("b")),
+              edges=(_edge("a", "g", "sequential"),
+                     _edge("g", "b", "sequential", on="pass")),
+              checks=({"id": "green", "statement": "綠閘門通過"},))
+    P.validate(P.Profile(meta=_meta2(), workflow=wf))
+
+
+def test_rework_profile_verify_gate_with_rollback_validates():
+    # rework 結構 end-to-end（Roy 裁決）：verify gate（check_ref 解析）
+    # + on=pass 前向邊 + on=fail rollback 邊——L4（源是 gate、目標非
+    # gate、目標有前向路徑回源）/L6/L8 全過。
+    wf = _wf2(nodes=(_node("design"), _node("implement"),
+                     _node("verify", kind="gate",
+                           check_ref=("check:verify-green",)),
+                     _node("complete")),
+              edges=(_edge("design", "implement", "sequential"),
+                     _edge("implement", "verify", "sequential"),
+                     _edge("verify", "complete", "sequential", on="pass"),
+                     _edge("verify", "implement", "rollback", on="fail")),
+              checks=({"id": "verify-green",
+                       "statement": "綠閘門通過才算完成"},))
+    P.validate(P.Profile(meta=_meta2(), workflow=wf))
 
 
 # ------------------------------------------- L7 entry / reachability --------
@@ -586,15 +663,24 @@ def test_l8_negative_dangling_done_when():
         P.validate(prof)
 
 
-def test_l8_negative_grammar_family_refs_are_red():
-    # 12/12 全砍 recorded law: the grammar observation families
-    # (check/claim/path/line/script) have NO id-carrying rows left — a
-    # check: ref passes the domain (check ∈ DONE_WHEN_TARGETS) but is
-    # UNRESOLVABLE at L8. Red at the law.
+def test_l8_negative_check_ref_without_a_row_is_red():
+    # check 族最小還原後的存在律：check: ref 解析至 workflow.checks 列——
+    # 列不存在時照紅（L8 存在律；全砍前它是「族已砍」紅，現在是「列缺席」紅）。
     wf = _wf2(nodes=(_node("a", done_when=("check:nope",)),), edges=())
     prof = P.Profile(meta=_meta2(), workflow=wf)
     with pytest.raises(ValueError, match="L8"):
         P.validate(prof)
+
+
+def test_l8_negative_other_grammar_families_stay_cut():
+    # 全砍維持：claim/path/line/script 族無 id 載體列——carries 的
+    # 此類 ref 在 L8 紅（check 之外的族不還原）。
+    for kind in ("claim", "path", "line", "script"):
+        wf = _wf2(artifacts=({"id": "a1", "requiredness": "required",
+                              "carries": {"kind": kind, "ref": "x"}},))
+        prof = P.Profile(meta=_meta2(), workflow=wf)
+        with pytest.raises(ValueError, match="L8"):
+            P.validate(prof)
 
 
 def test_l8_positive_event_carries_is_open_set():

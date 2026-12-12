@@ -389,6 +389,28 @@
             "additionalProperties": false
           }
         },
+        "checks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]{0,63}$",
+                "maxLength": 64
+              },
+              "statement": {
+                "type": "string",
+                "maxLength": 300
+              }
+            },
+            "required": [
+              "id",
+              "statement"
+            ],
+            "additionalProperties": false
+          }
+        },
         "roles": {
           "type": "array",
           "items": {
