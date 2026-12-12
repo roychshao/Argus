@@ -23,7 +23,11 @@
  *                               — F2 fallback #9a5730 NOT needed)
  *   accent-hover     #8f4f2e    accent hover state
  *   accent-soft      #eed8c5    selected-row background (ink text 11.1:1)
- *   success          #687442    done — methodology: superpowers
+ *   success          #687442    done (status face; the methodology
+ *                               name->tone mapping is RETIRED — K5 §4c:
+ *                               a per-methodology presentation roster is
+ *                               the profile's declared data, never a
+ *                               frontend name table)
  *   success-soft     #e5e9d4    success chip/row tint (carries INK text)
  *   error            #b04a35    failed — 4.91:1 on canvas, may be text
  *   error-soft       #f3ded5    error chip/row tint (carries INK text)
@@ -36,8 +40,13 @@
  *                               4.94:1 on canvas, may be text
  *   neutral          #8a8378    methodology: unrecognized / unknown state
  *
- * Methodology mapping (SOLE mapping table — views must not hand-pick):
- *   superpowers -> success | declared-corroborated -> info | unrecognized -> neutral
+ * Methodology tone mapping (STATE-driven since v0.0.11 K5 §4c — views
+ * must not hand-pick, and no name table exists):
+ *   recognized (declared-corroborated) -> info | unrecognized -> neutral.
+ *   The former name-keyed success slot is REMOVED: the
+ *   declared presentation tone home is the profile meta (view_hints,
+ *   §4a activation — lane_by/layout/tone/emphasize), consumed by the
+ *   ui projector; faces without profile data render the state slots.
  *
  * State semantics:
  *   done -> success | failed -> error | running -> running | anomaly notices

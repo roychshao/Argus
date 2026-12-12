@@ -158,6 +158,58 @@ export interface RelationEdge {
 export interface WorkflowSteps {
   phases: StepPhase[];             // declaration order — never re-sorted here
   order_notes: { from_phase: string; to_phase: string }[]; // rework = recovery
+  /** v0.0.11 K4 additive (openapi steps.graph): the run profile's
+   *  DECLARED workflow graph projected onto the observation face.
+   *  ABSENT == not declared (the dark law — the built-in v1 pair
+   *  declares none); rows ride VERBATIM (the projection re-states,
+   *  never re-judges). Value domains stay the backend's single source
+   *  (argus/profiles/domains.py) — open strings here, never a re-typed
+   *  enum table. */
+  graph?: WorkflowGraph;
+  /** v0.0.11 K5 additive (openapi steps.reserved_groups, §4c): the
+   *  profile's DECLARED reserved descriptor group labels — the wire
+   *  adds the group-name list field. ABSENT == not declared; the
+   *  frontend runtime mirror (stepsModel BOOTSTRAP/META) is the
+   *  documented fallback, never the source (wire-first resolution:
+   *  stepsModel.reservedGroupNames). */
+  reserved_groups?: string[];
+}
+
+// v0.0.11 K4 additive read model (openapi WorkflowGraph /
+// WorkflowGraphNode / WorkflowGraphEdge): the declared workflow graph.
+// Typed fields = what the read faces consume; the wire is closed
+// (additionalProperties:false) and the domains live in the backend
+// single source — this module re-types NO vocabulary.
+export interface WorkflowGraphNode {
+  id: string;
+  kind?: string;
+  label?: string;
+  purpose?: string;
+  requiredness?: string;
+}
+
+export interface WorkflowGraphEdge {
+  from: string;
+  to: string;
+  kind: string;
+  on?: string;
+  condition_ref?: string;
+  max_attempts?: number;
+}
+
+export interface WorkflowGraph {
+  nodes: WorkflowGraphNode[];
+  edges?: WorkflowGraphEdge[];
+}
+
+/** v0.0.11 K4 additive (openapi RunDetail.profile_meta): the MINIMAL
+ *  UI-projection set — profile id + declared display prose ONLY. NO
+ *  stability / fingerprint / recognition / promotion data ever rides
+ *  this face (Roy 12/12: the identity plane is phased out — K1 cut). */
+export interface ProfileMeta {
+  id: string;
+  display_name?: string;
+  description?: string;
 }
 
 // v0.0.7 T2 additive read model (openapi ArtifactEntry/ArtifactOccurrence):
@@ -185,7 +237,7 @@ export interface ArtifactEntry {
 // OWNER-approved; design 2026-12-05-argus-v0081 §2.3). SHAPES ARE
 // VERBATIM FROM THE CONTRACT: keys, enums and required lists mirror
 // components/schemas one-for-one (additionalProperties:false on every
-// object), sddEvidenceModel.test.ts face-pins each key set. Evidence
+// object); the backend wire golden pins each key set. Evidence
 // tiers (semantic-pipeline §15): mechanical == registered SDD script +
 // GREEN result pairing; file-landed == an observed write/append on a
 // contract path carrying a ledger line; claim-only == assistant prose
@@ -447,6 +499,13 @@ export interface RunDetail {
    *  == old server, null == legacy record (read face derives live). */
   recognition?: Recognition | null;
   steps?: WorkflowSteps;
+  /** v0.0.11 K4 additive (openapi RunDetail.profile_meta): the MINIMAL
+   *  UI-projection set — profile id + declared display prose ONLY
+   *  (identity plane phased out, K1 cut; NO stability/fingerprint/
+   *  recognition/promotion data ever rides this face — Roy 12/12).
+   *  ABSENT == the K4 gate closed (no registered profile declaring a
+   *  graph for the run's methodology). */
+  profile_meta?: ProfileMeta;
   verification_hints?: VerificationHint[];  // DEPRECATED v0.0.7.1 (one
   //   version coexistence with `verifications` — CHANGELOG note)
   /** v0.0.7.1 T2 additive (design C1/C7, ruling R9): verification

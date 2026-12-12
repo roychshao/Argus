@@ -337,7 +337,25 @@ REDLINE_SENTINELS = {
         # UNCHANGED with no v2 profile declaring a graph (the dark legs
         # in tests/test_v011_k4_wire_additive.py). Re-pin hash =
         # sha256sum of the working file at this commit.
-        "bc1c7a420e53faefe20a8e610fb2e5f2592419bcad67183765ba695ee186a55c",
+        # RE-PIN v0.0.11 K5 (12/12, this blade, per the protocol above):
+        # the ONLY legitimate openapi edit is the OWNER-pre-authorized
+        # ADDITIVE §4c wire touch (Profile-Spec §4c; §10-B「簽可即
+        # RE-PIN」): the steps object +`reserved_groups` (OPTIONAL READ
+        # key — the profile's DECLARED reserved descriptor group labels,
+        # the frontend literal groups moved to the profile side; inline
+        # string array, NO new component — the aggregate roster is NOT
+        # extended and FROZEN_AGGREGATE_SHA256 is NOT re-pinned; the
+        # RunDetail/steps amendment note). required lists UNCHANGED
+        # everywhere (R7 — proven by
+        # tests/test_v008_usage.py::test_openapi_required_lists_zero_
+        # diff_vs_base and tests/test_v011_k5_projector_wire.py::
+        # test_schema_side_additive_rep_in). Pure-additive proof:
+        # `git diff HEAD -- <this file>` carries ZERO '-' content lines.
+        # Runtime side DARK: the wire golden digest 1f41b393… is
+        # UNCHANGED — the built-in v1 pair declares no reserved_groups
+        # (the dark legs in tests/test_v011_k5_projector_wire.py).
+        # Re-pin hash = sha256sum of the working file at this commit.
+        "3df540ba0769ce111b3ad400f0606a866d20555ac8720b26be4ee8b7cedc93aa",
     "argus/backend/normalizers/maps/hermes.toml":
         # RE-PIN v0.0.11 K1 (12/07, this blade, per the protocol above):
         # the ONLY legitimate edit is the owner-ratified C8/O3 runtime-

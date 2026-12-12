@@ -19,11 +19,12 @@ import { describe, expect, it } from "vitest";
 import {
   ARTIFACT_EMPTY_TEXT, EMPTY_HINTS_TEXT, INTERNAL_STEP_NOTE, META_CAPTION, META_GROUP,
   PHASE_UNKNOWN_TEXT, PHASE_UNOBSERVED_TEXT, ZONE5_GENERIC_TEXT,
-  RECOGNITION_COPY, BOOTSTRAP_NOTE, UNASSOCIATED_LABEL, delegationText,
+  RECOGNITION_COPY, BOOTSTRAP_NOTE, BOOTSTRAP_GROUP, UNSPECIFIED_TEXT,
+  UNASSOCIATED_LABEL, delegationText,
   DELEGATE_TOOL_NAME, WORKER_LINK_UNCONFIRMED_TEXT, workerLinkUnconfirmed,
   hintRows, ordinalText, orderNoteText, railRows, recognitionCopy,
-  stepRowDisplay, stepStatusWord, verificationLadderRows,
-  type VerificationHint,
+  reservedGroupNames, splitRail, stepRowDisplay, stepStatusWord, verificationLadderRows,
+  type RailPhase, type VerificationHint,
 } from "./stepsModel";
 import type { RelationEdge, RunDetail, RunStage, StepPhase, WorkflowSteps } from "./api";
 
@@ -265,15 +266,6 @@ describe("wording iron laws (grep guards over shipped sources, tests excluded)",
       .map((f) => f.pathname);
     expect(offenders).toEqual([]);
   });
-  it("unobserved phase copy stays neutral — Not observed rows never carry error/warning hues (workflow view)", () => {
-    const wf = readSrc("./views/SuperpowersWorkflow.tsx");
-    const m = wf.match(/status === "unobserved"[\s\S]{0,240}/);
-    expect(m, "unobserved branch missing from the workflow view").toBeTruthy();
-    expect(m![0]).not.toMatch(/bg-error|tone="error"|bg-warning|tone="warning"/);
-    // exact neutral copy pinned via the constants (values asserted below)
-    expect(wf).toContain("PHASE_UNOBSERVED_TEXT");
-    expect(wf).toContain("PHASE_UNKNOWN_TEXT");
-  });
   it("phase-status display copy (unknown / unobserved) — exact strings", () => {
     expect(PHASE_UNKNOWN_TEXT).toBe("Status unconfirmed");
     expect(PHASE_UNOBSERVED_TEXT).toBe("Not observed");
@@ -292,9 +284,13 @@ const stripComments = (s: string) =>
   s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/[^\n]*/g, "$1");
 
 describe("DOM anchors for T5 e2e structural split", () => {
-  it("workflow rail root: data-testid=\"sp-rail\"", () => {
-    const wf = stripComments(readSrc("./views/SuperpowersWorkflow.tsx"));
-    expect((wf.match(/data-testid="sp-rail"/g) ?? []).length).toBe(1);
+  // v0.0.11 K5: the rail-root anchor retargeted from the retired
+  // methodology-specific carrier to the GENERIC projected rail (the
+  // observation-face default) — the anchor law survives, the face is
+  // now data-driven (Roy 12/12 — zero trace).
+  it("workflow rail root: data-testid=\"wf-rail\" (the generic projected carrier)", () => {
+    const rail = stripComments(readSrc("./views/WorkflowRail.tsx"));
+    expect((rail.match(/data-testid="wf-rail"/g) ?? []).length).toBe(1);
   });
   it("generic events section root: data-testid=\"events-page\" (RunDetail)", () => {
     const rd = stripComments(readSrc("./views/RunDetail.tsx"));
@@ -310,12 +306,13 @@ describe("DOM anchors for T5 e2e structural split", () => {
   });
 });
 
-// ------------------------------------------- v0.0.6 T4f2 cockpit-rail pins
-// Design §5.5 R6 (owner-approved mock + corrections C1–C5) as source greps
-// (node-only discipline: structure is pinned on the SOURCE, live shape is
-// proven by the T4f2 smoke shots + the T5 e2e).
-describe("cockpit rail (R6) structural pins — C1–C5", () => {
-  const wf = stripComments(readSrc("./views/SuperpowersWorkflow.tsx"));
+// ------------------------------------------- v0.0.11 K5 structural laws
+// The cockpit rail's R6 pin block (Design §5.5 C1–C5) is RETIRED with
+// its carrier (Roy 12/12 — no backward compat: the methodology-specific
+// carrier is DELETED, zero trace; every run renders through the generic
+// projected path). The FILE-INDEPENDENT laws survive — they bind every
+// shipped face, the projected carriers included.
+describe("structural laws — file-independent survivors of the R6 pin block", () => {
   it("C5 / F-T4-R1: zero in-app href-hash jumps anywhere in web/src", () => {
     // href="#..." (string, template or expression start) EXCEPT real
     // routes href="#/...". Reintroducing the v1 `<a href="#fact-stream">`
@@ -329,62 +326,12 @@ describe("cockpit rail (R6) structural pins — C1–C5", () => {
     }
     expect(offenders).toEqual([]);
   });
-  it("hero rail: sp-rail anchor, legend row and the dimmed bootstrap pre-node all present", () => {
-    expect((wf.match(/data-testid="sp-rail"/g) ?? []).length).toBe(1);
-    expect(wf).toContain('aria-label="Status legend"');
-    expect(wf).toContain('role="note"'); // bootstrap = note, never a drawer target
-    expect(wf).toContain("BOOTSTRAP_NOTE");
-  });
-  it("C4: each status state renders its OWN shape glyph + a status word (never color-only)", () => {
-    for (const cls of ["sp-glyph-done", "sp-glyph-failed", "sp-glyph-running", "sp-glyph-unobserved"]) {
-      expect(wf, `glyph class ${cls} missing`).toContain(cls);
-    }
-    expect(wf).toContain("sp-pword"); // the WORD under every node
-    expect(wf).not.toContain("sp-pstatus"); // v1's stacked dot+word chip is gone
-  });
-  it("C4 mutation bite: the running state carries a pulse RING (class + keyframes), not a hue", () => {
-    expect(wf).toContain('className="sp-pulse"');
-    const theme = readSrc("./theme.css");
-    expect(theme).toMatch(/@keyframes\s+ringpulse/);
-    expect(theme).toMatch(/\.sp-glyph-running\s+\.sp-pulse\s*{[^}]*ringpulse/);
-  });
-  it("C2: rework arc = dotted stroke + arrowhead marker; connector grammar solid/dashed both legend-listed", () => {
-    expect(wf).toContain("sp-arc");
-    expect(wf).toContain("sp-arc-arrow"); // arrowhead marker id (lands on node center)
-    const theme = readSrc("./theme.css");
-    // the arc's line grammar is DISTINCT from the dashed no-claim links
-    expect(theme).toMatch(/\.sp-arc\s*{[^}]*stroke-dasharray:\s*1\.5\s+5/);
-    expect(theme).toMatch(/\.sp-link-solid/);
-    expect(theme).toMatch(/\.sp-link-dashed/);
-    expect(wf).toContain("sp-link-solid");
-    expect(wf).toContain("sp-link-dashed");
-  });
-  it("C3: drawer timestamp column is fixed-width mono, nowrap, full value on title (>=2 rows)", () => {
-    const m = wf.match(/className="sp-it font-mono truncate-1" title=/g) ?? [];
-    expect(m.length).toBeGreaterThanOrEqual(2); // instance rows + hint rows
-    const theme = readSrc("./theme.css");
-    expect(theme).toMatch(/\.sp-irow\s*{[^}]*grid-template-columns:\s*92px/); // the fixed column
-  });
-  it("C3+C5: worker attribution = BUTTON with the full id in title, driving details#fact-stream open", () => {
-    expect(wf).toContain('getElementById("fact-stream")');
-    expect(wf).toContain(".open = true");
-    expect(wf).toContain("scrollIntoView");
-    expect(wf).toContain('className="sp-wbtn"');
-    expect(wf).toContain("inst.worker_id"); // the FULL id rides the title
-    expect(wf).not.toMatch(/location\.hash/); // this view never mutates the route
-  });
-  it("查看全部證據 jumps to 方法論分析 via the id anchor (every InterpretationPanel arm carries it)", () => {
-    expect(wf).toContain('getElementById("methodology-analysis")');
-    const panel = readSrc("./views/InterpretationPanel.tsx");
-    expect((panel.match(/id="methodology-analysis"/g) ?? []).length).toBeGreaterThanOrEqual(3);
-  });
   it("C1: EMPTY_HINTS_TEXT keeps ONE literal source (stepsModel.ts) — views import, never restate", () => {
     const holders = listFiles(new URL("./", import.meta.url))
       .filter((f) => !f.pathname.endsWith(".test.ts"))
       .filter((f) => fs.readFileSync(f, "utf8").includes("No test or version-control activity observed"))
       .map((f) => f.pathname.split("/").slice(-2).join("/"));
     expect(holders).toEqual(["src/stepsModel.ts"]);
-    expect(wf).toContain("EMPTY_HINTS_TEXT");
   });
   it("recognitionCopy §5.4 table untouched by the redesign (exact strings) + v0.0.7.1 ambiguous row", () => {
     expect(RECOGNITION_COPY.unrecognized!.note).toBe("Run end observed; no decisive evidence of a registered methodology observed");
@@ -392,21 +339,6 @@ describe("cockpit rail (R6) structural pins — C1–C5", () => {
     expect(RECOGNITION_COPY.unknown!.note).toBe("Source state unknown");
     expect(RECOGNITION_COPY.recognized).toBeNull();
     expect(RECOGNITION_COPY.ambiguous!.note).toBe("Conflicting evidence — no single attribution");
-  });
-  it("mobile = CSS vertical spine (media query) — the view has ZERO JS width branching", () => {
-    const theme = readSrc("./theme.css");
-    expect(theme).toMatch(/@media \(max-width: 639px\)/);
-    expect(theme).toMatch(/\.sp-node-wrap-spine/);
-    expect(wf).not.toMatch(/innerWidth|matchMedia|useViewportWidth/);
-  });
-  it("F-T5-R1 (T5 e2e finding): EDGE-node chip popovers clamped to node edges", () => {
-    // the centered 210px .sp-skills popover once pushed
-    // document.body.scrollWidth past the viewport at all desktop widths;
-    // the fix is the two clamp rules — pinned here so a redesign cannot
-    // silently reintroduce the h-overflow.
-    const theme = readSrc("./theme.css");
-    expect(theme).toMatch(/\.sp-node-wrap:first-child \.sp-skills\s*{/);
-    expect(theme).toMatch(/\.sp-node-wrap:last-child \.sp-skills\s*{/);
   });
 });
 
@@ -461,9 +393,9 @@ describe("step layer (T4): internal-step honesty row, single-source copy", () =>
       .filter((f) => fs.readFileSync(f, "utf8").includes(INTERNAL_STEP_NOTE))
       .map((f) => f.pathname.split("/").slice(-2).join("/"));
     expect(holders).toEqual(["src/stepsModel.ts"]);
-    const wf = stripComments(readSrc("./views/SuperpowersWorkflow.tsx"));
-    expect(wf).toContain("stepRowDisplay");
-    expect(wf).toContain("Steps — the Step layer");
+    // v0.0.11 K5: the consumption pin retired with the carrier (Roy
+    // 12/12 — zero trace); the law itself stays pinned at the MODEL
+    // (stepRowDisplay behavior pins below + the model scan under it).
   });
   it("internal rows key off observable === false, never off unobserved", () => {
     // the law lives in stepRowDisplay (stepsModel.ts) since F-T4-R2; the
@@ -552,7 +484,7 @@ describe("workerLinkUnconfirmed — brief §1 delegation honesty line (FB-v0071-
     expect((sm.match(/"Worker linkage unconfirmed"/g) ?? []).length).toBe(1);
     // the views never reword it — the literal appears in ZERO shipped
     // view sources; they only import the constant.
-    for (const v of ["./views/RunDetail.tsx", "./views/SuperpowersWorkflow.tsx"]) {
+    for (const v of ["./views/RunDetail.tsx"]) {
       expect(stripComments(readSrc(v))).not.toMatch(/Worker linkage unconfirmed/);
       expect(readSrc(v)).toMatch(/WORKER_LINK_UNCONFIRMED_TEXT/);
     }
@@ -592,7 +524,7 @@ describe("workerLinkUnconfirmed — brief §1 delegation honesty line (FB-v0071-
     }))).toBe(false);
   });
   it("e2e/CHECKLIST anchor: data-testid=\"worker-link-note\" exactly once per view", () => {
-    for (const v of ["./views/RunDetail.tsx", "./views/SuperpowersWorkflow.tsx"]) {
+    for (const v of ["./views/RunDetail.tsx"]) {
       const src = stripComments(readSrc(v));
       expect((src.match(/data-testid="worker-link-note"/g) ?? []).length).toBe(1);
       expect(src).toMatch(/workerLinkUnconfirmed\(detail\)/);  // single gate
@@ -626,5 +558,45 @@ describe("verificationLadderRows — the zone-6 ladder (R4)", () => {
     const rows = verificationLadderRows({ recognition: undefined, methodology: "unrecognized" }, []);
     expect(rows[0].values).toEqual(["Not provided by source"]);
     expect(rows[0].note).toBe("recognition field absent — older server");
+  });
+});
+
+describe("K5 §4c — reserved groups: wire-first resolution + the two absence words", () => {
+  // §4c migration: the SOURCE of truth moved to the profile side (the
+  // wire carries the declared list as steps.reserved_groups); the
+  // steps.py runtime mirror is the documented FALLBACK, never the
+  // source. §2:84 law: the two absence words are never mixed.
+  const row = (phase: string): RailPhase =>
+    ({ phase, status: "done", span: null, instances: [] });
+
+  it("the wire-declared list wins; absent/empty -> the runtime mirror", () => {
+    expect(reservedGroupNames({ steps: { reserved_groups: ["alpha", "beta"] } }))
+      .toEqual(["alpha", "beta"]);
+    expect(reservedGroupNames({})).toEqual([BOOTSTRAP_GROUP, META_GROUP]);
+    expect(reservedGroupNames(null)).toEqual([BOOTSTRAP_GROUP, META_GROUP]);
+    expect(reservedGroupNames({ steps: { reserved_groups: [] } }))
+      .toEqual([BOOTSTRAP_GROUP, META_GROUP]);
+  });
+
+  it("splitRail: the default split keeps the dark-compatible behaviour", () => {
+    const rows = [row(BOOTSTRAP_GROUP), row("plan"), row(META_GROUP)];
+    const split = splitRail(rows);
+    expect(split.workflow.map((p) => p.phase)).toEqual([BOOTSTRAP_GROUP, "plan"]);
+    expect(split.meta.map((p) => p.phase)).toEqual([META_GROUP]);
+  });
+
+  it("splitRail: the declared tail splits by the WIRE list (order preserved)", () => {
+    const rows = [row("alpha"), row("plan"), row("beta")];
+    const split = splitRail(rows, ["alpha", "beta"]);
+    expect(split.workflow.map((p) => p.phase)).toEqual(["plan"]);
+    expect(split.meta.map((p) => p.phase)).toEqual(["alpha", "beta"]);
+  });
+
+  it("§2:84: Unspecified (declaration face) != Not observed (observation face) — verbatim, never mixed", () => {
+    expect(UNSPECIFIED_TEXT).toBe("Unspecified");
+    expect(PHASE_UNOBSERVED_TEXT).toBe("Not observed");
+    expect(UNSPECIFIED_TEXT).not.toBe(PHASE_UNOBSERVED_TEXT);
+    expect(UNSPECIFIED_TEXT).not.toContain("Not observed");
+    expect(PHASE_UNOBSERVED_TEXT).not.toContain("Unspecified");
   });
 });

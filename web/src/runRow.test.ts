@@ -3,7 +3,7 @@
 // everything derives from the frozen RunSummary shape (Review Focus 5).
 
 import { describe, it, expect } from "vitest";
-import { runRowModel, methodologyState, methodologyTone, fmtDuration, UNTITLED, SUCCESS_TONE_METHODOLOGIES } from "./runRow";
+import { runRowModel, methodologyState, methodologyTone, fmtDuration, UNTITLED } from "./runRow";
 import type { RunSummary } from "./api";
 
 const row = (over: Partial<RunSummary> = {}): RunSummary => ({
@@ -33,26 +33,25 @@ describe("runRowModel — objective line", () => {
   });
 });
 
-describe("runRowModel — methodology state + sole-mapping tone", () => {
-  // v0.0.10 M7 (DEBT.md pool 5): the tone slot is driven from the roster
-  // constant carrying the SAME law-pinned string of the tokens.css sole
-  // mapping table — behavior must be identical to the retired ternary.
-  it("M7: the success tone rides the roster, not a per-id fork", () => {
-    expect(SUCCESS_TONE_METHODOLOGIES).toContain("superpowers");
-    expect(SUCCESS_TONE_METHODOLOGIES).not.toContain("unrecognized");
-    for (const id of SUCCESS_TONE_METHODOLOGIES) {
-      expect(methodologyTone(id)).toBe("success");
-    }
-    // every OTHER recognized id still lands the declared-corroborated
-    // info slot (roster membership is the only fork; no full view-hint
-    // system — that lane is P3's, profile view_hints).
+describe("runRowModel — methodology state + state-driven tone (K5 §4c)", () => {
+  // v0.0.11 K5 (§4c migration, P3): the name-tone table
+  // (SUCCESS_TONE_METHODOLOGIES) is REMOVED — the tone law is
+  // STATE-driven (unrecognized -> neutral | recognized -> info); the
+  // declared presentation tone home is the profile meta (view_hints,
+  // §4a activation), never a frontend name roster. The M7 roster pin
+  // is superseded: behavior for every recognized id — the built-in
+  // included — is the declared-corroborated info slot.
+  it("K5: the tone rides state, not a name roster", () => {
+    expect(methodologyTone("superpowers")).toBe("info");
     expect(methodologyTone("any-registered-id")).toBe("info");
+    expect(methodologyTone("unrecognized")).toBe("neutral");
+    expect(methodologyTone("")).toBe("neutral");
   });
 
-  it("recognized values carry their word (superpowers -> success)", () => {
+  it("recognized values carry their word (the built-in lands info)", () => {
     const m = runRowModel(row({ methodology: "superpowers" }));
     expect(m.methodologyState).toBe("recognized");
-    expect(m.methodologyTone).toBe("success");
+    expect(m.methodologyTone).toBe("info");
     expect(m.source).toBe("superpowers");
   });
 

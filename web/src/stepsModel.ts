@@ -12,7 +12,7 @@
 // server's methodology projection stays deterministic (min() by adapter
 // id, R13 semantics unchanged), so it STILL ships a steps object; the UI
 // must not render a borrowed methodology's fake flow. The branch lives IN
-// railRows so every consumer (RunDetail gate, SuperpowersWorkflow) splits
+// railRows so every consumer (RunDetail gate, the projected carriers) splits
 // identically from one source of truth.
 //
 // Wording iron laws (design §5.2/§5.4, Roy 12/02 修正 2 — Global Constraints):
@@ -37,15 +37,36 @@ export type { Recognition, StepInstance, StepLayer, StepPhase, VerificationHint,
 /** Rail row == the contract StepPhase verbatim (order/span/ordinal passthrough). */
 export type RailPhase = StepPhase;
 
-// Reserved DESCRIPTOR GROUP LABELS (semantic-pipeline §Derivation / design
-// §5.1): bootstrap rides the fixed first rail row with its「來源通常不記錄」
-// suffix note; meta is NOT a workflow phase — it renders under its own
-// caption, excluded from rail order semantics. steps.py declares the same
-// two names reserved; they arrive here as plain phase strings.
+// Reserved DESCRIPTOR GROUP LABELS — the runtime MIRROR (semantic-
+// pipeline §Derivation / design §5.1): bootstrap rides the fixed first
+// rail row with its「來源通常不記錄」suffix note; meta is NOT a
+// workflow phase — it renders under its own caption, excluded from
+// rail order semantics. steps.py declares the same two names reserved
+// and stays UNTOUCHED (zero-diff redline). K5 §4c migration: the
+// SOURCE of truth moved to the profile side (meta.reserved_groups —
+// the wire carries the declared list as `steps.reserved_groups`);
+// these constants remain the documented runtime mirror (ADR-0003
+// class: runtime-face names live in the runtime map). Wire-first
+// resolution is reservedGroupNames() below — the mirror is the
+// fallback for runs whose profile declares nothing (the built-in v1
+// pair — dark law), never the source.
 export const BOOTSTRAP_GROUP = "bootstrap";
 export const META_GROUP = "meta";
 export const BOOTSTRAP_NOTE = "Usually not recorded by the source";
 export const META_CAPTION = "Non-workflow skills";
+
+/** §4c wire-first resolution: the DECLARED reserved group labels when
+ *  the run's steps face carries them (K5 additive wire field), else
+ *  the steps.py runtime mirror — the documented fallback, never the
+ *  source. The first entry rides the fixed pre-row semantics; the
+ *  rest are the split-out non-workflow caption groups. */
+export function reservedGroupNames(
+  detail: { steps?: { reserved_groups?: string[] } } | null | undefined,
+): string[] {
+  const declared = detail?.steps?.reserved_groups;
+  if (Array.isArray(declared) && declared.length > 0) return [...declared];
+  return [BOOTSTRAP_GROUP, META_GROUP];
+}
 
 // Honest empty-states / group labels (exact copy, design §5.3/§5.5).
 export const UNASSOCIATED_LABEL = "Unassociated";
@@ -66,6 +87,13 @@ export const ZONE5_GENERIC_TEXT =
 export const PHASE_UNKNOWN_TEXT = "Status unconfirmed";
 export const PHASE_UNOBSERVED_TEXT = "Not observed";
 
+// v0.0.11 K5 (spec §2:84 UI RENDERING LAW) — the two absence words,
+// NEVER mixed: declaration-face absence (the profile did not commit
+// the slot) renders `Unspecified`; observation-face absence (no event
+// observed) renders `Not observed` (PHASE_UNOBSERVED_TEXT above).
+// Never 無/blank — a slot the UI renders must state its face.
+export const UNSPECIFIED_TEXT = "Unspecified";
+
 // v0.0.7.1 T4 (owner brief §1 Step layer + descriptor observable:False):
 // an INTERNAL step can never be evidenced on any event surface — its row
 // states the descriptor fact instead of an unobserved-lookalike, so an
@@ -73,7 +101,7 @@ export const PHASE_UNOBSERVED_TEXT = "Not observed";
 export const INTERNAL_STEP_NOTE = "internal step — the source does not record it by design";
 
 // v0.0.7.1 T5 (F-T4-R2 carry): the STEP-ROW copy resolution that used to
-// live INLINE in SuperpowersWorkflow's StepLayerList. Source/e2e scans
+// live INLINE in the retired cockpit's StepLayerList. Source/e2e scans
 // covered the honesty law, but the vitest BEHAVIORAL arm was missing —
 // deleting the observable-branch mutations ran green. Now the branch is
 // a pure function (stepsModel.test.ts pins every arm; the mutation dies
@@ -184,13 +212,19 @@ export function railRows(
   return steps.phases;
 }
 
-/** Split the passed-through rows into the workflow rail and the reserved
- *  meta group (rendered under META_CAPTION, outside order semantics).
- *  Order is preserved in both halves. */
-export function splitRail(rows: RailPhase[]): { workflow: RailPhase[]; meta: RailPhase[] } {
+/** Split the passed-through rows into the workflow rail and the
+ *  reserved split-out groups (rendered under their own caption,
+ *  outside order semantics). Order is preserved in both halves.
+ *  `splitOut` defaults to the runtime mirror's caption group (the
+ *  dark-compatible behaviour); the K5 wire-first caller passes the
+ *  declared reserved list's tail (stepsModel.reservedGroupNames). */
+export function splitRail(
+  rows: RailPhase[],
+  splitOut: readonly string[] = [META_GROUP],
+): { workflow: RailPhase[]; meta: RailPhase[] } {
   return {
-    workflow: rows.filter((p) => p.phase !== META_GROUP),
-    meta: rows.filter((p) => p.phase === META_GROUP),
+    workflow: rows.filter((p) => !splitOut.includes(p.phase)),
+    meta: rows.filter((p) => splitOut.includes(p.phase)),
   };
 }
 
@@ -218,7 +252,12 @@ export const WORKER_LINK_UNCONFIRMED_TEXT = "Worker linkage unconfirmed";
  *  relation builder reads through the runtime bridge
  *  (argus/runtimes/hermes.py _mapping["delegate_tool_name"],
  *  VERIFIED@hermes main git.14c58b5). The activity plane only exists in
- *  tool-call names, so the honest presence test has to read one. */
+ *  tool-call names, so the honest presence test has to read one.
+ *  v0.0.11 K5 §4c adjudication: KEEP (exempt) — a runtime-face fact,
+ *  NOT a methodology-face hardcode; the backend runtime map stays the
+ *  source (ADR-0003 ruling「名字住在 runtime 地圖」). Do not migrate
+ *  it into a profile declaration: the profile side never carries
+ *  runtime tool vocabulary. */
 export const DELEGATE_TOOL_NAME = "delegate_task";
 
 /** True == the run shows delegate_task activity yet carries ZERO worker

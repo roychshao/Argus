@@ -1084,6 +1084,27 @@ components:
                     so a declared graph always carries `nodes`.
                   items:
                     $ref: '#/components/schemas/WorkflowGraphEdge'
+            reserved_groups:
+              type: array
+              description: >-
+                AMENDMENT 2026-12-12 (v0.0.11 K5, OWNER-pre-authorized
+                additive; Profile-Spec §4c): the run profile's DECLARED
+                reserved descriptor group labels — the frontend literal
+                groups (stepsModel.ts) moved to the profile side; the
+                wire adds the group-name list field. The backend steps.py
+                reserved names stay the runtime mirror (untouched —
+                zero-diff redline; the profile side only STATES them).
+                Name domain: argus/profiles/domains.py's single source
+                (open strings here — no second table on the wire; §12
+                tuple law: JSON lists only, never Python tuples).
+                Appears ONLY when the run's methodology resolves to a
+                registered profile that DECLARES meta.reserved_groups
+                AND a steps face exists — otherwise ABSENT (DARK law per
+                key: the built-in v1 pair declares none -> current wire
+                bytes, golden digest byte-equal). required list
+                [phases, order_notes] UNCHANGED (R7).
+              items:
+                type: string
         verification_hints:
           type: array
           description: >-

@@ -19,19 +19,23 @@
 //      F-R4-R2 structural pins intact). The zero-span honest tick face and
 //      the open-ended law (ended == null only) are unchanged. The
 //      collapsible fact-stream <details> (the stage NODE list with the
-//      per-stage activity rows) stays folded under the bar — the
-//      SuperpowersWorkflow drawer's delegation buttons drive THIS element
-//      by id, so it stays on the page (details.open + scrollIntoView, never
-//      an href hash, F-T4-R1).
+//      per-stage activity rows) stays folded under the bar — it is the
+//      zone-2 disclosure face; the retired carrier's id-anchor drivers
+//      are gone with it, and the no-href-hash law (F-T4-R1) still binds
+//      every face that remains.
 //   3. Methodology        — the methodology-specific UI, full width, INTRA-
 //      ZONE order per the M6 owner ruling (12/07 「段落順序怪」): the
 //      recognition status card (recCard + rule-hit evidence chips) FIRST —
 //      the run's identity statement reads before its task tree — then
-//      Task Hierarchy, then the facets column as-is. For recognized runs
-//      the cockpit rail (SuperpowersWorkflow — phases, steps, recycle
-//      arcs, drawer) becomes this zone's CARRIER (keep-mounted law: it is
-//      never retired, it simply moves out of the timeline); the recCard
-//      fact gate keeps it on the generic arm only. The interpretation
+//      Task Hierarchy, then the facets column as-is. v0.0.11 K5 (Roy
+//      12/12 — no backward compat): the methodology-specific carrier is
+//      RETIRED; this zone's carrier is now the PROJECTED face — the pure
+//      projector (uiProjector) picks rail/dag/strip from the run's
+//      DECLARED profile data (workflow + view_hints + layout), and every
+//      carrier renders the plan only (NO face is keyed on a run's
+//      identity; the built-in example renders through the generic rail
+//      arm like every other run). The recCard fact gate keeps it on the
+//      generic arm only. The interpretation
 //      panel (evidence drill, #methodology-analysis anchors) and the
 //      rail's facets (Relations + Evidence completeness) relocate here —
 //      the facet sub-column uses the SAME container-query split face
@@ -105,7 +109,15 @@ import { recognitionCopy, railRows,
 // v0.0.10.3 progress strip — the recognition dividend in one line.
 import { progressFacts, stallSeconds, wallNow } from "../progressModel";
 import InterpretationPanel from "./InterpretationPanel";
-import SuperpowersWorkflow from "./SuperpowersWorkflow";
+// v0.0.11 K5 (§4b/§4c; Roy 12/12 — no backward compat): the pure
+// projector + the data-driven carriers the plan picks. The
+// methodology-specific carrier is DELETED (zero trace): the dispatch on
+// plan.carrier renders rail/dag/strip purely from the run's declared
+// profile data — the rail arm is the generic observation-face default.
+import { project } from "../uiProjector";
+import WorkflowDag from "./WorkflowDag";
+import WorkflowStrip from "./WorkflowStrip";
+import WorkflowRail from "./WorkflowRail";
 import ArtifactLane from "./ArtifactLane";
 import TaskHierarchy from "./TaskHierarchy";
 import ReworkSection from "./ReworkSection";
@@ -231,9 +243,10 @@ function TimelineRowView({ row }: { row: TimelineRow }) {
 }
 
 // The timeline <ol> — the zone-2 fact-stream disclosure (structure and
-// honesty copy preserved from v0.0.3.1; the SuperpowersWorkflow drawer's
-// delegation buttons open THIS block via details.open + scrollIntoView —
-// never an href hash, F-T4-R1).
+// honesty copy preserved from v0.0.3.1; the id-anchor drivers that once
+// opened THIS block are gone with the retired carrier — the block stays
+// the zone-2 disclosure face, and the no-href-hash law (F-T4-R1) still
+// binds every face that remains).
 function TimelineList({ detail }: { detail: RunDetailData }) {
   const rows = timelineRows(detail);
   return (
@@ -871,6 +884,19 @@ export default function RunDetail({ runId, invalidateSignal, datasourceEndpoint 
   // recognition "ambiguous" forces the generic view even when the server
   // ships steps (the methodology projection stays deterministic per R13).
   const rail = railRows(detail);
+  // v0.0.11 K5 (§4b): the PURE projection — the ui_plan is generated
+  // from the wire data (declared graph + observation face + declared
+  // reserved groups); the carrier dispatch below reads the plan ONLY.
+  // view_hints ride as the pure input: the wire carry is a RECORDED
+  // gap (later knife) — until then the plan's hint slots are
+  // unspecified and the carrier defaults to the observation-face rail
+  // (the built-in example IS rail, §4c).
+  const plan = project({
+    graph: detail.steps?.graph ?? null,
+    phases: detail.steps?.phases ?? null,
+    orderNotes: detail.steps?.order_notes ?? null,
+    reservedGroups: detail.steps?.reserved_groups ?? null,
+  });
   // Generic arm only: the §5.4 wording card (recognized/absent/null render
   // nothing — the existing view already states what it observed). V2
   // relocates it from the timeline to zone 3: it is a METHODOLOGY fact,
@@ -1018,12 +1044,25 @@ export default function RunDetail({ runId, invalidateSignal, datasourceEndpoint 
           </div>
           {rail && ds[0] && (
             <div className="wt-rail-companion">
-              <span className="ds-kpi-label">Methodology cockpit — phases, steps, evidence and recovery order</span>
-              {/* methodology-specific carrier view (design §5.5 R6 doctrine
-                  carried; V2 moves it from the timeline zone to THIS zone —
-                  the step layer, phase drawer, verification hints and
-                  recycle arcs stay pinned and live, mount count stays 1). */}
-              <SuperpowersWorkflow ds={ds[0]} detail={detail} evidenceTotal={evidenceCount} />
+              <span className="ds-kpi-label">Methodology workflow face — projected from the run's declared profile data</span>
+              {/* v0.0.11 K5 (§4b/§4c; Roy 12/12 — no backward compat):
+                  the carrier is PICKED BY THE PROJECTOR from the
+                  declared layout slot. The methodology-specific carrier
+                  is DELETED (zero trace): every run — the built-in
+                  example included — renders through the generic
+                  projected path (the rail arm is the observation-face
+                  default). NO face is keyed on a run's identity — the
+                  plan is generated from wire data only. The gate itself
+                  is the Review-Focus-4 law, unchanged: the split keys
+                  on presence of the additive steps key (railRows) +
+                  the data source — NOT on any methodology name. */}
+              {plan.carrier === "dag" ? (
+                <WorkflowDag plan={plan} />
+              ) : plan.carrier === "strip" ? (
+                <WorkflowStrip plan={plan} />
+              ) : (
+                <WorkflowRail plan={plan} />
+              )}
             </div>
           )}
           <div className="rd-cols">

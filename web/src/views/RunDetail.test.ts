@@ -13,9 +13,11 @@
 //    Timeline → Methodology → Artifacts → Verification → Raw Events LAST,
 //    asserted on the component-USAGE sequence (the DOM order the render
 //    produces), plus each zone hook appears exactly once;
-//  * the cockpit rail stays mounted — now as the ZONE-3 methodology carrier
-//    (keep-mounted law; its R4 home inside zone 2 is superseded by the IA
-//    reorder and the railAfter fact-stream order flips accordingly);
+//  * the ZONE-3 methodology carrier is the PROJECTED face (v0.0.11 K5 —
+//    Roy 12/12, no backward compat): the methodology-specific carrier is
+//    DELETED (zero trace); the dispatch on plan.carrier mounts the
+//    generic rail/dag/strip carriers from the run's declared data, and
+//    the railAfter fact-stream order flips accordingly;
 //  * the zone-3/zone-5 FACET SPLIT — methodology facets (relations,
 //    evidence completeness) vs verification faces (summary table, records
 //    loop; the adapter-evidence ladder face RETIRED by M6, owner 12/07)
@@ -69,7 +71,9 @@ describe("six-zone reading order (v0.0.9 §5.2: rework+verification before artif
   const zoneSeq = [
     "<RunOverview",      // zone 1 — task identity first
     "<WorkflowBar",      // zone 2 — two-track proportional bar
-    "<SuperpowersWorkflow", // zone 3 — methodology carrier (recognized arm)
+    "<WorkflowRail",      // zone 3 — the PROJECTED methodology carrier
+                          // (generic arm; the plan's layout slot picks
+                          // rail/dag/strip — no name anywhere)
     "<InterpretationPanel", // zone 3 — evidence drill (both arms)
     "<VerificationTable",   // law-refreshed M6 (owner ruling 12/07
     "<VerificationPanel",   // 「段落順序怪」): inside the verification
@@ -131,20 +135,26 @@ describe("six-zone reading order (v0.0.9 §5.2: rework+verification before artif
     expect(rd.indexOf('data-testid="events-page"')).toBeLessThan(rd.length); // once:
     expect((rd.match(/data-testid="events-page"/g) ?? []).length).toBe(1);
   });
-  it("the cockpit rail stays mounted — exactly once, as the ZONE-3 carrier", () => {
-    // V2 pin-refresh: R4 mounted the rail INSIDE zone 2 below the bar
-    // (keep-as-companion). Review §2 makes Methodology its own zone, so the
-    // rail's usage now sits AFTER the whole timeline zone (bar + folded
-    // fact-stream) and INSIDE the methodology-zone hook. The mount COUNT
-    // (1) and the railRows gate are untouched.
-    expect((rd.match(/<SuperpowersWorkflow/g) ?? []).length).toBe(1);
+  // v0.0.11 K5 (Roy 12/12 — no backward compat): the methodology-specific
+  // carrier is DELETED — zero trace. The ZONE-3 carrier is the PROJECTED
+  // face: the dispatch on plan.carrier mounts each generic carrier
+  // exactly once, and NO name survives in this source (the pin below is
+  // the zero-trace law: reintroducing any carrier import goes RED).
+  it("the projected carriers mount by dispatch — exactly once each; the retired carrier leaves ZERO trace", () => {
+    expect((rd.match(/<WorkflowRail/g) ?? []).length).toBe(1);
+    expect((rd.match(/<WorkflowDag/g) ?? []).length).toBe(1);
+    expect((rd.match(/<WorkflowStrip/g) ?? []).length).toBe(1);
+    expect(rd).not.toContain("SuperpowersWorkflow");
+    // (the bare-word pin is deliberately absent: the source legitimately
+    //  cites .superpowers/ DOC PATHS — project process files, not carrier
+    //  traces; the identifier pin above IS the zero-trace law)
     const mZone = rd.indexOf('data-testid="methodology-zone"');
-    const railAt = rd.indexOf("<SuperpowersWorkflow");
+    const railAt = rd.indexOf("<WorkflowRail");
     const factAt = rd.indexOf('id="fact-stream"');
     expect(mZone).toBeGreaterThan(0);
     expect(railAt).toBeGreaterThan(mZone); // zone 3 owns the methodology UI
-    expect(railAt).toBeGreaterThan(factAt); // V2 IA: the fact-stream stays
-                                            // in zone 2, ABOVE the rail
+    expect(railAt).toBeGreaterThan(factAt); // the fact-stream stays
+                                            // in zone 2, ABOVE the carrier
   });
   it("the rail gate still routes through railRows(detail) only (v0.0.6 law intact)", () => {
     expect(rd).toMatch(/railRows\(detail\)/);
@@ -360,7 +370,7 @@ describe("H2 task hierarchy — fact gate, not methodology gate", () => {
     expect(use, "TaskHierarchy usage missing").toBeGreaterThan(-1);
     expect(use).toBeGreaterThan(rd.indexOf('data-testid="methodology-zone"'));
     // inside zone 3 and ABOVE the rail branch (beside the generic recCard)
-    expect(use).toBeLessThan(rd.indexOf("<SuperpowersWorkflow"));
+    expect(use).toBeLessThan(rd.indexOf("<WorkflowRail"));
   });
   it("the mount is NOT behind the rail/steps branch — the fact key decides", () => {
     // no ternary/&& arm keyed on rail/steps may wrap the usage

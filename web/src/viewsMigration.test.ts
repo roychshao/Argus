@@ -21,8 +21,11 @@ const ALIAS_CLASS =
 const FILES = [
   "views/RunDetail.tsx", "views/InterpretationPanel.tsx", "views/Datasources.tsx",
   "views/RunsList.tsx", "views/StatsCards.tsx", "views/shared.tsx", "App.tsx",
-  // v0.0.6 T4: the list-based scan must cover the new workflow view too.
-  "views/SuperpowersWorkflow.tsx",
+  // v0.0.11 K5: the retired methodology-specific carrier left the
+  // roster (DELETED — zero trace); the PROJECTED carriers + the pure
+  // projector join it (the alias scan must cover them too).
+  "views/WorkflowDag.tsx", "views/WorkflowStrip.tsx", "views/WorkflowRail.tsx",
+  "uiProjector.ts",
   // v0.0.8 T5: the analytics views join the alias-retirement roster.
   "views/TrendChart.tsx", "views/FailureFacets.tsx",
   // v0.0.8 R3: the Dashboard route view (the zones moved out of RunsList).

@@ -80,6 +80,14 @@ CHECK_REF_TARGETS = ("check",)
 DONE_WHEN_TARGETS = ("artifact", "check")
 COMPLETION_REQUIRES_TARGETS = ("artifact", "check")
 QUALITY_ENFORCED_BY_TARGETS = ("check", "claim")
+# K5 (§4a dead-field activation, roster :469) — the view_hints CLOSED
+# vocabulary, listed value-by-value like every other enum (single source;
+# the wire restates OPEN strings pointing here, never a second table).
+LANE_BY_VALUES = ("worker", "role")
+LAYOUT_VALUES = ("rail", "dag", "strip")
+TONE_VALUES = ("ok-first", "risk-first")
+#: emphasize cap (roster :469: 各≤16 項).
+EMPHASIZE_MAX = 16
 
 # ---------------------------------------------------------- field spec -----
 # A field spec is a frozen mapping: {"type", "presence", ...constraints}.
@@ -110,6 +118,23 @@ FIELD_DOMAINS: dict[str, dict[str, dict[str, MappingProxyType]]] = {
                              max_items=8, item_max_len=120),
         "groups": _fs("list", "optional", items="str",
                      format=r"^[a-z][a-z0-9-]*$"),
+        # K5 (§4c migration row): reserved DESCRIPTOR GROUP labels the
+        # profile declares (steps.py's reserved names stay the runtime
+        # mirror — the wire adds the group-name list field). Same name
+        # domain as groups; the profile side only STATES them.
+        "reserved_groups": _fs("list", "optional", items="str",
+                               format=r"^[a-z][a-z0-9-]*$"),
+        # K5 (§4a dead-field activation): view_hints rows — CLOSED keys,
+        # value domains from THIS table (the single source; the frontend
+        # projector consumes the declared values and never re-types the
+        # vocabulary). Array-of-table slot: row fields nested here.
+        "view_hints": {
+            "lane_by": _fs("enum", "optional", values=LANE_BY_VALUES),
+            "layout": _fs("enum", "optional", values=LAYOUT_VALUES),
+            "tone": _fs("enum", "optional", values=TONE_VALUES),
+            "emphasize": _fs("list", "optional", items="node-name",
+                             format=NAME64, max_items=EMPHASIZE_MAX),
+        },
         # meta.provenance (inline table)
         "provenance": {
             "generated_by": _fs("enum", "required", values=GENERATED_BY),

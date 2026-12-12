@@ -4,8 +4,8 @@
 // x=occurred_at positioning, same-path serial lines, the drawer stage
 // line); this file is render + the ONE manual cross-run history scan.
 //
-// Structure laws carried from v0.0.6 (SuperpowersWorkflow.tsx, cockpit
-// language):
+// Structure laws carried from v0.0.6 (the retired cockpit face's
+// language — v0.0.11 K5, zero trace):
 //  * drawer = the same .sp-drawer floated surface inside the same
 //    .sp-cols grid (sticky >=1280px, below-lane narrower — pure CSS, zero
 //    JS width branching); header = mono path head…tail + CopyButton + ✕;

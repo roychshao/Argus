@@ -1,0 +1,190 @@
+// WorkflowPlan.test.ts — v0.0.11 K5 carrier legs (renderToStaticMarkup,
+// node-only; createElement per the workspace's no-JSX test discipline).
+// Pins:
+//  * the carriers render the PLAN's data only: the declaration slots
+//    as chips, the layered nodes with their joined statuses, the edges
+//    with the exact-pair recovery join, the progress facts;
+//  * the §2:84 two-words law ON THE FACES: the declaration-slot row
+//    carries `Unspecified` for slots the profile did not commit and
+//    NEVER the observation word; the node row carries `Not observed`
+//    for unobserved nodes and NEVER the declaration word — the faces
+//    never mix;
+//  * STRUCTURAL no-name law on the carrier sources: no methodology/
+//    identity token exists in WorkflowDag/WorkflowStrip/WorkflowRail
+//    (a name branch cannot be expressed — the projector's input type
+//    carries no identity to branch on);
+//  * the RunDetail dispatch: the carrier is PICKED by plan.carrier
+//    (dag/strip/rail arms — every arm generic), and the ZERO-TRACE
+//    law (Roy 12/12, no backward compat): the methodology-specific
+//    carrier is DELETED — no name survives in the dispatch source,
+//    and the rail gate still routes through railRows(detail) only.
+import { describe, expect, it } from "vitest";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+const fsSpec = "node:fs";
+const fs = (await import(fsSpec)) as unknown as {
+  readFileSync(path: URL, encoding: string): string;
+};
+import { project } from "../uiProjector";
+import WorkflowDag from "./WorkflowDag";
+import WorkflowStrip from "./WorkflowStrip";
+import WorkflowRail from "./WorkflowRail";
+import type { StepPhase, WorkflowGraph } from "../api";
+
+const dagSrc = fs.readFileSync(new URL("./WorkflowDag.tsx", import.meta.url), "utf8");
+const stripSrc = fs.readFileSync(new URL("./WorkflowStrip.tsx", import.meta.url), "utf8");
+const railSrc = fs.readFileSync(new URL("./WorkflowRail.tsx", import.meta.url), "utf8");
+const rdSrc = fs.readFileSync(new URL("./RunDetail.tsx", import.meta.url), "utf8");
+
+const phase = (name: string, status: StepPhase["status"]): StepPhase =>
+  ({ phase: name, status, span: null, instances: [] });
+
+const graph: WorkflowGraph = {
+  nodes: [
+    { id: "plan", label: "Plan", kind: "task" },
+    { id: "implement", kind: "task" },
+  ],
+  edges: [{ from: "plan", to: "implement", kind: "order" }],
+};
+
+describe("K5 §4b — WorkflowDag renders the plan's data", () => {
+  const plan = project({
+    graph,
+    viewHints: [{ layout: "dag", lane_by: "worker", tone: "ok-first", emphasize: ["plan"] }],
+    phases: [phase("plan", "done"), phase("implement", "running")],
+    orderNotes: [{ from_phase: "plan", to_phase: "implement" }],
+  });
+  const html = renderToStaticMarkup(createElement(WorkflowDag, { plan }));
+
+  it("declared hint slots render their values (no Unspecified chip)", () => {
+    expect(html).toContain("layout: dag");
+    expect(html).toContain("lane_by: worker");
+    expect(html).toContain("tone: ok-first");
+    expect(html).not.toContain("Unspecified");
+  });
+  it("the observation join renders status words; unobserved -> the observation word only", () => {
+    expect(html).toContain("Completed");      // plan: done
+    expect(html).toContain("Running");        // implement: running
+    expect(html).not.toContain("Unspecified"); // no declaration word on the node face
+  });
+  it("emphasize rides the declared pointer (the ring class lands on the node)", () => {
+    expect(html).toContain("wf-plan-emph");
+  });
+  it("the recovery styling rides the EXACT pair join only", () => {
+    expect(html).toContain("wf-plan-edge-recovery");
+    expect(html).toContain("recovery observed");
+  });
+  it("progress facts render over the observation face", () => {
+    expect(html).toContain("1/2 phases completed");
+  });
+});
+
+describe("K5 §2:84 — the two absence words NEVER mix on the faces", () => {
+  it("undeclared slots -> the declaration face says Unspecified (not 無/blank, not the observation word)", () => {
+    const plan = project({ graph });
+    const html = renderToStaticMarkup(createElement(WorkflowDag, { plan }));
+    const hints = html.slice(
+      html.indexOf("wf-plan-hints"),
+      html.indexOf("wf-plan-levels"),
+    );
+    expect(hints).toContain("Unspecified");
+    expect((hints.match(/Unspecified/g) ?? []).length).toBe(4); // every slot
+    expect(hints).not.toContain("Not observed");
+  });
+  it("an unobserved declared node -> the observation face says Not observed (never Unspecified)", () => {
+    const plan = project({ graph, phases: [phase("plan", "done")] });
+    const html = renderToStaticMarkup(createElement(WorkflowDag, { plan }));
+    const levels = html.slice(html.indexOf("wf-plan-levels"));
+    expect(levels).toContain("Not observed");
+    expect(levels).not.toContain("Unspecified");
+  });
+});
+
+describe("K5 §4b — WorkflowStrip renders the plan compactly", () => {
+  it("the node strip + declared slots ride the same law", () => {
+    const plan = project({
+      graph,
+      viewHints: [
+        { layout: "strip", lane_by: "worker", tone: "ok-first", emphasize: ["implement"] },
+      ],
+      phases: [phase("plan", "done"), phase("implement", "failed")],
+    });
+    const html = renderToStaticMarkup(createElement(WorkflowStrip, { plan }));
+    expect(html).toContain("data-testid=\"wf-strip\"");
+    expect(html).toContain("layout: strip");
+    expect(html).toContain("Completed");
+    expect(html).toContain("Failed");
+    expect(html).not.toContain("Unspecified"); // every slot declared
+  });
+  it("undeclared slots render the declaration word on the strip face too", () => {
+    // BOTH graph nodes carry a phase -> the observation face is COMPLETE,
+    // so the face-wide absence of the observation word is the real §2:84
+    // law (an unobserved DECLARED node would legitimately render it).
+    const plan = project({
+      graph, phases: [phase("plan", "done"), phase("implement", "done")],
+    });
+    const html = renderToStaticMarkup(createElement(WorkflowStrip, { plan }));
+    expect(html).toContain("Unspecified");
+    expect(html).not.toContain("Not observed"); // observation face complete
+  });
+});
+
+describe("K5 §4b — WorkflowRail renders the plan (the generic observation-face default)", () => {
+  it("the ordered node rail + status words ride the projection (no name anywhere)", () => {
+    const plan = project({
+      graph,
+      viewHints: [{ layout: "rail", lane_by: "worker", tone: "ok-first", emphasize: ["plan"] }],
+      phases: [phase("plan", "done"), phase("implement", "running")],
+    });
+    const html = renderToStaticMarkup(createElement(WorkflowRail, { plan }));
+    expect(html).toContain('data-testid="wf-rail"');
+    expect(html).toContain("layout: rail");
+    expect(html).toContain("Completed");   // plan: done
+    expect(html).toContain("Running");     // implement: running
+    expect(html).not.toContain("Unspecified"); // every slot declared
+  });
+  it("undeclared slots render the declaration word on the rail face too", () => {
+    const plan = project({
+      graph, phases: [phase("plan", "done"), phase("implement", "done")],
+    });
+    const html = renderToStaticMarkup(createElement(WorkflowRail, { plan }));
+    expect(html).toContain("Unspecified");
+    expect(html).not.toContain("Not observed"); // observation face complete
+  });
+});
+
+describe("K5 §4b/§4c — STRUCTURAL no-name law on the carrier sources", () => {
+  it("WorkflowDag/WorkflowStrip/WorkflowRail contain no identity token (no name branch exists)", () => {
+    for (const src of [dagSrc, stripSrc, railSrc]) {
+      expect(src.toLowerCase()).not.toContain("methodology");
+      expect(src.toLowerCase()).not.toContain("superpowers");
+    }
+  });
+});
+
+describe("K5 §4c — the RunDetail dispatch picks the carrier from the plan", () => {
+  it("the carrier is picked by plan.carrier (dag/strip/rail arms — every arm generic)", () => {
+    expect(rdSrc).toContain('plan.carrier === "dag"');
+    expect(rdSrc).toContain('plan.carrier === "strip"');
+    expect(rdSrc).toContain("<WorkflowDag plan={plan}");
+    expect(rdSrc).toContain("<WorkflowStrip plan={plan}");
+    expect(rdSrc).toContain("<WorkflowRail plan={plan}");
+  });
+  // Roy 12/12 ruling (no backward compat): the methodology-specific
+  // carrier is DELETED — this pin IS the zero-trace law: reintroducing
+  // any carrier reference (import, mount, or name in a comment) goes RED.
+  it("ZERO TRACE: the retired carrier leaves no name in the dispatch source", () => {
+    expect((rdSrc.match(/<SuperpowersWorkflow/g) ?? []).length).toBe(0);
+    expect(rdSrc).not.toContain("SuperpowersWorkflow");
+    // (identifier pin IS the law — .superpowers/ doc-path citations are
+    //  project process files, not carrier traces)
+  });
+  it("the plan is projected from the wire face only (no identity input)", () => {
+    expect(rdSrc).toContain("project({");
+    expect(rdSrc).toMatch(/graph: detail\.steps\?\.graph/);
+    expect(rdSrc).toMatch(/reservedGroups: detail\.steps\?\.reserved_groups/);
+  });
+  it("the rail gate still routes through railRows(detail) only (v0.0.6 law intact)", () => {
+    expect(rdSrc).toMatch(/railRows\(detail\)/);
+  });
+});

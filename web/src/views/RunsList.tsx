@@ -352,7 +352,7 @@ export default function RunsList({ invalidateSignal, datasourceEndpoint }:
                       summary={filters.methodology || "all"}>
             <Input
               aria-label="methodology filter"
-              placeholder="methodology, e.g. superpowers"
+              placeholder="methodology"
               value={filters.methodology}
               onChange={(e) => setFilters((f) => ({ ...f, methodology: e.target.value }))}
             />

@@ -59,9 +59,9 @@ function TierHonestyChip({ skeleton }: { skeleton?: boolean }) {
   );
 }
 
-// Exported for the v0.0.6 T4 workflow rail: an instance's event_id is the
-// same canonical-event lookup a fingerprint ref is, so SuperpowersWorkflow
-// reuses this drill verbatim (single-event fetch via paged /events, redact
+// Exported for the workflow-rail faces: an instance's event_id is the
+// same canonical-event lookup a fingerprint ref is, so the rail carriers
+// reuse this drill verbatim (single-event fetch via paged /events, redact
 // respected). Declared refs keep their static provenance line.
 export function EvidenceDrill({ ds, runId, ev, showRaw }:
   { ds: DataSourceEntry; runId: string; ev: Evidence; showRaw: boolean }) {

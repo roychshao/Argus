@@ -10,18 +10,12 @@ import { describe, expect, it } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import WorkflowLanes from "./WorkflowLanes";
-import SuperpowersWorkflow from "./SuperpowersWorkflow";
 import type {
-  DataSourceEntry, ReworkAttempt, RunDetail, StepInstance, StepPhase,
+  ReworkAttempt, RunDetail, StepInstance, StepPhase,
   WorkflowSteps,
 } from "../api";
 
 const T = (s: number) => `2026-12-06T00:0${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}+00:00`;
-
-const ds: DataSourceEntry = {
-  name: "test", endpoint: "http://example.test", connection_type: "http",
-  auth: null, status: "online", last_checked: null,
-};
 
 const at = (over: Partial<ReworkAttempt> = {}): ReworkAttempt => ({
   seq: 1, event_id: "bbbbbbbb-bbbb-7bbb-8bbb-bbbbbbbbbbbb", ...over,
@@ -214,20 +208,11 @@ describe("partial and empty faces (§4.2 empty/partial)", () => {
   });
 });
 
-// -------------------------------------------------- rail integration
-describe("rail + lanes coexist (§4.1 one model)", () => {
-  it("the workflow section carries the rail AND mounts the lanes face below it", () => {
-    const html = renderToStaticMarkup(createElement(SuperpowersWorkflow, { ds, detail: detail({}) }));
-    expect(html).toContain('data-testid="sp-rail"');
-    expect(html).toContain('data-testid="wf-lanes"');
-    expect(html.indexOf('data-testid="sp-rail"')).toBeLessThan(html.indexOf('data-testid="wf-lanes"'));
-  });
-  it("the rail stays untouched: node markup keeps its own testid family", () => {
-    const html = renderToStaticMarkup(createElement(SuperpowersWorkflow, { ds, detail: detail({}) }));
-    expect(html).toContain('data-testid="sp-rail"');
-    expect(html).toContain("sp-node");
-  });
-});
+// v0.0.11 K5: the "rail + lanes coexist" pins retired WITH the carrier
+// host (Roy 12/12 — the methodology-specific carrier is DELETED, zero
+// trace). The lanes FACE + its model pins below survive untouched; the
+// face currently has no mount site (the cockpit was the host) — recorded
+// as a consequence, re-hosting is a future adjudication.
 
 // ------------------------------------------------- U1 refinement pins
 // v0.0.9 U1 (closing W1 review P3-b/c/d): the honest captions and the

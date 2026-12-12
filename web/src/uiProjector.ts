@@ -1,0 +1,238 @@
+// uiProjector — v0.0.11 K5 (§4b): the PURE, DETERMINISTIC, MODEL-FREE
+// UI projection.
+//
+//   ui_plan = project(profile.workflow + view_hints, steps observation)
+//
+// The flowchart/DAG/progress faces are ALL generated from data: the
+// declared graph (wire `steps.graph`, K4), the declared view-hint rows
+// (§4a activation), and the observation face (descriptor phases +
+// order notes). NO face is keyed on a run's identity — the input type
+// carries NO identity field AT ALL (the structural enforcement of the
+// 12/11-12 ruling: render from the profile's declared data only; a
+// name-keyed branch cannot even be expressed at the type level).
+//
+// SINGLE SOURCE: the view_hints closed vocabulary (lane_by / layout /
+// tone / emphasize, roster :469) lives in argus/profiles/domains.py —
+// the register door enforces it (validate()/FIELD_DOMAINS). This
+// module RE-TYPES NO vocabulary: declared values pass through
+// opaquely; the carrier pick compares the declared layout against the
+// literals the renderers handle (a rendering contract with a safe
+// fall-through, NOT a validation table). An off-vocabulary value —
+// which the door reds, so it can never ride the wire — would fall
+// through to the observation-face default instead of being guessed.
+//
+// UI RENDERING LAW (spec §2:84): declaration-face absence renders the
+// `Unspecified` chip — never 無/blank, and NEVER `Not observed` (that
+// word belongs to the OBSERVATION face, stepsModel). The plan carries
+// the slot states (declared value or null + the unspecified list);
+// the carriers render the chips.
+//
+// Determinism: same input -> deep-equal plan (no clocks, no
+// randomness, stable iteration order). Purity: no I/O, no React, no
+// store — the vitest legs feed it directly.
+
+import type { StepPhase, WorkflowGraph } from "./api";
+import { BOOTSTRAP_GROUP, META_GROUP } from "./stepsModel";
+
+/** A declared view-hint row (the §4a closed vocabulary — values are
+ *  OPEN strings here: the door (validate()/FIELD_DOMAINS) owns the
+ *  domains; this module re-types nothing). The wire carry of these
+ *  rows is a recorded gap (later knife) — the pure input is the
+ *  projector's contract today. */
+export interface ViewHintRow {
+  lane_by?: string;
+  layout?: string;
+  tone?: string;
+  emphasize?: string[];
+}
+
+export interface ProjectorInput {
+  /** The DECLARED workflow graph (wire `steps.graph`, K4) —
+   *  undefined/null == not declared. */
+  graph?: WorkflowGraph | null;
+  /** The DECLARED view-hint rows — undefined == nothing declared ->
+   *  every hint slot renders Unspecified (the §2:84 law). */
+  viewHints?: readonly ViewHintRow[] | null;
+  /** The OBSERVATION face: descriptor phases in rail order (wire
+   *  `steps.phases`). undefined == nothing observed. */
+  phases?: readonly StepPhase[] | null;
+  /** The observed order notes (wire `steps.order_notes`) — the
+   *  recovery join source (an edge is "walked" ONLY on an exact
+   *  (from,to) pair match; traversal is never inferred). */
+  orderNotes?: readonly { from_phase: string; to_phase: string }[] | null;
+  /** The DECLARED reserved group labels (wire `steps.reserved_groups`,
+   *  K5 §4c). undefined == not declared -> the steps.py runtime mirror
+   *  (stepsModel BOOTSTRAP/META) is the fallback, never the source. */
+  reservedGroups?: readonly string[] | null;
+}
+
+export interface UiPlanNode {
+  /** the node id — declared graph id or observed phase name. */
+  id: string;
+  label?: string;
+  kind?: string;
+  requiredness?: string;
+  /** declared face: the node came from the profile's declared graph. */
+  declared: boolean;
+  /** observation face: the joined status when an observed phase name
+   *  equals the node id (a data join, never an inference); null == no
+   *  observation — renders `Not observed` (the observation-face word,
+   *  §2:84), NEVER the declaration word. */
+  status: StepPhase["status"] | null;
+  /** true == a declared emphasize pointer names this node (the L1
+   *  law pins pointers to declared ids, so an observed-only node can
+   *  never be emphasized). */
+  emphasized: boolean;
+}
+
+export interface UiPlanEdge {
+  from: string;
+  to: string;
+  kind: string;
+  on?: string;
+  /** true == the EXACT (from,to) pair matches an order note (the
+   *  recovery-arc mechanism renders it per §4d); false == an
+   *  untraversed declared edge — gray solid, never dressed as walked
+   *  (no dependency carrier ships on the wire; traversal is never
+   *  inferred). */
+  recovery: boolean;
+}
+
+export interface UiPlan {
+  /** The carrier this plan picks: the declared layout slot verbatim
+   *  when present, else the observation-face default "rail" (the
+   *  built-in example IS rail — §4c). The dispatch compares against
+   *  the literals the renderers handle and falls through to "rail" —
+   *  a rendering contract, never a validation table. */
+  carrier: string;
+  /** the declared layout value verbatim, or null == the profile did
+   *  not commit the slot (Unspecified chip face). */
+  layout: string | null;
+  /** last-declared-wins merge over the rows (deterministic; the
+   *  roster's rows are a list — order is the declaration order). */
+  laneBy: string | null;
+  tone: string | null;
+  /** declared emphasize node names — declaration order, deduped. */
+  emphasize: string[];
+  /** the declaration slots the profile did NOT commit — the carriers
+   *  render these as Unspecified chips (§2:84: never 無/blank, never
+   *  the observation word). Slot NAMES are the plan's shape, not a
+   *  re-typed value vocabulary. */
+  unspecified: string[];
+  nodes: UiPlanNode[];
+  edges: UiPlanEdge[];
+  /** the EFFECTIVE reserved group labels: the wire-declared list when
+   *  present, else the steps.py runtime mirror (documented fallback). */
+  reservedGroups: string[];
+  /** progress facts over the OBSERVATION face: done/total across the
+   *  observed phases; null == nothing observed (never 0/0 — the
+   *  absent face renders no progress claim). */
+  progress: { done: number; total: number } | null;
+}
+
+/** The four declaration slots — the plan's SHAPE (a fixed interface),
+ *  never a value-domain table. */
+const HINT_SLOTS = ["lane_by", "layout", "tone", "emphasize"] as const;
+
+export function project(input: ProjectorInput): UiPlan {
+  const rows = input.viewHints ?? [];
+  const graph = input.graph ?? null;
+  const phases = input.phases ?? [];
+
+  // --- declared hint slots: last-declared-wins (deterministic merge
+  // over the declaration order; emphasize accumulates, deduped) ---
+  let layout: string | null = null;
+  let laneBy: string | null = null;
+  let tone: string | null = null;
+  const emphasize: string[] = [];
+  const declaredSlots = new Set<string>();
+  for (const row of rows) {
+    if (row.layout !== undefined) { layout = row.layout; declaredSlots.add("layout"); }
+    if (row.lane_by !== undefined) { laneBy = row.lane_by; declaredSlots.add("lane_by"); }
+    if (row.tone !== undefined) { tone = row.tone; declaredSlots.add("tone"); }
+    if (row.emphasize !== undefined) {
+      declaredSlots.add("emphasize");
+      for (const name of row.emphasize) {
+        if (!emphasize.includes(name)) emphasize.push(name);
+      }
+    }
+  }
+  // --- the §2:84 law face: slots the profile did not commit ---
+  const unspecified = HINT_SLOTS.filter((s) => !declaredSlots.has(s));
+
+  // --- carrier pick: declared layout verbatim ?? observation-face
+  // default (pass-through + default — NO enumeration, NO validation;
+  // the door owns the vocabulary) ---
+  const carrier = layout ?? "rail";
+
+  // --- nodes: declared graph first (declaration order), then the
+  // observed-only phases (rail order); the status join is a data
+  // equality on the id space, never an inference ---
+  const statusOf = new Map<string, StepPhase["status"]>();
+  for (const p of phases) {
+    if (!statusOf.has(p.phase)) statusOf.set(p.phase, p.status);
+  }
+  const nodes: UiPlanNode[] = [];
+  const seen = new Set<string>();
+  for (const n of graph?.nodes ?? []) {
+    seen.add(n.id);
+    nodes.push({
+      id: n.id,
+      label: n.label,
+      kind: n.kind,
+      requiredness: n.requiredness,
+      declared: true,
+      status: statusOf.get(n.id) ?? null,
+      emphasized: emphasize.includes(n.id),
+    });
+  }
+  for (const p of phases) {
+    if (seen.has(p.phase)) continue;
+    seen.add(p.phase);
+    nodes.push({
+      id: p.phase,
+      declared: false,
+      status: p.status,
+      // an observed-only node can never carry a declared emphasize
+      // pointer (L1 pins pointers to declared ids) — false by
+      // construction, not by judgment.
+      emphasized: false,
+    });
+  }
+
+  // --- edges: declared verbatim; the recovery flag is an EXACT
+  // (from,to) pair join against the order notes (§4d — an edge never
+  // claims traversal it did not observe) ---
+  const notePairs = new Set<string>();
+  for (const n of input.orderNotes ?? []) {
+    notePairs.add(`${n.from_phase}->${n.to_phase}`);
+  }
+  const edges: UiPlanEdge[] = (graph?.edges ?? []).map((e) => ({
+    from: e.from,
+    to: e.to,
+    kind: e.kind,
+    on: e.on,
+    recovery: notePairs.has(`${e.from}->${e.to}`),
+  }));
+
+  // --- progress facts over the observation face (null == nothing
+  // observed; an absent face never renders a 0/0 claim) ---
+  const progress = phases.length > 0
+    ? {
+        done: phases.filter((p) => p.status === "done").length,
+        total: phases.length,
+      }
+    : null;
+
+  // --- effective reserved groups: wire-declared list ?? the steps.py
+  // runtime mirror (documented fallback — never the source) ---
+  const declaredReserved = input.reservedGroups;
+  const reservedGroups = declaredReserved && declaredReserved.length > 0
+    ? [...declaredReserved]
+    : [BOOTSTRAP_GROUP, META_GROUP];
+
+  return {
+    carrier, layout, laneBy, tone, emphasize, unspecified,
+    nodes, edges, reservedGroups, progress,
+  };
+}

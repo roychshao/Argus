@@ -140,7 +140,15 @@ class MetaBlock:
     absent v2 slot (``None``/``()``) means "not declared" — it is NEVER
     rendered as empty/none (the absence law, spec §2 禁空/EMPTY-OK). The v1
     slots (``labels``/``view_hints``) are untouched; ``labels`` is forbidden
-    in a v2 meta file (version >= 2) and refused at the door."""
+    in a v2 meta file (version >= 2) and refused at the door.
+
+    K5 (Profile-Spec §4a/§4c) ACTIVATES ``view_hints`` as a CLOSED
+    vocabulary (roster :469): rows are tables with closed keys
+    (lane_by/layout/tone/emphasize), value domains from
+    domains.FIELD_DOMAINS — the single source, never re-typed downstream;
+    a loose scalar row is the retired v1 placeholder form -> red.
+    ``reserved_groups`` is the §4c migration destination for the frontend
+    literal groups (the wire carries it, additive+dark)."""
     version: int
     id: str
     stability: str = "development"
@@ -152,6 +160,12 @@ class MetaBlock:
     purpose: str | None = None
     applicability: tuple = ()
     groups: tuple = ()
+    # K5 (§4c migration row): reserved DESCRIPTOR GROUP labels the profile
+    # DECLARES (the stepsModel.ts literals moved to the profile side). The
+    # backend steps.py reserved names stay the runtime mirror — untouched
+    # (zero-diff); the wire carries this declared list, additive+dark:
+    # absent == not declared == current bytes (the golden law).
+    reserved_groups: tuple = ()
     provenance: dict | None = None
 
 
@@ -633,9 +647,11 @@ def _wf_node_kinds(wf) -> dict:
 
 def _law_l1_endpoints(profile: Profile, pid: str) -> None:
     """L1 (§3:179 + §3.0 matrix:127): edge endpoints AND every node-pointer
-    (artifact.node, grammar checks.node) must be a declared node id. A
-    pointer to a non-existent node = red. (emphasize/view_hints is the v1
-    loose tuple — its activation is a later knife; RECORDED gap.)"""
+    (artifact.node, grammar checks.node, AND — K5 §4a activation —
+    meta.view_hints[].emphasize) must be a declared node id. A pointer to
+    a non-existent node = red. The v1 loose rows are retired at the door
+    (_lint_v2_declarations reds them for v2); only declared table rows
+    carry emphasize."""
     wf = profile.workflow
     ids = _wf_node_ids(wf)
     for i, e in enumerate(wf.edges):
@@ -661,6 +677,21 @@ def _law_l1_endpoints(profile: Profile, pid: str) -> None:
                 raise ValueError(
                     f"profile {pid!r} L1: grammar.checks[{i}].node {node!r} "
                     f"is not a declared node id")
+    # K5 (§4a): emphasize entries are node pointers — L1.name law: the
+    # target must be a declared node. Only declared table rows carry
+    # emphasize; the law runs under the has_graph gate like every other
+    # endpoint check (the node-id space exists then).
+    meta = profile.meta
+    if meta is not None:
+        for i, row in enumerate(meta.view_hints):
+            if not isinstance(row, (dict, MappingProxyType)):
+                continue
+            for j, name in enumerate(row.get("emphasize") or ()):
+                if name not in ids:
+                    raise ValueError(
+                        f"profile {pid!r} L1: meta.view_hints[{i}]"
+                        f".emphasize[{j}] {name!r} is not a declared node "
+                        f"id (node ids: {sorted(ids)})")
 
 
 def _law_l2_forward_dag(wf, pid: str) -> None:
@@ -1171,7 +1202,8 @@ _V2_ROW_SLOTS = ("nodes", "edges", "artifacts", "quality", "roles")
 
 #: v2 meta scalar/list slots validated against FIELD_DOMAINS (the inline
 #: provenance table is handled separately as a row-slot-style table).
-_V2_META_SCALARS = ("description", "purpose", "applicability", "groups")
+_V2_META_SCALARS = ("description", "purpose", "applicability", "groups",
+                    "reserved_groups")
 
 
 def _lint_v2_declarations(profile: Profile, pid: str) -> None:
@@ -1216,6 +1248,27 @@ def _lint_v2_declarations(profile: Profile, pid: str) -> None:
         if meta.provenance is not None:
             _check_v2_row_table(pid, "meta", "provenance",
                                 meta.provenance, row_slot=False)
+        # K5 (§4a): view_hints rows — the DECLARED form is a table with
+        # CLOSED keys (FIELD_DOMAINS meta.view_hints, single source).
+        # Table rows are validated field-by-field; a loose scalar row is
+        # the RETIRED v1 placeholder form: tolerated in v1 files (the
+        # pure-extension law — the M1 fixture shape), RED in v2 files
+        # (version >= 2 must declare the activated table form).
+        if meta.view_hints:
+            loose = [r for r in meta.view_hints
+                     if not isinstance(r, (dict, MappingProxyType))]
+            if loose and meta.version >= 2:
+                raise ValueError(
+                    f"profile {pid!r} meta.view_hints: v2 rows must be "
+                    f"tables with closed keys (lane_by/layout/tone/"
+                    f"emphasize) — the §4a activation closed the "
+                    f"vocabulary; loose scalar rows are the retired v1 "
+                    f"placeholder, got {loose!r}")
+            tables = tuple(r for r in meta.view_hints
+                           if isinstance(r, (dict, MappingProxyType)))
+            if tables:
+                _check_v2_row_table(pid, "meta", "view_hints", tables,
+                                    row_slot=True)
 
     # --- workflow v2 row slots + inline completion (table-driven) ---
     if wf is not None:

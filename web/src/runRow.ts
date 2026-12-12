@@ -11,10 +11,14 @@
 //    the view renders the em-dash pointer (ruling A stays the absent
 //    face). The ended-both-ends derivation remains ONLY for callers that
 //    genuinely have both ends (the list never does).
-//  * Methodology tone follows the SOLE mapping table in tokens.css header:
-//      superpowers -> success | declared-corroborated -> info | unrecognized -> neutral
-//    A recognized-but-not-superpowers value is a declared name, i.e. the
-//    declared-corroborated slot -> info.
+//  * Methodology tone is STATE-driven (v0.0.11 K5 §4c migration, P3):
+//      unrecognized -> neutral | recognized (declared-corroborated) -> info
+//    The former name-tone table (SUCCESS_TONE_METHODOLOGIES) is REMOVED —
+//    a per-methodology presentation roster is the profile's DECLARED
+//    data (the view_hints tone slot, §4a activation), never a frontend
+//    name table; faces without profile data on the wire render the
+//    state slots only (the built-in list badge lands the
+//    declared-corroborated info slot like every recognized run).
 //  * Line 2's source words: `methodology` is always available (it is the
 //    word the v0.0.3 row carried); the amendment adds MAYBE `runtime` ->
 //    runtimeIds renders as the FIRST chip when present (comma list shown
@@ -24,16 +28,6 @@ import type { RunSummary, RunStatus } from "./api";
 
 export const UNTITLED = "Untitled run";
 export const UNRECOGNIZED = "unrecognized";
-
-/** Roster (v0.0.10 M7): the recognized methodology ids that own the
- *  `success` tone slot — exactly the law-pinned string of the sole
- *  tokens.css header mapping (superpowers -> success | declared-
- *  corroborated -> info | unrecognized -> neutral), nothing added,
- *  nothing renamed. A per-methodology presentation roster belongs to
- *  the profile view_hints block (P3 owns that lane) — do NOT grow a
- *  view system here; this constant exists so the tone law has ONE data
- *  home instead of a hardcoded ternary branch. */
-export const SUCCESS_TONE_METHODOLOGIES: readonly string[] = ["superpowers"];
 
 export type MethodologyState = "recognized" | "unrecognized";
 export type MethodologyTone = "success" | "info" | "neutral";
@@ -78,9 +72,15 @@ export function methodologyState(methodology: string): MethodologyState {
   return methodology && methodology !== UNRECOGNIZED ? "recognized" : "unrecognized";
 }
 
+/** The tone law is STATE-driven (v0.0.11 K5 §4c: the name-tone table
+ *  REMOVED — a per-methodology presentation roster is the profile's
+ *  declared data, the view_hints tone slot (§4a activation), never a
+ *  frontend name table): unrecognized -> neutral; recognized
+ *  (declared-corroborated) -> info. The `success` slot stays in the
+ *  badge system for the status faces (StatusChip done); the
+ *  methodology chip never claims it by name. */
 export function methodologyTone(methodology: string): MethodologyTone {
-  if (methodologyState(methodology) === "unrecognized") return "neutral";
-  return SUCCESS_TONE_METHODOLOGIES.includes(methodology) ? "success" : "info";
+  return methodologyState(methodology) === "unrecognized" ? "neutral" : "info";
 }
 
 function parseMs(iso: string | null | undefined): number | null {

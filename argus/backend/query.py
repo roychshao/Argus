@@ -1196,6 +1196,21 @@ def _profile_meta(prof) -> dict:
     return out
 
 
+def _reserved_groups(prof) -> list | None:
+    """K5 §4c `steps.reserved_groups`: the profile's DECLARED reserved
+    descriptor group labels — the frontend literal groups (stepsModel.ts
+    BOOTSTRAP/META) moved to the profile side; the wire adds the
+    group-name list field. The backend steps.py reserved names stay the
+    runtime mirror (zero-diff redline — the profile side only STATES
+    them). None == NOT DECLARED (no profile / no meta / empty slot) ->
+    the key stays ABSENT (dark law per key: the built-in v1 pair
+    declares none -> wire bytes unchanged, golden 1f41b393… byte-equal)."""
+    meta = prof.meta if prof is not None else None
+    if meta is None or not meta.reserved_groups:
+        return None
+    return _json_native(meta.reserved_groups)
+
+
 def run_detail(store: Store, run_id: str) -> dict:
     """GET /api/v1/runs/{run_id} — RunDetail == openapi shape (R-L); stages
     expose the public fields only (the internal _runtime tag is filtered).
@@ -1245,6 +1260,18 @@ def run_detail(store: Store, run_id: str) -> dict:
         detail["profile_meta"] = _profile_meta(prof)
         if steps_view is not None:
             steps_view["graph"] = graph
+    # v0.0.11 K5 (Profile-Spec §4c): the reserved_groups wire field —
+    # ADDITIVE+DARK, per-key gate: it rides ONLY when the run's profile
+    # DECLARES meta.reserved_groups AND a steps face exists (the rail's
+    # data home; no descriptor -> no steps -> no carrier, the K4 law).
+    # The frontend literal groups read this declared list wire-first
+    # with the steps.py runtime names as the documented mirror fallback
+    # (the backend reserved names stay untouched — zero-diff redline).
+    # The built-in v1 pair declares none -> ABSENT -> wire bytes
+    # unchanged (the golden 1f41b393… dark proof).
+    reserved = _reserved_groups(prof)
+    if reserved is not None and steps_view is not None:
+        steps_view["reserved_groups"] = reserved
     if steps_view is not None:
         detail["steps"] = steps_view
     if hints is not None:

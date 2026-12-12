@@ -919,7 +919,13 @@ def test_steps_object_shape_frozen_verbatim():
     # DECLARED workflow graph — nodes/edges projected from the K2 v2
     # slots; DARK: absent unless a v2 profile declares one). required
     # STAYS the frozen two (R7 — graph is OPTIONAL, additive-only).
-    assert set(steps["properties"]) == {"phases", "order_notes", "graph"}
+    # v0.0.11 K5 AMENDED (§4c, property-roster pin 追加): the OPTIONAL
+    # `reserved_groups` key joins the steps face (the profile's DECLARED
+    # reserved descriptor group labels — the frontend literal groups
+    # moved to the profile side; DARK per key: absent unless declared).
+    # required STILL the frozen two (R7 — additive-only).
+    assert set(steps["properties"]) == {"phases", "order_notes", "graph",
+                                        "reserved_groups"}
     assert set(steps["required"]) == {"phases", "order_notes"}
     ph = steps["properties"]["phases"]["items"]
     # v0.0.7.1 T3 AMENDED: `steps` joins the phase row as an OPTIONAL
