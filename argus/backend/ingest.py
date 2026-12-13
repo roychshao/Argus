@@ -198,6 +198,13 @@ def ingest_events(store: Store, batch: dict, *,
                 bus.publish({"event_id": ev["event_id"],
                              "run_id": ev["trace"]["run_id"],
                              "seq": ev["seq"], "kind": ev["kind"]})
+            # T3 (run-carries-a-profile): the binding is recorded ONLY for
+            # an ACCEPTED profile_bound — the accepted branch guarantees the
+            # run has a canonical event (Task 2's caller-side invariant);
+            # rejected/duplicate events never write a binding row.
+            if ev["kind"] == "profile_bound":
+                store.record_profile_binding(ev["trace"]["run_id"],
+                                            ev["payload"]["profile_id"])
     for ref in sorted(set(twins_by_ref) - referenced):   # zero-event receipts
         store.write_raw(twins_by_ref[ref])               # (system rows etc.)
     return 200, {"results": results}
