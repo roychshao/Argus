@@ -136,7 +136,7 @@ directory, then import a filled profile:
 # then import it through the validating CLI:
 .venv/bin/python -m argus.backend.profile_files <profile.toml>
 # Windows interpreter: .venv\Scripts\python.exe -m argus.backend.profile_files <profile.toml>
-# or, if aliased in your environment:  argus import-profile <profile.toml>
+# or, after `pip install -e .` (the argus command now exists):  argus import-profile <profile.toml>
 ```
 
 The profile lands at `$ARGUS_DATA/profiles/<id>.toml` (stored byte-for-byte);

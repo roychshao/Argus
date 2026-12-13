@@ -1,14 +1,14 @@
 # IMPORT.md — The Import Gate (argus-profile-forge)
 
 Importing a Profile is an **offline tool** — there is no HTTP endpoint. Run it in
-the repo (or an aliased environment):
+the repo, or as the `argus` command after `pip install -e .`:
 
 ```sh
 # In the repo:
 .venv/bin/python -m argus.backend.profile_files <profile.toml>
 # Windows interpreter: .venv\Scripts\python.exe -m argus.backend.profile_files <profile.toml>
 
-# Or (in an aliased environment):
+# Or (the argus command exists after install):
 argus import-profile <profile.toml>
 ```
 
