@@ -24,7 +24,7 @@
 // Narrow master-detail panes: EVERY responsive face here is CSS
 // (container queries on .rd-root + the existing media rules) — the
 // component has zero JS width-branching code.
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   getRunDetail as fetchRunDetail,
   listRunEvents,
@@ -55,6 +55,12 @@ import {
 // the full string is ALREADY in the RunDetail response, so expanding reads
 // from that one API object (no fabricated event↔tool association).
 const ARGS_EXCERPT_LEN = 160;
+
+/** The gap (px) between a clicked node's bottom edge and the anchored
+ *  expansion panel — the caret lives in this gap so the panel reads as
+ *  unfolding FROM the node. A visual spacing value, NOT a layout
+ *  constant: the panel's position is measured from the node itself. */
+const EXPANSION_GAP_PX = 10;
 
 /** The run's fold status over its stages (failed > running > done >
  *  unknown — the same fold the backend's _facts applies; this face is
@@ -301,6 +307,48 @@ export default function RunDetail({ datasourceEndpoint, runId, invalidateSignal 
   // CHIP-bearing node only (the handler rides WorkflowDag's gate; a
   // re-click toggles it closed). A main-only phase never selects.
   const [expandedPhase, setExpandedPhase] = useState<string | null>(null);
+  // Task 6 anchor fix: the panel is ANCHORED to the node it was opened
+  // from, not dropped below the whole graph. The position is a MEASURED
+  // fact (getBoundingClientRect of the clicked node against a
+  // position:relative scope) — it holds at every node count / width with
+  // no layout magic constants. `anchor` null == not measured yet: the
+  // panel keeps its in-flow (below-graph) position; the CSS container
+  // query also degrades it to flow on narrow panes (the node ring +
+  // proximity keep the connection implied there).
+  const wfScopeRef = useRef<HTMLDivElement | null>(null);
+  const [anchor, setAnchor] = useState<{ left: number; top: number } | null>(null);
+
+  const measureAnchor = useCallback(() => {
+    const scope = wfScopeRef.current;
+    if (!scope || !expandedPhase) { setAnchor(null); return; }
+    const node = scope.querySelector<SVGGElement>(
+      `[data-testid="wf-node-${expandedPhase}"]`);
+    if (!node) { setAnchor(null); return; }
+    const sr = scope.getBoundingClientRect();
+    const nr = node.getBoundingClientRect();
+    const left = nr.left - sr.left + nr.width / 2;     // node centre-x
+    const top = nr.bottom - sr.top + EXPANSION_GAP_PX; // just below it
+    // functional + equality-guarded: a re-measure that lands on the same
+    // spot never re-renders (ResizeObserver can't loop).
+    setAnchor((prev) => (prev && prev.left === left && prev.top === top)
+      ? prev : { left, top });
+  }, [expandedPhase]);
+
+  useLayoutEffect(() => {
+    measureAnchor();
+    const scope = wfScopeRef.current;
+    if (!scope) return;
+    if (typeof ResizeObserver === "undefined") {
+      const onResize = () => measureAnchor();
+      window.addEventListener("resize", onResize);
+      return () => window.removeEventListener("resize", onResize);
+    }
+    // re-anchor whenever the workflow face resizes (pane / window) — the
+    // measured position stays true at any container width.
+    const ro = new ResizeObserver(() => measureAnchor());
+    ro.observe(scope);
+    return () => ro.disconnect();
+  }, [measureAnchor]);
 
   const load = useCallback(async () => {
     if (!ds) return;
@@ -433,21 +481,33 @@ export default function RunDetail({ datasourceEndpoint, runId, invalidateSignal 
           declared profile has edges — the dependency structure SEEN.
           Task 6: the dag nodes carry the QUIET subagent bridge chip;
           activating a CHIP-bearing node opens the expansion panel
-          under the face (who executed this phase). */}
+          ANCHORED to that node (a measured position beneath it + a
+          caret + a ring on the node) so it reads as unfolding FROM the
+          node, not a detached card below the graph. */}
       <Section label="Workflow" id="workflow-heading">
-        {graph ? (
-          plan.carrier === "dag" ? <WorkflowDag plan={plan} onNodeSelect={handleChip} />
-            : plan.carrier === "strip" ? <WorkflowStrip plan={plan} />
-            : <WorkflowRail plan={plan} />
-        ) : (
-          <p className="text-ink-soft" data-testid="wf-absent">
-            No declared workflow profile for this run.
-          </p>
-        )}
-        {expansion && (
-          <PhaseExpansion facts={expansion}
-                          onClose={() => setExpandedPhase(null)} />
-        )}
+        <div className="wf-scope" ref={wfScopeRef}>
+          {graph ? (
+            plan.carrier === "dag" ? (
+              <WorkflowDag plan={plan} onNodeSelect={handleChip}
+                           expandedId={expansion ? expansion.phase : null} />
+            ) : plan.carrier === "strip" ? <WorkflowStrip plan={plan} />
+              : <WorkflowRail plan={plan} />
+          ) : (
+            <p className="text-ink-soft" data-testid="wf-absent">
+              No declared workflow profile for this run.
+            </p>
+          )}
+          {expansion && (
+            <div className={`wf-expansion-anchor${anchor ? " wf-anchored" : ""}`}
+                 style={anchor ? { left: anchor.left, top: anchor.top } : undefined}>
+              {anchor && (
+                <span className="wf-expansion-caret" aria-hidden="true" />
+              )}
+              <PhaseExpansion facts={expansion}
+                              onClose={() => setExpandedPhase(null)} />
+            </div>
+          )}
+        </div>
       </Section>
 
       {/* zone 3 — Stages: the run's worker-group facts verbatim */}

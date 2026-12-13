@@ -161,7 +161,7 @@ function slotValue(plan: UiPlan, slot: string): string {
   return plan.emphasize.join(", ");
 }
 
-export default function WorkflowDag({ plan, onNodeSelect }: {
+export default function WorkflowDag({ plan, onNodeSelect, expandedId }: {
   plan: UiPlan;
   /** The chip-node expansion wiring (Task 6): called with the node id
    *  when a CHIP-BEARING node is activated (click / Enter / Space).
@@ -170,6 +170,11 @@ export default function WorkflowDag({ plan, onNodeSelect }: {
    *  interactive face (one gate, no drift): a main-only phase opens
    *  nothing (design §5). */
   onNodeSelect?: (id: string) => void;
+  /** The id of the node whose expansion panel is OPEN (Task 6 anchor
+   *  fix): that node is ring-marked so the anchored panel reads as
+   *  unfolding FROM it. Pure presentation — the panel itself is
+   *  rendered by the parent; this only marks the source node. */
+  expandedId?: string | null;
 }) {
   const { pos, width, height } = layoutNodes(plan);
   const byId = new Map(plan.nodes.map((n) => [n.id, n]));
@@ -321,7 +326,11 @@ export default function WorkflowDag({ plan, onNodeSelect }: {
           const cls = `wf-node ${nodeStatusClass(status)}`
             + (isCurrent ? " wf-node-current" : "")
             + (n.emphasized ? " wf-node-emph" : "")
-            + (interactive ? " wf-node-chipbtn" : "");
+            + (interactive ? " wf-node-chipbtn" : "")
+            // the node whose expansion is OPEN is ring-marked so the
+            // anchored panel reads as unfolding FROM it (the ring is a
+            // quiet stroke, never the current-node glow).
+            + (expandedId === n.id ? " wf-node-expanded" : "");
           const subagentWord = `executed by ${n.workers.length} subagent${n.workers.length > 1 ? "s" : ""}`;
           return (
             <g key={n.id} className={cls}

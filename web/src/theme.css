@@ -2103,3 +2103,73 @@ body {
   margin-top: var(--space-2);
   max-width: 560px;
 }
+
+/* ---- Task 6 anchor fix (Roy 12/13: 「按了上面的w之後就應該從那個節點展開」).
+   The chip-node expansion must unfold FROM the node it was opened from,
+   not drop as a detached full-width card below the whole graph. The
+   workflow face is wrapped in a position:relative scope; the panel is
+   absolutely positioned BENEATH the clicked node (its horizontal centre
+   aligned to the node), a caret points up to the node, and the expanded
+   node is ring-marked. The position is MEASURED in the view
+   (getBoundingClientRect) so it holds at every node count / width — no
+   layout magic constants. Colors token-only (hex-zero guard). ---- */
+.wf-scope { position: relative; }
+/* default: the anchor wrapper is in normal flow (the panel sits below
+   the graph) — this is the no-measure / narrow-pane fallback. The
+   .wf-anchored modifier (added once the node position is measured on a
+   wide container) lifts it out of flow and pins it under the node. */
+.wf-expansion-anchor.wf-anchored {
+  position: absolute;
+  z-index: 30;
+  width: min(560px, 100%);
+  transform: translateX(-50%);   /* centre the panel on the node's x */
+}
+/* the caret: a crisp up-pointing callout tail — a SOLID triangle in the
+   panel's own border token, so it carries real visual weight on the cream
+   canvas (a thin surface-only outline reads faint). Its base sits on the
+   panel's top edge (attached, no gap); the panel is lifted to z-index:1
+   so the tail tucks cleanly under the top border. Token-only (hex-zero
+   guard). */
+.wf-expansion-caret { display: none; }
+.wf-expansion-anchor.wf-anchored .wf-expansion-caret {
+  display: block;
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 16px;
+  height: 9px;
+  background-color: var(--color-border);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+/* lift the panel above the caret so the tail's base tucks under the
+   panel's top border — only the triangle shows above the panel edge.
+   (Pure CSS on the anchor's descendant; PhaseExpansion untouched.) */
+.wf-expansion-anchor.wf-anchored .wf-expansion {
+  position: relative;
+  z-index: 1;
+}
+/* the expanded node: a quiet accent ring on its box — a selection mark,
+   never the current-node glow and never a status hue (the chip law: the
+   ring is a stroke, no drop-shadow / filter). */
+.wf-node-expanded .wf-node-box {
+  stroke: var(--color-accent);
+  stroke-width: 2;
+  stroke-opacity: 1;
+}
+/* narrow containers (master-detail panes / mobile): the anchor cannot
+   hold beside the graph — degrade to the below-graph flow position (the
+   accepted narrow behaviour). The expanded-node ring keeps the
+   connection implied; the caret is dropped (it would not align with the
+   node from a full-width flow position). Pure CSS container query — the
+   view keeps zero JS width-branching. */
+@container rundetail (max-width: 719px) {
+  .wf-expansion-anchor.wf-anchored {
+    position: static;
+    transform: none;
+    width: auto;
+  }
+  .wf-expansion-anchor.wf-anchored .wf-expansion-caret {
+    display: none;
+  }
+}
