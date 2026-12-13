@@ -384,7 +384,16 @@ REDLINE_SENTINELS = {
         # amendments (全遮 list law + per-run binding law). required
         # lists UNCHANGED; the event plane byte-untouched. Re-pin hash =
         # sha256sum of the working file at this commit.
-        "3f0abbc6a426fc1df60a94ff0912e26ad07935684a15e397c664c3353560c7c1",
+        # RE-PIN v0.0.12 Task 5 (explicit-run-lifecycle, this blade):
+        # the ADDITIVE optional `profile_id` + `inner_meta` on the
+        # WORKER projection (the worker's OWN inner-profile face — the
+        # run-level profile face's SAME shape, so the frontend
+        # projector renders it unchanged; Roy 12/13 design approval).
+        # required lists UNCHANGED (the worker required list keeps its
+        # seven keys); the event plane byte-untouched; pure-additive
+        # (`git diff` carries ZERO '-' content lines). Re-pin hash =
+        # sha256sum of the working file at this commit.
+        "8b0edf8d7a2b7856262a10c5c4febeb64c9eaaa7ba0191748934aac6b23daf44",
 }
 
 #: the pre-v0.0.6 interpretation table, verbatim BASE shape (8 columns,

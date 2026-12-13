@@ -195,23 +195,55 @@ def _facts(store: Store, run_id: str) -> dict:
         if status_evs and status_evs[-1]["payload"].get("status") in (
                 "done", "failed", "interrupted", "timed_out"):
             ended = status_evs[-1]["occurred_at"]
+        worker = {
+            "session_id": wid,               # the contract's one session_id
+            "model": (start_ev["payload"].get("model") if start_ev
+                      else spawn["payload"].get("model"))
+            if (start_ev or spawn) else None,
+            "goal": spawn["payload"].get("goal_excerpt") if spawn else None,
+            "summary": summary,
+            "tools": tools,
+            "status": status,
+            "tools_total": tools_total,
+        }
+        # v0.0.12 explicit-run-lifecycle (Task 5, additive OPTIONAL
+        # keys): the worker's OWN inner-profile face — the MIRROR of the
+        # run-level profile face in run_detail (same keys, same gating,
+        # same absence law): pid = the worker's bound inner profile
+        # (store.inner_profile_for — the worker_profile_bind fact,
+        # first-wins; wid IS the worker entry's session_id, per the
+        # collector); the bound id resolves against the on-disk
+        # declarations. profile_id rides the BINDING fact even when
+        # unresolved; inner_meta rides only the DECLARED structure
+        # (profile_meta + steps — the run-level face's SAME shape, so
+        # the frontend projector renders it unchanged). UNBOUND -> both
+        # keys stay absent (None==NOT-DECLARED — the iron law: the
+        # source never said, never fabricate). The phase<->worker
+        # mapping is NOT derived here (query-time law: the frontend
+        # projector derives it from events; nothing stored, nothing
+        # backend-side).
+        pid = store.inner_profile_for(wid)
+        if pid is not None:
+            worker["profile_id"] = pid
+            wprof = next((p for p in _declared_profiles()
+                          if p.meta.id == pid), None)
+            inner: dict = {}
+            wgraph = _declared_graph(wprof)
+            if wgraph is not None:
+                inner["profile_meta"] = _profile_meta(wprof)
+                inner["steps"] = {"graph": wgraph}
+            wreserved = _reserved_groups(wprof)
+            if wreserved is not None:
+                inner.setdefault("steps", {})["reserved_groups"] = wreserved
+            if inner:
+                worker["inner_meta"] = inner
         stages.append({
             "name": "main" if is_main else "",   # R-L known simplification
             "kind": "other",                     # classify stays plugin-side
             "status": status,
             "started": evs[0]["occurred_at"],
             "ended": ended,
-            "worker": {
-                "session_id": wid,               # the contract's one session_id
-                "model": (start_ev["payload"].get("model") if start_ev
-                          else spawn["payload"].get("model"))
-                if (start_ev or spawn) else None,
-                "goal": spawn["payload"].get("goal_excerpt") if spawn else None,
-                "summary": summary,
-                "tools": tools,
-                "status": status,
-                "tools_total": tools_total,
-            },
+            "worker": worker,
             "_runtime": evs[0]["source"]["runtime"],
         })
     statuses = [s["status"] for s in stages]

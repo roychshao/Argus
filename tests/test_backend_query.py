@@ -63,17 +63,20 @@ def client(store):
         yield c
 
 
-def _ev(run, seq, kind="message", payload=None, ts=None):
+def _ev(run, seq, kind="message", payload=None, ts=None, worker_id=None):
     """A valid canonical wire event (the ONE door's input shape)."""
     eid = new_event_id()
     if payload is None:
         payload = {"role": "user", "text": f"event {seq}"}
+    trace = {"run_id": run}
+    if worker_id is not None:
+        trace["worker_id"] = worker_id
     return {
         "event_id": eid,
         "occurred_at": ts or "2026-12-13T00:00:00+00:00",
         "source": {"runtime": "t4-carrier", "native_id": f"n-{eid[:8]}",
                    "native_type": kind, "raw_ref": f"raw://live/{eid}"},
-        "trace": {"run_id": run}, "seq": seq, "kind": kind,
+        "trace": trace, "seq": seq, "kind": kind,
         "payload": payload,
     }
 
@@ -143,6 +146,65 @@ version = 2
 id = "implement"
 label = "Implement"
 """
+
+#: Task 5 (explicit-run-lifecycle): the INNER declaration a WORKER binds
+#: — two phases + one sequential edge, the declared structure the
+#: worker's `inner_meta` mirrors (phases/edges present).
+INNER_PROBE = """
+[meta]
+version = 2
+id = "inner-prof"
+stability = "stable"
+display_name = "INNER"
+
+[workflow]
+version = 2
+
+[[workflow.nodes]]
+id = "explore"
+label = "Explore"
+
+[[workflow.nodes]]
+id = "build"
+label = "Build"
+
+[[workflow.edges]]
+from = "explore"
+to = "build"
+kind = "sequential"
+"""
+
+
+def _mk_worker_run(store, run_id, wid, *,
+                   ts="2026-12-13T00:00:00+00:00",
+                   end_ts="2026-12-13T00:00:05+00:00"):
+    """ONE run with ONE worker group: root start/status + the worker's
+    spawn/status (trace.worker_id carries the group identity — the
+    worker entry's session_id == the worker_id, per the collector)."""
+    _ingest(store, [
+        _ev(run_id, 0, "run_started", {"title": f"{run_id} t5"}, ts=ts),
+        _ev(run_id, 1, "worker_spawned", {"goal_excerpt": "inner work"},
+            ts=ts, worker_id=wid),
+        _ev(run_id, 2, "worker_status", {"status": "done"}, ts=end_ts,
+            worker_id=wid),
+        _ev(run_id, 3, "run_status", {"status": "done"}, ts=end_ts),
+    ])
+
+
+def _bind_worker(store, run_id, wid, profile_id, seq=9,
+                 ts="2026-12-13T00:00:09+00:00"):
+    """Bind a WORKER through the ONE door: a profile_bound event
+    CARRYING trace.worker_id records the inner binding (Task 4's ingest
+    route — the write Task 5's read plane consumes)."""
+    _ingest(store, [_ev(run_id, seq, "profile_bound",
+                        {"profile_id": profile_id}, ts=ts, worker_id=wid)])
+
+
+def _worker_of(d, wid):
+    """The worker projection whose session_id is `wid`."""
+    stage, = (s for s in d["stages"]
+              if s["worker"]["session_id"] == wid)
+    return stage["worker"]
 
 
 # ============================== (a)+(b) 全遮 list + profile_id ==
@@ -290,3 +352,87 @@ def test_http_wire_full_screen_and_unbound_empty_state(client, store):
     gone = client.get("/api/v1/runs/no-such-run")
     assert gone.status_code == 404
     assert gone.json()["error"]["code"] == "run-not-found"
+
+
+# ========== Task 5 (explicit-run-lifecycle): workers carry their
+# ========== inner profile face (the read plane; red-first) ==========
+
+
+def test_bound_worker_carries_the_inner_profile_face(store):
+    """(a) a worker bound to an inner profile -> its stage entry carries
+    `profile_id` + `inner_meta` — the run-level profile face's SAME
+    shape (profile_meta + steps), so the frontend projector renders it
+    unchanged. Phases (nodes) + edges ride the declared graph. The
+    phase<->worker mapping is NOT derived here (query-time law: the
+    frontend projector derives it from events)."""
+    _declare(INNER_PROBE, "inner.toml")
+    _mk_worker_run(store, "r-w", "w")
+    _bind_worker(store, "r-w", "w", "inner-prof")
+    d = run_detail(store, "r-w")
+    worker = _worker_of(d, "w")
+    assert worker["profile_id"] == "inner-prof"
+    inner = worker["inner_meta"]
+    # SAME shape as the run-level profile face: profile_meta + steps
+    assert inner["profile_meta"]["id"] == "inner-prof"
+    assert inner["profile_meta"]["display_name"] == "INNER"
+    graph = inner["steps"]["graph"]
+    assert graph["nodes"] == [{"id": "explore", "label": "Explore"},
+                              {"id": "build", "label": "Build"}]
+    assert graph["edges"] == [{"from": "explore", "to": "build",
+                               "kind": "sequential"}]
+    # the binding is PER-WORKER: the run never bound (no run-level
+    # profile_bound) -> no run-level face; the MAIN worker carries
+    # neither key (absent, never fake)
+    assert "profile_id" not in d
+    main = _worker_of(d, "r-w")
+    assert "profile_id" not in main
+    assert "inner_meta" not in main
+
+
+def test_unbound_worker_carries_no_inner_face(store):
+    """(b) an unbound worker -> BOTH fields absent (None==NOT-DECLARED
+    law) even WITH a valid inner declaration on disk; no crash. Iron
+    law: absence means the source never said; never fabricate."""
+    _declare(INNER_PROBE, "inner.toml")
+    _mk_worker_run(store, "r-u", "w")
+    d = run_detail(store, "r-u")              # must not raise
+    worker = _worker_of(d, "w")
+    assert "profile_id" not in worker
+    assert "inner_meta" not in worker
+    # the run-level face is absent too (the run never bound)
+    assert "profile_id" not in d
+
+
+def test_run_level_face_is_untouched_by_worker_faces(store):
+    """(c) the run-level face is untouched: the first-wins RUN binding
+    still renders next to a worker's inner face — both faces ride side
+    by side, each from its OWN binding (run_profile_bind /
+    worker_profile_bind)."""
+    _declare(PROBE_A, "aaa.toml")
+    _declare(INNER_PROBE, "inner.toml")
+    _mk_worker_run(store, "r-both", "w")
+    _bind(store, "r-both", "aaa-prof")              # run-level binding
+    _bind_worker(store, "r-both", "w", "inner-prof")
+    d = run_detail(store, "r-both")
+    assert d["profile_id"] == "aaa-prof"            # run-level: unchanged
+    assert d["profile_meta"]["id"] == "aaa-prof"
+    assert d["steps"]["graph"]["nodes"] == [
+        {"id": "design", "label": "Design"}]
+    worker = _worker_of(d, "w")
+    assert worker["profile_id"] == "inner-prof"     # worker: its own face
+    assert worker["inner_meta"]["profile_meta"]["id"] == "inner-prof"
+
+
+def test_worker_bound_but_unresolved_keeps_the_binding_fact(store):
+    """The worker mirror of the run-level unresolved edge: a worker
+    bound to an id NO on-disk declaration matches (the TOML
+    gone/invalid) -> `profile_id` rides (the binding is a fact the
+    source said); `inner_meta` stays absent (the declaration is
+    missing — nothing is fabricated, the iron law)."""
+    _declare(INNER_PROBE, "inner.toml")
+    _mk_worker_run(store, "r-gw", "w")
+    _bind_worker(store, "r-gw", "w", "ghost-prof")
+    d = run_detail(store, "r-gw")            # must not raise
+    worker = _worker_of(d, "w")
+    assert worker["profile_id"] == "ghost-prof"     # the binding fact
+    assert "inner_meta" not in worker                # no declaration

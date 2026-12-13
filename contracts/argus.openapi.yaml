@@ -1047,6 +1047,61 @@ components:
                     type: integer
                     minimum: 0
                     description: Real tool-call count before the 500-row cap (honest-total field).
+                  profile_id:
+                    type: string
+                    description: >-
+                      AMENDMENT v0.0.12 (explicit-run-lifecycle, Task 5,
+                      OWNER-approved additive): the id of the INNER
+                      Profile this WORKER bound — the worker's OWN
+                      binding (the worker_profile_bind fact, first-wins;
+                      never a run-level or global fallback). OPTIONAL
+                      READ key — ABSENT == the worker never bound an
+                      inner Profile (the source never said — iron law;
+                      `inner_meta` is then also absent: a sane empty
+                      state, never a fake profile). A bound id that no
+                      on-disk declaration matches keeps the id (the
+                      binding is the fact) with `inner_meta` absent.
+                      required list unchanged; consumers MUST tolerate
+                      absence.
+                  inner_meta:
+                    type: object
+                    additionalProperties: false
+                    description: >-
+                      AMENDMENT v0.0.12 (explicit-run-lifecycle, Task 5,
+                      OWNER-approved additive): the worker's INNER
+                      profile face — the SAME shape as the run-level
+                      profile face (profile_meta + steps), so the
+                      frontend projector renders it unchanged (reuse,
+                      no second engine). ABSENT == the worker bound no
+                      inner profile, or the bound id matches no on-disk
+                      declaration (None==NOT-DECLARED — the absence
+                      law; never null/empty degradation). The
+                      phase<->worker mapping is NOT derived backend-side
+                      (the frontend projector derives it from events —
+                      query-time law; nothing stored).
+                    properties:
+                      profile_meta:
+                        $ref: '#/components/schemas/ProfileMeta'
+                      steps:
+                        type: object
+                        additionalProperties: false
+                        description: >-
+                          The inner profile's DECLARED workflow faces —
+                          the run-level `steps` mirror: `graph` = the
+                          declared workflow nodes/edges verbatim
+                          (component WorkflowGraph) and
+                          `reserved_groups` = the DECLARED reserved
+                          descriptor group labels. Each key gates on
+                          its own declaration (never null, never
+                          empty); no valid declaration on disk == the
+                          whole key ABSENT.
+                        properties:
+                          graph:
+                            $ref: '#/components/schemas/WorkflowGraph'
+                          reserved_groups:
+                            type: array
+                            items:
+                              type: string
 
     TaskNode:
       type: object

@@ -54,8 +54,17 @@ SCHEMAS = DOC["components"]["schemas"]
 #: event plane (EventKind/PayloadByKind/ProfileBoundPayload) is
 #: byte-untouched. Pure-additive: `git diff` carries no '-' content
 #: lines in any pre-existing schema body.
+#: RE-PIN v0.0.12 Task 5 (explicit-run-lifecycle, this blade): the
+#: ADDITIVE optional `profile_id` + `inner_meta` on the WORKER
+#: projection (the worker's OWN inner-profile face — the run-level
+#: profile face's SAME shape, so the frontend projector renders it
+#: unchanged; Roy 12/13 design approval). required lists UNCHANGED
+#: (the worker required list keeps its seven keys); the event plane
+#: (EventKind/PayloadByKind/ProfileBoundPayload) and every
+#: pre-existing schema body are byte-untouched. Pure-additive proof:
+#: `git diff` carries ZERO '-' content lines (55 insertions only).
 CONTRACT_SHA256 = (
-    "3f0abbc6a426fc1df60a94ff0912e26ad07935684a15e397c664c3353560c7c1")
+    "8b0edf8d7a2b7856262a10c5c4febeb64c9eaaa7ba0191748934aac6b23daf44")
 
 #: the CUT component names — they must never come back.
 CUT_COMPONENTS = (
@@ -200,6 +209,34 @@ def test_run_detail_is_facts_plus_declared_faces():
     assert steps["properties"]["graph"]["$ref"] == \
         "#/components/schemas/WorkflowGraph"
     assert "tasks" in rd["properties"]
+
+
+def test_worker_projection_carries_optional_inner_faces():
+    """v0.0.12 explicit-run-lifecycle Task 5 additive re-pin: the WORKER
+    projection (RunDetail stages[].worker) carries the OPTIONAL
+    `profile_id` + `inner_meta` — the worker's OWN inner-profile face,
+    the run-level profile face's SAME shape (profile_meta + steps), so
+    the frontend projector renders it unchanged. The required list is
+    UNCHANGED (the additive law: seven keys, untouched); inner_meta's
+    steps mirror the run-level steps (graph + reserved_groups, each
+    key gating on its own declaration — no required list)."""
+    rd = SCHEMAS["RunDetail"]
+    worker = rd["properties"]["stages"]["items"]["properties"]["worker"]
+    assert worker["required"] == [
+        "session_id", "model", "goal", "summary", "tools", "status",
+        "tools_total"]
+    assert "profile_id" in worker["properties"]
+    assert worker["properties"]["profile_id"]["type"] == "string"
+    inner = worker["properties"]["inner_meta"]
+    assert inner["additionalProperties"] is False
+    assert "required" not in inner
+    assert inner["properties"]["profile_meta"]["$ref"] == \
+        "#/components/schemas/ProfileMeta"
+    steps = inner["properties"]["steps"]
+    assert set(steps["properties"]) == {"graph", "reserved_groups"}
+    assert "required" not in steps
+    assert steps["properties"]["graph"]["$ref"] == \
+        "#/components/schemas/WorkflowGraph"
 
 
 def test_stats_response_has_no_identification_faces():
