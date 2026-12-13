@@ -35,6 +35,15 @@ past one if it already matches the task in front of you — that is the step
 which turns a pile of captured events into a run that reads as a development
 workflow.
 
+## Reuse still means re-import
+
+Reusing a past profile still means running `argus import-profile <file>` — the
+run binds only when the import tool call is seen. The collector emits the bind
+event (`profile_bound`) from the observed `argus import-profile` tool call, so
+a reused Profile that is never imported leaves the run unbound. Re-importing is
+safe: the tool stores the file verbatim, so running it again on a Profile that
+is already stored reproduces the same stored Profile.
+
 ## The four must-answer things
 
 Every other field may be absent. You must answer these four:
