@@ -68,11 +68,6 @@ def seed(store):
                              "native_id": ev["source"]["native_id"],
                              "payload": ev})
             store.put_canonical(ev)
-        store.put_interpretation(
-            {"interpretation_id": new_event_id(), "run_id": run_id,
-             "methodology": None, "dev_activity": None, "evidence": [],
-             "supersedes": None, "produced_by": "concurrency-test",
-             "created_at": "2026-11-01T00:00:00+00:00"})
 
 
 @pytest.fixture
@@ -223,10 +218,6 @@ def test_raw_store_read_threads_zero_errors(store):
             list(store.iter_raw())
         elif kind == 5:
             store.get_raw(detail_id)
-            store.latest_interpretation(rid)
-        elif kind == 6:
-            store.activities_for_run(rid)
-            store.interpretation_history(rid)
         else:
             assert run_exists(store, rid)   # the query.py read face
 

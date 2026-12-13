@@ -1,23 +1,17 @@
 """SQLite persistence for the v0.0.3 standalone backend (blade 2).
 
-Five append-friendly stores in one WAL database (design spec §架構):
+Append-friendly event stores in one WAL database (design spec §架構):
 
     raw            RawEvent Store — permanent, append-only (storage-policy §1, §4)
     canonical      Canonical Store — derived, rebuildable from raw (§3)
-    interpretation Interpretation Store — revision chain, one row per judgment
-                   version; the column table is contracts/semantic-pipeline.md
-                   §Record, field-for-field (8 columns) — v0.0.6 T2 adds ONE
-                   additive nullable column, recognition (§5.4; old DBs pick
-                   it up via the idempotent PRAGMA-then-ALTER in __init__)
-    activity_index activity taxonomy index — derived; the row shape is
-                   contracts/activity-taxonomy.md §Index, field-for-field
-    import_manifest (dataset_id, native_key) -> event_id, append-only — the
-                   importer's id-determinism ledger (Task 3 ruling R1): the
-                   first import of a dataset mints UUIDv7s and records them;
-                   re-import reuses the recorded ids so every event lands
-                   `duplicate` (Review Focus 3). native_key is
-                   '<native_type>:<native_id>' of the raw row. manifest_put
-                   is the ONLY insert path; it never updates or deletes.
+
+Task 9 (storage hygiene) DROPPED the three DEAD faces activity_index /
+interpretation / import_manifest — their R-J write hooks + the historical
+importer were CUT, no live caller wrote them, and they sat at 0 rows. New
+DBs no longer create them; the fact-stream tables (raw/canonical) stay
+untouched (append-only / no-DELETE iron law). The two first-wins binding
+stores (run_profile_bind / worker_profile_bind, T2) are append-shaped
+INSERT OR IGNORE writes and are unaffected.
 
 Idempotency is honest and identical on both event stores (storage-policy §3):
 same id + same content -> ("duplicate", None); same id + different content
@@ -39,18 +33,14 @@ stored row keeps its FIRST-arrival received_at verbatim (先到為事實).
 dataset_id is already carried in the raw_id key itself; runtime/native_id
 ride along as honest first-arrival metadata, never rewritten.
 
-The interpretation and activity tables expose no mutate path at all:
-re-appending an identical row is a no-op; re-appending different content
-under an existing id raises ValueError("id-conflict"). This store never
-issues a mutate or a row-removal statement (append-only by construction —
-grep-verified by tests).
+This store never issues a mutate or a row-removal statement (append-only
+by construction — grep-verified by tests: the no-UPDATE/no-DELETE pin).
 
 Reads are replay-friendly: iter_raw is fully deterministic (raw_id order)
 and v0.0.4 T2-paged — a keyset walk of raw_id pages, each page one short
 lock hold, so no read can strand another store user behind a whole-corpus
 snapshot; canonical_by_run orders by seq, run_ids orders by
-MIN(occurred_at) with a run_id tiebreak, interpretation history by
-created_at ascending.
+MIN(occurred_at) with a run_id tiebreak.
 
 Concurrency (v0.0.3.2 T1, design §1): ONE connection serves every thread
 (check_same_thread=False), so EVERY statement on it — reads included, not
@@ -150,38 +140,6 @@ _DDL = (
     "CREATE UNIQUE INDEX IF NOT EXISTS canonical_run_seq "
     "ON canonical (run_id, seq)",
     """
-    CREATE TABLE IF NOT EXISTS interpretation (
-        interpretation_id TEXT PRIMARY KEY,
-        run_id            TEXT NOT NULL,
-        methodology       TEXT,
-        dev_activity      INTEGER,
-        evidence          TEXT NOT NULL,
-        supersedes        TEXT,
-        produced_by       TEXT NOT NULL,
-        created_at        TEXT NOT NULL,
-        recognition       TEXT
-    )
-    """,
-    "CREATE INDEX IF NOT EXISTS interpretation_run "
-    "ON interpretation (run_id, created_at)",
-    """
-    CREATE TABLE IF NOT EXISTS activity_index (
-        event_id        TEXT PRIMARY KEY,
-        category        TEXT NOT NULL,
-        activity        TEXT NOT NULL,
-        mapping_version TEXT NOT NULL
-    )
-    """,
-    """
-    CREATE TABLE IF NOT EXISTS import_manifest (
-        dataset_id TEXT NOT NULL,
-        native_key TEXT NOT NULL,
-        event_id   TEXT NOT NULL UNIQUE
-    )
-    """,
-    "CREATE INDEX IF NOT EXISTS manifest_lookup ON import_manifest"
-    " (dataset_id, native_key)",
-    """
     CREATE TABLE IF NOT EXISTS run_profile_bind (
         run_id     TEXT PRIMARY KEY,
         profile_id TEXT NOT NULL
@@ -241,19 +199,6 @@ class Store:
         with self._lock:
             for stmt in _DDL:
                 self._con.execute(stmt)
-            # v0.0.6 T2 (design §5.4/§6): the interpretation plane gains
-            # ONE additive nullable column. Fresh DBs get it from the
-            # CREATE above; pre-v0.0.6 DBs skip the IF NOT EXISTS and are
-            # migrated here — PRAGMA-then-ALTER, executed ONLY when the
-            # column is missing, so repeated opens are idempotent and the
-            # null-then-value history of old records is honest (§NULL
-            # backfill). Fact-stream tables (raw/canonical/activity_index/
-            # import_manifest): ZERO statements touched — red line.
-            _icols = [r[1] for r in self._con.execute(
-                "PRAGMA table_info(interpretation)")]
-            if "recognition" not in _icols:
-                self._con.execute("ALTER TABLE interpretation"
-                                  " ADD COLUMN recognition TEXT")
             self._con.commit()
 
     # ------------------------------------------- locking primitives (T1)
@@ -568,164 +513,6 @@ class Store:
             "SELECT profile_id FROM worker_profile_bind WHERE worker_id = ?",
             (worker_id,))
         return rows[0][0] if rows else None
-
-    # --------------------------------------------------- interpretation store
-
-    def put_interpretation(self, rec: dict) -> None:
-        """Append one §Record row. supersedes comes from the caller; this
-        store never links or rewrites — the chain is data, not mechanism.
-
-        Identical re-append is a no-op (recalculation replay); a different
-        record under an existing interpretation_id raises ValueError —
-        revision is a NEW record, never a mutation.
-        """
-        params = (
-            rec["interpretation_id"],
-            rec["run_id"],
-            rec["methodology"],
-            None if rec["dev_activity"] is None else int(rec["dev_activity"]),
-            _canonical_json(rec["evidence"]),
-            rec["supersedes"],
-            rec["produced_by"],
-            rec["created_at"],
-            # v0.0.6 T2: additive column; a caller that predates recognition
-            # (any storage-level writer) stores NULL, reads back None.
-            rec.get("recognition"),
-        )
-        cols = ("interpretation_id", "run_id", "methodology", "dev_activity",
-                "evidence", "supersedes", "produced_by", "created_at",
-                "recognition")
-        def op():
-            with self._lock:
-                row = self._con.execute(
-                    "SELECT %s FROM interpretation WHERE interpretation_id = ?"
-                    % ", ".join(cols), (params[0],)
-                ).fetchone()
-                if row is None:
-                    self._con.execute(
-                        "INSERT INTO interpretation (%s) VALUES (%s)"
-                        % (", ".join(cols), ", ".join("?" * len(cols))),
-                        params,
-                    )
-                    self._con.commit()
-                    return
-                if tuple(row) == params:
-                    return  # identical replay: duplicate, zero rewrite
-                raise ValueError("id-conflict")
-        self._retry_on_busy(op)
-
-    def _interp_row(self, row) -> dict:
-        dev = row[3]
-        return {
-            "interpretation_id": row[0],
-            "run_id": row[1],
-            "methodology": row[2],
-            "dev_activity": None if dev is None else bool(dev),
-            "evidence": json.loads(row[4]),
-            "supersedes": row[5],
-            "produced_by": row[6],
-            "created_at": row[7],
-            "recognition": row[8],   # NULL == pre-v0.0.6 row (§5.4 backfill)
-        }
-
-    _INTERP_COLS = ("interpretation_id, run_id, methodology, dev_activity,"
-                    " evidence, supersedes, produced_by, created_at,"
-                    " recognition")
-
-    def latest_interpretation(self, run_id: str) -> dict | None:
-        """The chain's end for this run — exactly one row: max created_at,
-        interpretation_id (UUIDv7, monotonic) as deterministic tiebreak."""
-        rows = self._read(
-            "SELECT %s FROM interpretation WHERE run_id = ?"
-            " ORDER BY created_at DESC, interpretation_id DESC LIMIT 1"
-            % self._INTERP_COLS, (run_id,))
-        return self._interp_row(rows[0]) if rows else None
-
-    def interpretation_history(self, run_id: str) -> list[dict]:
-        """Every version, ascending by created_at (openapi
-        InterpretationResponse.history)."""
-        rows = self._read(
-            "SELECT %s FROM interpretation WHERE run_id = ?"
-            " ORDER BY created_at ASC, interpretation_id ASC"
-            % self._INTERP_COLS, (run_id,))
-        return [self._interp_row(r) for r in rows]
-
-    # ------------------------------------------------------- activity index
-
-    def put_activity(self, event_id: str, category: str, activity: str,
-                     mapping_version: str) -> None:
-        """One activity_index row per canonical event (taxonomy §Index).
-        Same-id same-content is a no-op; different content is refused —
-        a re-mapping rebuilds via a fresh replay, never in place."""
-        params = (event_id, category, activity, mapping_version)
-
-        def op():
-            with self._lock:
-                row = self._con.execute(
-                    "SELECT category, activity, mapping_version FROM"
-                    " activity_index WHERE event_id = ?", (event_id,)
-                ).fetchone()
-                if row is None:
-                    self._con.execute(
-                        "INSERT INTO activity_index (event_id, category,"
-                        " activity, mapping_version) VALUES (?, ?, ?, ?)",
-                        params,
-                    )
-                    self._con.commit()
-                    return
-                if tuple(row) == params[1:]:
-                    return
-                raise ValueError("id-conflict")
-        self._retry_on_busy(op)
-
-    def activities_for_run(self, run_id: str) -> list[dict]:
-        """Index rows of one run's events, in canonical seq order."""
-        rows = self._read(
-            "SELECT a.event_id, a.category, a.activity, a.mapping_version"
-            " FROM activity_index a JOIN canonical c ON c.event_id = a.event_id"
-            " WHERE c.run_id = ? ORDER BY c.seq ASC", (run_id,)
-        )
-        return [
-            {"event_id": r[0], "category": r[1], "activity": r[2],
-             "mapping_version": r[3]}
-            for r in rows
-        ]
-
-    # ------------------------------------------------------- import manifest
-
-    def manifest_put(self, dataset_id: str, native_key: str,
-                     event_id: str) -> None:
-        """Append one (dataset_id, native_key) -> event_id entry (ruling R1).
-        Append-only: an identical re-put is a no-op; a fresh id for an
-        existing key extends the ordered list (fan-out rows own several ids).
-        Append-only by construction — the manifest never mutates or drops a
-        row; it is the id ledger and nothing else."""
-        def op():
-            with self._lock:
-                row = self._con.execute(
-                    "SELECT 1 FROM import_manifest WHERE dataset_id = ?"
-                    " AND native_key = ? AND event_id = ?",
-                    (dataset_id, native_key, event_id),
-                ).fetchone()
-                if row is None:
-                    self._con.execute(
-                        "INSERT INTO import_manifest (dataset_id, native_key,"
-                        " event_id) VALUES (?, ?, ?)",
-                        (dataset_id, native_key, event_id),
-                    )
-                    self._con.commit()
-        self._retry_on_busy(op)
-
-    def manifest_get(self, dataset_id: str, native_key: str) -> list[str]:
-        """Recorded ids in insertion (rowid) order — the order the importer
-        assigned them to the row's canonicalize() outputs, which is itself
-        deterministic given the same source rows (R1/R4 replay contract)."""
-        rows = self._read(
-            "SELECT event_id FROM import_manifest WHERE dataset_id = ?"
-            " AND native_key = ? ORDER BY rowid ASC",
-            (dataset_id, native_key),
-        )
-        return [r[0] for r in rows]
 
     # -------------------------------------------------------------- plumbing
 

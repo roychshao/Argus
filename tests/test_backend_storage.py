@@ -7,9 +7,6 @@ Covers the plan's Task 2 Step 1 key cases:
 - duplicate-content comparison is wire-order-insensitive (JSON is
   canonicalized with sort_keys before comparing);
 - canonical_by_run: seq ascending, after_seq cursor, limit;
-- interpretation: append-only revision chain, latest == exactly one,
-  full history queryable ascending;
-- activity_index: idempotent per event_id, joinable to runs;
 - run_ids: deduplicated, deterministic order (MIN(occurred_at), run_id);
 - reopen persistence: WAL sqlite file survives close()/new Store().
 
@@ -63,20 +60,6 @@ def canonical_event(event_id, run_id="run-a", seq=1, occurred_at="2026-11-30T00:
         payload=payload if payload is not None else {"role": "user", "text": "hi"},
     )
     return ev.to_dict()
-
-
-def interp_record(iid, run_id="run-a", methodology=None, dev_activity=None,
-                  evidence=None, supersedes=None, created_at="2026-11-30T01:00:00Z"):
-    return {
-        "interpretation_id": iid,
-        "run_id": run_id,
-        "methodology": methodology,
-        "dev_activity": dev_activity,
-        "evidence": evidence if evidence is not None else [],
-        "supersedes": supersedes,
-        "produced_by": "normalizer",
-        "created_at": created_at,
-    }
 
 
 @pytest.fixture
@@ -306,95 +289,12 @@ def test_bound_run_ids_only_bound_runs_same_order_as_run_ids(store):
     assert store.profile_bound_for("run-z") == "profile-z"
 
 
-# ------------------------------------------------------ interpretation
-
-def test_interpretation_append_and_latest(store):
-    r1 = interp_record("01910000-0000-7000-8000-000000000001",
-                       created_at="2026-11-30T01:00:00Z")
-    r2 = interp_record("01910000-0000-7000-8000-000000000002",
-                       methodology="superpowers", dev_activity=True,
-                       evidence=[{"type": "fingerprint", "ref": "0190abc", "value": "superpowers:plan"}],
-                       supersedes=r1["interpretation_id"],
-                       created_at="2026-11-30T02:00:00Z")
-    store.put_interpretation(r1)
-    store.put_interpretation(r2)
-    latest = store.latest_interpretation("run-a")
-    assert latest["interpretation_id"] == r2["interpretation_id"]
-    assert latest["methodology"] == "superpowers"
-    assert latest["dev_activity"] is True
-    assert latest["evidence"] == r2["evidence"]
-    assert latest["supersedes"] == r1["interpretation_id"]
-    hist = store.interpretation_history("run-a")
-    assert [h["interpretation_id"] for h in hist] == [r1["interpretation_id"], r2["interpretation_id"]]
-    assert store.latest_interpretation("nope") is None
-    assert store.interpretation_history("nope") == []
-
-
-def test_interpretation_nulls_survive(store):
-    r = interp_record("01911000-0000-7000-8000-000000000003",
-                      methodology=None, dev_activity=False)
-    store.put_interpretation(r)
-    got = store.latest_interpretation("run-a")
-    assert got["methodology"] is None
-    assert got["dev_activity"] is False
-    assert got["supersedes"] is None
-
-
-def test_interpretation_revision_chain_two_versions_latest_one(store):
-    # Review Focus 4 at store level: unknown -> superpowers keeps both, latest is one
-    unknown = interp_record("01912000-0000-7000-8000-000000000004",
-                            created_at="2026-11-30T01:00:00Z")
-    sp = interp_record("01912000-0000-7000-8000-000000000005",
-                       methodology="superpowers",
-                       supersedes=unknown["interpretation_id"],
-                       created_at="2026-11-30T03:00:00Z")
-    store.put_interpretation(unknown)
-    store.put_interpretation(sp)
-    assert len(store.interpretation_history("run-a")) == 2
-    assert store.latest_interpretation("run-a")["interpretation_id"] == sp["interpretation_id"]
-
-
-def test_interpretation_append_only_no_mutate_path(store):
-    r = interp_record("01913000-0000-7000-8000-000000000006")
-    store.put_interpretation(r)
-    with pytest.raises(ValueError):  # different content under same id -> refused
-        store.put_interpretation({**r, "methodology": "lied"})
-    # identical replay is a no-op duplicate, never a rewrite
-    store.put_interpretation(r)
-    assert store.latest_interpretation("run-a")["methodology"] is None
-
-
 def test_store_module_has_no_update_or_delete(store):
     import inspect
     from argus.backend import storage
     text = inspect.getsource(storage).upper()
     assert "UPDATE " not in text
     assert "DELETE FROM" not in text
-
-
-# ---------------------------------------------------------- activity index
-
-def test_activity_index_roundtrip_and_idempotency(store):
-    ev = canonical_event("01914000-0000-7000-8000-000000000001", run_id="run-act", seq=1)
-    store.put_canonical(ev)
-    store.put_activity(ev["event_id"], "READ", "read_file", "hermes-v1")
-    store.put_activity(ev["event_id"], "READ", "read_file", "hermes-v1")  # duplicate no-op
-    rows = store.activities_for_run("run-act")
-    assert rows == [{
-        "event_id": ev["event_id"], "category": "READ",
-        "activity": "read_file", "mapping_version": "hermes-v1",
-    }]
-    with pytest.raises(ValueError):  # honest: never rewrite an index row
-        store.put_activity(ev["event_id"], "WRITE", "read_file", "hermes-v1")
-
-
-def test_activities_for_run_seq_order_across_events(store):
-    for i in (2, 1):
-        ev = canonical_event(f"0191500{i}-0000-7000-8000-000000000002", run_id="run-ord", seq=i)
-        store.put_canonical(ev)
-        store.put_activity(ev["event_id"], "TEST" if i == 2 else "UNKNOWN", f"t{i}", "hermes-v1")
-    assert [r["category"] for r in store.activities_for_run("run-ord")] == ["UNKNOWN", "TEST"]
-    assert store.activities_for_run("missing") == []
 
 
 # ------------------------------------------------------------ persistence
@@ -406,8 +306,6 @@ def test_reopen_persistence(tmp_path):
     rec = raw_record(event_id=ev["event_id"])
     s.write_raw(rec)
     s.put_canonical(ev)
-    s.put_interpretation(interp_record("01916000-0000-7000-8000-000000000002", run_id="run-p"))
-    s.put_activity(ev["event_id"], "META", "x", "hermes-v1")
     s.close()
 
     s2 = Store(path)
@@ -415,8 +313,6 @@ def test_reopen_persistence(tmp_path):
         assert s2.get_raw(ev["event_id"])["raw_id"] == rec["raw_id"]
         assert s2.get_canonical(ev["event_id"]) == ev
         assert s2.write_raw(rec) == ("duplicate", None)
-        assert s2.latest_interpretation("run-p")["run_id"] == "run-p"
-        assert s2.activities_for_run("run-p")[0]["category"] == "META"
         # WAL really is on
         assert s2._con.execute("PRAGMA journal_mode").fetchone()[0].lower() == "wal"
     finally:

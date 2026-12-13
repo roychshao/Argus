@@ -700,12 +700,12 @@ def test_stats_view_repeat_call_is_identical(ucorpus, store):
 
 
 def test_stats_view_is_pure_read(ucorpus, store):
-    """R-B: /stats writes NOTHING — the canonical + raw + interpretation
-    tables' content digest is untouched across a stats call."""
+    """R-B: /stats writes NOTHING — the canonical + raw tables' content
+    digest is untouched across a stats call."""
     def digest():
         h = hashlib.sha256()
         with store._lock:
-            for table in ("canonical", "raw", "interpretation"):
+            for table in ("canonical", "raw"):
                 rows = store._con.execute(
                     f"SELECT * FROM {table} ORDER BY rowid").fetchall()
                 h.update(repr(rows).encode())
