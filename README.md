@@ -6,9 +6,9 @@ ingest/query/SSE backend plus a datasource-driven dashboard. Argus replays
 single canonical trace model, without binding to one agent runtime or one
 development methodology.
 
-Current release line: **v0.0.10.x** — see [CHANGELOG.md](CHANGELOG.md).
-Product plan and version history: [`docs/ROADMAP.md`](docs/ROADMAP.md),
-the canonical source for scope and sequencing.
+Current release: **v0.0.11** — see [CHANGELOG.md](CHANGELOG.md).
+Product plan and version history: [`docs/ROADMAP.md`](docs/ROADMAP.md), the
+canonical source for scope and sequencing.
 
 ## Features
 
@@ -26,69 +26,110 @@ the canonical source for scope and sequencing.
   can be upgraded and history re-derived without data loss.
 - **Historical import + live ingestion** — both paths converge on the same
   canonical model and query API.
-- **Deterministic methodology semantics** — adapters apply rule-registered
-  interpretations (e.g. Superpowers SDD stages); no inference beyond
-  recorded evidence.
+- **Runtime collectors** — per-runtime observer plugins push live events
+  into the same `/ingest` door. Hermes is implemented today
+  (`collector/hermes/`); other runtimes land as sibling directories.
 - **Local-first, read-only stance** — the dashboard never writes to agent
   runtimes; Argus keeps its own SQLite store.
-- **Hermes compatibility entry** — the tree doubles as a Hermes plugin
-  (Collector System: live push plugin + state.db reconciler arm).
 
 ## Repository layout
 
 | Path | What it is |
 |---|---|
-| `argus/` | Python package: canonical model, runtimes, adapters, backend (FastAPI + SQLite), demo |
+| `argus/` | Python package: canonical model, backend (FastAPI + SQLite), demo |
 | `web/` | Dashboard: React 19 + TypeScript + Vite + Tailwind |
-| `collector/` | Hermes collector plugin (live push + reconciliation) |
+| `collector/` | Runtime collectors — one standalone plugin per runtime (`collector/hermes/` today) |
+| `skills/` | Client-facing skills (`skills/argus-profile-forge/`: forge + import an Argus profile) |
 | `contracts/` | OpenAPI contract, storage policy, integration contract, examples |
 | `tests/` | Backend contract/unit suite (pytest) |
 | `docker/` | Single-service Dockerfile + compose (loopback-only by default) |
-| `docs/` | ROADMAP (canonical), architecture, ADRs, SDD plans + ledgers, evidence |
+| `docs/` | ROADMAP (canonical), architecture, ADRs, published profile schema |
 | `fixtures/` | Synthetic + real-format corpora used by tests and demos |
 
-## Prerequisites
+## Run with Docker (backend + dashboard)
 
-- Python ≥ 3.13
-- Node.js ≥ 20 (dashboard only)
-- SQLite (Python stdlib — no external database)
-
-## Installation
-
-```sh
-# backend (from the repo root)
-pip install -e .[dev]
-
-# dashboard
-cd web && npm ci
-```
-
-## Usage
-
-```sh
-# 1) Seed a synthetic demo corpus through the same front door the
-#    collector uses (one implementation, no bypass):
-python -m argus.demo seed
-
-# 2) Start the backend — serves /api, and the built dashboard
-#    (web/dist) when present:
-uvicorn argus.backend.app:build_app --factory --port 8230
-# store location: $ARGUS_DB (default ~/.argus/argus.db)
-
-# 3) Dashboard dev server (proxies /api to :8230):
-cd web && npm run dev
-```
-
-`python -m argus.demo verify` seeds a throwaway store and prints the stats
-table — a quick end-to-end smoke check.
-
-Single-service deployment (backend + built dashboard + SQLite volume):
+One command builds the dashboard and backend into a single image and serves
+both — the quickest way to stand Argus up on a Docker-capable machine
+(verified target: the GX10):
 
 ```sh
 docker compose -f docker/compose.yml up --build
-# publishes 127.0.0.1:8230 — loopback only on purpose; the API is
-# unauthenticated, so change the binding deliberately for LAN use.
 ```
+
+- Serves the API + built dashboard at **http://127.0.0.1:8230**.
+  Loopback-only on purpose: the API is unauthenticated, so the host publish
+  binds to 127.0.0.1. To expose it on a LAN, change the port mapping in
+  `docker/compose.yml` deliberately.
+- The SQLite store + declared profiles persist in `docker/argus-data/`
+  (mounted at `/data` in the container).
+- Stop: `Ctrl-C`, then `docker compose -f docker/compose.yml down`.
+
+## Native install & run
+
+Prerequisites: Python ≥ 3.13, Node.js ≥ 20 (dashboard only), SQLite
+(Python stdlib — no external database).
+
+```sh
+# backend — serves /api and the built dashboard (web/dist) when present
+pip install -e .[dev]
+uvicorn argus.backend.app:build_app --factory --port 8230
+# store location: $ARGUS_DB (default ~/.argus/argus.db)
+
+# dashboard dev server (proxies /api to :8230)
+cd web && npm ci && npm run dev
+```
+
+Seed a demo corpus through the same front door the collector uses (one
+implementation, no bypass): `python -m argus.demo seed`. For a throwaway
+smoke check: `python -m argus.demo verify`.
+
+## Installing a runtime collector
+
+Collectors live under `collector/<runtime>/`. Each is a self-contained,
+stdlib-only Hermes native plugin (`plugin.yaml` + `__init__` exposing
+`register(ctx)`) that maps that runtime's observer hooks to Argus events and
+POSTs them to `/ingest` — it never imports the `argus` package, so the host
+needs no Argus install. **Hermes** is the only runtime today; future runtimes
+are new sibling directories under `collector/`.
+
+### Hermes
+
+```sh
+# 1) install the hermes collector into your Hermes plugins directory
+cp -r collector/hermes ~/.hermes/plugins/argus-collector
+
+# 2) point it at your Argus backend (env override; default http://127.0.0.1:8230)
+export ARGUS_COLLECTOR_BASE_URL=http://127.0.0.1:8230
+export ARGUS_COLLECTOR_PROFILE=default   # optional
+
+# 3) restart Hermes — observer hooks now push live events to /ingest
+```
+
+Sanity-check the install:
+
+```sh
+hermes plugins validate ~/.hermes/plugins/argus-collector
+hermes plugins doctor   ~/.hermes/plugins/argus-collector   # expects 8 hooks registered
+```
+
+## Client skill: forge + import a profile
+
+`skills/argus-profile-forge/` is the client-side skill. A client agent uses
+it to forge a software task's workflow into an Argus **profile** (TOML) and
+import it on the observer side. Install the skill into your agent's skill
+directory, then import a filled profile:
+
+```sh
+# fill profile-template.toml (the skill answers the four required questions),
+# then import it through the validating CLI:
+.venv/bin/python -m argus.backend.profile_files <profile.toml>
+# or, if aliased in your environment:  argus import-profile <profile.toml>
+```
+
+The profile lands at `$ARGUS_DATA/profiles/<id>.toml` (stored byte-for-byte);
+the existing `validate()` gate rejects out-of-domain values at load time.
+Full details: [`skills/argus-profile-forge/IMPORT.md`](skills/argus-profile-forge/IMPORT.md)
+and [`SKILL.md`](skills/argus-profile-forge/SKILL.md).
 
 ## Testing
 
@@ -103,11 +144,5 @@ cd web && npm run build  # tsc --noEmit + production build
 - [`docs/ROADMAP.md`](docs/ROADMAP.md) — canonical product roadmap
 - [`docs/architecture.md`](docs/architecture.md) — component map and data flow
 - [`docs/adr/`](docs/adr/) — architecture decision records
-- [`docs/superpowers/plans/`](docs/superpowers/plans/) — SDD plans and execution ledgers
+- [`docs/schema/profile-spec-v1.json`](docs/schema/profile-spec-v1.json) — published profile schema (machine-generated)
 - [`CHANGELOG.md`](CHANGELOG.md) — version history
-
-## Hermes plugin entry
-
-Copy (or symlink) this directory into `~/.hermes/plugins/` to run Argus as a
-Hermes plugin. The standalone backend above remains the primary deployment
-path; the plugin is the compatibility entry for Hermes homes.
