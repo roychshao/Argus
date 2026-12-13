@@ -3,68 +3,62 @@ name: argus-profile-forge
 description: Auto-triggers during software-development tasks — forge the workflow into an Argus Profile (TOML) and import it on the observer side.
 ---
 
-# argus-profile-forge — Profile Forging (Client-Agent Side)
+# argus-profile-forge — Profile Forging (client-agent side)
 
-The forge prompt for the client-side agent (the model that writes Profiles). Value
-domains are derived from the published JSON Schema (`docs/schema/profile-spec-v1.json`,
-machine-generated from `FIELD_DOMAINS`) — **humans do not hand-copy** (Profile-Spec
-§6.1 generation chain: lint → schema → prompt → equivalence-pin; the single input is
-the same table).
+You write Argus **Profiles**: a workflow captured as phase nodes and the edges
+between them, declared in TOML, then imported on the observer side so Argus can
+run it. Every field has a legal value set (a *value domain*) published as a JSON
+Schema — read domains from the schema or the block below; never hand-copy them.
 
-## Trigger conditions (Roy 12/12 ruling override — vault :122)
+## When this runs
 
-The client-side agent **auto-triggers** during **software development**:
+This skill **auto-triggers** during **software development**. Do not wait to be
+asked:
 
-1. Check whether Argus is enabled (observer side running / the profiles directory exists);
-2. If enabled → run this skill automatically: write a TOML Profile answering the four
-   must-answer things below;
-3. Import into Argus (`argus import-profile <file.toml>`, see IMPORT.md).
+1. Check whether Argus is enabled (the observer side is running, or the profiles
+   directory exists).
+2. If it is, write a TOML Profile that answers the four must-answer things below.
+3. Import it with `argus import-profile <file.toml>` (see IMPORT.md).
 
-This override **replaces** the Profile-Spec §5 default policy ("prompt once on zero
-fit", pending item §10-C) — the Owner has ruled; do not ask, do not wait for approval.
+Proceed on your own — there is no approval step and no "prompt once" gate.
 
-## The four must-answer things (spec §5:290)
+## The four must-answer things
 
-The model must answer four things — **every other field may be absent**:
+Every other field may be absent. You must answer these four:
 
-1. **Name** — `meta.id` (kebab-string) + `display_name` (optional);
-2. **Purpose** — `meta.purpose`: what this workflow solves;
-3. **Phase split** — `workflow.nodes` (the phase-node list) + `workflow.edges`
-   (the phase-order edges);
-4. **Per-phase "what you will see when it is done"** — write into each node's
-   `purpose` (the observable face when done); the machine-checkable `done_when` is
-   optional: write it only when you can reference an artifact/check row, otherwise
-   omit the whole key (see the unspecified discipline).
+1. **Name** — `meta.id` (a kebab-case string) and, optionally, `meta.display_name`.
+2. **Purpose** — `meta.purpose`: what this workflow solves.
+3. **Phase split** — `workflow.nodes` (the phase nodes) and `workflow.edges`
+   (the ordering between them).
+4. **The done signal** — for each phase, record *what you will see when* it is
+   done in that node's `purpose`. The machine-checked `done_when` is optional: add
+   it only when you can point at a real artifact or check, otherwise omit the key.
 
-## Unspecified discipline (spec §13.2)
+## Leaving a field unspecified
 
-On the declaration surface, "unspecified" has exactly one legal form — **key absent**:
+There is exactly one legal way to leave a field unspecified — **key absent**:
 
-- The model cannot determine it → **omit the whole key** (key absent);
-- **Forbidden** to express the unknown with an empty string, null, or empty list;
-- Absent = unspecified = legal (the loader's absence law); an empty value = red
-  (V2.empty).
+- If you cannot determine a value, **omit the whole key** (key absent).
+- Never express the unknown as an **empty string**, **null**, or **empty list** —
+  an absent key is accepted, an empty value is rejected at load.
 
-## Grammar pattern (hallucination high-pressure zone — spec §5:290)
+## Pointing at grammar rows — never invent them
 
-**Do not ask the model to invent antennas**:
+When a field must reference a check, claim, path, line, or script:
 
-- Prefer **referencing an existing grammar-row id**: `check:<id>` / `claim:<id>` /
-  `path:<id>` / `line:<id>` / `script:<id>` (the referencable dock-anchors of §3.0 L8);
-- Nothing to reference → mark `unspecified` (omit the whole key), leaving it for
-  bootstrap to grow from real events;
-- An invented pattern is also rejected by the loader's existence law (L8/V3) — the
-  correct action when the model cannot determine it = omit the whole key.
+- Prefer an **existing grammar-row id**: `check:<id>`, `claim:<id>`, `path:<id>`,
+  `line:<id>`, or `script:<id>`.
+- If there is nothing real to reference, leave the field **unspecified** (omit the
+  key) and let it grow from real events later.
+- An invented reference is rejected at load. When you cannot determine one, omit
+  the key — do not fabricate an id.
 
-## Value-domain projection (machine-generated — equivalence-pin leg (c) verbatim compare)
+## Value domains (machine-generated — do not hand-edit)
 
-The block below is machine-generated by `scripts/gen_profile_schema.py::domain_lines`
-from `docs/schema/profile-spec-v1.json` (its single input is
-`argus/profiles/domains.py:FIELD_DOMAINS`) — **humans do not hand-copy, do not hand-edit**.
-The equivalence-pin (`tests/test_v00103_k6_schema.py` leg (c)) diffs this block against
-the schema line-by-line; any drift is red.
+The block below lists every field and its legal values. It is generated from the
+published schema; do not edit it by hand.
 
-<!-- VALUE-DOMAIN-BEGIN (machine-generated by scripts/gen_profile_schema.py::domain_lines — equivalence-pin leg (c), verbatim compare, do not hand-edit) -->
+<!-- VALUE-DOMAIN-BEGIN (machine-generated value-domain reference — do not hand-edit) -->
 meta.applicability :: array maxItems=8 :: optional
 meta.applicability[] :: string maxLength=120 :: optional
 meta.description :: string maxLength=300 :: optional
@@ -119,15 +113,15 @@ workflow.roles[].tools[] :: string pattern=^[a-z][a-z0-9._-]{0,39}$ :: required
 workflow.version :: integer minimum=1 :: required
 <!-- VALUE-DOMAIN-END -->
 
-## TOML skeleton
+## Skeleton
 
-See `profile-template.toml` — the minimal legal skeleton (meta + workflow with two
-task phases + one sequential edge). Fill in the four must-answer things, then verify
-with `argus import-profile`; the skeleton itself passes the gate (proven by a real K3
-CLI run).
+`profile-template.toml` is a minimal legal Profile (meta plus two task phases and
+one sequential edge). Fill in the four must-answer things, then verify it with
+`argus import-profile`.
 
-## Import gate (summary — full text in IMPORT.md)
+## Importing
 
-`argus import-profile <file.toml>` — an offline tool, **no HTTP endpoint**; it lands at
-`$ARGUS_DATA/profiles/<id>.toml`. The Profile file lives on the **observer side** (the
-Argus data directory), and is never carried with events/sessions (ADR-0006 location law).
+`argus import-profile <file.toml>` is an offline tool (no HTTP endpoint). It stores
+the Profile at `$ARGUS_DATA/profiles/<id>.toml` on the **observer side**. The
+Profile lives there — it is never carried inside events or session payloads. Full
+details and the validation loop are in IMPORT.md.

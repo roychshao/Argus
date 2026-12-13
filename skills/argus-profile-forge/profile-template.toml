@@ -1,14 +1,13 @@
 # argus-profile-forge skeleton template — minimal legal Profile (meta + workflow).
 #
 # Usage: fill in the four must-answer things (name / purpose / phase split / per-phase
-# "what you will see when done"), then verify with the K3 CLI (offline tool, no HTTP
+# "what you will see when done"), then verify with the offline import tool (no HTTP
 # endpoint):
 #   argus import-profile <this-file>          # or .venv/bin/python -m argus.backend.profile_files <this-file>
 #
-# Value domains follow docs/schema/profile-spec-v1.json (the FIELD_DOMAINS machine
-# projection; the SKILL.md value-domain block is verbatim-equivalent to it). Unspecified
-# discipline: cannot determine → omit the whole key; forbidden empty string / null /
-# empty list (§13.2).
+# Value domains: see the value-domain block in SKILL.md (generated, do not hand-edit).
+# Unspecified discipline: cannot determine → omit the whole key; never empty string /
+# null / empty list.
 
 [meta]
 version = 2
@@ -20,19 +19,18 @@ purpose = "A one-sentence purpose: what this workflow solves, when it applies"  
 [meta.provenance]
 generated_by = "model-generated"   # hand-ported | model-generated | human-authored
 # model = "…"                     # optional: model name (prose <=120)
-# approved_by = ["2026-12-12: a ruling record"]   # optional: DPROSE-format decision text
+# approved_by = ["2026-12-12: approved by the workflow owner"]   # optional: dated approval note (YYYY-MM-DD: text)
 
 [workflow]
 version = 2
 
 # must-answer 3 phase split: the phase-node list + order edges. Minimal skeleton = two
-# task phases + one sequential edge (L7 single-entry reachable, L10 shape (a)).
+# task phases + one sequential edge.
 #
-# must-answer 4 per-phase "what you will see when done": write into the node purpose
-# (the observable face when done). The machine-checkable done_when is optional — write
-# it only when you can reference an existing artifact/check row id (check:<id> /
-# artifact:<id>); with nothing to reference, omit the whole key, leaving it for bootstrap
-# to grow from real events (§5:290 hallucination high-pressure law: do not invent antennas).
+# must-answer 4 per-phase "what you will see when done": write the observable result into
+# the node purpose. The machine-checkable done_when is optional — write it only when you
+# can reference an existing artifact/check row id (check:<id> / artifact:<id>); with
+# nothing to reference, omit the whole key (do not invent an id).
 
 [[workflow.nodes]]
 id = "plan"                    # phase id (kebab-string, unique within the slot)
@@ -47,5 +45,5 @@ purpose = "When done you will see: an implementation that is complete and self-v
 from = "plan"
 to = "implement"
 kind = "sequential"            # sequential | parallel | branch | retry | rollback
-# on = "pass"                  # optional: only a gate's outgoing edge may carry it (RC2)
+# on = "pass"                  # optional: only a gate's outgoing edge may carry it
 # max_attempts = 3             # optional: retry/rollback edges (int >=2)
