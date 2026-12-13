@@ -180,9 +180,19 @@ def main(argv=None) -> int:
     loader, validates through the existing door, stores it at
     ``$ARGUS_DATA/profiles/<id>.toml``. NO HTTP endpoint (§5.3). Returns 0 on
     success, 1 on a refusal (malformed/invalid/missing) — the message rides
-    stderr, nothing is stored on refusal."""
+    stderr, nothing is stored on refusal.
+
+    The ``import-profile`` subcommand is optional: the ``argus`` console script
+    accepts both ``argus import-profile <file>`` (the documented form) and the
+    bare ``argus <file>`` / ``python -m argus.backend.profile_files <file>``.
+    When the first token is ``import-profile`` it is stripped and the rest is
+    parsed as before, so the bare-file path (and the K3 pin test, which calls
+    ``main([file, "--data-dir", ...])``) is unchanged."""
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if argv and argv[0] == "import-profile":
+        argv = argv[1:]
     ap = argparse.ArgumentParser(
-        prog="argus.backend.profile_files",
+        prog="argus import-profile",
         description="Import a profile TOML into $ARGUS_DATA/profiles/ "
                     "(offline; no HTTP endpoint).")
     ap.add_argument("file", type=Path,

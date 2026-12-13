@@ -6,6 +6,7 @@ the repo (or an aliased environment):
 ```sh
 # In the repo:
 .venv/bin/python -m argus.backend.profile_files <profile.toml>
+# Windows interpreter: .venv\Scripts\python.exe -m argus.backend.profile_files <profile.toml>
 
 # Or (in an aliased environment):
 argus import-profile <profile.toml>

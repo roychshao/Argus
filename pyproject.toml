@@ -18,6 +18,11 @@ dependencies = [
   "uvicorn>=0.30",
 ]
 
+[project.scripts]
+# `argus import-profile <file.toml>` — the offline import tool. main() already
+# exists in argus.backend.profile_files, so this is a one-line wiring (no wrapper).
+argus = "argus.backend.profile_files:main"
+
 [project.optional-dependencies]
 dev = [
   "pytest",

@@ -102,12 +102,18 @@ cp -r collector/hermes ~/.hermes/plugins/argus-collector
 export ARGUS_COLLECTOR_BASE_URL=http://127.0.0.1:8230
 export ARGUS_COLLECTOR_PROFILE=default   # optional: the Hermes profile this collector tags — not the Argus workflow profile (TOML) from the client skill
 
-# 3) restart Hermes — observer hooks now push live events to /ingest
+# 3) enable the plugin — a copied-in plugin defaults to `not enabled`;
+#    without this step it loads nothing and captures nothing, silently.
+#    (enable hot-reloads a running gateway — no restart strictly required)
+hermes plugins enable argus-collector
+
+# 4) restart Hermes — observer hooks now push live events to /ingest
 ```
 
 Sanity-check the install:
 
 ```sh
+hermes plugins list | grep argus    # must show `enabled`, NOT `not enabled`
 hermes plugins validate ~/.hermes/plugins/argus-collector
 hermes plugins doctor   ~/.hermes/plugins/argus-collector   # expects 8 hooks registered
 ```
@@ -129,6 +135,7 @@ directory, then import a filled profile:
 # fill profile-template.toml (the skill answers the four required questions),
 # then import it through the validating CLI:
 .venv/bin/python -m argus.backend.profile_files <profile.toml>
+# Windows interpreter: .venv\Scripts\python.exe -m argus.backend.profile_files <profile.toml>
 # or, if aliased in your environment:  argus import-profile <profile.toml>
 ```
 
