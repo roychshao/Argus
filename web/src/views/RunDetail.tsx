@@ -62,6 +62,14 @@ const ARGS_EXCERPT_LEN = 160;
  *  constant: the panel's position is measured from the node itself. */
 const EXPANSION_GAP_PX = 10;
 
+/** The panel's max width (px) — MIRRORS the anchored wrapper's CSS cap
+ *  `width: min(560px, 100%)` (theme.css) so the horizontal clamp can
+ *  keep the panel INSIDE the workflow scope even when the clicked node
+ *  is the LAST (rightmost) one — no run-off past the right edge, no
+ *  clipping. A constant mirroring the CSS cap, not a layout magic
+ *  number: the position itself stays MEASURED from the node. */
+const EXPANSION_MAX_W_PX = 560;
+
 /** The run's fold status over its stages (failed > running > done >
  *  unknown — the same fold the backend's _facts applies; this face is
  *  the wire's `stages` statuses, never a re-derivation from clocks). */
@@ -315,8 +323,19 @@ export default function RunDetail({ datasourceEndpoint, runId, invalidateSignal 
   // panel keeps its in-flow (below-graph) position; the CSS container
   // query also degrades it to flow on narrow panes (the node ring +
   // proximity keep the connection implied there).
+  //   - the panel's x is CLAMPED inside the scope (a chip on the LAST
+  //     node must not run off the right edge); `caretLeft` keeps the
+  //     caret on the NODE even when the clamp shifts the panel.
+  //   - `reserve` (px) = how far the anchored panel reaches below the
+  //     graph face; the WorkflowDag spacer pushes the progress row (and
+  //     everything below) clear of it — the opened panel never covers
+  //     the progress caption or the next Section. Measured, never a
+  //     constant; 0 whenever the panel is not lifted out of flow.
   const wfScopeRef = useRef<HTMLDivElement | null>(null);
-  const [anchor, setAnchor] = useState<{ left: number; top: number } | null>(null);
+  const expansionRef = useRef<HTMLDivElement | null>(null);
+  const [anchor, setAnchor] =
+    useState<{ left: number; top: number; caretLeft: number } | null>(null);
+  const [reserve, setReserve] = useState(0);
 
   const measureAnchor = useCallback(() => {
     const scope = wfScopeRef.current;
@@ -326,12 +345,46 @@ export default function RunDetail({ datasourceEndpoint, runId, invalidateSignal 
     if (!node) { setAnchor(null); return; }
     const sr = scope.getBoundingClientRect();
     const nr = node.getBoundingClientRect();
-    const left = nr.left - sr.left + nr.width / 2;     // node centre-x
+    const centerX = nr.left - sr.left + nr.width / 2;    // node centre-x
+    // the panel width IS the CSS cap; clamp its centre so the panel
+    // stays inside the scope at every node position (the last-node
+    // case) — no run-off, no clipping.
+    const panelW = Math.min(EXPANSION_MAX_W_PX, sr.width);
+    const left = Math.min(Math.max(centerX, panelW / 2),
+                          sr.width - panelW / 2);
     const top = nr.bottom - sr.top + EXPANSION_GAP_PX; // just below it
+    // the caret keeps pointing at the NODE when the panel is clamped:
+    // the node's centre-x relative to the wrapper's left edge.
+    const caretLeft = centerX - (left - panelW / 2);
     // functional + equality-guarded: a re-measure that lands on the same
     // spot never re-renders (ResizeObserver can't loop).
-    setAnchor((prev) => (prev && prev.left === left && prev.top === top)
-      ? prev : { left, top });
+    setAnchor((prev) => (prev && prev.left === left && prev.top === top
+      && prev.caretLeft === caretLeft)
+      ? prev : { left, top, caretLeft });
+  }, [expandedPhase]);
+
+  // the reserve: how far the anchored panel reaches below the graph.
+  // ONLY when the panel is actually lifted out of flow — the narrow-pane
+  // container query degrades the wrapper to static (in flow, below the
+  // graph), where it pushes the sections down by itself and a reserve
+  // would double-count. Reading the COMPUTED position keeps the
+  // responsive decision in CSS (the view carries zero width-branching).
+  const measureReserve = useCallback(() => {
+    const scope = wfScopeRef.current;
+    const wrapper = expansionRef.current;
+    const settle = (px: number) =>
+      setReserve((prev) => (prev === px ? prev : px));
+    if (!scope || !wrapper || !expandedPhase) { settle(0); return; }
+    if (getComputedStyle(wrapper).position !== "absolute") {
+      settle(0); return;
+    }
+    // the FIRST svg.wf-graph in the scope = the run-level graph (the
+    // panel's inner face renders after it in document order).
+    const svg = scope.querySelector("svg.wf-graph");
+    if (!svg) { settle(0); return; }
+    const wr = wrapper.getBoundingClientRect();
+    const sr = svg.getBoundingClientRect();
+    settle(Math.max(0, Math.ceil(wr.bottom - sr.bottom)));
   }, [expandedPhase]);
 
   useLayoutEffect(() => {
@@ -416,6 +469,15 @@ export default function RunDetail({ datasourceEndpoint, runId, invalidateSignal 
     () => (detail ? phaseExpansion(detail, plan, expandedPhase) : null),
     [detail, plan, expandedPhase]);
 
+  // the reserve is measured once the panel is MOUNTED and anchored (the
+  // anchor state lands a render after the click) and re-measured
+  // whenever the anchor moves or the panel's facts change (a refetch
+  // can resize it). The equality guard inside measureReserve keeps a
+  // settled value from re-rendering.
+  useLayoutEffect(() => {
+    measureReserve();
+  }, [measureReserve, anchor, expansion]);
+
   // the chip-node toggle: a CHIP-bearing node's activation opens /
   // closes its expansion. Nodes without subagents never carry the
   // handler (WorkflowDag's `n.workers.length > 0` gate) — a main-only
@@ -489,7 +551,8 @@ export default function RunDetail({ datasourceEndpoint, runId, invalidateSignal 
           {graph ? (
             plan.carrier === "dag" ? (
               <WorkflowDag plan={plan} onNodeSelect={handleChip}
-                           expandedId={expansion ? expansion.phase : null} />
+                           expandedId={expansion ? expansion.phase : null}
+                           expansionReserve={reserve} />
             ) : plan.carrier === "strip" ? <WorkflowStrip plan={plan} />
               : <WorkflowRail plan={plan} />
           ) : (
@@ -498,10 +561,12 @@ export default function RunDetail({ datasourceEndpoint, runId, invalidateSignal 
             </p>
           )}
           {expansion && (
-            <div className={`wf-expansion-anchor${anchor ? " wf-anchored" : ""}`}
+            <div ref={expansionRef}
+                 className={`wf-expansion-anchor${anchor ? " wf-anchored" : ""}`}
                  style={anchor ? { left: anchor.left, top: anchor.top } : undefined}>
               {anchor && (
-                <span className="wf-expansion-caret" aria-hidden="true" />
+                <span className="wf-expansion-caret" aria-hidden="true"
+                      style={{ left: anchor.caretLeft }} />
               )}
               <PhaseExpansion facts={expansion}
                               onClose={() => setExpandedPhase(null)} />

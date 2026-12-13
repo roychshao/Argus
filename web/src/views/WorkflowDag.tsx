@@ -161,7 +161,7 @@ function slotValue(plan: UiPlan, slot: string): string {
   return plan.emphasize.join(", ");
 }
 
-export default function WorkflowDag({ plan, onNodeSelect, expandedId }: {
+export default function WorkflowDag({ plan, onNodeSelect, expandedId, expansionReserve }: {
   plan: UiPlan;
   /** The chip-node expansion wiring (Task 6): called with the node id
    *  when a CHIP-BEARING node is activated (click / Enter / Space).
@@ -173,8 +173,19 @@ export default function WorkflowDag({ plan, onNodeSelect, expandedId }: {
   /** The id of the node whose expansion panel is OPEN (Task 6 anchor
    *  fix): that node is ring-marked so the anchored panel reads as
    *  unfolding FROM it. Pure presentation — the panel itself is
-   *  rendered by the parent; this only marks the source node. */
+   *  rendered by the parent; this only marks the source node. While
+   *  it is set, the backward (rework) arcs YIELD to the panel (see
+   *  the edge map): the anchored panel sits in exactly the region
+   *  those arcs dip into, and an opaque panel cutting a dashed arc
+   *  would leave stray stubs beside the non-expanded nodes. */
   expandedId?: string | null;
+  /** The expansion reserve (px, measured by the parent): the vertical
+   *  space reserved between the graph and the progress row while the
+   *  anchored panel is open, so the panel never covers the progress
+   *  face or the sections below it. A MEASURED fact passed in — never
+   *  a layout constant here. Absent/0 -> nothing renders (the face is
+   *  exactly today's). */
+  expansionReserve?: number;
 }) {
   const { pos, width, height } = layoutNodes(plan);
   const byId = new Map(plan.nodes.map((n) => [n.id, n]));
@@ -232,6 +243,16 @@ export default function WorkflowDag({ plan, onNodeSelect, expandedId }: {
           const t = pos.get(e.to);
           if (!s || !t) return null;
           if (BACKWARD_EDGE_KINDS.has(e.kind)) {
+            // While the chip-node expansion is OPEN the backward arcs
+            // YIELD: the anchored panel is seated in exactly this
+            // region (beneath the node row), and the opaque panel
+            // cutting the dashed arc would leave stray dashed stubs
+            // poking out beside the NON-expanded nodes (the defect
+            // Roy flagged). The arc — marker + label included —
+            // returns in full when the panel closes. The inner face
+            // inside the panel carries no expandedId, so its own
+            // rework arcs are unaffected.
+            if (expandedId != null) return null;
             const active = byId.get(e.from)?.status === "failed";
             const sx = s.x + NODE_W / 2;
             const sy = s.y + NODE_H;
@@ -381,6 +402,16 @@ export default function WorkflowDag({ plan, onNodeSelect, expandedId }: {
           );
         })}
       </svg>
+
+      {/* the expansion reserve: while the anchored panel is open the
+          parent measures how far it reaches below the graph and
+          reserves exactly that space HERE — between the graph and the
+          progress row — so the opened panel pushes the progress face
+          and the sections below it clear instead of covering them.
+          Absent/0 -> nothing renders (the face is exactly today's). */}
+      {expansionReserve !== undefined && expansionReserve > 0 && (
+        <div aria-hidden="true" style={{ height: `${expansionReserve}px` }} />
+      )}
 
       {/* progress face: done COUNT ratio + current step (「當前做到哪裡」) */}
       {plan.progress && pct !== null && (

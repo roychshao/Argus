@@ -2108,11 +2108,25 @@ body {
    The chip-node expansion must unfold FROM the node it was opened from,
    not drop as a detached full-width card below the whole graph. The
    workflow face is wrapped in a position:relative scope; the panel is
-   absolutely positioned BENEATH the clicked node (its horizontal centre
-   aligned to the node), a caret points up to the node, and the expanded
-   node is ring-marked. The position is MEASURED in the view
-   (getBoundingClientRect) so it holds at every node count / width — no
-   layout magic constants. Colors token-only (hex-zero guard). ---- */
+   absolutely positioned BENEATH the clicked node, a caret points up to
+   the node, and the expanded node is ring-marked. The position is
+   MEASURED in the view (getBoundingClientRect) so it holds at every
+   node count / width — no layout magic constants. Three guarantees
+   ride the same measurement (the overlap/artifact fixes):
+     1. the panel's x is CLAMPED inside the scope (a chip on the LAST
+        node must not run off the right edge); the caret's `left` is
+        set inline by the view so it stays ON the node when the clamp
+        shifts the panel (the 50% below is the unclamped default).
+     2. while the panel is open the view reserves the space it reaches
+        below the graph (a measured spacer inside WorkflowDag, between
+        the graph and the progress row) — the opened panel pushes the
+        progress caption and the next Section clear instead of
+        covering them.
+     3. the backward (rework) arcs YIELD while a panel is open
+        (WorkflowDag) — the opaque panel seated in that region would
+        otherwise cut the dashed arc and leave stray stubs beside the
+        non-expanded nodes.
+   Colors token-only (hex-zero guard). ---- */
 .wf-scope { position: relative; }
 /* default: the anchor wrapper is in normal flow (the panel sits below
    the graph) — this is the no-measure / narrow-pane fallback. The
