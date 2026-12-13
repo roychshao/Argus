@@ -22,6 +22,19 @@ asked:
 
 Proceed on your own — there is no approval step and no "prompt once" gate.
 
+## Why a Profile — the collector alone is not enough
+
+The Hermes collector pushes raw events (session start, tool calls, messages) to
+Argus. That makes a run *exist*, but it does **not** make a run a *development
+run*. A Profile is what gives a run its workflow semantics — the phase nodes,
+the ordering, the done signals. Without a Profile, Argus shows the run's raw
+facts but cannot present it as a development workflow.
+
+So do not assume "the collector will handle it". Forge a Profile — or reuse a
+past one if it already matches the task in front of you — that is the step
+which turns a pile of captured events into a run that reads as a development
+workflow.
+
 ## The four must-answer things
 
 Every other field may be absent. You must answer these four:
