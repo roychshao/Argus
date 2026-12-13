@@ -100,7 +100,7 @@ cp -r collector/hermes ~/.hermes/plugins/argus-collector
 
 # 2) point it at your Argus backend (env override; default http://127.0.0.1:8230)
 export ARGUS_COLLECTOR_BASE_URL=http://127.0.0.1:8230
-export ARGUS_COLLECTOR_PROFILE=default   # optional
+export ARGUS_COLLECTOR_PROFILE=default   # optional: the Hermes profile this collector tags — not the Argus workflow profile (TOML) from the client skill
 
 # 3) restart Hermes — observer hooks now push live events to /ingest
 ```
@@ -113,6 +113,12 @@ hermes plugins doctor   ~/.hermes/plugins/argus-collector   # expects 8 hooks re
 ```
 
 ## Client skill: forge + import a profile
+
+> [!NOTE]
+> The **profile** here is an Argus *workflow* profile — a TOML file you forge and
+> import. It is unrelated to the collector's `ARGUS_COLLECTOR_PROFILE` env var,
+> which just names a Hermes profile (see [Installing a runtime
+> collector](#installing-a-runtime-collector)).
 
 `skills/argus-profile-forge/` is the client-side skill. A client agent uses
 it to forge a software task's workflow into an Argus **profile** (TOML) and
