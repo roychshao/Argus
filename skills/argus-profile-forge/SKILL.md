@@ -44,6 +44,40 @@ a reused Profile that is never imported leaves the run unbound. Re-importing is
 safe: the tool stores the file verbatim, so running it again on a Profile that
 is already stored reproduces the same stored Profile.
 
+## Run declaration law (main agent)
+
+At each task start, `argus import-profile <file>` DECLARES A NEW RUN — the
+import is the run's door. This is the main agent's contract:
+
+- **One import = one new run.** Every `argus import-profile` call by the main
+  agent mints a fresh run (UUIDv7 run_id) and binds that profile to it. The run
+  exists only after the import tool call is seen; events before the first
+  import are never stored.
+- **Reuse = re-import = new run.** Reusing a past Profile does not join the old
+  run — it re-imports, which declares a NEW run. Each import is one task; a
+  session that imports twice has two runs, never one run with two bindings.
+- **No import = no run.** A session that never calls `argus import-profile`
+  produces no run and stores no events. The run is declared, not derived.
+
+## Worker law (inner profile — optional, never mints)
+
+A worker (subagent) NEVER mints a run. Its import binds an inner profile to the
+worker — that is the whole of it:
+
+- **Inner profile is optional.** Import an inner profile ONLY when the client
+  wants that worker's own workflow recorded and visualized. Without it, the
+  worker gets a plain summary, never a fake workflow.
+- **First-wins binding.** A worker binds at most one inner profile. The first
+  import stands; a second import by the same worker does not replace it (the
+  event is recorded as an immutable fact, but the binding keeps the first).
+- **Workers ride their spawn-time pin.** The worker's events ride the run its
+  parent session was in at spawn time. A later main-session re-import does not
+  drag an active worker into the new run.
+
+So: main agent declares runs by importing; workers bind inner profiles by
+importing but never open a run. The run's door is the main session's import —
+and only that.
+
 ## The four must-answer things
 
 Every other field may be absent. You must answer these four:

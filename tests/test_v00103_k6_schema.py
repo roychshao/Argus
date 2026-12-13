@@ -515,6 +515,19 @@ def test_c4_prompt_encodes_the_unspecified_discipline():
         assert banned in text
 
 
+def test_c5_prompt_encodes_the_run_declaration_law():
+    """Explicit-run-lifecycle plan Task 7 — the client contract: the main
+    agent's import DECLARES A NEW RUN (the run's door); reuse = re-import =
+    a NEW run, never a silent join of the old one; a worker NEVER mints a
+    run — its import binds an inner profile (first-wins). Additive pin in
+    the c2-c4 keyword-presence style — c1-c4 untouched."""
+    text = _prompt_text()
+    for keyword in ("DECLARES A NEW RUN", "the run's door",
+                    "Reuse = re-import = new run", "NEVER mints a run",
+                    "First-wins"):
+        assert keyword in text, f"prompt is missing run-law keyword '{keyword}'"
+
+
 # ================== 4. dark proof (§9-K6) ==
 
 
