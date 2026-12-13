@@ -125,6 +125,67 @@ def test_derive_run_id_cycle_guard():
     assert derive_run_id("a", parents) in ("a", "b")  # terminates, no hang
 
 
+# ------------------------------------------------- profile binding (Task 5)
+def test_pre_tool_call_import_profile_emits_profile_bound(tmp_path):
+    # (a) the brief's Step 1 case (a): a valid profile TOML referenced by
+    # `argus import-profile <file>` → the returned list includes an
+    # ADDITIONAL profile_bound event carrying the file's meta.id.
+    p = tmp_path / "p.toml"
+    p.write_text('[meta]\nid = "prof-1"\n')
+    m = CollectorMapper(CollectorConfig())
+    evs = m.map_hook("pre_tool_call", session_id="s", tool_name="terminal",
+                     args=f"argus import-profile {p}")
+    assert [e["kind"] for e in evs] == ["tool_call", "profile_bound"]
+    bound = _valid(evs[1])
+    assert bound["payload"]["profile_id"] == "prof-1"
+    assert bound["trace"]["run_id"] == "s"
+
+
+def test_pre_tool_call_missing_or_invalid_profile_file_emits_no_bind(tmp_path):
+    # (b) missing/invalid file → NO profile_bound (only the normal tool_call);
+    # absence means the source never said — never fabricate a profile_id.
+    m = CollectorMapper(CollectorConfig())
+    missing = tmp_path / "nope.toml"
+    evs = m.map_hook("pre_tool_call", session_id="s", tool_name="terminal",
+                     args=f"argus import-profile {missing}")
+    assert [e["kind"] for e in evs] == ["tool_call"]
+    bad = tmp_path / "bad.toml"
+    bad.write_text("this is not = = valid toml")
+    evs = m.map_hook("pre_tool_call", session_id="s", tool_name="terminal",
+                     args=f"argus import-profile {bad}")
+    assert [e["kind"] for e in evs] == ["tool_call"]
+    nometa = tmp_path / "nometa.toml"
+    nometa.write_text('title = "no meta block"\n')
+    evs = m.map_hook("pre_tool_call", session_id="s", tool_name="terminal",
+                     args=f"argus import-profile {nometa}")
+    assert [e["kind"] for e in evs] == ["tool_call"]
+
+
+def test_pre_tool_call_non_import_command_emits_only_tool_call():
+    # (c) a non-import command (e.g. ls) → only tool_call.
+    m = CollectorMapper(CollectorConfig())
+    for args in ("ls -la", "cat /x/p.toml", "argus serve"):
+        evs = m.map_hook("pre_tool_call", session_id="s", tool_name="terminal",
+                         args=args)
+        assert [e["kind"] for e in evs] == ["tool_call"]
+
+
+def test_pre_tool_call_bare_and_module_grammars_bind(tmp_path):
+    # the other two documented grammars: bare `argus <f>` and
+    # `python -m argus.backend.profile_files <f>` (argus console script ==
+    # profile_files:main, which strips the optional import-profile token).
+    p = tmp_path / "p.toml"
+    p.write_text('[meta]\nid = "prof-2"\n')
+    m = CollectorMapper(CollectorConfig())
+    for args in (f"argus {p}",
+                 f"python -m argus.backend.profile_files {p}",
+                 {"command": f"argus import-profile {p}"}):
+        evs = m.map_hook("pre_tool_call", session_id="s", tool_name="terminal",
+                         args=args)
+        assert [e["kind"] for e in evs] == ["tool_call", "profile_bound"]
+        assert evs[1]["payload"]["profile_id"] == "prof-2"
+
+
 # ------------------------------------------------------------- unrootable -> raise
 def test_hook_without_session_id_raises():
     m = CollectorMapper(CollectorConfig())

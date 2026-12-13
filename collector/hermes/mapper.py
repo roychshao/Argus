@@ -13,7 +13,7 @@ Mapping (hook kwargs per docs/developer-guide/observer-hooks):
 | on_session_end                | run_status (status NEVER defaulted done) |
 | on_session_reset              | FK link only, no event                   |
 | post_llm_call                 | message(user) + message(assistant)       |
-| pre_tool_call                 | tool_call {name, args_excerpt(200)}      |
+| pre_tool_call                 | tool_call {name, args_excerpt(200)}; + profile_bound {profile_id} when the args parse as `argus import-profile <file>` (Task 5, read via tomllib) |
 | post_tool_call                | tool_result {name, ok, text_excerpt(400)}|
 | subagent_start                | worker_spawned {goal_excerpt(500)}       |
 | subagent_stop                 | worker_status {status}                   |
@@ -24,7 +24,9 @@ Id discipline: event_id minted HERE (UUIDv7 via vendored u7), raw_ref =
 seq = arrival-ordered per-run counter.
 """
 import json
+import re
 import threading
+import tomllib
 from datetime import datetime, timezone
 
 from .u7 import new_event_id
@@ -44,6 +46,21 @@ _END_REASON_MAP = {
 _FAIL_MARKERS = ("interrupted", "timed_out", "timed out", "failed",
                  "crashed", "error")
 _ARGS_EXCERPT_LEN = 200
+
+# ---- Task 5 (路 A): import-profile detection grammars ----------------------
+# The collector parses the pre_tool_call args itself (the client agent pays
+# zero load). Any documented form (argus/backend/profile_files.py main()
+# strips the optional `import-profile` token, so all three are equivalent):
+#   argus import-profile <f>   |   argus <f>   |   python -m
+#   argus.backend.profile_files <f>
+# Heuristic by design: the captured <f> must look like a profile file
+# (.toml); a miss, or any defect reading it, emits NO bind event — the iron
+# law (absence means the source never said; never fabricate a profile_id).
+_IMPORT_PROFILE_RE = re.compile(
+    r"(?:argus\s+import-profile"
+    r"|python\s+-m\s+argus\.backend\.profile_files"
+    r"|argus)"
+    r"\s+([^\s\"']+\.toml)")
 
 # ---- caps (mirrored from the deleted normalizers/hermes.py) ---------------
 _MESSAGE_TEXT_CAP = 2000
@@ -175,10 +192,41 @@ class CollectorMapper:
             raise ValueError("pre_tool_call without tool_name (contract-required "
                              "payload 'name' is never fabricated)")
         args = _json_args(kw.get("args"))
-        return [self._event("tool_call", "pre_tool_call", sid, kw,
-                            payload={"name": name,
-                                     "args_excerpt": _excerpt(args, _ARGS_EXCERPT_LEN)
-                                     if args else None})]
+        out = [self._event("tool_call", "pre_tool_call", sid, kw,
+                           payload={"name": name,
+                                    "args_excerpt": _excerpt(args, _ARGS_EXCERPT_LEN)
+                                    if args else None})]
+        # Task 5 (路 A): when the args parse as an `argus import-profile <f>`
+        # invocation (any documented grammar) AND the file carries a real
+        # meta.id, an ADDITIONAL profile_bound event binds the run. Any
+        # defect → no bind event (iron law: never fabricate).
+        pid = self._profile_bound_from_args(args)
+        if pid is not None:
+            out.append(self._event("profile_bound", "pre_tool_call", sid, kw,
+                                   payload={"profile_id": pid}))
+        return out
+
+    def _profile_bound_from_args(self, args) -> str | None:
+        """Detect an import-profile invocation in the args string and read
+        the file's ``meta.id`` via tomllib (stdlib). Returns the profile id
+        or None on ANY defect — no grammar match, missing/unreadable file,
+        malformed TOML, absent/empty meta.id. Never raises: the heuristic
+        must never take the tool_call event down with it."""
+        if not args:
+            return None
+        m = _IMPORT_PROFILE_RE.search(args)
+        if m is None:
+            return None
+        try:
+            with open(m.group(1), "rb") as fh:
+                data = tomllib.load(fh)
+        except Exception:  # OSError (missing/unreadable), TOMLDecodeError, ...
+            return None
+        if not isinstance(data, dict):
+            return None
+        meta = data.get("meta")
+        pid = meta.get("id") if isinstance(meta, dict) else None
+        return pid if isinstance(pid, str) and pid else None
 
     def _post_tool_call(self, kw):
         sid = self._sid(kw)
