@@ -46,8 +46,16 @@ SCHEMAS = DOC["components"]["schemas"]
 #: `profile_bound` EventKind + ProfileBoundPayload component + mapping
 #: entry moved the file — ADDITIVE only: required lists, the existing
 #: nine-value vocabulary and every pre-existing component untouched.
+#: RE-PIN v0.0.12 Task 4 (run-carries-a-profile query cut, this blade):
+#: the ADDITIVE optional `profile_id` on RunSummary + RunDetail (the
+#: run's OWN bound profile; Roy 12/13「加，可動contract」) + the
+#: RunSummary/RunDetail/RunListPage description amendments (全遮 list
+#: law + per-run binding law). required lists UNCHANGED everywhere; the
+#: event plane (EventKind/PayloadByKind/ProfileBoundPayload) is
+#: byte-untouched. Pure-additive: `git diff` carries no '-' content
+#: lines in any pre-existing schema body.
 CONTRACT_SHA256 = (
-    "3afb8a3d025b672a0ffe548c9ffd3385342fbb82a3d463ddf4cf54cbd6b66a28")
+    "3f0abbc6a426fc1df60a94ff0912e26ad07935684a15e397c664c3353560c7c1")
 
 #: the CUT component names — they must never come back.
 CUT_COMPONENTS = (
@@ -165,6 +173,10 @@ def test_run_summary_is_facts_only():
     # the OPTIONAL faces stay optional (runtime amendment, duration law)
     assert "runtime" in rs["properties"]
     assert "duration_ms" in rs["properties"]
+    # v0.0.12 Task 4 additive re-pin: `profile_id` (the run's OWN bound
+    # profile) is an OPTIONAL READ key — required list unchanged above.
+    assert "profile_id" in rs["properties"]
+    assert rs["properties"]["profile_id"]["type"] == "string"
     assert rs["additionalProperties"] is False
 
 
@@ -178,6 +190,10 @@ def test_run_detail_is_facts_plus_declared_faces():
         assert gone not in rd["properties"], gone
     # the declared faces are OPTIONAL keys (the absence law)
     assert "profile_meta" in rd["properties"]
+    # v0.0.12 Task 4 additive re-pin: `profile_id` (the run's OWN bound
+    # profile) is an OPTIONAL READ key — required list unchanged above.
+    assert "profile_id" in rd["properties"]
+    assert rd["properties"]["profile_id"]["type"] == "string"
     steps = rd["properties"]["steps"]
     assert set(steps["properties"]) == {"graph", "reserved_groups"}
     assert "required" not in steps

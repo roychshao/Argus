@@ -129,6 +129,11 @@ def test_demo_corpus_rework_run_counts_two_end_to_end(tmp_path):
     s = Store(out["store"])
     try:
         run_id = "demo-42-r06"            # TEMPLATES[5] == _tpl_rework
+        # v0.0.12 Task 4: the declared graph face rides the run's OWN
+        # binding — bind this run to the demo declaration (the read-plane
+        # precondition; the generator's binding is Task 6) so the wire
+        # channel below resolves.
+        s.record_profile_binding(run_id, demo.DEMO_PROFILE_ID)
         d = run_detail(s, run_id)
         # wire channel 1: the declared graph carries the rollback edge
         edges = d["steps"]["graph"]["edges"]

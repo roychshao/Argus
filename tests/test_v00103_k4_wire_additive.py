@@ -2,12 +2,15 @@
 (+ `steps.reserved_groups`, the K5 carrier) driven by the ON-DISK
 declared TOML profiles. 12/12 全砍 REWRITE (Roy ruling):
 
-  * the registration machinery + runtimes_registry are CUT — the binding
-    is INSTANCE-LEVEL: the FIRST valid declared profile by id, read from
-    $ARGUS_DATA/profiles/*.toml per request (query._declared_profile).
-    NO per-run identification exists anymore: the projector input
-    carries NO identity/fingerprint/methodology field (the structural
-    law — pinned below);
+  * the registration machinery + runtimes_registry are CUT — the
+    declared profiles are read from $ARGUS_DATA/profiles/*.toml.
+    v0.0.12 (run-carries-a-profile, Task 4): the binding is PER-RUN —
+    each run carries the profile id it bound (a `profile_bound` event
+    through the ingest door -> the run_profile_bind table), and
+    run_detail shows the run's OWN bound profile resolved by id
+    against the declarations (NO global first-valid fallback). The
+    projector input carries NO identity/fingerprint/methodology field
+    (the structural law — pinned below);
   * the wire carries FACTS + the declared faces only: methodology /
     recognition / dev_activity / sdd_evidence / verification / relations /
     artifacts / rework / interpretation faces are CUT — absent keys,
@@ -105,9 +108,14 @@ def mk_event(run="r1", seq=0, kind="message", payload=None, eid=None,
     }
 
 
-def post_run(client, run_id, title=None):
-    """Ingest ONE minimal run — plain facts, NO identification marker
-    (the fingerprint plane is CUT; the binding is the on-disk dir)."""
+def post_run(client, run_id, title=None, profile_id=None):
+    """Ingest ONE minimal run — plain facts.
+
+    v0.0.12 (run-carries-a-profile, Task 4): a run shows its declared
+    faces only when BOUND — `profile_id` appends a `profile_bound`
+    event through the SAME door (the collector's binding transport;
+    Task 3 records it). profile_id None == the unbound run (the
+    declared faces stay absent — the sane empty state)."""
     evs = [
         mk_event(run=run_id, seq=0, kind="run_started",
                  payload={"title": title or f"{run_id} rail"},
@@ -118,6 +126,10 @@ def post_run(client, run_id, title=None):
         mk_event(run=run_id, seq=2, kind="run_status",
                  payload={"status": "done"}, ts="2026-12-12T00:00:02+00:00"),
     ]
+    if profile_id is not None:
+        evs.append(mk_event(run=run_id, seq=3, kind="profile_bound",
+                             payload={"profile_id": profile_id},
+                             ts="2026-12-12T00:00:03+00:00"))
     res = client.post("/ingest", json={"events": evs, "origin": "live"})
     assert res.status_code == 200, res.text
     return res.json()
@@ -180,14 +192,17 @@ def _declare(tmp_path, text, name="k4-probe.toml", data=None):
 
 
 def test_declared_v2_profile_opens_the_faces_on_the_wire(client, tmp_path):
-    """(a) WITH a valid declaration on disk: `steps.graph` +
+    """(a) WITH a valid declaration on disk AND the run BOUND to it
+    (v0.0.12 Task 4 per-run binding): `steps.graph` +
     `profile_meta` + `steps.reserved_groups` appear on the wire with the
     right shape — and the whole detail validates against the RE-PINNED
     schema (the cut wire: required [run_id, title, started, stages])."""
     _declare(tmp_path, PROBE_TOML)
-    post_run(client, "k4run")
+    post_run(client, "k4run", profile_id="k4-probe")
     detail = client.get("/api/v1/runs/k4run").json()
     validate("RunDetail", detail)
+    # the additive binding fact rides (v0.0.12 Task 4)
+    assert detail["profile_id"] == "k4-probe"
     # the CUT faces leave ZERO trace on the detail (absence law)
     for gone in ("methodology", "recognition", "dev_activity",
                  "sdd_evidence", "verification", "relations", "artifacts",
@@ -218,7 +233,7 @@ def test_graph_projection_is_json_native_no_tuples(client, tmp_path):
     tuples — the projection emits JSON lists/dicts only (json.dumps
     round-trips the WHOLE detail)."""
     _declare(tmp_path, PROBE_TOML)
-    post_run(client, "k4run")
+    post_run(client, "k4run", profile_id="k4-probe")
     detail = client.get("/api/v1/runs/k4run").json()
     graph = detail["steps"]["graph"]
 
@@ -254,18 +269,20 @@ version = 2
 id = "design"
 label = "Design"
 """, name="k4-nodes-only.toml")
-    post_run(client, "k4run2")
+    post_run(client, "k4run2", profile_id="k4-nodes-only")
     detail = client.get("/api/v1/runs/k4run2").json()
     graph = detail["steps"]["graph"]
     assert graph["nodes"] == [{"id": "design", "label": "Design"}]
     assert "edges" not in graph
 
 
-def test_binding_is_the_first_valid_profile_by_id(client, tmp_path):
-    """The instance-level binding law (Roy 12/11 §23-A3): the wire binds
-    the FIRST valid declared profile by id — deterministic, no per-run
-    identification. An INVALID file never hijacks the binding (it is
-    skipped honestly)."""
+def test_binding_resolves_the_runs_own_profile_by_id(client, tmp_path):
+    """The PER-RUN binding law (v0.0.12 Task 4, replacing the old
+    instance-level FIRST-valid-by-id wire binding): the wire shows the
+    profile THIS run bound — resolved by id from the on-disk
+    declarations — even when another declared profile sorts FIRST by
+    id. An INVALID file never hijacks the resolution (skipped
+    honestly)."""
     _declare(tmp_path, PROBE_TOML.replace('id = "k4-probe"',
                                           'id = "z-probe"'),
              name="z.toml")
@@ -274,12 +291,16 @@ def test_binding_is_the_first_valid_profile_by_id(client, tmp_path):
              name="a.toml")
     (tmp_path / "data" / "profiles" / "broken.toml").write_text(
         "[meta\nversion = 2\n", encoding="utf-8")   # malformed → skipped
+    # the resolution source: valid declarations sorted by meta.id; the
+    # broken file is skipped (never fatal, never hijacks).
     assert [p.meta.id for p in _declared_profiles()] == ["a-probe",
                                                          "z-probe"]
-    assert _declared_profile().meta.id == "a-probe"
-    post_run(client, "k4run3")
+    # the run binds z-probe (NOT the first-by-id a-probe): the wire
+    # shows the run's OWN profile — the Q4 per-run law.
+    post_run(client, "k4run3", profile_id="z-probe")
     detail = client.get("/api/v1/runs/k4run3").json()
-    assert detail["profile_meta"]["id"] == "a-probe"
+    assert detail["profile_id"] == "z-probe"
+    assert detail["profile_meta"]["id"] == "z-probe"
 
 
 # ============================== 2. DARK — no declaration, facts only ==
@@ -372,11 +393,13 @@ def test_no_lifecycle_or_identity_data_on_the_new_faces():
 
 
 def test_the_projector_input_carries_no_identity_field():
-    """The STRUCTURAL law (the task's keep-law): the wire binding reads
-    the on-disk declarations only — _declared_profile takes NO run and
-    NO identity argument (instance-level binding), and query.py imports
-    no identification module (the registry/interpretation plane is
-    CUT; docstrings may NAME the cut, imports may not ride it)."""
+    """The STRUCTURAL law (the task's keep-law): query.py imports no
+    identification module (the registry/interpretation plane is CUT;
+    docstrings may NAME the cut, imports may not ride it), and
+    _declared_profile stays the parameterless declaration-order
+    projection. v0.0.12 Task 4: the WIRE binding moved to the per-run
+    store (run_detail resolves the run's bound id) — the structural
+    pins below are unchanged."""
     import inspect
     assert list(inspect.signature(_declared_profile).parameters) == []
     src = (ROOT / "argus" / "backend" / "query.py").read_text(

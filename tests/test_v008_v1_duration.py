@@ -102,8 +102,16 @@ def mk(run, seq, kind="message", payload=None, ts=None, worker=None):
 
 
 def seed(client, runs):
+    # v0.0.12 (Task 4) 全遮: a run is listed only when BOUND — each
+    # seeded run also carries a `profile_bound` event through the SAME
+    # door (ts = the run's start, ordering key undisturbed), keeping the
+    # duration laws observable. The binding id need not resolve.
     for evs in runs:
-        res = client.post("/ingest", json={"events": evs, "origin": "live"})
+        run_id = evs[0]["trace"]["run_id"]
+        bind = mk(run_id, max(e["seq"] for e in evs) + 1, "profile_bound",
+                  {"profile_id": "v008-bound"}, evs[0]["occurred_at"])
+        res = client.post("/ingest",
+                          json={"events": evs + [bind], "origin": "live"})
         assert res.status_code == 200, res.text
 
 

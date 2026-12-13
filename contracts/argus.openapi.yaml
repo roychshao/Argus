@@ -741,7 +741,11 @@ components:
         amendment 2026-12-01, Roy). OPTIONAL `duration_ms` (v0.0.8
         R3b, owner ruling B): the component face of the ONE
         run-duration law shared with GET /api/v1/stats; absent ==
-        unmeasured, never null/0.
+        unmeasured, never null/0. AMENDMENT v0.0.12
+        (run-carries-a-profile, Task 4, additive): OPTIONAL
+        `profile_id` — the id of the Profile this run BOUND; the run
+        list is 全遮-filtered to bound runs only, so every listed row
+        carries the key. required list unchanged.
       required: [run_id, title, started, stages_done, stages_total, status]
       properties:
         run_id:
@@ -779,11 +783,28 @@ components:
             it, running/open does not). OPTIONAL READ key — an
             unmeasured run OMITS the key entirely (never null, never 0;
             required list unchanged, consumers MUST tolerate absence).
+        profile_id:
+          type: string
+          description: >-
+            AMENDMENT v0.0.12 (run-carries-a-profile, Task 4,
+            OWNER-approved additive): the id of the Profile this run
+            BOUND — the run's OWN binding (the run_profile_bind fact,
+            first-wins; never a global fallback). GET /api/v1/runs is
+            全遮-filtered to bound runs only, so every listed row
+            carries this key. OPTIONAL READ key — required list
+            unchanged; consumers MUST tolerate absence (the absence
+            law: an unbound run never reaches the list, and a binding
+            the source never stated is an absent key, never null).
 
     RunListPage:
       type: object
       additionalProperties: false
-      description: One page of GET /api/v1/runs.
+      description: >-
+        One page of GET /api/v1/runs. v0.0.12 (run-carries-a-profile,
+        Task 4) 全遮 (Roy 12/13): bound runs ONLY — an unbound run is
+        hidden from the list (its events stay in storage; a direct
+        run-detail URL renders a sane empty state, never a fake
+        profile).
       required: [items, next_cursor]
       properties:
         items:
@@ -804,9 +825,18 @@ components:
         TaskContainmentEdge/TaskEvidenceOccurrence; read-time task
         hierarchy, contracts/semantic-pipeline.md §16) + the DECLARED
         profile faces ($ARGUS_DATA/profiles TOML — profile_meta +
-        steps.graph + steps.reserved_groups, the K4/K5 carrier).
-        DARK law: with NO valid declared profile on disk the declared
-        faces are ALL ABSENT and the wire carries facts only. The
+        steps.graph + steps.reserved_groups, the K4/K5 carrier) of the
+        run's OWN BOUND profile. PER-RUN BINDING law (v0.0.12
+        run-carries-a-profile, Task 4, additive): the binding id rides
+        the OPTIONAL `profile_id` key (the run's OWN binding — the
+        run_profile_bind fact; never a global fallback) and the
+        declared faces resolve it against the on-disk declarations. An
+        UNBOUND run shows facts only — the declared faces AND
+        profile_id are ALL absent (a direct URL renders a sane empty
+        state, never a fake profile; iron law: absence means the
+        source never said). A bound id with NO matching on-disk
+        declaration keeps profile_id (the binding is the fact) with
+        the declared faces absent (None==NOT-DECLARED). The
         methodology/recognition/dev_activity/verification/
         verification_hints/relations/artifacts/rework/sdd_evidence
         faces are CUT (Roy 12/12 ruling) — absent keys, never
@@ -944,6 +974,20 @@ components:
                       type: string
         profile_meta:
           $ref: '#/components/schemas/ProfileMeta'
+        profile_id:
+          type: string
+          description: >-
+            AMENDMENT v0.0.12 (run-carries-a-profile, Task 4,
+            OWNER-approved additive): the id of the Profile this run
+            BOUND — the run's OWN binding (the run_profile_bind fact,
+            first-wins; never a global fallback). OPTIONAL READ key —
+            ABSENT == the run never bound a Profile (the source never
+            said — iron law; the declared faces profile_meta/steps are
+            then also absent: a sane empty state, never a fake
+            profile). A bound id that no on-disk declaration matches
+            keeps the id (the binding is the fact) with the declared
+            faces absent. required list unchanged; consumers MUST
+            tolerate absence.
         stages:
           type: array
           items:

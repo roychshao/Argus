@@ -686,6 +686,12 @@ def test_concurrent_list_runs_bounded_during_import_scale_raw_scan(store):
             ev = canonical_event(new_event_id(), run_id=f"t2-run-{r}", seq=s,
                                  occurred_at=f"2026-11-0{r + 1}T00:00:0{s}Z")
             store.put_canonical(ev)
+    # v0.0.12 Task 4 全遮: the list shows only BOUND runs — bind the
+    # seeded runs so the measured read below exercises the real
+    # multi-read path with non-empty items (全遮 must not silence this
+    # concurrency read test).
+    for r in range(5):
+        store.record_profile_binding(f"t2-run-{r}", "t2-prof")
 
     stop = threading.Event()
     errors, waits, written = [], [], []

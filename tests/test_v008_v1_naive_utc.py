@@ -124,9 +124,15 @@ MIXED = [
 
 @pytest.fixture
 def mixed(client):
+    # v0.0.12 (Task 4) 全遮: a run is listed only when BOUND — each
+    # mixed run also carries a `profile_bound` event (ts = the run's
+    # start, so the naive/aware ordering law under test is undisturbed).
     for evs in MIXED:
+        run_id = evs[0]["trace"]["run_id"]
+        bind = mk(run_id, max(e["seq"] for e in evs) + 1, "profile_bound",
+                  {"profile_id": "v008-naive"}, evs[0]["occurred_at"])
         assert client.post("/ingest",
-                           json={"events": evs, "origin": "live"}
+                           json={"events": evs + [bind], "origin": "live"}
                            ).status_code == 200
     return client
 
@@ -186,7 +192,11 @@ def test_ingest_door_accepts_malformed_iso_honestly(store, client):
     must survive it (the read layer's duty, not a rewrite)."""
     bad = [mk("d-banana", 0, "run_started", {}, "banana-not-a-date"),
            mk("d-banana", 1, "run_status", {"status": "done"},
-              "2026-11-01T00:10:00+00:00")]
+              "2026-11-01T00:10:00+00:00"),
+           # v0.0.12 Task 4 全遮: bind the run so it appears in the list
+           # (the duration-absence law below is asserted on the LIST).
+           mk("d-banana", 2, "profile_bound",
+              {"profile_id": "v008-naive"}, "2026-11-01T00:10:00+00:00")]
     res = client.post("/ingest", json={"events": bad, "origin": "live"})
     assert res.status_code == 200                     # leniency pinned
     assert all(r["disposition"] == "accepted"
@@ -228,6 +238,10 @@ def test_store_level_unparseable_end_and_nonstr(client, store):
     put("s-badstart", 0, "run_started", 12345)           # non-str start
     put("s-badstart", 1, "run_status", "2026-11-02T00:10:00+00:00",
         {"status": "done"})
+    # v0.0.12 Task 4 全遮: bind both runs (store level — these fixtures
+    # bypass the HTTP door) so the list face below can see them.
+    store.record_profile_binding("s-badend", "v008-naive")
+    store.record_profile_binding("s-badstart", "v008-naive")
     stats = client.get("/api/v1/stats")
     assert stats.status_code == 200
     dur = stats.json()["duration"]

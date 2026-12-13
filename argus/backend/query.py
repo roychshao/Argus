@@ -10,9 +10,14 @@ remains:
     steps.reserved_groups) projected from the on-disk TOML declarations
     (``argus.backend.profile_files`` carrier, $ARGUS_DATA/profiles/) —
     Roy 12/11 §23-A3:「不再在乎方法論是哪個，只要按 profile 定義把
-    workflow 呈現就好」。The deterministic instance-level binding is the
-    FIRST valid declared profile by id; an empty/missing dir is the
-    EMPTY SET — the declared faces stay absent (目錄缺＝空集);
+    workflow 呈現就好」。v0.0.12 (run-carries-a-profile, Task 4): the
+    binding is PER-RUN — each run carries the profile id it bound
+    (``Store.profile_bound_for``, first-wins through the ingest door),
+    resolved against the declarations; the run list is 全遮-filtered to
+    bound runs (Roy 12/13「全遮」); an UNBOUND run shows facts only —
+    the declared faces stay absent (a direct URL renders a sane empty
+    state, never a fake profile). An empty/missing dir is the EMPTY
+    SET — the declared faces stay absent (目錄缺＝空集);
   * tasks 面 — argus/tasks.py 純事實投影（fact-gated，未砍）;
   * stats 純事件衍面 — totals/duration/window/synthetic_datasets/
     tool_calls_total/by_tool/worker_perf/trends/tokens/missing。
@@ -250,6 +255,15 @@ def _summary_row(store: Store, run_id: str, f: dict | None = None) -> dict:
     dur = _run_duration_ms(f)
     if dur is not None:
         row["duration_ms"] = dur
+    # v0.0.12 (run-carries-a-profile, Task 4, additive OPTIONAL key):
+    # the run's OWN bound profile id (store.profile_bound_for — the
+    # run_profile_bind fact). The list spine is bound_run_ids() — every
+    # listed run carries a binding, so the key rides; the None guard is
+    # the absence law (a binding the source never stated OMITS the key,
+    # never null-fills).
+    pid = store.profile_bound_for(run_id)
+    if pid is not None:
+        row["profile_id"] = pid
     return row
 
 
@@ -294,10 +308,18 @@ def list_runs_page(store: Store, *, runtime: str | None = None,
                    status: str | None = None,
                    limit: int = 25, cursor: dict | None = None) -> dict:
     """GET /api/v1/runs — deterministic keyset pagination (v0.0.3.1 audit A;
-    Store.run_ids order is MIN(occurred_at), run_id tiebreak).
+    the spine order is MIN(occurred_at), run_id tiebreak).
+
+    v0.0.12 (run-carries-a-profile, Task 4) 全遮 (Roy 12/13「全遮」):
+    the spine is ``store.bound_run_ids()`` — the list shows ONLY bound
+    runs; an unbound run is fully hidden (its events stay in storage —
+    a direct run-detail URL renders a sane empty state, never a fake
+    profile). bound_run_ids() keeps the SAME MIN(occurred_at)/run_id
+    order as run_ids() (the canonical inner-join supplies the key), so
+    every downstream law below is unchanged.
 
     R-CURSOR-1: the window is taken over the FULL ordered keyed run list
-    FIRST — key = (run_first_ts, run_id), the run_ids() spine order — then
+    FIRST — key = (run_first_ts, run_id), the bound-spine order — then
     the filters run WITHIN the window, and next_cursor is the LAST KEYED
     entry of the window (not the last returned item). 12/12 全砍：the
     methodology filter is CUT (the interpretation-record face is gone —
@@ -306,7 +328,7 @@ def list_runs_page(store: Store, *, runtime: str | None = None,
     windows by key > cursor; 'offset' mode is the DEPRECATED v0.0.3 wire
     form and windows from an offset into the keyed list (compat kept).
     """
-    keys = store.run_ids()
+    keys = store.bound_run_ids()
     first = store.run_first_ts()
     if cursor is None:
         start = 0
@@ -390,11 +412,15 @@ def _declared_profiles() -> list:
 
 
 def _declared_profile():
-    """THE wire binding (Roy 12/11 §23-A3:「不再在乎方法論是哪個，只要按
-    profile 定義把 workflow 呈現就好」): no per-run identification exists
-    anymore — the deterministic instance-level binding is the FIRST valid
-    declared profile by id. None == nothing declared == the declared
-    faces stay absent (the absence law)."""
+    """The FIRST valid declared profile by id — the deterministic
+    declaration-order projection (Roy 12/11 §23-A3 order law).
+
+    v0.0.12 (run-carries-a-profile, Task 4): NO LONGER the wire binding —
+    ``run_detail`` resolves the run's OWN bound profile
+    (``Store.profile_bound_for``) against ``_declared_profiles()``. This
+    projection remains as the declared-order helper (the structural-law
+    tests pin its no-argument signature); the wire never rides it
+    anymore. None == nothing declared == the EMPTY SET (目錄缺＝空集)."""
     profs = _declared_profiles()
     return profs[0] if profs else None
 
@@ -466,10 +492,15 @@ def run_detail(store: Store, run_id: str) -> dict:
     filtered). 12/12 全砍后的新方向 wire：run facts (title/started/
     stages/status) + the tasks projection (argus/tasks.py, fact-gated) +
     the DECLARED profile faces (profile_meta + steps.graph +
-    steps.reserved_groups) from the on-disk TOML declarations. The
+    steps.reserved_groups) of the run's OWN BOUND profile — v0.0.12
+    (run-carries-a-profile, Task 4): the binding is per-run
+    (store.profile_bound_for), the bound id resolved against the
+    on-disk TOML declarations; NO global fallback. The
     methodology/recognition/verification/sdd_evidence/artifacts/
     relations/rework faces are CUT — absent keys, never null/empty
-    degradation (the absence law)."""
+    degradation (the absence law). An UNBOUND run: pid None -> the
+    declared faces AND profile_id stay absent (a sane empty state for
+    a direct URL — never a crash, never a fake profile; iron law)."""
     f = _facts(store, run_id)
     detail = {
         "run_id": run_id,
@@ -484,10 +515,21 @@ def run_detail(store: Store, run_id: str) -> dict:
     tasks_view = _tasks.derive_tasks(f["events"])
     if tasks_view is not None:
         detail["tasks"] = tasks_view
-    # The DECLARED faces — the new-direction carrier (no registry, no
-    # identification): the steps face rides the declared graph; each key
-    # gates on its own declaration (the absence law).
-    prof = _declared_profile()
+    # The DECLARED faces — the run's OWN bound profile (v0.0.12
+    # run-carries-a-profile, Task 4): the binding is a per-run fact
+    # (the run_profile_bind row the ingest door recorded); the bound id
+    # resolves against the on-disk declarations. Each key still gates on
+    # its own declaration (the absence law): UNBOUND (pid None) -> every
+    # declared face stays absent (None==NOT-DECLARED — the sane empty
+    # state); bound but UNRESOLVED (no matching declaration) -> the
+    # binding fact rides as profile_id, the faces stay absent (nothing
+    # is fabricated — the iron law).
+    pid = store.profile_bound_for(run_id)
+    prof = None
+    if pid is not None:
+        detail["profile_id"] = pid
+        prof = next((p for p in _declared_profiles()
+                     if p.meta.id == pid), None)
     graph = _declared_graph(prof)
     if graph is not None:
         detail["profile_meta"] = _profile_meta(prof)

@@ -320,6 +320,14 @@ def test_bulk_10k_events_all_faces_exact_under_ceiling(client):
         post_ok(client, batch(*events[i:i + CHUNK]))
     ingest_ms = (time.perf_counter() - t_ingest) * 1000
 
+    # v0.0.12 Task 4 全遮: bind bulk1 so it appears in the list (the
+    # duration assertion below reads the LIST face). SEPARATE POST — the
+    # 10_810 event count above is the corpus, not the binding. ts == the
+    # run's max (run_status), so no window/ordering face shifts.
+    post_ok(client, batch(mk("bulk1", 10_810, "profile_bound",
+                             {"profile_id": "v008-edge"},
+                             _ts(T0, 300_000))))
+
     t0 = time.perf_counter()
     body = stats(client)
     stats_ms = (time.perf_counter() - t0) * 1000
@@ -387,11 +395,18 @@ def test_long_running_multiday_buckets_start_day_and_exact_p50_avg(client):
     post_ok(client, batch(
         mk("lr1", 0, "run_started", {}, "2026-11-01T00:30:00+00:00"),
         mk("lr1", 1, "run_status", {"status": "done"},
-           "2026-11-12T00:30:00+00:00")))
+           "2026-11-12T00:30:00+00:00"),
+        # v0.0.12 Task 4 全遮: bind each run (ts = its start, so the
+        # start-day cohort placement is undisturbed) to keep the list
+        # face observable.
+        mk("lr1", 2, "profile_bound", {"profile_id": "v008-edge"},
+           "2026-11-01T00:30:00+00:00")))
     post_ok(client, batch(
         mk("lr2", 0, "run_started", {}, "2026-11-05T10:00:00+00:00"),
         mk("lr2", 1, "run_status", {"status": "failed"},
-           "2026-11-05T12:00:00+00:00")))
+           "2026-11-05T12:00:00+00:00"),
+        mk("lr2", 2, "profile_bound", {"profile_id": "v008-edge"},
+           "2026-11-05T10:00:00+00:00")))
     body = stats(client)
     tr = body["trends"]
     assert tr["granularity"] == "day"
@@ -613,6 +628,10 @@ def test_zero_duration_run_counts_everywhere_it_belongs(client):
     post_ok(client, batch(
         mk("zd1", 0, "run_started", {}, "2026-12-03T09:15:00+00:00"),
         mk("zd1", 1, "run_status", {"status": "done"},
+           "2026-12-03T09:15:00+00:00"),
+        # v0.0.12 Task 4 全遮: bind the run (ts == its single stamp) so
+        # the LIST row below is observable; no window face shifts.
+        mk("zd1", 2, "profile_bound", {"profile_id": "v008-edge"},
            "2026-12-03T09:15:00+00:00")))
     body = stats(client)
     assert body["duration"] == {"avg_ms": 0.0, "p50_ms": 0, "count": 1}
@@ -660,7 +679,12 @@ def test_clock_skew_single_corpus_sweeps_every_face(client):
         ev(4, "worker_status", {"status": "done"},
            "2026-12-01T12:00:15+00:00", worker="w-x"),          # skew: -15s
         ev(5, "run_status", {"status": "done"},
-           "2026-12-01T11:00:00+00:00")))                       # skew: -1h
+           "2026-12-01T11:00:00+00:00"),                     # skew: -1h
+        # v0.0.12 Task 4 全遮: bind the run so the single-item LIST face
+        # below is observable. ts == the start (12:00), within the
+        # existing clock range -> no trends bucket shifts.
+        ev(6, "profile_bound", {"profile_id": "v008-edge"},
+           "2026-12-01T12:00:00+00:00")))
     body = stats(client)
     # per-run duration face:
     assert body["duration"] == {"avg_ms": None, "p50_ms": None,

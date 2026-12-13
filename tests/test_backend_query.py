@@ -1,0 +1,292 @@
+"""Task 4 (run-carries-a-profile, v0.0.12) — the QUERY cut, red-first.
+
+The four brief cases, plus the edges the cut must not break:
+
+  (a) 全遮 (Roy's call): a store with one bound + one unbound run —
+      ``list_runs_page`` returns ONLY the bound run. Unbound runs are
+      hidden from the list; their events stay in storage (the anti-goal:
+      the filter never deletes data — a direct run-detail URL still
+      answers).
+  (b) the bound run's summary carries ``profile_id`` — the run's OWN
+      binding (additive OPTIONAL key, contract amendment v0.0.12).
+  (c) ``run_detail(bound_run)`` shows the bound profile's meta — the
+      run's OWN bound Profile resolved from the on-disk declarations,
+      NOT the global first-valid-by-id fallback (the Q4 law: the Profile
+      a run shows is the one THIS run bound, even when another declared
+      profile sorts first by id).
+  (d) ``run_detail(unbound_run)`` returns a detail with NO profile_meta
+      (absent, not fake) and does NOT raise — the sane empty state for
+      a hand-typed ``#/run/<id>`` of a still-unbound run. Iron law:
+      absence means the source never said; never fabricate a binding.
+
+Edges this file also pins:
+  * a run bound to a profile id that NO on-disk declaration matches
+    (the TOML was deleted/invalid): the binding is a fact the source
+    said -> ``profile_id`` rides; the declared faces stay absent (the
+    declaration is missing — None==NOT-DECLARED law);
+  * the keyset-pagination spine survives the swap to bound_run_ids()
+    (same MIN(occurred_at)/run_id order, bound-only);
+  * the HTTP wire: GET /api/v1/runs lists bound runs only; a direct
+    GET of an unbound (existing) run answers 200 facts-only; a GET of
+    a run that never existed stays 404 run-not-found.
+"""
+import os
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from argus.backend.app import create_app
+from argus.backend.ingest import ingest_events
+from argus.backend.query import list_runs_page, run_detail, run_exists
+from argus.backend.sse import EventBus
+from argus.backend.storage import Store
+from argus.events import new_event_id
+
+
+@pytest.fixture(autouse=True)
+def _isolated_argus_data(tmp_path, monkeypatch):
+    """declared TOML lookups never escape into the repo working dir."""
+    monkeypatch.setenv("ARGUS_DATA", str(tmp_path / "data"))
+
+
+@pytest.fixture
+def store(tmp_path):
+    s = Store(tmp_path / "argus.db")
+    yield s
+    s.close()
+
+
+@pytest.fixture
+def client(store):
+    with TestClient(create_app(store, EventBus())) as c:
+        yield c
+
+
+def _ev(run, seq, kind="message", payload=None, ts=None):
+    """A valid canonical wire event (the ONE door's input shape)."""
+    eid = new_event_id()
+    if payload is None:
+        payload = {"role": "user", "text": f"event {seq}"}
+    return {
+        "event_id": eid,
+        "occurred_at": ts or "2026-12-13T00:00:00+00:00",
+        "source": {"runtime": "t4-carrier", "native_id": f"n-{eid[:8]}",
+                   "native_type": kind, "raw_ref": f"raw://live/{eid}"},
+        "trace": {"run_id": run}, "seq": seq, "kind": kind,
+        "payload": payload,
+    }
+
+
+def _ingest(store, events):
+    status, body = ingest_events(store, {"events": events,
+                                         "origin": "live"})
+    assert status == 200, body
+    return body
+
+
+def _mk_run(store, run_id, *, ts="2026-12-13T00:00:00+00:00",
+             end_ts="2026-12-13T00:00:05+00:00", title=None):
+    """ONE minimal run: run_started + terminal run_status."""
+    _ingest(store, [
+        _ev(run_id, 0, "run_started", {"title": title or f"{run_id} t4"},
+            ts=ts),
+        _ev(run_id, 1, "run_status", {"status": "done"}, ts=end_ts),
+    ])
+
+
+def _bind(store, run_id, profile_id, seq=7,
+          ts="2026-12-13T00:00:07+00:00"):
+    """Bind a run through the ONE door: an accepted profile_bound event
+    records the binding (Task 3's write)."""
+    _ingest(store, [_ev(run_id, seq, "profile_bound",
+                        {"profile_id": profile_id}, ts=ts)])
+
+
+def _declare(text, name):
+    """Store one profile TOML under $ARGUS_DATA/profiles (the carrier)."""
+    d = Path(os.environ["ARGUS_DATA"]) / "profiles"
+    d.mkdir(parents=True, exist_ok=True)
+    (d / name).write_text(text, encoding="utf-8")
+
+
+#: A valid v2 declaration (meta + workflow graph) — the resolver source.
+PROBE_A = """
+[meta]
+version = 2
+id = "aaa-prof"
+stability = "stable"
+display_name = "AAA"
+
+[workflow]
+version = 2
+
+[[workflow.nodes]]
+id = "design"
+label = "Design"
+"""
+
+#: The SECOND declaration — sorts AFTER aaa-prof by meta.id. A run bound
+#: to THIS id must show THIS profile, never the first-by-id fallback.
+PROBE_Z = """
+[meta]
+version = 2
+id = "zzz-prof"
+stability = "stable"
+display_name = "ZZZ"
+description = "the run's own binding"
+
+[workflow]
+version = 2
+
+[[workflow.nodes]]
+id = "implement"
+label = "Implement"
+"""
+
+
+# ============================== (a)+(b) 全遮 list + profile_id ==
+
+
+def test_list_runs_page_hides_unbound_runs_full_screen(store):
+    """(a) 全遮: one bound + one unbound run -> the list returns ONLY
+    the bound run. The unbound run's events stay in storage (the filter
+    hides the VIEW, never the data)."""
+    _mk_run(store, "r-bound")
+    _mk_run(store, "r-unbound")
+    _bind(store, "r-bound", "aaa-prof")
+    page = list_runs_page(store)
+    assert [i["run_id"] for i in page["items"]] == ["r-bound"]
+    # the hidden run is still real: its events remain queryable
+    assert run_exists(store, "r-unbound")
+    assert store.profile_bound_for("r-unbound") is None
+
+
+def test_bound_summary_carries_the_runs_own_profile_id(store):
+    """(b) the bound run's RunSummary carries profile_id — the run's
+    OWN binding (additive OPTIONAL key)."""
+    _mk_run(store, "r-bound")
+    _bind(store, "r-bound", "zzz-prof")
+    item, = list_runs_page(store)["items"]
+    assert item["run_id"] == "r-bound"
+    assert item["profile_id"] == "zzz-prof"
+
+
+# ============================== (c) per-run run_detail ==
+
+
+def test_run_detail_shows_the_runs_own_bound_profile(store):
+    """(c) run_detail(bound_run) shows the bound profile's meta — the
+    run's OWN binding, NOT the global first-valid-by-id: two declared
+    profiles (aaa-prof sorts first), the run bound to zzz-prof -> the
+    wire shows zzz-prof (the Q4 law)."""
+    _declare(PROBE_A, "aaa.toml")
+    _declare(PROBE_Z, "zzz.toml")
+    _mk_run(store, "r-bound")
+    _bind(store, "r-bound", "zzz-prof")
+    d = run_detail(store, "r-bound")
+    assert d["profile_id"] == "zzz-prof"
+    assert d["profile_meta"]["id"] == "zzz-prof"
+    assert d["profile_meta"]["display_name"] == "ZZZ"
+    assert d["profile_meta"]["description"] == "the run's own binding"
+    # the run's OWN declared graph rides (verbatim projection)
+    assert d["steps"]["graph"]["nodes"] == [
+        {"id": "implement", "label": "Implement"}]
+
+
+# ============================== (d) unbound empty state ==
+
+
+def test_run_detail_of_unbound_run_is_a_sane_empty_state(store):
+    """(d) run_detail(unbound_run) does NOT raise and carries NO
+    profile face — even WITH a valid declaration on disk (the old
+    global binding would have shown it; the per-run law must not).
+    Absent, never fake: iron law — the source never said."""
+    _declare(PROBE_A, "aaa.toml")
+    _mk_run(store, "r-unbound")
+    d = run_detail(store, "r-unbound")          # must not raise
+    assert "profile_meta" not in d
+    assert "steps" not in d
+    assert "profile_id" not in d
+    # the facts face stays intact (the run is real, just unbound)
+    assert d["run_id"] == "r-unbound"
+    assert d["title"] == "r-unbound t4"
+    assert d["stages"]
+
+
+# ============================== the unresolved-binding edge ==
+
+
+def test_bound_but_unresolved_profile_keeps_the_binding_fact(store):
+    """A run bound to a profile id NO on-disk declaration matches (the
+    TOML gone/invalid): the binding is a fact the source said ->
+    profile_id rides (list AND detail); the declared faces stay absent
+    (None==NOT-DECLARED — nothing is fabricated)."""
+    _declare(PROBE_A, "aaa.toml")
+    _mk_run(store, "r-ghost")
+    _bind(store, "r-ghost", "ghost-prof")
+    d = run_detail(store, "r-ghost")            # must not raise
+    assert d["profile_id"] == "ghost-prof"      # the binding fact
+    assert "profile_meta" not in d              # no declaration -> no face
+    assert "steps" not in d
+    # the list side: bound (storage join) -> listed, id rides
+    item, = list_runs_page(store)["items"]
+    assert item["run_id"] == "r-ghost"
+    assert item["profile_id"] == "ghost-prof"
+
+
+# ============================== pagination spine sanity ==
+
+
+def test_list_paginates_over_the_bound_spine(store):
+    """The keyset-pagination spine survives the swap to bound_run_ids():
+    same MIN(occurred_at)/run_id order, bound-only, cursor walk lands
+    every bound run exactly once."""
+    _mk_run(store, "r-two", ts="2026-12-13T01:00:00+00:00",
+            end_ts="2026-12-13T01:00:05+00:00")
+    _mk_run(store, "r-one")
+    _bind(store, "r-one", "aaa-prof")
+    _bind(store, "r-two", "aaa-prof", ts="2026-12-13T01:00:07+00:00")
+    _mk_run(store, "r-hidden")                  # unbound: never paged
+    page1 = list_runs_page(store, limit=1)
+    assert [i["run_id"] for i in page1["items"]] == ["r-one"]
+    assert page1["next_cursor"] is not None
+    page2 = list_runs_page(store, limit=1,
+                           cursor=_decode(page1["next_cursor"]))
+    assert [i["run_id"] for i in page2["items"]] == ["r-two"]
+    assert page2["next_cursor"] is None
+
+
+def _decode(cursor):
+    from argus.backend.query import decode_cursor
+    return decode_cursor(cursor)
+
+
+# ============================== the HTTP wire ==
+
+
+def test_http_wire_full_screen_and_unbound_empty_state(client, store):
+    """The wire level: GET /api/v1/runs lists bound runs only; a direct
+    GET of an unbound (existing) run answers 200 facts-only (the sane
+    empty state — never a crash, never a fake profile); a GET of a run
+    that never existed stays 404 run-not-found."""
+    _declare(PROBE_A, "aaa.toml")
+    _mk_run(store, "h-bound")
+    _mk_run(store, "h-unbound")
+    _bind(store, "h-bound", "aaa-prof")
+    res = client.get("/api/v1/runs")
+    assert res.status_code == 200
+    assert [i["run_id"] for i in res.json()["items"]] == ["h-bound"]
+    assert res.json()["items"][0]["profile_id"] == "aaa-prof"
+    # the direct unbound URL: 200, facts only, no profile face
+    d = client.get("/api/v1/runs/h-unbound")
+    assert d.status_code == 200, d.text
+    body = d.json()
+    assert body["run_id"] == "h-unbound"
+    assert "profile_meta" not in body
+    assert "steps" not in body
+    assert "profile_id" not in body
+    # a run that never existed: the standing 404 law
+    gone = client.get("/api/v1/runs/no-such-run")
+    assert gone.status_code == 404
+    assert gone.json()["error"]["code"] == "run-not-found"

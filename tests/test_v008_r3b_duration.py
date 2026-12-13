@@ -127,9 +127,22 @@ def mk_event(run, seq, kind="message", payload=None, ts=None):
 
 
 def seed(client, runs):
-    """One door POST per run — runs is a list of event lists."""
+    """One door POST per run — runs is a list of event lists.
+
+    v0.0.12 (Task 4) 全遮: a run is listed only when BOUND — each
+    seeded run also carries a `profile_bound` event through the SAME
+    door (ts = the run's start, so the MIN(occurred_at) ordering key is
+    undisturbed), keeping the duration laws under test observable on
+    the wire. The binding id need not resolve (these faces test the
+    duration law, not the declared graph)."""
     for evs in runs:
-        res = client.post("/ingest", json={"events": evs, "origin": "live"})
+        run_id = evs[0]["trace"]["run_id"]
+        bind = mk_event(run_id, max(e["seq"] for e in evs) + 1,
+                        kind="profile_bound",
+                        payload={"profile_id": "v008-bound"},
+                        ts=evs[0]["occurred_at"])
+        res = client.post("/ingest",
+                          json={"events": evs + [bind], "origin": "live"})
         assert res.status_code == 200, res.text
 
 

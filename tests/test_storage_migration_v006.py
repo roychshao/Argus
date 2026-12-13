@@ -377,7 +377,14 @@ REDLINE_SENTINELS = {
         # the existing nine-value vocabulary untouched; the event plane
         # re-pin is declared in tests/test_contracts.py). Re-pin hash =
         # sha256sum of the working file at this commit.
-        "3afb8a3d025b672a0ffe548c9ffd3385342fbb82a3d463ddf4cf54cbd6b66a28",
+        # RE-PIN v0.0.12 Task 4 (run-carries-a-profile query cut, this
+        # blade): the ADDITIVE optional `profile_id` on RunSummary +
+        # RunDetail (the run's OWN bound profile; Roy 12/13「加，可動
+        # contract」) + the RunSummary/RunDetail/RunListPage description
+        # amendments (全遮 list law + per-run binding law). required
+        # lists UNCHANGED; the event plane byte-untouched. Re-pin hash =
+        # sha256sum of the working file at this commit.
+        "3f0abbc6a426fc1df60a94ff0912e26ad07935684a15e397c664c3353560c7c1",
 }
 
 #: the pre-v0.0.6 interpretation table, verbatim BASE shape (8 columns,

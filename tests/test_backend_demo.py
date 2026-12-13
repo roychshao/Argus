@@ -260,17 +260,24 @@ def test_stats_carries_no_cut_faces(tmp_path):
 # ------------------------------------------------- the declared profile bind
 
 def test_every_run_binds_the_declared_profile(tmp_path):
-    """「按 profile 定義把 workflow 呈現」: seed installs the demo
-    declaration through the E1 carrier door, and EVERY run's wire detail
-    carries the declared faces — profile_meta + steps.graph +
-    steps.reserved_groups — projected verbatim from the TOML."""
+    """「按 profile 定義把 workflow 呈現」under the v0.0.12 Task 4
+    per-run law: a run's wire detail carries the declared faces of the
+    profile IT bound — profile_meta + steps.graph +
+    steps.reserved_groups + the additive profile_id — projected verbatim
+    from the TOML. This read-plane test binds each demo run through the
+    store's public write face (the door path is pinned by Task 3's
+    tests; the GENERATOR's binding is Task 6) so the projection law
+    stays observable."""
     out = demo.seed(tmp_path / "data", seed_value=42, count=10)
     s = Store(out["store"])
     try:
         run_ids = s.run_ids()
         assert run_ids, "seed produced no runs"
         for run_id in run_ids:
+            s.record_profile_binding(run_id, demo.DEMO_PROFILE_ID)
+        for run_id in run_ids:
             d = run_detail(s, run_id)
+            assert d["profile_id"] == demo.DEMO_PROFILE_ID
             pm = d["profile_meta"]
             assert pm["id"] == demo.DEMO_PROFILE_ID
             assert pm.get("display_name"), "display_name must ride"

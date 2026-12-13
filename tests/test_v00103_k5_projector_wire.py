@@ -3,11 +3,14 @@
 + the §4a view_hints ACTIVATION (the door closes the vocabulary) + the
 dark legs. 12/12 全砍 REWRITE (Roy ruling):
 
-  * the registration machinery + runtimes_registry are CUT — the binding
-    is INSTANCE-LEVEL: the FIRST valid declared profile by id, read from
-    $ARGUS_DATA/profiles/*.toml per request. NO per-run identification
-    rides the wire (the projector input carries NO identity field — the
-    structural law, pinned below);
+  * the registration machinery + runtimes_registry are CUT — the
+    declared profiles are read from $ARGUS_DATA/profiles/*.toml.
+    v0.0.12 (run-carries-a-profile, Task 4): the binding is PER-RUN —
+    each run carries the profile id it bound (a `profile_bound` event
+    through the ingest door -> run_profile_bind), and run_detail shows
+    the run's OWN bound profile (NO global fallback; the projector
+    input still carries NO identity field — the structural law, pinned
+    below);
   * reserved_groups rides INSIDE steps with the declared group names —
     the key gates on its OWN declaration (never null/empty degradation);
     a meta-only declaration projects reserved_groups WITHOUT a graph
@@ -98,8 +101,14 @@ def mk_event(run="r1", seq=0, kind="message", payload=None, eid=None,
     }
 
 
-def post_run(client, run_id):
-    """Ingest ONE minimal run — plain facts, NO identification marker."""
+def post_run(client, run_id, profile_id=None):
+    """Ingest ONE minimal run — plain facts.
+
+    v0.0.12 (run-carries-a-profile, Task 4): a run shows its declared
+    faces only when BOUND — `profile_id` appends a `profile_bound`
+    event through the SAME door (the collector's binding transport;
+    Task 3 records it). profile_id None == the unbound run (the
+    declared faces stay absent — the sane empty state)."""
     evs = [
         mk_event(run=run_id, seq=0, kind="run_started",
                  payload={"title": f"{run_id} rail"},
@@ -110,6 +119,10 @@ def post_run(client, run_id):
         mk_event(run=run_id, seq=2, kind="run_status",
                  payload={"status": "done"}, ts="2026-12-12T00:00:02+00:00"),
     ]
+    if profile_id is not None:
+        evs.append(mk_event(run=run_id, seq=3, kind="profile_bound",
+                             payload={"profile_id": profile_id},
+                             ts="2026-12-12T00:00:03+00:00"))
     res = client.post("/ingest", json={"events": evs, "origin": "live"})
     assert res.status_code == 200, res.text
     return res.json()
@@ -193,11 +206,13 @@ def _v2_profile(pid="k5-probe", **meta_kw):
 
 
 def test_declared_reserved_groups_open_the_key_on_the_wire(client):
-    """(a) WITH a declaration on disk carrying meta.reserved_groups: the
-    key rides INSIDE steps (the rail's data home) with the declared group
-    names — and the whole detail validates against the RE-PINNED schema."""
+    """(a) WITH a declaration on disk carrying meta.reserved_groups AND
+    the run BOUND to it (v0.0.12 Task 4 per-run binding): the
+    key rides INSIDE steps (the rail's data home) with the declared
+    group names — and the whole detail validates against the RE-PINNED
+    schema."""
     _declare(PROBE_TOML)
-    post_run(client, "k5run")
+    post_run(client, "k5run", profile_id="k5-probe")
     detail = client.get("/api/v1/runs/k5run").json()
     validate("RunDetail", detail)
     assert "steps" in detail
@@ -217,7 +232,7 @@ def test_reserved_groups_projection_is_json_native(client):
     """§12 tuple law: the declared slot never rides the wire as a Python
     tuple — _json_native emits a plain list (json round-trips)."""
     _declare(PROBE_TOML)
-    post_run(client, "k5run2")
+    post_run(client, "k5run2", profile_id="k5-probe")
     detail = client.get("/api/v1/runs/k5run2").json()
     rg = detail["steps"]["reserved_groups"]
     assert isinstance(rg, list) and not isinstance(rg, tuple)
@@ -235,7 +250,7 @@ id = "k5-nograph"
 stability = "stable"
 reserved_groups = ["deliverables"]
 """, name="k5-nograph.toml")
-    post_run(client, "k5nosteps")
+    post_run(client, "k5nosteps", profile_id="k5-nograph")
     detail = client.get("/api/v1/runs/k5nosteps").json()
     assert detail["steps"] == {"reserved_groups": ["deliverables"]}
     assert "profile_meta" not in detail
@@ -270,11 +285,15 @@ def test_dark_invalid_declaration_is_skipped_honestly(client):
     assert _declared_profiles() == []     # skipped, never fatal
 
 
-def test_binding_has_no_per_run_key(client):
-    """The structural law: the binding is the on-disk dir scan — the
-    EVENT stream carries no identification field (the projector input
-    has NO identity), and query.py's imports carry no identification
-    module (docstrings may NAME the cut; imports may not ride it)."""
+def test_query_structural_laws_hold_under_per_run_binding(client):
+    """Structural laws, re-pinned under v0.0.12 Task 4 per-run binding:
+    the binding now rides the STORE (a `profile_bound` event -> the
+    run_profile_bind table), and run_detail resolves the run's own id —
+    but query.py STILL imports no identification module (docstrings may
+    NAME the cut; imports may not ride it) and _declared_profile stays
+    the parameterless declaration-order projection. An UNBOUND run
+    shows facts only (the declared faces absent — the sane empty
+    state)."""
     import inspect
     assert list(inspect.signature(_declared_profile).parameters) == []
     src = (ROOT / "argus" / "backend" / "query.py").read_text(
@@ -286,7 +305,7 @@ def test_binding_has_no_per_run_key(client):
         assert gone not in joined, gone
     post_run(client, "plain3")
     detail = client.get("/api/v1/runs/plain3").json()
-    assert "steps" not in detail          # nothing declared: facts only
+    assert "steps" not in detail          # unbound: facts only
 
 
 def test_dark_proof_golden_digest_byte_equal(tmp_path):

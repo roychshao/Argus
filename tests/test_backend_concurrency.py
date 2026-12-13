@@ -32,7 +32,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from argus.backend.app import create_app
-from argus.backend.query import list_runs_page, run_exists
+from argus.backend.query import run_exists
 from argus.backend.sse import EventBus
 from argus.backend.storage import Store
 from argus.events import new_event_id
@@ -170,24 +170,22 @@ def test_concurrent_results_match_single_threaded_walk(client, store):
     errors = _barriered(THREADS, op)
     assert not errors, errors[:5]
 
-    # ground truth via the public query face, single-threaded
-    seen, cursor, n_rows = set(), None, 0
-    while True:
-        page = list_runs_page(store, limit=25, cursor=cursor)
-        for item in page["items"]:
-            rid = item["run_id"]
-            after = None
-            while True:
-                pg = store.canonical_by_run(rid, after_seq=after, limit=500)
-                if not pg:
-                    break
-                for ev in pg:
-                    seen.add(ev["event_id"])
-                    n_rows += 1
-                after = pg[-1]["seq"]
-        if not page["next_cursor"]:
-            break
-        cursor = page["next_cursor"]
+    # ground truth via the STORE's full run spine, single-threaded.
+    # v0.0.12 Task 4: the list face is 全遮-filtered to bound runs by
+    # design, so the no-dup/no-miss replay ground truth is the full
+    # store spine (store.run_ids()), not the filtered list — keeping the
+    # assertion at full strength over EVERY run's events.
+    seen, n_rows = set(), 0
+    for rid in store.run_ids():
+        after = None
+        while True:
+            pg = store.canonical_by_run(rid, after_seq=after, limit=500)
+            if not pg:
+                break
+            for ev in pg:
+                seen.add(ev["event_id"])
+                n_rows += 1
+            after = pg[-1]["seq"]
     # seed wrote RUNS*EVENTS_PER_RUN events; stress added `accepted`.
     assert n_rows >= RUNS * EVENTS_PER_RUN + len(accepted)
     assert len(seen) == n_rows, "duplicate event rows appeared"
@@ -425,6 +423,12 @@ def test_eventual_busy_failure_sanitized_500_and_no_poison_left(tmp_path):
         store._con.execute(f"PRAGMA busy_timeout={FAST_MS}")  # per-conn
         budget_ms = ((storage._BUSY_RETRIES + 1) * FAST_MS
                      + storage._BUSY_RETRIES * storage._BUSY_BACKOFF_S * 1000)
+        # v0.0.12 Task 4 全遮: the list shows only BOUND runs — bind
+        # holder-run up front so the fresh-read assertion below
+        # (`"holder-run" in ids`) tests the poison law, not the by-design
+        # 全遮 filter. run_profile_bind is a SEPARATE table; the pre-insert
+        # does not interfere with the holder's canonical writes.
+        store.record_profile_binding("holder-run", "holder-prof")
         holder = _start_holder(path, budget_ms + 400)
         with TestClient(create_app(store, EventBus()),
                         raise_server_exceptions=False) as client:
