@@ -1865,26 +1865,32 @@ body {
   width: 100%;
   height: auto;
   display: block;
+  overflow: visible;
 }
 
-/* node box: surface fill, border by status */
+/* node box: surface fill, neutral border by default — the STATUS rides
+   the dot + word, not a loud border (Roy: 不要讓虛線框成為主要視覺特徵).
+   A subtle status tint is allowed; unobserved stays quiet-solid. */
 .wf-node-box {
   fill: var(--color-surface);
   stroke: var(--color-border);
-  stroke-width: 1.5;
+  stroke-width: 1;
 }
-.wf-node-done .wf-node-box { stroke: var(--color-success); }
-.wf-node-failed .wf-node-box { stroke: var(--color-error); }
-.wf-node-running .wf-node-box { stroke: var(--color-running); }
+.wf-node-done .wf-node-box { stroke: var(--color-success); stroke-opacity: 0.55; }
+.wf-node-failed .wf-node-box { stroke: var(--color-error); stroke-opacity: 0.6; }
+.wf-node-running .wf-node-box { stroke: var(--color-running); stroke-opacity: 0.6; }
 .wf-node-unknown .wf-node-box { stroke: var(--color-neutral); }
 .wf-node-unobserved .wf-node-box {
-  stroke: var(--color-ink-soft);
-  stroke-dasharray: 4 3;
+  stroke: var(--color-border);
+  stroke-opacity: 0.9;
 }
-/* current node: heavier ring (「當前做到哪裡」) */
+/* current node: the clearest highlight — heavier accent ring + glow
+   (「當前做到哪裡」 must jump out at a glance) */
 .wf-node-current .wf-node-box {
-  stroke-width: 2.5;
-  filter: drop-shadow(0 0 3px rgb(var(--color-accent-rgb) / 0.35));
+  stroke: var(--color-accent);
+  stroke-opacity: 1;
+  stroke-width: 2;
+  filter: drop-shadow(0 0 4px rgb(var(--color-accent-rgb) / 0.4));
 }
 /* emphasized node (declared emphasize slot): accent ring */
 .wf-node-emph .wf-node-box { stroke: var(--color-accent); }
@@ -1901,6 +1907,36 @@ body {
   stroke: var(--color-ink-soft);
   stroke-width: 1.5;
 }
+/* SHAPE channel (Roy: 不要只依靠顏色區分狀態): failed rides an X mark,
+   running rides an outer ring — distinct glyphs, not just a hue swap.
+   The X is painted in the canvas color so it reads on the filled dot. */
+.wf-node-dot-mark {
+  fill: none;
+  stroke: var(--color-canvas);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+.wf-node-dot-ring {
+  fill: none;
+  stroke: var(--color-running);
+  stroke-width: 1.4;
+  stroke-opacity: 0.7;
+}
+
+/* PASS / FAIL edge labels (Roy: PASS/FAIL 應標示在對應的連線附近).
+   Subdued success / warning hues — they annotate the edge, never shout. */
+.wf-edge-label {
+  font-size: 10px;
+  font-weight: 700;
+  font-family: var(--font-mono);
+  letter-spacing: 0.04em;
+  paint-order: stroke;
+  stroke: var(--color-canvas);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+.wf-edge-label-pass { fill: var(--color-success); }
+.wf-edge-label-fail { fill: var(--color-warning); }
 
 /* node text */
 .wf-node-label {
@@ -1915,15 +1951,15 @@ body {
   font-family: var(--font-sans);
 }
 
-/* edges: neutral solid (untraversed) / accent solid (walked) /
-   warning dashed (recovery — exact pair join only) */
+/* edges: neutral solid (untraversed) / prominent accent (walked — the
+   executed path must jump out) / running dashed (recovery) */
 .wf-edge {
   stroke: var(--color-ink-soft);
   stroke-width: 1.5;
 }
 .wf-edge-walked {
   stroke: var(--color-accent);
-  stroke-width: 2;
+  stroke-width: 2.5;
 }
 .wf-edge-recovery {
   stroke: var(--color-running);
@@ -1952,12 +1988,14 @@ body {
    marker + the warning arrowhead. Colors ONLY via tokens.css vars (the
    hex-zero guard in tokens.test.ts scans this file). ---- */
 .wf-edge-rework {
-  stroke: var(--color-ink-soft);
+  stroke: var(--color-warning);
+  stroke-opacity: 0.55;
   stroke-width: 1.5;
   stroke-dasharray: 4 3;
 }
 .wf-edge-rework-active {
   stroke: var(--color-warning);
+  stroke-opacity: 1;
   stroke-width: 2;
   stroke-dasharray: none;
 }

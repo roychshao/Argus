@@ -37,12 +37,13 @@ import {
   UNSPECIFIED_TEXT, progressPct, stepStatusWord, toneClass,
 } from "../wfTerms";
 
-/** Node box geometry (SVG user units). */
-const NODE_W = 176;
-const NODE_H = 64;
-const GAP_X = 72;
-const GAP_Y = 36;
-const PAD = 16;
+/** Node box geometry (SVG user units) — compact, professional workflow
+ *  diagram (Roy: 簡潔、緊湊的矩形節點, not oversized dashboard cards). */
+const NODE_W = 150;
+const NODE_H = 56;
+const GAP_X = 48;
+const GAP_Y = 40;
+const PAD = 20;
 /** The backward (retry/rollback) edge kinds — the ONLY legal backward
  *  edges (spec §3 L2/L4). They NEVER drive the positioning graph: a
  *  backward edge would close a cycle, so the longest-path levels ride
@@ -52,7 +53,6 @@ const BACKWARD_EDGE_KINDS = new Set(["retry", "rollback"]);
 /** Vertical headroom (SVG units) the rework arc dips below the lowest
  *  node row — the viewBox grows so the arc never clips. */
 const REWORK_DIP = 44;
-const REWORK_HEADROOM = REWORK_DIP + 12;
 
 /** Longest-path layering over the declared edges (forward DAG by L2 —
  *  a cycle is impossible at the register door; the fallback append
@@ -95,35 +95,31 @@ export function levelRows(nodes: UiPlanNode[], edges: { from: string; to: string
 
 interface Pos { x: number; y: number; }
 
-/** Position every node: declared nodes by level (columns flow
- *  left→right = dependency direction); observed-only nodes trail in
- *  their own row after the declared levels. */
+/** Left-to-right directed workflow layout.
+ *  The graph shows the DECLARED structure only (observed-only phases are
+ *  not part of the declared workflow). Level = column (execution order,
+ *  left→right); index within a level = vertical stack. A linear flow
+ *  keeps every node on ONE horizontal line. The viewBox hugs the content
+ *  — no dead whitespace; the retry arc's headroom is added only when a
+ *  backward edge actually exists. */
 function layoutNodes(plan: UiPlan): { pos: Map<string, Pos>; width: number; height: number } {
-  const rows = levelRows(plan.nodes, plan.edges);
+  const declared = plan.nodes.filter((n) => n.declared);
+  const rows = levelRows(declared, plan.edges);
   const pos = new Map<string, Pos>();
   rows.forEach((row, level) => {
     row.forEach((id, idx) => {
       pos.set(id, { x: PAD + level * (NODE_W + GAP_X), y: PAD + idx * (NODE_H + GAP_Y) });
     });
   });
-  const observedOnly = plan.nodes.filter((n) => !n.declared);
-  const trailLevel = Math.max(rows.length, 1);
-  observedOnly.forEach((n, i) => {
-    pos.set(n.id, {
-      x: PAD + (i % trailLevel) * (NODE_W + GAP_X),
-      y: PAD + trailLevel * (NODE_H + GAP_Y) + Math.floor(i / trailLevel) * (NODE_H + GAP_Y),
-    });
-  });
-  const levelCount = Math.max(rows.length + (observedOnly.length > 0 ? 1 : 0), 1);
-  const maxPerRow = Math.max(1, ...rows.map((r) => r.length), observedOnly.length > 0 ? 1 : 0);
-  const width = PAD * 2 + levelCount * NODE_W + (levelCount - 1) * GAP_X;
-  // the rework arc dips below the lowest row — grow the viewBox so it
-  // never clips (backward edges declared => headroom).
+
+  const numLevels = Math.max(rows.length, 1);
+  const maxPerLevel = Math.max(1, ...rows.map((r) => r.length));
   const hasBackward = plan.edges.some((e) => BACKWARD_EDGE_KINDS.has(e.kind));
-  const height = PAD * 2 + maxPerRow * NODE_H + (maxPerRow - 1) * GAP_Y
-    + (observedOnly.length > 0 ? NODE_H + GAP_Y : 0)
-    + (hasBackward ? REWORK_HEADROOM : 0);
-  return { pos, width: Math.max(width, NODE_W + PAD * 2), height: Math.max(height, NODE_H + PAD * 2) };
+
+  const width = PAD * 2 + numLevels * NODE_W + (numLevels - 1) * GAP_X;
+  const height = PAD * 2 + maxPerLevel * NODE_H + (maxPerLevel - 1) * GAP_Y
+    + (hasBackward ? REWORK_DIP + 26 : 0);
+  return { pos, width, height };
 }
 
 /** The node's status class (the five-vocab face; off-vocabulary
@@ -242,6 +238,10 @@ export default function WorkflowDag({ plan }: { plan: UiPlan }) {
                   <text x={(sx + tx) / 2} y={dip - 8} textAnchor="middle"
                         className="wf-rework-marker">rework</text>
                 ) : null}
+                {e.on === "fail" && (
+                  <text x={(sx + tx) / 2} y={dip + 16} textAnchor="middle"
+                        className="wf-edge-label wf-edge-label-fail">FAIL</text>
+                )}
               </g>
             );
           }
@@ -255,22 +255,35 @@ export default function WorkflowDag({ plan }: { plan: UiPlan }) {
             : e.on ? "wf-edge wf-edge-walked"
             : "wf-edge";
           const marker = e.on ? "url(#wf-arrow-walked)" : "url(#wf-arrow)";
+          const label = e.on === "pass" ? "PASS"
+            : e.on === "fail" ? "FAIL" : null;
           return (
-            <path key={i} d={d} className={cls} markerEnd={marker}
-                  fill="none">
-              {e.recovery
-                ? <title>recovery observed</title>
-                : e.on && <title>{`on: ${e.on}`}</title>}
-            </path>
+            <g key={i}>
+              <path d={d} className={cls} markerEnd={marker} fill="none">
+                {e.recovery
+                  ? <title>recovery observed</title>
+                  : e.on && <title>{`on: ${e.on}`}</title>}
+              </path>
+              {label && (
+                <text x={mx} y={sy - 8} textAnchor="middle"
+                      className={`wf-edge-label ${e.on === "pass" ? "wf-edge-label-pass" : "wf-edge-label-fail"}`}>
+                  {label}
+                </text>
+              )}
+            </g>
           );
         })}
 
-        {/* nodes: box + status dot + label + status word */}
-        {plan.nodes.map((n) => {
+        {/* nodes: compact box + status marker + label + status word
+            (declared only). The marker carries TWO channels — the dot
+            (hue) AND a shape (X for failed, ring for running, hollow for
+            unobserved) — so the five statuses never ride on color alone. */}
+        {plan.nodes.filter(n => n.declared).map((n) => {
           const p = pos.get(n.id);
           if (!p) return null;
           const isCurrent = n.id === currentId;
-          const cls = `wf-node ${nodeStatusClass(n.status ?? null)}`
+          const status = n.status ?? null;
+          const cls = `wf-node ${nodeStatusClass(status)}`
             + (isCurrent ? " wf-node-current" : "")
             + (n.emphasized ? " wf-node-emph" : "");
           return (
@@ -278,13 +291,20 @@ export default function WorkflowDag({ plan }: { plan: UiPlan }) {
                transform={`translate(${p.x},${p.y})`}
                data-declared={n.declared ? "true" : "false"}
                data-testid={`wf-node-${n.id}`}>
-              <rect width={NODE_W} height={NODE_H} rx={12} className="wf-node-box" />
-              <circle cx={22} cy={24} r={5.5} className="wf-node-dot" />
-              <text x={38} y={29} className="wf-node-label">
+              <rect width={NODE_W} height={NODE_H} rx={10} className="wf-node-box" />
+              <circle cx={20} cy={20} r={5} className="wf-node-dot" />
+              {status === "failed" && (
+                <path d="M 17.6 17.6 L 22.4 22.4 M 22.4 17.6 L 17.6 22.4"
+                      className="wf-node-dot-mark" />
+              )}
+              {status === "running" && (
+                <circle cx={20} cy={20} r={8.5} className="wf-node-dot-ring" />
+              )}
+              <text x={34} y={25} className="wf-node-label">
                 {n.label ?? n.id}
               </text>
-              <text x={22} y={49} className="wf-node-status">
-                {stepStatusWord(n.status ?? "unobserved")}
+              <text x={20} y={43} className="wf-node-status">
+                {stepStatusWord(status ?? "unobserved")}
               </text>
             </g>
           );
