@@ -24,10 +24,9 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { listRuns, type ListRunsParams, type RunSummary } from "../api";
 import { useDatasourceEntries, useDatasourceTab } from "../endpointSync";
 import { fullValueTitle } from "../truncate";
-import RunDetail from "./RunDetail";
 import {
   StatusChip, CopyButton, fmtTime, ErrorPanel, RuntimeChip, Button,
-  Input, Select, Tabs, useViewportWidth, NO_DATASOURCE_TEXT,
+  Input, Select, Tabs, NO_DATASOURCE_TEXT,
 } from "./shared";
 
 const PAGE_SIZE = 25;
@@ -43,22 +42,18 @@ export const RUN_TABLE_COLUMNS = ["Run", "Status", "Runtime", "Duration", "Start
  *  clip mid-word. */
 export const RUN_COL_WIDTHS = [30, 24, 14, 14, 18] as const;
 
-/** >=1280px: master-detail (list + RunDetail panel). Below: route pages. */
-export function runsLayout(width: number): "master-detail" | "list-full" {
-  return width >= 1280 ? "master-detail" : "list-full";
+/** The run detail is a standalone page (#/run/:id) — the list never shows
+ *  an inline detail panel. v0.0.12 Q2: the >=1280 master-detail split is
+ *  CUT; clicking/Enter a row always navigates the deep link. */
+export function runsLayout(_width: number): "list-full" {
+  return "list-full";
 }
 
-/** Selected-row class: the .row-selected utility (accent-soft + inset
- *  rail) applies ONLY in master-detail and ONLY to the matching row. */
-export function selectedRowClass(selectedId: string | null, runId: string, masterDetail: boolean): string {
-  return masterDetail && selectedId === runId ? " row-selected" : "";
-}
-
-/** Row activation (click/Enter): select in place, or navigate the existing
- *  deep link (encodeURIComponent kept byte-compatible with the old hrefs). */
-export function openRunAction(masterDetail: boolean, runId: string):
-  { kind: "select" } | { kind: "navigate"; hash: string } {
-  return masterDetail ? { kind: "select" } : { kind: "navigate", hash: `#/run/${encodeURIComponent(runId)}` };
+/** Row activation (click/Enter): always navigate the existing deep link
+ *  (encodeURIComponent kept byte-compatible with the old hrefs). */
+export function openRunAction(_masterDetail: boolean, runId: string):
+  { kind: "navigate"; hash: string } {
+  return { kind: "navigate", hash: `#/run/${encodeURIComponent(runId)}` };
 }
 
 /** avg/whole ms -> readable span (the ONE shared formatter — the old
@@ -135,12 +130,6 @@ export function emptyStateKind(opts: {
   return "rows";
 }
 
-/** Right pane of the >=1280 master-detail: guidance until a row is
- *  picked — the column is NEVER blank (brief §3). */
-export function detailPaneMode(selectedId: string | null): "guidance" | "detail" {
-  return selectedId ? "detail" : "guidance";
-}
-
 /** The pagehead counter phrase — the count AFTER search over the loaded
  *  rows, never the server total (never claims rows that are not shown). */
 export function inViewLabel(n: number): string {
@@ -210,22 +199,6 @@ function FilterChip({ kind, summary, active, children }:
   );
 }
 
-// The anchor's guidance panel (mock-runs right pane, unselected): centered
-// face — the column is never blank and the copy claims nothing about data.
-function GuidancePanel() {
-  return (
-    <div className="flex flex-col items-center justify-center text-center min-h-[420px] p-4"
-         data-testid="guidance-panel">
-      <div className="card flex items-center justify-center w-11 h-11 text-xl text-ink-soft" aria-hidden>
-        ↗
-      </div>
-      <div className="mt-3 font-semibold text-ink">Select a run</div>
-      <p className="ds-small mt-1">its summary, workflow and tasks appear here.</p>
-      <p className="ds-small mt-1">Shortcut: Enter on a focused row.</p>
-    </div>
-  );
-}
-
 export default function RunsList({ invalidateSignal, datasourceEndpoint }:
 { invalidateSignal?: number; datasourceEndpoint?: string }) {
   // v0.0.6.1: the snapshot reloads exactly when the ACTIVE endpoint string
@@ -290,14 +263,12 @@ export default function RunsList({ invalidateSignal, datasourceEndpoint }:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [invalidateSignal]);
 
-  // --- T4 shell/selection state (view-only; the machine above untouched) --
-  const masterDetail = runsLayout(useViewportWidth()) === "master-detail";
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-
+  // v0.0.12 Q2: the run detail is a standalone page (#/run/:id) — no inline
+  // selection / right-pane. Clicking or pressing Enter on a row always
+  // navigates the deep link.
   const onOpen = (runId: string) => {
-    const action = openRunAction(masterDetail, runId);
-    if (action.kind === "select") setSelectedId(runId);
-    else window.location.hash = action.hash;
+    const action = openRunAction(false, runId);
+    window.location.hash = action.hash;
   };
 
   const clearFilters = () => {
@@ -390,7 +361,7 @@ export default function RunsList({ invalidateSignal, datasourceEndpoint }:
       {(emptyState === "rows") && (
         <table id="runs-list" className="runs-table">
           <caption className="sr-only">
-            Argus run list; {masterDetail ? "select a row to see details in the right pane" : "press Enter or click to open details"}.
+            Argus run list; press Enter or click to open the run detail page.
           </caption>
           <TableHead />
           <tbody aria-busy={loading}>
@@ -401,7 +372,6 @@ export default function RunsList({ invalidateSignal, datasourceEndpoint }:
               // the em-dash + pointer otherwise (never a client-side
               // derivation).
               const m = runTableCells(r);
-              const selected = masterDetail && selectedId === m.runId;
               // v0.0.4.1 T1 (Roy ruling) row typography: Run column title =
               // .clamp-2 (two lines, full value on title), run_id / chips =
               // .truncate-1 single line (full value on title + CopyButton).
@@ -409,7 +379,7 @@ export default function RunsList({ invalidateSignal, datasourceEndpoint }:
                 <tr
                   key={m.runId}
                   tabIndex={0}
-                  className={`runs-row${selectedRowClass(selectedId, m.runId, masterDetail)}`}
+                  className="runs-row"
                   onClick={() => onOpen(m.runId)}
                   onKeyDown={(e) => {
                     if (e.key === "Enter") { e.preventDefault(); onOpen(m.runId); }
@@ -420,7 +390,6 @@ export default function RunsList({ invalidateSignal, datasourceEndpoint }:
                           title={fullValueTitle(m.hasTitle ? r.title : null)}>
                       {m.objective}
                     </span>
-                    {selected && <span className="sr-only">Selected — details in the right pane</span>}
                     <div className="mt-1.5 flex items-center gap-x-2 text-xs text-ink-soft min-w-0">
                       <span className="font-mono truncate-1" title={m.runId}>{m.runId}</span>
                       <CopyButton text={m.runId} />
@@ -459,24 +428,5 @@ export default function RunsList({ invalidateSignal, datasourceEndpoint }:
     </div>
   );
 
-  if (!masterDetail) return explorer;
-
-  // >=1280px (R3 anchor parity): the mock's 12-col grid — list span 8,
-  // right pane span 4 (guidance until picked, then the SAME RunDetail
-  // component — no second implementation). The <1280 deep-link route
-  // pages are untouched.
-  return (
-    <div className="ds-grid items-start">
-      <div className="col-span-8 min-w-0">{explorer}</div>
-      <aside className="card card-raised detail-panel col-span-4 min-w-0 p-3"
-             aria-label="Run details for the selected row"
-             data-testid="runs-detail-pane">
-        {detailPaneMode(selectedId) === "detail" ? (
-          <RunDetail key={selectedId!} runId={selectedId!} invalidateSignal={invalidateSignal} datasourceEndpoint={datasourceEndpoint} />
-        ) : (
-          <GuidancePanel />
-        )}
-      </aside>
-    </div>
-  );
+  return explorer;
 }

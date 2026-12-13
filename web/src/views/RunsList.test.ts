@@ -7,10 +7,10 @@
 // master-detail layout maps.
 import { describe, expect, it } from "vitest";
 import {
-  RUN_TABLE_COLUMNS, RUN_COL_WIDTHS, runsLayout, selectedRowClass,
+  RUN_TABLE_COLUMNS, RUN_COL_WIDTHS, runsLayout,
   openRunAction, runTableCells, fmtDuration, durationCellText,
   DURATION_CELL_TITLE, visibleRuns, hasActiveNarrowing, NO_RUNS_COPY,
-  NO_MATCH_COPY, emptyStateKind, detailPaneMode, inViewLabel,
+  NO_MATCH_COPY, emptyStateKind, inViewLabel,
 } from "./RunsList";
 import type { RunSummary } from "../api";
 
@@ -138,23 +138,16 @@ describe("empty-state machine", () => {
   });
 });
 
-describe("master-detail maps", () => {
-  it("layout breaks at 1280", () => {
+describe("run detail is a standalone page (v0.0.12 Q2: master-detail CUT)", () => {
+  it("layout is always list-full (no inline detail panel at any width)", () => {
+    expect(runsLayout(768)).toBe("list-full");
     expect(runsLayout(1279)).toBe("list-full");
-    expect(runsLayout(1280)).toBe("master-detail");
+    expect(runsLayout(1280)).toBe("list-full");
+    expect(runsLayout(1920)).toBe("list-full");
   });
-  it("row selection class rides master-detail only", () => {
-    expect(selectedRowClass("a", "a", true)).toBe(" row-selected");
-    expect(selectedRowClass("a", "a", false)).toBe("");
-    expect(selectedRowClass(null, "a", true)).toBe("");
-  });
-  it("open action: select in place vs deep-link navigate (encodeURIComponent kept)", () => {
-    expect(openRunAction(true, "r 1")).toEqual({ kind: "select" });
+  it("row activation always navigates the deep link (encodeURIComponent kept)", () => {
     expect(openRunAction(false, "r 1")).toEqual({ kind: "navigate", hash: "#/run/r%201" });
-  });
-  it("detail pane: guidance until picked, then detail", () => {
-    expect(detailPaneMode(null)).toBe("guidance");
-    expect(detailPaneMode("x")).toBe("detail");
+    expect(openRunAction(true, "r-2")).toEqual({ kind: "navigate", hash: "#/run/r-2" });
   });
   it("in-view label counts the LOADED view, never the server total", () => {
     expect(inViewLabel(7)).toBe("7 in view");

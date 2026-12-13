@@ -175,8 +175,8 @@ describe("view wiring (decision 3 in each view)", () => {
       expect(src).toMatch(/useDatasourceEntries\((datasourceEndpoint|endpoint)\)/);
     });
   }
-  it("RunsList threads the endpoint into its master-detail RunDetail", () => {
-    expect(read("views/RunsList.tsx")).toMatch(/<RunDetail[^>]*datasourceEndpoint=/);
+  it("App threads the endpoint into the RunDetail route page (standalone run detail)", () => {
+    expect(read("App.tsx")).toMatch(/<RunDetail[^>]*datasourceEndpoint=/);
   });
 });
 

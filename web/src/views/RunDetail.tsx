@@ -221,6 +221,11 @@ export default function RunDetail({ datasourceEndpoint, runId, invalidateSignal 
     <div className="rd-root p-4 flex flex-col gap-4" data-testid="run-detail">
       {/* zone 1 — Run Overview */}
       <header className="rd-overview">
+        <a href="#/runs"
+           className="inline-flex items-center gap-1 text-sm text-ink-soft hover:text-ink"
+           style={{ marginBottom: "0.4rem" }}>
+          ← Runs
+        </a>
         <h1 className="text-xl font-semibold truncate-1 max-w-[560px]"
             title={detail.title ?? undefined}>
           {detail.title ?? "Untitled"}
