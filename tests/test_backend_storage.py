@@ -247,6 +247,24 @@ def test_record_profile_binding_then_profile_bound_for(store):
     assert store.profile_bound_for("run-never-bound") is None
 
 
+def test_record_worker_binding_then_inner_profile_for(store):
+    # (a) the worker write face records, the read face answers — verbatim
+    store.record_worker_binding("w-1", "01909b9c-0000-7000-8000-000000000002")
+    assert store.inner_profile_for("w-1") == \
+        "01909b9c-0000-7000-8000-000000000002"
+    # iron law: absence means the source never said — an unbound worker reads
+    # None, never a fabricated value
+    assert store.inner_profile_for("w-never-bound") is None
+
+
+def test_worker_binding_first_wins(store):
+    # (b) first-wins binding law at the worker face: a second, DIFFERENT
+    # binding for the same worker is accepted (no error) but never applied.
+    store.record_worker_binding("w-2", "profile-first")
+    store.record_worker_binding("w-2", "profile-second")
+    assert store.inner_profile_for("w-2") == "profile-first"
+
+
 def test_profile_binding_first_wins_and_source_has_no_update_or_delete(store):
     # (b) first-wins binding law: a second, DIFFERENT binding for the same
     # run is accepted (no error) but never applied — the FIRST stays.

@@ -187,6 +187,12 @@ _DDL = (
         profile_id TEXT NOT NULL
     )
     """,
+    """
+    CREATE TABLE IF NOT EXISTS worker_profile_bind (
+        worker_id  TEXT PRIMARY KEY,
+        profile_id TEXT NOT NULL
+    )
+    """,
 )
 
 
@@ -538,6 +544,29 @@ class Store:
         rows = self._read(
             "SELECT profile_id FROM run_profile_bind WHERE run_id = ?",
             (run_id,))
+        return rows[0][0] if rows else None
+
+    def record_worker_binding(self, worker_id: str, profile_id: str) -> None:
+        """First-wins at the worker face: a worker binds at most one inner
+        Profile. INSERT OR IGNORE — a second, DIFFERENT binding is accepted
+        silently and never applied; the first arrival stays. Append-shaped
+        write; the store's no-UPDATE/no-DELETE red line holds."""
+        def op():
+            with self._lock:
+                self._con.execute(
+                    "INSERT OR IGNORE INTO worker_profile_bind (worker_id,"
+                    " profile_id) VALUES (?, ?)",
+                    (worker_id, profile_id),
+                )
+                self._con.commit()
+        self._retry_on_busy(op)
+
+    def inner_profile_for(self, worker_id: str) -> str | None:
+        """The inner Profile id this worker bound, or None — absence means
+        the source never said (iron law); no value is ever fabricated."""
+        rows = self._read(
+            "SELECT profile_id FROM worker_profile_bind WHERE worker_id = ?",
+            (worker_id,))
         return rows[0][0] if rows else None
 
     # --------------------------------------------------- interpretation store
