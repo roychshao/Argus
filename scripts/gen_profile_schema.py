@@ -1,56 +1,61 @@
 #!/usr/bin/env python3
-"""K6（Profile-Spec §9-K6／§6.1 REV2.2／§13.3）：FIELD_DOMAINS → JSON Schema
-機器投影器。
+"""K6 (Profile-Spec §9-K6 / §6.1 REV2.2 / §13.3): FIELD_DOMAINS → JSON Schema
+machine projector.
 
-只讀 ``argus/profiles/domains.py`` —— ``FIELD_DOMAINS``（唯一源）＋
-``V1_LEGACY_*`` frozensets＋``NAME64`` lexeme 常數。**不讀**
-``_ROW_SLOTS``／``_REGEX_SLOTS`` 或任何第二張值域表（§6.1 同源律：
-生成鏈的每個下游——lint、schema、prompt——的唯一輸入都是
-FIELD_DOMAINS 本體）。輸出 ``docs/schema/profile-spec-v1.json``
-（JSON Schema draft 2020-12）。
+Reads ONLY ``argus/profiles/domains.py`` — ``FIELD_DOMAINS`` (the single
+source) + the ``V1_LEGACY_*`` frozensets + the ``NAME64`` lexeme constant.
+Does NOT read ``_ROW_SLOTS``/``_REGEX_SLOTS`` or any second value-domain
+table (§6.1 single-source law: the single input of every downstream in the
+generation chain — lint, schema, prompt — is FIELD_DOMAINS itself). Outputs
+``docs/schema/profile-spec-v1.json`` (JSON Schema draft 2020-12).
 
-投影規則（每條 field-spec，§6.1 型別系統）：
+Projection rules (per field-spec, §6.1 type system):
 
   str        → {"type":"string", "pattern":<format>, "maxLength":<max_len>}
-               （鍵缺席＝該約束不投影）
-  int        → {"type":"integer", minimum/maximum 自 bounds（None＝無界→省略）}
-  bool       → {"type":"boolean"}（無第三態：unknown＝鍵缺席）
-  enum       → {"type":"string", "enum":[...逐條列值...]}（不引外部表）
-  ref        → {"type":"string", "x-ref-targets":[...]}——值為
-               ``<kind>:<id>``；kind∈targets 與存在性（V3）是**載入器**
-               職責，schema 只帶註記、不以 pattern 強制（docs 資產零 wire）
-  node-name  → {"type":"string", "pattern":NAME64}（裸形 lexeme；
-               ``node:`` 前綴永不匹配）
-  prose      → {"type":"string", "maxLength":<max_len>}——plane=display，
-               裸 prose 永不 pattern-matched；list 的 item spec 若帶
-               format（approved_by／DPROSE）則投影到 item——與載入器
-               ``_v2_item_spec`` 的 carry 規則同構
-  list<T>    → {"type":"array", "items":<item 投影>, "maxItems":<max_items>}
+               (an absent key = that constraint is not projected)
+  int        → {"type":"integer", minimum/maximum from bounds (None=unbounded→omit)}
+  bool       → {"type":"boolean"} (no third state: unknown = key absent)
+  enum       → {"type":"string", "enum":[...values listed one by one...]} (no external table)
+  ref        → {"type":"string", "x-ref-targets":[...]} — the value is
+               ``<kind>:<id>``; kind∈targets and existence (V3) are the
+               LOADER's job; the schema only carries an annotation, not a
+               pattern enforcement (docs asset, zero wire)
+  node-name  → {"type":"string", "pattern":NAME64} (bare lexeme; the
+               ``node:`` prefix never matches)
+  prose      → {"type":"string", "maxLength":<max_len>} — plane=display,
+               bare prose is never pattern-matched; if a list's item spec
+               carries a format (approved_by / DPROSE) it is projected onto
+               the item — isomorphic to the loader's ``_v2_item_spec`` carry
+               rule
+  list<T>    → {"type":"array", "items":<item projection>, "maxItems":<max_items>}
   table<T>   → {"type":"object", "properties":{...}, "additionalProperties":false}
 
-presence（與 value_domain 正交，row-local）：
+presence (orthogonal to value_domain, row-local):
 
-  required           → 父層 ``required`` 陣列
-  optional           → 不進 required（鍵缺席＝unspecified，合法，§13.2）
-  conditional-on:<p> → 不進 required（關係制約＝載入器面，RC4 雙向）；
-                       投影為 ``x-conditional-on`` 註記供 forge prompt 引用
+  required           → the parent ``required`` array
+  optional           → not in required (absent key = unspecified, legal, §13.2)
+  conditional-on:<p> → not in required (a relational constraint = the loader
+                       surface, RC4 bidirectional); projected as an
+                       ``x-conditional-on`` annotation for the forge prompt to
+                       reference
 
-TOML↔JSON 映射表（§6.1 line 61）寫進 schema 頂部 ``x-toml-mapping``：
-array-of-tables→rows、鍵缺席→unspecified。v1 legacy 槽
-（V1_LEGACY_WORKFLOW_SLOTS／V1_LEGACY_META_SLOTS）在 v2 檔禁用——
-block 層 ``additionalProperties:false`` 執行；``x-v1-legacy-forbidden``
-列出它們供 prompt 引用。
+The TOML↔JSON mapping table (§6.1 line 61) is written into the schema top as
+``x-toml-mapping``: array-of-tables→rows, absent key→unspecified. The v1 legacy
+slots (V1_LEGACY_WORKFLOW_SLOTS / V1_LEGACY_META_SLOTS) are forbidden in v2
+files — enforced at the block level by ``additionalProperties:false``;
+``x-v1-legacy-forbidden`` lists them for the prompt to reference.
 
-槽的 ARITY（array-of-tables vs inline table）是 TOML 載具**結構**——
-不帶任何值域資料；下面每個 type/enum/format/bound 全部來自
-FIELD_DOMAINS。ARITY 與載入器的 TOML 形狀一致（``profile_files`` 的
-row 槽處理＋``_lint_v2_declarations`` 的 inline-table 處理），並依
-§9-K6 任務簡報逐條列於此。
+A slot's ARITY (array-of-tables vs inline table) is the TOML carrier
+STRUCTURE — it carries no value-domain data; every type/enum/format/bound
+below comes from FIELD_DOMAINS. The ARITY matches the loader's TOML shape (the
+row-slot handling in ``profile_files`` + the inline-table handling in
+``_lint_v2_declarations``), listed one by one here per the §9-K6 task brief.
 
-等值釘（§6.1:67-70，tests/test_v00103_k6_schema.py）：(a) v2 門的槽／欄
-＝FIELD_DOMAINS 投影；(b) 生成 schema 的 required/enum/pattern 全集＝
-FIELD_DOMAINS 逐條投影；(c) forge prompt 的值域字串＝schema 同欄。
-schema 是 docs 資產：**零 wire、零 openapi、零 RE-PIN**。
+Equality pins (§6.1:67-70, tests/test_v00103_k6_schema.py): (a) the v2 door's
+slots/fields == the FIELD_DOMAINS projection; (b) the generated schema's
+required/enum/pattern full set == the FIELD_DOMAINS per-item projection;
+(c) the forge prompt's value-domain strings == the schema's same fields. The
+schema is a docs asset: **zero wire, zero openapi, zero RE-PIN**.
 """
 from __future__ import annotations
 
@@ -67,8 +72,9 @@ OUT_PATH = ROOT / "docs" / "schema" / "profile-spec-v1.json"
 
 
 def _load_domains():
-    """按路徑載入 domains.py——生成器直接讀唯一源檔案本體（無套件副作用；
-    domains.py 是 stdlib-only 葉，K3 的 AST 釘 untouched）。"""
+    """Load domains.py by path — the generator reads the single-source file
+    body directly (no package side effects; domains.py is a stdlib-only leaf,
+    K3's AST pin untouched)."""
     spec = importlib.util.spec_from_file_location(
         "_argus_profiles_domains_single_source", DOMAINS_PATH)
     mod = importlib.util.module_from_spec(spec)
@@ -78,35 +84,34 @@ def _load_domains():
 
 _D = _load_domains()
 
-#: 唯一源——本腳本只從這條表長出一切值域（§6.1 同源律）。
+#: The single source — this script grows every value domain from this one table
+#: only (§6.1 single-source law).
 FIELD_DOMAINS = _D.FIELD_DOMAINS
 NAME64 = _D.NAME64
 V1_LEGACY_WORKFLOW_SLOTS = _D.V1_LEGACY_WORKFLOW_SLOTS
 V1_LEGACY_META_SLOTS = _D.V1_LEGACY_META_SLOTS
 
-#: array-of-tables 槽（TOML ``[[block.row]]``→rows）——**結構**標記，非值域
-#: 表（見 module docstring 的 ARITY 條款）。不在這裡的嵌套槽＝inline table。
+#: array-of-tables slots (TOML ``[[block.row]]``→rows) — a STRUCTURE marker, not
+#: a value-domain table (see the ARITY clause in the module docstring). Nested
+#: slots not here = inline table.
 _ARRAY_OF_TABLES = frozenset({
     ("meta", "view_hints"),
-    ("workflow", "nodes"),
-    ("workflow", "edges"),
-    ("workflow", "artifacts"),
-    ("workflow", "quality"),
-    ("workflow", "checks"),
-    ("workflow", "roles"),
+    ("workflow", "nodes"), ("workflow", "edges"), ("workflow", "artifacts"),
+    ("workflow", "quality"), ("workflow", "checks"), ("workflow", "roles"),
 })
 
 
 def _is_field_spec(value) -> bool:
-    """field-spec ＝帶 ``type`` 鍵的 Mapping（MappingProxyType）；嵌套槽
-    （row fields／inline-table fields）是無 ``type`` 鍵的 plain dict。"""
+    """A field-spec = a Mapping (MappingProxyType) carrying a ``type`` key;
+    nested slots (row fields / inline-table fields) are plain dicts without a
+    ``type`` key."""
     return isinstance(value, (Mapping, MappingProxyType)) and "type" in value
 
 
-# ------------------------------------------------------------- 投影核心 ---
+# ------------------------------------------------------------- projection core ---
 
 def _field(spec: Mapping) -> dict:
-    """一條 field-spec → JSON Schema  fragment（＋x- 註記）。"""
+    """One field-spec → a JSON Schema fragment (+ x- annotations)."""
     t = spec["type"]
     if t == "str":
         frag: dict = {"type": "string"}
@@ -124,25 +129,29 @@ def _field(spec: Mapping) -> dict:
     elif t == "bool":
         frag = {"type": "boolean"}
     elif t == "enum":
-        # 逐條列值（§6.1：enum 不引外部表——表本身就是逐條列出的）
+        # values listed one by one (§6.1: an enum does not reference an external
+        # table — the table itself lists them one by one)
         frag = {"type": "string", "enum": list(spec["values"])}
     elif t == "ref":
-        # 值＝``<kind>:<id>``；kind∈targets＋存在性是載入器律（V3/§3.0），
-        # schema 帶 x-ref-targets 註記、不強制 pattern（docs 資產零 wire）。
+        # value = ``<kind>:<id>``; kind∈targets + existence are loader laws
+        # (V3/§3.0); the schema carries an x-ref-targets annotation, does not
+        # enforce a pattern (docs asset, zero wire).
         frag = {"type": "string", "x-ref-targets": list(spec["targets"])}
     elif t == "node-name":
-        # NAME64 lexeme 律（§6.1 型別系統）：表若帶 format 必須同於 NAME64，
-        # 否則＝表漂移，生成器紅（loud，不靜默）。
+        # NAME64 lexeme law (§6.1 type system): if the table carries a format it
+        # must equal NAME64, otherwise = table drift, the generator reds (loud,
+        # not silent).
         fmt = spec.get("format", NAME64)
         if fmt != NAME64:
             raise ValueError(
-                f"node-name spec 帶了非 NAME64 的 format {fmt!r}——"
-                "lexeme 律同源於 domains.py，漂移即停")
+                f"node-name spec carries a non-NAME64 format {fmt!r} — the "
+                "lexeme law is single-sourced from domains.py; drift stops")
         frag = {"type": "string", "pattern": NAME64}
     elif t == "prose":
-        # plane=display：裸 prose 不帶 format（永不 pattern-matched）。
-        # list item spec 帶 format 時（approved_by／DPROSE）投影到
-        # item——與載入器 _v2_item_spec 的 carry 規則同構（見 _item）。
+        # plane=display: bare prose carries no format (never pattern-matched).
+        # When a list item spec carries a format (approved_by / DPROSE) it is
+        # projected onto the item — isomorphic to the loader's _v2_item_spec
+        # carry rule (see _item).
         frag = {"type": "string"}
         if "format" in spec:
             frag["pattern"] = spec["format"]
@@ -155,15 +164,16 @@ def _field(spec: Mapping) -> dict:
     elif t == "table":
         frag = _object(spec["fields"])
     else:
-        raise ValueError(f"未知 field type {t!r}——domains.py spec 錯誤，"
-                         "生成器不猜")
+        raise ValueError(f"unknown field type {t!r} — a domains.py spec error; "
+                         "the generator does not guess")
     return frag
 
 
 def _item(spec: Mapping) -> dict:
-    """list<T> 的 per-item 投影——與載入器 ``_v2_item_spec`` 的 carry 規則
-    **逐鍵同構**（format/targets/max_len 隨到 item；item_max_len→item 的
-    max_len），所以 schema 的 item 值域＝＝載入器的 item 值域，同出一表。"""
+    """The per-item projection of list<T> — **key-for-key isomorphic** to the
+    loader's ``_v2_item_spec`` carry rule (format/targets/max_len follow to the
+    item; item_max_len→the item's max_len), so the schema's item value domain ==
+    the loader's item value domain, both from the one table."""
     item = {"type": spec["items"]}
     for key in ("format", "targets", "max_len"):
         if key in spec:
@@ -174,9 +184,10 @@ def _item(spec: Mapping) -> dict:
 
 
 def _object(field_specs: Mapping) -> dict:
-    """一層物件（row／inline table／table<T> 欄位／block）→ object schema：
-    properties 逐條投影＋required 陣列＋additionalProperties:false（封閉
-    鍵——v1 legacy 槽由此禁止，L9 declaration binary 同由此封死）。"""
+    """One object level (row / inline table / table<T> fields / block) → an
+    object schema: properties projected one by one + a required array +
+    additionalProperties:false (closed keys — the v1 legacy slots are forbidden
+    here, and L9's declaration binary is sealed here too)."""
     props: dict = {}
     required: list = []
     for name, spec in field_specs.items():
@@ -185,20 +196,21 @@ def _object(field_specs: Mapping) -> dict:
         if pres == "required":
             required.append(name)
         elif pres.startswith("conditional-on:"):
-            # 關係制約（載入器面，RC4 雙向）——不是 presence；註記供
-            # forge prompt 引用（§6.1 presence modifiers）。
+            # A relational constraint (loader surface, RC4 bidirectional) — not a
+            # presence; the annotation is for the forge prompt to reference
+            # (§6.1 presence modifiers).
             frag["x-conditional-on"] = pres[len("conditional-on:"):]
-        # optional → 不加任何鍵： absent key == unspecified, legal（§13.2）
+        # optional → add no key: absent key == unspecified, legal (§13.2)
         props[name] = frag
     return {"type": "object", "properties": props, "required": required,
             "additionalProperties": False}
 
 
 def _block(block: str) -> dict:
-    """一個 block（meta／workflow）→ object schema。嵌套槽依 ARITY 結構
-    表投影為 array-of-tables 或 inline table；嵌套槽**永不**進 block 的
-    required（absence law：profile 可整體省略 view_hints/provenance/
-    nodes/…，§2）。"""
+    """One block (meta / workflow) → an object schema. Nested slots are
+    projected per the ARITY structure table as array-of-tables or inline table;
+    nested slots **never** enter the block's required (absence law: a profile
+    may omit view_hints/provenance/nodes/… wholesale, §2)."""
     slots = FIELD_DOMAINS[block]
     props: dict = {}
     required: list = []
@@ -220,70 +232,82 @@ def _block(block: str) -> dict:
 
 
 def build_schema() -> dict:
-    """FIELD_DOMAINS → 完整 schema（draft 2020-12）。純函數、确定性
-    （欄次序＝表 insertion order），等值釘腿 (b) 以 byte-stable 復跑比對。"""
+    """FIELD_DOMAINS → the full schema (draft 2020-12). A pure function,
+    deterministic (field order = the table's insertion order); equality-pin leg
+    (b) re-runs it for a byte-stable comparison."""
     return {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "title": "Argus Profile v1 — meta+workflow 宣告面（FIELD_DOMAINS 機器投影）",
+        "title": "Argus Profile v1 — meta+workflow declaration surface (FIELD_DOMAINS machine projection)",
         "description": (
-            "Profile-Spec §6.1（REV2.2）生成鏈的中繼站：lint（validate()）"
-            "與本 schema 與 Client-Agent prompt 的唯一輸入都是 "
-            "argus/profiles/domains.py:FIELD_DOMAINS。本檔由 "
-            "scripts/gen_profile_schema.py 機器生成——人不手抄；docs 資產，"
-            "零 wire、零 openapi、零 RE-PIN。"),
-        # §6.1 line 61：TOML↔JSON 映射表寫進 schema 頂部。
+            "A waystation in the Profile-Spec §6.1 (REV2.2) generation chain: "
+            "the single input for lint (validate()), this schema, and the "
+            "Client-Agent prompt is all argus/profiles/domains.py:FIELD_DOMAINS. "
+            "This file is machine-generated by scripts/gen_profile_schema.py — "
+            "humans do not hand-copy it; a docs asset, zero wire, zero openapi, "
+            "zero RE-PIN."),
+        # §6.1 line 61: the TOML↔JSON mapping table is written into the schema top.
         "x-toml-mapping": {"array_of_tables": "rows",
                            "absent_key": "unspecified"},
-        # v1 legacy 槽：v2 檔禁用（block 層 additionalProperties:false
-        # 執行；此註記供 prompt 引用，「混寫＝紅」）。
+        # v1 legacy slots: forbidden in v2 files (enforced at the block level by
+        # additionalProperties:false; this annotation is for the prompt to
+        # reference, "mixing them = red").
         "x-v1-legacy-forbidden": {
             "meta": sorted(V1_LEGACY_META_SLOTS),
             "workflow": sorted(V1_LEGACY_WORKFLOW_SLOTS),
         },
-        # 載入器面（不進 schema 的關係制約／圖律／存在性律）——誠實標記
-        # schema 的邊界，防止下游誤把 docs 資產當執行期強制。
+        # The loader surface (relational constraints / graph laws / existence
+        # laws that do not enter the schema) — an honest marker of the schema's
+        # boundary, to stop downstream from mistaking a docs asset for
+        # runtime enforcement.
         "x-loader-only": [
-            "meta 區塊缺席＝不得註冊（validate() 職責，§2）",
-            "RC1–RC4 關係制約（RC4 的 row-local 雙向律由載入器執行；"
-            "schema 以 x-conditional-on 註記供 prompt 引用）",
-            "L1–L10 註冊圖律（endpoint／DAG／reachable／ref 存在性）",
-            "ref 的 <kind>:<id> 前綴律與存在性（V3／§3.0 matrix）",
-            "node-name 指針解析（L1.name）",
-            "workflow.completion.requires ≥1（roster §6.1:532，"
-            "載入器特別律——FIELD_DOMAINS 無 min_items 鍵，不投影）",
+            "An absent meta block must not register (validate()'s job, §2)",
+            "RC1–RC4 relational constraints (RC4's row-local bidirectional law is "
+            "enforced by the loader; the schema carries an x-conditional-on "
+            "annotation for the prompt to reference)",
+            "L1–L10 registration graph laws (endpoint / DAG / reachable / ref "
+            "existence)",
+            "The <kind>:<id> prefix law + existence for refs (V3 / §3.0 matrix)",
+            "node-name pointer resolution (L1.name)",
+            "workflow.completion.requires >=1 (roster §6.1:532, a loader special "
+            "law — FIELD_DOMAINS has no min_items key, not projected)",
         ],
         "type": "object",
         "properties": {
             "meta": _block("meta"),
             "workflow": _block("workflow"),
         },
-        # 頂層**不** additionalProperties:false——profile 檔合法區塊有六個
-        # （§2：meta/identity/grammar/workflow/conformance/gating）；
-        # identity/grammar/conformance/gating 尚未進 FIELD_DOMAINS
-        # （roster 隨後刀生長），其值域無表可投影。封閉性住 block 層
-        # （meta/workflow 內部，v1 legacy 槽由此禁止）。
+        # The top level is **not** additionalProperties:false — a profile file
+        # has six legal blocks (§2: meta/identity/grammar/workflow/conformance/
+        # gating); identity/grammar/conformance/gating are not yet in
+        # FIELD_DOMAINS (the roster grows in later knives), so their value
+        # domains have no table to project from. Closedness lives at the block
+        # level (inside meta/workflow, where the v1 legacy slots are forbidden).
     }
 
 
 def serialize(schema: dict) -> str:
-    """确定性序列化（indent=2、ensure_ascii=False、尾換行）——committed
-    檔的 byte-stable 比對用同一函數。"""
+    """Deterministic serialization (indent=2, ensure_ascii=False, trailing
+    newline) — the committed file's byte-stable comparison uses the same
+    function."""
     return json.dumps(schema, ensure_ascii=False, indent=2) + "\n"
 
 
-# ------------------------------------------------------- prompt 值域投影 ---
+# ------------------------------------------------------- prompt value-domain projection ---
 
 def domain_lines(schema: dict) -> list:
-    """forge prompt 的值域投影：每個**葉欄位**（含 list item，標 ``[]``）
-    一條 canonical 行，sorted。格式 ``<path> :: <domain> :: <presence>``。
-    forge prompt（倉庫外 ../argus-profile-forge/SKILL.md）逐字嵌入此塊；
-    等值釘腿 (c) diff「prompt 塊＝＝schema 投影」，漂移即紅。
+    """The forge prompt's value-domain projection: every **leaf field** (including
+    list items, marked ``[]``) gets one canonical line, sorted. Format
+    ``<path> :: <domain> :: <presence>``. The forge prompt (repo-internal
+    skills/argus-profile-forge/SKILL.md) embeds this block verbatim; equality-pin
+    leg (c) diffs "prompt block == schema projection", drift = red.
 
-    規則：容器槽（object／array-of-objects）不自行出行——它的葉欄位
-    以路徑展開（``meta.provenance.generated_by``、``workflow.nodes[].id``）；
-    array-of-scalars 槽僅當帶 maxItems 時自身出行（承載上限資訊）。
-    presence 自 schema 讀（required 陣列／x-conditional-on 註記）——腿 (c)
-    比的是 prompt vs **schema**（腿 (b) 已釘 schema vs FIELD_DOMAINS）。"""
+    Rules: container slots (object / array-of-objects) do not emit a line
+    themselves — their leaf fields are expanded by path (``meta.provenance
+    .generated_by``, ``workflow.nodes[].id``); an array-of-scalars slot emits its
+    own line only when it carries maxItems (to carry the cap information).
+    presence is read from the schema (the required array / the x-conditional-on
+    annotation) — leg (c) compares prompt vs **schema** (leg (b) already pinned
+    schema vs FIELD_DOMAINS)."""
     lines: list = []
 
     def emit(path: str, frag: dict, presence: str) -> None:
@@ -297,12 +321,13 @@ def domain_lines(schema: dict) -> list:
             parts.append("enum=" + "|".join(frag["enum"]))
         if "x-ref-targets" in frag:
             parts.append("targets=" + ",".join(frag["x-ref-targets"]))
-        # conditional-on 是 presence 修飾（§6.1 正交律）——只住 presence 段，
-        # 值域段不重複。
+        # conditional-on is a presence modifier (§6.1 orthogonality law) — it lives
+        # only in the presence segment, not repeated in the value-domain segment.
         lines.append(f"{path} :: {' '.join(parts)} :: {presence}")
 
     def presence_of(container: dict, name: str) -> str:
-        """一欄的 presence：required 陣列＞x-conditional-on 註記＞optional。"""
+        """A field's presence: required array > x-conditional-on annotation >
+        optional."""
         if name in container.get("required", ()):
             return "required"
         frag = container["properties"][name]
@@ -311,24 +336,25 @@ def domain_lines(schema: dict) -> list:
         return "optional"
 
     def expand(container: dict, prefix: str) -> None:
-        """一層容器（block／row／inline table）→ 葉行。物件／array-of-
-        objects 容器自行遞迴展開（不自行出行）；array-of-scalars 槽僅當
-        帶 maxItems 時自身出行（承載上限），item 葉行恆出行。"""
+        """One container level (block / row / inline table) → leaf lines. Object /
+        array-of-objects containers recurse and expand themselves (they do not
+        emit a line); an array-of-scalars slot emits its own line only when it
+        carries maxItems (to carry the cap), the item leaf line always emits."""
         for name, frag in container["properties"].items():
             path = f"{prefix}{name}"
             t = frag.get("type")
             if t == "object":
-                # inline table／carries：葉欄位以點路徑展開
+                # inline table / carries: leaf fields expanded by dotted path
                 expand(frag, path + ".")
             elif t == "array":
                 items = frag.get("items", {})
                 if items.get("type") == "object":
-                    # array-of-tables（row 槽）：row 欄位以 []. 路徑遞迴
+                    # array-of-tables (row slot): row fields recursed by []. path
                     expand(items, path + "[].")
                 else:
-                    # array-of-scalars：presence 屬欄位本身（list 存在時
-                    # 逐項驗——載入器同律）；item 值域承載
-                    # format/targets/maxLength。
+                    # array-of-scalars: presence belongs to the field itself (when
+                    # the list exists it is validated per item — the loader's same
+                    # law); the item value domain carries format/targets/maxLength.
                     pres = presence_of(container, name)
                     if "maxItems" in frag:
                         emit(path, frag, pres)
@@ -348,8 +374,8 @@ def main(argv=None) -> int:
     out = Path(argv[0]) if argv else OUT_PATH
     schema = build_schema()
     text = serialize(schema)
-    # 自檢：draft 2020-12 meta-schema 合規（jsonschema 在時；缺→跳過，
-    # 等值釘tests 另行 check_schema）
+    # self-check: draft 2020-12 meta-schema compliance (jsonschema when present;
+    # missing → skip, the equality-pin tests check_schema separately)
     try:
         from jsonschema.validators import Draft202012Validator
         Draft202012Validator.check_schema(schema)
@@ -357,8 +383,8 @@ def main(argv=None) -> int:
         pass
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(text, encoding="utf-8")
-    print(f"profile schema written: {out}（{len(text)} bytes，"
-          f"{len(domain_lines(schema))} 條值域行）")
+    print(f"profile schema written: {out} ({len(text)} bytes, "
+          f"{len(domain_lines(schema))} value-domain lines)")
     return 0
 
 

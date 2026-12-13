@@ -20,15 +20,15 @@ The knife law this file enforces:
           disjointness + the door behaviorally enforcing the table's
           presence projection (row-local required/conditional-on/
           closed-roster laws, swept field-by-field below);
-      (b) the schema's required/enum/pattern/bounds 全集 == the
+      (b) the schema's required/enum/pattern/bounds full set == the
           FIELD_DOMAINS per-field projection (this file re-derives the
           mapping as an INDEPENDENT witness — two implementations that
           agree);
       (c) the forge prompt's value-domain block == the schema's same
-          fields (the skill package is repo-EXTERNAL at
-          ``../argus-profile-forge/``; the leg skips — loudly recorded —
-          when the package is not co-located);
-  * DARK (§9-K6) — zero wire, zero openapi drift beyond the 全砍 cut:
+          fields (the skill package is repo-INTERNAL at
+          ``skills/argus-profile-forge/``; the leg records loudly when the
+          package is missing);
+  * DARK (§9-K6) — zero wire, zero openapi drift beyond the cut:
     the wire golden digest moves WITH the wire cut (Roy 12/12: the wire
     CHANGED — the pin is RE-PINNED with the regenerated harness run; the
     old 1f41b393… digest is dead), the K3 dark-leg pattern re-runs it,
@@ -61,7 +61,9 @@ from argus.profiles import domains as D
 ROOT = Path(__file__).resolve().parents[1]
 GENERATOR = ROOT / "scripts" / "gen_profile_schema.py"
 SCHEMA_PATH = ROOT / "docs" / "schema" / "profile-spec-v1.json"
-FORGE_DIR = ROOT.parent / "argus-profile-forge"
+#: The skill package moved repo-INTERNAL (skills/) — the shipped prompt is the
+#: repo copy, so leg (c) reads it here (not the stale external ../ location).
+FORGE_DIR = ROOT / "skills" / "argus-profile-forge"
 GOLDEN_PIN = (ROOT / "docs" / "evidence" / "v0104-profilespec"
               / "golden-run" / "GOLDEN.sha256")
 GOLDEN_HARNESS = ROOT / "docs" / "evidence" / "v010-m2" / "golden_wire.py"
@@ -97,8 +99,8 @@ def _wf(**kw):
 
 
 def _profile(**wfkw):
-    """A legal meta + the workflow under probe (validate() 只收一個
-    Profile；探針只動 workflow 槽，meta 保持最小合法)。"""
+    """A legal meta + the workflow under probe (validate() takes ONE Profile;
+    the probe only touches the workflow slots, meta stays minimal-legal)."""
     return P.Profile(meta=_meta(), workflow=_wf(**wfkw))
 
 
@@ -109,7 +111,7 @@ def test_a1_generator_reads_only_the_single_source():
     """The generator reads the single-source FILE by path: its DOMAINS_PATH
     IS argus/profiles/domains.py, its table is content-equal to the
     package's (path-loading yields a distinct module instance — identity
-    is not the law; 「同一條表、無第二份」is), and its AST carries NO
+    is not the law; "one table, no second copy" is), and its AST carries NO
     ``argus*`` import — it never pulls the package, never a second table."""
     assert G.DOMAINS_PATH == ROOT / "argus" / "profiles" / "domains.py"
     assert G.FIELD_DOMAINS == D.FIELD_DOMAINS
@@ -131,7 +133,7 @@ def test_a1_generator_reads_only_the_single_source():
 
 
 def test_a2_block_rosters_are_disjoint():
-    """12/12 全砍: FIELD_DOMAINS covers {meta, workflow} — and the
+    """12/12 cut: FIELD_DOMAINS covers {meta, workflow} — and the
     hand-written v1 rosters (_ROW_SLOTS/_REGEX_SLOTS, the
     identity/grammar/conformance/gating blocks) are CUT with the
     registration machinery. The leaf carries NO second table at all:
@@ -215,8 +217,8 @@ def test_a6_artifacts_presence_projection():
 
 
 def test_a7_quality_roles_presence_projection():
-    P.validate(_profile(quality=({"id": "q1", "statement": "陳述"},)))
-    _red(_profile(quality=({"statement": "陳述"},)), "missing required field")
+    P.validate(_profile(quality=({"id": "q1", "statement": "statement"},)))
+    _red(_profile(quality=({"statement": "statement"},)), "missing required field")
     _red(_profile(quality=({"id": "q1"},)), "missing required field")
     P.validate(_profile(roles=({"role": "r1", "tools": ("ledger",)},)))
     _red(_profile(roles=({"tools": ("ledger",)},)), "missing required field")
@@ -258,7 +260,7 @@ def test_a10_meta_scalar_value_probes():
          "does not match the required format")
 
 
-# ================== 2. leg (b): schema == FIELD_DOMAINS 全集 ==
+# ================== 2. leg (b): schema == FIELD_DOMAINS full set ==
 
 
 def _is_field_spec(value) -> bool:
@@ -317,8 +319,9 @@ def _expected(spec) -> dict:
 
 
 def _expected_field(spec) -> dict:
-    """一條欄位的期望 fragment（含 conditional-on 註記——annotation 住
-    欄位層，與 generator 的 _object 同律）。"""
+    """One field's expected fragment (including the conditional-on annotation —
+    the annotation lives at the field level, same law as the generator's
+    _object)."""
     f = _expected(spec)
     pres = spec["presence"]
     if pres.startswith("conditional-on:"):
@@ -345,7 +348,7 @@ def test_b1_committed_schema_is_valid_draft_2020_12():
 
 
 def test_b2_schema_equals_field_domains_projection():
-    """The 全集 leg: walk FIELD_DOMAINS, re-derive each field's fragment
+    """The full-set leg: walk FIELD_DOMAINS, re-derive each field's fragment
     (independent witness), compare to the committed schema property —
     full fragment equality covers required/enum/pattern/bounds/
     max_len/max_items/x-ref-targets/x-conditional-on at once. Plus the
@@ -365,8 +368,9 @@ def test_b2_schema_equals_field_domains_projection():
                 if spec["presence"] == "required":
                     expected_required.append(slot)
                 if spec["presence"].startswith("conditional-on:"):
-                    # 條件 presence 是關係制約——不進 required（已上比）；
-                    # 註記已含於 _expected_field 的 fragment 等比。
+                    # A conditional presence is a relational constraint — it does
+                    # not enter required (already compared above); the annotation
+                    # is included in _expected_field's fragment equality.
                     assert slot not in bprop.get("required", [])
             else:
                 # nested slot: array-of-tables vs inline table (STRUCTURE)
@@ -416,7 +420,7 @@ def test_b4_instance_positive_and_must_reject():
     schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
     good = {
         "meta": {"version": 2, "id": "k6-probe", "stability": "development",
-                 "purpose": "k6 等值釘實例"},
+                 "purpose": "k6 equivalence-pin instance"},
         "workflow": {"version": 2,
                      "nodes": [{"id": "plan", "kind": "task"},
                                {"id": "review-gate", "kind": "gate"}],
@@ -427,67 +431,70 @@ def test_b4_instance_positive_and_must_reject():
     import copy
     probes = []
     d = copy.deepcopy(good); d["meta"].pop("stability")
-    probes.append(("meta.stability 缺席", d))
+    probes.append(("meta.stability absent", d))
     d = copy.deepcopy(good); d["meta"]["stability"] = "beta"
-    probes.append(("stability 越界", d))
+    probes.append(("stability out of range", d))
     d = copy.deepcopy(good); d["meta"]["id"] = "Bad_ID"
-    probes.append(("id 非 ID 格式", d))
-    d = copy.deepcopy(good); d["meta"]["labels"] = {"zh": "探針"}
+    probes.append(("id not in ID format", d))
+    d = copy.deepcopy(good); d["meta"]["labels"] = {"zh": "probe"}
     probes.append(("v1 legacy meta.labels", d))
     d = copy.deepcopy(good); d["workflow"]["nodes"][0]["weight"] = 1
-    probes.append(("row 未知鍵（封閉）", d))
+    probes.append(("row unknown key (closed)", d))
     d = copy.deepcopy(good)
     d["workflow"]["edges"][0]["max_attempts"] = 1
-    probes.append(("max_attempts 下界", d))
+    probes.append(("max_attempts lower bound", d))
     for label, bad in probes:
         with pytest.raises(jsonschema.ValidationError):
             jsonschema.validate(bad, schema)
 
 
-# ================== 3. leg (c): prompt == schema（repo-EXTERNAL） ==
+# ================== 3. leg (c): prompt == schema (repo-INTERNAL) ==
 
 
 def _prompt_text():
     path = FORGE_DIR / "SKILL.md"
     if not path.is_file():
-        pytest.skip("argus-profile-forge skill package not co-located "
-                    "(repo-EXTERNAL at ../argus-profile-forge/) — leg (c) "
-                    "runs when the package ships beside the repo")
+        pytest.skip("argus-profile-forge skill package not found at "
+                    "skills/argus-profile-forge/ (repo-INTERNAL) — leg (c) "
+                    "requires the repo-internal skill package")
     return path.read_text(encoding="utf-8")
 
 
 def _prompt_domain_block(text):
-    """行基萃取：BEGIN 標記行（可帶同行註解）跳過，取 END 標記行之前的
-    非空行——塊內容＝generator 的 canonical 行，逐字比對。"""
+    """Line-based extraction: skip the BEGIN marker line (which may carry a
+    trailing comment), take the non-empty lines before the END marker line —
+    the block content = the generator's canonical lines, compared verbatim."""
     lines = text.splitlines()
     starts = [i for i, ln in enumerate(lines)
               if ln.strip().startswith("<!-- VALUE-DOMAIN-BEGIN")]
-    assert starts, ("SKILL.md 缺值域投影塊 BEGIN 標記——prompt 必須嵌入 "
-                    "generator 的機械投影")
+    assert starts, ("SKILL.md is missing the value-domain projection block BEGIN "
+                    "marker — the prompt must embed the generator's machine "
+                    "projection")
     start = starts[0]
     ends = [i for i, ln in enumerate(lines[start + 1:], start + 1)
             if ln.strip() == "<!-- VALUE-DOMAIN-END -->"]
-    assert ends, "SKILL.md 缺值域投影塊 END 標記"
+    assert ends, "SKILL.md is missing the value-domain projection block END marker"
     return [ln.strip() for ln in lines[start + 1:ends[0]] if ln.strip()]
 
 
 def test_c1_prompt_value_domains_equal_schema():
-    """腿 (c): the prompt's embedded value-domain block == the schema's
+    """Leg (c): the prompt's embedded value-domain block == the schema's
     projection (domain_lines), line-for-line. Drift == red."""
     schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
     expected = G.domain_lines(schema)
     got = _prompt_domain_block(_prompt_text())
     assert got == expected, (
-        "forge prompt 值域塊與 schema 投影漂移—— regen 並貼回，"
-        "或修表後重跑 scripts/gen_profile_schema.py")
+        "the forge prompt value-domain block drifted from the schema projection "
+        "— regen and paste it back, or fix the table then re-run "
+        "scripts/gen_profile_schema.py")
 
 
 def test_c2_prompt_answers_the_four_things():
-    """§5:290 — the model must answer FOUR things: 命名＋目的＋相位切分＋
-    每相位「做到時會看到什麼」."""
+    """§5:290 — the model must answer FOUR things: name + purpose + phase split
+    + per-phase "what you will see when it is done"."""
     text = _prompt_text()
-    for keyword in ("命名", "目的", "相位切分", "做到時會看到什麼"):
-        assert keyword in text, f"prompt 缺必答事項「{keyword}」"
+    for keyword in ("Name", "Purpose", "Phase split", "what you will see when"):
+        assert keyword in text, f"prompt is missing must-answer thing '{keyword}'"
 
 
 def test_c3_prompt_encodes_the_trigger_override():
@@ -495,16 +502,16 @@ def test_c3_prompt_encodes_the_trigger_override():
     when developing software — check Argus enabled → write TOML → import.
     This OVERRIDES the §5 default (zero-fit prompt once)."""
     text = _prompt_text()
-    for keyword in ("自動觸發", "開發", "Argus", "匯入"):
-        assert keyword in text, f"prompt 缺觸發邏輯關鍵詞「{keyword}」"
+    for keyword in ("auto-triggers", "development", "Argus", "import"):
+        assert keyword in text, f"prompt is missing trigger-logic keyword '{keyword}'"
 
 
 def test_c4_prompt_encodes_the_unspecified_discipline():
     """§13.2: the ONLY legal unspecified writing is key ABSENCE — never
     empty string / null / empty list."""
     text = _prompt_text()
-    assert "鍵缺席" in text
-    for banned in ("空字串", "null", "空清單"):
+    assert "key absent" in text
+    for banned in ("empty string", "null", "empty list"):
         assert banned in text
 
 
@@ -514,7 +521,7 @@ def test_c4_prompt_encodes_the_unspecified_discipline():
 def test_dark_proof_empty_profiles_dir_golden_digest_unchanged(tmp_path):
     """THE dark leg (K3 pattern re-run): with the profiles dir EMPTY the
     wire golden digest is byte-equal to the committed pin — K6 adds a
-    docs-side generator + a repo-EXTERNAL skill package and wires NEITHER
+    docs-side generator + a repo-INTERNAL skill package and wires NEITHER
     into the read plane, so ``1f41b393…`` cannot move."""
     if not (GOLDEN_HARNESS.is_file() and GOLDEN_PIN.is_file()):
         pytest.skip("golden harness/pin not present in this tree")
