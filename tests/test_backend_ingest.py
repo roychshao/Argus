@@ -70,6 +70,21 @@ def test_accepted_profile_bound_records_binding_first_wins(store):
     assert store.profile_bound_for("run-x") == "profile-one"
 
 
+def test_profile_bound_missing_profile_id_records_no_binding(store):
+    # C1 fix (controller ruling, round 1): a contract-violating
+    # profile_bound whose payload is MISSING profile_id (openapi
+    # ProfileBoundPayload: required) still commits as an ACCEPTED event —
+    # the door's pre-existing all-kinds leniency, not Task 3's to change —
+    # but the binding write must NOT KeyError: a presence guard records NO
+    # binding. Iron law: absence means the source never said → no binding,
+    # never fabricate; no 500, no partial-write error response.
+    ev = _pb_event("run-m", "would-be-profile")
+    ev["payload"] = {}  # drop the required fact — the source never said
+    body = _ingest(store, [ev])
+    assert body["results"][0]["disposition"] == "accepted"
+    assert store.profile_bound_for("run-m") is None
+
+
 def test_rejected_profile_bound_writes_no_binding(store):
     # CARRIED invariant (Task 2 review): the binding write lives in the
     # `disposition == "accepted"` branch — a REJECTED profile_bound (its

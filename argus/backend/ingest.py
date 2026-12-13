@@ -201,10 +201,14 @@ def ingest_events(store: Store, batch: dict, *,
             # T3 (run-carries-a-profile): the binding is recorded ONLY for
             # an ACCEPTED profile_bound — the accepted branch guarantees the
             # run has a canonical event (Task 2's caller-side invariant);
-            # rejected/duplicate events never write a binding row.
+            # rejected/duplicate events never write a binding row. A payload
+            # MISSING profile_id (contract-violating; the door's from_dict
+            # leniency admits it) records NOTHING — presence guard, iron
+            # law: absence means the source never said, never fabricate.
             if ev["kind"] == "profile_bound":
-                store.record_profile_binding(ev["trace"]["run_id"],
-                                            ev["payload"]["profile_id"])
+                pid = ev["payload"].get("profile_id")
+                if pid is not None:
+                    store.record_profile_binding(ev["trace"]["run_id"], pid)
     for ref in sorted(set(twins_by_ref) - referenced):   # zero-event receipts
         store.write_raw(twins_by_ref[ref])               # (system rows etc.)
     return 200, {"results": results}
