@@ -1,44 +1,60 @@
-# Methodology Evidence Profile — 契約規格（formal spec）
+# Methodology Evidence Profile — Contract Specification (formal spec)
 
-> 狀態：**設計基礎（未來版本）**——本檔不佔 v0.0.9 scope、不排定版本；
-> 上位法律＝`docs/adr/0006-identity-observation-inference.md`（**Accepted**，
-> owner 2026-12-06 六裁決：`docs/instructions/2026-12-06-v009-owner-decisions.txt`）；
-> 閘門條文＝`contracts/semantic-pipeline.md` §18（條文內容已由裁決 2 批准立約；
-> 檔頭 PROPOSED 標注轉正屬後續契約刀）。
-> 來源：研究報告 §3、§4（owner 已採納其骨幹）。現況盤點見
-> `docs/architecture/methodology-migration.md`。
+> Status: **Design basis (future version)** — this file does not occupy v0.0.9
+> scope, no version is scheduled;
+> Superordinate law = `docs/adr/0006-identity-observation-inference.md`
+> (**Accepted**,
+> owner 2026-12-06 six rulings: `docs/instructions/2026-12-06-v009-owner-decisions.txt`);
+> Gate clause = `contracts/semantic-pipeline.md` §18 (the clause content has been
+> approved into law by ruling 2;
+> formalizing the file-header PROPOSED annotation belongs to a subsequent contract
+> knife).
+> Source: research report §3, §4 (the owner has adopted its backbone). For the
+> current-state inventory see
+> `docs/architecture/methodology-migration.md`.
 
-## 1. 定義與定位
+## 1. Definition and Positioning
 
-**Methodology Evidence Profile（方法論證據剖面）**＝一個方法論在 Argus 的
-**全部描述性資料**的單一註冊單元：身分載體（指紋 regex／無）、觀測語法
-（contract paths、ledger lines、scripts、claims、check rows）、工作流描述子
-（phases、skill steps、evidence classes）、呈現提示（標籤、視圖、詞彙）、
-一致性釘（pin tests、反例、出處引用）、觀測閘門宣告。
+**Methodology Evidence Profile** = the single registration unit for **all
+descriptive data** of one methodology in Argus: identity carrier (fingerprint
+regex / none), observation grammar
+(contract paths, ledger lines, scripts, claims, check rows), workflow descriptors
+(phases, skill steps, evidence classes), presentation hints (labels, views,
+vocabulary),
+consistency pins (pin tests, counterexamples, provenance citations), observation
+gate declaration.
 
-一句話法律：**它是純資料＋純 matcher；它不做判定，判定者讀它。**
+One-sentence law: **it is pure data + pure matcher; it makes no judgments, the
+judges read it.**
 
-對齊三份既有法律：
+Aligned with three existing laws:
 
-| 既有法律 | profile 的關係 |
+| Existing law | profile's relationship |
 |---|---|
-| ADR-0002 | profile 是「fingerprint 表＋declared 值域」的超集容器——身分層只讀它的 `identity` 段 |
-| ADR-0003 裁決 1＋5 | profile 就是「開放字串值域的註冊錨點＋顯示剖面欄」的遲到實現（Q3 主問已裁＝裁決 3「統一註冊單元；blocks 模組化、可缺席、各自獨立版本化」；驗收項登記殘留見 migration §6 Q3） |
-| R15 placement law | profile 把散在 `evidence_grammar.py`／`check_grammars.py`／`superpowers.py` 的註冊資料表收攏成 per-methodology 一本檔冊——「擴充縫＝一列」升級為「擴充＝一份 profile」 |
+| ADR-0002 | profile is the superset container of "fingerprint table + declared value domain" — the identity layer only reads its `identity` section |
+| ADR-0003 ruling 1+5 | profile is the belated implementation of "registration anchor for the open-string value domain + presentation profile column" (Q3 main question already ruled = ruling 3 "unified registration unit; blocks modular, optional, independently versioned"; for the residual acceptance-item registration see migration §6 Q3) |
+| R15 placement law | profile consolidates the registration data tables scattered across `evidence_grammar.py`/`check_grammars.py`/`superpowers.py` into one per-methodology booklet — "extension seam = one row" is upgraded to "extension = one profile" |
 
-**不是 Agent Card**：A2A 式 self-describing manifest 由被觀察方持有、屬自我
-宣稱；Argus 法律（ADR-0002 裁決 5、§15 owner law）規定宣稱不構成判定。
-profile 一律是**觀察方（本安裝）的註冊表資料**，同 `EVIDENCE_METHODOLOGIES`
-seam 的定位。
+**Not an Agent Card**: the A2A-style self-describing manifest is held by the
+observed side, belonging to self-assertion; Argus law (ADR-0002 ruling 5, §15
+owner law) stipulates that assertions do not constitute a judgment.
+The profile is always **observer-side (this installation) registry data**, same
+positioning as the `EVIDENCE_METHODOLOGIES`
+seam.
 
-## 2. 承載形態（shape 規範、載體自由）
+## 2. Carriage Form (shape specification, carrier freedom)
 
-normative shape 為**六段可缺席的 YAML-shaped 資料**；每個模組**各自獨立
-版本化**（自帶 `version` 整數，read 端按自己理解的版本寬容讀取——加欄不升
-major、改義必升 major）。實作載體建議先走純 Python 模組
-（`argus/profiles/<id>.py`：stdlib-only、零 I/O、零 backend import——三個現存
-grammar 模組的同一紀律；regex 與 cite 字串在 TOML 裡會醜，且 pin 測試要
-import）；`profiles/<id>.toml`＋loader 留給外部作者貢獻的未來階段。
+The normative shape is **six optionally-absent YAML-shaped data
+sections**; each module is
+**independently versioned** (carrying its own `version` integer, the read side
+reads leniently according to its own understood version — adding columns does not
+bump major, changing meaning must bump major). The implementation carrier is
+recommended to first go with pure Python modules
+(`argus/profiles/<id>.py`: stdlib-only, zero I/O, zero backend import — the same
+discipline as the three existing grammar modules; regex and cite strings would be
+ugly in TOML, and pin tests need to
+import); `profiles/<id>.toml` + loader is left for the future stage of external
+author contributions.
 
 ```yaml
 # 範例 shape（僅示意結構，非任何真實 profile）
@@ -80,209 +96,288 @@ gating:
   observation_gate: identity_scoped|grammar_scoped   # §18 兩值，預設 identity_scoped
 ```
 
-**六段全部 optional；缺席＝該平面/該面關閉**（對應 UI 欄整個缺席，非 null、
-非空陣列——鐵律 2）。`meta` 缺席則整個 profile 無 id，不得註冊。
+**All six sections are optional; absence = that plane/that face is closed**
+(corresponding to the UI column being entirely absent, not null,
+not an empty array — iron law 2). If `meta` is absent then the whole profile has
+no id, must not register.
 
-## 3. 負空間條款（Must 系列，全沿用既有句法）
+## 3. Negative Space Clauses (Must series, all following existing syntax)
 
-- profile **MUST NOT** 承載任何 compliance／confidence／意圖推論欄
-  （推論平面紅線，ADR-0002 裁決 3、ADR-0005、ADR-0006 決策 3）。
-- `identity.fingerprints` 以外的任何段**永不**作為 `methodology` 欄的輸入
-  （grammar hit 不是第三種證據——ADR-0006 決策 1；紅線由契約明文＋
-  `test_contracts` lint 雙釘，R-9）。
-- 衍生碼 **MUST** 迭代 profile 行且源碼零方法論字彙（R15 掃描釘選照舊，
-  對象改成 `argus/profiles/`）。
-- grammar 列 **MUST** 與既有同族法律相容：path 需 contract root（R-2 檔名
-  碰撞緩解）、command 匹配需經 `_mask_shell_text` 式語法視圖（R-1 costume
-  位元組）、判測以 raw 全文為準、不取 excerpt（§Full-Text、R-6）。
-- 一個 run 命中 ≥2 個 profile 的 **identity** 強載體 → `ambiguous`（C4 法
-  照搬，身分平面）；命中 ≥2 個 **grammar-only** profile → 兩份觀測欄並列出、
-  皆如實標註、零仲裁（§18 co-occurrence law；Q5 已裁＝裁決 4，逐字一致）。
-- **純 matcher**：profile 模組內的函數只能是「字節/事件 → 命中列」的決定性
-  純函數；任何跨段合成判定（例如「語法命中數 ≥3 就宣稱方法論」）皆為對
-  三平面法的違反。
+- The profile **MUST NOT** carry any compliance/confidence/intent-inference
+  columns
+  (inference plane red line, ADR-0002 ruling 3, ADR-0005, ADR-0006 decision 3).
+- Any section other than `identity.fingerprints` is **never** an input to the
+  `methodology`
+  column (grammar hit is not a third type of evidence — ADR-0006 decision 1; the
+  red line is double-pinned by contract explicit text +
+  `test_contracts` lint, R-9).
+- Derived code **MUST** iterate profile rows and source code has zero methodology
+  vocabulary (R15 scan pinning stays the same,
+  target changed to `argus/profiles/`).
+- grammar rows **MUST** be compatible with existing same-family laws: path
+  requires contract root (R-2 filename
+  collision mitigation), command matching must go through `_mask_shell_text`-style
+  grammar view (R-1 costume
+  bytes), judgment is based on raw full text, not taking excerpt (§Full-Text,
+  R-6).
+- A run hitting ≥2 profiles' identity strong carriers → `ambiguous` (C4 law
+  copied over, identity
+  plane); hitting ≥2 **grammar-only** profiles → two observation columns listed
+  side by side,
+  both honestly annotated, zero arbitration (§18 co-occurrence law; Q5 already
+  ruled = ruling 4, verbatim consistent).
+- **Pure matcher**: functions inside profile modules can only be decisive pure
+  functions of "bytes/events → hit rows"; any cross-section synthesized judgment
+  (e.g. "grammar hit count ≥3 then declare methodology") is a violation of the
+  three-plane method.
 
-## 4. 註冊與驗證規則
+## 4. Registration and Validation Rules
 
-1. **註冊縫**：`runtimes_registry.RuntimeSpec` 增第六片 `profile`
-   （adapter id → frozen dict）；`profiles()` accessor 與
-   `fingerprints()`/`workflows()` 同款橋接；import-direction lint 不動。
-   註冊衝突規則沿用（同 id 不同 pattern → ValueError，shadowing 即歸因 bug 的出生地）。
-2. **註冊即 lint**：註冊時結構驗證——id kebab 且全域唯一；stability ∈ 三值；
-   regex 可 compile；cite 非空；`gating.observation_gate` ∈ §18 兩值；
-   conformance 段的每個 `test_id` 必須在 pytest 收集時存在（coverage 矩陣
-   缺一列＝未就緒，拒絕註冊或標記 degraded——細則留實作刀）。
-3. **驗證即金剛**：任何「收攏既有散落資料進 profile」的重構，驗收＝重構
-   前後 RunDetail 各欄 byte-identical（golden pin），`classify_recognition`
-   舊呼叫點金剛沿用。
-4. **降級矩陣**：每個「段缺席」組合一條 test——descriptor 缺席→欄缺席（§11）、
-   profile 缺席→兩欄同進同出、`grammar_scoped` 命中但身份未解析→觀測欄在
-   而 `methodology=unrecognized`（§18 新閘門的關鍵 case）。
-5. **亂序重放**：事件亂序輸入 → 輸出 byte-identical（§16 已釘性質，升為
-   profile 通則）。
-6. **雙臂不對稱照登記不抹平**（builder-check #7）：任何新衍生的 import/live
-   臂差異如實成文，不得以「修正」normalizer 的方式抹平。
+1. **Registration seam**: `runtimes_registry.RuntimeSpec` adds a sixth slice
+   `profile`
+   (adapter id → frozen dict); `profiles()` accessor and
+   `fingerprints()`/`workflows()` same-style bridging; import-direction lint
+   untouched.
+   Registration conflict rules carried over (same id different pattern →
+   ValueError, shadowing is the birthplace of attribution bugs).
+2. **Registration is lint**: structural validation at registration — id kebab and
+   globally unique; stability ∈ three values;
+   regex can compile; cite non-empty; `gating.observation_gate` ∈ §18 two values;
+   every `test_id` in the conformance section must exist at pytest collection
+   time (coverage matrix
+   missing one row = not ready, refuse registration or mark degraded — details
+   left to implementation knife).
+3. **Validation is the golden**: any "consolidating existing scattered data into
+   profile" refactor, acceptance = RunDetail columns byte-identical before and
+   after refactor (golden pin), `classify_recognition` old call-site golden
+   carried over.
+4. **Degradation matrix**: one test per "section absent" combination — descriptor
+   absent → column absent (§11),
+   profile absent → two columns in-out together, `grammar_scoped` hit but identity
+   unresolved → observation column present
+   while `methodology=unrecognized` (§18 new gate's key case).
+5. **Out-of-order replay**: event out-of-order input → output byte-identical (§16
+   already-pinned property, promoted to profile general rule).
+6. **Dual-arm asymmetry registered as-is, not smoothed over** (builder-check #7):
+   any newly derived import/live arm difference documented as-is, must not be
+   smoothed over by "fixing" the normalizer.
 
-## 5. 與現有 superpowers adapter descriptor 的關係（profile-vs-descriptor）
+## 5. Relationship with the Existing superpowers Adapter Descriptor (profile-vs-descriptor)
 
-- `argus/adapters/superpowers.py` 的 `WORKFLOW`（:127）＋`PHASE_ORDER`（:149）
-  ＋`SKILL_STEPS`（:255）＋`STAGE_DIRECT_SKILLS`（:450）＝今日 `workflow` 段的
-  **事實原型**：`RuntimeSpec.workflows` 片餵給 `steps()` 讀取期衍生。
-- **descriptor ≠ profile**：descriptor 只覆蓋六段中的 workflow 一段
-  （外加 `fingerprints` 片＝identity 段的一欄）；profile 是超集——
-  `argus/evidence_grammar.py` 全表＝grammar 段、`argus/check_grammars.py`
-  ＝grammar.checks、RULES 表的 counterexample 慣例＝conformance 段、
-  §15 閘門＝gating 段、ADR-0003 欠的顯示剖面＝meta 段。
-- **遷移姿態（不加新機制）**：Path C（full adapter）在 profile 化之後＝
-  「一份 profile 的六段全填」；superpowers adapter 平移為第一份完整 profile
-  （byte-identical-behavior golden 為驗收，見 migration 檔）。
-  過渡期 adapter 保留原樣繼續服務（legacy 至遷移完成），讀取端以
-  「profile 優先、descriptor 兜底」或反向兜底的**單一適配點**銜接——
-  適配點本身屬實作刀決定，本檔只釘「不得出現第二份事實來源」。
-- **新 profile 的觀測欄命名族**：`<profile_id>_evidence`（RunDetail optional
-  READ key，additive）；superpowers 的 `sdd_evidence` 保持原名以免破約。
-  presence 法律逐字沿用 §15／§18。
+- `argus/adapters/superpowers.py`'s `WORKFLOW` (:127) + `PHASE_ORDER` (:149)
+  + `SKILL_STEPS` (:255) + `STAGE_DIRECT_SKILLS` (:450) = today's `workflow`
+  section's
+  **de facto prototype**: the `RuntimeSpec.workflows` slice feeds `steps()`
+  read-time derivation.
+- **descriptor ≠ profile**: descriptor only covers the workflow section among the
+  six (plus the `fingerprints` slice = one column of the identity section);
+  profile is the superset —
+  `argus/evidence_grammar.py` full table = grammar section,
+  `argus/check_grammars.py`
+  = grammar.checks, RULES table's counterexample convention = conformance section,
+  §15 gate = gating section, ADR-0003's owed presentation profile = meta section.
+- **Migration posture (no new mechanisms)**: Path C (full adapter) after
+  profile-ization =
+  "one profile with all six sections filled"; superpowers adapter ported into the
+  first complete profile
+  (byte-identical-behavior golden as acceptance, see migration file).
+  During transition the adapter stays as-is continuing to serve (legacy until
+  migration completes), the read side connects via a
+  **single adaptation point** of "profile priority, descriptor fallback" or
+  reverse fallback —
+  the adaptation point itself belongs to implementation knife decision, this file
+  only pins "no second source of truth may appear".
+- **New profile's observation column naming family**: `<profile_id>_evidence`
+  (RunDetail optional READ key, additive); superpowers' `sdd_evidence` keeps its
+  original name to avoid breaking the contract.
+  Presence law carried over verbatim from §15/§18.
 
-## 6. 三條整合路徑與 profile 段的對應（研究報告 §5 採納）
+## 6. Three Integration Paths and Their Correspondence to Profile Sections (research report §5 adopted)
 
-| 路徑 | 適用 | 填哪些段 | methodology 欄 | 觀測欄 |
+| Path | Applies to | Which sections to fill | methodology column | Observation column |
 |---|---|---|---|---|
-| **Path A** declared-only | 零自帶載體（如 TDD） | meta（＋display） | declared 才有值，否則 `unrecognized` | 只有通用 hints 級 |
-| **Path B** grammar-profile | 無 runtime marker、有落盤慣例（如 Kiro 式 SDD、Spec Kit） | meta＋grammar（＋workflow/conformance 可選）＋gating=grammar_scoped | 同上（指紋空） | `grammar_scoped`：語法命中即出欄 |
-| **Path C** full adapter | 有指紋載體（現況唯一 resident：superpowers） | 六段全填 | fingerprint ∪ declared | identity_scoped（凍結） |
+| **Path A** declared-only | zero self-carried carrier (e.g. TDD) | meta (+display) | declared only then has value, otherwise `unrecognized` | only general hints level |
+| **Path B** grammar-profile | no runtime marker, has file-landing conventions (e.g. Kiro-style SDD, Spec Kit) | meta+grammar (+workflow/conformance optional) +gating=grammar_scoped | same as above (fingerprint empty) | `grammar_scoped`: grammar hit emits the column |
+| **Path C** full adapter | has fingerprint carrier (currently the only resident: superpowers) | all six sections filled | fingerprint ∪ declared | identity_scoped (frozen) |
 
-選擇準則取決於「該方法論**有什麼載體**」，與本檔 §3 紅線合讀：三條路徑的
-差別只在「身分從哪來」，觀測面共用同一套 profile 機制。
+The selection criterion depends on "what carrier that methodology **has**", read
+together with this file's §3 red lines: the difference among the three paths is
+only "where identity comes from", the observation face shares the same profile
+mechanism.
 
-## 7. 紅線摘要（本規格不可協商面）
+## 7. Red Line Summary (this spec's non-negotiable face)
 
-1. 身分平面零變動：`evidence[].type` 兩型；比較元組
-   `(methodology, dev_activity, recognition)`；語法命中不是第三型。
-2. 觀測只陳述不評行為：本檔與 §18 均不含任何服從判定字樣；
-   「宣稱≠驗證」上屏（措辭法 §11/§14 語種無關沿用）。
-3. 推論平面永久關門：ADR-0005 觸發條件成立前，「多訊號加權→像 Y」不得重啟。
-4. 純讀取平面：events／collector／storage DDL／ingest／normalizer 零 diff。
+1. Identity plane zero change: `evidence[].type` two types; comparison tuple
+   `(methodology, dev_activity, recognition)`; grammar hit is not a third type.
+2. Observation only states, does not evaluate behavior: this file and §18 both
+   contain no conformance-judgment wording;
+   "claim ≠ verification" on screen (wording law §11/§14 language-agnostic
+   carried over).
+3. Inference plane permanently closed: before ADR-0005 trigger conditions hold,
+   "multi-signal weighting → looks like Y" must not restart.
+4. Pure read plane: events/collector/storage DDL/ingest/normalizer zero diff.
 
-## 8. 外部 SDD 資料可用性評估——GitHub Spec Kit vs OpenSpec（裁決 6 要求的評估，2026-12-06）
+## 8. External SDD Data Availability Evaluation — GitHub Spec Kit vs OpenSpec (evaluation required by ruling 6, 2026-12-06)
 
-> 法律地位：本節是 **Q6 殘留項（首發定案）的輸入材料**，不是註冊動作——依 §6 選擇
-> 準則與 migration §4.3「名氣不換覆蓋」，兩家在此都**尚未註冊**；本節只回答
-> 裁決 6 的問題：「which of these has actually obtainable data」。
-> 全部結構陳述取自下列真實來源（2026-12-06 線上擷取）；未親見者逐行標
-> UNVERIFIED，零杜撰。
+> Legal status: this section is **input material for the Q6 residual item
+> (first-launch decision)**, not a registration action — per §6 selection
+> criterion and migration §4.3 "fame does not exchange for coverage", both are
+> **not yet registered** here; this section only answers ruling 6's question:
+> "which of these has actually obtainable data".
+> All structural statements are taken from the following real sources (2026-12-06
+> online capture); anything not personally seen is marked UNVERIFIED line by
+> line, zero fabrication.
 
-**來源清單（全部實際抓取成功）**：
+**Source list (all actually captured successfully)**:
 
-| # | URL | 用於 |
+| # | URL | Used for |
 |---|---|---|
-| S1 | https://github.com/github/spec-kit （README） | 命令族、流程表 |
-| S2 | https://github.github.io/spec-kit/overview/artifacts.html | `.specify/` 結構、`.specify/` 專案判據、`speckit.<stem>` 命名 |
-| S3 | https://github.com/github/spec-kit/blob/main/spec-driven.md | `specs/NNN-*/` 產物樹、`memory/constitution.md` |
-| O1 | https://github.com/Fission-AI/OpenSpec （README） | `openspec/` 形狀、Requirement/Scenario 行語法 |
-| O2 | https://github.com/Fission-AI/OpenSpec/tree/main/openspec | 自食倉庫實際目錄（changes/explorations/initiatives/specs/work/config.yaml） |
-| O3 | https://github.com/Fission-AI/OpenSpec/blob/main/openspec/specs/cli-init/spec.md | `openspec init` 規範產物樹（canonical） |
-| O4 | https://openspec.dev/docs/setup | `openspec/config.yaml`、skills 落點（`.agents/skills/`、`openspec-*`） |
-| O5 | https://openspec.dev/docs/installation | `specs/`＋`changes/archive/` 存續語義、`.openspec-target` |
-| O6 | https://github.com/Fission-AI/OpenSpec/tree/main/openspec/changes/add-tool-command-surface-capabilities | 單一 change 資料夾實際檔案清單 |
+| S1 | https://github.com/github/spec-kit (README) | command family, process table |
+| S2 | https://github.github.io/spec-kit/overview/artifacts.html | `.specify/` structure, `.specify/` project criterion, `speckit.<stem>` naming |
+| S3 | https://github.com/github/spec-kit/blob/main/spec-driven.md | `specs/NNN-*/` artifact tree, `memory/constitution.md` |
+| O1 | https://github.com/Fission-AI/OpenSpec (README) | `openspec/` shape, Requirement/Scenario line syntax |
+| O2 | https://github.com/Fission-AI/OpenSpec/tree/main/openspec | dogfood repo actual directory (changes/explorations/initiatives/specs/work/config.yaml) |
+| O3 | https://github.com/Fission-AI/OpenSpec/blob/main/openspec/specs/cli-init/spec.md | `openspec init` canonical artifact tree |
+| O4 | https://openspec.dev/docs/setup | `openspec/config.yaml`, skills landing points (`.agents/skills/`, `openspec-*`) |
+| O5 | https://openspec.dev/docs/installation | `specs/`+`changes/archive/` persistence semantics, `.openspec-target` |
+| O6 | https://github.com/Fission-AI/OpenSpec/tree/main/openspec/changes/add-tool-command-surface-capabilities | single change folder actual file list |
 
-### 8.1 GitHub Spec Kit（S1–S3）
+### 8.1 GitHub Spec Kit (S1–S3)
 
-**盤面資料（已驗證）**：
-- `.specify/` 目錄＝初始化判據本體——官方錯誤字串：「not a Spec Kit project: no
-  `.specify/` directory found」（S2）；子結構：`.specify/templates/overrides/`、
-  `.specify/presets/<id>/preset.yml`、`.specify/extensions.yml`（S2）。
-- 產物樹：`specs/<NNN-feature>/` 內 `spec.md`、`plan.md`、`research.md`、
-  `data-model.md`、`contracts/`、`quickstart.md`、`tasks.md`（S3 實例
-  `specs/003-chat-system/…`）。
-- 憲法：`memory/constitution.md`（S3 明文）。
-- 命令面：`/speckit-constitution`、`/speckit-specify`、`/speckit-plan`、
-  `/speckit-tasks`、`/speckit-implement`、`/speckit-converge`（S1）； artefact
-  id 拼法 `speckit.<stem>` 與技能路徑 `.github/skills/speckit-specify/SKILL.md`
-  （S2）——**兩種分隔符（`-` 與 `.`）都出現在官方來源**，語法行須釘實際
-  觀察到的變體，不得合併推定。
-- `specify` CLI（`specify extension search` 等，S1）。
+**Board data (verified)**:
+- `.specify/` directory = the initialization criterion body itself — official
+  error string: "not a Spec Kit project: no
+  `.specify/` directory found" (S2); substructure: `.specify/templates/overrides/`,
+  `.specify/presets/<id>/preset.yml`, `.specify/extensions.yml` (S2).
+- Artifact tree: inside `specs/<NNN-feature>/`: `spec.md`, `plan.md`,
+  `research.md`,
+  `data-model.md`, `contracts/`, `quickstart.md`, `tasks.md` (S3 instance
+  `specs/003-chat-system/…`).
+- Constitution: `memory/constitution.md` (S3 explicit text).
+- Command face: `/speckit-constitution`, `/speckit-specify`, `/speckit-plan`,
+  `/speckit-tasks`, `/speckit-implement`, `/speckit-converge` (S1); artefact
+  id spelling `speckit.<stem>` and skill path
+  `.github/skills/speckit-specify/SKILL.md`
+  (S2) — **both separators (`-` and `.`) appear in official sources**, grammar
+  rows must pin the actually observed variants, must not merge-infer.
+- `specify` CLI (`specify extension search` etc., S1).
 
-**git 可收集性**：全部為倉內純文字檔＋路徑——在 run 內被寫即入事件流、可收集。
-**決定性身分載體**：`.specify/` 路徑存在性（官方自證判據）與 `speckit` 命令
-token 均為高決定性；declared_ok 亦真（Path B＋可宣告）。
-**行級語法**：templates 內容（checklist 行形等）**UNVERIFIED**——本刀未抓
-`templates/` 正文，故行語法僅能由官方 docs 的引用片段支撐。
-**觀測下限**：constitution/specs 檔常在 run 外建立——受 §7(c)（migration）
-run 內寫入限制，同上盤不算可見。
+**git collectability**: all are in-repo plain text files + paths — written within
+a run they enter the event stream, collectable.
+**Decisive identity carrier**: `.specify/` path existence (official self-proving
+criterion) and `speckit` command
+token are both highly decisive; declared_ok is also true (Path B + declarable).
+**Line-level syntax**: templates content (checklist line forms etc.)
+**UNVERIFIED** — this knife did not capture
+`templates/` body text, so line syntax can only be supported by official docs'
+quoted fragments.
+**Observation floor**: constitution/specs files are often created outside the
+run — subject to §7(c) (migration)
+in-run write restriction, same as above not counted as visible.
 
-**profile 塊草圖（僅示意，非註冊）**：
+**Profile block sketch (illustrative only, not registration)**:
 
-| 段 | 行 |
+| Section | Rows |
 |---|---|
-| meta | id `spec-kit`；display_name「GitHub Spec Kit」；stability development |
-| identity | fingerprints：path `(^\|/)\.specify/`（cite S2）＋command token `speckit[-.](constitution\|specify\|plan\|tasks\|implement\|analyze\|converge)`（cite S1/S2，拼法變體如實並列）；declared_ok true |
-| grammar | contract_paths：`specs/\d{3}-[\w-]+/(spec\|plan\|research\|data-model\|quickstart\|tasks)\.md`、`…/contracts/`、`memory/constitution\.md`（均 cite S3；R-2 緩解：須與 `.specify/` 同 run 共載或路徑含 `specs/\d{3}-` 編號根）；checks：UNVERIFIED（模板級行語法未親見） |
-| workflow | phases 依 S1 命令族如實羅列（README 自註「independent entry points, not mandatory phases」——`phase_order` 不得把它們寫成強制序）；skill_steps 不適用→如實 stage-direct，不杜撰 |
-| gating | observation_gate: grammar_scoped（裁決 2） |
+| meta | id `spec-kit`; display_name "GitHub Spec Kit"; stability development |
+| identity | fingerprints: path `(^\|/)\.specify/` (cite S2) + command token `speckit[-.](constitution\|specify\|plan\|tasks\|implement\|analyze\|converge)` (cite S1/S2, spelling variants listed side by side as-is); declared_ok true |
+| grammar | contract_paths: `specs/\d{3}-[\w-]+/(spec\|plan\|research\|data-model\|quickstart\|tasks)\.md`, `…/contracts/`, `memory/constitution\.md` (all cite S3; R-2 mitigation: must co-load with `.specify/` in same run or path contains `specs/\d{3}-` numbered root); checks: UNVERIFIED (template-level line syntax not personally seen) |
+| workflow | phases listed as-is per S1 command family (README self-notes "independent entry points, not mandatory phases" — `phase_order` must not write them as mandatory sequence); skill_steps not applicable → as-is stage-direct, no fabrication |
+| gating | observation_gate: grammar_scoped (ruling 2) |
 
-### 8.2 OpenSpec（O1–O6）
+### 8.2 OpenSpec (O1–O6)
 
-**盤面資料（已驗證）**：
-- `openspec init` 的規範產物樹（O3，OpenSpec 自己的 spec 檔逐字）：
-  `openspec/├── config.yaml ├── specs/ └── changes/ └── archive/`。
-- 每個 change＝一個資料夾 `openspec/changes/<kebab-id>/`；實際抓取一例
-  （O6）內含 `proposal.md`、`tasks.md`、`openspec.yaml`；README（O1）以散文
-  宣稱「proposal, specs, design, and tasks」——其中 `design.md` 在該例資料夾
-  **未觀察到**，標 UNVERIFIED（且按 §3 分層法律，README 散文本身對 Argus
-  只是 claim-only 承載）。
-- 能力規格：`openspec/specs/<capability>/spec.md`（O2 目錄清單＋O3 實檔）。
-- 行語法決定性極高（O1/O3 雙源親見）：`### Requirement: <name>`、
-  `#### Scenario: <name>`、`- **WHEN** …`／`- **THEN** …`、正文字法 `SHALL`。
-- 工具面 markers（O4/O5）：專案級 skills `.agents/skills/openspec-*`＋
-  `.openspec-target`＋工具資料夾連結（如 `.claude/skills/`）；舊版殘留
-  `AGENTS.md`/`CLAUDE.md` marker 區塊與 `openspec/project.md`（O4 遷移節）。
-- CLI token：`openspec`（O3/O4/O5 全篇）。
+**Board data (verified)**:
+- The `openspec init` canonical artifact tree (O3, OpenSpec's own spec file
+  verbatim):
+  `openspec/├── config.yaml ├── specs/ └── changes/ └── archive/`.
+- Each change = one folder `openspec/changes/<kebab-id>/`; one actually captured
+  example
+  (O6) contains `proposal.md`, `tasks.md`, `openspec.yaml`; README (O1) claims in
+  prose
+  "proposal, specs, design, and tasks" — among them `design.md` is
+  **not observed** in that example folder, marked UNVERIFIED (and per §3 layering
+  law, README prose itself is only claim-only carriage for Argus).
+- Capability spec: `openspec/specs/<capability>/spec.md` (O2 directory listing +
+  O3 real file).
+- Line syntax decisiveness extremely high (O1/O3 dual-source personally seen):
+  `### Requirement: <name>`,
+  `#### Scenario: <name>`, `- **WHEN** …`/`- **THEN** …`, body-text literal
+  `SHALL`.
+- Tool-face markers (O4/O5): project-level skills `.agents/skills/openspec-*` +
+  `.openspec-target` + tool folder links (e.g. `.claude/skills/`); legacy residue
+  `AGENTS.md`/`CLAUDE.md` marker blocks and `openspec/project.md` (O4 migration
+  section).
+- CLI token: `openspec` (O3/O4/O5 throughout).
 
-**git 可收集性**：同 Spec Kit——純 Markdown/YAML 進 repo；機器層 skills
-（`~/.agents/skills/`）在 repo 外，Argus 兩臂都觀察不到（登記為殘差面，不抹平）。
-**決定性身分載體**：`openspec/config.yaml` 路徑（init 必產，O3/O4）與 change
-資料夾內 `openspec.yaml`（O6 親見）為強路徑指紋；`openspec` 命令 token 次之
-（散文碰撞風險→須落 command 承載，經 `_mask_shell_text` 式語法視圖，§3）。
-**觀測下限**：同 §7(c)——先於 run 存在的 `openspec/` 樹對事件流不可見。
+**git collectability**: same as Spec Kit — pure Markdown/YAML into repo;
+machine-level skills
+(`~/.agents/skills/`) are outside repo, Argus both arms cannot observe (registered
+as residual face, not smoothed over).
+**Decisive identity carrier**: `openspec/config.yaml` path (init must produce,
+O3/O4) and `openspec.yaml`
+inside change folder (O6 personally seen) are strong path fingerprints;
+`openspec` command token next
+(prose collision risk → must land on command carriage, via
+`_mask_shell_text`-style grammar view, §3).
+**Observation floor**: same as §7(c) — an `openspec/` tree existing before the run
+is invisible to the event stream.
 
-**profile 塊草圖（僅示意，非註冊）**：
+**Profile block sketch (illustrative only, not registration)**:
 
-| 段 | 行 |
+| Section | Rows |
 |---|---|
-| meta | id `openspec`；display_name「OpenSpec」；stability development |
-| identity | fingerprints：path `(^\|/)openspec/(config\.yaml\|changes/\|specs/)`（cite O3/O6）；declared_ok true |
-| grammar | scripts：command token `\bopenspec\b`（cite O3–O5）；contract_paths：`openspec/config\.yaml`、`openspec/(specs/[\w-]+/)?spec\.md` 形（按 O2/O3 如實：`specs/<capability>/spec.md`）、`openspec/changes/[^/]+/(proposal\.md\|tasks\.md\|openspec\.yaml)`（cite O6）、`openspec/changes/archive/`（cite O5）、`.openspec-target`（cite O5）；lines：`^### Requirement: `、`^#### Scenario: `、`^## (ADDED\|MODIFIED\|REMOVED) Requirements`（後三 delta 詞中僅 `ADDED` 親見於 O1，MODIFIED/REMOVED 變體標 UNVERIFIED）、`^\- \*\*(WHEN\|THEN)\*\*`（cite O1/O3）；claims：README/plan 散文行→claim-only 分層 |
-| workflow | phases：`propose（create change）→ apply → archive`（cite O4「creation, apply, and archive」＋O5 archive 目錄）；skill_steps 不適用→stage-direct，不杜撰 |
-| conformance | pins：每條 lines 行釘一條 verbatim golden（來源檔＋URL 進 cite） |
-| gating | observation_gate: grammar_scoped（裁決 2） |
+| meta | id `openspec`; display_name "OpenSpec"; stability development |
+| identity | fingerprints: path `(^\|/)openspec/(config\.yaml\|changes/\|specs/)` (cite O3/O6); declared_ok true |
+| grammar | scripts: command token `\bopenspec\b` (cite O3–O5); contract_paths: `openspec/config\.yaml`, `openspec/(specs/[\w-]+/)?spec\.md` form (per O2/O3 as-is: `specs/<capability>/spec.md`), `openspec/changes/[^/]+/(proposal\.md\|tasks\.md\|openspec\.yaml)` (cite O6), `openspec/changes/archive/` (cite O5), `.openspec-target` (cite O5); lines: `^### Requirement: `, `^#### Scenario: `, `^## (ADDED\|MODIFIED\|REMOVED) Requirements` (among the latter three delta words only `ADDED` personally seen in O1, MODIFIED/REMOVED variants marked UNVERIFIED), `^\- \*\*(WHEN\|THEN)\*\*` (cite O1/O3); claims: README/plan prose rows → claim-only layering |
+| workflow | phases: `propose（create change）→ apply → archive` (cite O4 "creation, apply, and archive" + O5 archive directory); skill_steps not applicable → stage-direct, no fabrication |
+| conformance | pins: each lines row pinned with one verbatim golden (source file + URL into cite) |
+| gating | observation_gate: grammar_scoped (ruling 2) |
 
-### 8.3 對比結論（供 Q6 定案，非自裁）
+### 8.3 Comparison Conclusion (for Q6 decision, not self-ruled)
 
-| 維度 | Spec Kit | OpenSpec |
+| Dimension | Spec Kit | OpenSpec |
 |---|---|---|
-| 盤上決定性 marker | 強（`.specify/` 官方判據，S2） | 強（`openspec/config.yaml`＋change 內 `openspec.yaml`，O3/O6） |
-| 行級語法密度 | 弱—中（行語法 UNVERIFIED，僅路徑/命令強） | **強**（Requirement/Scenario/WHEN/THEN 行形雙源親見，O1/O3） |
-| 命令級語法 | 強（`speckit-*` 族，惟拼法變體待實測） | 中（單一 `openspec` token，散文碰撞風險高→須 command 承載） |
-| run 內觀察命中率 | 受 §7(c) 限制（init 產物多於 run 外） | 同左；惟 change 檔（proposal/tasks）在 apply run 中被改寫的機率較高（archive 動作本身即 run 內檔案搬移） |
-| git 可收集性 | 全純文字，可 | 全純文字，可 |
-| 官方可引用性（cite 品質） | 高（docs 站逐檔） | 高（自食倉＋docs 雙源） |
+| On-board decisive marker | strong (`.specify/` official criterion, S2) | strong (`openspec/config.yaml` + `openspec.yaml` inside change, O3/O6) |
+| Line-level syntax density | weak–medium (line syntax UNVERIFIED, only path/command strong) | **strong** (Requirement/Scenario/WHEN/THEN line forms dual-source personally seen, O1/O3) |
+| Command-level syntax | strong (`speckit-*` family, but spelling variants await actual measurement) | medium (single `openspec` token, high prose-collision risk → must use command carriage) |
+| In-run observation hit rate | limited by §7(c) (init artifacts mostly outside run) | same; but change files (proposal/tasks) more likely rewritten in apply run (archive action itself is in-run file moving) |
+| git collectability | all plain text, yes | all plain text, yes |
+| Official citability (cite quality) | high (docs site file-by-file) | high (dogfood repo + docs dual source) |
 
-**評估裁語**（依裁決 6「do not fabricate evidence」＋§4.3 名氣不換覆蓋）：兩家
-皆「有真實可取得資料」，均具 Path B 註冊資格；就**行級決定性語法**這一維，
-OpenSpec 證據密度明顯較高（同一位元組可被 path＋line 兩軸 pin）；Spec Kit 的
-強軸在路徑/命令軸。**首發定案仍屬 owner**（Q6 殘留）：由其在真實工作流中
-先觀察到誰的載體，誰先註冊——本節只供料，不排序註冊序。兩家草圖的每個
-UNVERIFIED 行在實作刀須先以 owner 工作流實際字節補 cite 才可上線。
+**Evaluation verdict** (per ruling 6 "do not fabricate evidence" + §4.3
+fame-does-not-exchange-for-coverage): both
+"have actually obtainable data", both have Path B registration qualification; on
+the **line-level decisive syntax**
+dimension, OpenSpec's evidence density is clearly higher (the same bytes can be
+pinned on both path + line axes); Spec Kit's
+strong axes are on the path/command axes. **The first-launch decision still
+belongs to the owner** (Q6 residual):
+whichever's carrier is observed first in real workflows registers first — this
+section only supplies material, does not rank registration order. Every UNVERIFIED
+row in both sketches must, in the implementation knife, first have cite
+supplemented with actual bytes from the owner workflow before going live.
 
-## 9. 平面歸屬法（owner 12/07 裁）
+## 9. Plane Attribution Law (owner ruled 12/07)
 
-「這是測試執行嗎」屬 **Activity 平面的全域詞表**（語言/框架軸），**不是** Methodology 平面——方法論剖面**不得**攜帶 test-runner 辨認表，否則觀測會與技術棧互相綁定（同一 pytest 事實須在所有方法論下同義）。剖面只准透過 `conformance.pins` **引用**全域語法列，不准复制或覆寫其辨認語意。全域表本身持續擴充（越多語言/框架越好），擴充住 `check_grammars` 註冊族（R15 法沿用）。
+"Is this a test execution" belongs to the **Activity plane's global vocabulary**
+(language/framework axis), **not** the Methodology plane — a methodology profile
+**must not** carry a test-runner identification table, otherwise observation and
+tech stack become mutually bound (the same pytest fact must be synonymous under
+all methodologies). The profile may only **reference** global grammar rows through
+`conformance.pins`; it may not copy or override their identification semantics.
+The global table itself keeps expanding (the more languages/frameworks the
+better); expansion lives in the `check_grammars` registration family (R15 law
+carried over).
 
-> **INVENTORY（M8，12/07 擴充）**：`argus/check_grammars.CHECK_SUMMARY_GRAMMARS`
-> ＝ **19 列**（R15(2) starter 7 列＋M8 cite-verified 12 列：rspec、phpunit、
-> dotnet、maven-surefire、gradle、gtest、ctest、prove、mix、unittest、nose2、
-> mocha）。M8 起每列必帶 `cite`（官方文件 URL＋擷取日）——**引證不到輸出格式
-> 的 runner 不上線**（誠實缺口勝於捏造語法）；每 runner 三件套 pin（positive
-> cite／false-green 零測試負例／costume 近失負例）住
-> `tests/test_v010_m8_runners.py`＋R15(3) 參數化 pin；引證品質盤＝
-> `docs/evidence/v010-m8/JOURNAL.md`。
+> **INVENTORY (M8, 12/07 expansion)**:
+> `argus/check_grammars.CHECK_SUMMARY_GRAMMARS`
+> = **19 rows** (R15(2) starter 7 rows + M8 cite-verified 12 rows: rspec,
+> phpunit,
+> dotnet, maven-surefire, gradle, gtest, ctest, prove, mix, unittest, nose2,
+> mocha). Since M8 every row must carry `cite` (official doc URL + capture date)
+> — **a runner whose output format cannot be cited does not go live** (an honest
+> gap beats fabricated syntax); each runner's three-piece pin set (positive
+> cite / false-green zero-test negative / costume near-miss negative) lives in
+> `tests/test_v010_m8_runners.py` + R15(3) parameterized pins; citation-quality
+> board = `docs/evidence/v010-m8/JOURNAL.md`.

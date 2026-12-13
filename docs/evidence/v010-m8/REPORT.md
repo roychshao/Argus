@@ -5,7 +5,7 @@ review + M8 open in parallel”). Branch: `v0.0.10-m8`. No tag, no merge,
 no flag flip.
 
 The abstraction journal — why the POLICY TABLE (not per-runner classes;
-ADR-0005/0002 rules-first + R15(2/3) + §9 平面歸屬法), the full
+ADR-0005/0002 rules-first + R15(2/3) + §9 plane-attribution law), the full
 runner → cite → verified → shipped/REJECTED ledger, and the
 costume-gate mechanism — is **JOURNAL.md** in this directory. This
 report carries the gates.

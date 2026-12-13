@@ -14,9 +14,9 @@ This report carries the gates.
 | pool | what changed | pattern |
 |---|---|---|
 | 1 | `EVIDENCE_METHODOLOGIES` (evidence_grammar.py:115 hand frozenset) is now a **derived live view** (`profiles.grammar_profile_ids()` behind a PEP 562 module `__getattr__`); the §15 purity law was STRENGTHENED into an AST-proven transitive-stdlib pin. Superpowers gating UNTOUCHED (identity_scoped per §18/§20); the wire seam remains `steps.evidence_plane_open` (unchanged M2 code) | Registry Projection + Shared Predicate |
-| 2 | `_ADAPTER_SKILL_STEPS` hand bridge RETIRED — `skill_steps()` derives from `PROFILES` (註冊即出欄); `_ADAPTER_MARKERS`/`_ADAPTER_WORKFLOWS` PROVEN to stay (§19 string-roster vs compiled-object identity pins M-3 + `is WORKFLOW`; normalizers red line) — documented minimal bridge, 2 rows | Registry-derived read face + documented exception |
+| 2 | `_ADAPTER_SKILL_STEPS` hand bridge RETIRED — `skill_steps()` derives from `PROFILES` (registration auto-surfaces the column); `_ADAPTER_MARKERS`/`_ADAPTER_WORKFLOWS` PROVEN to stay (§19 string-roster vs compiled-object identity pins M-3 + `is WORKFLOW`; normalizers red line) — documented minimal bridge, 2 rows | Registry-derived read face + documented exception |
 | 3 | `trace.Run.methodology: Literal["superpowers","unrecognized"]` → `str` with the open-space provenance; boundary law = registration doors validate (§19), pure model stays judgment-free. **Zero wire impact — NO RE-PIN**: no openapi schema's `methodology` carries an enum (new pin scans EVERY schema) | open value space (ADR-0003 §1), validation at the boundary |
-| 4 | test-execution recognition consolidated into the ONE global policy module `argus/check_grammars.py` (+`TEST_OBSERVED_PATTERN`, verbatim from steps.py:58); steps compiles the reference; CHECK_PATTERNS composition byte-identical; R15 zero-tool-names scan WIDENED to the hints construction block. NO runners added (M8's mandate) | Policy Table (language-axis GLOBAL; profiles reference-only — owner ruling 12/07 出口條件 pinned both directions) |
+| 4 | test-execution recognition consolidated into the ONE global policy module `argus/check_grammars.py` (+`TEST_OBSERVED_PATTERN`, verbatim from steps.py:58); steps compiles the reference; CHECK_PATTERNS composition byte-identical; R15 zero-tool-names scan WIDENED to the hints construction block. NO runners added (M8's mandate) | Policy Table (language-axis GLOBAL; profiles reference-only — owner ruling 12/07 exit condition pinned both directions) |
 | 5 | `web/src/runRow.ts:73` ternary → roster constant `SUCCESS_TONE_METHODOLOGIES` carrying the SAME law-pinned string (tokens.css sole-mapping table); register row untouched; view_hints lane left to P3 | Data-Driven Selection (1 row) |
 
 ## 2. Wire golden (v0.0.10-m2 manifest pattern)
@@ -72,7 +72,7 @@ scrubbed identically both sides).
 
 * M8 (runner-vocabulary extension) inherits ONE home:
   `argus/check_grammars.py` — each new family = one row + one pin there
-  (owner 12/07 分刀 confirmed viable by construction).
+  (owner 12/07 blade split confirmed viable by construction).
 * P-091 grammar_scoped lane: the derived `grammar_profile_ids()` is its
   read face when it lands — no hand list to update then.
 * P3 (profile view_hints) OWNS the web label/tone roster lane; M7's

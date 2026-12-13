@@ -55,7 +55,7 @@ Format: `--color-X` (full) + `--color-X-rgb` ("R G B" triplet for tailwind
 `superpowers → success` · `declared-corroborated → info` · `unrecognized → neutral`
 
 **State semantics:** `done→success` · `failed→error` · `running→running`
-(SSE "連線中" interim dot uses the running hue in T4; today it is still
+(SSE "Connecting" interim dot uses the running hue in T4; today it is still
 `bg-warning` and re-renders via the transitional value — T4 re-points it) ·
 anomaly→`warning` · unknown/offline→`neutral`.
 
@@ -69,20 +69,25 @@ text (they fail 4.5; they are dot/rail hues).
 
 ### Identifier truncation recipe (v0.0.4.1 T1 — Roy typography ruling)
 
-識別詞 (runtime id / methodology / declared name / run_id / worker session /
-endpoint URL / chip 值) **永不 mid-word 換行**（`break-words`/`break-all`/
-`word-break` 在識別詞容器上禁用，static scan test 釘死）。溢出策略＝截斷：
+Identifiers (runtime id / methodology / declared name / run_id / worker session /
+endpoint URL / chip value) are **never to mid-word wrap** (`break-words`/`break-all`/
+`word-break` are banned on identifier containers, pinned dead by a static scan test).
+Overflow strategy = truncation:
 
 - `.truncate-1` (theme.css @layer utilities) = `nowrap + text-overflow:
-  ellipsis + overflow:hidden + min-width:0` — 單行截斷，**必須**配
-  `title`（全值；run_id 另配 CopyButton）。落在 flex/grid 鏈中即可縮，
-  父鏈缺 `min-w-0` 時工具類自補。
-- `.clamp-2` = `line-clamp:2`（+-webkit 前綴）— 給 run title 這類**內容**
-  標題：最多兩行 + ellipsis，**必須**配 `title` 全值。
-- 狀態雙編碼的 dot 永遠在截斷 span 的**外面**（Badge 結構），`shrink-0`
-  不縮；CopyButton 為 40px 觸控目標，`shrink-0 + nowrap`。
-- 多行**內容**（payload/args pre、goalExcerpt、錯誤訊息、數據集清單展開）
-  照 v0.0.4 規則可換行——換行是內容的權利，不是識別詞的預設。
+  ellipsis + overflow:hidden + min-width:0` — single-line truncation, **must**
+  be paired with `title` (full value; run_id additionally gets a CopyButton).
+  It shrinks fine when placed in a flex/grid chain; when the parent chain lacks
+  `min-w-0` the utility class self-supplies it.
+- `.clamp-2` = `line-clamp:2` (+-webkit prefix) — for **content** titles like
+  the run title: at most two lines + ellipsis, **must** be paired with the full
+  `title` value.
+- The dual-encoded status dot always sits **outside** the truncating span (Badge
+  structure); `shrink-0` does not shrink; the CopyButton is a 40px touch target,
+  `shrink-0 + nowrap`.
+- Multi-line **content** (payload/args pre, goalExcerpt, error messages, dataset
+  list expansion) may wrap per the v0.0.4 rules — wrapping is content's right,
+  not identifiers' default.
 
 ## 3. Component tokens (measured consumers, not invented scales)
 
@@ -159,10 +164,10 @@ honestly (T5 scope decision from the T3 review):
   (CF-6.2) the allow-list is matched PER EXPRESSION: one allow-listed
   expression can no longer vouch for a raw sink sharing its block.
 * string literals are stripped before matching (honest banner copy like
-  「完整 payload」 is prose, not a data chain).
+  "Full payload" is prose, not a data chain).
 * CF-T5.2: the `\b` whole-token rules cannot see a credential glued behind
   word chars (`keyZghp_…` renders unchanged) — pinned as a known
-  limitation, not fixed, per the 誤刪率 discipline of Review Focus 4.
+  limitation, not fixed, per the false-deletion-rate discipline of Review Focus 4.
 
 ## 7. Evidence
 

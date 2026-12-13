@@ -2,7 +2,7 @@
 
 **Branch:** `v0.0.10-m2` (worktree `.superpowers/wt-m2`), base 8b51f41
 (M1-merged tip of `v0.0.10`).
-**Scope law:** ROADMAP v0.0.10 §範圍 ②③⑤; owner rulings
+**Scope law:** ROADMAP v0.0.10 §Scope ②③⑤; owner rulings
 `docs/instructions/2026-12-06-v009-owner-decisions.txt` (12/07 MEP block);
 `docs/architecture/methodology-migration.md` §1–§8; profile spec
 `docs/architecture/methodology-evidence-profile.md` §2/§4/§5;
@@ -17,7 +17,7 @@ M1 review MINORS 1–5 (`../sdd-v010/m1-review.md`) — all carried, all closed.
 | (3) `argus/profiles/superpowers.py` | six blocks; grammar/identity/workflow/conformance/gating rows **derived by expression** from `evidence_grammar.py` tables, `check_grammars.py` rows and the descriptor tables (the latter MOVED verbatim, profile owns them now); provenance comments cite origin file:line per block; `identity.fingerprints` is the marker authority, `RuntimeSpec.fingerprints` bridges to the SAME compiled object (§20; owner ruling 12/07 last line) | DONE |
 | (4) consumer switch | ONE adaptation point — `argus/steps.py::_evidence_view` (the only shipped read of `profiles.PROFILES` outside the registry doors — roster-pinned by test); `evidence_plane_open` gate face (identity_scoped preserved = behavior-preservation law); profile-less methodologies get NO view — never the legacy rows (M1-review risk item closed + mutation-proven guard) | DONE |
 | (5) byte-golden | BEFORE (8b51f41) + AFTER (this tip), SAME corpus fixtures (sdd_home famA–famE through the real /ingest door + fakeflow trap stream), 44 responses over ALL wire endpoints: **GOLDEN-SHA256 `e4b868bc…084e9` EQUAL**, per-response manifest 44/44 equal, AFTER deterministic ×2 → `golden_wire.py` + `golden/manifest.json` + `GOLDEN.sha256` + `golden-diff.txt`. No shadow dual mechanism: the harness IS the comparison. Adapter retired to a THIN RE-EXPORT shim (§3) | DONE |
-| (6) gates | fakeflow suites untouched-green (承載資產 zero diff); e2e trio ×2 below; full pytest ×2 below; §20 pure-append (0 `-` lines); openapi ZERO-touch (no RE-PIN — wire byte-identical, no new READ key) | DONE |
+| (6) gates | fakeflow suites untouched-green (carrier assets zero diff); e2e trio ×2 below; full pytest ×2 below; §20 pure-append (0 `-` lines); openapi ZERO-touch (no RE-PIN — wire byte-identical, no new READ key) | DONE |
 
 ## 2. The trap (dual-direction regression pair, `tests/test_v010_m2_port.py`)
 
@@ -85,7 +85,7 @@ rename knife — declared here per the "else justify" clause.
 6. **checks rows** in the profile are registration-book mirrors: the
    framework-neutral SERVICE table (`check_grammars`) stays the serving
    source for `derive_verifications` (migration §1③ explicitly allows
-   框架中立面留全域表); drift is impossible (derivation expressions).
+   the framework-neutral plane to stay in the global table); drift is impossible (derivation expressions).
 7. **normalizers/** never touched: the built-in profile is merged at the
    registry module tail through the same 6th-slice door semantics
    (validate→ownership-record→freeze→store), so unregistering hermes
@@ -98,7 +98,7 @@ rename knife — declared here per the "else justify" clause.
   inverted M1 boundary sentinels, zero baseline loss).
 * fakeflow: `test_extensibility_fake_methodology.py` +
   `test_extensibility_fake_runtime.py` — files ZERO diff, green in all
-  full runs (承載資產實證 claim holds: the only registry behavior they
+  full runs (carrier-assets proof claim holds: the only registry behavior they
   see added is slice withdraw hygiene + the tail wiring).
 * e2e trio (uvicorn doors): `e2e_v008_r5` 44 legs, `e2e_v5` 23 legs,
   `e2e_v0081` 30 legs — run1/run2 byte-compare each → below.
@@ -121,8 +121,8 @@ amendment), `docs/evidence/v010-m2/*`.
 
 ---
 
-# AMENDMENT — owner law folded in mid-knife (Roy 12/07: "Profile 不能依賴於
-# runtime — 同一個 profile 不能只有 hermes 能跑通")
+# AMENDMENT — owner law folded in mid-knife (Roy 12/07: "A Profile must not depend on a
+# runtime — the same profile must not only run through hermes")
 
 ## A.1 Portability audit table (every block × every runtime-shaped surface)
 

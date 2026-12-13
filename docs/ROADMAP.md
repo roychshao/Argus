@@ -1,401 +1,401 @@
-# Argus — Product Roadmap（v3,2026-11-30 Roy 第二次重制)
+# Argus — Product Roadmap (v3, 2026-11-30, Roy's 2nd revision)
 
-> 本檔是 Argus 開發計畫、任務拆解與架構決策的基準,取代同日 v2。
-> 調整版本順序或範圍前,必須先說明原因並取得 Roy 確認。
-> ⚠️ 除「✅ 已完成」標記外皆為規劃中,不代表已實作或核准。
-> 規則:本指示與 v0.0.1 原始 Design 文件衝突時,v0.0.1/v0.0.1.1 以原始核准範圍為準;新架構方向適用於 v0.0.2 之後。
+> This file is the baseline for the Argus development plan, task breakdown, and architecture decisions, superseding the same-day v2.
+> Before adjusting version order or scope, you must explain the reason and get Roy's confirmation.
+> ⚠️ Everything except the "✅ Done" markers is planned, not necessarily implemented or approved.
+> Rule: when this instruction conflicts with the v0.0.1 original Design doc, v0.0.1/v0.0.1.1 defer to the original approved scope; the new architecture direction applies from v0.0.2 onward.
 
-## 產品定位
+## Product Positioning
 
-Argus 是一個 **Standalone、Local-first、Agent-Agnostic 的 Observability Platform**:觀察、理解並回放 AI Agent 如何完成軟體工作;不綁定單一 Agent Runtime,也不綁定單一開發方法論。Argus 不是 Mission Control,也不是 Agent Control Plane。
+Argus is a **Standalone, Local-first, Agent-Agnostic Observability Platform**: it observes, understands, and replays how AI Agents complete software work; it is not bound to a single Agent Runtime, nor to a single development methodology. Argus is not Mission Control, nor is it an Agent Control Plane.
 
-## 產品組成與責任分工
+## Product Composition and Responsibility Split
 
-| 元件 | 責任 | 明確不做 |
+| Component | Responsibility | Explicitly Not Done |
 |---|---|---|
-| **1. Agent Integrations** | 裝在 Agent 環境的 Plugin/Hook/Adapter:擷取事件→轉成 Argus Event Protocol→送到 Ingestion Endpoint;必要時 Offline Buffer+Retry | Collector System 的一半(與 2 合稱,見原則 1);不做儲存與正規化 |
-| **2. Ingestion Layer**(Backend 內) | 接收/驗證事件、Event ID 與 Idempotency、緩衝與可靠寫入、ordering metadata、**保存 Raw Events** | 不解釋方法論 |
-| **3. Processing & Semantic Layer** | Runtime Normalization(Hermes/Claude Code/Codex 原生語義→Canonical)+ Methodology Interpretation(Superpowers/Kanban/…→Stage 語義;解釋產物入 Interpretation Store,不進事實流——ADR-0001) | 不虛構來源沒有的語義 |
-| **4. Argus Core** | Canonical Trace Model(Run→Stage→Worker→Event/Activity→Artifact)、Storage、Query API;保留 source_runtime/native_id/native_type/timestamp/raw_reference/metadata/provenance | 不抹除 runtime-specific metadata |
-| **5. Datasource-driven Dashboard** | 透過 **Datasource Registry** 連 Argus Backend(Name/Endpoint/Connection type/Auth/Status);一個 Dashboard 可連多個 Argus Instance(本機/LAN/遠端) | **不直接讀任何 Agent Runtime 原始資料** |
+| **1. Agent Integrations** | Plugin/Hook/Adapter installed in the Agent environment: capture events → convert to Argus Event Protocol → send to the Ingestion Endpoint; Offline Buffer+Retry when needed | Half of the Collector System (combined with 2, see Principle 1); does not do storage or normalization |
+| **2. Ingestion Layer** (inside Backend) | Receive/validate events, Event ID and Idempotency, buffering and reliable writes, ordering metadata, **preserve Raw Events** | Does not interpret methodology |
+| **3. Processing & Semantic Layer** | Runtime Normalization (Hermes/Claude Code/Codex native semantics → Canonical) + Methodology Interpretation (Superpowers/Kanban/… → Stage semantics; interpretation outputs go into the Interpretation Store, not into the fact stream — ADR-0001) | Does not fabricate semantics the source does not have |
+| **4. Argus Core** | Canonical Trace Model (Run→Stage→Worker→Event/Activity→Artifact), Storage, Query API; preserves source_runtime/native_id/native_type/timestamp/raw_reference/metadata/provenance | Does not erase runtime-specific metadata |
+| **5. Datasource-driven Dashboard** | Connects to Argus Backend via the **Datasource Registry** (Name/Endpoint/Connection type/Auth/Status); one Dashboard can connect to multiple Argus Instances (local/LAN/remote) | **Does not directly read any Agent Runtime raw data** |
 
-**Integration Contract 是統一的,安裝機制不强求一致**——各 Runtime 可用 Plugin、Hook、Session Log 或其他途徑。
+**The Integration Contract is unified, but the install mechanism is not required to be consistent** — each Runtime may use a Plugin, Hook, Session Log, or other means.
 
-## 架構原則
+## Architecture Principles
 
-1. **Collector System = Integration + Ingestion 的總稱**(12/01 術語定案,不新增第三元件):兩者職責仍分明——Integration 擷取與傳送(裝在 Agent 側),Ingestion 接收與處理(HTTP `POST /ingest`＝**Argus Server 提供的接收端點**,或 CLI 批次,同入庫模型)。
-2. Runtime 與 Methodology 兩軸分離(Normalizer ≠ Adapter);語義缺失不強行映射。
-3. **Raw Events 與 Canonical Data 分開保存**:Parser 升級可重解析歷史、debug、replay、遷移相容。
-4. **Historical Import 與 Live Ingestion 共存**,兩路徑匯入同一 Canonical Trace Model 與 Query API。
-5. Local-first 與可靠性:Offline Buffer、Retry with Backoff、Idempotency、ordering metadata;Backend 無需 Dashboard 即可獨立收集。
-6. Read-only observability;steer/stop/restart 不在路線內。
-7. 借鑑 OpenTelemetry 的分層與管線概念,**但不實作 OTLP**——先定 Argus 語義的 Event Protocol,OTLP 相容性未來再評估;不為仿 OTel 引入複雜度。
-8. 漸進遷移,不為新技術重寫已穩定程式碼。
-9. 未識別方法論仍走一般 Run/Event 視圖,資料不消失、不誤分類。
+1. **Collector System = the collective term for Integration + Ingestion** (terminology finalized 12/01, no new third component added): the two responsibilities remain distinct — Integration captures and sends (installed on the Agent side), Ingestion receives and processes (HTTP `POST /ingest` = **the receiving endpoint provided by Argus Server**, or CLI batch, same storage model).
+2. Runtime and Methodology are two separated axes (Normalizer ≠ Adapter); missing semantics are not force-mapped.
+3. **Raw Events and Canonical Data are stored separately**: Parser upgrades can re-parse history, debug, replay, and be migration-compatible.
+4. **Historical Import and Live Ingestion coexist**; both paths import into the same Canonical Trace Model and Query API.
+5. Local-first and reliability: Offline Buffer, Retry with Backoff, Idempotency, ordering metadata; the Backend can collect independently without a Dashboard.
+6. Read-only observability; steer/stop/restart are not on the roadmap.
+7. Borrow OpenTelemetry's layering and pipeline concepts, **but do not implement OTLP** — first define the Event Protocol with Argus semantics, evaluate OTLP compatibility later; do not introduce complexity just to imitate OTel.
+8. Gradual migration; do not rewrite stable code for new technology.
+9. Unrecognized methodology still goes through the generic Run/Event view; data does not disappear and is not misclassified.
 
-## 目前階段
+## Current Stage
 
-**目前＝v0.0.1→v0.0.10 全部 ✅（12/06 批 0.8／8.1；12/07 批 0.9／0.10——tag 由 controller 落地；此前 v0.0.6/6.1 12/03、v0.0.7/7.1 12/04 親批）**（v0.0.7 盤上 614 pytest＋1 skip／417 vitest、e2e_v006（翻轉後）＋e2e_v007 全綠。v0.0.6＝方法論可觀察度深化：step-level／三態／cockpit-rail／驗證線索；v0.0.6.1＝datasource 快捷切換＋讀端窄 CORS；v0.0.7.1＝Superpowers 可觀察度深化：ambiguous 第 5 態／verification 衍生 v2／分級 relations／四徽章 UI／analytics＋e2e_v0071（DoD 10 條）全綠，盤上 734 pytest＋1 skip／495 vitest）。歷版細目見下方版本路線各節（v0.0.1→v0.0.7 全部 ✅）。（細目見「開發管理要求」插版條目）；v0.0.9／v0.0.10 均已批准交付（交付報告＋合併報告在 `docs/evidence/argus-v009-010-combined-report.pdf`）——現行無待批主軸，下一版由 Roy 定。**未結（非沙箱）**：`docker/CHECKLIST.md` v0.0.3.2／v0.0.4／v0.0.5／v0.0.6／v0.0.7／v0.0.7.1／v0.0.8／v0.0.8.1／v0.0.9／v0.0.10 十段全部 NOT RUN＝Roy host 動作。
+**Current = v0.0.1→v0.0.10 all ✅ (12/06 approved 0.8/8.1; 12/07 approved 0.9/0.10 — tags landed by the controller; earlier v0.0.6/6.1 12/03, v0.0.7/7.1 12/04 personally approved)** (v0.0.7 board: 614 pytest + 1 skip / 417 vitest, e2e_v006 (after flipping) + e2e_v007 all green. v0.0.6 = methodology observability deepening: step-level / three-state / cockpit-rail / verification clues; v0.0.6.1 = datasource quick-switch + read-side narrow CORS; v0.0.7.1 = Superpowers observability deepening: ambiguous 5th state / verification derivation v2 / graded relations / four-badge UI / analytics + e2e_v0071 (DoD 10 items) all green, board: 734 pytest + 1 skip / 495 vitest). See the per-version sections under the version roadmap below for details (v0.0.1→v0.0.7 all ✅). (See the "Development Management Requirements" insert-version entries for details); v0.0.9/v0.0.10 are both approved and delivered (delivery report + combined report at `docs/evidence/argus-v009-010-combined-report.pdf`) — no pending mainline currently, the next version is decided by Roy. **Open (non-sandbox)**: `docker/CHECKLIST.md` v0.0.3.2/v0.0.4/v0.0.5/v0.0.6/v0.0.7/v0.0.7.1/v0.0.8/v0.0.8.1/v0.0.9/v0.0.10 ten sections all NOT RUN = Roy host actions.
 
-## 版本路線
+## Version Roadmap
 
-### v0.0.1 — Hermes Replay MVP ✅ 已完成
+### v0.0.1 — Hermes Replay MVP ✅ Done
 
-- **Goals**:最小可用的 Hermes 歷史回放。
-- **Scope**(原始核准範圍,未擴大):讀 Hermes state.db+sessions JSONL;Run→Stage→Worker→Artifact 模型;Superpowers Adapter;Replay;Hermes Dashboard Plugin;基礎測試文件。
-- **Deliverables**:`argus/`(trace/probe/sources/adapters)、`dashboard/`、tests、packaging。
-- **Dependencies**:無。
-- **Acceptance(已達成)**:合成 superpowers run 端到端渲染;唯讀安全。
-- 備註:實證後 transcripts 權威在 DB `messages` 表(JSONL 僅 cache)——v0.0.1.1 已修正,不回頭改寫本版範圍。
+- **Goals**: minimal viable Hermes history replay.
+- **Scope** (original approved scope, not expanded): read Hermes state.db + sessions JSONL; Run→Stage→Worker→Artifact model; Superpowers Adapter; Replay; Hermes Dashboard Plugin; basic test docs.
+- **Deliverables**: `argus/` (trace/probe/sources/adapters), `dashboard/`, tests, packaging.
+- **Dependencies**: none.
+- **Acceptance (achieved)**: synthetic superpowers run renders end-to-end; read-only safe.
+- Note: after verification, the authority for transcripts is the DB `messages` table (JSONL is only a cache) — fixed in v0.0.1.1, do not retroactively rewrite this version's scope.
 
-### v0.0.1.1 — Real Data Validation ✅ 已完成
+### v0.0.1.1 — Real Data Validation ✅ Done
 
-- **Goals**:真實格式對帳,清除 schema 假設。
-- **Scope**:2–3 個真實 sessions 驗證 Parser(沙箱自建真 Hermes 達成);delegate/child/tool-call 重建驗證;修正常量;穩定 fixtures+回歸測試;不完整/prune/中斷資料的呈現;確認 Historical Import 資料邊界(= README § Still UNVERIFIED 四條 + 截斷/隔離紀律,已在 ledger 記錄)。
-- **Acceptance(已達成)**:真格式 e2e + mutation 雙向證明;71 綠。
-- **遺留**:四條 UNVERIFIED 開放項 → 於 v0.0.2/v0.0.3 的契约與儲存設計中結案。
+- **Goals**: real-format reconciliation, clear schema assumptions.
+- **Scope**: 2–3 real sessions to validate the Parser (achieved by building a real Hermes in the sandbox); delegate/child/tool-call reconstruction verification; fix constants; stable fixtures + regression tests; presentation of incomplete/pruned/interrupted data; confirm Historical Import data boundaries (= the four README § Still UNVERIFIED items + truncation/isolation discipline, already recorded in the ledger).
+- **Acceptance (achieved)**: real-format e2e + mutation bidirectional proof; 71 green.
+- **Leftover**: four UNVERIFIED open items → to be closed in the v0.0.2/v0.0.3 contract and storage design.
 
-### v0.0.2 — Core & Integration Architecture ✅ 已完成(2026-11-30,Roy 批 Event Protocol＋Ingestion API)
+### v0.0.2 — Core & Integration Architecture ✅ Done (2026-11-30, Roy approved Event Protocol + Ingestion API)
 
-- **Goals**:把「六段管線」的介面與資料契約**先定案**,不要求實作所有 Runtime。
-- **Dependencies**:v0.0.1.1 ✅。
+- **Goals**: **finalize first** the interfaces and data contracts of the "six-stage pipeline", without requiring implementation of all Runtimes.
+- **Dependencies**: v0.0.1.1 ✅.
 - **Scope**:
-  - Argus Core 邊界抽離(現存 sources/adapters 代碼歸位,行為不變)。
-  - 定義:**Agent Integration Contract、Argus Event Protocol、Ingestion API Contract、Runtime Normalizer Interface、Methodology Adapter Interface、Canonical Event/Trace Schema、Raw/Canonical 保存策略、Historical+Live 共存方式、Datasource/Backend API Contract**。
-  - Event ID、Idempotency、Ordering、Retry、Offline Buffer 的**規格**(實作在 v0.0.3)。
-  - Hermes 專屬解析與方法論解讀在架構上分離(Normalizer vs Adapter)。
-  - 現有 Hermes Plugin 保留為相容性入口。
-- **Deliverables**:架構設計文件、Event Schema 文件、Integration/Normalizer/Adapter interfaces 程式碼骨架、API contract(格式=OpenAPI,Roy 11/30 定案;event schema 內嵌 components/schemas)、資料流與元件責任圖、contract tests。
+  - Extract the Argus Core boundary (existing sources/adapters code relocated, behavior unchanged).
+  - Define: **Agent Integration Contract, Argus Event Protocol, Ingestion API Contract, Runtime Normalizer Interface, Methodology Adapter Interface, Canonical Event/Trace Schema, Raw/Canonical storage strategy, Historical+Live coexistence, Datasource/Backend API Contract**.
+  - **Specs** for Event ID, Idempotency, Ordering, Retry, Offline Buffer (implementation in v0.0.3).
+  - Architecturally separate Hermes-specific parsing and methodology interpretation (Normalizer vs Adapter).
+  - Keep the existing Hermes Plugin as a compatibility entry point.
+- **Deliverables**: architecture design doc, Event Schema doc, Integration/Normalizer/Adapter interface code skeletons, API contract (format = OpenAPI, Roy finalized 11/30; event schema embeds components/schemas), data flow and component responsibility diagram, contract tests.
 - **Acceptance Criteria**:
-  1. 一份文件能讓不熟悉 Argus 的人正確實作一個新 Runtime Integration。
-  2. Contract tests:現有 Hermes replay 資料經新 Event Protocol 往返(raw→canonical→query)語義不丟失。
-  3. 全部既有測試綠(重構僅搬家,零行為變更)。
-  4. 四條遺留 UNVERIFIED 各自歸檔到明確契約條目(解決或標記為 v0.0.3 前提)。
-- **Exit Criteria**:Roy 核准 Event Protocol 與 Ingestion API 兩份契約。
+  1. One doc that lets someone unfamiliar with Argus correctly implement a new Runtime Integration.
+  2. Contract tests: existing Hermes replay data round-trips through the new Event Protocol (raw→canonical→query) without losing semantics.
+  3. All existing tests green (refactor is relocation only, zero behavior change).
+  4. The four leftover UNVERIFIED items each filed to a clear contract entry (resolved or marked as a v0.0.3 prerequisite).
+- **Exit Criteria**: Roy approves the two contracts, Event Protocol and Ingestion API.
 
-### v0.0.2.1 — Semantic-Pipeline Contracts Addendum(依賴 v0.0.2 ✅;插入理由見 docs/adr/0001–0004)
+### v0.0.2.1 — Semantic-Pipeline Contracts Addendum (depends on v0.0.2 ✅; insertion reason in docs/adr/0001–0004)
 
-- **Goals**:補上 v0.0.2 未涵蓋的語義管線契約——Activity Taxonomy、Workflow Detection/Resolution、Methodology Interpretation 與解釋記錄;修掉校準報告 C1–C3 三個契約衝突。**spec-only,零行為變更,不動 contracts/ 現有四檔**(修改既有契約屬本版刀內工作)。
+- **Goals**: fill in the semantic-pipeline contracts not covered by v0.0.2 — Activity Taxonomy, Workflow Detection/Resolution, Methodology Interpretation and interpretation records; fix the three contract conflicts C1–C3 from the calibration report. **Spec-only, zero behavior change, do not touch the existing four files under contracts/** (modifying existing contracts is in-blade work for this version).
 - **Scope**:
-  - 新增 `contracts/semantic-pipeline.md`:證據模型(fingerprint|declared,無 confidence 分數)、解釋記錄 schema(ADR-0001 欄位表)、判測全文規則(ADR-0002 §6)。
-  - 新增 `contracts/activity-taxonomy.md`:標準活動詞彙與 tool_call→活動映射的存放位置(ADR-0003 §4;core schema 不收方法論專有名詞)。
-  - openapi 最小修訂:`methodology` 枚舉開放化、`stage_marker` description 改寫、`InstanceInfo.capabilities.contract_version`(ADR-0003/0004)。
-  - ADR-0003 §5 顯示剖面欄位定義(UI 實作不在本版)。
-- **Deliverables**:兩份新契約、openapi 修訂 diff、更新版 Contract Gap Matrix(3.2/3.3 無 Missing 殘留)、contract tests 更新。
-- **Acceptance**:既有 142+ 測試綠;Gap Matrix 複驗;向後相容(已批值語義不變,只放寬不收緊)。
-- **Exit Criteria**:Roy 批 `semantic-pipeline.md` 與 `activity-taxonomy.md`。
+  - Add `contracts/semantic-pipeline.md`: evidence model (fingerprint|declared, no confidence score), interpretation record schema (ADR-0001 field table), full judgment-text rules (ADR-0002 §6).
+  - Add `contracts/activity-taxonomy.md`: standard activity vocabulary and the storage location for tool_call→activity mapping (ADR-0003 §4; core schema does not collect methodology-specific proper nouns).
+  - Minimal openapi revision: open up the `methodology` enum, rewrite `stage_marker` description, `InstanceInfo.capabilities.contract_version` (ADR-0003/0004).
+  - ADR-0003 §5 display-profile field definitions (UI implementation not in this version).
+- **Deliverables**: two new contracts, openapi revision diff, updated Contract Gap Matrix (3.2/3.3 with no Missing leftovers), contract tests update.
+- **Acceptance**: existing 142+ tests green; Gap Matrix re-verified; backward compatible (approved value semantics unchanged, only relaxed not tightened).
+- **Exit Criteria**: Roy approves `semantic-pipeline.md` and `activity-taxonomy.md`.
 
-### v0.0.3 — Standalone Argus Backend & Dashboard(依賴 v0.0.2.1)
+### v0.0.3 — Standalone Argus Backend & Dashboard (depends on v0.0.2.1)
 
-- **Goals**:Argus 可獨立啟動,不再依賴 Hermes Web Server/SDK。
-- **Backend**:獨立 Ingestion API(收 v0.0.2 契約的實作:驗證/去重/錯誤處理)、Raw Event Storage、Canonical Trace Storage、**Interpretation Store(解釋記錄+revision 鏈,ADR-0001)**、Query API、Historical Import pipeline(**含判測全文規則實作**:fingerprint 匹配經 raw_ref 回查全文,清掉 goal 500 字元截斷欠帳——ADR-0002 §6)。
-- **Dashboard**:獨立 Web UI;**Datasource Registry**(新增/編輯/移除/測試連線);Project/Run 瀏覽;Runtime filter;Trace/Worker/Artifact 檢視;mobile-friendly responsive。
-- **Deployment**:Local-first;Docker Compose;Backend 無 Dashboard 亦獨立收集;Hermes Plugin 降為 optional 相容入口。
-- **Proposed 技術選型(未定案)**:FastAPI / React+TS / Tailwind+shadcn-ui / SQLite / SSE。
-- **Acceptance**:未裝 Hermes 的機器 `docker compose up` → 透過 Hermes Historical Import 匯入的 run 可完整回放;透過 Ingestion API 收的事件可即時看(SSE);Datasource 断線時 UI 誠實降級;**先判 unrecognized 的 run 其後取得明確證據時,可重放且辨識歷程可見(revision 鏈,ADR-0001)**。
+- **Goals**: Argus can start independently, no longer depending on Hermes Web Server/SDK.
+- **Backend**: standalone Ingestion API (implementation of the v0.0.2 contract: validation/dedup/error handling), Raw Event Storage, Canonical Trace Storage, **Interpretation Store (interpretation records + revision chain, ADR-0001)**, Query API, Historical Import pipeline (**including full judgment-text rule implementation**: fingerprint match looks up full text via raw_ref, clearing the goal 500-char truncation debt — ADR-0002 §6).
+- **Dashboard**: standalone Web UI; **Datasource Registry** (add/edit/remove/test connection); Project/Run browsing; Runtime filter; Trace/Worker/Artifact view; mobile-friendly responsive.
+- **Deployment**: Local-first; Docker Compose; Backend collects independently without a Dashboard; Hermes Plugin demoted to an optional compatibility entry.
+- **Proposed tech selection (not finalized)**: FastAPI / React+TS / Tailwind+shadcn-ui / SQLite / SSE.
+- **Acceptance**: on a machine without Hermes installed, `docker compose up` → a run imported via Hermes Historical Import can be fully replayed; events received via the Ingestion API can be viewed live (SSE); when the Datasource disconnects the UI honestly degrades; **a run first judged unrecognized, when clear evidence is later obtained, can be replayed and the recognition history is visible (revision chain, ADR-0001)**.
 
-### v0.0.3.1 — Audit 修正 + UI 資訊架構升級(依賴 v0.0.3 ✅;2026-12-01)
+### v0.0.3.1 — Audit Fixes + UI Information Architecture Upgrade (depends on v0.0.3 ✅; 2026-12-01)
 
-- **Goals**:修掉 v0.0.3 audit 的 confirmed 項(分頁游標正確性、405 錯誤語意、error message 不回貼輸入、display redaction),以 design tokens 為基座完成三頁 UI 資訊架構改版(Runs list / Run detail / **Datasources 頁**),並落地 Docker 綁定預設收斂(S2)。
-- **範圍修正案(OWNER-approved 之契約觸碰,唯一一處)**:`RunSummary` 新增**可選** `runtime` 欄位(additive、wire-compatible,Roy 12/01「加」→ T6a `f81879f`);其餘契約四檔+semantic-pipeline+activity-taxonomy+openapi 其他部分零字元改動。
-- **UI**:三頁皆走「色＋文字雙編碼／無大面積藍或奶油黃／缺資料如實 Not available」紀律;時間格式跟隨使用者系統 locale(Roy 12/01 steer,國際使用者);導覽列 「資料源」;runtime chip 置於 list 第二行最前(逗號清單逐字顯示)。
-- **Docker 實機 NOT RUN**:本版沙箱無 daemon——S2(`127.0.0.1:8230:8230` 綁定)與 CHECKLIST 加註皆為 config/人工審閱產物,**未做 GX10 實機驗證**;連同 R-D1 於 Roy host 一併 close。
-- **Acceptance**:286 pytest + 80 vitest 綠;舊 `o:` offset 游標 HTTP 走查相容(解得開、會終止、不重不漏);未觸及 contract/plugin 血統測試(零波瀾);截圖 vision 檢查(1280/420)通過。
-- **Exit Criteria**:Roy 核准本版交付(tag `v0.0.3.1`)。
+- **Goals**: fix the confirmed items from the v0.0.3 audit (pagination cursor correctness, 405 error semantics, error message does not echo back input, display redaction), complete the three-page UI information architecture revamp (Runs list / Run detail / **Datasources page**) on a design-tokens foundation, and land the Docker binding default convergence (S2).
+- **Scope amendment (OWNER-approved contract touch, the only one)**: `RunSummary` adds an **optional** `runtime` field (additive, wire-compatible, Roy 12/01 "add" → T6a `f81879f`); the other four contract files + semantic-pipeline + activity-taxonomy + openapi other parts have zero character changes.
+- **UI**: all three pages follow the "color + text dual-coding / no large-area blue or cream-yellow / missing data shown as Not available" discipline; time format follows the user's system locale (Roy 12/01 steer, international users); nav bar "Datasources"; runtime chip placed first on the second row of the list (comma list shown verbatim).
+- **Docker live NOT RUN**: this version's sandbox has no daemon — S2 (`127.0.0.1:8230:8230` binding) and CHECKLIST annotations are config/manual-review artifacts, **no GX10 live verification done**; together with R-D1 to be closed on the Roy host.
+- **Acceptance**: 286 pytest + 80 vitest green; old `o:` offset cursor HTTP walkthrough compatible (can open, will terminate, no duplicates no omissions); contract/plugin lineage tests untouched (zero waves); screenshot vision check (1280/420) passed.
+- **Exit Criteria**: Roy approves this version's delivery (tag `v0.0.3.1`).
 
-### v0.0.3.2 — Blade:T1–T6 併發修復 + Masking 語料 + Warm Gruvbox(依賴 v0.0.3.1;2026-12-01)
+### v0.0.3.2 — Blade: T1–T6 Concurrency Fixes + Masking Corpus + Warm Gruvbox (depends on v0.0.3.1; 2026-12-01)
 
-- **Goals**:SQLite 讀路徑併發安全落地(解掉 v0.0.4 前置債)、masking 回歸語料雙向固定、UI 全面改上 Warm Gruvbox 設計系統(design spec §3 為唯一色表)、Adapter 命名定案。
-- **✅ 已完成**:
-  - 併發修復(`a9daafc`/`6e31a4a`):所有 `_con` 讀點入鎖 + busy_timeout + busy 時鎖內 rollback 再重試;BASE 8x200 併發壓力重現 500 率 http 14.5%/raw 4.6% → 修復後 **0%/0%**(跨行程真實競態測試在案);pytest 基線 286→299。
-  - Masking 回歸語料(`034db35`):正/負雙向 corpus + 顯示路徑靜態審計(allow-list 逐運算式匹配,T6 收緊);先遮後截 args/evidence 兩面成立。
-  - Warm Gruvbox tokens(`8b629b4`)+ `docs/design-system.md`;T4 shell(深色 sidebar + runs 表 + master-detail ≥1280px)、T5 詳情/資料源適配 + v0.0.3.1 過渡別名全退。
-  - T6 收尾:chip 適配(td 右緣裁切修復,base-vs-head 像素佐證)、768–1023 band 改走 topnav(內容欄 ≥640px 實測)、tailwind config 7 筆死色移除、指令 §7 全流程 1–12 E2E 腳本化(`.superpowers/sdd-v0032/e2e_v0032.py`,live app + chromium)。
-  - 五視口(1280/1024/768/420/360)零水平溢出(逐視口 scrollWidth 斷言 + 截圖存證);256 vitest / 299 pytest / tsc / build 全綠。
-  - **命名定案**:方法論解讀元件＝**Methodology Adapter**(定案於 `docs/architecture.md`,12/01 Roy)。
-- **❌ 未完成(本版如實聲明)**:
-  - **Docker/GX10 實機 NOT RUN**:沙箱無 daemon——`docker/CHECKLIST.md` v0.0.3.2 後續驗證清單僅**產出不執行**,於 Roy host 一併 close(延續 v0.0.3.1 R-D 系列)。
-  - 截圖之肉眼 vision 覆核僅於 T5 輪端點降級(以 element-sweep + PIL 量測替代並如實聲明);T6 輪端點回復,7/7 截圖皆經真實 vision 覆核。
-- **⏭ 延後**:
-  - 統計卡/聚合端點(Roy F1 拍定:v0.0.4 有真資料再做)。
-  - `iter_raw` 鎖下快照的分頁化(鎖持有時間有界化)→ v0.0.4。
-  - Methodology Adapter 第二家(12/01 定名的實作屬 v0.0.5)。
-- **Acceptance**:e2e_v0032.py 12/12 PASS;offset 游標相容走查不回歸;contracts/ 對 v0.0.3.1 支線(`19b9a13`)零 diff。
-- **Exit Criteria**:Roy 核准本版交付(tag `v0.0.3.2`)。
+- **Goals**: land SQLite read-path concurrency safety (clearing the v0.0.4 prerequisite debt), bidirectionally pin the masking regression corpus, fully move the UI onto the Warm Gruvbox design system (design spec §3 is the only color table), finalize Adapter naming.
+- **✅ Done**:
+  - Concurrency fixes (`a9daafc`/`6e31a4a`): all `_con` read points locked + busy_timeout + on busy, rollback inside the lock then retry; BASE 8x200 concurrency pressure reproduces 500 rate http 14.5%/raw 4.6% → after fix **0%/0%** (cross-process real race test on record); pytest baseline 286→299.
+  - Masking regression corpus (`034db35`): positive/negative bidirectional corpus + display-path static audit (allow-list matches per expression, T6 tightened); mask-first-then-truncate holds on both args/evidence sides.
+  - Warm Gruvbox tokens (`8b629b4`) + `docs/design-system.md`; T4 shell (dark sidebar + runs table + master-detail ≥1280px), T5 detail/datasource adaptation + all v0.0.3.1 transitional aliases retired.
+  - T6 wrap-up: chip adaptation (td right-edge clipping fix, base-vs-head pixel evidence), 768–1023 band switched to topnav (content column ≥640px measured), 7 dead colors removed from tailwind config, directive §7 full flow 1–12 E2E scripted (`.superpowers/sdd-v0032/e2e_v0032.py`, live app + chromium).
+  - Five viewports (1280/1024/768/420/360) zero horizontal overflow (per-viewport scrollWidth assertion + screenshot evidence); 256 vitest / 299 pytest / tsc / build all green.
+  - **Naming finalized**: methodology interpretation component = **Methodology Adapter** (finalized in `docs/architecture.md`, 12/01 Roy).
+- **❌ Not done (honestly declared this version)**:
+  - **Docker/GX10 live NOT RUN**: sandbox has no daemon — `docker/CHECKLIST.md` v0.0.3.2 follow-up verification list is only **produced not executed**, to be closed together on the Roy host (continuing the v0.0.3.1 R-D series).
+  - Screenshot naked-eye vision recheck only at the T5 round endpoint degraded (replaced with element-sweep + PIL measurement and honestly declared); T6 round endpoint restored, 7/7 screenshots all went through real vision recheck.
+- **⏭ Deferred**:
+  - Stats cards / aggregation endpoints (Roy F1 decided: do in v0.0.4 when there is real data).
+  - Pagination of `iter_raw` snapshot under lock (bounding lock-hold time) → v0.0.4.
+  - Methodology Adapter second one (the 12/01-named implementation belongs to v0.0.5).
+- **Acceptance**: e2e_v0032.py 12/12 PASS; offset cursor compatibility walkthrough no regression; contracts/ zero diff vs the v0.0.3.1 branch (`19b9a13`).
+- **Exit Criteria**: Roy approves this version's delivery (tag `v0.0.3.2`).
 
-### v0.0.4 — Extensibility Hardening(依賴 v0.0.3)【OWNER 12/01 改道:原 Multi-Runtime 實作延後】
+### v0.0.4 — Extensibility Hardening (depends on v0.0.3) [OWNER 12/01 reroute: original Multi-Runtime implementation deferred]
 
-- **進度(12/02)**:T1–T5 全數完成——**實作完成待批**(tag `v0.0.4`;339 pytest + 1 環境性 skip(340 collected)+ 270 vitest;tsc/build 綠;**Docker/GX10 實機 NOT RUN**)。demo 用法見 README「Demo dataset generator (v0.0.4 T4)」節。
-- **改道理由(OWNER 指令)**:先不加入 Claude Code／Codex／其他 agents;本版只**確保現有 code 易擴充**(接縫存在且經測試證明),真實多 runtime 對接往後另排。原 Scope 逐項保留於下方「延後」,未刪除。
-- **本版 Goals**:把「接新 runtime 不該動核心」從宣稱變成**可測試保證**;維持 Hermes runtime + superpowers／unrecognized 為唯一在運作的現況。
-- **✅ 已交付(T1–T5,12/02)**:
-  - **T1 RuntimeRegistry 收攏**:單一 dispatch 點＋import 方向 lint(AST 6 測,含 positive control);throwaway 假 runtime 走完整條管線,**零核心 diff 以 storage.py/app.py 的 BASE-hash pin 實證**(mutation 刀全 RED;pin 的後續合法更新依其評論由觸碰任務自行重釘——T3=/stats 路由、T5=release-label 敘述行)。CLI 無 `--runtime` 旗標(hermes-only)之實情已入文件。
-  - **T2 `iter_raw` 分塊**:鎖持有有界化——250k 基線單口氣讀 reader-wait 1.4–2.1s → 分塊 max 13.5ms;order-identity byte-proof + 40 組合 mutation。raw_id keyset(非 rowid)之 deviation 有量測正當化。
-  - **T3 `GET /api/v1/stats`**:additive 契約修正案(OWNER 12/01;contracts/ diff 僅 /stats 端點＋StatsResponse schema,required 欄位/Event Protocol/SSE 事件零變動);by_status 四桶 + **sum==runs 誠實律**(R-T3-1 已腳註);interpretation 鏈只取 latest。
-  - **T4 demo 產生器＋統計卡**:`python -m argus.demo seed` 經**正門**入庫(重放全 duplicate、零改寫);每事件 provenance 可查證到產生檔;橫幅由 `synthetic_datasets` 欄**單獨驅動**;UI 統計卡零寫死計數(anti-constant pin);產品從不自動 seed(F1 裁定 12/02;Roy-facing 截圖一律手動 seed + 空庫誠實對照)。
-  - **T5 release 標記(F4 收刀)**:sidebar 顯示**產品版本 `v0.0.4`**(Dashboard 讀 `InstanceInfo.version`——query.py 之 RELEASE/CONTRACT 常數已分流);`capabilities.contract_version` 維持**契約身分 `0.0.3`**——additive /stats 由客戶以 404 feature-probe 發現(ADR-0004 §Decision.4 + openapi /stats 節之 OWNER 裁定),不需也不該 bump 契約鍵。
-- **本版 Acceptance**:✅ 假第二-runtime fixture 走完管線、零 Core diff 即通過(已達成,見上);e2e_v004.py **16/16 PASS**(v0.0.3.2 流程 1–12 原樣保留 + 步驟 13 release 標記/14 stats 真相表(DOM==API,demo-seeded)/15 空庫真 0 對照/16 五視口重拍)。「三 Runtime 同 Dashboard 可濾看」連同中斷 session 多源驗收移入延後項。
-- **❌ Docker/GX10 實機 NOT RUN**:沙箱無 daemon——`docker/CHECKLIST.md` v0.0.4 清單**產出不執行**,於 Roy host 一併 close。
-- **⏭ 延後(原 v0.0.4 Scope,OWNER 12/01 改道,未刪除)**:Claude Code／Codex 的真實 Integration、跨源 run/session identity 對映、worker/subagent 跨 runtime 關係、artifact refs 多源、各 Runtime 安裝/升級文件——**啟動條件已備好**:接縫經 T1 假 runtime 實證存在,`docs/runtime-integration-guide.md` runbook 在檔,待對接的只是源本身;依優先序 Hermes → Claude Code → Codex。
-- **原則**:Runtime 沒有的語義如實缺失,不強行映射成相同概念(本版以假 fixture 先驗證此原則可被接住)。
-- **基礎修正**:SQLite 讀路徑併發安全——**已於 v0.0.3.2 完成**(讀取全數入鎖 + busy 重試;BASE 8x200 併發 500 率 14.5%→0%,見 v0.0.3.2 節),v0.0.4 直接受益,不再是前置債;T2 再將鎖持有時間有界化。
-- **Exit Criteria**:Roy 核准本版交付(tag `v0.0.4`,打在本地倉庫——無 remote)。
+- **Progress (12/02)**: T1–T5 all done — **implementation done, awaiting approval** (tag `v0.0.4`; 339 pytest + 1 environmental skip (340 collected) + 270 vitest; tsc/build green; **Docker/GX10 live NOT RUN**). Demo usage see README "Demo dataset generator (v0.0.4 T4)" section.
+- **Reroute reason (OWNER directive)**: do not add Claude Code/Codex/other agents for now; this version only **ensures existing code is easy to extend** (seams exist and are test-proven), real multi-runtime docking scheduled later. The original Scope is kept item-by-item below under "Deferred", not deleted.
+- **This version's Goals**: turn "hooking a new runtime should not touch the core" from a claim into a **testable guarantee**; keep Hermes runtime + superpowers/unrecognized as the only operating status quo.
+- **✅ Delivered (T1–T5, 12/02)**:
+  - **T1 RuntimeRegistry consolidation**: single dispatch point + import-direction lint (AST 6 tests, incl. positive control); throwaway fake runtime walks the full pipeline, **zero core diff proven by storage.py/app.py BASE-hash pin** (mutation blade all RED; the pin's subsequent legitimate updates are re-pinned by the touching task per its comment — T3=/stats route, T5=release-label description line). The CLI having no `--runtime` flag (hermes-only) fact is documented.
+  - **T2 `iter_raw` chunking**: bound lock-hold — 250k baseline single-shot read reader-wait 1.4–2.1s → chunked max 13.5ms; order-identity byte-proof + 40-combination mutation. raw_id keyset (not rowid) deviation justified by measurement.
+  - **T3 `GET /api/v1/stats`**: additive contract amendment (OWNER 12/01; contracts/ diff only the /stats endpoint + StatsResponse schema, required fields/Event Protocol/SSE events zero change); by_status four buckets + **sum==runs honest law** (R-T3-1 footnoted); interpretation chain only takes latest.
+  - **T4 demo generator + stats cards**: `python -m argus.demo seed` enters the store via the **front door** (full replay all duplicate, zero rewrite); each event's provenance verifiable to the generator file; banner driven **solely** by the `synthetic_datasets` field; UI stats cards have zero hard-coded counts (anti-constant pin); the product never auto-seeds (F1 ruling 12/02; Roy-facing screenshots always manual seed + empty-store honest contrast).
+  - **T5 release label (F4 blade close)**: sidebar shows **product version `v0.0.4`** (Dashboard reads `InstanceInfo.version` — query.py's RELEASE/CONTRACT constants already diverged); `capabilities.contract_version` keeps **contract identity `0.0.3`** — additive /stats discovered by clients via 404 feature-probe (ADR-0004 §Decision.4 + openapi /stats section OWNER ruling), no need and should not bump the contract key.
+- **This version's Acceptance**: ✅ fake second-runtime fixture walks the pipeline, passes with zero Core diff (achieved, see above); e2e_v004.py **16/16 PASS** (v0.0.3.2 flow 1–12 kept as-is + step 13 release label/14 stats truth table (DOM==API, demo-seeded)/15 empty-store true 0 contrast/16 five viewports reshoot). "Three Runtimes same Dashboard filterable view" together with interrupted-session multi-source acceptance moved to deferred items.
+- **❌ Docker/GX10 live NOT RUN**: sandbox has no daemon — `docker/CHECKLIST.md` v0.0.4 list **produced not executed**, to be closed together on the Roy host.
+- **⏭ Deferred (original v0.0.4 Scope, OWNER 12/01 reroute, not deleted)**: Claude Code/Codex real Integration, cross-source run/session identity mapping, worker/subagent cross-runtime relations, artifact refs multi-source, per-Runtime install/upgrade docs — **activation conditions are ready**: seams proven to exist via T1 fake runtime, `docs/runtime-integration-guide.md` runbook on file, what awaits docking is only the source itself; by priority Hermes → Claude Code → Codex.
+- **Principle**: semantics a Runtime does not have are honestly missing, not force-mapped into the same concept (this version validates with a fake fixture that this principle can be caught).
+- **Base fix**: SQLite read-path concurrency safety — **done in v0.0.3.2** (all reads locked + busy retry; BASE 8x200 concurrency 500 rate 14.5%→0%, see v0.0.3.2 section), v0.0.4 benefits directly, no longer prerequisite debt; T2 further bounds lock-hold time.
+- **Exit Criteria**: Roy approves this version's delivery (tag `v0.0.4`, on the local repo — no remote).
 
-### v0.0.4.1 — 文字換行排版修正(依賴 v0.0.4;2026-12-02)【Roy 12/02 裁定:識別詞被自動換行很醜,太長要截斷＋...】
+### v0.0.4.1 — Text Wrapping Layout Fix (depends on v0.0.4; 2026-12-02) [Roy 12/02 ruling: identifiers auto-wrapped look ugly, too long must truncate + ...]
 
-- **進度(12/02)**:T1–T2 完成——**實作完成待批**(tag `v0.0.4.1`;pytest **339+1 環境性 skip 不變——零 backend/contracts diff** 由 git diff 實證;283 vitest;tsc/build 綠)。只動 `web/src/**`＋收尾 docs。
-- **✅ 已交付**:
-  - **全站截斷系統(T1)**:`.truncate-1`/`.clamp-2` 工具類進 theme.css(食譜見 `docs/design-system.md` §2);runtime/methodology/declared 名稱、run_id、worker session、端點 URL、列內 chip、legend、卡片標題(clamp-2)一律**單行截斷＋省略號**,全值由 `title` 帶回(run_id 另保 CopyButton 40px 觸控目標);狀態 dot 永不縮。**盤點實證:識別詞斷行列 51→0**(live 探針逐視口);靜態掃描測雙向釘死「識別詞容器禁 break-words/all」(塞回 RED、刪除內容豁免也 RED);`e2e_v0041_t1.py` 六視口(360–1600)×四流程 PASS——零水平溢出錨點不滅、零多行識別詞、零缺 title;前後對照截圖經 vision 覆核。
-  - **邊界修正(T2,審核 F-1 Roy裁定)**:截斷/換行的邊界以**值形狀**(無空白 token→截斷;自由文字→換行)為準,**不再隨證據通道**——InterpretationPanel fingerprint 證據值改採與 declared 值同款 `.truncate-1`+title,換行僅保留於展開後 payload `pre`(allowlist 同步收緊);單行 ellipsis 經 DOM＋像素(右緣 14px 帶內 diffs、帶外 0)+vision 三重實證。
-- **❌ 未完成**:無(本刀無延後項)。
-- **⏭ Docker/GX10**:**NOT RUN**——純 web 排版刀,部署面零變動,驗證**沿用 `docker/CHECKLIST.md` v0.0.4 清單**,不重列。
-- **Exit Criteria**:Roy 核准本版交付(tag `v0.0.4.1`,打在本地倉庫——無 remote)。
+- **Progress (12/02)**: T1–T2 done — **implementation done, awaiting approval** (tag `v0.0.4.1`; pytest **339+1 environmental skip unchanged — zero backend/contracts diff** proven by git diff; 283 vitest; tsc/build green). Only touches `web/src/**` + wrap-up docs.
+- **✅ Delivered**:
+  - **Site-wide truncation system (T1)**: `.truncate-1`/`.clamp-2` utility classes into theme.css (recipe see `docs/design-system.md` §2); runtime/methodology/declared names, run_id, worker session, endpoint URL, in-row chip, legend, card title (clamp-2) all **single-line truncate + ellipsis**, full value brought back by `title` (run_id also keeps CopyButton 40px touch target); status dot never shrinks. **Inventory proof: identifier-break lines 51→0** (live probe per viewport); static scan measures both directions pinning "identifier container forbids break-words/all" (stuffing back RED, deleting content exemption also RED); `e2e_v0041_t1.py` six viewports (360–1600) × four flows PASS — zero horizontal overflow anchors undying, zero multi-line identifiers, zero missing title; before/after contrast screenshots went through vision recheck.
+  - **Boundary fix (T2, audit F-1 Roy ruling)**: truncation/wrapping boundary based on **value shape** (no-whitespace token→truncate; free text→wrap), **no longer by evidence channel** — InterpretationPanel fingerprint evidence value switched to the same `.truncate-1`+title as declared value, wrapping only kept in the expanded payload `pre` (allowlist synchronously tightened); single-line ellipsis proven by DOM + pixels (right-edge 14px band inner diffs, outer 0) + vision triple evidence.
+- **❌ Not done**: none (this blade has no deferred items).
+- **⏭ Docker/GX10**: **NOT RUN** — pure web layout blade, deployment side zero change, verification **follows `docker/CHECKLIST.md` v0.0.4 list**, not re-listed.
+- **Exit Criteria**: Roy approves this version's delivery (tag `v0.0.4.1`, on the local repo — no remote).
 
-### v0.0.5 — Methodology Extensibility(依賴 v0.0.4)【OWNER 12/01 改道:不新增方法論,只固化現況＋擴充縫】
+### v0.0.5 — Methodology Extensibility (depends on v0.0.4) [OWNER 12/01 reroute: do not add methodology, only solidify status quo + expansion seam]
 
-- **改道理由(OWNER 指令)**:到 v1.0.0 都以 **hermes runtime + superpowers／unrecognized** 為準,不實作 Kanban-based 等第二方法論;本版確保「加方法論不動 Core」的接縫成立即可。
-- **本版 Scope（12/02 OWNER 加碼，主軸）**:
-  - **Hermes Collector Plugin（push）**：把現行排程式 importer 升級為裝在 Hermes environment 的常駐 plugin——事件產生即轉 Event Protocol、POST /ingest 推送，帶離線 buffer＋retry（reliability-spec 既有義務，第一次被真正兌現）；importer 保留為歷史回填路徑（雙門紀律不動）。
-  - 方法論擴充縫（原 12/01 改道內容）：superpowers adapter 維持現況（唯一在運作的 Methodology Adapter）;無決定性證據一律 `unrecognized`（ADR-0002,已達）。以 throwaway「假第二方法論」adapter fixture 證明新增方法論只需新增 adapter＋指紋表條目、零 Core diff（驗後移除）。方法論各自的剖面呈現機制（剖面欄=ADR-0003 §5）保留在碼、不接新方法論即不啟用。
-- **進度（12/02）— T1–T4 全數完成，實作完成待批**（tag `v0.0.5`；437 pytest + 1 環境性 skip（438 collected）+ 283 vitest；tsc/build 綠；**contracts/、backend 產品碼、web/、dashboard/ 全程零 diff**）。✅ 明細：
-  - **T1** plugin 骨架＋8 hooks→Event Protocol 對映＋同機 push 迴路（真後端）＋fail-open 八鉤子注入——`collector/`（新目錄，repo 頂層）。
-  - **T2** spool 硬化：reliability-spec §5 逐條兌現——dead-letter、repair-on-open、指數退避 1s→60s＋**full jitter 契約 MUST 為產品預設**（R-T2-1）、重啟續傳、413/count/bytes 三元切批、磁碟滿回滾。
-  - **T3** reconciler 對帳臂：messages.id 游標＋sessions content-hash 列舉雙腿（F-4 零訊息子 session 補漏）、fact-sig 跨臂去重（不用 event_id 相等——Q4）、SIGKILL 崩潰收斂恆等式（48=42+6+0，slot-exact == importer 終態）、F-R1 讓位規則（ledger live-origin 證據無限期遞延未結束快照）。驗證主場＝沙箱自有 Hermes（錨定表於 task-3-report；design「0 runs」前提已被盤上實測推翻）。
-  - **T4** 分發 runbook（`docs/collector-install.md`：wal 掛 CHECKLIST 第一項、day-1 conflict 浪潮＋邊界表、F-R3 寫序、cron 排程匯入 **DEPRECATED**＋一次性 onboarding 保留）、隱私檔次開關（`collector/skeleton.py`，full 預設 per-profile；**指紋通道存活 e2e 已證**——skeleton run 的 superpowers 標章與 fingerprint evidence 照常入面板，文字誠實缺席，後端零改動）、delivered-ledger 有界化（C2：未結束 run 全留／已結束留尾 8）、live e2e 延遲量測（同機環路 hook→SSE **p50≈13–28ms / p95≈18–38ms**，兩輪實測；`latency.json` 落盤）、方法論對稱補測（`tests/test_extensibility_fake_methodology.py`＋`fixtures/fakemethodology/`——「加方法論不動 Core」的 v0.0.4 T-symmetry 對照項，Core 檔 hash 釘選實證）。
-- **❌ 未完成（誠實清單）**：**GX10／Docker 全部 NOT RUN**——`docker/CHECKLIST.md` v0.0.5 清單 **0/8**（wal 第一項、F-R3 寫序、活檔併發 U6、sessions UPDATE 形態 U7…）待 Roy host 執行；**U6 沙箱 live 併發未證**（本機無正在寫 state.db 的 Hermes，以凍結快照＋合成同格式 home＋in-process 雙連接覆蓋語意）；U1–U4/U5 插件面 on-host 對照未結；多資料源聚合未啟動（下條）。
-- **⏭ 延後(原 v0.0.5 Scope,未刪除)**:Kanban-based 工作流語義、native/未結構化自動呈現——待 OWNER 決定納入第二方法論時啟動。
-- **⏭ 仍規劃（未刪除）**：Multi-Datasource / Multi-Instance 聚合——見下條，v0.0.5 範圍已明確不含它（12/02 OWNER 加碼主軸為 collector plugin）。
-- **Acceptance**:superpowers run 正確標註、其餘 unrecognized 走一般 Run/Event 視圖且資料完整;假 fixture 證明新增方法論不改 Core——**已達**（`test_extensibility_fake_methodology.py`）；collector 端 Acceptance（buffer 誠實鏈、雙臂冪等合流、fail-open 宿主無感、skeleton 指紋存活、延遲有數）以故障注入＋chaos＋live e2e 逐條實證（reports T1–T4）。
-- **Multi-Datasource / Multi-Instance（12/01 補記）**:跨 Argus Instance 聚合瀏覽規劃（Registry 已支援多條目註冊與切換——v0.0.3；聚合視圖本節才開始「實作」，現況如實標 Planned，不假設已存在）。
-- **Exit Criteria**:Roy 核准本版交付（tag `v0.0.5`，打在本地倉庫——無 remote；GX10 清單於 host close 與否不阻斷本 tag，依 12/02「GX10 轉選用」裁定）。
+- **Reroute reason (OWNER directive)**: up to v1.0.0, base everything on **hermes runtime + superpowers/unrecognized**, do not implement Kanban-based or other second methodology; this version only needs to ensure the "add methodology without touching Core" seam holds.
+- **This version's Scope (12/02 OWNER add-on, mainline)**:
+  - **Hermes Collector Plugin (push)**: upgrade the current scheduled importer into a resident plugin installed in the Hermes environment — events converted to Event Protocol on generation, POST /ingest push, with offline buffer + retry (reliability-spec existing obligation, fulfilled for the first time); importer kept as the historical backfill path (dual-door discipline unchanged).
+  - Methodology expansion seam (original 12/01 reroute content): superpowers adapter kept as-is (the only operating Methodology Adapter); without decisive evidence always `unrecognized` (ADR-0002, achieved). A throwaway "fake second methodology" adapter fixture proves adding a methodology only needs adding an adapter + fingerprint-table entry, zero Core diff (removed after verification). Each methodology's own profile-presentation mechanism (profile field = ADR-0003 §5) kept in code, not activated unless a new methodology is hooked.
+- **Progress (12/02) — T1–T4 all done, implementation done awaiting approval** (tag `v0.0.5`; 437 pytest + 1 environmental skip (438 collected) + 283 vitest; tsc/build green; **contracts/, backend product code, web/, dashboard/ zero diff throughout**). ✅ Details:
+  - **T1** plugin skeleton + 8 hooks→Event Protocol mapping + same-machine push loop (real backend) + fail-open eight-hook injection — `collector/` (new directory, repo top level).
+  - **T2** spool hardening: reliability-spec §5 fulfilled item-by-item — dead-letter, repair-on-open, exponential backoff 1s→60s + **full jitter contract MUST be product default** (R-T2-1), restart-resume, 413/count/bytes triple batch-split, disk-full rollback.
+  - **T3** reconciler reconciliation arm: messages.id cursor + sessions content-hash enumeration dual legs (F-4 zero-message child session gap-fill), fact-sig cross-arm dedup (not event_id equality — Q4), SIGKILL crash convergence identity (48=42+6+0, slot-exact == importer terminal state), F-R1 yield rule (ledger live-origin evidence indefinitely defers unended snapshots). Verification home ground = sandbox's own Hermes (anchor table in task-3-report; design "0 runs" premise overturned by board measurement).
+  - **T4** distribution runbook (`docs/collector-install.md`: wal hung as CHECKLIST first item, day-1 conflict wave + boundary table, F-R3 write order, cron-scheduled import **DEPRECATED** + one-shot onboarding kept), privacy tier switch (`collector/skeleton.py`, full default per-profile; **fingerprint channel survival e2e proven** — skeleton run's superpowers badge and fingerprint evidence enter the panel as usual, text honestly absent, backend zero change), delivered-ledger bounding (C2: unended runs keep all / ended keep last 8), live e2e latency measurement (same-machine loop hook→SSE **p50≈13–28ms / p95≈18–38ms**, two measured rounds; `latency.json` persisted), methodology symmetry supplementary test (`tests/test_extensibility_fake_methodology.py` + `fixtures/fakemethodology/` — the v0.0.4 T-symmetry contrast item for "add methodology without touching Core", Core file hash pinned proof).
+- **❌ Not done (honest list)**: **GX10/Docker all NOT RUN** — `docker/CHECKLIST.md` v0.0.5 list **0/8** (wal first item, F-R3 write order, live-file concurrency U6, sessions UPDATE form U7…) awaiting Roy host execution; **U6 sandbox live concurrency unproven** (no local Hermes currently writing state.db, covered semantics with frozen snapshot + synthetic same-format home + in-process dual connection); U1–U4/U5 plugin-side on-host contrast unresolved; multi-datasource aggregation not started (next item).
+- **⏭ Deferred (original v0.0.5 Scope, not deleted)**: Kanban-based workflow semantics, native/unstructured auto-presentation — activate when OWNER decides to include a second methodology.
+- **⏭ Still planned (not deleted)**: Multi-Datasource / Multi-Instance aggregation — see next item, v0.0.5 scope clearly does not include it (12/02 OWNER add-on mainline is collector plugin).
+- **Acceptance**: superpowers run correctly labeled, rest unrecognized go through generic Run/Event view with complete data; fake fixture proves adding methodology does not change Core — **achieved** (`test_extensibility_fake_methodology.py`); collector-side Acceptance (buffer honest chain, dual-arm idempotent merge, fail-open host-insensitive, skeleton fingerprint survival, latency has numbers) proven item-by-item with fault injection + chaos + live e2e (reports T1–T4).
+- **Multi-Datasource / Multi-Instance (12/01 addendum)**: cross-Argus-Instance aggregation browsing planned (Registry already supports multi-entry registration and switching — v0.0.3; aggregation view only starts "implementation" in this section, current status honestly marked Planned, not assuming it exists).
+- **Exit Criteria**: Roy approves this version's delivery (tag `v0.0.5`, on the local repo — no remote; whether the GX10 list is closed on host does not block this tag, per the 12/02 "GX10 turned optional" ruling).
 
-### v0.0.6 — Methodology Observability Deepening(依賴 v0.0.5)【✅ 已完成 — Roy 12/03 親批，tag `v0.0.6`】
+### v0.0.6 — Methodology Observability Deepening (depends on v0.0.5) [✅ Done — Roy 12/03 personally approved, tag `v0.0.6`]
 
-- **版本編序(Roy 12/02 修正 3)**:本版＝「方法論可觀察度深化」;原 v0.0.6 **Artifact Intelligence 原樣平移為 v0.0.7**(內容零變動,僅動節標題與引用編號);**Advanced Observability 因被擠一洞順延 v0.0.8**(同只動標題)——Roadmap 其餘章節零重排。
-- **本版 Scope(Roy 書面指令四重點,design §2)**:①superpowers **step-level 觀察**——15 skills 工作流描述子、phases 狀態/時間/實例/證據、跳過＝**未觀察到**(observed-absence)、重試＝**第 N 次觀察**、返工＝**順序回收**、Subagent Delegation 歸屬;**階段完成宣稱只由 run/worker 狀態事件支撐,skill 名稱永不構成完成證據**;②**三態誠實區分** unrecognized／insufficient-evidence／unknown(全部出自事實流可查事件,不猜測、無 confidence——ADR-0002);③**方法論專屬 UI 分流**——superpowers run 走 cockpit-rail 工作流圖(R6:「畫出來,不是列出來」),其餘走通用 Trace/Events/artifact 誠實空態——**結構級差異**,e2e DOM 斷言;④**Outcome/Verification 線索**——raw 全文確定性正則(test-observed/vcs-observed)歸屬 phase span,成敗只引用事件 `ok` 原值,不解析 exit-code。
-- **進度(12/02–12/03)— T1–T5 全數完成**:基線 437 → **545 pytest + 1 環境 skip**;vitest 289 → **332**;tsc/build 綠;**collector/、Event Protocol、Ingestion、Raw/Canonical DDL、 contracts 四檔＋reliability＋storage-policy＋activity-taxonomy 全程零 diff**(紅線測試釘選)——契約觸點僅 semantic-pipeline §10–§13 增補節＋openapi 讀取模型 additive 欄(全 optional、既有 required 零變動,Roy 12/02 已批)。✅ 明細:
-  - **T1** `adapters/superpowers.py` WORKFLOW descriptor(15 skills↔phases 表釘)＋`argus/steps.py` 純推導(steps/recognition/hints query-time)＋F-T1-R1 amendment:折疊序 **interrupted/timed_out/含糊→unknown——interrupted 不是完成**(設計 §5.2 鐵律)。
-  - **T2** interpretation 表 ＋`recognition` 欄(最小 ALTER 遷移,冪等釘)＋scan_run 判別＋RunDetail additive 接線;E 門＝`/ingest` 正門 → wire steps 實例全部回溯 raw 孿生(非循環 fixture);Core pin 重釘宣告於 commit body。
-  - **T3** 契約增補定稿(語義往返零改判;frozen 表面 aggregate+per-component hash 釘);F-T2-R1 讓步退役——wire 改走真 schema 驗證。
-  - **T4＋R6** web 雙視圖分流→**cockpit rail 重設計**(Roy 12/02 看 t4 截圖直令;mock 核准→§5.5 amendment):橫向軌道 hero(6 phase 節點＋bootstrap 虛線前節點)、狀態雙重編碼、點弧回收線、右側節點抽屜、hairline 摺疊;**F-T4-R1 MAJOR**(href-hash 撞 router 整頁跳走)playwright 實證後以 button＋details.open＋scrollIntoView 根除,站內 href-hash 跳轉零枚(正則釘死)。
-  - **T5** e2e_v006 全套(本刀,連續兩輪全綠)：結構分流(sp-rail 1/0 vs events-page 0/1)、glyph 與 wire 狀態逐節點對照、抽屜時間戳單行(幾何釘)、**F-T4-R1 worker 歸因點擊回歸**(hash 不變＋軌道仍掛＋事實流展開)、**live 時效釘(#6)：同 run 內 insufficient→unrecognized→recognized 時序對照＋record 最後追加之後 marker 入庫 instances 1→3 而 interpretation_id 恆等——證 query-time 派生非讀 record**、空庫對照、五視口×兩視圖零 h-overflow;carried fixes 全落:**CF1**(F-T3-R3 巢狀 strictness 行為級釘 4 站點,逐站 additionalProperties mutation 1:1 RED 實證)、**CF2**(zone-5 通用視圖換文案——「本版驗證線索僅對已識別方法論 run 產出」,退役句「需 v0.0.4+ 的 collector 資料面」grep 釘除)、**CF3**(release label 0.0.6 三處齊動＋APP hash pin 依慣例同 commit 重釘;contract_version 不動——ADR-0004);e2e 新發現 **F-T5-R1**:edge 節點 skill-chip popover 於所有桌面視口溢出視窗(1298>1280),theme.css 兩端 clamp 修＋CSS 釘。延遲:RunDetail-with-steps GET **p50 2.8ms / p95 3.6ms**(N=20,seeded store,`latency-v006.json`;v0.0.5 基線為 hook→SSE 不同量——如實標,無 >10× 觸發)。
-- **❌ 未完成(誠實清單)**:**GX10／Docker 全部 NOT RUN**——`docker/CHECKLIST.md` v0.0.6 清單 **0/5**(舊庫就地 ALTER 於 host 複核為頭號項);v0.0.5 清單 0/8 照實未結,本版不宣稱解掉;TEST/VCS **詞彙映射進 dev_activity 仍如實空缺**(§5.3 裁決:命令文本解析不得進 runtime 詞表——契約形狀所限,線索只活在讀取路徑,故 dev_activity 推導路徑零變動);Artifact **producer** 未做(owner 平移 v0.0.7);arm 不對稱(同一中斷 run 歷史匯入讀 unrecognized、live 讀 insufficient——STATUS_MAP 折疊語義僅適 run/worker 層)**登記為觀察事實非 bug**,normalizer 零動;stage_marker 事實流事件不產生(steps/hints 皆派生視圖,重放恆等——ADR-0001 兌現)。
-- **⏭ 平移**:原 v0.0.6 Artifact Intelligence → **v0.0.7**(原樣);Advanced Observability → **v0.0.8**(僅動節標題與依賴編號,Roy 修正 3)。
-- **Acceptance**:design §9 五條逐條可測已實證(節點/實例 drill 至 raw、負例不落格、三類措辭 grep 釘、recognition 四態矩陣＋「預設改 unrecognized 必須 RED」mutation、兩視圖 DOM 結構差 e2e 斷言)——**已達**;實證細節 `.superpowers/sdd-v006/task-1..5-report.md`＋ledger。
-- **Exit Criteria**:Roy 核准本版交付(tag `v0.0.6`,打在本地倉庫——無 remote)。
+- **Version sequencing (Roy 12/02 correction 3)**: this version = "methodology observability deepening"; original v0.0.6 **Artifact Intelligence moved intact to v0.0.7** (content zero change, only section title and reference number moved); **Advanced Observability pushed to v0.0.8 because a slot was squeezed** (also only title moved) — the rest of the Roadmap zero reordering.
+- **This version's Scope (Roy written directive four key points, design §2)**: ① superpowers **step-level observation** — 15 skills workflow descriptor, phases status/time/instances/evidence, skipped = **not observed** (observed-absence), retry = **Nth observation**, rework = **order recovery**, Subagent Delegation attribution; **phase completion claims only supported by run/worker status events, skill names never constitute completion evidence**; ② **three-state honest distinction** unrecognized/insufficient-evidence/unknown (all from fact-stream verifiable events, no guessing, no confidence — ADR-0002); ③ **methodology-specific UI split** — superpowers run goes through cockpit-rail workflow diagram (R6: "draw it, not list it"), rest go through generic Trace/Events/artifact honest empty state — **structural-level difference**, e2e DOM assertion; ④ **Outcome/Verification clues** — raw full-text deterministic regex (test-observed/vcs-observed) attributed to phase span, success/failure only cites event `ok` raw value, does not parse exit-code.
+- **Progress (12/02–12/03) — T1–T5 all done**: baseline 437 → **545 pytest + 1 environmental skip**; vitest 289 → **332**; tsc/build green; **collector/, Event Protocol, Ingestion, Raw/Canonical DDL, contracts four files + reliability + storage-policy + activity-taxonomy zero diff throughout** (red-line test pinned) — contract touchpoints only semantic-pipeline §10–§13 addendum sections + openapi read-model additive fields (all optional, existing required zero change, Roy 12/02 approved). ✅ Details:
+  - **T1** `adapters/superpowers.py` WORKFLOW descriptor (15 skills↔phases table pinned) + `argus/steps.py` pure derivation (steps/recognition/hints query-time) + F-T1-R1 amendment: fold order **interrupted/timed_out/ambiguous→unknown — interrupted is not completion** (design §5.2 iron law).
+  - **T2** interpretation table + `recognition` column (minimal ALTER migration, idempotent pin) + scan_run discrimination + RunDetail additive wiring; E gate = `/ingest` front door → wire steps instances all backtrack to raw twin (non-circular fixture); Core pin re-pin declared in commit body.
+  - **T3** contract addendum finalized (semantic round-trip zero re-judgment; frozen surface aggregate + per-component hash pinned); F-T2-R1 concession retired — wire switched to real schema validation.
+  - **T4+R6** web dual-view split → **cockpit rail redesign** (Roy 12/02 saw t4 screenshot and ordered directly; mock approved→§5.5 amendment): horizontal track hero (6 phase nodes + bootstrap dashed pre-node), status dual-coding, dot-arc recovery line, right-side node drawer, hairline fold; **F-T4-R1 MAJOR** (href-hash collides with router full-page jump) playwright proven then eradicated with button + details.open + scrollIntoView, in-site href-hash jumps zero (regex pinned).
+  - **T5** e2e_v006 full set (this blade, two consecutive rounds all green): structural split (sp-rail 1/0 vs events-page 0/1), glyph and wire status per-node comparison, drawer timestamp single-line (geometry pin), **F-T4-R1 worker attribution click regression** (hash unchanged + track still hung + fact-stream expansion), **live timeliness pin (#6): insufficient→unrecognized→recognized sequence contrast within same run + after record last append, marker ingestion instances 1→3 while interpretation_id identity — proves query-time derivation not reading record**, empty-store contrast, five viewports × two views zero h-overflow; carried fixes all landed: **CF1** (F-T3-R3 nested strictness behavior-level pin 4 sites, per-site additionalProperties mutation 1:1 RED proven), **CF2** (zone-5 generic view copy change — "this version's verification clues only produced for recognized methodology run", retired sentence "needs v0.0.4+ collector data side" grep-pin removed), **CF3** (release label 0.0.6 three places moved together + APP hash pin re-pinned same commit per convention; contract_version unchanged — ADR-0004); e2e new find **F-T5-R1**: edge node skill-chip popover overflows window at all desktop viewports (1298>1280), theme.css two-end clamp fix + CSS pin. Latency: RunDetail-with-steps GET **p50 2.8ms / p95 3.6ms** (N=20, seeded store, `latency-v006.json`; v0.0.5 baseline is hook→SSE different quantity — honestly marked, no >10× trigger).
+- **❌ Not done (honest list)**: **GX10/Docker all NOT RUN** — `docker/CHECKLIST.md` v0.0.6 list **0/5** (old-store in-place ALTER rechecked on host as top item); v0.0.5 list 0/8 honestly unresolved, this version does not claim to solve it; TEST/VCS **vocabulary mapping into dev_activity still honestly vacant** (§5.3 ruling: command-text parsing must not enter runtime vocabulary — limited by contract shape, clues only live in the read path, so dev_activity derivation path zero change); Artifact **producer** not done (owner moved to v0.0.7); arm asymmetry (same interrupted run history import reads unrecognized, live reads insufficient — STATUS_MAP fold semantics only apply to run/worker layer) **registered as observed fact not bug**, normalizer zero move; stage_marker fact-stream event not produced (steps/hints both derived views, replay identity — ADR-0001 fulfilled).
+- **⏭ Moved**: original v0.0.6 Artifact Intelligence → **v0.0.7** (as-is); Advanced Observability → **v0.0.8** (only section title and dependency number moved, Roy correction 3).
+- **Acceptance**: design §9 five items each measurable proven (node/instance drill to raw, negative example not landing in grid, three-class wording grep pin, recognition four-state matrix + "default change to unrecognized must RED" mutation, two-view DOM structure difference e2e assertion) — **achieved**; proof details `.superpowers/sdd-v006/task-1..5-report.md` + ledger.
+- **Exit Criteria**: Roy approves this version's delivery (tag `v0.0.6`, on the local repo — no remote).
 
-### v0.0.7 — Artifact Intelligence(依賴 v0.0.6)【✅ 已完成 — 12/03 結算＋tag】
+### v0.0.7 — Artifact Intelligence (depends on v0.0.6) [✅ Done — 12/03 settlement + tag]
 
-- **Scope**:code changes、files created/modified、plans、reports、test results、build outputs、artifact 關係與 provenance。
-- **Acceptance**:任一 run 可回答「這檔案是哪個 worker 在哪個 stage 產的」;來源無此資訊時如實標示。
-- **交付摘要(路 A,設計 `2026-12-03-argus-v007-design.md` 核准)**:
-  - **T1** `argus/artifacts_grammar.py`(純語法表,雙臂單源)+ normalizer/collector 兩端扇出(完整 args 抽取,先於 200 字元摘錄;`execute_code` 空 key 組＝documented negative)+ importer stored-seq 保留＋尾附(builder-check #2 缺陷終結;R8)。
-  - **T2** RunDetail `artifacts[]`(契約唯一 additive 觸點;三泳道配對 evidence→raw_ref 命中序→live 邻接;stage 於 occurrence 層,D3;`ok` 三態含未觀察到)。
-  - **T3** UI 檔案軌道取代靜態空卡(laneState 四態、x=occurred_at、drawer 四詞＋跨 run 有界掃描;五視口幾何閘)。
-  - **T4** `fixtures/synthetic/artifact_home/`(雙臂素材族)+ `e2e_v007.py`(驗收題＋重放證明,連續兩輪全綠)+ 文件收尾 + release trio **0.0.7**(`interpretation.PRODUCED_BY` 依契約語意**留 @0.0.6**——scan 邏輯本刀零變動)。
-  - **盤上**:pytest 614+1／vitest 429 零流失;紅線自檢 `git diff df17faf..HEAD`:contracts=artifacts 區 additive only;events/ingest/semantic-pipeline/taxonomy/maps/skeleton **零 diff**;collector 僅 mapper.py(範圍性解除,設計 §7)。
-  - **未結(非沙箱)**:docker/CHECKLIST.md v0.0.7 段 **NOT RUN 0/4**——與歷版未結項同列 Roy host 動作。
+- **Scope**: code changes, files created/modified, plans, reports, test results, build outputs, artifact relations and provenance.
+- **Acceptance**: any run can answer "which worker produced this file in which stage"; when the source lacks this info, honestly mark it.
+- **Delivery summary (path A, design `2026-12-03-argus-v007-design.md` approved)**:
+  - **T1** `argus/artifacts_grammar.py` (pure grammar table, dual-arm single-source) + normalizer/collector two-end fan-out (full args extraction, before 200-char excerpt; `execute_code` empty key group = documented negative) + importer stored-seq preservation + tail-append (builder-check #2 defect terminated; R8).
+  - **T2** RunDetail `artifacts[]` (contract's only additive touchpoint; three-lane pairing evidence→raw_ref hit order→live adjacency; stage at occurrence layer, D3; `ok` three-state incl. not observed).
+  - **T3** UI file track replaces static empty card (laneState four-state, x=occurred_at, drawer four words + cross-run bounded scan; five-viewport geometry gate).
+  - **T4** `fixtures/synthetic/artifact_home/` (dual-arm material family) + `e2e_v007.py` (acceptance questions + replay proof, two consecutive rounds all green) + doc wrap-up + release trio **0.0.7** (`interpretation.PRODUCED_BY` per contract semantics **stays @0.0.6** — scan logic zero change this blade).
+  - **Board**: pytest 614+1/vitest 429 zero loss; red-line self-check `git diff df17faf..HEAD`: contracts = artifacts zone additive only; events/ingest/semantic-pipeline/taxonomy/maps/skeleton **zero diff**; collector only mapper.py (scope release, design §7).
+  - **Open (non-sandbox)**: docker/CHECKLIST.md v0.0.7 section **NOT RUN 0/4** — listed with historical version open items as Roy host actions.
 
-### v0.0.7.1 — Superpowers Observability Deepening(依賴 v0.0.7)【✅ Roy 12/04 親批交付】
+### v0.0.7.1 — Superpowers Observability Deepening (depends on v0.0.7) [✅ Roy 12/04 personally approved delivery]
 
-- **Scope**:ambiguous 第 5 態＋證據分級偵測、Verification 衍生 v2（exit-code 感知，R9）、分級 relations＋巢狀 steps（R14′/R15）、UI 四徽章／步驟展開／驗證面板、Analytics additive＋全流程 fixture 族。
-- **Acceptance**:指令書 §8 DoD 10 條（逐條證據＝`.superpowers/sdd-v0071/e2e_v0071.py`，連續兩輪全綠）。
-- **交付摘要**（設計 `2026-12-03-argus-v0071-design.md` 核准；五刀）:
-  - **T1** `9bc992c` 證據分級偵測＋`ambiguous` 第 5 態（R-C conflicts lift：≥2 DISTINCT STRONG adapter 同場→ambiguity 不再被 `min()` 静默 collapse；舊 stored 值域向後相容，v0.0.6 逐值回歸釘）＋SKILL_STEPS descriptor 凍結（Provenance 標注）。
-  - **T2** `55d8680` verification 衍生 v2：RunDetail additive `verifications`；exit_code/status 只在讀取面衍生（`ok` 平面位元組不動）；RED→GREEN 反偽（無 RED→「測試通過；未觀察到 RED」永不宣稱完整 cycle）；自述≠驗證（`self_reported` status 恆 not_observed）。
-  - **T3** `0432459` relations 分級（confirmed/inferred＋basis，零時間猜測升格）＋steps 巢狀 additive（v0.0.6 形狀位元組相容）＋R14′ 三層訊號法落地＋R15 註冊表 `argus/check_grammars.py`（衍生碼零工具名）。
-  - **T4** `64f947e` 四徽章總覽（run 態≠辨識態≠outcome≠證據完整度，各自獨立來源，單一綠章不存在）、步驟展開 drawer、VerificationPanel；五視口幾何閘＋視覺複核合格。
-  - **T5** 本刀 `query.stats_view` additive（verification/rework/tool_calls/avg_step_duration＋每指標 n/missing_n；token/cost＝「來源未提供」恆標）、`fixtures/synthetic/fullflow_home/` 雙臂全流程 fixture 族、九筆承載修復（F-T3-R1…R5／F-T4-R1…R4）、e2e DoD walker、release trio **0.0.7.1**＋文件收尾。
-  - **盤上**:pytest **734+1 skip**／vitest **489** 零流失（基線 614+1／417 只增不減）；紅線自證 vs `refs/tags/v0.0.7^{commit}`：events/ingest/semantic-pipeline/taxonomy/maps/skeleton/storage **零 diff**；openapi 僅 additive（enum append ×2＋RunDetail/Stats 欄）；interpretation `PRODUCED_BY` 依 scan 邏輯實際變動（T1）升 `@0.0.7.1`——由來記 CHANGELOG（storage 零 diff 不動）。
-  - **未結(非沙箱)**:docker/CHECKLIST.md v0.0.7.1 段 **NOT RUN**——與歷版未結項同列 Roy host 動作。
+- **Scope**: ambiguous 5th state + evidence-graded detection, Verification derivation v2 (exit-code aware, R9), graded relations + nested steps (R14′/R15), UI four badges / step expansion / verification panel, Analytics additive + full-flow fixture family.
+- **Acceptance**: directive §8 DoD 10 items (per-item evidence = `.superpowers/sdd-v0071/e2e_v0071.py`, two consecutive rounds all green).
+- **Delivery summary** (design `2026-12-03-argus-v0071-design.md` approved; five blades):
+  - **T1** `9bc992c` evidence-graded detection + `ambiguous` 5th state (R-C conflicts lift: ≥2 DISTINCT STRONG adapter same scene→ambiguity no longer silently collapsed by `min()`; old stored value domain backward compatible, v0.0.6 per-value regression pin) + SKILL_STEPS descriptor frozen (Provenance marked).
+  - **T2** `55d8680` verification derivation v2: RunDetail additive `verifications`; exit_code/status only derived on read side (`ok` plane bytes unchanged); RED→GREEN anti-false (no RED→"tests passed; RED not observed" never claims complete cycle); self-report≠verification (`self_reported` status always not_observed).
+  - **T3** `0432459` relations graded (confirmed/inferred + basis, zero temporal guessing promotion) + steps nested additive (v0.0.6 shape byte-compatible) + R14′ three-layer signal method landed + R15 registry `argus/check_grammars.py` (derived code zero tool names).
+  - **T4** `64f947e` four-badge overview (run state≠recognition state≠outcome≠evidence completeness, each independent source, single green badge does not exist), step-expansion drawer, VerificationPanel; five-viewport geometry gate + visual recheck passed.
+  - **T5** this blade `query.stats_view` additive (verification/rework/tool_calls/avg_step_duration + per-metric n/missing_n; token/cost = "source not provided" always marked), `fixtures/synthetic/fullflow_home/` dual-arm full-flow fixture family, nine carried fixes (F-T3-R1…R5/F-T4-R1…R4), e2e DoD walker, release trio **0.0.7.1** + doc wrap-up.
+  - **Board**: pytest **734+1 skip**/vitest **489** zero loss (baseline 614+1/417 only increase not decrease); red-line self-proof vs `refs/tags/v0.0.7^{commit}`: events/ingest/semantic-pipeline/taxonomy/maps/skeleton/storage **zero diff**; openapi only additive (enum append ×2 + RunDetail/Stats fields); interpretation `PRODUCED_BY` per scan logic actual change (T1) rises `@0.0.7.1` — origin recorded in CHANGELOG (storage zero diff unchanged).
+  - **Open (non-sandbox)**: docker/CHECKLIST.md v0.0.7.1 section **NOT RUN** — listed with historical version open items as Roy host actions.
 
-### v0.0.7.1.1 — System-One 決策模型評估（依賴 v0.0.7.1；docs-only）【✅ 評估版 — 無產品碼】
+### v0.0.7.1.1 — System-One Decision Model Evaluation (depends on v0.0.7.1; docs-only) [✅ Evaluation version — no product code]
 
-Owner brief v0.0.7.1.1 評估 Kev-0.8B/4B 能否取代決定性規則做證據判讀。全 360 題（`eval/v00711/` @ `111ffcb`，law-aligned 修訂盤）實測：**RULES 360/360 = 1.000；Kev-0.8B 138/360 = 0.383**，且分歧矩陣 `kev✓rules✗` **= 0**（模型答對集是規則答對集的嚴格子集——零加分），p≥0.8 的自信答 40.6% 錯（不可閾值化），8 題 fabric eslint/tsc banner 全被 prose 騙答 `passed`（reward-hacking 實證）。Kev-4B 本沙箱 INFEASIBLE（bf16 8.3GB>5GB；Q4 投影 ~273h）**未測**，公開發表 .817/.756 亦低於 .90 標竿（引用非實測）。依 brief §3 整合規則落「兩者未達」分支。**裁決＝維持 Deterministic Rules；Kev 不整合；4B 未測登記**——成文化於 ADR-0005（含三條再評估觸發條件）。授權面非阻因：kev repo／權重／Qwen3.5 基座皆 Apache-2.0（已驗）。細目＝`docs/adr/0005-system-one-decision-model-evaluation.md` ＋ `.superpowers/kev-eval/FINAL-REPORT.md`。
+Owner brief v0.0.7.1.1 evaluates whether Kev-0.8B/4B can replace deterministic rules for evidence interpretation. Full 360 questions (`eval/v00711/` @ `111ffcb`, law-aligned revised board) measured: **RULES 360/360 = 1.000; Kev-0.8B 138/360 = 0.383**, and divergence matrix `kev✓rules✗` **= 0** (model's correct set is a strict subset of rules' correct set — zero bonus), confident answers with p≥0.8 40.6% wrong (cannot be thresholded), 8 fabric eslint/tsc banner questions all fooled by prose answering `passed` (reward-hacking proof). Kev-4B INFEASIBLE in this sandbox (bf16 8.3GB>5GB; Q4 projection ~273h) **not measured**, public figures .817/.756 also below the .90 benchmark (cited not measured). Per brief §3 integration rule, lands the "neither meets" branch. **Ruling = keep Deterministic Rules; Kev not integrated; 4B not-measured registered** — codified in ADR-0005 (incl. three re-evaluation trigger conditions). Authorization side not a blocking factor: kev repo/weights/Qwen3.5 base all Apache-2.0 (verified). Details = `docs/adr/0005-system-one-decision-model-evaluation.md` + `.superpowers/kev-eval/FINAL-REPORT.md`.
 
-### v0.0.8 — Advanced Observability(依賴 v0.0.7)【✅ 已完成 — Roy 12/06 親批，tag `v0.0.8`】
+### v0.0.8 — Advanced Observability (depends on v0.0.7) [✅ Done — Roy 12/06 personally approved, tag `v0.0.8`]
 
-- **Scope**:run duration、token usage(來源有提供時)、tool usage 統計、worker performance、failure analysis、瓶頸辨識、歷史趨勢（跨 runtime 比較連同多 runtime 本體一併延後,見 v0.0.4 改道）。
-- **鐵律**:每項統計標示資料來源與可用性,缺失不虛構。
-- **Acceptance**:所有數字可展開到產生它的 raw/canonical events。
-- **增補(Roy 12/04 開工指令)**:本版另含**進行畫面文字改造**——(1) 全站 UI 文案**全英文**(含後端經 API 上屏之衍生字串);(2) **退場過度括號解釋與小型解釋文字**,語意改由 UI 呈現承載,必要之解釋以後以專門文件承接。既有 version 承諾零重排,本條為附加範疇非替換。設計＝`docs/superpowers/specs/2026-12-04-argus-v008-design.md`(待批)。
+- **Scope**: run duration, token usage (when source provides), tool usage stats, worker performance, failure analysis, bottleneck identification, historical trends (cross-runtime comparison deferred together with multi-runtime body itself, see v0.0.4 reroute).
+- **Iron law**: each statistic marks data source and availability, missing not fabricated.
+- **Acceptance**: all numbers can be expanded to the raw/canonical events that produced them.
+- **Addendum (Roy 12/04 work-start directive)**: this version also includes **in-progress screen text rework** — (1) site-wide UI copy **all English** (incl. backend derived strings shown via API); (2) **retire excessive parenthetical explanations and small explanatory text**, semantics carried by UI presentation, necessary explanations taken by dedicated docs later. Existing version promise zero reordering, this clause is additive scope not replacement. Design = `docs/superpowers/specs/2026-12-04-argus-v008-design.md` (awaiting approval).
 
-### v0.0.8.1 — Superpowers 證據落地（依賴 v0.0.8；插版位=.1 慣例）【✅ 已完成 — Roy 12/06 親批，tag `v0.0.8.1`】
+### v0.0.8.1 — Superpowers Evidence Grounding (depends on v0.0.8; insert position = .1 convention) [✅ Done — Roy 12/06 personally approved, tag `v0.0.8.1`]
 
-- **動機（Roy 12/05 證據原則）**:「agent 自己講的不算；按 superpowers skill 落地到檔案的才算證據」。verdict/進度宣稱若只存在於聊天文字＝self-reported(恆 not_observed)；存在於 skill 契約產物者＝可對帳之觀察事實。
-- **Scope**:superpowers 兩執行模式（`subagent-driven-development` ∥ `executing-plans`）之 workspace 語法——`.superpowers/sdd/<plan>/` 四件套（brief／report＋fix append／review package／留檔測試輸出）＋ ledger 行語法（`Task N: complete`／`fix round R/5`／`Ruling:`／`parked`／`Final review: self-review`／`minor (deferred)`）；`task-done` 機械完成行（指令＋結果內嵌，失敗不記錄＝最強訊號）辨識；per-phase 證據徽章落 cockpit rail／Methodology 區；每枚章可展開至 raw（寫入事件＋ledger 行本體）。衍生＝決定性語法規則（R15 註冊表紀律，零模型、零工具名硬碼於衍生碼）。
-- **鐵律承接**:self-report 永不升格（ADR-0002/§10-§13 四態不動）；inline 模式 per-task review＝observed-absence 非猜測；宣稱與檔案內容不符時以檔案為準、分歧如實呈現在檔 evidence entry。
-- **Acceptance**:任一 superpowers run 可回答「Task N 號稱完成——支撐它的是哪個檔案的哪一行、由哪個事件觀察到」；無檔案承載處必標 not_observed；mutation 釘（抽樣改 ledger 語法→對應徽章 RED）。
-- **Exit Criteria**:Roy 核准交付（tag 本地，無 remote）。開工前先交設計＋implementation plan 經 Roy 確認（§9 慣例）；本版範圍動 superpowers adapter 描述子＋讀取衍生層，collector/Event Protocol 紅線不動。
+- **Motivation (Roy 12/05 evidence principle)**: "what the agent says itself does not count; only what lands in files per the superpowers skill counts as evidence". Verdict/progress claims existing only in chat text = self-reported (always not_observed); existing in skill contract artifacts = reconcilable observed fact.
+- **Scope**: superpowers two execution modes (`subagent-driven-development` ∥ `executing-plans`) workspace grammar — `.superpowers/sdd/<plan>/` four-piece set (brief/report + fix append/review package/retained test output) + ledger line grammar (`Task N: complete`/`fix round R/5`/`Ruling:`/`parked`/`Final review: self-review`/`minor (deferred)`); `task-done` mechanical completion line (directive + result embedded, failure not recorded = strongest signal) recognition; per-phase evidence badge lands on cockpit rail/Methodology zone; each badge expandable to raw (write event + ledger line body). Derivation = deterministic grammar rules (R15 registry discipline, zero model, zero tool names hard-coded in derived code).
+- **Iron law inheritance**: self-report never promoted (ADR-0002/§10-§13 four-state unchanged); inline mode per-task review = observed-absence not guessing; when claim and file content disagree, file prevails, divergence honestly shown in the file evidence entry.
+- **Acceptance**: any superpowers run can answer "Task N claims complete — which file's which line supports it, observed by which event"; wherever no file carries it must mark not_observed; mutation pin (sample change ledger grammar→corresponding badge RED).
+- **Exit Criteria**: Roy approves delivery (tag local, no remote). Before work-start, first deliver design + implementation plan for Roy confirmation (§9 convention); this version's scope touches superpowers adapter descriptor + read derivation layer, collector/Event Protocol red line unchanged.
 
-### v0.0.10 — Methodology Architecture Convergence（MEP Phase 1：Strategy+Specification+Registry）【✅ 已完成 — Roy 12/07 親批，tag `v0.0.10`】
+### v0.0.10 — Methodology Architecture Convergence (MEP Phase 1: Strategy+Specification+Registry) [✅ Done — Roy 12/07 personally approved, tag `v0.0.10`]
 
-- **依賴**：v0.0.9 收口（批准與否不阻塞規劃；修復期 rebase-on-fixes）。**設計基底**＝Strategy + Specification + Registry（SPL 變異紀律；「Hybrid」一詞退場）；canonical 判準與觸碰清單＝`docs/architecture/methodology-migration.md` §6-§8＋評估雙冊（`docs/evidence/argus-mep-architecture-evaluation.pdf`）。
-- **範圍（owner 令）**：①profile 機制落地（純 Python 模組＋列舉式 typed slots，無 runtime schema 驗證器）；②**superpowers 移植成首個完整 Profile**，驗收＝同語料新舊 wire JSON **逐位元組等值金標準**（原版實測對照，非宣稱）；③grammar↔methodology 綁定一等公民（derivator 方法論參數化——§1.1 雙向陷阱的強制修復）；④P-092 sequences＝顯式宣告变异點（設計入冊、實作待零產物方法論需求）；⑤指紋註冊權限單點化（profile identity 段為权威，RuntimeSpec.fingerprints 橋接）。
-- **不做**：OpenSpec／Spec Kit 註冊（Q6＝資料決策，暫緩）；YAML/TOML loader；任何外部作者介面。
-- **紅線**：Event Protocol／collector／storage DDL 零動；contracts additive＋RE-PIN；v0.0.9 全部釘零流失；三平面法（ADR-0006）為憲法位階。
-- **Exit Criteria**：金標準等值證據＋雙席覆核＋交付報告，等 Roy——不翻旗、不 tag、不 merge。**收尾交付（owner 12/07 令）＝v0.0.9＋v0.0.10 合併報告一份（含兩版功能/機制/截圖，格式循 argus-v008-0081-combined-report 先例，PDF）。**
-- **進度（12/07，T4 收尾刀＋M4/M5 微刀）— 刀群 M1→M2（＋M3 止刀、M4/M5）全數完成，Roy 12/07 親批**：
-  M1 `67313f7`→merged `b1bccd4`（profile 機制：六塊 typed slots＋register-time
-  lint＋registry 第 6 片＋§19 純 append）；M2 `da80ee5`+`864839b`+`3173e1d`→
-  merged `bc628de`（superpowers 全移植＋金標準 4-way byte-EQUAL
-  `e4b868bc…084e9`＋derivator 參數化＋§20＋runtime 中立雙臂實證）；M2 覆核
-  **PASS**，唯一 MINOR（M2-1 空釘 freeze pin）就地閉 `3e3a6e1`（可變內槽行＋
-  負控制）。覆核結算：M1 **APPROVE WITH MINORS**（M-C/M-D 雙閘 withdraw 兩洞、
-  凍結淺不可變、lint scope——全數併 M2 閉）。盤上 pytest **1123 passed＋0
-  skipped** ×2 定讞／vitest **971**／tsc 0／build 綠 423.16 kB（web 零 diff）；
-  e2e trio v0081 30／v5 23／r5 44 legs 各 ×2（本刀復跑留檔
-  `.superpowers/sdd-v010/`）。紅線＝openapi/events/collector/storage/
-  interpretation/ingest/sse/normalizers 對 v0.0.9 分支 tip `aca2438` 位元組
-  零動；contracts 純 append §19/§20＝免 RE-PIN；**PRODUCED_BY 刻意留
-  @0.0.7.1**（scan 邏輯零動——derivator 簽名＝讀取期適配點參數化，預設
-  位元組等值；裁決全文見 CHANGELOG v0.0.10 release-trio 節）。
-  **未結**：Docker/GX10（CHECKLIST v0.0.10 段 0/6 NOT RUN）；
-  P-091 grammar_scoped wire 分支（§20 自宣告留待後刀）；P-092 `sequences`
-  槽實作（設計已入冊）；P-093／P-094 皆已閉 12/07（見 v-next 除名記錄）。交付報告＝
-  `docs/evidence/argus-v010-delivery-report.md`；收尾交付（合併報告）為
-  下一刀。
-- **批准結算（12/07，本刀）**：Roy「批准0.0.9, 0.0.10」。M3 止刀
-  （`b60a245`，零 commit）＋M4 `8640720`（Tree|List 誤導 affordance 移除，
-  owner 裁決）＋M5 `18497f8`（事實閘錨點 chips）併入本版刀群——最終盤
-  vitest **988**（971→972→988 零流失）／pytest **1123 原封**／build
-  423.45 kB。合併報告重釘重產（tip10＝`d433328` 血統）。tag `v0.0.10`
-  由 controller 落地（本刀不切 tag、不 merge）。
+- **Dependency**: v0.0.9 closure (approval or not does not block planning; rebase-on-fixes during repair period). **Design base** = Strategy + Specification + Registry (SPL variation discipline; "Hybrid" term retired); canonical criteria and touch list = `docs/architecture/methodology-migration.md` §6-§8 + evaluation two volumes (`docs/evidence/argus-mep-architecture-evaluation.pdf`).
+- **Scope (owner order)**: ① profile mechanism landed (pure Python module + enumerated typed slots, no runtime schema validator); ② **superpowers ported into the first complete Profile**, acceptance = same corpus new/old wire JSON **byte-by-byte equivalence golden standard** (original measured contrast, not a claim); ③ grammar↔methodology binding first-class citizen (derivator methodology parameterization — §1.1 bidirectional trap forced fix); ④ P-092 sequences = explicit declared variation point (design into register, implementation awaits zero-artifact methodology need); ⑤ fingerprint registration authority single-point (profile identity section authoritative, RuntimeSpec.fingerprints bridge).
+- **Not done**: OpenSpec/Spec Kit registration (Q6 = data decision, deferred); YAML/TOML loader; any external author interface.
+- **Red line**: Event Protocol/collector/storage DDL zero move; contracts additive + RE-PIN; v0.0.9 all pins zero loss; three-plane method (ADR-0006) constitutional rank.
+- **Exit Criteria**: golden-standard equivalence evidence + dual-seat recheck + delivery report, awaiting Roy — do not flip flag, do not tag, do not merge. **Wrap-up delivery (owner 12/07 order) = v0.0.9 + v0.0.10 combined report one copy (incl. both versions' features/mechanisms/screenshots, format follows argus-v008-0081-combined-report precedent, PDF).**
+- **Progress (12/07, T4 wrap-up blade + M4/M5 micro-blades) — blade group M1→M2 (+M3 stop-blade, M4/M5) all done, Roy 12/07 personally approved**:
+  M1 `67313f7`→merged `b1bccd4` (profile mechanism: six-block typed slots + register-time
+  lint + registry 6th slice + §19 pure append); M2 `da80ee5`+`864839b`+`3173e1d`→
+  merged `bc628de` (superpowers full port + golden standard 4-way byte-EQUAL
+  `e4b868bc…084e9` + derivator parameterization + §20 + runtime-neutral dual-arm proof); M2 recheck
+  **PASS**, only MINOR (M2-1 empty-pin freeze pin) closed in place `3e3a6e1` (mutable inner-slot line +
+  negative control). Recheck settlement: M1 **APPROVE WITH MINORS** (M-C/M-D dual-gate withdraw two holes,
+  frozen-shallow non-immutable, lint scope — all merged into M2 close). Board pytest **1123 passed+0
+  skipped** ×2 finalized/vitest **971**/tsc 0/build green 423.16 kB (web zero diff);
+  e2e trio v0081 30/v5 23/r5 44 legs each ×2 (this blade rerun retained
+  `.superpowers/sdd-v010/`). Red line = openapi/events/collector/storage/
+  interpretation/ingest/sse/normalizers vs v0.0.9 branch tip `aca2438` byte
+  zero move; contracts pure append §19/§20 = RE-PIN exempt; **PRODUCED_BY deliberately stays
+  @0.0.7.1** (scan logic zero move — derivator signature = read-time adaptation point parameterization, default
+  byte-equal; full ruling see CHANGELOG v0.0.10 release-trio section).
+  **Open**: Docker/GX10 (CHECKLIST v0.0.10 section 0/6 NOT RUN);
+  P-091 grammar_scoped wire branch (§20 self-declared, left for later blade); P-092 `sequences`
+  slot implementation (design already into register); P-093/P-094 both closed 12/07 (see v-next removal record). Delivery report =
+  `docs/evidence/argus-v010-delivery-report.md`; wrap-up delivery (combined report) is
+  the next blade.
+- **Approval settlement (12/07, this blade)**: Roy "approve 0.0.9, 0.0.10". M3 stop-blade
+  (`b60a245`, zero commit) + M4 `8640720` (Tree|List misleading affordance removal,
+  owner ruling) + M5 `18497f8` (fact-gate anchor chips) merged into this version's blade group — final board
+  vitest **988** (971→972→988 zero loss)/pytest **1123 intact**/build
+  423.45 kB. Combined report re-pin re-produced (tip10 = `d433328` lineage). tag `v0.0.10`
+  landed by controller (this blade does not cut tag, does not merge).
 
-### v-next — Carry-forward 觀察正式登記（formal register）
+### v-next — Carry-forward observation formal register
 
-- **本節地位（V 週期終審結算刀，12/05 落）**：先前 carry-forward 項只
-  以 ledger 散文行存在（Seat B F-B3／Seat A N-2 點名＝「跨週期脆弱」）。
-  自本節起，v-next 觀察以本節為唯一正式登記處；後續刀開工前必查本節。
-- **P-091（owner 12/07 裁決：併入 **v0.0.10**＝Strategy+Specification+Registry 移植刀群；本節原凍結令解除、改由 v0.0.10 節治理）**：grammar_scoped 閘拓寬＋Profile loader 代碼階段——實裝 ADR-0006/§18 裁決2（unrecognized run 依註冊 grammar 呈現觀測欄），細目=`docs/architecture/methodology-migration.md` §7(a)/§8。排程＝v0.0.9 結算（W1→U1→F1）之後的插版（.1 慣例，版本號定案待 owner）；Q6 已由 owner 12/06 定向＝要註冊真實外部 Profile（非僅 fixture），且明示**不在 v0.0.9 範圍**——收編為 P-091 出口條件（loader 需一份真實 profile 走通雙軸才算驗證）；人選（Spec Kit／OpenSpec）待 owner 以其工作流實際載體定案。
+- **This section's status (V-cycle final review settlement blade, 12/05 landed)**: prior carry-forward items only
+  existed as ledger prose lines (Seat B F-B3/Seat A N-2 named = "cross-cycle fragile").
+  From this section on, v-next observations use this section as the only formal register; subsequent blades must check this section before work-start.
+- **P-091 (owner 12/07 ruling: merged into **v0.0.10** = Strategy+Specification+Registry port blade group; this section's original freeze order lifted, governed by v0.0.10 section instead)**: grammar_scoped gate widening + Profile loader code stage — implement ADR-0006/§18 ruling 2 (unrecognized run presents observation field per registered grammar), details = `docs/architecture/methodology-migration.md` §7(a)/§8. Schedule = insert version (.1 convention, version number pending owner) after v0.0.9 settlement (W1→U1→F1); Q6 already directed by owner 12/06 = want to register real external Profile (not only fixture), and explicitly **not in v0.0.9 scope** — absorbed as P-091 exit condition (loader needs a real profile to walk both axes to count as verified); candidate (Spec Kit/OpenSpec) pending owner decides per their workflow actual carrier.
 
-  結案標準同 v0.0.8 紀律：每項收編時以 commit＋test 雙證據從本節除名。
+  Closure criteria same as v0.0.8 discipline: each item when absorbed is removed from this section with commit + test dual evidence.
 
-- **P-091 進度（v0.0.10 T4，12/07）**：**機制部分已併入 v0.0.10**——profile
-  loader／typed slots／register 校驗＝M1（`67313f7`→merged `b1bccd4`，§19），
-  讀取面單適配點＋§20 read/withdraw/freeze 三法＝M2（`bc628de`）。**未閉**：
-  ①`grammar_scoped` §7(a) wire 分支——§20 明文自宣告「belongs to the P-091
-  knife with its own wire additions and RE-PIN」，本版刻意不接（金標準＝wire
-  零動）；②Q6 真實外部 Profile 註冊雙軸驗證——v0.0.10「不做」項（owner 暫緩，
-  人選待定）。本項**除名待** ①②兩腿以 commit＋test 雙證據落地。
+- **P-091 progress (v0.0.10 T4, 12/07)**: **mechanism part already merged into v0.0.10** — profile
+  loader/typed slots/register validation = M1 (`67313f7`→merged `b1bccd4`, §19),
+  read-side single adaptation point + §20 read/withdraw/freeze three methods = M2 (`bc628de`). **Not closed**:
+  ①`grammar_scoped` §7(a) wire branch — §20 explicitly self-declares "belongs to the P-091
+  knife with its own wire additions and RE-PIN", this version deliberately does not connect (golden standard = wire
+  zero move); ②Q6 real external Profile registration dual-axis verification — v0.0.10 "not done" item (owner deferred,
+  candidate TBD). This item **removal awaits** ①②both legs landed with commit + test dual evidence.
 
-| 編號 | 觀察項 | 現盤落點（已復核存在） | 來源 | 收編方向 |
+| No. | Observation item | Current board landing (rechecked exists) | Source | Absorption direction |
 |---|---|---|---|---|
-| P-093 | **✅ 已閉（12/07，本表除名記錄見下）** H2-M2：雙 **task-kind** parent 衝突 fixture 未補（代碼正確；現行衝突 fixture 只配 unresolved 類邊，`length===1`→`>=1` 突變全綠＝覆蓋缺口） | `web/src/tasksModel.test.ts`＋`web/src/views/TaskHierarchy.test.ts` 雙 task-kind 衝突 fixture（閉刀 `d19135b`）；`tests/test_v009_h1_tasks.py::test_conflicting_parent_references_surfaced_both_edges_ship`（task+unresolved 腿保留） | h2-review.md 發現1；final-review-A A-4/G-5；final-review-B MINOR-3（本刀入表＝散文化 carry 正式化） | 加一 fixture（兩條已解析 spawn 互衝突）＋突變重跑綠；零代碼改動——**已如數兌現** |
-| P-094 | **✅ 已閉（12/07，本表除名記錄見下）** merge commit 之 `Co-authored-by` trailer 政策：v0.0.9 61 commits 中 54 筆精確在冊、7 筆 merge commit 缺（ddf565f、229a448、aa5882a、597fc81、66be429、43d5bc9、dbd3183）——既定事實不改寫歷史；全盤盤點（較本行原宣稱更大）見名冊 | `docs/evidence/v010-p094/inventory.txt`＋`scripts/settle_merge.sh`＋`tests/test_v010_p094_merge_trailer.py`（閉刀 `41bc05d`） | final-review-B §3 MINOR-1 | 裁決沉澱＝不改寫既定事實＋**前瞻統一經 `scripts/settle_merge.sh`**（merge 必帶精確 trailer）——**已如數兌現** |
+| P-093 | **✅ Closed (12/07, this table removal record see below)** H2-M2: dual **task-kind** parent conflict fixture not filled (code correct; current conflict fixture only matches unresolved-type edge, `length===1`→`>=1` mutation all green = coverage gap) | `web/src/tasksModel.test.ts` + `web/src/views/TaskHierarchy.test.ts` dual task-kind conflict fixture (closed blade `d19135b`); `tests/test_v009_h1_tasks.py::test_conflicting_parent_references_surfaced_both_edges_ship` (task+unresolved leg kept) | h2-review.md find 1; final-review-A A-4/G-5; final-review-B MINOR-3 (this blade into table = prose carry formalized) | Add one fixture (two resolved spawn mutually conflict) + mutation rerun green; zero code change — **already fulfilled as numbered** |
+| P-094 | **✅ Closed (12/07, this table removal record see below)** merge commit `Co-authored-by` trailer policy: v0.0.9 61 commits among 54 precisely in register, 7 merge commits lack (ddf565f, 229a448, aa5882a, 597fc81, 66be429, 43d5bc9, dbd3183) — established fact not rewritten; full inventory (larger than this line's original claim) see roster | `docs/evidence/v010-p094/inventory.txt` + `scripts/settle_merge.sh` + `tests/test_v010_p094_merge_trailer.py` (closed blade `41bc05d`) | final-review-B §3 MINOR-1 | Ruling settles = not rewrite established fact + **forward-looking unified via `scripts/settle_merge.sh`** (merge must carry precise trailer) — **already fulfilled as numbered** |
 
-- **除名記錄（P-094 閉刀，12/07，branch `v0.0.10`）**：**P-094 除名（行保留標閉）**：
-  裁決＝**不改寫既定事實＋前瞻統一**。盤點（`41bc05d`，名冊
-  `docs/evidence/v010-p094/inventory.txt`）：分支 tip `0221206` 血統 merge commit
-  共 31，缺 trailer 者 **30**（登記表原行只數 v0.0.9 刀段 7 筆，全貌如實如左：
-  tag `v0.0.8` 段 8、`v0.0.8.1` 段 19、`v0.0.9` 段 26、`v0.0.10` tag 段 28，
-  tag 後 M7/M8 結算 merge 再 +2）；唯 `88842ac`（W1）帶 trailer＝`-m` 模板
-  給了就有效之實證。缺 trailer 者全部為 ≥1 tag 之祖先，或改寫必級聯波及後代
-  （M7/M8 兩筆）＝歷史釘死，**零改寫**（honest ledger：如實入冊不改）。
-  永久的修正＝結算 merge 一律 `scripts/settle_merge.sh <branch> "<subject>"`，
-  內部精確執行
-  `git -c user.name=Roy -c user.email=roych.shao@gmail.com merge --no-ff <branch> -m "<subject>`＋空行＋
-  `Co-authored-by: Hermes Agent <noreply@nousresearch.com>"`，髒樹即拒。
-  釘＝`tests/test_v010_p094_merge_trailer.py`（純字串斷言，不執行 git；負控制＝
-  抽掉 trailer/author 旗標釘即死，`docs/evidence/v010-p094/negative-control.txt`）。
-  閘：pytest 1210→**1212 passed＋1 skip** 零流失、`bash -n` 綠（本盤無
-  shellcheck，如實記）、opencc 零簡體、後端零 diff。無 tag、無 merge。
-- **除名記錄（P-093 閉刀，12/07，branch `v0.0.10`）**：**P-093 除名（行保留標閉）**：
-  雙 task-kind parent 衝突 fixture 兩面上 shipped——`web/src/tasksModel.test.ts`
-  （§2.4 tree-layout describe，模型面：child 不嵌於任何一腿、branches=3、`edge`
-  undefined、兩條 task 類邊 verbatim 帶 raw_ref 出處、anomaly 在列）＋
-  `web/src/views/TaskHierarchy.test.ts`（渲染面：三列全可見、零 "Child tasks" 嵌套、
-  conflict flag＋兩條 parent 標註首屏都在）。payload＝wire 形狀 projection dict
-  （detail 字串逐字取自 derive_tasks，零後端動）。負控制＝scratch worktree 翻
-  `edges.length === 1`→`>= 1`（h2-review 突變 M2 本體），僅兩支新釘變紅、其餘 45
-  綠＝突變確死（`docs/evidence/v010-p093/negative-control.txt`）。閘：vitest
-  992→994 零流失、tsc/build 綠、pytest 1210+1 skip 原封（web-only diff）。
-- **除名記錄（v0.0.9 結算刀 F1，12/07，branch `v0.0.9`）**：
-  - **Seat B MINOR-2（git 歷史 sentinel 8 測在無 git 检出 ERROR 非 skip）除名**：全部 git 依賴 sentinel 測加
-    `pytest.mark.skipif(not (ROOT/".git").exists())` 守門（tests/test_v009_h1_tasks.py ×3、
-    test_v009_k1_rework.py ×1、test_v0081_evidence.py ×2、test_v008_usage.py ×2；Seat B 報 7，實查 8——
-    第八筆 test_openapi_run_status_payload_additive_shape 同走 `_base_doc()` 之 git show）；有 git 處法律照樣執行。
-  - **Seat B MINOR-3（登記紀律：散文 carry 未入表）結案**＝P-093 入表本身（見上）。
+- **Removal record (P-094 closed blade, 12/07, branch `v0.0.10`)**: **P-094 removal (line kept marked closed)**:
+  Ruling = **not rewrite established fact + forward-looking unified**. Inventory (`41bc05d`, roster
+  `docs/evidence/v010-p094/inventory.txt`): branch tip `0221206` lineage merge commit
+  total 31, lacking trailer **30** (register table original line only counted v0.0.9 blade section 7, full picture honestly as left:
+  tag `v0.0.8` section 8, `v0.0.8.1` section 19, `v0.0.9` section 26, `v0.0.10` tag section 28,
+  post-tag M7/M8 settlement merge again +2); only `88842ac` (W1) carries trailer = `-m` template
+  given is valid proof. Those lacking trailer are all ≥1 tag's ancestor, or rewriting must cascade-affect descendants
+  (M7/M8 two) = history pinned, **zero rewrite** (honest ledger: honestly into register not changed).
+  Permanent fix = settlement merge always `scripts/settle_merge.sh <branch> "<subject>"`,
+  internally precisely executes
+  `git -c user.name=Roy -c user.email=roych.shao@gmail.com merge --no-ff <branch> -m "<subject>` + blank line +
+  `Co-authored-by: Hermes Agent <noreply@nousresearch.com>"`, dirty tree immediately reject.
+  Pin = `tests/test_v010_p094_merge_trailer.py` (pure string assertion, does not execute git; negative control =
+  remove trailer/author flag pin immediately dies, `docs/evidence/v010-p094/negative-control.txt`).
+  Gate: pytest 1210→**1212 passed+1 skip** zero loss, `bash -n` green (this board has no
+  shellcheck, honestly recorded), opencc zero simplified, backend zero diff. No tag, no merge.
+- **Removal record (P-093 closed blade, 12/07, branch `v0.0.10`)**: **P-093 removal (line kept marked closed)**:
+  dual task-kind parent conflict fixture both sides shipped — `web/src/tasksModel.test.ts`
+  (§2.4 tree-layout describe, model side: child not nested in any one leg, branches=3, `edge`
+  undefined, two task-type edges verbatim carry raw_ref source, anomaly in list) +
+  `web/src/views/TaskHierarchy.test.ts` (render side: three columns all visible, zero "Child tasks" nesting,
+  conflict flag + two parent annotations first screen all present). payload = wire shape projection dict
+  (detail string verbatim taken from derive_tasks, zero backend move). Negative control = scratch worktree flip
+  `edges.length === 1`→`>= 1` (h2-review mutation M2 body), only two new pins turn red, rest 45
+  green = mutation really dies (`docs/evidence/v010-p093/negative-control.txt`). Gate: vitest
+  992→994 zero loss, tsc/build green, pytest 1210+1 skip intact (web-only diff).
+- **Removal record (v0.0.9 settlement blade F1, 12/07, branch `v0.0.9`)**:
+  - **Seat B MINOR-2 (git history sentinel 8 tests in no-git checkout ERROR not skip) removal**: all git-dependent sentinel tests add
+    `pytest.mark.skipif(not (ROOT/".git").exists())` guard (tests/test_v009_h1_tasks.py ×3,
+    test_v009_k1_rework.py ×1, test_v0081_evidence.py ×2, test_v008_usage.py ×2; Seat B reported 7, actual check 8 —
+    eighth test_openapi_run_status_payload_additive_shape also goes through `_base_doc()`'s git show); where git exists law same as usual executes.
+  - **Seat B MINOR-3 (registration discipline: prose carry not into table) closure** = P-093 into table itself (see above).
 
-- **P-092（owner 12/07：併入 v0.0.10＝顯式宣告的 variability point，移植刀群內設計，不留無名 DSL 洞）**：grammar 段增 `sequences` 槽（事件類偏序規則，載體＝Canonical Event Protocol）——零標準產物方法論（純 TDD）的可觀測路徑；範圍＝profile contract 規格 rev（文件）＋loader 校驗（代碼，併 P-091）＋§18 措辭核對；明細=`docs/architecture/methodology-migration.md` Q7。
-  **進度（v0.0.10 T4，12/07）＝設計已入冊**（v0.0.10 節範圍④＋§19 六塊
-  grammar 段無 sequences 槽之現狀如實承載——零產物方法論目前仍走
-  Canonical Event 一般視圖）；**實作未起**，觸發條件（零產物方法論需求
-  出現）未成立，本項維持開放。
+- **P-092 (owner 12/07: merged into v0.0.10 = explicitly declared variability point, design within port blade group, do not leave anonymous DSL hole)**: grammar section adds `sequences` slot (event-class partial-order rule, carrier = Canonical Event Protocol) — zero-standard-artifact methodology (pure TDD) observable path; scope = profile contract spec rev (doc) + loader validation (code, merged with P-091) + §18 wording check; details = `docs/architecture/methodology-migration.md` Q7.
+  **Progress (v0.0.10 T4, 12/07) = design already into register** (v0.0.10 section scope ④ + §19 six-block
+  grammar section no sequences slot current status honestly carried — zero-artifact methodology currently still goes
+  Canonical Event generic view); **implementation not started**, trigger condition (zero-artifact methodology need
+  appears) not established, this item stays open.
 
-- **除名記錄（v0.0.9 刀 N1，12/06，branch `v0.0.9-n1`）**——結案標準 commit＋test/渲染雙證據逐項核實後除名：
-  - **M-B4** 除名：修復 `a7aeef4`（`{" "}` 載體＋註解）；測試 `web/src/views/SuperpowersWorkflow.test.ts`
-    （renderToStaticMarkup 渲染文字釘×2，抽掉 `{" "}` 即 RED＝實測）；渲染實證
-    `docs/evidence/v009-n1/n1-01-mb4-rail-foot-1440.png`（innerText 逐字＝"…skills: Not observed…"）。
-  - **F-FIN-B1** 除名：裁決＝幽靈類**不需要**→移除 class（未補無意義 CSS，指令 B 紅條）`27c31b1`；
-    測試 `web/src/components/components.test.ts` F-FIN-B1 段：primitives 全 ds-* token 掃描（theme.css
-    宣告或缺引 allowlist，ds-section/ds-tooltip＝R1 在案無樣式 hook 引註豁免）＋幽靈復歸即 RED（實測 3 釘斃）；
-    全 chip 變體（6 tone×sm/md+disabled）雙編碼釘綠；evidence-tier chips 走 `.sdd-tier`，零觸碰。
-  - **F-FIN-B2** 除名：`b9580f3`（describe 措辭 five→six，`RUN_TABLE_COLUMNS`=6 核對）；鄰近斷言復核＝
-    Duration 面已由同檔 R3b 重釘段覆蓋，無殘留 stale，未擴大戰區（指令 C）。
-  - **1.D wt-seg ≤390 slivers 例外＝複審後維持登記（非除名、非靜默）**：`4aaca15`＋
-    `docs/evidence/v009-n1/`（facts.json＝0 紅：盤上 6 枚 <24px slivers 重現、≥24px 段 40px 命中柱
-    elementFromPoint 零失、鍵盤聚焦＋Enter 翻 aria-pressed 實測）。不收編理由＝無靶修可加寬命中而不致
-    段間互搶（後 DOM 兄弟勝重疊）＝破無碰撞保證；例外文本存 `.superpowers/sdd-v008/v3-exceptions.json`。
-  - **1.D zone-6 行高 +10px 決策＝複審後維持原 trade-off（非除名）**：同 commit 實測 dense 列
-    min=max=40px×20、390/360 hscroll=0、可聚焦——V3 密度註記無回歸證據，維持不動。
+- **Removal record (v0.0.9 blade N1, 12/06, branch `v0.0.9-n1`)** — closure criteria commit + test/render dual evidence verified item-by-item then removed:
+  - **M-B4** removal: fix `a7aeef4` (`{" "}` carrier + comment); test `web/src/views/SuperpowersWorkflow.test.ts`
+    (renderToStaticMarkup render text pin×2, remove `{" "}` immediately RED = measured); render proof
+    `docs/evidence/v009-n1/n1-01-mb4-rail-foot-1440.png` (innerText verbatim = "…skills: Not observed…").
+  - **F-FIN-B1** removal: ruling = ghost class **not needed**→remove class (not filled meaningless CSS, directive B red bar) `27c31b1`;
+    test `web/src/components/components.test.ts` F-FIN-B1 section: primitives all ds-* token scan (theme.css
+    declared or missing reference allowlist, ds-section/ds-tooltip = R1 on file no style hook reference annotation exemption) + ghost returns immediately RED (measured 3 pins kill);
+    all chip variants (6 tone×sm/md+disabled) dual-coding pin green; evidence-tier chips go `.sdd-tier`, zero touch.
+  - **F-FIN-B2** removal: `b9580f3` (describe wording five→six, `RUN_TABLE_COLUMNS`=6 check); adjacent assertion recheck =
+    Duration side already covered by same-file R3b re-pin section, no residual stale, not expanded battlefield (directive C).
+  - **1.D wt-seg ≤390 slivers exception = re-review after maintain registration (not removal, not silent)**: `4aaca15` +
+    `docs/evidence/v009-n1/` (facts.json = 0 red: board 6 <24px slivers reproduced, ≥24px section 40px hit column
+    elementFromPoint zero miss, keyboard focus + Enter flip aria-pressed measured). Not-absorbed reason = no target fix can widen hit without causing
+    inter-section mutual-grab (later DOM sibling wins overlap) = breaks no-collision guarantee; exception text stored in `.superpowers/sdd-v008/v3-exceptions.json`.
+  - **1.D zone-6 line height +10px decision = re-review after maintain original trade-off (not removal)**: same commit measured dense row
+    min=max=40px×20, 390/360 hscroll=0, focusable — V3 density note no regression evidence, maintain unchanged.
 
 ### v1.0.0 — Production-ready Agent Observability Platform
 
-- **Criteria**:穩定獨立部署、**Runtime/Methodology 擴充接縫經測試證明**（至 v1.0.0 現況＝Hermes + superpowers/unrecognized,多源為接縫驗證通過後的擴充,見 v0.0.4/0.0.5 改道）、完整 Trace/Replay、Raw/Canonical 管理、Artifact tracking、Datasource management、基本 Analytics、文件/測試/升級/備份、Integration/Normalizer/Adapter 介面凍結、**Agent→Backend authentication 與權限邊界**。
+- **Criteria**: stable standalone deployment, **Runtime/Methodology expansion seams test-proven** (up to v1.0.0 current status = Hermes + superpowers/unrecognized, multi-source is expansion after seam verification passes, see v0.0.4/0.0.5 reroute), complete Trace/Replay, Raw/Canonical management, Artifact tracking, Datasource management, basic Analytics, docs/tests/upgrade/backup, Integration/Normalizer/Adapter interface frozen, **Agent→Backend authentication and permission boundary**.
 
-## 已定案 vs 待驗證
+## Finalized vs Pending Verification
 
-**已定案(本文件)**:六段管線職責分工;Collector System=Integration+Ingestion 總稱(12/01 改名,職責劃分同前);Datasource=對 Backend 不是對 Runtime;Raw/Canonical 分離;雙匯入路徑同模型;read-only;OTLP 暫不實作。
-**已定案(11/30 補記)**:API contract 格式=OpenAPI;事件採**扁平 CanonicalEvent+tree-reference**,不採 OTel 三層包覆(設計=docs/superpowers/specs/2026-11-30-argus-v002-kickoff.md)。
-**已定案(11/30 補記 2,架構校準;Roy 裁決)**:解釋層與事實流分離、改判走 revision 鏈不覆蓋(ADR-0001);方法論辨識只用決定性證據 fingerprint/declared、無命中一律 unrecognized、不做 confidence 分數與行為推論(ADR-0002);methodology 欄開放化與 stage_marker 退場的方向(ADR-0003);契約版本走 capabilities 協商(ADR-0004);hephaestus 自路線圖除名;非開發 run 照常顯示＋標註。
-**已定案(v0.0.2 收口)**:Event Protocol 欄位級細節(9 kind 定稿)、Idempotency/ordering 機制(reliability-spec 刀4)、Ingestion API 形態(HTTP POST 批)。
-**待 v0.0.3 定案**:技術選型全部(React/SSE/Docker 等皆 proposed)。
-**待未來驗證**:OTLP 相容性、多 Argus Instance  federated 查詢、Claude Code/Codex 實際可攔的資料面。
+**Finalized (this doc)**: six-stage pipeline responsibility split; Collector System = Integration + Ingestion collective term (12/01 rename, responsibility division same as before); Datasource = against Backend not against Runtime; Raw/Canonical separation; dual import paths same model; read-only; OTLP not implemented for now.
+**Finalized (11/30 addendum)**: API contract format = OpenAPI; events adopt **flat CanonicalEvent + tree-reference**, not OTel three-layer wrapping (design = docs/superpowers/specs/2026-11-30-argus-v002-kickoff.md).
+**Finalized (11/30 addendum 2, architecture calibration; Roy ruling)**: interpretation layer and fact stream separated, re-judgment goes through revision chain not overwrite (ADR-0001); methodology recognition only uses decisive evidence fingerprint/declared, no match always unrecognized, no confidence score and behavior inference (ADR-0002); methodology column opened and stage_marker retired direction (ADR-0003); contract version goes through capabilities negotiation (ADR-0004); hephaestus removed from roadmap; non-dev run shown as usual + marked.
+**Finalized (v0.0.2 closure)**: Event Protocol field-level details (9 kind finalized), Idempotency/ordering mechanism (reliability-spec blade 4), Ingestion API form (HTTP POST batch).
+**Pending v0.0.3 finalization**: tech selection all (React/SSE/Docker etc. all proposed).
+**Pending future verification**: OTLP compatibility, multi-Argus-Instance federated query, Claude Code/Codex actually interceptable data side.
 
-## 開發管理要求
+## Development Management Requirements
 
-- 每版必須有 Goals / Scope / Deliverables / Dependencies / Acceptance Criteria / Exit Criteria;依賴如各節標記,前置未完成不實作後續。
-- 插版位慣例（Roy 12/02 修正 3＋12/03 啟用）：兩條主軸版本之間需修訂時用 **.1 位**（v0.0.5.1、v0.0.6.1…）；v0.0.6.1＝datasource 快捷切換（✅ 12/03 交付）。v0.0.6.1 修訂輪：跨 origin 讀取**依設計啟用**（principles 表第 5 條＝一個 Dashboard 連多 Instance；backend 掛 GET/HEAD-only 窄 CORS、無 credentials，e2e 已改以純產品 app 驗證）；認證仍是未結項（v1.0.0 authentication-boundary）。
-- 版本字串紅線例外（v0.0.5 R-T4-1／v0.0.6 FB-02 成文化）：release label 三層（query.py RELEASE_VERSION、app.py FastAPI version、釘選測試）隨版 bump 屬**允許觸碰**，受 hash-pin 之檔在當刀 commit 內按其 UPDATE 慣例重釘；除該三行外紅線仍零 diff。
-- 不得跳過前版驗收;未實作的功能不得標示為已完成。
-- 本版(ROADMAP v3)僅更新規劃,未動任何功能程式碼。
+- Each version must have Goals / Scope / Deliverables / Dependencies / Acceptance Criteria / Exit Criteria; dependencies as marked in each section, prerequisite not done do not implement subsequent.
+- Insert-version position convention (Roy 12/02 correction 3 + 12/03 activated): when revision needed between two mainline versions use **.1 position** (v0.0.5.1, v0.0.6.1…); v0.0.6.1 = datasource quick-switch (✅ 12/03 delivered). v0.0.6.1 revision round: cross-origin read **enabled per design** (principles table item 5 = one Dashboard connects multiple Instance; backend hung GET/HEAD-only narrow CORS, no credentials, e2e already changed to verify with pure product app); authentication still an open item (v1.0.0 authentication-boundary).
+- Version-string red-line exception (v0.0.5 R-T4-1/v0.0.6 FB-02 codified): release label three layers (query.py RELEASE_VERSION, app.py FastAPI version, pin test) bump per version belongs to **allowed touch**, files subject to hash-pin re-pinned within the current blade commit per their UPDATE convention; besides those three lines red line still zero diff.
+- Must not skip prior version acceptance; unimplemented features must not be marked as done.
+- This version (ROADMAP v3) only updates planning, did not touch any feature code.
 
-### v0.0.9 — Task Hierarchy · Rework Analysis · Workflow Visualization · UI Refinement(依賴 v0.0.8.1)【✅ 已完成 — Roy 12/07 親批，tag `v0.0.9`；指令書 `docs/instructions/2026-12-06-argus-v009-instruction.txt`＝範圍 canonical】
+### v0.0.9 — Task Hierarchy · Rework Analysis · Workflow Visualization · UI Refinement (depends on v0.0.8.1) [✅ Done — Roy 12/07 personally approved, tag `v0.0.9`; directive `docs/instructions/2026-12-06-argus-v009-instruction.txt` = scope canonical]
 
-- **Scope(指令五群組,逐字映射=設計 `2026-12-06-argus-v009-design.md`)**:①v-next register 清帳(M-B4/F-FIN-B1/B2＋wt-seg/zone-6 複審條款);②Task Hierarchy——read-time 投影,包含邊**只認 session-FK**(worker_spawned.parent_worker_id),task-level 父邊/依賴邊無顯式事件＝**Not observed**(缺口如實登記,不做假欄位);③Rework——三決定性訊號(ledger `fix round` 語法 v0.0.8.1／order_notes 退位／failed→re-run 鏈),attempt-sequence 可展開、禁同名單純重複計數、無分母不造 rate;④Workflow visualization——lane/平行/序列/依賴連接詞法(實線=顯式、虛線=不可證、永不由順序造因果);⑤UI refinement——閱讀序 §5.2、360px、渲染截圖覆核。
-- **紅線**:collector/Event Protocol 零動(全憑既有事實)、openapi additive＋RE-PIN、三分離/缺失四態/三級證據/無 LLM/視覺身分全部承接、既有 v0.0.8/0.0.8.1 釘零流失。
-- **Acceptance**:指令 §1-§5 各 Acceptance 小節逐條＋§6 驗證矩陣＋§7 交付報告十一點。
-- **刀路**:N1∥H1→H2∥K1→W1→U1→F1(雙席)。Docker/GX10 照指令 NOT RUN。
-- **Exit Criteria**:交付報告產出、等 Roy——不翻旗、不 tag、不 merge。
-- **進度（12/07，T4 收尾刀；批准結算 12/07）— 刀群 N1∥H1→K1∥H2→W1→U1(+修復刀)→F1(雙席) 全數完成，Roy 12/07 親批（tag `v0.0.9`@`aca2438` 由 controller 落地；本節正文結算刀零修訂必要——M4/M5 屬 v0.0.10 刀群，本版交付面未動）**：
-  盤上 pytest **1039 passed＋0 skipped**（本盤定讞）／vitest **971**（812→869→948→962→965→971 只增不減）／
-  tsc 0／build 綠 423.16 kB；e2e_v0081 30 legs ×2＋e2e_v5 23 legs ×2 全綠位元組等值（event-id 雜湊
-  caveat 見交付報告點 7）；§5.4 渲染矩陣 65 legs 0 RED（`docs/evidence/v009-u1/`）。
-  紅線＝events/collector/storage/interpretation 對 tag 位元組零動；openapi 純 additive RE-PIN
-  `bfea40b9…`；**PRODUCED_BY 刻意留 @0.0.7.1**（讀取期衍生不動 scan 邏輯——裁決見 CHANGELOG
-  v0.0.9 release-trio 節）。**A-1 已閉（12/07 owner 裁決 A，T4 刀間 steering 收編）**：r5 走查器 3 紅
-  （48 CJK＝5 demo 語料 task 標題＝源數據渲染，非本版引入）經**結構性豁免**（探針 scope 恰排除
-  task-node／task-edges 資料載體＝3A 血統，chrome 面照掃）→ e2e_v008_r5 **44/44 ALL GREEN**
-  （裁決原文＋walker 改動 `7d6df37`；三走查器 30＋23＋44 全綠）。**未結**：Docker/GX10（CHECKLIST
-  v0.0.9 段 0/6 NOT RUN）；P-093（雙 task-kind parent 衝突 fixture）已閉 12/07
-  （v-next 除名記錄），P-094（merge trailer 政策）已閉 12/07——全血統 30 筆
-  缺 trailer merge 如實入冊不改寫，前瞻經 `scripts/settle_merge.sh`（v-next 除名記錄）；
-  P-091/P-092 維持凍結待 MEP 裁決。交付報告＝`docs/evidence/argus-v009-delivery-report.md`；
-  批准套件＝`docs/evidence/argus-v009-approval-package.pdf`。
+- **Scope (directive five groups, verbatim mapping = design `2026-12-06-argus-v009-design.md`)**: ① v-next register account settling (M-B4/F-FIN-B1/B2 + wt-seg/zone-6 re-review clauses); ② Task Hierarchy — read-time projection, inclusion edge **only recognizes session-FK** (worker_spawned.parent_worker_id), task-level parent edge/dependency edge no explicit event = **Not observed** (gap honestly registered, no fake field); ③ Rework — three decisive signals (ledger `fix round` grammar v0.0.8.1/order_notes retreat/failed→re-run chain), attempt-sequence expandable, forbid same-name pure duplicate count, no denominator no make rate; ④ Workflow visualization — lane/parallel/sequence/dependency connector grammar (solid line = explicit, dashed = unprovable, never make causality from order); ⑤ UI refinement — reading order §5.2, 360px, render screenshot recheck.
+- **Red line**: collector/Event Protocol zero move (all rely on existing fact), openapi additive + RE-PIN, three-separation/missing four-state/three-level evidence/no LLM/visual identity all inherited, existing v0.0.8/0.0.8.1 pins zero loss.
+- **Acceptance**: directive §1-§5 each Acceptance subsection item-by-item + §6 verification matrix + §7 delivery report eleven points.
+- **Blade path**: N1∥H1→H2∥K1→W1→U1→F1 (dual-seat). Docker/GX10 per directive NOT RUN.
+- **Exit Criteria**: delivery report produced, awaiting Roy — do not flip flag, do not tag, do not merge.
+- **Progress (12/07, T4 wrap-up blade; approval settlement 12/07) — blade group N1∥H1→K1∥H2→W1→U1(+fix blade)→F1(dual-seat) all done, Roy 12/07 personally approved (tag `v0.0.9`@`aca2438` landed by controller; this section body settlement blade zero revision needed — M4/M5 belong to v0.0.10 blade group, this version's delivery side untouched)**:
+  board pytest **1039 passed+0 skipped** (this board finalized)/vitest **971** (812→869→948→962→965→971 only increase not decrease)/
+  tsc 0/build green 423.16 kB; e2e_v0081 30 legs ×2 + e2e_v5 23 legs ×2 all green byte-equal (event-id hash
+  caveat see delivery report point 7); §5.4 render matrix 65 legs 0 RED (`docs/evidence/v009-u1/`).
+  Red line = events/collector/storage/interpretation vs tag byte zero move; openapi pure additive RE-PIN
+  `bfea40b9…`; **PRODUCED_BY deliberately stays @0.0.7.1** (read-time derivation not touch scan logic — ruling see CHANGELOG
+  v0.0.9 release-trio section). **A-1 closed (12/07 owner ruling A, T4 between-blade steering absorbed)**: r5 walker 3 red
+  (48 CJK = 5 demo corpus task titles = source data render, not introduced this version) via **structural exemption** (probe scope exactly excludes
+  task-node/task-edges data carrier = 3A lineage, chrome side scans as usual) → e2e_v008_r5 **44/44 ALL GREEN**
+  (ruling original text + walker change `7d6df37`; three walkers 30+23+44 all green). **Open**: Docker/GX10 (CHECKLIST
+  v0.0.9 section 0/6 NOT RUN); P-093 (dual task-kind parent conflict fixture) closed 12/07
+  (v-next removal record), P-094 (merge trailer policy) closed 12/07 — full lineage 30
+  lacking-trailer merge honestly into register not rewritten, forward via `scripts/settle_merge.sh` (v-next removal record);
+  P-091/P-092 maintain frozen awaiting MEP ruling. Delivery report = `docs/evidence/argus-v009-delivery-report.md`;
+  approval package = `docs/evidence/argus-v009-approval-package.pdf`.
 
 <!-- ledger-insert v-next P-091 2026-12-06 -->
 
-- **P-095（架構裁決歸檔，12/07）**：Microkernel（插件總線）正式列為 **REJECTED**——依 `argus/runtimes_registry.py:31-33` 反插件裁決＋fakeflow 零-Core 擴充實證（tests/test_extensibility_fake_methodology.py），本倉任何刀不得重啟此議。
+- **P-095 (architecture ruling archived, 12/07)**: Microkernel (plugin bus) formally listed as **REJECTED** — per `argus/runtimes_registry.py:31-33` anti-plugin ruling + fakeflow zero-Core expansion proof (tests/test_extensibility_fake_methodology.py), no blade in this repo may reopen this discussion.
 
 <!-- ledger-insert v0.0.10.2 2026-12-10 -->
 
-- **v0.0.10.2（誠實性插版，12/10）**：v0.0.11 回退後 v0.0.10.x 線行為修正——H1 未登記 end_reason 措辭→unknown、H2 goal-less delegate 不再虛構 plan_task、U1 honest-unknown census（/census，ADR-0005 觸發條件 1 量測軌）；契約 §22 純附加（H6/H7 登記）。H3/H4 屬紅線檔，另刀待批。plan+ledger＝`docs/superpowers/plans/2026-12-10-v00102-honesty.md`。
+- **v0.0.10.2 (honesty insert version, 12/10)**: v0.0.11 rollback after v0.0.10.x line behavior fix — H1 unregistered end_reason wording→unknown, H2 goal-less delegate no longer fabricates plan_task, U1 honest-unknown census (/census, ADR-0005 trigger condition 1 measurement track); contract §22 pure additive (H6/H7 registration). H3/H4 belong to red-line files, another blade awaiting approval. plan+ledger = `docs/superpowers/plans/2026-12-10-v00102-honesty.md`.
 
-- **H4 tool_result 三態化＝已閉（12/10，owner「H4做」批准即 RE-PIN 授權）**：
-  `ok ∈ {true,false,absent}`，寫面兩臂＋openapi 放寬＋sentinel 全套
-  re-key 完成；ledger＝`plans/2026-12-10-v00102-h4-tristate.md`。
-- **除名記錄（12/10 owner 裁決「P-091，92 都不做，可刪」）**：**P-091 與
-  P-092 自 v-next register 除名**——非完成結案，係 **owner 主動裁撤**
-  （Profile 移植 wire 分支＋sequences 槽方向不再走；已完成之機制部分
-  M1/M2 照常留在 v0.0.10 血統，不動）。此二項不再作為開放項計入。
+- **H4 tool_result three-stating = closed (12/10, owner "H4 do" approval immediately RE-PIN authorization)**:
+  `ok ∈ {true,false,absent}`, write side two arms + openapi relax + sentinel full set
+  re-key done; ledger = `plans/2026-12-10-v00102-h4-tristate.md`.
+- **Removal record (12/10 owner ruling "P-091, 92 both not done, can delete")**: **P-091 and
+  P-092 removed from v-next register** — not completion closure, but **owner active abolish**
+  (Profile port wire branch + sequences slot direction no longer goes; completed mechanism part
+  M1/M2 as usual stay in v0.0.10 lineage, unchanged). These two items no longer counted as open items.

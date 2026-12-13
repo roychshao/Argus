@@ -1,7 +1,7 @@
 # v0.0.10 M7 — DEBT.md: the evidence-gated abstraction journal
 
-Knife: M7 evidence-gated REFACTOR (owner 12/07: 掃描技術債＋善用抽象／design
-patterns). Discipline: karpathy 三律 + ADR-0005/0006 — an abstraction is paid
+Knife: M7 evidence-gated REFACTOR (owner 12/07: scan technical debt + use abstraction well / design
+patterns). Discipline: karpathy three laws + ADR-0005/0006 — an abstraction is paid
 for by DUPLICATION EVIDENCE (the same logic in N places), inheritance loses to
 composition/registry by default, and a pure rename/move never counts as a
 result. Every target-pool line number below was verified live against the
@@ -47,7 +47,7 @@ access — the wire lane (`steps.evidence_plane_open`) is UNTOUCHED.
 - *Live `frozenset` subclass with overridden `__contains__`* — smuggles a
   mutable identity into a hashable/set-algebra surface (`==`, `|`, hashing)
   that is half-static; the compat consumers only ever do `in`, so the extra
-  surface is unearned (karpathy 律一).
+  surface is unearned (karpathy law one).
 - *Class-per-methodology with a `has_grammar()` override* — inheritance:
   rejected outright by ADR-0006 (identity/observation is data-driven; the
   profile system IS the composition alternative and already exists).
@@ -91,7 +91,7 @@ object identity permits; a DOCUMENTED MINIMAL bridge where it does not.**
 
 - `skill_steps()` is now DERIVED from `_PROFILES` (`prof.workflow.skill_steps`
   of each registered profile with a non-empty step table): hand row deleted,
-  註冊即出欄 proven by test (register → steps surface; unregister → the
+  registration auto-surfaces the column, proven by test (register → steps surface; unregister → the
   stage-direct degradation returns). The contributed object is the §20
   frozen VIEW over the module table — the object-identity test proves no
   copy was made (`table[skill] is sp.SKILL_STEPS[skill]`). The read face
@@ -114,7 +114,7 @@ object identity permits; a DOCUMENTED MINIMAL bridge where it does not.**
 
 **Why not the alternatives:** a `ProfileBridge` base class or a
 `bridge_objects()` method on Profile = behavior entering the pure-data leaf
-(forbidden, spec §1 純資料 law, and inheritance-flavored — ADR-0006 default
+(forbidden, spec §1 pure-data law, and inheritance-flavored — ADR-0006 default
 loses). One shared `dict[str, dict]` keyed by adapter for all three slices
 = re-introduces the pre-M2 aggregate the registry already replaced.
 
@@ -153,7 +153,7 @@ a leaf that must not know them (import-direction lint).
   the repo runs no type checker (grep: zero mypy/pyright config), so the
   lock was pure documentation that DOCUMENTED THE WRONG CONTRACT.
 - *Widen AND runtime-validate at the field* — a second validation home
-  (§19 says validation at register-time only, "註冊即 lint").
+  (§19 says validation at register-time only, "register-means-lint").
 
 **Wire impact: ZERO, no RE-PIN** — proven by (a) the new pin scanning EVERY
 openapi schema carrying `methodology` for absence of `enum`
@@ -180,8 +180,8 @@ runner names say a test ran" was split across
   concatenates both sources).
 One policy, three mention sites, two homes, and a source-scan law
 (R15 `test_grammar_law_code_holds_no_tool_names`) that had to carve out an
-exemption for exactly this split. Owner ruling 12/07 (ledger M7/M8 分刀):
-測試執行辨認表留全域、不進 profile; M7 = consolidation, M8 = extension.
+exemption for exactly this split. Owner ruling 12/07 (ledger M7/M8 blade split):
+the test-execution recognition table stays global, does not enter the profile; M7 = consolidation, M8 = extension.
 
 **Pattern chosen: Policy Table in a single global module (Strategy-free,
 pure data) — relocated INTO the existing R15 policy home
@@ -199,7 +199,7 @@ that way).
   as a SECOND global home (the split this item exists to close) and force
   every existing R15 pin to move twice; relocation into the established
   policy module is the smaller, more honest edit (a pure move of the OTHER
-  half into new territory would be改名搬家 without payoff).
+  half into new territory would be a rename-and-move without payoff).
 - *Driving the hints regex from profile grammar rows* — directly violates
   the owner ruling (methodology-bound test recognition = language coupling
   through the profile axis).
@@ -257,7 +257,7 @@ roster export); +1 vitest leg (991→992, zero loss).
 
 | # | Candidate (file:line @33f369d) | Evidence scanned | Verdict & reason |
 |---|---|---|---|
-| R1 | `runtimes_registry.py:394-414` `_owner_of` / `_owner_of_workflow` / `_owner_of_profile` triplicate loops | 3× same shape, different slice attr | REJECTED — karpathy 律一 (single-purpose param helper for internal error strings only); zero read-face/behavior exposure, no drift incidents; a 4th slice would pay for the fold — note kept for M8+ |
+| R1 | `runtimes_registry.py:394-414` `_owner_of` / `_owner_of_workflow` / `_owner_of_profile` triplicate loops | 3× same shape, different slice attr | REJECTED — karpathy law one (single-purpose param helper for internal error strings only); zero read-face/behavior exposure, no drift incidents; a 4th slice would pay for the fold — note kept for M8+ |
 | R2 | hand tables in `evidence_grammar.py` (`LEDGER_LINES`, `SDD_SCRIPTS`, `CLAIMS`, `WRITE_CHANNELS`) | "hand-maintained" at first glance | NOT DEBT — they are THE source; profiles/superpowers.py DERIVES its rows from them at import (§20 extraction edge, zero dual source pinned by test_v010_m2_port) |
 | R3 | `argus/adapters/superpowers.py` compatibility shim (re-export shell) | appears to be dead duplication | REJECTED — §20 M-1/M-3 import-identity law: registry + adapter tests bind the crossed objects THROUGH the shim; deleting it is a contract knife, not a refactor |
 | R4 | web methodology string literals in `RunDetail.tsx` / `RunsList.tsx:355` / `SuperpowersWorkflow.tsx` component name | several "superpowers" mentions left | REJECTED — copy/label lane owned by P3 (profile `view_hints`); M7's pool row is scoped to runRow.ts:73; roster-izing UI copy without the hints mechanism = half-abstraction |
@@ -279,4 +279,4 @@ roster export); +1 vitest leg (991→992, zero loss).
   provenance, not silently widened (tests/test_v009_h1_tasks.py minus-roster
   + test_v0081_evidence purity-pin amendment).
 - **opencc:** all Chinese added by this knife is traditional
-  (註冊即出欄 / 測試執行辨認表留全域、不進 profile — REPORT.md §gates).
+  (the register auto-surfaces phrase / the test-execution-recognition-stays-global, not-in-profile ruling — REPORT.md §gates).

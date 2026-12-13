@@ -12,10 +12,10 @@ change, and cites **ADR-0005 (System One decision-model)** for it. The
 ruling chain, verbatim anchors:
 
 * **ADR-0002 + ADR-0005 (rules-first)** — the evaluation closed with
-  「只採決定性證據」 intact and the ensemble rejected
-  (「Rules-first、model 填縫的 ensemble——否決」, docs/adr/0005 §決策
-  分析; the corpus showed rules 360/360 — 「每一題規則都對，模型只可能
-  幫倒扣」). A test-runner recognition decision is EXACTLY that
+  "accept deterministic evidence only" intact and the ensemble rejected
+  ("Rules-first, model-fills-gaps ensemble — vetoed", docs/adr/0005 §Decision
+  Analysis; the corpus showed rules 360/360 — "every question the rules got
+  right, a model can only help deduct points"). A test-runner recognition decision is EXACTLY that
   deterministic-rule domain: it must stay auditable string data, never
   polymorphic code.
 * **R15(2) (code carries zero tool names)** —
@@ -25,8 +25,8 @@ ruling chain, verbatim anchors:
   every runner name INTO code (subclass names, dispatch branches),
   reddening the law this repo has enforced since v0.0.7.1 — the table
   is the only placement that keeps derivation + vocabulary separated.
-* **§9 平面歸屬法 (owner ruling 12/07)** — the runner vocabulary is a
-  language-axis GLOBAL policy: “同一 pytest 事實須在所有方法論下同義”.
+* **§9 plane-attribution law (owner ruling 12/07)** — the runner vocabulary is a
+  language-axis GLOBAL policy: "the same pytest fact must be synonymous under all methodologies".
   Classes invite per-methodology override/subclass points; the table
   has none — profiles may only REFERENCE the rows (pin:
   `test_profile_checks_face_is_the_live_registry` here +
@@ -45,7 +45,7 @@ ruling chain, verbatim anchors:
 Rejected alternative recorded honestly: a per-runner
 `recognize(command, twin) -> bool` callable stored in the row. It would
 keep vocabulary in data but let behavior escape the R15 source-scan
-(and re-open the exit-code-parsing ban of design §5.3 “不解析”). The
+(and re-open the exit-code-parsing ban of design §5.3 "no parsing"). The
 pure-regex row kept.
 
 ## 2. Cite-quality ledger (runner → source → verified → shipped/REJECTED)
@@ -130,7 +130,7 @@ Harness `docs/evidence/v010-m2/golden_wire.py`, corpus unchanged
   `contracts/` zero diff; openapi sha unchanged
   `bfea40b99ea4e57d8f5cb1df9742d2ddcacff69228f4a0ec216bf4f9a181ec3b`.
 * The design-§5.3 verbatim pin was AMENDED to bind the core as the
-  frozen PREFIX (§9 mandates this table “持續擴充” — a closed-world
+  frozen PREFIX (§9 mandates this table "continuously extend" — a closed-world
   verbatim pin would have made the knife’s own mandate impossible;
   provenance comment in `tests/test_steps_pure.py`).
 

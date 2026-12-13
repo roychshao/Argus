@@ -1,7 +1,7 @@
-# Argus v0.0.8 — copy crosswalk（zh → EN）— T4 前端文案 + T3 後端上屏字串
+# Argus v0.0.8 — copy crosswalk (zh → EN) — T4 frontend copy + T3 backend on-screen strings
 
 Single shared vocabulary with the backend wire strings; the backend half of
-the table lives in `CHANGELOG.md` §「v0.0.8 術語表提案」(T3 blade) and in
+the table lives in `CHANGELOG.md` § Glossary (T3 blade) and in
 `argus/backend/query.py` / `argus/check_grammars.py` constants — this file
 mirrors the FRONTEND copy surface (`web/src/**`, 26 files). T5/T6 and the
 e2e scripts reference THIS table (and it for backend strings); do not

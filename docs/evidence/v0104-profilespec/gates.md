@@ -6,20 +6,21 @@
   wire faces — drift recorded honestly, this knife changed nothing).
   raw outputs = ./golden-run/
 - symmetry: 14 passed. full board: 1257 passed, 1 skipped (nameset 1258 tip).
-- opencc-zero-simplified scan over ADDED content: 0 (群/准 class variant
-  noise resolved by wording; 字面群→字面組 etc. — whole-file scan, new files).
+- opencc-zero-simplified scan over ADDED content: 0 (qun/zhun character-class variant
+  noise resolved by wording; literal-qun to literal-zu (U+7D44) family etc. — whole-file scan, new files).
 - audits grounding the doc: two read-only subagent sweeps (contracts §1-§22
   + blocker register; frontend hardcoding inventory 11 sites + wire types),
   file:line cites carried into §6-§8 verbatim.
 - code diff: NONE (docs/ only; see GATE-DIFF assertion in commit flow).
 
 ## REV1 (owner brief 12/11 REV1, design-only)
-- baseline unchanged tip `02bdc47`+docs（REV1 純 docs，基線引用同 v0：
-  golden 44 legs 1f41b393…、sym 14、full 1257+1S——REV1 刀未動碼，複用同盤）。
-- opencc scan over REV1-added/edited content: 0（含 视图/可达/批准/干預/字節
-  族修正；群/干 variant-noise 以改寫消解）。
-- revision registry = design doc §12（5 項 verdicts：REFRAMED / TIGHTENED×3 /
-  CONFIRMED+EXTERNALIZED）；擴充計數 4→4（無新增）；代碼 diff＝0。
+- baseline unchanged tip `02bdc47`+docs (REV1 pure docs, baseline citations
+  same as v0: golden 44 legs 1f41b393…, sym 14, full 1257+1S — the REV1
+  knife did not touch code, reusing the same board).
+- opencc scan over REV1-added/edited content: 0 (includes shi-tu/ke-da/pi-zhun/gan-yu/zi-jie
+  family fixes; qun/gan variant-noise dissolved by rewording).
+- revision registry = design doc §12 (5 verdicts: REFRAMED / TIGHTENED×3 /
+  CONFIRMED+EXTERNALIZED); extension count 4→4 (no additions); code diff = 0.
 
 ## REV2 (owner brief 12/11 REV2, design-only)
 - code probes this knife (read-only): profiles/__init__.py:85-114 (_ROW_SLOTS
@@ -31,59 +32,59 @@
   1f41b393…, sym 14, full 1257+1S.
 - opencc zero-simplified scan on REV2 content: 0. Self-review caught and
   fixed: §3 edge example contradicted REV2-L4 (retry source not a gate) ->
-  gate-anchored; ghost cite §7-A5 -> A4; 单调/来/经/准 family wording.
+  gate-anchored; ghost cite §7-A5 -> A4; dan-diao/lai/jing/zhun family wording.
 - extensions 4 -> 4. No code, no RE-PIN, K0 not entered. Awaiting owner.
 
-## REV2.1 閘（12/11 最終輪，docs-only）
-- 代碼 diff：**0**（git status 僅 docs/evidence 八檔；無 RE-PIN，sha 未動）
-- 全量 pytest（pre-commit tree==本 commit tree）：**1257 passed, 1 skipped** (54.7s)
-- golden/contract pin legs：20 passed
-- `gen_example.py` → `tomllib` 解析 **OK**；`validate_example.py`：**PASS 134 checks**（roster+L1–L9+L7'+T1–T3+V 層）
-- opencc 繁檢：残余仅「准」字（正体法律用法）；beta 誤記已全文更正/登記（§5.5、§15-M1）
-- 實跑抓到的真錯（證明機器驗證非形式）：(1) 標頭同行內聯鍵=非法 TOML；(2) setup optional 的 requirements 槽雙源 → L7' 收斂
+## REV2.1 gate (12/11 final round, docs-only)
+- code diff: **0** (git status only docs/evidence eight files; no RE-PIN, sha untouched)
+- full pytest (pre-commit tree==this commit tree): **1257 passed, 1 skipped** (54.7s)
+- golden/contract pin legs: 20 passed
+- `gen_example.py` → `tomllib` parse **OK**; `validate_example.py`: **PASS 134 checks** (roster+L1–L9+L7'+T1–T3+V layers)
+- opencc traditional check: residual only the zhun character U+51C6 (standard legal usage); beta miswrites corrected/registered across the whole text (§5.5, §15-M1)
+- real errors caught by actual runs (proving machine verification is not formal): (1) inline key on the header line = illegal TOML; (2) setup optional's requirements slot dual-source → L7' converged
 
-## REV2.2 閘（12/11，design-only）
-- 代碼 diff：**0**（僅 docs/evidence；無 RE-PIN）
-- 規則覆蓋儀 `validate_example.py`：**正例 0 違規＋負例 21/21 caught**（SPEC-CONSISTENCY PASS；每條 V/L/S 規則一 must-fail 變體，取代 REV2.1「134 checks」範例自查）
-- tomllib：PASS（gen_example.py 再生成，§8 嵌入檔逐字同構）
-- 實跑抓到的設計錯（證明負例儀非形式）：carries 點號形變體曾被 REV2.1 儀放過（rule id 混判）→ 本刀修正；artifact.node 裸名 vs kind:id 不一致→統一跨塊引用必帶 kind:
-- opencc 繁檢：残余仅法律用法「准」與「下游」之游（正體）
-- 全量 pytest：本 tree 無代碼改動，沿 used tip 1257P+1S（下腿於 commit 後復跑）
-- committed-state 復跑：首跑 3F+27E 系 /tmp 剛被 chromium 繪圖填滿之抖動；**復跑 1258 passed（全綠）**，nameset 與基線相同
+## REV2.2 gate (12/11, design-only)
+- code diff: **0** (docs/evidence only; no RE-PIN)
+- rule-coverage harness `validate_example.py`: **positive 0 violations + negative 21/21 caught** (SPEC-CONSISTENCY PASS; one must-fail variant per V/L/S rule, replacing the REV2.1 "134 checks" sample self-check)
+- tomllib: PASS (gen_example.py regenerated, §8 embedded file verbatim isomorphic)
+- design errors caught by actual runs (proving the negative harness is not formal): the carries dotted-form variant was once let through by the REV2.1 harness (rule-id misjudgment) → fixed by this knife; artifact.node bare name vs kind:id inconsistency → unified: cross-block references must carry kind:
+- opencc traditional check: residual only the legal usages zhun U+51C6 and xia-you's you U+6E38 (traditional)
+- full pytest: this tree has no code changes, following the used tip 1257P+1S (next leg re-run after commit)
+- committed-state re-run: first run 3F+27E was jitter from /tmp just filled by chromium rendering; **re-run 1258 passed (all green)**, nameset identical to baseline
 
-## REV2.2.1 閘（12/11，一致性收口）
-- 代碼 diff：0（docs/evidence only；無 RE-PIN）
-- 覆蓋儀重寫：規則 id 全表化 **26 條**×（正例構造＋must-fail 變體）＝
-  **46 負例全抓＋正例 0 違規**（coverage-matrix.txt＝儀原始輸出）
-- 儀自身缺陷被抓並修復（誠實登記）：RC2「gate 出邊缺 on=」死條件（負例
-  曾由 L6.out 頂數＝假覆蓋）、allidx kind/slot 鍵倒置
-- tomllib：PASS；§8/§13.4/roster 三處同體（指針裸名/引用 kind:id）
-- opencc：残「准」（法律用法）「下游」之游（正體），他處零簡
-- §1–§16 全文一致性復核：混寫 9 處定形、presence 跨 row 宣稱 3 處收編 RC、
-  影子面/beta/requirements 再掃零殘留
+## REV2.2.1 gate (12/11, consistency close-out)
+- code diff: 0 (docs/evidence only; no RE-PIN)
+- harness rewrite: rule ids fully tabulated **26 rules** × (positive construction + must-fail variant) =
+  **46 negatives all caught + positives 0 violations** (coverage-matrix.txt = the harness's raw output)
+- the harness's own defects caught and fixed (honest registration): RC2 "gate out-edge missing on=" dead condition (negative
+  was once counted by L6.out = false coverage), allidx kind/slot key inversion
+- tomllib: PASS; §8/§13.4/roster three places same body (pointer bare name / reference kind:id)
+- opencc: residual zhun U+51C6 (legal usage) and xia-you's you U+6E38 (traditional), zero simplified elsewhere
+- §1–§16 whole-text consistency recheck: 9 mixed-writing spots fixed, presence cross-row claims 3 spots folded into RC,
+  shadow plane/beta/requirements re-scan zero residual
 
-## REV2.2.2 閘（12/11）
-- 代碼 diff：0；無 RE-PIN
-- 四層驗證全綠：tomllib｜**jsonschema 實庫 self-test PASS**（生成
-  preview 對範例；當場抓到 workflow.version/grammar.version 兩處 presence
-  漂移——roster 宣稱 required、範例與儀都漏；已補，儀加四塊 version 檢查）｜
-  語義儀 POS 0 違規｜覆蓋矩陣 29 規則 × 56 負例，**每規則 target-only 負例
-  在場**（揪出 REV2.2.1 四個假陽性負例並改造）
-- §2 空清單律與範例 pins=[] 的自相矛盾：EMPTY-OK 表收口
-- opencc：零簡殘留（准/游為正體合法用法）
+## REV2.2.2 gate (12/11)
+- code diff: 0; no RE-PIN
+- four-layer verification all green: tomllib | **jsonschema real-library self-test PASS** (generated
+  preview against the example; caught on the spot workflow.version/grammar.version two presence
+  drifts — roster claims required, example and harness both missed; fixed, harness adds four version checks) |
+  semantic harness POS 0 violations | coverage matrix 29 rules × 56 negatives, **every rule's target-only negative
+  present** (rooted out REV2.2.1's four false-positive negatives and reworked them)
+- §2 empty-list law vs the example's pins=[] self-contradiction: closed via the EMPTY-OK table
+- opencc: zero simplified residual (zhun U+51C6 / you U+6E38 are legal traditional usages)
 
-## REV2.2.3 閘（12/11）
-- 代碼 diff：0；無 RE-PIN
-- 四層：tomllib｜jsonschema 正例 PASS＋**must-reject 三探針全 REJECTED**
-  （修前 NOT CAUGHT 記錄在案——REV2.2.2 形層防堵原為虛工：雙重巢狀 bug＋
-  if 空洞為真，兩者皆修）｜語義儀 POS 0｜28 規則×57 負例 target-only 全抓
-- RC2.fail 過律自我撤回（L6 明文 fail 集≥0）；event: 出引用空間；
-  (from,on) 唯一性錯誤主張撤回；stated= 口頭法刪除
-- 三處 cross-check 掃零：event:/stated/裸正則 in roster
+## REV2.2.3 gate (12/11)
+- code diff: 0; no RE-PIN
+- four layers: tomllib | jsonschema positive PASS + **must-reject three probes all REJECTED**
+  (pre-fix NOT CAUGHT recorded on file — REV2.2.2's form-layer blocking was originally fake work: dual-nesting bug +
+  if-hole were real, both fixed) | semantic harness POS 0 | 28 rules × 57 negatives target-only all caught
+- RC2.fail over-law self-withdrawal (L6 explicit fail set ≥0); event: out of the reference space;
+  (from,on) uniqueness error claim withdrawn; stated= verbal law deleted
+- three cross-check sweeps to zero: event:/stated/bare regex in roster
 
-## REV2.2.4 閘（12/11，三點定點）
-- 代碼 diff：0；無 RE-PIN
-- Schema 層：正例 PASS＋must-reject 三探針全 REJECTED（實檔跑）；
-  §13.4 正文節選自修正後 preview 重抽（破版滯留清除，檔文一致複驗：
-  properties.properties 殘留 0、if+required 三處在場）
-- 語義儀 28 規則×57 負例維持全抓；opencc 零簡殘留
+## REV2.2.4 gate (12/11, three-point fixpoint)
+- code diff: 0; no RE-PIN
+- Schema layer: positive PASS + must-reject three probes all REJECTED (run on real files);
+  §13.4 body excerpts re-extracted from the fixed preview (stale broken-version residue cleared, file-text consistency
+  reverified: properties.properties residual 0, if+required three places present)
+- semantic harness 28 rules × 57 negatives kept all caught; opencc zero simplified residual
