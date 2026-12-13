@@ -173,8 +173,26 @@
 
 ---
 
+### Task 9: Storage hygiene — drop the dead faces
+
+**Files:**
+- Modify: `argus/backend/storage.py` — remove the dormant `activity_index` writer (~L628–656) and its DDL (L168) + the `import_manifest` DDL/index (L176/L182) + the `interpretation` INSERT writer (~L577) and DDL; the R-J hooks (activity_index assignment + interpretation scan_run) were CUT with the registry/interpretation modules, and the historical importer is CUT (12/12 全砍) — these faces have NO live caller and sit at 0 rows.
+- Test: `tests/test_backend_storage.py` (audit first: no test pins the dropped methods; the no-UPDATE/no-DELETE red-line pin stays green)
+
+**Interfaces:**
+- Produces: the store no longer carries `activity_index` / `interpretation` / `import_manifest` — schema honesty. New DBs won't create them; existing empty tables are harmless (optionally `DROP ... IF EXISTS` in a migration since they hold zero facts).
+
+- [ ] **Step 1: Audit** — grep tests + code for every reference to the three faces; confirm zero live callers (R-J cut, importer cut). If anything still writes, STOP and re-scope.
+- [ ] **Step 2: Drop** the dormant write methods + their DDL + the manifest index. No fact-stream table (raw/canonical) is touched.
+- [ ] **Step 3: Run the storage tests** — the no-UPDATE/no-DELETE pin intact, no regressions.
+- [ ] **Step 4: Commit.**
+
+**NOT in this task (law):** no prune of legacy pre-v0.0.12 hidden unbound runs — 全遮 already hides them, and deleting recorded facts violates the append-only / no-DELETE red line (iron law). Storage volume is addressed by Task 1 (undeclared sessions store nothing), not by deletion.
+
+---
+
 ## Self-Review notes
 
-- **Spec coverage:** design §1 (run declaration) → Task 1; §2 (worker binding + spawn pin) → Task 2; §3 (data faces) → Task 3; §4 (ingest routing) → Task 4; §4 read plane → Task 5; §5 (UI bridge + expansion) → Task 6; §6 (SKILL.md) → Task 7; verification plan → Task 8. Edge rulings (drop-before-declare, unpinable worker, active-worker-vs-new-run, recursion, honest session-end, demo intact) are pinned in Tasks 1–4 tests and the Review Focus.
+- **Spec coverage:** design §1 (run declaration) → Task 1; §2 (worker binding + spawn pin) → Task 2; §3 (data faces) → Task 3; §4 (ingest routing) → Task 4; §4 read plane → Task 5; §5 (UI bridge + expansion) → Task 6; §6 (SKILL.md) → Task 7; verification plan → Task 8. **Task 9 (storage hygiene) is Roy's post-approval addition, not design-derived** — the volume law it rests on: Task 1 already stops undeclared-session storage; Task 9 only removes dead schema, never recorded facts. Edge rulings (drop-before-declare, unpinable worker, active-worker-vs-new-run, recursion, honest session-end, demo intact) are pinned in Tasks 1–4 tests and the Review Focus.
 - **Type consistency:** `record_worker_binding`/`inner_profile_for` (Task 3) consumed identically by Tasks 4–5; the worker identity is the envelope's `trace.worker_id` (existing field) — no new payload key; `inner_meta` has the same shape as the run-level profile face (the projector reuses it unchanged).
 - **Proportion:** task/signature-level; bodies only where signature + tests do not determine them (the ingest routing lines, the mapper state).
