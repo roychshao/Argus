@@ -42,8 +42,12 @@ SCHEMAS = DOC["components"]["schemas"]
 #: frozen digests (1f41b393 golden / ddf7264 aggregate / a4258d5) are
 #: DEAD — the wire changed (Roy authorized). A legitimate contract edit
 #: re-pins THIS constant in the same commit.
+#: RE-PIN v0.0.12 (run-carries-a-profile, this blade): the append-only
+#: `profile_bound` EventKind + ProfileBoundPayload component + mapping
+#: entry moved the file — ADDITIVE only: required lists, the existing
+#: nine-value vocabulary and every pre-existing component untouched.
 CONTRACT_SHA256 = (
-    "5ad0fa630817959790a7b793736e66e9ce7b1fc72700c6c3df87364a42661aa2")
+    "3afb8a3d025b672a0ffe548c9ffd3385342fbb82a3d463ddf4cf54cbd6b66a28")
 
 #: the CUT component names — they must never come back.
 CUT_COMPONENTS = (
@@ -104,8 +108,8 @@ def test_component_roster_is_pinned():
         "ArtifactPayload", "CanonicalEvent", "ErrorEnvelope", "EventKind",
         "EventPage", "EventSource", "EventStatus", "EventTrace",
         "IngestRequest", "IngestResponse", "InstanceInfo",
-        "MessagePayload", "ProfileMeta", "RawEvent", "RunDetail",
-        "RunListPage", "RunStartedPayload", "RunStatusPayload",
+        "MessagePayload", "ProfileBoundPayload", "ProfileMeta", "RawEvent",
+        "RunDetail", "RunListPage", "RunStartedPayload", "RunStatusPayload",
         "RunSummary", "StageMarkerPayload", "StatsResponse", "StreamEvent",
         "TaskContainmentEdge", "TaskEvidenceOccurrence", "TaskNode",
         "ToolCallPayload", "ToolResultPayload", "WorkerSpawnedPayload",
@@ -121,7 +125,11 @@ def test_component_roster_is_pinned():
 def test_event_protocol_is_sealed():
     """The event plane keeps its exact pre-cut shapes: the nine-for-one
     payload mapping, CanonicalEvent's required seven, the closed
-    6-value EventStatus vocabulary, the append-only EventKind enum."""
+    6-value EventStatus vocabulary, the append-only EventKind enum.
+    v0.0.12 (run-carries-a-profile, ADDITIVE): `profile_bound` appended
+    to the append-only enum (10 values) + its mapping entry + the
+    ProfileBoundPayload component — required lists and the existing
+    nine-value vocabulary are untouched."""
     assert dict(DOC["x-argus-payload-by-kind"]) == {
         "run_started": "RunStartedPayload",
         "run_status": "RunStatusPayload",
@@ -132,13 +140,17 @@ def test_event_protocol_is_sealed():
         "tool_result": "ToolResultPayload",
         "artifact": "ArtifactPayload",
         "message": "MessagePayload",
+        "profile_bound": "ProfileBoundPayload",
     }
     assert SCHEMAS["CanonicalEvent"]["required"] == [
         "event_id", "occurred_at", "source", "trace", "seq", "kind",
         "payload"]
     assert SCHEMAS["EventStatus"]["enum"] == [
         "done", "failed", "running", "interrupted", "timed_out", "unknown"]
-    assert len(SCHEMAS["EventKind"]["enum"]) == 9
+    # v0.0.12 additive re-pin: 9 -> 10 (profile_bound appended last,
+    # append-only; the nine pre-existing values keep their order)
+    assert len(SCHEMAS["EventKind"]["enum"]) == 10
+    assert SCHEMAS["EventKind"]["enum"][-1] == "profile_bound"
     assert SCHEMAS["IngestRequest"]["required"] == ["events", "origin"]
 
 

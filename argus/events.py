@@ -32,7 +32,8 @@ import uuid
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
-# Event kinds — order == components/schemas.EventKind.enum (9 values).
+# Event kinds — order == components/schemas.EventKind.enum (10 values;
+# v0.0.12 appended "profile_bound" — append-only, the nine untouched).
 KINDS: tuple = (
     "run_started",
     "run_status",
@@ -43,6 +44,7 @@ KINDS: tuple = (
     "tool_result",
     "artifact",
     "message",
+    "profile_bound",
 )
 
 # Closed status vocabulary — order == components/schemas.EventStatus.enum.
@@ -67,12 +69,16 @@ PAYLOAD_BY_KIND: dict = {
     "tool_result": "ToolResultPayload",
     "artifact": "ArtifactPayload",
     "message": "MessagePayload",
+    "profile_bound": "ProfileBoundPayload",
 }
 
 # Field sets mirrored from the payload components (additionalProperties is
 # false everywhere: an unlisted field is a violation, not a hint).
 # v0.0.8 T1 (owner ruling 1B, additive): run_status gains the OPTIONAL
 # `usage` key — vocabulary (9 kinds) and every required list untouched.
+# v0.0.12 (run-carries-a-profile, additive): the `profile_bound` kind +
+# its one-field ProfileBoundPayload — existing vocabulary and required
+# lists untouched; a run with no binding evidence never emits the kind.
 _PAYLOAD_FIELDS: dict = {
     "run_started": frozenset({"title", "model", "runtime_version"}),
     "run_status": frozenset({"status", "end_reason", "usage"}),
@@ -83,6 +89,7 @@ _PAYLOAD_FIELDS: dict = {
     "tool_result": frozenset({"name", "ok", "text_excerpt"}),
     "artifact": frozenset({"path", "artifact_kind", "summary"}),
     "message": frozenset({"role", "text"}),
+    "profile_bound": frozenset({"profile_id"}),
 }
 
 # components/schemas.StageMarkerPayload.properties.stage_kind.enum

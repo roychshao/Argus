@@ -12,7 +12,8 @@ info:
     `unknown` (never default to `done`); absent source fields stay absent
     (no invented defaults); `raw_ref` mandatory for provenance.
 
-# kind -> payload component name (nine-for-one). OpenAPI cannot express this
+# kind -> payload component name (ten-for-one; v0.0.12 appended
+# profile_bound — append-only). OpenAPI cannot express this
 # dependency; tests/test_event_schema.py executes the mapping.
 x-argus-payload-by-kind:
   run_started: RunStartedPayload
@@ -24,6 +25,7 @@ x-argus-payload-by-kind:
   tool_result: ToolResultPayload
   artifact: ArtifactPayload
   message: MessagePayload
+  profile_bound: ProfileBoundPayload
 
 paths:
   /ingest:
@@ -367,6 +369,9 @@ components:
         itself; methodology-injected stage boundaries are interpretation
         records, never fact-stream events (contracts/semantic-pipeline.md
         §Store — ADR-0001/0003; the enum list itself is frozen append-only).
+        v0.0.12 (run-carries-a-profile): `profile_bound` appended (10
+        values) — an append-only extension of the frozen list; the
+        original nine values and every required list are untouched.
       enum:
         - run_started
         - run_status
@@ -377,6 +382,7 @@ components:
         - tool_result
         - artifact
         - message
+        - profile_bound
 
     EventStatus:
       type: string
@@ -553,6 +559,24 @@ components:
           type: string
         text:
           type: string
+
+    ProfileBoundPayload:
+      type: object
+      additionalProperties: false
+      description: >-
+        v0.0.12 (run-carries-a-profile, append-only kind): a run bound to
+        a Profile. The payload carries the ONE fact the binding is made
+        of — the bound Profile's id (its meta.id, exactly as declared);
+        the Profile itself lives in the Profile file, never duplicated
+        here. Iron law: a run with no import-profile evidence never
+        emits this kind — absence means the source never said (no
+        fabricated binding; first-wins is a storage-side law, not a
+        payload one).
+      required: [profile_id]
+      properties:
+        profile_id:
+          type: string
+          description: The bound Profile's id (its meta.id), verbatim.
 
     RawEvent:
       type: object

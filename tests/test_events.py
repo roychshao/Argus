@@ -68,6 +68,27 @@ def test_payload_by_kind_matches_root_mapping():
     assert PAYLOAD_BY_KIND == dict(BY_KIND)
 
 
+def test_profile_bound_kind_mirrors_contract():
+    """v0.0.12 (run-carries-a-profile): the append-only `profile_bound`
+    kind exists on BOTH sides — events.py mirror + OpenAPI — carrying
+    the one-field ProfileBoundPayload (profile_id, required)."""
+    # events.py side
+    assert "profile_bound" in KINDS
+    assert PAYLOAD_BY_KIND["profile_bound"] == "ProfileBoundPayload"
+    assert events._PAYLOAD_FIELDS["profile_bound"] == frozenset({"profile_id"})
+    # OpenAPI side: enum length 10, kind present, mapping covers it
+    enum = Schemas["EventKind"]["enum"]
+    assert len(enum) == 10
+    assert "profile_bound" in enum
+    assert BY_KIND["profile_bound"] == "ProfileBoundPayload"
+    # the payload component mirrors the field set field-for-field
+    comp = Schemas["ProfileBoundPayload"]
+    assert set(comp["properties"]) == {"profile_id"}
+    assert comp["properties"]["profile_id"]["type"] == "string"
+    assert comp["required"] == ["profile_id"]
+    assert comp["additionalProperties"] is False
+
+
 def test_event_id_pattern_is_the_schema_pattern():
     """The regex the tests use is the SAME string pinned in the schema."""
     pattern = Schemas["CanonicalEvent"]["properties"]["event_id"]["pattern"]

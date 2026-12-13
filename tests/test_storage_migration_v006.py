@@ -371,7 +371,13 @@ REDLINE_SENTINELS = {
         # the ruling. The wire golden moves WITH the cut (old 1f41b393
         # is dead; new digest pinned in the golden tree). Re-pin hash =
         # sha256sum of the working file at this commit.
-        "5ad0fa630817959790a7b793736e66e9ce7b1fc72700c6c3df87364a42661aa2",
+        # RE-PIN v0.0.12 (run-carries-a-profile, this blade): the
+        # append-only `profile_bound` EventKind + ProfileBoundPayload
+        # component + mapping entry — ADDITIVE only (required lists and
+        # the existing nine-value vocabulary untouched; the event plane
+        # re-pin is declared in tests/test_contracts.py). Re-pin hash =
+        # sha256sum of the working file at this commit.
+        "3afb8a3d025b672a0ffe548c9ffd3385342fbb82a3d463ddf4cf54cbd6b66a28",
 }
 
 #: the pre-v0.0.6 interpretation table, verbatim BASE shape (8 columns,

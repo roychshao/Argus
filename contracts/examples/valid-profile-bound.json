@@ -1,0 +1,18 @@
+{
+  "event_id": "0194a6b0-0000-7000-8000-0000000000a2",
+  "occurred_at": "2026-12-13T00:00:00.000Z",
+  "source": {
+    "runtime": "hermes",
+    "native_id": "evt-9101",
+    "native_type": "tool_use",
+    "raw_ref": "raw://live/0194a6b0-0000-7000-8000-0000000000a2"
+  },
+  "trace": {
+    "run_id": "run-2026-12-13-0001"
+  },
+  "seq": 0,
+  "kind": "profile_bound",
+  "payload": {
+    "profile_id": "example-workflow"
+  }
+}
