@@ -26,6 +26,7 @@ const fs = (await import(fsSpec)) as unknown as {
   readFileSync(path: URL, encoding: string): string;
 };
 import { project } from "../uiProjector";
+import { phaseWorkerFacts } from "../phaseModel";
 import WorkflowDag, { levelRows } from "./WorkflowDag";
 import WorkflowStrip from "./WorkflowStrip";
 import WorkflowRail from "./WorkflowRail";
@@ -385,5 +386,70 @@ describe("v0.0.14 rework — the backward (rollback) edge face", () => {
     const html = renderToStaticMarkup(createElement(WorkflowDag, { plan }));
     expect(html).not.toContain("rework ×");
     expect(html).toContain(">rework</text>");   // the active face as today
+  });
+});
+
+// ---- Task 6 (explicit-run-lifecycle): the phase<->worker derivation ---
+// The query-time law (design §3): the mapping is derived at projection
+// time from the event-derived faces — a stage_marker task's worker_id
+// IS the stating event's trace.worker_id; nothing stored, nothing
+// backend-side. Root events carry no worker_id, so a worker_id on a
+// stated marker IS a subagent statement by construction.
+describe("Task 6 — the projector derives the phase<->worker face", () => {
+  it("phaseWorkers accumulate per node: distinct ids, first-stated order", () => {
+    const plan = project({
+      graph,
+      phaseWorkers: [
+        { phase: "implement", worker_id: "w2" },
+        { phase: "plan", worker_id: "w1" },
+        { phase: "plan", worker_id: "w1" },   // duplicate: deduped
+        { phase: "plan", worker_id: "w2" },
+      ],
+    });
+    const byId = new Map(plan.nodes.map((n) => [n.id, n]));
+    expect(byId.get("plan")!.workers).toEqual(["w1", "w2"]);
+    expect(byId.get("implement")!.workers).toEqual(["w2"]);
+  });
+
+  it("no phaseWorkers input -> every node's workers is [] (no chip, no expansion)", () => {
+    const plan = project({ graph, phases: [phase("plan", "done")] });
+    for (const n of plan.nodes) expect(n.workers).toEqual([]);
+  });
+
+  it("an observed-only node joins workers by name equality (the status join's rule)", () => {
+    const plan = project({
+      graph,
+      phases: [phase("hotfix", "running")],
+      phaseWorkers: [{ phase: "hotfix", worker_id: "w1" }],
+    });
+    const hot = plan.nodes.find((n) => n.id === "hotfix")!;
+    expect(hot.declared).toBe(false);
+    expect(hot.workers).toEqual(["w1"]);
+  });
+
+  it("phaseWorkerFacts extracts STATED worker markers only — root markers never ride", () => {
+    const mk = (title: string | undefined, wid: string | undefined) => ({
+      task_id: `marker:${title}:${wid ?? "root"}`,
+      source_kind: "stage_marker" as const,
+      run_id: "r1",
+      ...(title !== undefined ? { title } : {}),
+      ...(wid !== undefined ? { worker_id: wid } : {}),
+      status: "done" as const,
+      evidence: [],
+    });
+    expect(phaseWorkerFacts(null)).toEqual([]);
+    expect(phaseWorkerFacts(undefined)).toEqual([]);
+    const facts = phaseWorkerFacts({
+      items: [
+        mk("design", "w1"),          // a subagent stated it
+        mk("implement", undefined),  // the main stream stated it — NOT a worker fact
+        mk(undefined, "w1"),         // a marker without a stated name has no join key
+        { task_id: "worker:w1", source_kind: "worker_spawned" as const,
+          run_id: "r1", worker_id: "w1", status: "done" as const,
+          evidence: [] },            // a spawn is not a phase statement
+      ],
+      containment_edges: [],
+    });
+    expect(facts).toEqual([{ phase: "design", worker_id: "w1" }]);
   });
 });

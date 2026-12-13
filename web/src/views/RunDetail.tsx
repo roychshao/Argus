@@ -29,7 +29,8 @@ import {
   getRunDetail as fetchRunDetail,
   listRunEvents,
   type CanonicalEvent,
-  type RunDetail as RunDetailData, type RunStatus,
+  type InnerProfileFace,
+  type RunDetail as RunDetailData, type RunStatus, type StepPhase,
 } from "../api";
 import { useDatasourceEntries } from "../endpointSync";
 // v0.0.10.3 K5 (§4b/§4c): the pure projector + the data-driven carriers
@@ -37,8 +38,8 @@ import { useDatasourceEntries } from "../endpointSync";
 // purely from the run's declared profile data — the rail arm is the
 // generic default. No methodology-specific carrier exists (DELETED,
 // zero trace — Roy 12/12).
-import { project } from "../uiProjector";
-import { observedPhases } from "../phaseModel";
+import { project, type UiPlan } from "../uiProjector";
+import { observedPhases, phaseWorkerFacts } from "../phaseModel";
 import WorkflowDag from "./WorkflowDag";
 import WorkflowStrip from "./WorkflowStrip";
 import WorkflowRail from "./WorkflowRail";
@@ -121,6 +122,166 @@ function EventRow({ ev }: { ev: CanonicalEvent }) {
   );
 }
 
+// ---- Task 6 (explicit-run-lifecycle): the chip-node expansion --------
+// Clicking a CHIP-bearing node opens the panel under the workflow
+// section: who executed the phase (main + the worker list with wire
+// statuses). Per worker WITH an inner profile -> the inner workflow
+// diagram — the SAME uiProjector + carrier dispatch as zone 2, fed
+// the worker's inner_meta face (the EXACT run-level mirror) + the
+// worker's stated phases (reuse, no second engine). Per worker
+// WITHOUT -> a plain summary (status + event count), NEVER a diagram:
+// the absence law — an unbound worker's inner workflow was never
+// declared, and a diagram there would be fabrication.
+// DATA SOURCE LAW: the event-derived faces already in run_detail
+// (tasks + stages) — complete + synchronous. The paged raw-event
+// stream is NEVER the source (a partial page would claim a partial
+// count as whole); the phase<->worker mapping is the query-time
+// derivation (design §3): a stage_marker task's worker_id IS the
+// stating event's trace.worker_id — nothing stored, nothing
+// backend-side.
+
+export interface PhaseWorkerRow {
+  workerId: string;
+  /** the wire status from the stages face (unknown == no row — never
+   *  defaulted to done; the iron law 1). */
+  status: RunStatus;
+  /** the worker's event count over the TASKS face: the evidence rows
+   *  across its task nodes — each row IS a canonical event occurrence
+   *  (event_id + seq + occurred_at). The complete synchronous face;
+   *  the paged raw stream never feeds it. */
+  eventCount: number;
+  /** the worker's inner profile face (Task 5 wire) — ABSENT
+   *  (undefined) == the source never declared it: render the plain
+   *  summary, NEVER a diagram (the iron law). */
+  inner?: InnerProfileFace;
+  /** the worker's stated phases — its events' observation face for
+   *  the inner diagram (the phaseModel worker-filtered join). */
+  phases: StepPhase[];
+}
+
+export interface PhaseExpansionFacts {
+  /** the phase node id (the declared id or the observed phase name). */
+  phase: string;
+  label?: string;
+  /** the main stream stated this phase — root events carry no
+   *  worker_id, so a stated marker without one IS the main stream's
+   *  statement (the explicit-run-lifecycle collector law). */
+  mainStated: boolean;
+  /** the subagent workers whose events landed on the phase (the
+   *  projector's chip face — >=1 by the panel's opening gate). */
+  workers: PhaseWorkerRow[];
+}
+
+/** The panel derivation (pure): facts for the selected chip-bearing
+ *  node, or null — NOTHING opens without a chip (a main-only phase,
+ *  an unknown selection, or a stale selection after a refetch all
+ *  yield null; the panel simply is not there). */
+export function phaseExpansion(
+  detail: RunDetailData,
+  plan: UiPlan,
+  selectedId: string | null,
+): PhaseExpansionFacts | null {
+  if (!selectedId) return null;
+  const node = plan.nodes.find((n) => n.id === selectedId);
+  // IRON LAW: the panel opens ONLY on chip-bearing nodes (>=1 subagent
+  // worker). A main-only phase has no chip — clicking opens NOTHING.
+  if (!node || node.workers.length === 0) return null;
+  const items = detail.tasks?.items ?? [];
+  const mainStated = items.some((t) => t.source_kind === "stage_marker"
+    && t.title === node.id && t.worker_id === undefined);
+  const workers = node.workers.map((wid) => {
+    const stage = detail.stages.find((s) => s.worker?.session_id === wid);
+    const own = items.filter((t) => t.worker_id === wid);
+    return {
+      workerId: wid,
+      status: stage?.status ?? "unknown",
+      eventCount: own.reduce((n, t) => n + t.evidence.length, 0),
+      // the inner face rides the worker entry (Task 5 wire) — absent
+      // stays absent (never null-degraded, never a stand-in)
+      inner: stage?.worker?.inner_meta,
+      phases: observedPhases(detail.tasks, wid),
+    };
+  });
+  return { phase: node.id, label: node.label, mainStated, workers };
+}
+
+/** The inner workflow face: the SAME uiProjector + carrier dispatch as
+ *  zone 2 — the worker's inner_meta (the run-level face's EXACT
+ *  mirror) renders through the SAME engine, fed the worker's stated
+ *  phases as the observation face. NO chip/expansion wiring rides the
+ *  inner face (the panel IS the run-level node's expansion; nested
+ *  expansion is not in the design's scope). */
+function InnerWorkerFace({ inner, phases }: {
+  inner: InnerProfileFace;
+  phases: StepPhase[];
+}) {
+  const innerPlan = project({
+    graph: inner.steps?.graph ?? null,
+    reservedGroups: inner.steps?.reserved_groups ?? null,
+    phases,
+  });
+  return (
+    <div className="wf-expansion-inner" data-testid="wf-expansion-inner">
+      {innerPlan.carrier === "dag" ? <WorkflowDag plan={innerPlan} />
+        : innerPlan.carrier === "strip" ? <WorkflowStrip plan={innerPlan} />
+        : <WorkflowRail plan={innerPlan} />}
+    </div>
+  );
+}
+
+/** The expansion panel (under the workflow section): who executed the
+ *  phase + the per-worker faces. An unbound worker renders the plain
+ *  summary (status + event count) — the diagram branch exists ONLY
+ *  for a DECLARED inner face (the absence law, pinned structurally). */
+export function PhaseExpansion({ facts, onClose }: {
+  facts: PhaseExpansionFacts;
+  /** the close control (the chip re-click also toggles); absent ==
+   *  no close button (the face stays a plain reading panel). */
+  onClose?: () => void;
+}) {
+  return (
+    <div className="wf-expansion" data-testid="wf-expansion">
+      <div className="wf-expansion-head">
+        <span className="wf-expansion-title font-mono">
+          {facts.label ?? facts.phase}
+        </span>
+        <span className="wf-expansion-sub">
+          {facts.workers.length} worker{facts.workers.length > 1 ? "s" : ""} executed this phase
+        </span>
+        {onClose && (
+          <button type="button" className="wf-expansion-close"
+                  onClick={onClose} aria-label="Close phase expansion">
+            ×
+          </button>
+        )}
+      </div>
+      {facts.mainStated && (
+        <p className="wf-expansion-main text-sm text-ink-soft">
+          main agent executed this phase
+        </p>
+      )}
+      <ul className="wf-expansion-workers">
+        {facts.workers.map((w) => (
+          <li key={w.workerId} className="wf-expansion-worker"
+              data-testid={`wf-expansion-worker-${w.workerId}`}>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-mono">{w.workerId}</span>
+              <StatusChip status={w.status} />
+            </div>
+            {w.inner ? (
+              <InnerWorkerFace inner={w.inner} phases={w.phases} />
+            ) : (
+              <p className="wf-expansion-summary text-sm text-ink-soft">
+                {w.eventCount} events · no inner workflow declared
+              </p>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export default function RunDetail({ datasourceEndpoint, runId, invalidateSignal }: {
   datasourceEndpoint?: string; runId: string; invalidateSignal?: number;
 }) {
@@ -136,6 +297,10 @@ export default function RunDetail({ datasourceEndpoint, runId, invalidateSignal 
   // Raw Events folds by default (Roy 12/12: 預測fold起來) — the fact
   // stream is the SECONDARY tier; the graph face carries the reading.
   const [eventsOpen, setEventsOpen] = useState(false);
+  // Task 6: the chip-node selection — the expansion panel opens on a
+  // CHIP-bearing node only (the handler rides WorkflowDag's gate; a
+  // re-click toggles it closed). A main-only phase never selects.
+  const [expandedPhase, setExpandedPhase] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!ds) return;
@@ -190,7 +355,25 @@ export default function RunDetail({ datasourceEndpoint, runId, invalidateSignal 
     graph: detail?.steps?.graph ?? null,
     reservedGroups: detail?.steps?.reserved_groups ?? null,
     phases: observedPhases(detail?.tasks),
+    // the phase<->worker statements (Task 6): the query-time derivation
+    // over the SAME event-derived face — a worker_id on a stated marker
+    // IS the stating event's trace.worker_id (root events carry none).
+    phaseWorkers: phaseWorkerFacts(detail?.tasks),
   }), [detail]);
+
+  // the panel facts for the selected chip node (Task 6) — null ==
+  // nothing opens: no selection, a main-only phase, or a stale
+  // selection after a refetch (the node no longer carries the chip).
+  const expansion = useMemo(
+    () => (detail ? phaseExpansion(detail, plan, expandedPhase) : null),
+    [detail, plan, expandedPhase]);
+
+  // the chip-node toggle: a CHIP-bearing node's activation opens /
+  // closes its expansion. Nodes without subagents never carry the
+  // handler (WorkflowDag's `n.workers.length > 0` gate) — a main-only
+  // phase opens nothing.
+  const handleChip = (id: string) =>
+    setExpandedPhase((cur) => (cur === id ? null : id));
 
   const kinds = useMemo(
     () => Array.from(new Set(events.map((e) => e.kind))).sort(), [events]);
@@ -247,16 +430,23 @@ export default function RunDetail({ datasourceEndpoint, runId, invalidateSignal 
 
       {/* zone 2 — Workflow: the PROJECTED face (declared data only).
           The carrier pick (uiProjector) renders the dag graph when the
-          declared profile has edges — the dependency structure SEEN. */}
+          declared profile has edges — the dependency structure SEEN.
+          Task 6: the dag nodes carry the QUIET subagent bridge chip;
+          activating a CHIP-bearing node opens the expansion panel
+          under the face (who executed this phase). */}
       <Section label="Workflow" id="workflow-heading">
         {graph ? (
-          plan.carrier === "dag" ? <WorkflowDag plan={plan} />
+          plan.carrier === "dag" ? <WorkflowDag plan={plan} onNodeSelect={handleChip} />
             : plan.carrier === "strip" ? <WorkflowStrip plan={plan} />
             : <WorkflowRail plan={plan} />
         ) : (
           <p className="text-ink-soft" data-testid="wf-absent">
             No declared workflow profile for this run.
           </p>
+        )}
+        {expansion && (
+          <PhaseExpansion facts={expansion}
+                          onClose={() => setExpandedPhase(null)} />
         )}
       </Section>
 

@@ -75,6 +75,30 @@ export interface RunWorker {
   tools: ToolCall[];
   status: RunStatus;
   tools_total: number;
+  /** v0.0.12 explicit-run-lifecycle (Task 5, ADDITIVE optional): the id
+   *  of the INNER profile this worker bound (the worker_profile_bind
+   *  fact, first-wins). ABSENT == the worker never bound an inner
+   *  profile — the source never said (iron law; consumers MUST
+   *  tolerate absence). A bound id that matches no on-disk declaration
+   *  keeps the id with inner_meta absent. */
+  profile_id?: string;
+  /** v0.0.12 (Task 5, ADDITIVE optional): the worker's INNER profile
+   *  face — the EXACT mirror of the run-level profile face, so the
+   *  frontend projector renders it unchanged (reuse, no second
+   *  engine). ABSENT == no inner declaration (never null-degraded,
+   *  never a stand-in — the absence law). */
+  inner_meta?: InnerProfileFace;
+}
+
+/** The worker's inner profile face (Task 5 wire mirror): the run-level
+ *  face's SAME shape — profile_meta + steps (graph / reserved_groups,
+ *  each gated on its own declaration). */
+export interface InnerProfileFace {
+  profile_meta?: ProfileMeta;
+  steps?: {
+    graph?: WorkflowGraph;
+    reserved_groups?: string[];
+  };
 }
 
 export interface RunStage {

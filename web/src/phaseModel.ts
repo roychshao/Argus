@@ -17,6 +17,7 @@
 // out; the projector owns the id-space join and first-wins dedupe.
 
 import type { StepPhase, TaskProjection, TaskStatus } from "./api";
+import type { PhaseWorkerFact } from "./uiProjector";
 
 /** The phase-face status fold (the six task statuses -> the phase
  *  vocabulary; the display-fold mirror is documented on the module). */
@@ -32,14 +33,20 @@ const PHASE_STATUS_FOLD: Record<TaskStatus, StepPhase["status"]> = {
 /** The observation face: one StepPhase per stage_marker task that
  *  STATED a name, in wire order. An absent/empty tasks face derives []
  *  — the workflow zone then renders every declared node `Not observed`
- *  (the observation-face word), never a fabricated status. */
+ *  (the observation-face word), never a fabricated status.
+ *  The OPTIONAL workerId filter narrows the face to ONE worker's
+ *  stated markers (the inner diagram's observation face — the worker's
+ *  own events' stated phases); omitted == the whole stream (the
+ *  run-level face, unchanged). */
 export function observedPhases(
   tasks: TaskProjection | null | undefined,
+  workerId?: string,
 ): StepPhase[] {
   if (!tasks) return [];
   const out: StepPhase[] = [];
   for (const item of tasks.items) {
     if (item.source_kind !== "stage_marker") continue;
+    if (workerId !== undefined && item.worker_id !== workerId) continue;
     const name = item.title;
     // a marker without a stated name has no join key — honest absence,
     // skipped (never String()-coerced, never positionally guessed).
@@ -49,6 +56,31 @@ export function observedPhases(
       // runtime off-vocabulary statuses degrade to unknown, never done
       status: PHASE_STATUS_FOLD[item.status] ?? "unknown",
     });
+  }
+  return out;
+}
+
+/** The phase<->worker statements (Task 6, the query-time law, design
+ *  §3): ONE fact per stage_marker task that STATED a phase name AND
+ *  carries a worker_id — the task's worker_id IS the stating event's
+ *  trace.worker_id (tasks.py copies it verbatim), so a worker_id on a
+ *  stated marker IS a subagent statement by construction (root events
+ *  carry no worker_id — the explicit-run-lifecycle collector law).
+ *  Extraction only: no dedupe, no fold (the projector owns the
+ *  per-node accumulation); a marker without a stated name has no join
+ *  key and never rides; a spawn is not a phase statement. */
+export function phaseWorkerFacts(
+  tasks: TaskProjection | null | undefined,
+): PhaseWorkerFact[] {
+  if (!tasks) return [];
+  const out: PhaseWorkerFact[] = [];
+  for (const item of tasks.items) {
+    if (item.source_kind !== "stage_marker") continue;
+    const name = item.title;
+    const wid = item.worker_id;
+    if (typeof name !== "string" || name === "") continue;
+    if (typeof wid !== "string" || wid === "") continue;
+    out.push({ phase: name, worker_id: wid });
   }
   return out;
 }

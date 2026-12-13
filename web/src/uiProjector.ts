@@ -46,6 +46,17 @@ export interface ViewHintRow {
   emphasize?: string[];
 }
 
+/** A phase<->worker statement (Task 6, the query-time law, design §3):
+ *  the phase a worker's event landed on + the worker that stated it —
+ *  derived at query time from the event-derived faces (a stage_marker
+ *  task's worker_id IS the stating event's trace.worker_id). NOTHING
+ *  is stored and NOTHING is backend-side: the projector accumulates
+ *  these per node; the carriers render the result or stay clean. */
+export interface PhaseWorkerFact {
+  phase: string;
+  worker_id: string;
+}
+
 export interface ProjectorInput {
   /** The DECLARED workflow graph (wire `steps.graph`, K4) —
    *  undefined/null == not declared. */
@@ -64,6 +75,13 @@ export interface ProjectorInput {
    *  K5 §4c). undefined == not declared -> the steps.py runtime mirror
    *  (stepsModel BOOTSTRAP/META) is the fallback, never the source. */
   reservedGroups?: readonly string[] | null;
+  /** The phase<->worker statements (Task 6, the query-time law): the
+   *  workers whose events landed on each phase, derived from the
+   *  event-derived faces at projection time (phaseModel's
+   *  phaseWorkerFacts). undefined/null == nothing stated -> every
+   *  node's workers is [] (no chip, no expansion — the macro DAG
+   *  stays clean; absence is a SHAPE, never a fabrication). */
+  phaseWorkers?: readonly PhaseWorkerFact[] | null;
 }
 
 export interface UiPlanNode {
@@ -83,6 +101,13 @@ export interface UiPlanNode {
    *  law pins pointers to declared ids, so an observed-only node can
    *  never be emphasized). */
   emphasized: boolean;
+  /** The subagent workers whose events landed on this phase (Task 6):
+   *  distinct worker ids, first-stated order (deterministic). EMPTY ==
+   *  no subagent event landed here — the carriers render NO chip and
+   *  offer NO expansion (a main-only phase opens nothing; the macro
+   *  DAG stays clean). Derived at projection time from the
+   *  phaseWorkers statements — never stored, never inferred. */
+  workers: string[];
 }
 
 export interface UiPlanEdge {
@@ -191,6 +216,20 @@ export function project(input: ProjectorInput): UiPlan {
   for (const p of phases) {
     if (!statusOf.has(p.phase)) statusOf.set(p.phase, p.status);
   }
+  // --- the phase<->worker accumulation (Task 6, the query-time law):
+  // distinct worker ids per phase, first-stated order (deterministic).
+  // The join is the SAME name equality as the status join — a worker
+  // statement lands on the node whose id equals the stated phase, on
+  // BOTH lanes (declared + observed-only). ---
+  const workersOf = new Map<string, string[]>();
+  for (const f of input.phaseWorkers ?? []) {
+    const list = workersOf.get(f.phase);
+    if (!list) {
+      workersOf.set(f.phase, [f.worker_id]);
+    } else if (!list.includes(f.worker_id)) {
+      list.push(f.worker_id);
+    }
+  }
   const nodes: UiPlanNode[] = [];
   const seen = new Set<string>();
   for (const n of graph?.nodes ?? []) {
@@ -203,6 +242,7 @@ export function project(input: ProjectorInput): UiPlan {
       declared: true,
       status: statusOf.get(n.id) ?? null,
       emphasized: emphasize.includes(n.id),
+      workers: workersOf.get(n.id) ?? [],
     });
   }
   for (const p of phases) {
@@ -216,6 +256,7 @@ export function project(input: ProjectorInput): UiPlan {
       // pointer (L1 pins pointers to declared ids) — false by
       // construction, not by judgment.
       emphasized: false,
+      workers: workersOf.get(p.phase) ?? [],
     });
   }
 

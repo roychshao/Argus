@@ -32,7 +32,7 @@
 //
 // Wording law (§2:84): a node with no observation renders `Not
 // observed`; the two vocabularies never mix.
-import type { UiPlan, UiPlanNode } from "../uiProjector";
+import type { UiPlan } from "../uiProjector";
 import {
   UNSPECIFIED_TEXT, progressPct, stepStatusWord, toneClass,
 } from "../wfTerms";
@@ -44,6 +44,14 @@ const NODE_H = 56;
 const GAP_X = 48;
 const GAP_Y = 40;
 const PAD = 20;
+/** The subagent bridge chip (Task 6): a QUIET corner badge — small,
+ *  neutral ink, no loud border, no glow (it must not compete with the
+ *  stage nodes; status rides the dots + words, the chip is NOT a
+ *  status). CHIP_W grows with the label (「w」/「w×N」); the height is
+ *  a fixed pill. */
+const CHIP_H = 15;
+const chipWidth = (label: string): number =>
+  Math.max(16, label.length * 6 + 10);
 /** The backward (retry/rollback) edge kinds — the ONLY legal backward
  *  edges (spec §3 L2/L4). They NEVER drive the positioning graph: a
  *  backward edge would close a cycle, so the longest-path levels ride
@@ -58,8 +66,9 @@ const REWORK_DIP = 44;
  *  a cycle is impossible at the register door; the fallback append
  *  keeps the render honest if one ever arrives). BACKWARD edges
  *  (retry/rollback) are EXCLUDED from the positioning graph — they
- *  would create a cycle; only forward edges drive levels. */
-export function levelRows(nodes: UiPlanNode[], edges: { from: string; to: string; kind?: string }[]): string[][] {
+ *  would create a cycle; only forward edges drive levels. The node
+ *  face is read for its ID only (the honest minimum type). */
+export function levelRows(nodes: { id: string }[], edges: { from: string; to: string; kind?: string }[]): string[][] {
   const ids = nodes.map((n) => n.id);
   const forward = edges.filter((e) => !BACKWARD_EDGE_KINDS.has(e.kind ?? ""));
   const preds = new Map<string, string[]>(ids.map((id) => [id, []]));
@@ -152,7 +161,16 @@ function slotValue(plan: UiPlan, slot: string): string {
   return plan.emphasize.join(", ");
 }
 
-export default function WorkflowDag({ plan }: { plan: UiPlan }) {
+export default function WorkflowDag({ plan, onNodeSelect }: {
+  plan: UiPlan;
+  /** The chip-node expansion wiring (Task 6): called with the node id
+   *  when a CHIP-BEARING node is activated (click / Enter / Space).
+   *  Nodes WITHOUT subagents never carry the handler — the gate
+   *  `n.workers.length > 0` drives BOTH the chip face and the
+   *  interactive face (one gate, no drift): a main-only phase opens
+   *  nothing (design §5). */
+  onNodeSelect?: (id: string) => void;
+}) {
   const { pos, width, height } = layoutNodes(plan);
   const byId = new Map(plan.nodes.map((n) => [n.id, n]));
   const tone = toneClass(plan.tone);
@@ -277,20 +295,51 @@ export default function WorkflowDag({ plan }: { plan: UiPlan }) {
         {/* nodes: compact box + status marker + label + status word
             (declared only). The marker carries TWO channels — the dot
             (hue) AND a shape (X for failed, ring for running, hollow for
-            unobserved) — so the five statuses never ride on color alone. */}
+            unobserved) — so the five statuses never ride on color alone.
+            The subagent bridge chip (Task 6) rides the node corner ONLY
+            when the phase carries >=1 subagent worker (the projector's
+            workers face): a QUIET neutral pill —「w」/「w×N」— never a
+            status claim, never a glow. The SAME gate drives the
+            interactive face: only chip-bearing nodes are activatable
+            (a main-only phase opens nothing). */}
         {plan.nodes.filter(n => n.declared).map((n) => {
           const p = pos.get(n.id);
           if (!p) return null;
           const isCurrent = n.id === currentId;
           const status = n.status ?? null;
+          const chip = n.workers.length > 0;
+          const interactive = chip && onNodeSelect !== undefined;
+          const chipLabel = n.workers.length > 1
+            ? `w×${n.workers.length}` : "w";
+          const chipW = chipWidth(chipLabel);
+          // corner placement: BOTTOM-right — the top-left row is the
+          // label's, the bottom-left is the status word's; the
+          // bottom-right corner is free (even the longest status word
+          // ends far short of it), so the chip never competes with a
+          // face for room or ink.
+          const chipY = NODE_H - CHIP_H - 6;
           const cls = `wf-node ${nodeStatusClass(status)}`
             + (isCurrent ? " wf-node-current" : "")
-            + (n.emphasized ? " wf-node-emph" : "");
+            + (n.emphasized ? " wf-node-emph" : "")
+            + (interactive ? " wf-node-chipbtn" : "");
+          const subagentWord = `executed by ${n.workers.length} subagent${n.workers.length > 1 ? "s" : ""}`;
           return (
             <g key={n.id} className={cls}
                transform={`translate(${p.x},${p.y})`}
                data-declared={n.declared ? "true" : "false"}
-               data-testid={`wf-node-${n.id}`}>
+               data-testid={`wf-node-${n.id}`}
+               onClick={interactive ? () => onNodeSelect!(n.id) : undefined}
+               role={interactive ? "button" : undefined}
+               tabIndex={interactive ? 0 : undefined}
+               onKeyDown={interactive ? (e) => {
+                 if (e.key === "Enter" || e.key === " ") {
+                   e.preventDefault();
+                   onNodeSelect!(n.id);
+                 }
+               } : undefined}
+               aria-label={interactive
+                 ? `${n.label ?? n.id} — ${subagentWord}: ${n.workers.join(", ")}; activate to expand`
+                 : undefined}>
               <rect width={NODE_W} height={NODE_H} rx={10} className="wf-node-box" />
               <circle cx={20} cy={20} r={5} className="wf-node-dot" />
               {status === "failed" && (
@@ -306,6 +355,19 @@ export default function WorkflowDag({ plan }: { plan: UiPlan }) {
               <text x={20} y={43} className="wf-node-status">
                 {stepStatusWord(status ?? "unobserved")}
               </text>
+              {chip && (
+                <g data-testid={`wf-chip-${n.id}`} className="wf-node-chip-g">
+                  <title>{`${subagentWord}: ${n.workers.join(", ")}`}</title>
+                  <rect className="wf-node-chip"
+                        x={NODE_W - chipW - 8} y={chipY}
+                        width={chipW} height={CHIP_H} rx={CHIP_H / 2} />
+                  <text className="wf-node-chip-t"
+                        x={NODE_W - 8 - chipW / 2} y={chipY + 11}
+                        textAnchor="middle">
+                    {chipLabel}
+                  </text>
+                </g>
+              )}
             </g>
           );
         })}

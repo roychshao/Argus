@@ -1,0 +1,128 @@
+// WorkflowDagChip.test.ts — Task 6 (explicit-run-lifecycle): the QUIET
+// subagent bridge chip on the macro DAG (design §5, Roy 12/13 bar).
+// Pins:
+//  * chip presence rule: a phase node with >=1 subagent worker (the
+//    projector-derived workers face) carries the small「w」chip in the
+//    node corner;「w×N」when N>1; a node WITHOUT subagents carries NO
+//    chip and NO interactive face (the macro flow stays clean);
+//  * the chip is QUIET metadata, not a status: it rides neutral token
+//    inks (theme.css) — no status hue, no glow;
+//  * interactivity is GATED on the chip: only chip-bearing nodes get
+//    the role=button / click wiring (a main-only phase opens NOTHING —
+//    the handler must not be reachable on a plain node).
+// Node-only render discipline (no jsdom in this repo): the click wiring
+// itself is pinned structurally on the source (renderToStaticMarkup
+// never serializes handlers).
+import { describe, expect, it } from "vitest";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+const fsSpec = "node:fs";
+const fs = (await import(fsSpec)) as unknown as {
+  readFileSync(path: URL, encoding: string): string;
+};
+import { project } from "../uiProjector";
+import type { StepPhase, WorkflowGraph } from "../api";
+import WorkflowDag from "./WorkflowDag";
+
+const dagSrc = fs.readFileSync(new URL("./WorkflowDag.tsx", import.meta.url), "utf8");
+
+const phase = (name: string, status: StepPhase["status"]): StepPhase =>
+  ({ phase: name, status });
+
+const graph: WorkflowGraph = {
+  nodes: [
+    { id: "plan", label: "Plan", kind: "task" },
+    { id: "implement", kind: "task" },
+  ],
+  edges: [{ from: "plan", to: "implement", kind: "order" }],
+};
+
+describe("Task 6 — the bridge chip presence rule (>=1 subagent event)", () => {
+  it("a phase WITH a subagent worker renders the quiet「w」chip on its node", () => {
+    const plan = project({
+      graph,
+      phases: [phase("plan", "done"), phase("implement", "running")],
+      phaseWorkers: [{ phase: "plan", worker_id: "w1" }],
+    });
+    const html = renderToStaticMarkup(
+      createElement(WorkflowDag, { plan, onNodeSelect: () => {} }));
+    // the chip rides the plan node corner — quiet metadata, never a status
+    expect(html).toContain('data-testid="wf-chip-plan"');
+    expect(html).toContain(">w</text>");
+    expect(html).not.toContain("w×");       // one worker: no count claim
+  });
+
+  it("N>1 workers render「w×N」(the stated count, never a fake 1)", () => {
+    const plan = project({
+      graph,
+      phaseWorkers: [
+        { phase: "plan", worker_id: "w1" },
+        { phase: "plan", worker_id: "w2" },
+      ],
+    });
+    const html = renderToStaticMarkup(
+      createElement(WorkflowDag, { plan, onNodeSelect: () => {} }));
+    expect(html).toContain('data-testid="wf-chip-plan"');
+    expect(html).toContain(">w×2</text>");
+  });
+
+  it("a phase WITHOUT subagents: NO chip, NO interactive face (macro stays clean)", () => {
+    const plan = project({
+      graph,
+      phases: [phase("plan", "done"), phase("implement", "done")],
+    });
+    const html = renderToStaticMarkup(
+      createElement(WorkflowDag, { plan, onNodeSelect: () => {} }));
+    expect(html).not.toContain("wf-chip-");
+    expect(html).not.toContain("wf-node-chipbtn");
+    // main-only nodes never become buttons: the click face is unreachable
+    expect(html).not.toContain('role="button"');
+  });
+
+  it("the chip is NOT a status: it rides neutral inks, never a status hue", () => {
+    const plan = project({
+      graph,
+      phases: [phase("plan", "failed")],
+      phaseWorkers: [{ phase: "plan", worker_id: "w1" }],
+    });
+    const html = renderToStaticMarkup(
+      createElement(WorkflowDag, { plan, onNodeSelect: () => {} }));
+    // the chip shape exists on the failed node ...
+    expect(html).toContain('data-testid="wf-chip-plan"');
+    // ... but the node's STATUS face is unchanged (the chip adds no hue:
+    // status still rides the dot + word only)
+    expect(html).toContain("wf-node-failed");
+    expect(html).toContain(">Failed</text>");
+  });
+});
+
+describe("Task 6 — chip interactivity gating (structural)", () => {
+  it("the click wiring exists ONLY on chip-bearing nodes (workers.length gate)", () => {
+    // the handler rides the node group ONLY when the node carries >=1
+    // worker — a main-only phase cannot open the panel (design §5:
+    // "Nodes with no subagent involvement: no chip, no expansion")
+    expect(dagSrc).toMatch(/n\.workers\.length > 0/);
+    expect(dagSrc).toContain("onNodeSelect");
+    // the gating condition must sit on the same render path as the
+    // chip face (one gate, both faces — no drift between them)
+    const gate = dagSrc.indexOf("n.workers.length > 0");
+    expect(gate).toBeGreaterThan(-1);
+    expect(dagSrc.slice(gate)).toContain("onClick");
+  });
+  it("the chip face is small + neutral (quiet chip, no loud border/glow)", () => {
+    // geometry: the chip is a corner badge — small fixed-height pill,
+    // corner placement, width hugging the label (not a full-width
+    // banner)
+    expect(dagSrc).toContain("chipWidth");
+    expect(dagSrc).toContain("CHIP_H");
+    // the styling law lives in theme.css: token-only inks, no glow
+    const themeSrc = fs.readFileSync(new URL("../theme.css", import.meta.url), "utf8");
+    expect(themeSrc).toContain(".wf-node-chip");
+    // the chip recipe must not carry a drop-shadow/glow (the current
+    // node's glow stays the loudest highlight on the face)
+    const chipBlock = themeSrc.slice(themeSrc.indexOf(".wf-node-chip {"));
+    const chipRule = chipBlock.slice(0, chipBlock.indexOf("}"));
+    expect(chipRule).not.toContain("drop-shadow");
+    expect(chipRule).not.toContain("filter");
+  });
+});

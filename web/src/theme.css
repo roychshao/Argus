@@ -2026,3 +2026,80 @@ body {
   stroke-width: 3px;
   stroke-linejoin: round;
 }
+
+/* ---- v0.0.12 Task 6 (explicit-run-lifecycle): the subagent bridge
+   chip + the chip-node expansion panel (Roy 12/13 UI bar). The chip is
+   QUIET metadata on a chip-bearing node: neutral, small, no loud
+   border, no glow — it must not compete with the stage nodes (the
+   just-landed visual law: status rides dots + words; the chip is NOT
+   a status). Colors ONLY via tokens.css vars (the hex-zero guard). ---- */
+.wf-node-chip {
+  fill: var(--color-surface-muted);
+  stroke: var(--color-border);
+  stroke-width: 1;
+}
+.wf-node-chip-t {
+  fill: var(--color-ink-soft);
+  font-size: 9.5px;
+  font-weight: 600;
+  font-family: var(--font-mono);
+}
+/* the interactive face rides ONLY chip-bearing nodes (WorkflowDag's
+   `n.workers.length > 0` gate): a quiet cursor; hover/focus-visible
+   deepen the border ink ONE step — never a glow, never a hue claim. */
+.wf-node-chipbtn { cursor: pointer; }
+.wf-node-chipbtn:focus { outline: none; }
+.wf-node-chipbtn:hover .wf-node-chip,
+.wf-node-chipbtn:focus-visible .wf-node-chip {
+  stroke: var(--color-ink-soft);
+}
+
+/* the expansion panel (under the workflow section): a quiet reading
+   face — the .card recipe's surface + hairline border, NO status hue
+   (the panel answers「誰做的」, it is not a status claim). The inner
+   diagram caps at a compact width (design §5: compact) — the SAME
+   carrier CSS renders it; the cap keeps it from stretching past the
+   run-level face on wide panes. */
+.wf-expansion {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  border: var(--border-1) solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface);
+  padding: var(--space-3);
+}
+.wf-expansion-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+.wf-expansion-title { font-weight: 600; color: var(--color-ink); }
+.wf-expansion-sub {
+  font-size: var(--text-label);
+  color: var(--color-ink-soft);
+}
+.wf-expansion-close {
+  margin-left: auto;
+  border: none;
+  background: none;
+  padding: 0 var(--space-1);
+  color: var(--color-ink-soft);
+  font-size: var(--text-label);
+  cursor: pointer;
+}
+.wf-expansion-close:hover { color: var(--color-ink); }
+.wf-expansion-workers {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wf-expansion-worker { min-width: 0; }
+.wf-expansion-inner {
+  margin-top: var(--space-2);
+  max-width: 560px;
+}
