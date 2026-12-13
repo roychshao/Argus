@@ -1,43 +1,48 @@
-# IMPORT.md — 匯入之門（argus-profile-forge）
+# IMPORT.md — The Import Gate (argus-profile-forge)
 
-Profile-Spec §5.3／§9-K3：匯入是**離線工具**，與 `python -m
-argus.backend.importer` 同族。**不開 HTTP 端點**——端點名要進
-PINNED_OPS 凍結表，成本無必要（§5.3 裁決）。
+Profile-Spec §5.3 / §9-K3: the import is an **offline tool**, of the same family as
+`python -m argus.backend.importer`. **No HTTP endpoint** — the endpoint name would have
+to enter the PINNED_OPS freeze table, an unnecessary cost (§5.3 ruling).
 
-## 怎麼跑
+## How to run
 
 ```sh
-# 倉庫內（K3 CLI，argus/backend/profile_files.py）：
+# In the repo (K3 CLI, argus/backend/profile_files.py):
 .venv/bin/python -m argus.backend.profile_files <profile.toml>
 
-# 或（已 alias 環境）：
+# Or (in an aliased environment):
 argus import-profile <profile.toml>
 ```
 
-- **落點**：`$ARGUS_DATA/profiles/<id>.toml`（id 取自該檔 `meta.id`；
-  目錄缺＝空集，§5 先例同語法——CLI 會建目錄）。
-- **存檔語法**：存入的 bytes＝來源檔逐字節（無 re-serialization 漂移，
-  重匯入 reproduces 同一 profile）。
-- **門＝既有 validate()**：load→parse→map→`argus.profiles.validate`
-  （唯一源 `FIELD_DOMAINS`）→store。驗證拒絕時**不存檔**，錯誤 reasons
-  走 stderr（§13.3：越界在載入期拒，錯誤回顯合法值集）。
+- **Landing spot**: `$ARGUS_DATA/profiles/<id>.toml` (the id comes from that file's
+  `meta.id`; a missing directory = empty set, the §5 precedent uses the same syntax —
+  the CLI creates the directory).
+- **Storage syntax**: the stored bytes = the source file byte-for-byte (no
+  re-serialization drift; re-importing reproduces the same profile).
+- **The gate = the existing validate()**: load→parse→map→`argus.profiles.validate` (the
+  single source `FIELD_DOMAINS`)→store. On a validation rejection it **does not store**;
+  the error reasons go to stderr (§13.3: out-of-range is rejected at load time, the
+  error echoes the legal value set).
 
-## 位置法（ADR-0006 Alternative rejected 條款）
+## Location law (ADR-0006 Alternative-rejected clause)
 
-Profile 檔必須住**觀察者側**（Argus 資料目錄），**永不隨事件/會話攜帶**
-——本 skill 天然滿足：鑄造端（client agent）寫檔→匯入觀察者端，事件流
-與會話承載不帶 profile 本體。
+The Profile file must live on the **observer side** (the Argus data directory), and is
+**never carried with events/sessions** — this skill satisfies it naturally: the forging
+side (client agent) writes the file → imports it on the observer side; the event stream
+and session payloads do not carry the profile body.
 
-## 兩態（Roy 12/12 裁決）
+## Two states (Roy 12/12 ruling)
 
-Profile 生命週期只有兩態：**parseable+presentable，或不成立**。沒有第三
-「enters recognition」態、沒有 stability/candidate/promotion 門繞著
-`MetaBlock.stability` 建辨識邏輯（K3 同樣裁決：recorded, not wired）。
-匯入≠辨識：development 檔載入不進辨識（候選態門，§9-K3）。
+The Profile lifecycle has only two states: **parseable+presentable, or not valid**. There
+is no third "enters recognition" state, no stability/candidate/promotion gate building
+recognition logic around `MetaBlock.stability` (K3 ruled the same: recorded, not wired).
+Import ≠ recognition: a development file loads but does not enter recognition (the
+candidate-state gate, §9-K3).
 
-## 驗證迴圈
+## Validation loop
 
-1. 填 `profile-template.toml`（必答四件事見 SKILL.md）；
-2. `argus import-profile <file>` → exit 0＝過門；
-3. 紅→照 stderr 修（錯誤訊息回顯合法值集——值域同源 FIELD_DOMAINS，
-   與 schema/prompt 三者的字串相同源，等值釘腿 (b)(c) 釘住）。
+1. Fill `profile-template.toml` (the four must-answer things, see SKILL.md);
+2. `argus import-profile <file>` → exit 0 = passes the gate;
+3. Red → fix per stderr (the error message echoes the legal value set — the value domain
+   shares the FIELD_DOMAINS source, the same source as the schema/prompt strings, pinned
+   by equivalence-pin legs (b)(c)).

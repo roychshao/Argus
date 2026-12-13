@@ -1,48 +1,51 @@
-# argus-profile-forge 骨架範本 — 最小合法 Profile（meta＋workflow）。
+# argus-profile-forge skeleton template — minimal legal Profile (meta + workflow).
 #
-# 用法：填滿必答四件事（命名／目的／相位切分／每相位「做到時會看到什麼」），
-# 然後以 K3 CLI 驗證（離線工具，不開 HTTP 端點）：
-#   argus import-profile <this-file>          # 或 .venv/bin/python -m argus.backend.profile_files <this-file>
+# Usage: fill in the four must-answer things (name / purpose / phase split / per-phase
+# "what you will see when done"), then verify with the K3 CLI (offline tool, no HTTP
+# endpoint):
+#   argus import-profile <this-file>          # or .venv/bin/python -m argus.backend.profile_files <this-file>
 #
-# 值域以 docs/schema/profile-spec-v1.json 為準（FIELD_DOMAINS 機器投影；
-# SKILL.md 的值域塊與之逐字等比）。unspecified 紀律：無法判定→整鍵缺席，
-# 禁空字串／null／空清單（§13.2）。
+# Value domains follow docs/schema/profile-spec-v1.json (the FIELD_DOMAINS machine
+# projection; the SKILL.md value-domain block is verbatim-equivalent to it). Unspecified
+# discipline: cannot determine → omit the whole key; forbidden empty string / null /
+# empty list (§13.2).
 
 [meta]
 version = 2
-id = "my-workflow"             # 必答1 命名：kebab-string（^[a-z][a-z0-9-]{0,63}$）
+id = "my-workflow"             # must-answer 1 name: kebab-string (^[a-z][a-z0-9-]{0,63}$)
 stability = "development"      # candidate | development | stable
-display_name = "My Workflow"   # 選填：顯示名（prose ≤80）
-purpose = "一句話目的：這套流程解決什麼、何時適用"   # 必答2 目的（prose ≤300）
+display_name = "My Workflow"   # optional: display name (prose <=80)
+purpose = "A one-sentence purpose: what this workflow solves, when it applies"   # must-answer 2 purpose (prose <=300)
 
 [meta.provenance]
 generated_by = "model-generated"   # hand-ported | model-generated | human-authored
-# model = "…"                     # 選填：模型名（prose ≤120）
-# approved_by = ["2026-12-12: 裁決紀事"]   # 選填：DPROSE 格式決策文字
+# model = "…"                     # optional: model name (prose <=120)
+# approved_by = ["2026-12-12: a ruling record"]   # optional: DPROSE-format decision text
 
 [workflow]
 version = 2
 
-# 必答3 相位切分：相位節點列＋順序邊。最小骨架＝兩任務相位＋一條
-# sequential 邊（L7 單入口可達、L10 形 (a)）。
+# must-answer 3 phase split: the phase-node list + order edges. Minimal skeleton = two
+# task phases + one sequential edge (L7 single-entry reachable, L10 shape (a)).
 #
-# 必答4 每相位「做到時會看到什麼」：寫進節點 purpose（做到時可觀察的
-# 面）。機器可驗的 done_when 選填——能引用既有 artifact/check 列 id 時
-# 才寫（check:<id>／artifact:<id>）；無可引用者整鍵缺席，留待 bootstrap
-# 從真實事件長出（§5:290 幻覺高壓區律：不發明天線）。
+# must-answer 4 per-phase "what you will see when done": write into the node purpose
+# (the observable face when done). The machine-checkable done_when is optional — write
+# it only when you can reference an existing artifact/check row id (check:<id> /
+# artifact:<id>); with nothing to reference, omit the whole key, leaving it for bootstrap
+# to grow from real events (§5:290 hallucination high-pressure law: do not invent antennas).
 
 [[workflow.nodes]]
-id = "plan"                    # 相位 id（kebab-string，槽內唯一）
-kind = "task"                  # 選填：task | gate | fork | join（預設 task）
-purpose = "做到時會看到：一份可被否決的形態／計畫"
+id = "plan"                    # phase id (kebab-string, unique within the slot)
+kind = "task"                  # optional: task | gate | fork | join (default task)
+purpose = "When done you will see: a form/plan that can be vetoed"
 
 [[workflow.nodes]]
 id = "implement"
-purpose = "做到時會看到：實作完成且自驗通過的交付"
+purpose = "When done you will see: an implementation that is complete and self-verified"
 
 [[workflow.edges]]
 from = "plan"
 to = "implement"
 kind = "sequential"            # sequential | parallel | branch | retry | rollback
-# on = "pass"                  # 選填：僅 gate 出邊可帶（RC2）
-# max_attempts = 3             # 選填：retry/rollback 邊（int ≥2）
+# on = "pass"                  # optional: only a gate's outgoing edge may carry it (RC2)
+# max_attempts = 3             # optional: retry/rollback edges (int >=2)
