@@ -29,6 +29,14 @@ The corpus is PURE PROFILE-DRIVEN (Roy 12/11 §23-A3:「不再在乎方法論是
     OBSERVATION CONDITIONS — run_status facts the source stated, and the
     honest absence of one (unknown is never defaulted to done) — never
     via identification buckets (those faces are CUT).
+  * Task 6 (demo修, Roy 12/13): the demo is a LEGITIMATE showcase —
+    every run's stream DECLARES one ``profile_bound`` event
+    (payload.profile_id = the declaration's meta.id, ``DEMO_PROFILE_ID``).
+    ``seed`` installs the declaration through the E1 carrier door BEFORE
+    the corpus rides the ONE door, and every run renders from it — so
+    the binding is STATED BY THE SOURCE, never fabricated store-side
+    (iron law points the other way: a profile-less run never gets a
+    bind). The seeded run list stays ALIVE under 全遮.
 
 Corpus shapes (templates cycle over `count` runs; SIX templates — the
 default count=10 hits the first four twice and unknown/rework once
@@ -459,6 +467,21 @@ def build_corpus(path: Path, dataset_id: str,
         run_id = f"demo-{seed_value}-r{i + 1:02d}"
         tpl = TEMPLATES[i % len(TEMPLATES)]
         runs.append(tpl(rng, t0, run_id, f"{run_id}-c1"))
+    # Task 6 (demo修, Roy 12/13): the binding is DECLARED BY THE SOURCE.
+    # seed() installs the declaration through the E1 carrier door BEFORE
+    # the corpus rides the ONE door, and EVERY run renders from it — so
+    # each run's stream declares EXACTLY ONE ``profile_bound`` event
+    # naming the declaration's meta.id (``DEMO_PROFILE_ID``, pinned
+    # equal to the TOML's meta.id by
+    # test_declared_profile_toml_passes_the_validate_door). The row
+    # rides the corpus file with its verbatim raw twin (the provenance
+    # chain unfolds unchanged) and the door records the binding only
+    # when the event is ACCEPTED. Iron law points the OTHER way: a run
+    # without the declaration never gets a bind — here every run HAS
+    # the declaration, so stating it is honest, never fabrication.
+    for r in runs:
+        r["events"].append(("END", "profile_bound",
+                            {"profile_id": DEMO_PROFILE_ID}, False))
     n_events = sum(len(r["events"]) for r in runs)
     ids = _mint_event_ids(n_events, rng)
     events: list = []
@@ -561,7 +584,11 @@ def seed(store_arg: str | Path | None = None, *,
          seed_value: int = DEFAULT_SEED, count: int = DEFAULT_COUNT,
          data_dir=None) -> dict:
     """Generate + import the demo corpus through the ONE door, and
-    install the declared profile through the E1 carrier door. Returns an
+    install the declared profile through the E1 carrier door. The
+    corpus DECLARES one ``profile_bound`` event per run (Task 6,
+    demo修: the declaration is installed BEFORE the corpus rides the
+    door, and every run renders from it), so the seeded runs are BOUND
+    — the 全遮 read plane shows a live showcase. Returns an
     honest summary (dataset id, door dispositions, generated paths)."""
     db_path = resolve_store(store_arg)
     db_path.parent.mkdir(parents=True, exist_ok=True)

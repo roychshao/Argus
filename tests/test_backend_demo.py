@@ -46,8 +46,8 @@ from argus import demo
 from argus.backend.ingest import ingest_events
 from argus.backend.profile_files import (load_profile_file, profile_from_data,
                                          profiles_dir)
-from argus.backend.query import (SYNTHETIC_DATASET_PREFIX, run_detail,
-                                 stats_view)
+from argus.backend.query import (SYNTHETIC_DATASET_PREFIX, list_runs_page,
+                                 run_detail, stats_view)
 from argus.backend.storage import Store
 from argus.events import new_event_id
 from argus.profiles import validate
@@ -143,13 +143,16 @@ def test_seed_imports_through_the_one_door_with_provenance(tmp_path):
                     walked += 1
                 after = page[-1]["seq"]
         # hand-count: count=10 over SIX templates = the first cycle
-        # (12+5+10+6+2+16) + the second pass of the first four
-        # (12+5+10+6) = 84 (T1 walks design/implement/verify as
+        # (13+6+11+7+3+17) + the second pass of the first four
+        # (13+6+11+7) = 94 — every template's events PLUS the ONE
+        # profile_bound declaration per run (Task 6, demo修: the
+        # binding is stated by the source). The template shapes keep
+        # their v0.0.11 law (T1 walks design/implement/verify as
         # stage_marker plan_tasks, T3 states design/implement + a child
         # worker observes verify as failed, T4 states design, T6 states
-        # the rework loop — verify x3 — the declared phases are OBSERVED
-        # facts, not interpretation records).
-        assert walked == 84, f"corpus event count drifted: {walked}"
+        # the rework loop — verify x3 — the declared phases are
+        # OBSERVED facts, not interpretation records).
+        assert walked == 94, f"corpus event count drifted: {walked}"
         # the generated corpus file is the provenance source: every raw
         # row's payload re-reads VERBATIM from it (never rewritten).
         corpus = json.loads(Path(out["corpus"]).read_text(encoding="utf-8"))
@@ -186,7 +189,9 @@ def test_reimport_same_dataset_all_duplicate_zero_change(tmp_path):
     second = demo.seed(tmp_path / "data", seed_value=42, count=10)
     assert second["ingest"]["accepted"] == 0
     assert second["ingest"]["rejected"] == 0
-    assert second["ingest"]["duplicate"] == 84
+    # 94 = 84 corpus events + the 10 per-run profile_bound declarations
+    # (Task 6) — deterministic ids land all-duplicate on replay.
+    assert second["ingest"]["duplicate"] == 94
     assert seed_stats(second["store"]) == stats1
 
 
@@ -312,6 +317,47 @@ def test_every_run_binds_the_declared_profile(tmp_path):
         d1 = run_detail(s, run_ids[0])
         assert d1["steps"]["graph"]["nodes"] == \
             [dict(r) for r in prof.workflow.nodes]
+    finally:
+        s.close()
+
+
+def test_demo_seed_binds_every_run_so_the_list_is_not_dark(tmp_path):
+    """Task 6 (demo修, Roy 12/13): the demo corpus is a LEGITIMATE
+    showcase — the generator DECLARES the binding (every run renders
+    from the installed declaration), so the seeded runs are BOUND and
+    the 全遮 read plane lists them all, each carrying its own
+    profile_id. The iron law points the OTHER way: a profile-less run
+    never gets a bind — the demo's runs all HAVE the declaration (its
+    meta.id), so stating the bind is honest, never fabrication. The
+    binding must ride through the ONE door as a canonical
+    profile_bound event (source-declared), never a store-level write."""
+    out = demo.seed(tmp_path / "data", seed_value=42, count=10)
+    s = Store(out["store"])
+    try:
+        # the binding faces: EVERY demo run is bound to the declaration.
+        bound = s.bound_run_ids()
+        assert bound, "demo runs unbound — 全遮 hides the showcase"
+        assert set(bound) == set(s.run_ids()), \
+            "every demo run carries the declared profile"
+        for run_id in bound:
+            assert s.profile_bound_for(run_id) == demo.DEMO_PROFILE_ID
+        # the read plane (GET /api/v1/runs): the list is ALIVE — every
+        # bound run comes back, each with its OWN profile_id.
+        page = list_runs_page(s)
+        items = page["items"]
+        assert items, "run list is dark — the showcase is dead"
+        assert {it["run_id"] for it in items} == set(bound)
+        for it in items:
+            assert it["profile_id"] == demo.DEMO_PROFILE_ID
+        # source-declared, never store-fabricated: each run's canonical
+        # stream (through the ONE door) carries EXACTLY ONE
+        # profile_bound event naming the declaration's meta.id.
+        for run_id in s.run_ids():
+            binds = [e for e in s.canonical_by_run(run_id)
+                     if e["kind"] == "profile_bound"]
+            assert len(binds) == 1, run_id
+            assert binds[0]["payload"]["profile_id"] == demo.DEMO_PROFILE_ID
+            assert binds[0]["trace"]["run_id"] == run_id
     finally:
         s.close()
 
