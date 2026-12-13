@@ -70,6 +70,17 @@ def test_accepted_profile_bound_records_binding_first_wins(store):
     assert store.profile_bound_for("run-x") == "profile-one"
 
 
+def test_worker_profile_bound_binds_worker_not_run(store):
+    # Task 4: a profile_bound WITH trace.worker_id binds that WORKER to the
+    # inner profile (record_worker_binding) — and writes NO run binding.
+    ev = _pb_event("run-w", "inner-prof")
+    ev["trace"]["worker_id"] = "w1"
+    body = _ingest(store, [ev])
+    assert body["results"][0]["disposition"] == "accepted"
+    assert store.inner_profile_for("w1") == "inner-prof"
+    assert store.profile_bound_for("run-w") is None  # no run binding
+
+
 def test_profile_bound_missing_profile_id_records_no_binding(store):
     # C1 fix (controller ruling, round 1): a contract-violating
     # profile_bound whose payload is MISSING profile_id (openapi

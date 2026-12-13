@@ -208,7 +208,15 @@ def ingest_events(store: Store, batch: dict, *,
             if ev["kind"] == "profile_bound":
                 pid = ev["payload"].get("profile_id")
                 if pid is not None:
-                    store.record_profile_binding(ev["trace"]["run_id"], pid)
+                    # Task 4 (route by worker presence): a profile_bound
+                    # carrying trace.worker_id binds that WORKER to an inner
+                    # profile; WITHOUT it, it binds the run (the demo corpus
+                    # path is unchanged — root events carry no worker_id).
+                    wid = ev["trace"].get("worker_id")
+                    if wid is not None:
+                        store.record_worker_binding(wid, pid)
+                    else:
+                        store.record_profile_binding(ev["trace"]["run_id"], pid)
     for ref in sorted(set(twins_by_ref) - referenced):   # zero-event receipts
         store.write_raw(twins_by_ref[ref])               # (system rows etc.)
     return 200, {"results": results}
