@@ -1,8 +1,24 @@
 # Changelog
 
-All versions ship as local annotated tags on branch history (no remote);
-detail per blade lives in `docs/ROADMAP.md` and
-`docs/superpowers/plans/*-ledger.md`.
+All versions ship as annotated tags on the branch history (pushed to
+`roychshao/Argus`); per-blade detail lives in [`docs/ROADMAP.md`](docs/ROADMAP.md).
+
+## v0.0.11 — collector 重組＋repo 清理＋client skill 入 repo — 2026-12-13
+
+- **collector 重組（Route B）**：全砍挖空的 Hermes live collector 以 standalone
+  最小版重組進 `collector/hermes/`（8 observer hooks → CanonicalEvent →
+  `POST /ingest`；stdlib-only、不 import `argus`，host 端免裝 Argus）。其他
+  runtime collector 當 sibling 目錄留位。
+- **client skill 入 repo**：`skills/argus-profile-forge/`（forge＋匯入 profile）。
+- **README 重寫**：新增 Docker 啟動 backend+dashboard、各 runtime 裝 collector
+  plugin（目前只有 hermes）、client 端裝 skill＋匯入 profile 三節。
+- **清理**：砍 SDD 過程文件 `docs/superpowers/`（35 plans＋15 specs；結論已於
+  vault／本 CHANGELOG／ROADMAP 記錄）＋過時 `docs/collector-install.md`
+  （引用已砍舊 collector 檔、新 README 已涵蓋安裝）。
+- backend API 版本不變（`0.0.10.3`）——bump 會動 `/api/v1/instance` → golden
+  digest（紅線，待 Roy 簽核＋全 harness re-pin 才跳）。
+- 驗證：全套 413 passed/0F、`hermes plugins validate`＋`doctor collector/hermes/`
+  綠（8 hooks registered）、E2E 真跑通（事件落地＋`/api/v1/runs` 可查）。
 
 ## v0.0.10.2 — 誠實性插版（Stage-0 honesty blade）— 2026-12-10
 
