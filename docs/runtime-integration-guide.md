@@ -258,9 +258,8 @@ collector 內部異常：宿主零傳播（測試注入八鉤子各炸一次）�
 
 ### T4 收尾追加（12/02）：分發、檔次、對帳面與實測延遲
 
-- **分發 runbook 已在檔**：`docs/collector-install.md`（安裝步驟、env 設定面、
-  GX10 驗證清單、cron 排程匯入 **DEPRECATED** 宣告＋一次性 onboarding
-  回填保留、day-1 conflict 浪潮與 fact-sig 邊界表）。
+- **分發安裝說明**：已收進 `README.md`（各 runtime 安裝節＋Docker 節）；原
+  `docs/collector-install.md` runbook 已於 v0.0.11 清理自 repo 移除。
 - **隱私檔次 seam**：`collector/skeleton.py`。`CollectorConfig.tier`
   （env `ARGUS_COLLECTOR_TIER`，per-profile）＝ `full`（預設）|
   `skeleton`；mapper 與 reconciler **兩臂同一轉換**（否則跨臂 fact-sig

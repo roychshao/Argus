@@ -117,8 +117,8 @@ Status：**NOT RUN**（0/6）— 全項待 Roy host 執行；本清單即交付�
 
 ## v0.0.5 後續驗證清單（產出未執行 — Docker/GX10 NOT RUN by directive）
 
-collector plugin 為 Hermes 側安裝物（repo 內 `collector/`）；後端本體
-Dockerfile/compose 本版**零改動**。完整安裝步驟見 `docs/collector-install.md`；
+collector plugin 為 Hermes 側安裝物（repo 內 `collector/hermes/`）；後端本體
+Dockerfile/compose 本版**零改動**。完整安裝步驟見 `README.md`（Docker／各 runtime 安裝節）；
 本節是 GX10／沙箱 Hermes 首跑的核對面。**wal 確認掛第一項**（design §1
 12/02 錨定修正：沙箱自證目標 journal=delete 已證游標等價，wal 假設僅
 GX10 待確認）。
@@ -187,7 +187,7 @@ diff（collector 範圍性解除見設計 §7）。本節收只有真機才能�
 1. **舊庫重放取回 artifact（頭號項）**：拿一個 **v0.0.6 时代的 argus.db**
    （含寫入工具的 run）直接啟動 v0.0.7 映像 → 該 run 的檔案軌道出
    「寫入工具呼叫、未觀察到檔案事件」的 write-calls-silent 提示（含
-   「以同 dataset-id 重跑可得」語）；依 `docs/collector-install.md` §3.1
+   「以同 dataset-id 重跑可得」語）；
    以**同一 dataset-id** 重跑 importer → `rejected=0`、既有事件零改寫、
    artifact 尾附，重新整理後軌道轉 data 態。（FB-07-1 修正：伺服器
    標籤不代理庫 Era——舊「本庫尚無檔案證據」arm 已退場。）
