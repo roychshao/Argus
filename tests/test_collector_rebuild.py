@@ -21,10 +21,10 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from collector.config import CollectorConfig
-from collector.entry import HOOK_NAMES, Collector, register
-from collector.mapper import CollectorMapper, derive_run_id
-from collector.u7 import new_event_id
+from collector.hermes.config import CollectorConfig
+from collector.hermes.entry import HOOK_NAMES, Collector, register
+from collector.hermes.mapper import CollectorMapper, derive_run_id
+from collector.hermes.u7 import new_event_id
 from argus.events import CanonicalEvent
 
 _UUID7 = re.compile(
@@ -211,17 +211,17 @@ def test_pump_drops_on_non_retryable_4xx(monkeypatch):
 
 # ------------------------------------------------------------- manifest shape
 def test_plugin_manifest_shape():
-    manifest = yaml.safe_load((ROOT / "collector" / "plugin.yaml").read_text())
+    manifest = yaml.safe_load((ROOT / "collector" / "hermes" / "plugin.yaml").read_text())
     assert manifest["name"] == "argus-collector"
     assert manifest["manifest_version"] == 2
     assert manifest["python_dependencies"] == []  # stdlib-only declaration
     assert set(manifest["provides_hooks"]) == set(HOOK_NAMES)
 
 
-def test_register_exposed_at_package_level():
-    import collector
-    assert hasattr(collector, "register")
-    assert callable(collector.register)
+def test_register_exposed_at_plugin_package_level():
+    import collector.hermes
+    assert hasattr(collector.hermes, "register")
+    assert callable(collector.hermes.register)
 
 
 def test_register_binds_every_hook():

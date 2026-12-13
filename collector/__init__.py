@@ -1,10 +1,10 @@
-"""argus-collector — Hermes native plugin (minimal rebuild, 2026-12-12).
+"""Argus runtime collectors — one standalone plugin package per runtime.
 
-``register(ctx)`` is re-exported here at PACKAGE level: the native-plugin
-guide is explicit that keeping register only in a submodule is a load-time
-ImportError that no import test of your own catches. Side effects (hook
-registration, the push thread) happen inside register(ctx), never at import.
+Each subdirectory (``hermes/`` today; more runtimes land later as siblings)
+is a self-contained Hermes native plugin: ``plugin.yaml`` + ``__init__``
+exposing ``register(ctx)`` + stdlib-only modules that map that runtime's
+observer hooks to Argus CanonicalEvents and POST them to the backend
+``/ingest``. This top-level package is only a namespace marker — the
+installable plugin is the runtime subdirectory you copy into
+``~/.hermes/plugins/`` (see README → Installing a runtime collector).
 """
-from .entry import register
-
-__all__ = ["register"]
