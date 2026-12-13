@@ -107,18 +107,6 @@ def _str_or_none(value):
     return value if isinstance(value, str) and value else None
 
 
-def derive_run_id(session_id: str, parents: dict) -> str:
-    """Walk child->parent to the root session id (cycle-guarded seen-set)."""
-    cur, seen = str(session_id), set()
-    while cur in parents and cur not in seen:
-        seen.add(cur)
-        nxt = parents[cur]
-        if nxt is None:
-            break
-        cur = str(nxt)
-    return cur
-
-
 def _safe(hook: str) -> str:
     return "".join(c if c.isalnum() or c == "_" else "_" for c in str(hook))
 
@@ -128,39 +116,49 @@ class CollectorMapper:
 
     def __init__(self, config=None):
         self.config = config
-        self._parents: dict = {}   # child session -> parent session
-        self._seq: dict = {}       # run_id -> next seq
+        self._parents: dict = {}     # child session -> parent session
+        self._seq: dict = {}         # run_id -> next seq
+        self._current_run: dict = {}  # session -> declared run_id. Root: minted
+        #   on `import-profile`. Child: inherited from the parent's current run
+        #   at spawn time (the spawn-time pin). Absent = undeclared -> drop.
+        self._start_info: dict = {}  # session -> {title, model} cached at start
         self._lock = threading.Lock()
 
-    def run_id_for(self, session_id: str) -> str:
-        return derive_run_id(str(session_id), self._parents)
+    def run_id_for(self, session_id: str):
+        """The session's CURRENT run — the UUIDv7 a root import minted, or the
+        spawn-time pin a child inherited. None = undeclared (events drop)."""
+        return self._current_run.get(str(session_id))
 
     def is_child(self, session_id: str) -> bool:
         return str(session_id) in self._parents
 
-    def map_hook(self, hook: str, **kwargs):
+    def map_hook(self, hook, **kwargs):
         """Pure-in/pure-out; raises ValueError on un-rootable payloads.
-        Unknown hooks -> [] (forward compat, docs: fields are additive)."""
+        Unknown hooks -> [] (forward compat, docs: fields are additive).
+        An event with no declared run drops (None) — the iron law."""
         with self._lock:
             handler = getattr(self, f"_{_safe(hook)}", None)
             if handler is None:
                 return []
-            return handler(kwargs)
+            return [e for e in handler(kwargs) if e is not None]
 
     # -------------------------------------------------- session lifecycle
     def _on_session_start(self, kw):
         sid = self._sid(kw)
-        if self.is_child(sid):
-            return []  # child identity owned by subagent_start
-        return [self._event("run_started", "on_session_start", sid, kw,
-                            payload={"title": _str_or_none(kw.get("title")),
-                                     "model": _str_or_none(
-                                         kw.get("model") or kw.get("response_model"))})]
+        # Nothing auto-starts: a run exists only when an import declares it.
+        # Cache the session's title/model so the declaring import can stamp
+        # run_started with them.
+        self._start_info[sid] = {
+            "title": _str_or_none(kw.get("title")),
+            "model": _str_or_none(kw.get("model") or kw.get("response_model"))}
+        return []
 
     def _on_session_end(self, kw):
         sid = self._sid(kw)
         if self.is_child(sid):
             return []  # worker_status is the subagent_stop fact
+        if self.run_id_for(sid) is None:
+            return []  # no declared run -> nothing to close
         reason = _str_or_none(kw.get("reason"))
         return [self._event("run_status", "on_session_end", sid, kw,
                             payload={"status": self._end_status(kw, reason),
@@ -192,15 +190,31 @@ class CollectorMapper:
             raise ValueError("pre_tool_call without tool_name (contract-required "
                              "payload 'name' is never fabricated)")
         args = _json_args(kw.get("args"))
+        pid = self._profile_bound_from_args(args)
+        # An import on a ROOT session DECLARES a new run: mint a UUIDv7 run_id,
+        # emit run_started (from the cached session-start info) + the observed
+        # tool_call + profile_bound. Each import = one task = one run.
+        if pid is not None and not self.is_child(sid):
+            self._current_run[sid] = new_event_id()
+            info = self._start_info.get(sid, {})
+            return [
+                self._event("run_started", "pre_tool_call", sid, kw,
+                            payload={"title": info.get("title"),
+                                     "model": info.get("model")}),
+                self._event("tool_call", "pre_tool_call", sid, kw,
+                            payload={"name": name,
+                                     "args_excerpt": _excerpt(args, _ARGS_EXCERPT_LEN)
+                                     if args else None}),
+                self._event("profile_bound", "pre_tool_call", sid, kw,
+                            payload={"profile_id": pid}),
+            ]
+        # Normal path: the observed tool_call (+ profile_bound when a CHILD
+        # session imports — that binds the worker, never mints a run). _event
+        # drops (None) when no run is declared, so map_hook filters it out.
         out = [self._event("tool_call", "pre_tool_call", sid, kw,
                            payload={"name": name,
                                     "args_excerpt": _excerpt(args, _ARGS_EXCERPT_LEN)
                                     if args else None})]
-        # Task 5 (路 A): when the args parse as an `argus import-profile <f>`
-        # invocation (any documented grammar) AND the file carries a real
-        # meta.id, an ADDITIONAL profile_bound event binds the run. Any
-        # defect → no bind event (iron law: never fabricate).
-        pid = self._profile_bound_from_args(args)
         if pid is not None:
             out.append(self._event("profile_bound", "pre_tool_call", sid, kw,
                                    payload={"profile_id": pid}))
@@ -249,6 +263,11 @@ class CollectorMapper:
         if not child or not parent:
             raise ValueError("subagent_start without parent/child session ids")
         self._parents.setdefault(str(child), str(parent))
+        # Spawn-time pin: the child rides the run its parent is in RIGHT NOW.
+        # A later parent re-import does not drag an already-spawned worker along.
+        pin = self._current_run.get(str(parent))
+        if pin is not None:
+            self._current_run[str(child)] = pin
         return [self._event("worker_spawned", "subagent_start", str(child), kw,
                             payload={"goal_excerpt": _excerpt(kw.get("child_goal"), _GOAL_CAP)
                                      if kw.get("child_goal") else None,
@@ -287,8 +306,12 @@ class CollectorMapper:
         return "unknown"  # never a defaulted done
 
     def _event(self, kind, hook, session_id, kw, payload,
-               worker=None, parent_worker=None) -> dict:
+               worker=None, parent_worker=None):
         run_id = self.run_id_for(session_id)
+        if run_id is None:
+            # No declared run for this session (undeclared, or a worker whose
+            # parent had no run at spawn) — drop. Iron law: never fabricate.
+            return None
         seq = self._seq.get(run_id, 0)
         self._seq[run_id] = seq + 1
         event_id = new_event_id()
@@ -301,7 +324,9 @@ class CollectorMapper:
         trace = {"run_id": run_id}
         if worker is not None:
             trace["worker_id"] = worker
-        elif kind not in ("run_started", "run_status"):
+        elif self.is_child(session_id):
+            # Child sessions self-identify as the worker; root events carry no
+            # worker_id (they ARE the run's main face).
             trace["worker_id"] = session_id
         if parent_worker is None and self.is_child(session_id):
             parent_worker = str(self._parents[str(session_id)])

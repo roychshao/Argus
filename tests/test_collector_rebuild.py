@@ -23,7 +23,7 @@ if str(ROOT) not in sys.path:
 
 from collector.hermes.config import CollectorConfig
 from collector.hermes.entry import HOOK_NAMES, Collector, register
-from collector.hermes.mapper import CollectorMapper, derive_run_id
+from collector.hermes.mapper import CollectorMapper
 from collector.hermes.u7 import new_event_id
 from argus.events import CanonicalEvent
 
@@ -39,6 +39,18 @@ def _valid(ev):
     return ev
 
 
+def _declared(tmp_path, sid="s", pid="prof-1"):
+    """A mapper with a run DECLARED on `sid` (via a root import) — events on
+    `sid` are then recorded instead of dropped. Fresh mapper + minted run."""
+    p = tmp_path / f"{pid}.toml"
+    p.write_text(f'[meta]\nid = "{pid}"\nname = "P"\n')
+    m = CollectorMapper(CollectorConfig())
+    m.map_hook("on_session_start", session_id=sid, model="gpt")
+    m.map_hook("pre_tool_call", session_id=sid, tool_name="terminal",
+                args=f"argus import-profile {p}")
+    return m
+
+
 # ------------------------------------------------------------- vendored minter
 def test_uuidv7_is_monotonic_and_wellformed():
     ids = [new_event_id() for _ in range(200)]
@@ -47,15 +59,27 @@ def test_uuidv7_is_monotonic_and_wellformed():
 
 
 # ---------------------------------------------------------- session lifecycle
-def test_session_start_is_run_started():
+def test_run_started_carries_the_cached_model(tmp_path):
+    # on_session_start no longer emits; the declaring import stamps run_started
+    # with the title/model cached at session start.
+    p = tmp_path / "p.toml"
+    p.write_text('[meta]\nid = "prof-1"\n')
     m = CollectorMapper(CollectorConfig())
-    ev = _valid(m.map_hook("on_session_start", session_id="s1", model="gpt")[0])
-    assert ev["kind"] == "run_started"
-    assert ev["payload"]["model"] == "gpt"
+    m.map_hook("on_session_start", session_id="s1", model="gpt")
+    evs = m.map_hook("pre_tool_call", session_id="s1", tool_name="terminal",
+                     args=f"argus import-profile {p}")
+    started = next(e for e in evs if e["kind"] == "run_started")
+    assert _valid(started)["payload"]["model"] == "gpt"
 
 
-def test_session_end_status_never_defaulted_done():
+def test_session_end_status_never_defaulted_done(tmp_path):
     m = CollectorMapper(CollectorConfig())
+    for i, sid in enumerate(["a", "b", "c", "d", "e"]):
+        p = tmp_path / f"{sid}.toml"
+        p.write_text(f'[meta]\nid = "prof-{i}"\n')
+        m.map_hook("on_session_start", session_id=sid, model="gpt")
+        m.map_hook("pre_tool_call", session_id=sid, tool_name="terminal",
+                    args=f"argus import-profile {p}")
     assert m.map_hook("on_session_end", session_id="a", completed=True)[0]["payload"]["status"] == "done"
     assert m.map_hook("on_session_end", session_id="b", interrupted=True)[0]["payload"]["status"] == "interrupted"
     assert m.map_hook("on_session_end", session_id="c", reason="cli_close")[0]["payload"]["status"] == "done"
@@ -71,8 +95,8 @@ def test_child_session_emits_no_run_events():
 
 
 # ------------------------------------------------------------------ turn face
-def test_post_llm_call_emits_user_and_assistant_messages():
-    m = CollectorMapper(CollectorConfig())
+def test_post_llm_call_emits_user_and_assistant_messages(tmp_path):
+    m = _declared(tmp_path, "s")
     evs = m.map_hook("post_llm_call", session_id="s", user_message="hi",
                      assistant_response="yo")
     assert len(evs) == 2
@@ -81,8 +105,8 @@ def test_post_llm_call_emits_user_and_assistant_messages():
         _valid(e)
 
 
-def test_post_llm_call_omits_empty_side():
-    m = CollectorMapper(CollectorConfig())
+def test_post_llm_call_omits_empty_side(tmp_path):
+    m = _declared(tmp_path, "s")
     evs = m.map_hook("post_llm_call", session_id="s", user_message="hi")
     assert len(evs) == 1 and evs[0]["payload"]["role"] == "user"
 
@@ -94,8 +118,8 @@ def test_pre_tool_call_requires_name():
         m.map_hook("pre_tool_call", session_id="s")  # no tool_name
 
 
-def test_tool_result_ok_is_tristate():
-    m = CollectorMapper(CollectorConfig())
+def test_tool_result_ok_is_tristate(tmp_path):
+    m = _declared(tmp_path, "s")
     assert m.map_hook("post_tool_call", session_id="s", tool_name="t", status="ok")[0]["payload"]["ok"] is True
     assert m.map_hook("post_tool_call", session_id="s", tool_name="t", status="error")[0]["payload"]["ok"] is False
     blocked = m.map_hook("post_tool_call", session_id="s", tool_name="t", status="blocked")[0]
@@ -103,48 +127,62 @@ def test_tool_result_ok_is_tristate():
 
 
 # -------------------------------------------------------------- subagent face
-def test_subagent_fk_walks_to_root_run_id():
+def test_child_rides_the_parent_declared_run(tmp_path):
+    # spawn-time pin: a child rides the run its parent is in; it does NOT mint
+    # its own, and self-identifies as the worker.
+    p = tmp_path / "p.toml"
+    p.write_text('[meta]\nid = "prof-1"\n')
     m = CollectorMapper(CollectorConfig())
-    m.map_hook("subagent_start", parent_session_id="root", child_session_id="mid", child_goal="g")
-    m.map_hook("subagent_start", parent_session_id="mid", child_session_id="leaf", child_goal="g")
-    # leaf's run_id must resolve to the ROOT through the FK chain
-    ev = _valid(m.map_hook("pre_tool_call", session_id="leaf", tool_name="t")[0])
-    assert ev["trace"]["run_id"] == "root"
-    assert ev["trace"]["worker_id"] == "leaf"
+    m.map_hook("on_session_start", session_id="root", model="gpt")
+    imp = m.map_hook("pre_tool_call", session_id="root", tool_name="terminal",
+                     args=f"argus import-profile {p}")
+    root_run = next(e for e in imp if e["kind"] == "profile_bound")["trace"]["run_id"]
+    m.map_hook("subagent_start", parent_session_id="root",
+               child_session_id="mid", child_goal="g")
+    ev = _valid(m.map_hook("post_tool_call", session_id="mid", tool_name="t",
+                           status="ok")[0])
+    assert ev["trace"]["run_id"] == root_run
+    assert ev["trace"]["worker_id"] == "mid"
 
 
-def test_subagent_stop_maps_status():
+def test_subagent_stop_maps_status(tmp_path):
+    p = tmp_path / "p.toml"
+    p.write_text('[meta]\nid = "prof-1"\n')
     m = CollectorMapper(CollectorConfig())
+    m.map_hook("on_session_start", session_id="p", model="gpt")
+    m.map_hook("pre_tool_call", session_id="p", tool_name="terminal",
+                args=f"argus import-profile {p}")
+    m.map_hook("subagent_start", parent_session_id="p",
+               child_session_id="c", child_goal="g")
     ev = m.map_hook("subagent_stop", parent_session_id="p", child_session_id="c",
                     child_status="completed")[0]
     assert ev["kind"] == "worker_status" and ev["payload"]["status"] == "done"
 
 
-def test_derive_run_id_cycle_guard():
-    parents = {"a": "b", "b": "a"}  # pathological cycle
-    assert derive_run_id("a", parents) in ("a", "b")  # terminates, no hang
-
-
-# ------------------------------------------------- profile binding (Task 5)
-def test_pre_tool_call_import_profile_emits_profile_bound(tmp_path):
-    # (a) the brief's Step 1 case (a): a valid profile TOML referenced by
-    # `argus import-profile <file>` → the returned list includes an
-    # ADDITIONAL profile_bound event carrying the file's meta.id.
+# ------------------------------------------------- profile binding (run declare)
+def test_pre_tool_call_import_profile_mints_run_and_binds(tmp_path):
+    # (a) a valid profile TOML referenced by `argus import-profile <file>`
+    # DECLARES a new run: run_started + tool_call + profile_bound, and the
+    # run_id is a MINTED uuid7 — never the session id.
     p = tmp_path / "p.toml"
     p.write_text('[meta]\nid = "prof-1"\n')
     m = CollectorMapper(CollectorConfig())
+    m.map_hook("on_session_start", session_id="s", model="gpt")
     evs = m.map_hook("pre_tool_call", session_id="s", tool_name="terminal",
                      args=f"argus import-profile {p}")
-    assert [e["kind"] for e in evs] == ["tool_call", "profile_bound"]
-    bound = _valid(evs[1])
+    kinds = [e["kind"] for e in evs]
+    assert "run_started" in kinds and "tool_call" in kinds and "profile_bound" in kinds
+    bound = _valid(next(e for e in evs if e["kind"] == "profile_bound"))
     assert bound["payload"]["profile_id"] == "prof-1"
-    assert bound["trace"]["run_id"] == "s"
+    assert _UUID7.match(bound["trace"]["run_id"])
+    assert bound["trace"]["run_id"] != "s"
 
 
 def test_pre_tool_call_missing_or_invalid_profile_file_emits_no_bind(tmp_path):
     # (b) missing/invalid file → NO profile_bound (only the normal tool_call);
     # absence means the source never said — never fabricate a profile_id.
-    m = CollectorMapper(CollectorConfig())
+    # (The session already has a declared run, so the tool_call records.)
+    m = _declared(tmp_path, "s")
     missing = tmp_path / "nope.toml"
     evs = m.map_hook("pre_tool_call", session_id="s", tool_name="terminal",
                      args=f"argus import-profile {missing}")
@@ -161,9 +199,9 @@ def test_pre_tool_call_missing_or_invalid_profile_file_emits_no_bind(tmp_path):
     assert [e["kind"] for e in evs] == ["tool_call"]
 
 
-def test_pre_tool_call_non_import_command_emits_only_tool_call():
+def test_pre_tool_call_non_import_command_emits_only_tool_call(tmp_path):
     # (c) a non-import command (e.g. ls) → only tool_call.
-    m = CollectorMapper(CollectorConfig())
+    m = _declared(tmp_path, "s")
     for args in ("ls -la", "cat /x/p.toml", "argus serve"):
         evs = m.map_hook("pre_tool_call", session_id="s", tool_name="terminal",
                          args=args)
@@ -174,16 +212,21 @@ def test_pre_tool_call_bare_and_module_grammars_bind(tmp_path):
     # the other two documented grammars: bare `argus <f>` and
     # `python -m argus.backend.profile_files <f>` (argus console script ==
     # profile_files:main, which strips the optional import-profile token).
+    # Each root import DECLARES a run (mints a uuid7 run_id) + binds.
     p = tmp_path / "p.toml"
     p.write_text('[meta]\nid = "prof-2"\n')
     m = CollectorMapper(CollectorConfig())
+    m.map_hook("on_session_start", session_id="s", model="gpt")
     for args in (f"argus {p}",
                  f"python -m argus.backend.profile_files {p}",
                  {"command": f"argus import-profile {p}"}):
         evs = m.map_hook("pre_tool_call", session_id="s", tool_name="terminal",
                          args=args)
-        assert [e["kind"] for e in evs] == ["tool_call", "profile_bound"]
-        assert evs[1]["payload"]["profile_id"] == "prof-2"
+        kinds = [e["kind"] for e in evs]
+        assert "run_started" in kinds and "profile_bound" in kinds
+        bound = next(e for e in evs if e["kind"] == "profile_bound")
+        assert bound["payload"]["profile_id"] == "prof-2"
+        assert _UUID7.match(bound["trace"]["run_id"])
 
 
 # ------------------------------------------------------------- unrootable -> raise
