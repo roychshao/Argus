@@ -181,6 +181,12 @@ _DDL = (
     """,
     "CREATE INDEX IF NOT EXISTS manifest_lookup ON import_manifest"
     " (dataset_id, native_key)",
+    """
+    CREATE TABLE IF NOT EXISTS run_profile_bind (
+        run_id     TEXT PRIMARY KEY,
+        profile_id TEXT NOT NULL
+    )
+    """,
 )
 
 
@@ -493,6 +499,46 @@ class Store:
         rows = self._read(
             "SELECT run_id, MIN(occurred_at) FROM canonical GROUP BY run_id")
         return {row[0]: row[1] for row in rows}
+
+    # --------------------------------------------- profile binding (T2)
+
+    def record_profile_binding(self, run_id: str, profile_id: str) -> None:
+        """First-wins: a run binds at most one Profile (binding law).
+
+        INSERT OR IGNORE is the whole mechanism: a second, DIFFERENT
+        binding for the same run is accepted silently and never applied —
+        the first arrival stays. Re-runnable by construction, so the
+        busy-retry premise holds. The store keeps its red line: this is
+        an append-shaped write; no in-place rewrite path exists."""
+        def op():
+            with self._lock:
+                self._con.execute(
+                    "INSERT OR IGNORE INTO run_profile_bind (run_id,"
+                    " profile_id) VALUES (?, ?)",
+                    (run_id, profile_id),
+                )
+                self._con.commit()
+        self._retry_on_busy(op)
+
+    def bound_run_ids(self) -> list[str]:
+        """Runs that carry a binding, in the SAME order as run_ids():
+        MIN(occurred_at) of the run's canonical events, run_id tiebreak.
+        The join with canonical supplies that ordering key — a binding
+        row carries no timestamp of its own."""
+        rows = self._read(
+            "SELECT c.run_id FROM canonical c"
+            " JOIN run_profile_bind b ON b.run_id = c.run_id"
+            " GROUP BY c.run_id"
+            " ORDER BY MIN(c.occurred_at) ASC, c.run_id ASC")
+        return [r[0] for r in rows]
+
+    def profile_bound_for(self, run_id: str) -> str | None:
+        """The Profile id this run bound, or None — absence means the
+        source never said (iron law); no value is ever fabricated."""
+        rows = self._read(
+            "SELECT profile_id FROM run_profile_bind WHERE run_id = ?",
+            (run_id,))
+        return rows[0][0] if rows else None
 
     # --------------------------------------------------- interpretation store
 

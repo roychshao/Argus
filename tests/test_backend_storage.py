@@ -235,6 +235,59 @@ def test_run_ids_deterministic_order(store):
     assert store.run_ids() == ["run-b", "run-a", "run-z"]
 
 
+# ------------------------------------------ profile binding (run_profile_bind)
+
+def test_record_profile_binding_then_profile_bound_for(store):
+    # (a) the write face records, the read face answers — verbatim contract
+    store.record_profile_binding("run-p1", "01909b9c-0000-7000-8000-000000000001")
+    assert store.profile_bound_for("run-p1") == \
+        "01909b9c-0000-7000-8000-000000000001"
+    # iron law: absence means the source never said — an unbound run reads
+    # None, never a fabricated value
+    assert store.profile_bound_for("run-never-bound") is None
+
+
+def test_profile_binding_first_wins_and_source_has_no_update_or_delete(store):
+    # (b) first-wins binding law: a second, DIFFERENT binding for the same
+    # run is accepted (no error) but never applied — the FIRST stays.
+    store.record_profile_binding("run-p2", "profile-first")
+    store.record_profile_binding("run-p2", "profile-second")
+    assert store.profile_bound_for("run-p2") == "profile-first"
+    # red line, re-pinned here at the binding face: the module source must
+    # still contain no "UPDATE " / "DELETE FROM" — the write is INSERT OR
+    # IGNORE only (the global pin lives in test_store_module_has_no_
+    # update_or_delete; this one rides the new code path specifically).
+    import inspect
+    from argus.backend import storage
+    text = inspect.getsource(storage).upper()
+    assert "UPDATE " not in text
+    assert "DELETE FROM" not in text
+
+
+def test_bound_run_ids_only_bound_runs_same_order_as_run_ids(store):
+    # (c) bound_run_ids(): only bound runs, same MIN(occurred_at)/run_id
+    # order as run_ids(). run-b starts first, run-a second, run-z ties with
+    # run-a -> run_id tiebreak (same shape as test_run_ids_deterministic_order).
+    store.put_canonical(canonical_event(
+        "0190f000-0000-7000-8000-000000000001", run_id="run-b", seq=1,
+        occurred_at="2026-01-01T00:00:00Z"))
+    store.put_canonical(canonical_event(
+        "0190f000-0000-7000-8000-000000000002", run_id="run-a", seq=1,
+        occurred_at="2026-01-02T00:00:00Z"))
+    store.put_canonical(canonical_event(
+        "0190f000-0000-7000-8000-000000000003", run_id="run-z", seq=1,
+        occurred_at="2026-01-02T00:00:00Z"))
+    assert store.run_ids() == ["run-b", "run-a", "run-z"]
+    # bind run-z and run-b; run-a stays unbound
+    store.record_profile_binding("run-z", "profile-z")
+    store.record_profile_binding("run-b", "profile-b")
+    # only bound runs, and the relative order of run_ids() is preserved
+    assert store.bound_run_ids() == ["run-b", "run-z"]
+    assert store.profile_bound_for("run-a") is None
+    assert store.profile_bound_for("run-b") == "profile-b"
+    assert store.profile_bound_for("run-z") == "profile-z"
+
+
 # ------------------------------------------------------ interpretation
 
 def test_interpretation_append_and_latest(store):
