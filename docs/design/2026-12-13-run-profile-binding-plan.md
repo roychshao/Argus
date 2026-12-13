@@ -8,7 +8,7 @@
 
 **Tech Stack:** Python 3.13 (FastAPI backend, stdlib-only event contract), SQLite store, a Hermes-plugin collector, React/TypeScript frontend (read-only consumers of the new `profile_id` field).
 
-**Spec:** `docs/superpowers/specs/2026-12-13-run-profile-binding-design.md`
+**Spec:** `docs/design/2026-12-13-run-profile-binding-design.md`
 
 ## Global Constraints
 
