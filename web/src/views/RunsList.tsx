@@ -28,8 +28,8 @@ import { listProjects, listRuns, type ListRunsParams, type RunSummary } from "..
 import { useDatasourceEntries, useDatasourceTab } from "../endpointSync";
 import { fullValueTitle } from "../truncate";
 import {
-  StatusChip, CopyButton, fmtTime, ErrorPanel, RuntimeChip, Button,
-  Input, Select, Tabs, NO_DATASOURCE_TEXT,
+  StatusChip, fmtTime, ErrorPanel, RuntimeChip, Button,
+  Input, Tabs, NO_DATASOURCE_TEXT,
 } from "./shared";
 
 const PAGE_SIZE = 25;
@@ -72,7 +72,7 @@ export function fmtDuration(ms: number): string {
 /** RunSummary -> the five columns (12/12 全砍：inline fact mapping —
  *  the runRow identification model is CUT; honest fallbacks unchanged:
  *  untitled -> "Untitled", runtime split verbatim, duration server-only
- *  or null). */
+ *  or null). v0.0.13: project rides as an OPTIONAL badge under the title. */
 export function runTableCells(row: RunSummary) {
   const runtimeIds = row.runtime
     ? row.runtime.split(",").map((s) => s.trim()).filter(Boolean)
@@ -81,6 +81,7 @@ export function runTableCells(row: RunSummary) {
     runId: row.run_id,
     objective: row.title ?? "Untitled",
     hasTitle: row.title !== null && row.title !== undefined,
+    project: row.project, // v0.0.13: OPTIONAL — absent key means no project
     status: row.status,
     runtimeIds: runtimeIds && runtimeIds.length > 0 ? runtimeIds : null,
     started: row.started, // raw ISO passthrough — fmtTime is the view's job
@@ -181,27 +182,60 @@ function SkeletonRows() {
 // DISCLOSES the exact control the v0.0.4 filters used — same aria-labels,
 // same values flowing into listRuns params. `summary` is the current face
 // ("all" when nothing is picked).
-function FilterChip({ kind, summary, active, children }:
-{ kind: string; summary: string; active: boolean; children: ReactNode }) {
+function FilterChip({ kind, summary, active, children, highlight = false }:
+{ kind: string; summary: string; active: boolean; children: ReactNode; highlight?: boolean }) {
   const [open, setOpen] = useState(false);
+  const chipStyle = highlight && !active ? { borderColor: 'var(--color-accent)' } : {};
   return (
-    <span className="relative inline-flex flex-col items-start">
+    <span className="relative inline-flex flex-col items-start" style={{ overflow: "visible" }}>
       <button
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
         className={`chip${active ? " chip-active" : ""}`}
+        style={chipStyle}
         title={`${kind} filter`}
       >
         <span className="min-w-0 truncate-1">{kind}: {summary} ▾</span>
       </button>
       {open && (
-        <div className="card card-raised absolute mt-1 p-2 flex flex-col gap-1 min-w-[200px]"
-             style={{ zIndex: "var(--z-sticky)" }}>
+        <div className="card card-raised absolute right-0 mt-1 p-2 flex flex-col gap-1 min-w-[220px] border border-border shadow-lg"
+             style={{ zIndex: 9999 }}
+             onClick={() => setOpen(false)}>
           {children}
         </div>
       )}
     </span>
+  );
+}
+
+// Custom dropdown option button — matches the chip aesthetic instead of
+// using native <select> options that inherit OS styling.
+function FilterOption({ 
+  value, 
+  current, 
+  onClick,
+  label
+}: { 
+  value: string; 
+  current: string; 
+  onClick: (v: string) => void;
+  label?: string;
+}) {
+  const isSelected = value === current || (value === "" && !current);
+  const displayLabel = label || (value || "all");
+  return (
+    <button
+      type="button"
+      onClick={() => onClick(value)}
+      className={`w-full text-left px-3 py-2 rounded text-sm transition-colors ${
+        isSelected
+          ? "bg-accent text-surface"
+          : "hover:bg-surface-muted text-ink"
+      }`}
+    >
+      {displayLabel}
+    </button>
   );
 }
 
@@ -326,28 +360,55 @@ export default function RunsList({ invalidateSignal, datasourceEndpoint }:
           />
           <FilterChip kind="status" active={Boolean(filters.status)}
                       summary={filters.status || "all"}>
-            <Select
-              aria-label="status filter"
-              value={filters.status}
-              onChange={(e) => setFilters((f) => ({ ...f, status: e.target.value }))}
-            >
-              <option value="">All statuses</option>
-              <option value="done">done</option>
-              <option value="failed">failed</option>
-              <option value="running">running</option>
-              <option value="unknown">unknown</option>
-            </Select>
+            <FilterOption
+              value=""
+              current={filters.status}
+              onClick={(v) => setFilters((f) => ({ ...f, status: v }))}
+              label="All statuses"
+            />
+            <FilterOption
+              value="done"
+              current={filters.status}
+              onClick={(v) => setFilters((f) => ({ ...f, status: v }))}
+              label="done"
+            />
+            <FilterOption
+              value="failed"
+              current={filters.status}
+              onClick={(v) => setFilters((f) => ({ ...f, status: v }))}
+              label="failed"
+            />
+            <FilterOption
+              value="running"
+              current={filters.status}
+              onClick={(v) => setFilters((f) => ({ ...f, status: v }))}
+              label="running"
+            />
+            <FilterOption
+              value="unknown"
+              current={filters.status}
+              onClick={(v) => setFilters((f) => ({ ...f, status: v }))}
+              label="unknown"
+            />
           </FilterChip>
           <FilterChip kind="project" active={Boolean(filters.project)}
-                      summary={filters.project || "all"}>
-            <Select
-              aria-label="project filter"
-              value={filters.project}
-              onChange={(e) => setFilters((f) => ({ ...f, project: e.target.value }))}
-            >
-              <option value="">All projects</option>
-              {projects.map((p) => <option key={p} value={p}>{p}</option>)}
-            </Select>
+                      summary={filters.project || "all"}
+                      highlight={true}>
+            <FilterOption
+              value=""
+              current={filters.project}
+              onClick={(v) => setFilters((f) => ({ ...f, project: v }))}
+              label="All projects"
+            />
+            {projects.map((p) => (
+              <FilterOption
+                key={p}
+                value={p}
+                current={filters.project}
+                onClick={(v) => setFilters((f) => ({ ...f, project: v }))}
+                label={p}
+              />
+            ))}
           </FilterChip>
           <FilterChip kind="runtime" active={Boolean(filters.runtime)}
                       summary={filters.runtime || "all"}>
@@ -428,9 +489,16 @@ export default function RunsList({ invalidateSignal, datasourceEndpoint }:
                           title={fullValueTitle(m.hasTitle ? r.title : null)}>
                       {m.objective}
                     </span>
+                    {/* v0.0.13: project badge under the title (OPTIONAL) */}
+                    {m.project && (
+                      <div className="mt-1">
+                        <span className="chip text-xs" style={{ backgroundColor: 'var(--color-accent-soft)' }}>
+                          {m.project}
+                        </span>
+                      </div>
+                    )}
                     <div className="mt-1.5 flex items-center gap-x-2 text-xs text-ink-soft min-w-0">
                       <span className="font-mono truncate-1" title={m.runId}>{m.runId}</span>
-                      <CopyButton text={m.runId} />
                     </div>
                   </td>
                   <td data-label="Status">

@@ -47,7 +47,7 @@ import OverviewBadges from "./OverviewBadges";
 import { redactedExcerpt, redactString } from "../redact";
 import { Section } from "../components/Section";
 import {
-  StatusChip, CopyButton, fmtTime, ErrorPanel, Button, Input, Select,
+  StatusChip, fmtTime, ErrorPanel, Button, Input, Select,
   NO_DATASOURCE_TEXT,
 } from "./shared";
 
@@ -533,7 +533,6 @@ export default function RunDetail({ datasourceEndpoint, runId, invalidateSignal 
             </span>
           )}
           <span className="text-sm text-ink-soft">started {fmtTime(detail.started)}</span>
-          <CopyButton text={detail.run_id} />
         </div>
         <OverviewBadges detail={detail} />
       </header>

@@ -26,6 +26,8 @@ import RunsList from "./views/RunsList";
 import Dashboard from "./views/Dashboard";
 import RunDetail from "./views/RunDetail";
 import Datasources from "./views/Datasources";
+import ThemeSettings from "./views/ThemeSettings";
+import WorkflowDemo from "./views/WorkflowDemo";
 import { connectLive, type LiveStatus } from "./live";
 import { loadEntries, REGISTRY_EVENT } from "./registry";
 import DatasourceSwitcher from "./DatasourceSwitcher";
@@ -37,6 +39,8 @@ export function parseRoute(hash: string): { view: string; param?: string } {
   if (path.startsWith("/run/")) return { view: "run", param: decodeURIComponent(path.slice("/run/".length)) };
   if (path === "/runs") return { view: "runs" };
   if (path === "/datasources") return { view: "datasources" };
+  if (path === "/themes") return { view: "themes" };
+  if (path === "/workflow-demo") return { view: "workflow-demo" };
   return { view: "dashboard" };
 }
 
@@ -193,6 +197,7 @@ export default function App() {
       <NavLink href="#/" active={route.view === "dashboard"}>Dashboard</NavLink>
       <NavLink href="#/runs" active={route.view === "runs" || route.view === "run"}>Runs</NavLink>
       <NavLink href="#/datasources" active={route.view === "datasources"}>Datasources</NavLink>
+      <NavLink href="#/themes" active={route.view === "themes"}>Themes</NavLink>
     </>
   );
   // v0.0.6.1: the views ALSO get the active endpoint string. Any change
@@ -205,6 +210,8 @@ export default function App() {
       {route.view === "runs" && <RunsList invalidateSignal={liveTick} datasourceEndpoint={datasourceEndpoint} />}
       {route.view === "run" && <RunDetail key={route.param!} runId={route.param!} invalidateSignal={liveTick} datasourceEndpoint={datasourceEndpoint} />}
       {route.view === "datasources" && <Datasources />}
+      {route.view === "workflow-demo" && <WorkflowDemo />}
+      {route.view === "themes" && <ThemeSettings />}
     </>
   );
 

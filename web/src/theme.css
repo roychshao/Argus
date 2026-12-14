@@ -1936,7 +1936,7 @@ body {
   stroke-linejoin: round;
 }
 .wf-edge-label-pass { fill: var(--color-success); }
-.wf-edge-label-fail { fill: var(--color-warning); }
+.wf-edge-label-fail { fill: var(--color-error); }  /* Roy 12/14: Fail要用紅色 */
 
 /* node text */
 .wf-node-label {
