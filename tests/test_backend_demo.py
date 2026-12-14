@@ -1,4 +1,4 @@
-"""v0.0.11 — demo generator: PURE profile-driven corpus pins (12/12 全砍
+"""v0.0.11 — demo generator: PURE profile-driven corpus pins (12/12 full-cut
 architecture).
 
 The old-direction demo (home synthesis + import_home + methodology
@@ -13,8 +13,8 @@ architecture:
   byte-verbatim (the provenance unfolds — Review Focus 5 carry);
 - seed ALSO installs the declared profile through the E1 carrier door
   (``import_profile_file``): EVERY run's wire detail carries the declared
-  faces (profile_meta + steps.graph + steps.reserved_groups) — 「按
-  profile 定義把 workflow 呈現」; the profile TOML itself passes the
+  faces (profile_meta + steps.graph + steps.reserved_groups) — "render
+  the workflow per the profile definition"; the profile TOML itself passes the
   validate() door (v2 meta+workflow, graph + view_hints);
 - the FOUR statuses (done/failed/running/unknown) are presented via
   OBSERVATION CONDITIONS — run_status facts and their honest absence
@@ -59,7 +59,7 @@ CUT_STATS_FACES = ("by_methodology", "verification",
                     "runs_with_verification", "rework_count",
                     "avg_step_duration_ms", "failure_facets", "bottleneck")
 
-#: cut modules (12/12 全砍) — demo.py must import NONE of them.
+#: cut modules (12/12 full-cut) — demo.py must import NONE of them.
 CUT_IMPORTS = frozenset({
     "argus.backend.importer", "argus.sources", "argus.interfaces",
     "argus.runtimes", "argus.adapters", "argus.backend.normalizers",
@@ -145,7 +145,7 @@ def test_seed_imports_through_the_one_door_with_provenance(tmp_path):
         # hand-count: count=10 over SIX templates = the first cycle
         # (13+6+11+7+3+17) + the second pass of the first four
         # (13+6+11+7) = 94 — every template's events PLUS the ONE
-        # profile_bound declaration per run (Task 6, demo修: the
+        # profile_bound declaration per run (Task 6, demo fix: the
         # binding is stated by the source). The template shapes keep
         # their v0.0.11 law (T1 walks design/implement/verify as
         # stage_marker plan_tasks, T3 states design/implement + a child
@@ -265,7 +265,7 @@ def test_stats_carries_no_cut_faces(tmp_path):
 # ------------------------------------------------- the declared profile bind
 
 def test_every_run_binds_the_declared_profile(tmp_path):
-    """「按 profile 定義把 workflow 呈現」under the v0.0.12 Task 4
+    """Render the workflow per the profile definition, under the v0.0.12 Task 4
     per-run law: a run's wire detail carries the declared faces of the
     profile IT bound — profile_meta + steps.graph +
     steps.reserved_groups + the additive profile_id — projected verbatim
@@ -322,10 +322,10 @@ def test_every_run_binds_the_declared_profile(tmp_path):
 
 
 def test_demo_seed_binds_every_run_so_the_list_is_not_dark(tmp_path):
-    """Task 6 (demo修, Roy 12/13): the demo corpus is a LEGITIMATE
+    """Task 6 (demo fix, Roy 12/13): the demo corpus is a LEGITIMATE
     showcase — the generator DECLARES the binding (every run renders
     from the installed declaration), so the seeded runs are BOUND and
-    the 全遮 read plane lists them all, each carrying its own
+    the full-mask read plane lists them all, each carrying its own
     profile_id. The iron law points the OTHER way: a profile-less run
     never gets a bind — the demo's runs all HAVE the declaration (its
     meta.id), so stating the bind is honest, never fabrication. The
@@ -336,7 +336,7 @@ def test_demo_seed_binds_every_run_so_the_list_is_not_dark(tmp_path):
     try:
         # the binding faces: EVERY demo run is bound to the declaration.
         bound = s.bound_run_ids()
-        assert bound, "demo runs unbound — 全遮 hides the showcase"
+        assert bound, "demo runs unbound — full-mask hides the showcase"
         assert set(bound) == set(s.run_ids()), \
             "every demo run carries the declared profile"
         for run_id in bound:
@@ -457,7 +457,7 @@ def test_phase_markers_make_the_observation_face_real(tmp_path):
 
 def test_cut_shapes_and_imports_are_gone():
     """SDD_STAGES / DEMO_DECLARED_METHODOLOGY / the fingerprint shapes
-    are DELETED (12/12 全砍): no such names, no cut-module import."""
+    are DELETED (12/12 full-cut): no such names, no cut-module import."""
     src = (ROOT / "argus" / "demo.py").read_text(encoding="utf-8")
     assert not hasattr(demo, "SDD_STAGES")
     assert not hasattr(demo, "DEMO_DECLARED_METHODOLOGY")

@@ -11,7 +11,7 @@ the run) - 1, derived PURELY from the observed event stream:
 - ``count_reworks`` is PURE (stdlib-only, zero I/O, replay-deterministic)
   — the derive_tasks discipline; nothing derived is ever stored;
 - the law: x3 markers -> 2, x1 -> 0 (a REAL count — the gate fired once
-  and never re-fired), x0 -> None (absence is never 0 — the 缺 != 0 iron
+  and never re-fired), x0 -> None (absence is never 0 — the absent != 0 iron
   law); markers at stages WITHOUT a declared rollback out-edge and
   non-plan_task markers never count; no declared rollback edge -> None
   (the condition is not declared — nothing to count);
@@ -72,7 +72,7 @@ def test_single_marker_counts_zero():
 
 
 def test_no_marker_is_absent_never_zero():
-    # the gate was never observed -> NO count exists (缺 != 0).
+    # the gate was never observed -> NO count exists (absent != 0).
     assert T.count_reworks([], [ROLLBACK]) is None
     assert T.count_reworks([ev(0, "run_started", {"title": "x"})],
                            [ROLLBACK]) is None

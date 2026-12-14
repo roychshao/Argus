@@ -166,7 +166,7 @@ def test_concurrent_results_match_single_threaded_walk(client, store):
     assert not errors, errors[:5]
 
     # ground truth via the STORE's full run spine, single-threaded.
-    # v0.0.12 Task 4: the list face is 全遮-filtered to bound runs by
+    # v0.0.12 Task 4: the list face is full-mask-filtered to bound runs by
     # design, so the no-dup/no-miss replay ground truth is the full
     # store spine (store.run_ids()), not the filtered list — keeping the
     # assertion at full strength over EVERY run's events.
@@ -414,10 +414,10 @@ def test_eventual_busy_failure_sanitized_500_and_no_poison_left(tmp_path):
         store._con.execute(f"PRAGMA busy_timeout={FAST_MS}")  # per-conn
         budget_ms = ((storage._BUSY_RETRIES + 1) * FAST_MS
                      + storage._BUSY_RETRIES * storage._BUSY_BACKOFF_S * 1000)
-        # v0.0.12 Task 4 全遮: the list shows only BOUND runs — bind
+        # v0.0.12 Task 4 full-mask: the list shows only BOUND runs — bind
         # holder-run up front so the fresh-read assertion below
         # (`"holder-run" in ids`) tests the poison law, not the by-design
-        # 全遮 filter. run_profile_bind is a SEPARATE table; the pre-insert
+        # full-mask filter. run_profile_bind is a SEPARATE table; the pre-insert
         # does not interfere with the holder's canonical writes.
         store.record_profile_binding("holder-run", "holder-prof")
         holder = _start_holder(path, budget_ms + 400)

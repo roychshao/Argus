@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Argus v0.0.10 knife M6 — Methodology ladder REMOVED from RunDetail +
-INTRA-ZONE order refresh (owner rulings 12/07 「Methodology ladder收」 +
-「段落順序怪」): RENDERED evidence.
+INTRA-ZONE order refresh (owner rulings 12/07 "remove the Methodology ladder" +
+"section order is odd"): RENDERED evidence.
 
 Pattern: the established blade harness (u1_shots.py / m5_shots.py) — real
 uvicorn + a BUILT dist, BEFORE/AFTER pair; the script takes the dist as a

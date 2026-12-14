@@ -1,4 +1,4 @@
-// RunsList.test.ts — 12/12 全砍 REWRITE: the explorer's pure faces.
+// RunsList.test.ts — 12/12 full-cut REWRITE: the explorer's pure faces.
 // The old pins on the Methodology column / methodology filter /
 // runRow model are CUT with the identification faces (Roy 12/12, zero
 // backward compat). What remains pinned: the FIVE-column table
@@ -14,7 +14,7 @@ import {
 } from "./RunsList";
 import type { RunSummary } from "../api";
 
-describe("table topology (12/12 全砍：6->5 columns, Methodology CUT)", () => {
+describe("table topology (12/12 full-cut: 6->5 columns, Methodology CUT)", () => {
   it("the column roster is exactly the five fact columns", () => {
     expect(RUN_TABLE_COLUMNS).toEqual(
       ["Run", "Status", "Runtime", "Duration", "Started"]);
@@ -39,12 +39,12 @@ describe("table topology (12/12 全砍：6->5 columns, Methodology CUT)", () => 
 describe("runTableCells — the inline fact mapping (runRow model CUT)", () => {
   it("titled row: objective passthrough, runtime split verbatim, stages count", () => {
     const row: RunSummary = {
-      run_id: "run-1", title: "  带 title 的 run  ", started: "2026-12-01T04:00:00Z",
+      run_id: "run-1", title: "  run with a title  ", started: "2026-12-01T04:00:00Z",
       stages_done: 3, stages_total: 4, status: "done",
       runtime: "hermes,zeta",
     };
     const cells = runTableCells(row);
-    expect(cells.objective).toBe("  带 title 的 run  ");
+    expect(cells.objective).toBe("  run with a title  ");
     expect(cells.status).toBe("done");
     expect(cells.runtimeIds).toEqual(["hermes", "zeta"]);
     expect(cells.started).toBe("2026-12-01T04:00:00Z");

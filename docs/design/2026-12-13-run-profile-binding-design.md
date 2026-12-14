@@ -17,7 +17,7 @@ Two consequences Roy flagged as wrong:
 
 1. **Q1** — a run that never had a development Profile forged for it still shows
    up in the run list and still borrows some global Profile's workflow face.
-   Roy: 「沒有 profile 就不要建立成一個 run」. A run with no Profile should not be
+   Roy: "do not create a run when there is no profile". A run with no Profile should not be
    presented as a development run at all.
 2. **Q4** — the Profile a run shows must be the one *this* run actually uses, not
    whatever global profile happens to sort first. Roy wants a **per-run binding**
@@ -32,7 +32,7 @@ filtered out of the run list.** The events stay; only the read-plane changes.
 ## Goals
 
 - A run is "a development run" only when bound to a Profile. Unbound runs are
-  filtered out of the run list (全遮 — fully hidden, not greyed).
+  filtered out of the run list (full-mask — fully hidden, not greyed).
 - The binding is **per-run**: each run carries the id of the Profile it was
   forged/reused with.
 - The binding is **reusable**: one Profile may back many runs; a run binds to at
@@ -46,7 +46,7 @@ filtered out of the run list.** The events stay; only the read-plane changes.
 - Not deleting runs or events — storage keeps everything; only the default
   run-list view filters.
 - Not bumping the backend API version string (`0.00.10.3` stays — a version bump
-  shifts the golden digest, a红线).
+  shifts the golden digest, a red line).
 
 ## Anti-goals
 
@@ -63,7 +63,7 @@ filtered out of the run list.** The events stay; only the read-plane changes.
   `tests/test_contracts.py` enforce the mirror (dataclass fields == schema
   properties, `KINDS` tuple == `EventKind.enum`, `PAYLOAD_BY_KIND` == root
   `x-argus-payload-by-kind`). Any schema change updates both sides and re-pins
-  **honestly** (never bypass a pin — Roy: 會導致固定測試失敗也要正確誠實地修改他).
+  **honestly** (never bypass a pin — Roy: "even if it makes the pinned tests fail, change it correctly and honestly").
 - **The golden digest** — CORRECTED 12/13 after builder check. The digest my
   first draft cited (`1f41b393…`) is **DEAD** (marked so in
   `test_v00103_k4_wire_additive.py:26` and `test_contracts.py:42`); the live pin
@@ -71,7 +71,7 @@ filtered out of the run list.** The events stay; only the read-plane changes.
   More importantly, the "does not move" claim is **false**: `golden_wire.py`
   sweeps the READ plane (`/api/v1/runs`, `?status=done`, the keyset `listpage-*`
   walk, each run's detail + events) against the `sdd_home` fixture corpus (5
-  runs, none bound). Under 全遮 every unbound run drops out, so every list leg
+  runs, none bound). Under full-mask every unbound run drops out, so every list leg
   returns `items: []` → the wire bytes change → the aggregate digest moves. This
   is a read-plane consequence, not an event-plane one. **Unresolved — see the
   "Open decision for Roy" section below.**
@@ -103,30 +103,30 @@ filtered out of the run list.** The events stay; only the read-plane changes.
 
 **How does the run list handle unbound runs?**
 
-- **全遮 (chosen):** the run list shows only bound runs. Unbound runs are
+- **full-mask (chosen):** the run list shows only bound runs. Unbound runs are
   invisible in the default view.
-- 標灰 (greyed): unbound runs still listed but visually distinct. **Rejected** —
-  Roy's 「不要建立成一個 run」 means "doesn't show".
+- Greyed-out: unbound runs still listed but visually distinct. **Rejected** —
+  Roy's "do not create a run" means "doesn't show".
 
 ## The decided how (Roy's calls, 12/13)
 
 1. **Binding transport: new event kind `profile_bound`** → `/ingest` → new
-   `run_profile_bind` table. (Roy: 「選項a」)
+   `run_profile_bind` table. (Roy: "option a")
 2. **A run carries a profile id: add the field, contract may change.**
-   `RunSummary` / `RunDetail` gain an optional `profile_id`. (Roy: 「加，可動contract」)
-3. **Run list: 全遮** — filter out unbound runs. (Roy: 「全遮」)
+   `RunSummary` / `RunDetail` gain an optional `profile_id`. (Roy: "add; may move contract")
+3. **Run list: full-mask** — filter out unbound runs. (Roy: "full-mask")
 4. **Golden digest: honest re-pin with a recorded drift line (option a).** The
-   全遮 cut moves the read-plane wire output; land it, let the digest move to its
+   full-mask cut moves the read-plane wire output; land it, let the digest move to its
    new value, record the drift line in the commit + evidence. Precedent:
-   `test_contracts.py:43` "the wire changed (Roy authorized)". (Roy: 「Q1 a」)
+   `test_contracts.py:43` "the wire changed (Roy authorized)". (Roy: "Q1 a")
 5. **Demo: fix it — emit `profile_bound` so the showcase stays alive.** Amend
    `demo.py` so the demo corpus binds its runs; the dashboard is not shipped dark.
-   (Roy: 「Q4 demo修」)
+   (Roy: "Q4 demo fix")
 6. **SKILL.md: make the import step unconditional — reuse = re-import.** The
    skill must state that even when reusing a past profile, the agent runs
    `argus import-profile` (so the run binds). Touches the pinned SKILL.md, but
    additively (Q3 already added a section without moving the pins). (Roy:
-   「Q5 要」)
+   "Q5 yes")
 
 ## What's left to the builder (settled in the plan, not by Roy)
 
@@ -171,21 +171,21 @@ call:
 ## Open decision for Roy (the golden-digest fork — the one that changes what he approved)
 
 The design's premise "the golden digest does not move" is **false** (see the
-corrected Constraint above). 全遮 changes the read-plane wire output, so the
+corrected Constraint above). full-mask changes the read-plane wire output, so the
 aggregate digest moves no matter what. Roy approved the approach behind the
 premise that the digest stays frozen. Three honest ways out, each a different
 knife-table entry:
 
 - **(a) Honest re-pin with a recorded drift line.** The repo already has this
   precedent — `test_contracts.py:43` says "the wire changed (Roy authorized). A
-  legitimate contract edit…" So: land the 全遮 cut, let the digest move to its new
+  legitimate contract edit…" So: land the full-mask cut, let the digest move to its new
   value, and record the drift line in the commit + evidence. Simplest, matches
   precedent, but it moves a pin Roy was told is frozen.
 - **(b) Amend the fixture to carry bindings.** Make the `sdd_home` corpus emit
   `profile_bound` so the runs stay visible. But this also moves the detail/list
   legs (the new `profile_id` key appears), and it fabricates bindings for
   synthetic runs — arguably against the absence law.
-- **(c) Revise the design.** Drop 全遮 (go back to 標灰, or keep the global
+- **(c) Revise the design.** Drop full-mask (go back to greyed-out, or keep the global
   fallback), which avoids moving the digest at all — but then Q1's "no profile →
   not a development run" is no longer fully honored.
 
@@ -198,7 +198,7 @@ this is Roy's call because he approved behind the frozen-digest premise.
 This change touches the pinned contract. The change is **additive** (a new kind +
 an optional field) and the version string is not bumped. The pin tests are
 re-pinned honestly, not bypassed. The golden digest **does** move — a read-plane
-consequence of 全遮 (the fixture runs are all unbound, so the list legs empty
+consequence of full-mask (the fixture runs are all unbound, so the list legs empty
 out); this is the one fork that needs Roy's ruling before the plan (see the
 "Open decision for Roy" section). The event plane is unaffected (the empty-profiles
 case never emits `profile_bound`).

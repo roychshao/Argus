@@ -1,77 +1,77 @@
-# Argus 架構文件（Architecture）
+# Argus Architecture Document
 
-> 狀態標記：**Implemented** ✅ ／ **In Progress** 🔄（=v0.0.3.2 進行中）／ **Planned** ⏳
-> 本文件與程式碼同步於 2026-12-01（v0.0.3.2 期間）。圖檔：`docs/architecture.html`（同目錄 SVG 來源）。
+> Status markers: **Implemented** ✅ / **In Progress** 🔄 (=v0.0.3.2 in progress) / **Planned** ⏳
+> This document is in sync with the code as of 2026-12-01 (during v0.0.3.2). Diagram: `docs/architecture.html` (SVG source in the same directory).
 
-## 0. 三層責任一分界（先讀這個）
+## 0. Three-Layer Responsibility Split (read this first)
 
 ```
-Agent 活動 ──(Collector System 的兩個成員)──> Argus Backend ──(讀取路徑)──> Dashboard
-              ├─ Integration / Adapters：對接 agent framework、擷取活動
-              ├─ Event Protocol：統一事件格式與識別（跨層契約，不是元件）
-              └─ Delivery / Ingestion：HTTP POST /ingest 或 CLI 送進來
-Dashboard 的 Datasource ＝ 「面板要從哪個 Argus Instance 讀」——與 Collector 完全無關。
+Agent activity ──(the two members of the Collector System)──> Argus Backend ──(read path)──> Dashboard
+              ├─ Integration / Adapters: interface with the agent framework, capture activity
+              ├─ Event Protocol: unified event format and identification (cross-layer contract, not a component)
+              └─ Delivery / Ingestion: HTTP POST /ingest or CLI sends it in
+The Dashboard's Datasource = "which Argus Instance the panels read from" — completely unrelated to the Collector.
 ```
 
-- **Event Protocol 只有一份**：Integration 輸出、`POST /ingest` 驗證、CLI 匯入轉換—三個接觸點共用 `contracts/` 同一契約（v0.0.2 定稿的 9-kind 欄位級細節）。
-- **Collector System 不是新的一層**：它就是既有 Integration（agent 側擷取/轉換/傳送）＋ Ingestion（server 側接收/驗證/入庫）兩個已實作元件的總稱。本 repo 不會、也不該新增名叫 "Collector" 的第三個元件。（術語定案 2026-12-01，取代 ROADMAP 舊句「Integration ≠ Collector」——旧句要點仍在：兩者職責不同，只是現在給它們的合取名稱叫 Collector System。）
-- **HTTP `/ingest` 是 Argus Server 提供的接收端點**（契約：`contracts/argus.openapi.yaml` → `POST /ingest`）。Agent 側不持有端點；兩道門（HTTP 即時／CLI 批次）進同一個驗證與入庫模型（已定案）。
-- **Datasource**：Dashboard 端的註冊表（localStorage registry + ping），決定「讀哪個 Argus Instance」與即時連線目標。多 Datasource／多 Instance 的聚合瀏覽＝**Planned（v0.0.5）**；現況 Implemented 的是「單一資料源註冊＋切換與 ping」（v0.0.3）。
+- **There is only ONE Event Protocol**: Integration output, `POST /ingest` validation, CLI import conversion — three contact points share the same contract in `contracts/` (the 9-kind, field-level details finalized in v0.0.2).
+- **The Collector System is not a new layer**: it is the umbrella name for two already-implemented components: the existing Integration (agent-side capture/transform/send) + Ingestion (server-side receive/validate/store). This repo will not, and should not, add a third component named "Collector". (Terminology settled 2026-12-01, replacing the ROADMAP's old line "Integration ≠ Collector" — the old line's point still stands: the two have different responsibilities; their collective name is now Collector System.)
+- **HTTP `/ingest` is the receiving endpoint provided by the Argus Server** (contract: `contracts/argus.openapi.yaml` → `POST /ingest`). The agent side does not hold the endpoint; two doors (HTTP real-time / CLI batch) enter the same validation-and-storage model (settled).
+- **Datasource**: the Dashboard-side registry (localStorage registry + ping), deciding "which Argus Instance to read" and the real-time connection target. Multi-Datasource / multi-Instance aggregated browsing = **Planned (v0.0.5)**; what is Implemented today is "single-datasource registration + switching and ping" (v0.0.3).
 
-## 1. Agent 側 — Integration / Adapters
+## 1. Agent Side — Integration / Adapters
 
-| 元件 | 狀態 | 實作位置 |
+| Component | Status | Implementation location |
 |---|---|---|
-| Hermes Integration（讀 session log、轉 Event Protocol、推送） | ✅ Implemented | `argus/runtimes/hermes.py`（reader body）＋ `argus/plugin_api`（推送端）；`argus/sources.py`＝相容門面，非架構層 |
-| Claude Code / Codex Integration | ⏳ v0.0.4 | 適插頭式擴充架構（見下） |
-| Adapter 擴充架構（每 runtime 一個 normalizer，核心零改動） | ✅ 介面已凍結於契約 | `argus/interfaces.py` `CanonicalEventNormalizer`（模組級函數，非類別——契約如此） |
-| Collector Event Protocol（跨層格式契約） | ✅ Implemented（v0.0.2 定案） | `contracts/event-protocol`（語意）＋ `contracts/argus.openapi.yaml` `POST /ingest` 欄位 |
+| Hermes Integration (reads session log, converts to Event Protocol, pushes) | ✅ Implemented | `argus/runtimes/hermes.py` (reader body) + `argus/plugin_api` (push side); `argus/sources.py` = compatibility facade, not an architecture layer |
+| Claude Code / Codex Integration | ⏳ v0.0.4 | Plug-in-style extension architecture (see below) |
+| Adapter extension architecture (one normalizer per runtime, zero core changes) | ✅ Interface frozen in the contract | `argus/interfaces.py` `CanonicalEventNormalizer` (module-level functions, not classes — that's the contract) |
+| Collector Event Protocol (cross-layer format contract) | ✅ Implemented (settled in v0.0.2) | `contracts/event-protocol` (semantics) + `contracts/argus.openapi.yaml` `POST /ingest` fields |
 
-## 2. 處理管線（Processing Pipeline）
+## 2. Processing Pipeline
 
-一句話原則：**Activity＝發生了什麼；Workflow＝活動如何組成流程；Methodology＝該流程符合哪種開發方法論。證據不足不得過度推論。**
+One-sentence principle: **Activity = what happened; Workflow = how activities compose a flow; Methodology = which development methodology the flow matches. Insufficient evidence must not over-infer.**
 
-| # | 階段 | 責任 | 狀態 | 位置 |
+| # | Stage | Responsibility | Status | Location |
 |---|---|---|---|---|
-| ① | 接收驗證（Event Protocol） | schema 驗證、去重冪等、id 策略 | ✅ | `argus/backend/ingest.py` |
-| ② | Runtime Normalization | 原生事件→統一格式 | ✅ Hermes 一本；🔄 翻譯器為 v0.0.4 主場 | `argus/backend/normalizers/` |
-| ③ | Canonical 事件流 | 純事實、可重播 | ✅ | `storage.canonical` |
-| ④ | Activity Classification | 辨識**單一活動**（讀/改/測/commit） | ✅ 詞表入契約 | normalizers＋`contracts/activity-taxonomy.md` |
-| ⑤ | Workflow Detection | 辨識**多個活動組成的工作流程**（是開發活動嗎） | ✅ | `interpretation.py` scan |
-| ⑥ | Workflow Resolution | 可靠辨識失敗時的誠實出口（miss→`unrecognized`，只認指紋/宣告） | ✅ ADR-0002 | `interpretation.py` |
-| ⑦ | Methodology Interpretation（元件名：**Methodology Adapter**，12/01 定案與程式碼統一） | 活動↔方法論階段/轉換/合規證據 | ✅ superpowers；⏳ 其他 v0.0.5 | `adapters/superpowers.py`＋ADR-0003 |
+| ① | Ingest validation (Event Protocol) | schema validation, dedup idempotency, id strategy | ✅ | `argus/backend/ingest.py` |
+| ② | Runtime Normalization | native events → unified format | ✅ Hermes done; 🔄 the translator is v0.0.4's home turf | `argus/backend/normalizers/` |
+| ③ | Canonical event stream | pure facts, replayable | ✅ | `storage.canonical` |
+| ④ | Activity Classification | identify a **single activity** (read/write/test/commit) | ✅ vocabulary table in the contract | normalizers + `contracts/activity-taxonomy.md` |
+| ⑤ | Workflow Detection | identify **a workflow composed of multiple activities** (is it a development activity?) | ✅ | `interpretation.py` scan |
+| ⑥ | Workflow Resolution | the honest exit when reliable recognition fails (miss → `unrecognized`, only fingerprints/declarations count) | ✅ ADR-0002 | `interpretation.py` |
+| ⑦ | Methodology Interpretation (component name: **Methodology Adapter**, settled 12/01 and unified with the code) | activity ↔ methodology stage/transition/compliance evidence | ✅ superpowers; ⏳ others v0.0.5 | `adapters/superpowers.py` + ADR-0003 |
 
-## 3. 儲存與查詢層
+## 3. Storage and Query Layer
 
-- **儲存**：單檔 SQLite（WAL＋全域讀寫鎖——v0.0.3.2 T1 加固）✅ 保留，非本次範圍更動。三庫：Raw（只增）、Canonical（事實）、Interpretation（解讀，supersedes 鏈）——ADR-0001。
-- **Query / Projection 層**：**已存在**＝`argus/backend/query.py`（模組級函數：run_exists/instance_info/_facts/游標編解碼…，routes 全部經它，不直接碰 SQL）。現況足夠；若未來出現「多用例共享寫入事務」再抽 class 化 Application Service——**本項只是建議，非本代工作**。
+- **Storage**: single-file SQLite (WAL + global read-write lock — v0.0.3.2 T1 hardening) ✅ kept, not a change in this round's scope. Three stores: Raw (append-only), Canonical (facts), Interpretation (interpretations, supersedes chain) — ADR-0001.
+- **Query / Projection layer**: **already exists** = `argus/backend/query.py` (module-level functions: run_exists/instance_info/_facts/cursor encode-decode..., all routes go through it, never touching SQL directly). Current state is sufficient; if a future "multi-use-case shared write transaction" appears, then extract a class-based Application Service — **this item is only a suggestion, not work for this generation**.
 
-## 4. 讀取面（Dashboard 視角）
+## 4. Read Plane (Dashboard Perspective)
 
 ```
-Browser(Dashboard) ── REST/SSE ──> Argus Instance（backend）
+Browser(Dashboard) ── REST/SSE ──> Argus Instance (backend)
       │                                ^
-      └─ Datasource Registry ──「讀哪個 instance」─┘（ping/capabilities 驗證契约版本）
+      └─ Datasource Registry ── "which instance to read" ─┘ (ping/capabilities validate the contract version)
 ```
-Implemented：端點註冊、ping、capability 比對、單 instance 瀏覽＋切換。Planned（v0.0.5）：跨 instance 聚合檢視（Multi-Datasource）。本版本不假設已實作。
+Implemented: endpoint registration, ping, capability matching, single-instance browsing + switching. Planned (v0.0.5): cross-instance aggregated view (Multi-Datasource). This version does not assume it is implemented.
 
-## 5. 與 ROADMAP 版本對應
+## 5. Mapping to ROADMAP Versions
 
-v0.0.3.2 🔄（UI/併發/遮罩，範圍以 Roy 指令為準）→ v0.0.4 ⏳ 共用 Event Protocol 對新 Runtime 的驗證＋Integration Adapter 擴充架構落地（Claude Code/Codex）→ v0.0.5 ⏳ Methodology Adapter 強化＋Multi-Datasource/Multi-Instance 規劃 → v0.0.6+ ⏳ Artifact Tracking 等既有承諾不動。
+v0.0.3.2 🔄 (UI/concurrency/masking, scope per Roy's directive) → v0.0.4 ⏳ shared Event Protocol validation for new Runtimes + Integration Adapter extension architecture landing (Claude Code/Codex) → v0.0.5 ⏳ Methodology Adapter strengthening + Multi-Datasource/Multi-Instance planning → v0.0.6+ ⏳ existing commitments such as Artifact Tracking unchanged.
 
-## 6. 文件與現況不一致清單（本輪盤點所獲）
+## 6. Doc-vs-Reality Mismatch List (found in this round's inventory)
 
-1. 舊術語「Integration ≠ Ingestion Collector」易誤讀成存在第三元件 Collector——已改寫為「Collector System＝兩者總稱」（本檔 §0）。
-2. `argus/sources.py` 檔名暗示「source 抽象層」，實際是 v0.0.2 搬移後的相容門面（檔頭已註明；README 不提它）。
-3. ROADMAP v0.0.4 段落原以「Runtime Integrations」為名，新術語叫「Adapter 擴充架構」——同義，已於 §5 對齊，承諾內容未變。
-4. 術語 Methodology Adapter：12/01 曾短暫定名 Interpreter，Roy 同日裁決**統一回 Adapter**（與程式碼 `MethodologyAdapter` 協定名一致）——本輪即最終定名，無殘留不一致。
-5. Dashboard 的「Datasources」頁名在 UI 上容易被理解成「agent 資料源」，語意實為「Argus instance 清單」——v0.0.5 規劃文件將明確標註，本版 UI 文案已含隔離說明一行。
+1. The old term "Integration ≠ Ingestion Collector" is easily misread as a third component named Collector existing — rewritten as "Collector System = the umbrella name for the two" (this file §0).
+2. The `argus/sources.py` filename suggests a "source abstraction layer," but it is actually the compatibility facade after the v0.0.2 move (noted in the file header; README does not mention it).
+3. The ROADMAP v0.0.4 section was originally named "Runtime Integrations"; the new term is "Adapter extension architecture" — synonymous, aligned in §5, commitment content unchanged.
+4. The term Methodology Adapter: on 12/01 it was briefly named Interpreter; Roy ruled the same day to **unify back to Adapter** (consistent with the code's `MethodologyAdapter` protocol name) — this round is the final naming, no residual inconsistency.
+5. The Dashboard's "Datasources" page name is easily understood in the UI as "agent datasources," but the semantics are actually "list of Argus instances" — the v0.0.5 planning document will clearly annotate this; this version's UI copy already includes one isolation-explanation line.
 
-## 7. 終局部署拓撲（12/02 OWNER 定調； Implemented/Planned 如實）
+## 7. End-Game Deployment Topology (12/02 OWNER decision; Implemented/Planned as-is)
 ```
-[各 Agent Framework 內]  Collector Plugin（push，帶離線 buffer）   ⏳ Hermes 版=v0.0.5；其餘 runtime 待接縫啟動
-        │ POST /ingest（同一份 Event Protocol——現況 Implemented 的是 CLI 拉式 import，push 為空缺）
-[container A] Argus Backend：Ingestion（留在 backend，單一寫者模型——不拉出）＋管線＋儲存＋API/SSE   ✅（compose 現況 A+B 同體伺服）
-[container B] Dashboard 靜態容器（nginx 反代 /api 或利用既有 Datasource endpoint 設定）              ⏳ deployment 層，無契約衝突
+[inside each Agent Framework]  Collector Plugin (push, with offline buffer)   ⏳ Hermes version = v0.0.5; other runtimes await seam activation
+        │ POST /ingest (the same Event Protocol — what is Implemented today is CLI pull-style import; push is a gap)
+[container A] Argus Backend: Ingestion (stays in backend, single-writer model — not pulled out) + pipeline + storage + API/SSE   ✅ (compose current state: A+B served in one body)
+[container B] Dashboard static container (nginx reverse-proxies /api or reuses the existing Datasource endpoint config)              ⏳ deployment layer, no contract conflict
 ```
-- **裁定記錄**：Ingestion 拆出 backend＝破壞 SQLite 單一寫者與冪等契約的兩半，**不做**；要拆的是 Agent 側 Collector（plugin 化）與面板（container 化），兩者與既有定案（Integration 裝 agent 側、Datasource=對 Backend）零衝突。
+- **Ruling record**: splitting Ingestion out of the backend = breaking the two halves of SQLite's single-writer and idempotency contract — **not done**; what gets split is the agent-side Collector (plugin-ized) and the panel (container-ized); both have zero conflict with the existing settled decisions (Integration lives on the agent side, Datasource = points at the Backend).

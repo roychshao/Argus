@@ -1,7 +1,7 @@
 // vitest: display-layer redaction (audit S3 / Task 2) — dual-direction corpus:
 // every common credential format MUST be masked, and ordinary English /
 // Chinese / JSON-config / base64-looking prose MUST pass through untouched
-// (誤刪率 discipline, Review Focus 4).
+// (false-deletion rate discipline, Review Focus 4).
 
 import { describe, it, expect } from "vitest";
 import { redactString, redactedExcerpt } from "./redact";
@@ -260,7 +260,7 @@ describe("T3-2 boundary characters after a token", () => {
 
   // Exact-length rule, pinned: MORE alnum than the spec length means the
   // string is NOT a token of that format — masking stays OFF (over-masking
-  // longer ids is the 誤刪率 discipline of Review Focus 4).
+  // longer ids is the false-deletion rate discipline of Review Focus 4).
   it("ghp_ + 37 alnum -> NOT masked (exact length)", () => {
     const s = GH + "A";
     expect(redactString(s)).toEqual({ text: s, masked: false });
@@ -445,13 +445,13 @@ const fs = (await import(fsSpec)) as unknown as {
 };
 const readSrc = (rel: string) => fs.readFileSync(new URL(rel, import.meta.url), "utf8");
 
-// 12/12 全砍 re-pin: the InterpretationPanel sinks (payload showRaw /
+// 12/12 full-cut re-pin: the InterpretationPanel sinks (payload showRaw /
 // banner / CF-T5.1 pair) left with the identification cut — the panel is
 // DELETED. The surviving display-path sinks: the args excerpt (F1) and
 // the masked payload <pre> (red.text, re-pinned 12/12).
 const COVERED_SINKS: Array<[string, string, RegExp]> = [
   ["RunDetail args -> redactedExcerpt (redact-before-slice, F1)", "views/RunDetail.tsx", /redactedExcerpt\(args/],
-  ["RunDetail event payload <pre> renders the masked text only (12/12 全砍 re-pin)", "views/RunDetail.tsx", /\{red\.text\}<\/pre>/],
+  ["RunDetail event payload <pre> renders the masked text only (12/12 full-cut re-pin)", "views/RunDetail.tsx", /\{red\.text\}<\/pre>/],
 ];
 const LEDGER_CARRIED_GAPS: Array<[string, string, RegExp, string]> = [
   // CF-T5.1 CLOSED by v0.0.3.2 T5: both evidence-value sinks in
@@ -515,7 +515,7 @@ describe("T3-7 display-path audit", () => {
     // an allow-list entry on its own text.
     const ALLOW_LIST: Array<{ file: string; expr: RegExp; why: string }> = [
       { file: "RunDetail.tsx", expr: /excerpt\.text|excerpt\.truncated/,
-        why: "masked at source: redactedExcerpt over the args string (CF-T4.1, 12/12 全砍 REWRITE keeps the one excerpt face)" },
+        why: "masked at source: redactedExcerpt over the args string (CF-T4.1, 12/12 full-cut REWRITE keeps the one excerpt face)" },
     ];
     const offenders: string[] = [];
     for (const f of fs.readdirSync(viewsDir).filter((n) => n.endsWith(".tsx"))) {
@@ -525,7 +525,7 @@ describe("T3-7 display-path audit", () => {
         for (const e of block.matchAll(/\{([^{}]+)\}/g)) {
           // string-literal text is prose (banners), not a data chain -> strip
           // quoted contents before matching identifiers, else honest copy
-          // like 「完整 payload」 reads as a sink.
+          // like "full payload" reads as a sink.
           const code = e[1].replace(/"[^"]*"/g, '""').replace(/'[^']*'/g, "''");
           if (!SUSPECT.test(code) || MASKED_INLINE.test(code)) continue;
           const allowed = ALLOW_LIST.some((a) => a.file === f && a.expr.test(code));
@@ -540,7 +540,7 @@ describe("T3-7 display-path audit", () => {
 // CF-T5.2 (T3 review): LEFT-BOUNDARY PIN, not a fix. The whole-token rules
 // anchor with \b, so a credential glued behind word chars ('keyZghp_…') has
 // no boundary before the prefix and renders UNCHANGED. Fixing it would mean
-// dropping \b and over-masking prose (violates the 誤刪率 discipline of
+// dropping \b and over-masking prose (violates the false-deletion rate discipline of
 // Review Focus 4) — pinned here so any relaxation of the rule is deliberate.
 describe("CF-T5.2 glued-prefix pin (known \\b limitation)", () => {
   it("glued-prefix ghp_: 'keyZ' + full PAT -> renders UNCHANGED (no \\b before the token)", () => {

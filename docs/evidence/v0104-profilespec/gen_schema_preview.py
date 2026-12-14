@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 """Design-time FIELD_DOMAINS→JSON Schema projector (REV2.2.2 evidence asset).
 
-K2 的 gen_profile_schema.py 原型：讀 FIELD_DOMAINS 條目（此檔內嵌 §6.1
-roster 的驗證器轉寫，與 validate_example.py 同源欄位），機械投影出
-draft 2020-12。規則：
+K2 prototype of gen_profile_schema.py: reads FIELD_DOMAINS entries (this file
+embeds the validator transcription of the §6.1 roster, same-source fields as
+validate_example.py), mechanically projects draft 2020-12. Rules:
  - row-local presence: required→required[]; conditional-on→allOf/if-then
  - value_domain: enum→enum; format→pattern; bounds→min/max/maxLength;
    list→items+maxItems; table→properties+additionalProperties:false
- - node-name: pattern NAME64（裸形）——存在性**不**投影（loader V3 職責）
+ - node-name: pattern NAME64 (bare form) — existence is **not** projected (loader V3 duty)
  - ref: pattern ^kind:(...) per targets
- - RC1–RC4、L 律：不進 schema（relational/圖律=loader 面）
-輸出 profile-spec-v1-preview.json。
+ - RC1–RC4, L laws: do not enter the schema (relational/graph laws = loader face)
+Outputs profile-spec-v1-preview.json.
 """
 import json, pathlib
 
@@ -25,8 +25,9 @@ def row(props, required=None, cond=None):
     o = {"type": "object", "properties": props,
          "required": required or [], "additionalProperties": False}
     if cond:  # cond=(trigger_field, trigger_value, obligated_field)
-        # 教科書坑（REV2.2.3 實測）：if 對缺鍵物件空洞為真——trigger 欄必須
-        # 同時 required，否則「沒宣告=觸發」。投影規則定稿：
+        # Textbook pitfall (REV2.2.3 measured): if is vacuously true for a key-missing
+        # object — the trigger field must be required at the same time, otherwise
+        # "not declared = triggers". Projection rule finalized:
         o["allOf"] = [{"if": {"properties": {cond[0]: {"const": cond[1]}},
                               "required": [cond[0]]},
                        "then": {"required": [cond[2]]}}]
@@ -40,7 +41,7 @@ FP = row({"id": {"type":"string","pattern":NAME64},
           "proof": {"type":"array","items":{"type":"string","pattern":PROOF},"minItems":1},
           "event_scope": {"enum":["run_started","run_status","stage_marker","worker_spawned",
                                   "worker_status","tool_call","tool_result","artifact","message"]}},
-         required=["id","pattern","cite","source"])  # RC1(OR 律)不投影——loader 面
+         required=["id","pattern","cite","source"])  # RC1(OR law) not projected — loader face
 
 NODE = row({"id":{"type":"string","pattern":NAME64},
             "kind":{"enum":["task","gate","fork","join"]},
@@ -53,7 +54,7 @@ NODE = row({"id":{"type":"string","pattern":NAME64},
            required=["id"],
            cond=("requiredness", "conditional", "condition_ref"))
 
-EDGE = row({"from":{"type":"string","pattern":NAME64},   # node-name：裸形，無 node: 前綴
+EDGE = row({"from":{"type":"string","pattern":NAME64},   # node-name: bare form, no node: prefix
             "to":{"type":"string","pattern":NAME64},
             "kind":{"enum":["sequential","parallel","branch","retry","rollback"]},
             "on":{"enum":["pass","fail"]},
@@ -75,9 +76,9 @@ ART = row({"id":{"type":"string","pattern":NAME64},
 
 schema = {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "x-toml-mapping": "array-of-tables=rows; 鍵缺席=unspecified; 空清單僅 EMPTY-OK 槽（§6.1）",
+  "x-toml-mapping": "array-of-tables=rows; key-absent=unspecified; empty list only for EMPTY-OK slots (§6.1)",
   "x-loader-only": ["RC1–RC4 relational constraints", "L1–L10/T graph laws",
-                    "ref 存在性（V3）", "node-name 指針解析（L1.name）"],
+                    "ref existence (V3)", "node-name pointer resolution (L1.name)"],
   "type": "object",
   "properties": {
     "meta": row({"version":{"type":"integer","minimum":1},
@@ -168,18 +169,18 @@ except ImportError:
 except Exception as e:
     print("JSONSCHEMA:", type(e).__name__, str(e)[:200])
 else:
-    # conditional-on 的 must-reject 自測（REV2.2.3 issue 4：if/then 必須真防堵）
+    # must-reject self-test for conditional-on (REV2.2.3 issue 4: if/then must truly prevent)
     import copy
     probes = []
     d = copy.deepcopy(doc); d["workflow"]["edges"].append({"from":"implement","to":"finish","kind":"branch"})
-    probes.append(("branch 缺 condition_ref", d))
+    probes.append(("branch missing condition_ref", d))
     d = copy.deepcopy(doc); d["workflow"]["nodes"][2]["requiredness"]="conditional"
-    probes.append(("conditional node 缺 condition_ref", d))
+    probes.append(("conditional node missing condition_ref", d))
     d = copy.deepcopy(doc); d["workflow"]["artifacts"][0].pop("condition_ref")
-    probes.append(("conditional artifact 缺 condition_ref", d))
+    probes.append(("conditional artifact missing condition_ref", d))
     for label, bad in probes:
         try:
             jsonschema.validate(bad, schema)
-            print(f"SCHEMA-PROBE {label}: NOT REJECTED —— if/then 失效")
+            print(f"SCHEMA-PROBE {label}: NOT REJECTED — if/then failed")
         except jsonschema.ValidationError:
             print(f"SCHEMA-PROBE {label}: REJECTED OK")

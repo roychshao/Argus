@@ -1,36 +1,37 @@
-"""查詢面 — 新方向讀模型（12/12 Roy 裁決「全砍，零向後兼容」后的刀 2+3）。
+"""The query face — the new-direction read model (knives 2+3 after the
+12/12 Roy ruling "full-cut, zero backward compatibility").
 
 The old-direction read model (steps/rework derivation, artifacts grammar,
 runtimes registry, interpretation records, recognition) is CUT. What
 remains:
 
-  * 執行事實面 — events/title/started/stages/status, pure over the
+  * the execution-fact face — events/title/started/stages/status, pure over the
     canonical store (zero identification);
-  * 宣告面 — the DECLARED profile faces (profile_meta + steps.graph +
+  * the declaration face — the DECLARED profile faces (profile_meta + steps.graph +
     steps.reserved_groups) projected from the on-disk TOML declarations
     (``argus.backend.profile_files`` carrier, $ARGUS_DATA/profiles/) —
-    Roy 12/11 §23-A3:「不再在乎方法論是哪個，只要按 profile 定義把
-    workflow 呈現就好」。v0.0.12 (run-carries-a-profile, Task 4): the
+    Roy 12/11 §23-A3: "no longer caring which methodology it is — just render
+    the workflow per the profile definition". v0.0.12 (run-carries-a-profile, Task 4): the
     binding is PER-RUN — each run carries the profile id it bound
     (``Store.profile_bound_for``, first-wins through the ingest door),
-    resolved against the declarations; the run list is 全遮-filtered to
-    bound runs (Roy 12/13「全遮」); an UNBOUND run shows facts only —
+    resolved against the declarations; the run list is full-mask-filtered to
+    bound runs (Roy 12/13 "full-mask"); an UNBOUND run shows facts only —
     the declared faces stay absent (a direct URL renders a sane empty
     state, never a fake profile). An empty/missing dir is the EMPTY
-    SET — the declared faces stay absent (目錄缺＝空集);
+    SET — the declared faces stay absent (missing-dir = empty-set);
     v0.0.13 (Run Project Grouping, Task 2): a run's project is DERIVED
     at query time — the run_profile_bind → bound-declaration
     meta.project join (get_run_project, the ONE law; nothing stored per
     run); the list row carries it as an OPTIONAL key (the absence law),
     ``?project=`` filters the window, and GET /api/v1/projects lists
     the distinct sorted project names of the bound runs;
-  * tasks 面 — argus/tasks.py 純事實投影（fact-gated，未砍）;
-  * stats 純事件衍面 — totals/duration/window/synthetic_datasets/
-    tool_calls_total/by_tool/worker_perf/trends/tokens/missing。
+  * the tasks face — argus/tasks.py pure-fact projection (fact-gated, NOT cut);
+  * the stats pure-event-derived face — totals/duration/window/synthetic_datasets/
+    tool_calls_total/by_tool/worker_perf/trends/tokens/missing.
 
-The KEEP-four (query.py 單源律): _json_native / _declared_graph /
-_profile_meta / _reserved_groups — verbatim. 契約錨：
-contracts/semantic-pipeline.md §23（FROZEN，只動實作）。
+The KEEP-four (query.py single-source law): _json_native / _declared_graph /
+_profile_meta / _reserved_groups — verbatim. Contract anchor:
+contracts/semantic-pipeline.md §23 (FROZEN — only the implementation moves).
 """
 import base64
 import bisect
@@ -53,7 +54,7 @@ __all__ = ["instance_info", "list_runs_page", "list_projects", "run_detail",
 SYNTHETIC_DATASET_PREFIX = "demo:"
 _SYNTHETIC_ID_RE = re.compile("^" + re.escape(SYNTHETIC_DATASET_PREFIX))
 
-#: 缺資料不可當 0 law — the honest-absence reason string (single site;
+#: the missing-data-must-not-be-0 law — the honest-absence reason string (single site;
 #: openapi + tests reference this constant by name, never a copy).
 TOKEN_COST_ABSENT_REASON = "Source provided no token or cost data."
 
@@ -61,7 +62,7 @@ TOKEN_COST_ABSENT_REASON = "Source provided no token or cost data."
 #: CONTRACT_VERSION names the CONTRACT SERVED (capabilities negotiation
 #: key); InstanceInfo.version is the PRODUCT RELEASE label.
 CONTRACT_VERSION = "0.0.3"
-#: 12/12 全砍（刀 2+3）：old-direction read model 砍除、wire 收窄、
+#: 12/12 full-cut (knife 2+3): old-direction read model CUT, wire narrowed,
 #: openapi+golden RE-PIN — the release label moves.
 RELEASE_VERSION = "0.0.10.3"
 
@@ -173,8 +174,8 @@ def _tool_rows(evs: list[dict]) -> tuple[list[dict], int]:
 
 
 def _facts(store: Store, run_id: str) -> dict:
-    """The single per-run computation both projections read from — 12/12
-    全砍后的純事實面：events/title/started/stages/status。The
+    """The single per-run computation both projections read from — the
+    pure-fact face after the 12/12 full-cut: events/title/started/stages/status. The
     interpretation-record face (methodology/recognition/dev_activity) is
     CUT — no identification rides the wire anymore."""
     events = _run_events(store, run_id)
@@ -295,8 +296,8 @@ def get_run_project(store: Store, run_id: str) -> str | None:
 
 
 def _summary_row(store: Store, run_id: str, f: dict | None = None) -> dict:
-    """List-row projection — 全砍后的事實面（no methodology, no
-    dev_activity：the interpretation-record face is CUT）。runtime field
+    """List-row projection — the fact face after the full-cut (no methodology, no
+    dev_activity: the interpretation-record face is CUT). runtime field
     per contract amendment 2026-12-01 (Roy): the run's source runtime
     id(s) from _runtime_of(f) — a single id when every event shares one
     runtime, else the DETERMINISTIC ORDER ','.join(sorted(ids)) (set
@@ -389,7 +390,7 @@ def list_runs_page(store: Store, *, runtime: str | None = None,
     """GET /api/v1/runs — deterministic keyset pagination (v0.0.3.1 audit A;
     the spine order is MIN(occurred_at), run_id tiebreak).
 
-    v0.0.12 (run-carries-a-profile, Task 4) 全遮 (Roy 12/13「全遮」):
+    v0.0.12 (run-carries-a-profile, Task 4) full-mask (Roy 12/13 "full-mask"):
     the spine is ``store.bound_run_ids()`` — the list shows ONLY bound
     runs; an unbound run is fully hidden (its events stay in storage —
     a direct run-detail URL renders a sane empty state, never a fake
@@ -407,7 +408,7 @@ def list_runs_page(store: Store, *, runtime: str | None = None,
     R-CURSOR-1: the window is taken over the FULL ordered keyed run list
     FIRST — key = (run_first_ts, run_id), the bound-spine order — then
     the filters run WITHIN the window, and next_cursor is the LAST KEYED
-    entry of the window (not the last returned item). 12/12 全砍：the
+    entry of the window (not the last returned item). 12/12 full-cut: the
     methodology filter is CUT (the interpretation-record face is gone —
     no identification rides the wire).
     cursor: None (first page) or a decode_cursor() dict — 'keyset' mode
@@ -449,7 +450,7 @@ def list_projects(store: Store) -> dict:
     both stay off the roster), duplicates collapse, and the roster is
     SORTED ascending (deterministic; no set-iteration order is ever
     exposed — the same discipline every stats face follows). An empty
-    corpus / no declared projects answers an empty list (目錄缺＝空集),
+    corpus / no declared projects answers an empty list (missing-dir = empty-set),
     never an error."""
     projects = {p for p in (get_run_project(store, rid)
                             for rid in store.bound_run_ids())
@@ -492,11 +493,11 @@ def decode_cursor(cursor: str) -> dict:
 
 
 # ------------------------------------------------- declared profile carrier --
-#: 12/12 全砍：the registry is CUT — the DECLARED profiles live as TOML
+#: 12/12 full-cut: the registry is CUT — the DECLARED profiles live as TOML
 #: files under $ARGUS_DATA/profiles (the profile_files carrier). The read
 #: face loads the valid ones per request; an invalid file is skipped
 #: honestly (a broken declaration never 500s the read face); a missing/
-#: empty dir is the EMPTY SET (目錄缺＝空集) — the declared faces stay
+#: empty dir is the EMPTY SET (missing-dir = empty-set) — the declared faces stay
 #: absent and the wire carries facts only.
 
 
@@ -525,7 +526,7 @@ def _declared_profile():
     (``Store.profile_bound_for``) against ``_declared_profiles()``. This
     projection remains as the declared-order helper (the structural-law
     tests pin its no-argument signature); the wire never rides it
-    anymore. None == nothing declared == the EMPTY SET (目錄缺＝空集)."""
+    anymore. None == nothing declared == the EMPTY SET (missing-dir = empty-set)."""
     profs = _declared_profiles()
     return profs[0] if profs else None
 
@@ -584,7 +585,7 @@ def _reserved_groups(prof) -> list | None:
     descriptor group labels — the frontend literal groups moved to the
     profile side; the wire adds the group-name list field. None == NOT
     DECLARED (no profile / no meta / empty slot) -> the key stays ABSENT
-    (the absence law — 12/12 全砍後無 runtime mirror)."""
+    (the absence law — after the 12/12 full-cut there is no runtime mirror)."""
     meta = prof.meta if prof is not None else None
     if meta is None or not meta.reserved_groups:
         return None
@@ -594,7 +595,7 @@ def _reserved_groups(prof) -> list | None:
 def run_detail(store: Store, run_id: str) -> dict:
     """GET /api/v1/runs/{run_id} — RunDetail == openapi shape (R-L);
     stages expose the public fields only (the internal _runtime tag is
-    filtered). 12/12 全砍后的新方向 wire：run facts (title/started/
+    filtered). The new-direction wire after the 12/12 full-cut: run facts (title/started/
     stages/status) + the tasks projection (argus/tasks.py, fact-gated) +
     the DECLARED profile faces (profile_meta + steps.graph +
     steps.reserved_groups) of the run's OWN BOUND profile — v0.0.12
@@ -616,7 +617,7 @@ def run_detail(store: Store, run_id: str) -> dict:
     }
     # v0.0.9 H1 family: the read-time TASK projection — pure over the
     # SAME f["events"] list; gated by FACTS, not methodology (tasks.py
-    # survived the 全砍: it is a pure fact derivation).
+    # survived the full-cut: it is a pure fact derivation).
     tasks_view = _tasks.derive_tasks(f["events"])
     if tasks_view is not None:
         detail["tasks"] = tasks_view
@@ -841,7 +842,7 @@ def _sum_in(entries: list[tuple[datetime, int]], lo: datetime,
 
 
 # --------------------------------------------------------------------- stats
-#: 12/12 全砍后的純事件衍面：the identification & derivation faces
+#: the pure-event-derived face after the 12/12 full-cut: the identification & derivation faces
 #: (by_methodology, verification, rework_count, avg_step_duration_ms,
 #: failure_facets, bottleneck) are CUT — their sources (interpretation
 #: records, steps derivation, rework, verifications) no longer exist.
@@ -1022,16 +1023,16 @@ def stats_view(store: Store) -> dict:
         while cursor <= last:
             nxt = cursor + step
             bucket = {"ts": cursor.isoformat()}
-            # v0.0.8 V-T (design §7.5a, OWNER RULING — "不連起來怎麼叫
-            # Trend"): the carrier-less gate RETIRES for the COUNT
+            # v0.0.8 V-T (design §7.5a, OWNER RULING — "how can it be a
+            # Trend if it's not connected"): the carrier-less gate RETIRES for the COUNT
             # columns. The window is the WHOLE-corpus cohort and the
             # identity sum(runs_n) == totals.runs already holds, so an
             # event-less bucket is a TRUE ZERO — this corpus genuinely
             # started nothing in this window, not an invented number.
             # (Datasource-scope honesty rides the header's datasource
             # identity, not the buckets.) The TOKEN columns keep the
-            # T1 law verbatim: NO usage fact == null (真未觀察) — the
-            # 缺≠0 doctrine is carried by the frontend's dashed bridge
+            # T1 law verbatim: NO usage fact == null (truly not observed) — the
+            # absent != 0 doctrine is carried by the frontend's dashed bridge
             # (visual continuity, NOT data continuity).
             bucket.update({
                 "runs_n": _count_in(start_times, cursor, nxt),

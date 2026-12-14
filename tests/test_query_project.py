@@ -11,7 +11,7 @@ distinct sorted project names of the BOUND runs.
 
 The brief's three cases, adapted to the real architecture (the brief's
 sample tests were pseudo-code — ``query_runs`` does not exist; the list
-face is ``list_runs_page``, and since v0.0.12 the list is 全遮 to bound
+face is ``list_runs_page``, and since v0.0.12 the list is full-masked to bound
 runs):
 
   (a) filter by project — two profiles declare different projects, runs
@@ -23,7 +23,7 @@ runs):
       discipline ``profile_id``/``duration_ms` ride);
   (c) unbound run — no ``run_profile_bind`` entry → no project. Pinned
       at the derivation function (``get_run_project`` is None), because
-      an unbound run never reaches the list at all (全遮 law).
+      an unbound run never reaches the list at all (full-mask law).
 
 Plus the plan Review Focus edges:
   * nonexistent project filter → empty page, never an error;
@@ -234,7 +234,7 @@ def test_bound_profile_without_project_omits_the_key(store):
 
 def test_unbound_and_ghost_runs_have_no_project(store):
     """(c) the brief's unbound case, pinned at the derivation level (an
-    unbound run never reaches the 全遮 list) + the ghost-binding edge:
+    unbound run never reaches the full-mask list) + the ghost-binding edge:
     bound to a profile id NO on-disk declaration matches → no project,
     the binding fact rides (nothing is fabricated — the iron law)."""
     _declare(ARGUS_PROF, "argus.toml")
@@ -244,7 +244,7 @@ def test_unbound_and_ghost_runs_have_no_project(store):
     assert get_run_project(store, "r-unbound") is None
     assert get_run_project(store, "r-ghost") is None
     items = {i["run_id"]: i for i in list_runs_page(store)["items"]}
-    assert "r-unbound" not in items               # 全遮: hidden from list
+    assert "r-unbound" not in items               # full-mask: hidden from list
     assert items["r-ghost"]["profile_id"] == "ghost-prof"
     assert "project" not in items["r-ghost"]
 
@@ -282,7 +282,7 @@ def test_projects_endpoint_lists_distinct_sorted_no_nulls(client, store):
 
 
 def test_projects_endpoint_empty_corpus_is_an_empty_list(client, store):
-    """Empty corpus (目錄缺＝空集 discipline): no runs -> empty list,
+    """Empty corpus (missing-dir = empty-set discipline): no runs -> empty list,
     never an error."""
     res = client.get("/api/v1/projects")
     assert res.status_code == 200, res.text

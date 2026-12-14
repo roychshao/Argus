@@ -39,7 +39,7 @@ export default function WorkflowRail({ plan }: { plan: UiPlan }) {
     <div className={`wf-plan wf-plan-rail${tone ? ` ${tone}` : ""}`}
          data-testid="wf-rail">
       {/* declaration-face chips: the plan's unspecified list drives the
-          Unspecified face (§2:84 — never 無/blank, never the
+          Unspecified face (§2:84 — never a CJK "none"/blank, never the
           observation word) */}
       <div className="wf-plan-hints" data-testid="wf-rail-hints">
         {SLOT_ORDER.map((slot) => {

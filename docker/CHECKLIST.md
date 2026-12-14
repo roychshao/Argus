@@ -3,7 +3,7 @@
 **Why PARTIAL:** this sandbox has NO docker daemon (`docker` CLI absent —
 `command -v docker` empty). `docker build` was never run. Every directive
 below was verified by reading the official docs and/or first-principles arg
-reasoning, per the plan's "hadolint 不可用則人工清單入 ledger" ruling.
+reasoning, per the plan's "hadolint unavailable → manual checklist into the ledger" ruling.
 `hadolint` is also unavailable (pip/apt image only) — this list is the
 manual lint. Statuses: PASS = reasoned/doc-backed and safe; UNVERIFIED =
 needs one `docker build` on Roy's host to confirm.
@@ -46,8 +46,8 @@ needs one `docker build` on Roy's host to confirm.
   §Declared).
 - **R-D3-bind (v0.0.3.1, audit S2):** compose.yml `ports` default was
   tightened from `8230:8230` to `127.0.0.1:8230:8230` (loopback-only host
-  publish; see README §部署信任邊界). The bind-default change LANDED but is
-  NOT 實機驗證 — `docker compose config` / `ss -tlnp` checks require a
+  publish; see README §Deployment trust boundary). The bind-default change LANDED but is
+  NOT real-host verified — `docker compose config` / `ss -tlnp` checks require a
   daemon; **this version explicitly NOT RUN** any Docker runtime validation
   (GX10 or otherwise). Close on Roy's host together with R-D1.
 
@@ -60,396 +60,510 @@ python -m argus.backend.importer ~/.hermes   # after `docker exec` OR via /inges
 open http://localhost:8230/                  # dashboard served by build_app
 ```
 
-## v0.0.3.2 後續驗證清單（產出未執行 — Docker/GX10 NOT RUN by directive）
+## v0.0.3.2 follow-up verification checklist (produced but NOT executed — Docker/GX10 NOT RUN by directive)
 
-本刀沙箱無 daemon：以下項目全部**準備好但沒跑**，於 Roy host（GX10）與
-R-D1/R-D3-bind 一併 close。構建檔與 v0.0.3 相同（Dockerfile 本版零改動），
-故第 1–3 項屬回歸性複核，非新配置驗證。
+This blade's sandbox has no daemon: every item below is **prepared but NOT run**,
+to be closed on Roy's host (GX10) together with R-D1/R-D3-bind. The build files
+are identical to v0.0.3 (Dockerfile zero-change this version), so items 1–3 are
+regression re-checks, not new-configuration verification.
 
-1. `docker build -f docker/Dockerfile -t argus:0.0.3.2 .` — 全新
-   node:24-alpine `npm ci && npm run build`（vite 6/tailwind 3.4 config 已於
-   T6 瘦身：七筆死色移除——確認 dist 產物無 alias utility 殘影）。
-2. `docker compose -f docker/compose.yml up` → `ss -tlnp | grep 8230` 仍僅
-   127.0.0.1（S2 綁定於 v0.0.3.1 定案，本版未再動 compose）。
-3. 起容器後開 `http://localhost:8230/`：Warm Gruvbox 介面（深色 sidebar
-   ≥1024px、768–1023px topnav）、Runs 表五欄、詳情五區。
-4. **SQLite 併發修復實機確認（本版核心）**：同一 stack 下並發
-   `python -m argus.backend.importer ~/.hermes` × 2 + 瀏覽器常開（SSE +
-   列表輪詢）跑 5 分鐘——目標零 500、error log 無 "database is locked"。
-   沙箱等價已證：8x200 併發 BASE 14.5%/4.6% → HEAD 0%/0%（README v0.0.3.2
-   節 / task-1-report）。
-5. SSE：匯入進行中列表應自動追加不閃爍（沙箱 e2e 步驟 11 已證同型為）。
-6. 體積/啟動：`docker image ls argus` 層快取如常；`/api/v1/instance` 200。
-7. GX10 專屬：arm64 上 chromium 截圖比對（可選，非阻斷）——沙箱無 GX10。
+1. `docker build -f docker/Dockerfile -t argus:0.0.3.2 .` — fresh
+   node:24-alpine `npm ci && npm run build` (vite 6/tailwind 3.4 config already
+   slimmed in T6: seven dead colors removed — confirm the dist output carries no
+   alias-utility residue).
+2. `docker compose -f docker/compose.yml up` → `ss -tlnp | grep 8230` still only
+   127.0.0.1 (S2 binding settled in v0.0.3.1; compose untouched this version).
+3. After starting the container, open `http://localhost:8230/`: Warm Gruvbox UI
+   (dark sidebar ≥1024px, 768–1023px topnav), Runs table five columns, detail
+   five zones.
+4. **SQLite concurrency-fix real-host confirmation (core of this version)**: under
+   the same stack, run `python -m argus.backend.importer ~/.hermes` × 2
+   concurrently + a browser left open (SSE + list polling) for 5 minutes — target
+   zero 500s, no "database is locked" in the error log. Sandbox equivalence already
+   proven: 8x200 concurrency BASE 14.5%/4.6% → HEAD 0%/0% (README v0.0.3.2 section
+   / task-1-report).
+5. SSE: while an import is in progress the list should auto-append without
+   flicker (sandbox e2e step 11 already proved the same shape).
+6. Size/startup: `docker image ls argus` layer cache as usual; `/api/v1/instance`
+   200.
+7. GX10-only: chromium screenshot comparison on arm64 (optional, non-blocking) —
+   the sandbox has no GX10.
 
-Status：**NOT RUN**（0/7）— 全項待 Roy host 執行；本清單即交付物之一。
+Status:**NOT RUN** (0/7) — every item awaits execution on Roy's host; this
+checklist is itself one of the deliverables.
 
-## v0.0.4 後續驗證清單（產出未執行 — Docker/GX10 NOT RUN by directive）
+## v0.0.4 follow-up verification checklist (produced but NOT executed — Docker/GX10 NOT RUN by directive)
 
-本版沙箱無 daemon：以下項目**準備好但沒跑**，於 Roy host（GX10）與
-v0.0.3.2 清單（含 R-D1/R-D3-bind）一併 close。Dockerfile/compose 本版
-零改動，第 1–2 項為回歸性複核。
+This version's sandbox has no daemon: the items below are **prepared but NOT run**,
+to be closed on Roy's host (GX10) together with the v0.0.3.2 checklist (incl.
+R-D1/R-D3-bind). Dockerfile/compose zero-change this version; items 1–2 are
+regression re-checks.
 
-1. `docker build -f docker/Dockerfile -t argus:0.0.4 .` — 全新
-   node:24-alpine `npm ci && npm run build`（本版 web/src 僅動
-   theme.css 的 <768px td flex-wrap 一行——確認窄屏 runs 列換行
-   不截斷即可）＋ python 3.13-slim `pip install .`（argus.demo 模組
-   已入 package）。
+1. `docker build -f docker/Dockerfile -t argus:0.0.4 .` — fresh
+   node:24-alpine `npm ci && npm run build` (this version's web/src touched only
+   the <768px td flex-wrap line in theme.css — confirm the narrow-screen runs row
+   wraps without truncation) + python 3.13-slim `pip install .` (the argus.demo
+   module is now in the package).
 2. `docker compose -f docker/compose.yml up` → `ss -tlnp | grep 8230`
-   仍僅 127.0.0.1；`/api/v1/instance` 的 `version` 欄應為 **0.0.4**
-   （sidebar 顯示 v0.0.4），`capabilities.contract_version` 仍 **0.0.3**
-   ——這是 v0.0.4 的 release/contract 分流，不是漂移。
-3. **`/api/v1/stats` 端點**：`curl localhost:8230/api/v1/stats` →
-   200 JSON（totals/by_status 四桶且 sum==runs/duration 帶 count/
-   synthetic_datasets）；任何 query string → 400 invalid-request。
-4. **demo 產生器（本版核心新功能）**：容器內或 host 上
-   `python -m argus.demo seed ./argus-data`（正門入庫）→ 重新整理
-   dashboard：統計卡全為 API 數字、「示範資料（合成，經正常匯入管線）」
-   橫幅在場；`python -m argus.demo verify` 表格與 GET /api/v1/stats
-   逐欄一致。空庫時卡片顯示真實 0 / Not available、無橫幅——兩種
-   狀態都已在沙箱 e2e_v004 步驟 14/15 驗證。
-5. SSE/併發/匯入：同 v0.0.3.2 清單第 4–5 項（本版 iter_raw 改分塊，
-   併發讀更不會卡住 reader——順帶複核 500 率 0% 不回歸）。
-6. 體積/啟動：`docker image ls argus` 如常；啟動**不**自動 seed
-   （Ruling F1——seed 是 operator 手動指令）。
+   still only 127.0.0.1; `/api/v1/instance`'s `version` field should be **0.0.4**
+   (sidebar shows v0.0.4), `capabilities.contract_version` still **0.0.3**
+   — this is v0.0.4's release/contract split, not drift.
+3. **`/api/v1/stats` endpoint**: `curl localhost:8230/api/v1/stats` →
+   200 JSON (totals/by_status four buckets with sum==runs / duration with
+   count/synthetic_datasets); any query string → 400 invalid-request.
+4. **demo generator (core new feature of this version)**: in the container or on
+   the host, `python -m argus.demo seed ./argus-data` (ingested through the
+   front door) → refresh the dashboard: every stat card shows API numbers and
+   the "Demo data — synthetic, through the normal import pipeline" banner is
+   present; the `python -m argus.demo verify` table matches GET /api/v1/stats
+   column by column. With an empty DB the cards show real 0 / Not available and
+   no banner — both states were already verified in sandbox e2e_v004 steps
+   14/15.
+5. SSE/concurrency/import: same as v0.0.3.2 checklist items 4–5 (this version
+   changed iter_raw to chunked, so concurrent reads no longer stall the reader —
+   re-check in passing that the 500 rate stays 0% with no regression).
+6. Size/startup: `docker image ls argus` as usual; startup does NOT auto-seed
+   (Ruling F1 — seed is a manual operator command).
 
-Status：**NOT RUN**（0/6）— 全項待 Roy host 執行；本清單即交付物之一。
+Status:**NOT RUN** (0/6) — every item awaits execution on Roy's host; this
+checklist is itself one of the deliverables.
 
-## v0.0.5 後續驗證清單（產出未執行 — Docker/GX10 NOT RUN by directive）
+## v0.0.5 follow-up verification checklist (produced but NOT executed — Docker/GX10 NOT RUN by directive)
 
-collector plugin 為 Hermes 側安裝物（repo 內 `collector/hermes/`）；後端本體
-Dockerfile/compose 本版**零改動**。完整安裝步驟見 `README.md`（Docker／各 runtime 安裝節）；
-本節是 GX10／沙箱 Hermes 首跑的核對面。**wal 確認掛第一項**（design §1
-12/02 錨定修正：沙箱自證目標 journal=delete 已證游標等價，wal 假設僅
-GX10 待確認）。
+The collector plugin is a Hermes-side install (in-repo `collector/hermes/`); the
+backend proper has ZERO Dockerfile/compose change this version. Full install
+steps live in `README.md` (the Docker / per-runtime install sections); this
+section is the cross-check face for the GX10 / sandbox-Hermes first run. **The
+wal confirmation hangs on item 1** (design §1 12/02 anchoring fix: the sandbox
+self-proof target journal=delete already proved cursor equivalence; the wal
+assumption only awaits confirmation on GX10).
 
-1. **state.db WAL 確認（第一項）**：GX10 上
-   `sqlite3 ~/.hermes/state.db 'PRAGMA journal_mode;'` → 記錄實際值。
-   wal → read-your-commits 假設如設計成立；delete → 沙箱等價論證適用
-   （單寫者 append-only＋AUTOINCREMENT 游標，task-3-report 錨定表）。
-2. **F-R3 寫序驗證**：Hermes 是否先 commit sessions 列、再寫該 session
-   的 message 列（跑一組含 subagent 的會話，比對雙臂終態）。反序會造成
-   子 session 事實永久錯根（run 分區發散）——沙箱寫序實測正確，真機待核。
-3. **活檔併發節奏（U6）**：collector 常駐 + 真實 Hermes 持續寫 state.db
-   ≥30 分鐘 → reconcile tick 無 error、dead-letter 無異常增長、游標單調。
-4. **sessions 列 UPDATE 形態（R2/U7）**：ended_at/end_reason 落地時機
-   （content-hash 列舉臂設計免疫，看一眼 grace/finalize 時序即可）。
-5. **cron 排程匯入退場**：確認主機上 importer 的 cron/systemd timer 條目
-   已移除（DEPRECATED，Roy 12/02 裁定）；一次性 onboarding 回填
-   （`python -m argus.backend.importer ~/.hermes`）照跑於安裝步驟 0。
-6. **day-1 conflict 浪潮判讀**：對舊家首啟 reconcile 時 dead-letter 出現
-   一批 seq-conflict 屬預期（runbook §3/§5 邊界表），tick2 起歸靜；
-   若第二個 tick 仍有新增 dead-letter＝非預期，回報。
-7. **安裝驗證**：plugin 進 `~/.hermes/plugins/argus-collector/` 後跑一會話
-   → `/api/v1/runs` 可見、`status()['spooled']` 回落 0。
-8. **skeleton 檔次（選用）**：某 profile 設 `ARGUS_COLLECTOR_TIER=skeleton`
-   → 該 run 的 dashboard 詳情：superpowers 標章與 fingerprint evidence
-   仍在（args 通道存活）、訊息本文誠實缺席。
+1. **state.db WAL confirmation (item 1)**: on GX10,
+   `sqlite3 ~/.hermes/state.db 'PRAGMA journal_mode;'` → record the actual
+   value. wal → the read-your-commits assumption holds as designed; delete → the
+   sandbox equivalence argument applies (single-writer append-only +
+   AUTOINCREMENT cursor, task-3-report anchoring table).
+2. **F-R3 write-order verification**: does Hermes commit the sessions row first,
+   then write that session's message rows (run a session set including a
+   subagent, compare both arms' end states). Reverse order would root child
+   session facts wrong forever (run-partition divergence) — the sandbox
+   write-order measurement is correct; the real host awaits the check.
+3. **Live-file concurrency cadence (U6)**: collector resident + real Hermes
+   writing state.db continuously for >=30 minutes → reconcile tick with no
+   error, dead-letter without abnormal growth, cursor monotonic.
+4. **sessions-row UPDATE shape (R2/U7)**: when ended_at/end_reason land (the
+   content-hash enumeration arm is immune by design; one look at the
+   grace/finalize timing suffices).
+5. **cron-scheduled import retirement**: confirm the importer's cron/systemd
+   timer entries on the host were removed (DEPRECATED, Roy 12/02 ruling); the
+   one-time onboarding backfill (`python -m
+   argus.backend.importer ~/.hermes`) still runs at install step 0.
+6. **Reading the day-1 conflict wave**: on first reconcile against an old home,
+   a batch of seq-conflicts appearing in dead-letter is expected (runbook §3/§5
+   boundary table) and goes quiet from tick2; if the second tick still adds
+   dead-letter = unexpected, report it.
+7. **Install verification**: after the plugin lands in
+   `~/.hermes/plugins/argus-collector/`, run one session → visible in
+   `/api/v1/runs`, `status()['spooled']` falls back to 0.
+8. **skeleton tier (optional)**: set a profile to
+   `ARGUS_COLLECTOR_TIER=skeleton` → that run's dashboard detail: the
+   superpowers badge and fingerprint evidence remain (the args channel is
+   alive), the message body is honestly absent.
 
-Status：**NOT RUN**（0/8）— 全項待 Roy host 執行；GX10 依 12/02 裁定轉
-**選用**（驗證主場＝沙箱自有 Hermes，已於 task-3-report 錨定表結算）。
+Status:**NOT RUN** (0/8) — every item awaits execution on Roy's host; GX10
+turned **optional** per the 12/02 ruling (the verification home = the sandbox's
+own Hermes, settled in the task-3-report anchoring table).
 
-## v0.0.6 後續驗證清單（產出未執行 — Docker/GX10 NOT RUN by directive）
+## v0.0.6 follow-up verification checklist (produced but NOT executed — Docker/GX10 NOT RUN by directive)
 
-本版改動全部在讀取路徑＋解釋層＋web；`docker/` 部署檔零 diff、
-collector／Event Protocol／事實流零 diff。本節收「只有真機（有 daemon／
-有真實舊庫）才能關掉的項」：
+This version's changes all sit on the read path + interpretation layer + web;
+`docker/` deploy files zero diff, collector / Event Protocol / fact stream zero
+diff. This section collects the items that ONLY a real machine (with daemon /
+with a real old DB) can close:
 
-1. **舊庫就地 ALTER（頭號項）**：拿一個 **v0.0.5 时代的 argus.db** 直接
-   啟動 v0.0.6 映像 → 啟動日誌無錯、`PRAGMA table_info(interpretation)`
-   見 `recognition` 欄、舊 run 詳情頁照常渲染（NULL→讀取期推導，不回填）。
-   冪等性：同庫重複重啟 N 次仍綠（遷移測試已釘語意，host 上複核一次即可）。
-2. **啟動＋版號**：`docker compose -f docker/compose.yml up --build` →
-   側欄 InstanceInfo 顯示 **0.0.6**、`capabilities.contract_version`
-   仍為 **0.0.3**（additive 不升約——ADR-0004）；啟動不自動 seed（R-F1）。
-3. **seed 正門＋workflow 視圖**：容器內 `python -m argus.demo seed` 後開
-   superpowers run → cockpit rail 渲染（節點/圖例/回收弧/抽屜），與沙箱
-   e2e_v006 截圖對照零結構差異；plain run → 通用視圖＋事件流分頁。
-4. **live 推→時效（跨版連動）**：host Hermes＋collector plugin 推一個
-   進行中 superpowers 會話 → 中途開頁讀「未觀察到 run 結束事件…」，
-   run 結束後**不重啟不回填**直接刷新即轉態；record 追加後才入庫的
-   marker 仍看得到（#6 時效釘的 host 複核，沙箱已由 e2e 步驟 5 證過）。
-5. **降譜雙向**：新 web dist 對舊 server（無 steps/recognition 欄）＝
-   通用視圖零 JS 錯；舊 web dist 對新 server＝多餘欄位被忽略不 crash
-   （向後相容鐵律的 host 面複核；沙箱由 vitest/e2e 釘）。
+1. **Old-DB in-place ALTER (headline item)**: take a **v0.0.5-era argus.db** and
+   start the v0.0.6 image directly → no startup-log errors,
+   `PRAGMA table_info(interpretation)` shows the `recognition` column, and the
+   old run's detail page renders as usual (NULL → read-time derivation, no
+   backfill). Idempotency: restarting the same DB N times stays green (the
+   migration tests already pinned the semantics; one re-check on the host
+   suffices).
+2. **Startup + version**: `docker compose -f docker/compose.yml up --build` →
+   the sidebar InstanceInfo shows **0.0.6**, `capabilities.contract_version`
+   stays **0.0.3** (additive does not bump the contract — ADR-0004); startup
+   does not auto-seed (R-F1).
+3. **seed front door + workflow view**: after `python -m argus.demo seed` in the
+   container, open a superpowers run → the cockpit rail renders (nodes/legend/
+   recycle arcs/drawer) with zero structural difference against the sandbox
+   e2e_v006 screenshots; a plain run → generic view + event-stream pagination.
+4. **live push → timeliness (cross-version linkage)**: host Hermes + collector
+   plugin pushes an in-progress superpowers session → opening the page mid-run
+   reads "No run-end event observed…", and after the run ends a plain refresh
+   flips the state with NO restart and NO backfill; markers stored only after
+   the record was appended remain visible (the host re-check of the #6
+   timeliness pin; the sandbox already proved it in e2e step 5).
+5. **Downgrade both directions**: new web dist against an old server (no
+   steps/recognition columns) = generic view with zero JS errors; old web dist
+   against a new server = extra fields ignored, no crash (the host-face re-check
+   of the backward-compatibility iron law; the sandbox pins it via
+   vitest/e2e).
 
-Status：**NOT RUN**（0/5）— 全項待 Roy host 執行；v0.0.5 清單（0/8）
-未閉項照實掛賬，本版不宣稱解掉。
-
-
-## v0.0.7 後續驗證清單（產出未執行 — Docker/GX10 NOT RUN by directive）
-
-本版改動：normalizer／collector mapper 扇出＋importer 尾附＋query 讀取面
-＋openapi **一處** additive（RunDetail `artifacts`）＋web 檔案軌道；
-Event Protocol／Ingestion／事實流欄位、storage DDL、maps、skeleton 零
-diff（collector 範圍性解除見設計 §7）。本節收只有真機才能關掉的項：
-
-1. **舊庫重放取回 artifact（頭號項）**：拿一個 **v0.0.6 时代的 argus.db**
-   （含寫入工具的 run）直接啟動 v0.0.7 映像 → 該 run 的檔案軌道出
-   「寫入工具呼叫、未觀察到檔案事件」的 write-calls-silent 提示（含
-   「以同 dataset-id 重跑可得」語）；
-   以**同一 dataset-id** 重跑 importer → `rejected=0`、既有事件零改寫、
-   artifact 尾附，重新整理後軌道轉 data 態。（FB-07-1 修正：伺服器
-   標籤不代理庫 Era——舊「本庫尚無檔案證據」arm 已退場。）
-2. **版號＋契約**：`docker compose -f docker/compose.yml up --build` →
-   側欄 InstanceInfo 顯示 **0.0.7**、`contract_version` 仍 **0.0.3**
-   （additive 不升約——ADR-0004）；interpretation record 的
-   `produced_by` 仍 `argus-backend/interpretation@0.0.6`（scan 邏輯
-   未動，語意如實）。
-3. **雙臂同庫**：host Hermes＋collector plugin 對同一 run 跑 live＋
-   reconcile 兩臂 → artifact 與 importer 臂收斂（多重集合等值），
-   drawer 四詞（path／worker／stage／結果）與 raw hop 在真庫資料上
-   可達，與沙箱 e2e_v007 截圖對照零結構差異。
-4. **截斷負例真機複核**：真 home 裡挑一個 args >200 字元、path 在 args
-   深處的 write_file 列 → artifact 事件 path 完整（抽取在截斷前），
-   lane 點位與 drawer 標題檔名可讀（F-T3-R1 修正後的兩行佈局）。
-
-Status：**NOT RUN**（0/4）— 全項待 Roy host 執行；v0.0.6 清單（0/5）與
-更早各段未閉項照實掛賬，本版不宣稱解掉。
+Status:**NOT RUN** (0/5) — every item awaits execution on Roy's host; the
+v0.0.5 checklist's (0/8) unclosed items are honestly carried on the books, and
+this version does not claim to have resolved them.
 
 
-## v0.0.7.1 後續驗證清單（產出未執行 — Docker/GX10 NOT RUN by directive）
+## v0.0.7 follow-up verification checklist (produced but NOT executed — Docker/GX10 NOT RUN by directive)
 
-本版改動：recognition 第 5 態（ambiguous，加態不改欄）＋verification
-衍生 v2（exit_code/status 只在讀取面）＋分級 relations／巢狀 steps＋
-四徽章 UI／步驟展開／VerificationPanel＋stats additive 欄＋
-fullflow_home fixture 族；Event Protocol／Ingestion／storage DDL／
-maps／skeleton／taxonomy／semantic-pipeline 零 diff，openapi 僅
-additive（R7）。本節收只有真機才能關掉的項：
+This version's changes: normalizer / collector-mapper fan-out + importer
+tail-append + query read face + openapi additive in ONE place (RunDetail
+`artifacts`) + the web file track; Event Protocol / Ingestion / fact-stream
+fields, storage DDL, maps, skeleton zero diff (the collector scope lift: design
+§7). This section collects the items only a real machine can close:
 
-1. **舊庫五態相容（頭號項）**：拿一個 **v0.0.7 时代的 argus.db** 直接
-   啟動 v0.0.7.1 映像 → 既有 run 的 stored recognition 永不變
-   `ambiguous`（加態只准新增投影不改舊值——Review Focus 1）；重掃同
-   判定 run → interpretation **零追記**（重放對釘的 host 面）。
-2. **版號＋stamp**：`docker compose -f docker/compose.yml up --build` →
-   側欄 InstanceInfo 顯示 **0.0.7.1**、`contract_version` 仍 **0.0.3**
-   （additive 不升約——ADR-0004）；interpretation record 的
-   `produced_by` ＝ **`argus-backend/interpretation@0.0.7.1`**（T1
-   conflicts lift 動了 scan 判定——由來見 CHANGELOG v0.0.7.1 T5 節；
-   非 release 號漂移）。
-3. **真 Hermes terminal 失敗腿**：host 上跑一個**注定失敗**的
-   `pytest`（工具層 ok=True、結構化 exit_code≠0）→ Verification 面板
-   該記錄讀 `failed`（R14′ 第一層；F-T2-R1 在飛腿盲點的真機複核——
-   沙箱已由 live_twin 釘）。
-4. **全流程 fixture 真庫落地**：雙臂匯入 `fullflow_home` → rail 出
-   Stage→Step→Activity、內部步驟行讀「內部步驟，來源原理上不記錄」、
-   `ffh-claim-1` outcome 徽章讀「宣稱完成；未觀察到驗證證據」、
-   `ffh-nochild-1` 讀「Worker 關聯未確認」——措辭與 e2e_v0071
-   證據行逐字對照。
-5. **Analytics 大庫面**：`/api/v1/stats` 對真庫（多 run）回 additive
-   欄＋`missing` 分母；StatsCards 每卡（樣本 n｜缺 m）可讀；token/
-   cost 卡恆顯「來源未提供」非 0。注意 /stats 為重聚合面——refetch
-   走 list-invalidate 節拍，勿 poll。
+1. **Old-DB replay recovers artifacts (headline item)**: take a **v0.0.6-era
+   argus.db** (with a run containing write tools) and start the v0.0.7 image
+   directly → that run's file track shows the write-calls-silent notice "write
+   tool calls; no file event observed" (with the "rerun under the same
+   dataset-id to recover file evidence" wording); rerun the importer under the
+   SAME dataset-id → `rejected=0`, existing events zero-rewritten, artifact
+   tail-append, and after a refresh the track flips to data state. (FB-07-1
+   fix: the server label does not proxy the DB era — the old "this DB has no
+   file evidence yet" arm has retired.)
+2. **Version + contract**: `docker compose -f docker/compose.yml up --build` →
+   the sidebar InstanceInfo shows **0.0.7**, `contract_version` still **0.0.3**
+   (additive does not bump the contract — ADR-0004); the interpretation
+   record's `produced_by` stays `argus-backend/interpretation@0.0.6` (the scan
+   logic untouched, semantics honest).
+3. **Both arms, same DB**: host Hermes + collector plugin run the live +
+   reconcile arms against the same run → artifacts converge with the importer
+   arm (multiset equivalence), and the drawer's four words (path / worker /
+   stage / result) plus the raw hop are reachable on real-DB data, with zero
+   structural difference against the sandbox e2e_v007 screenshots.
+4. **Truncation negative-case real-host re-check**: in a real home, pick a
+   write_file row with args >200 chars and the path deep inside args → the
+   artifact event's path is complete (extraction happens before truncation),
+   and the lane point plus the drawer title filename are readable (the
+   two-row layout after the F-T3-R1 fix).
 
-Status：**NOT RUN**（0/5）— 全項待 Roy host 執行；v0.0.7 清單（0/4）與
-更早各段未閉項照實掛賬，本版不宣稱解掉。
-
-
-## v0.0.8 後續驗證清單（產出未執行 — Docker/GX10 NOT RUN by directive）
-
-本版改動：Event Protocol additive（run_status +可選 `usage`，owner-1B
-授權＋宣告 RE-PIN）＋stats 六面深化（讀取期純衍生，R-B）＋後端上屏字串
-轉英（2A）＋前端文案全英文化＋括號解釋退場＋Analytics 視圖（tokens 卡/
-trends SVG/failure facets/disclosure 收合）＋release trio 0.0.8；
-storage／interpretation／ingest／sse／spool／maps 位元組零動，
-semantic-pipeline 僅 §14 append。本節收只有真機才能關掉的項：
-
-1. **usage-bearing run_status 重放（頭號項）**：host 真 Hermes home（
-   state.db 含 `session_model_usage`）經正門匯入 → run_status 終態帶
-   `usage`；**同 dataset-id 重跑** → `rejected=0`、全 duplicate、既有
-   payload 位元組不動（冪等釘的 host 面）。注意 CHANGELOG §usage 語義：
-   首到後 usage 列才長出的庫，重匯以 id-conflict 永拒（是衝突非回填），
-   照實登記於工單，不是 bug。
-2. **mixed-offset cohort 經 UI**：真庫事件時鐘混有 +08:00／Z 寫法 →
-   Stats 頁 Trends 圖 sum(runs_n)==totals.runs、sum(failed_n)==
-   by_status.failed（F-T2-R1 解析極值律的 host 面；沙箱釘
-   `test_trends_mixed_offset_cohort_equality`）。
-3. **stats 面展開誠實缺席**：六新面對真庫無 event_id/raw_ref 載體 →
-   面板不提供點開展開（如實，非缺陷）；既有載體路徑（interpretation
-   證據列展開到 canonical event、verification/artifact raw hop）在真
-   資料上照舊可達。
-4. **Token & Cost 卡**：真 home 有 usage → 第七卡大數＝伺服器正典總和
-   （可＞四欄之和，cache_write 計入），`n runs with usage | missing m`
-   可讀；無 usage 來源 → 單行 "Source provided no token or cost data."
-   且計入 missing，**永不顯 0**。
-5. **版號＋EN 文案抽審**：`docker compose -f docker/compose.yml up
-   --build` → 側欄 InstanceInfo 顯示 **0.0.8**、`contract_version` 仍
-   **0.0.3**、interpretation `produced_by` 仍
-   `argus-backend/interpretation@0.0.7.1`（本版 scan 邏輯零動——由來見
-   CHANGELOG v0.0.8 release-trio 節；非版號漂移）；Chrome（側欄/Runs/
-   Stats/RunDetail/Interpretation）零 CJK、零括號解釋——與
-   `.superpowers/sdd-v008/e2e_v008.py` 證據行＋`docs/copy-en.md` 對照
-   逐字可驗（語料 demo 中文＝資料，3A，不在掃描面）。
-
-**v0.0.8-REDESIGN 增補項（R1–R5 刀群，本節追加）：**
-
-6. **路由走查**：真機 `#/`＝Dashboard（全幅四區＋KPI band，無 runs 表格）、
-   `#/runs`＝Runs Explorer（≥1280 master-detail／≤1279 堆疊）、`#/run/:id`
-   六區。stage 點擊過濾**只經 worker 承載**（`trace.worker_id ==`
-   `worker.session_id` 相等，零時間推測）——無承載段必顯示 "the stream
-   cannot be narrowed" 且列數不變；drill-to-events 互動契約（evidence
-   ref→/events 落點）與改造前語義一致。
-7. **響應式矩陣**：3 路由 × 1440/1280/1000/768/390 共 15 格真機截圖＋
-   零水平 overflow 斷言（沙箱盤 `.superpowers/sdd-v008/shots/r5/
-   r5-overflow.json`：15/15 offPageN=0、scrollW==vw）；768 band shell
-   翻 topnav、390 全欄可達。
-8. **timeline 碰撞復測＋零跨面孔**：RunDetail 於 root-width forced
-   379/461＋natural 1440 下，子樹 leaf 文字 bbox 碰撞 pairs 必＝0（沙箱
-   `r5_shots.py` 0/0/0，r4_overlap_probe 同款）；真庫秒級時鐘的
-   zero-span stage（started==ended）必渲染**真位置 micro-tick**（title
-   帶兩個原始時間戳），**不得**拉伸到窗尾——running-to-end 臉僅屬
-   ended 缺席（F-R4-R1 修正律）。
-
-Status：**NOT RUN**（0/8，其中 redesign 增補 3 項）— 全項待 Roy host 執行；v0.0.7.1 清單（0/5）與
-更早各段未閉項照實掛賬，本版不宣稱解掉。
+Status:**NOT RUN** (0/4) — every item awaits execution on Roy's host; the
+v0.0.6 checklist (0/5) and the earlier sections' unclosed items are honestly
+carried on the books, and this version does not claim to have resolved them.
 
 
-## v0.0.8.1 後續驗證清單（產出未執行 — Docker/GX10 NOT RUN by directive）
+## v0.0.7.1 follow-up verification checklist (produced but NOT executed — Docker/GX10 NOT RUN by directive)
 
-本版改動：純 READ 面——query-time SDD 證據衍生（`evidence_grammar`＋
-`steps.derive_sdd_evidence`）＋RunDetail additive `sdd_evidence`（openapi
-RE-PIN `041871c0…`，required 清單零動）＋semantic-pipeline §15 append＋
-rail tier chips／drawer 證據清單＋sdd_home 合成語料＋release trio
-0.0.8.1；events／collector／storage／interpretation／ingest／sse／
-normalizers 位元組零動（對 lineage base `ea8ec66`）。本節收只有真機
-才能關掉的項：
+This version's changes: the recognition 5th state (ambiguous — adding a state
+does not change the column) + verification derivation v2 (exit_code/status on
+the read face only) + tiered relations / nested steps + the four-badge UI /
+step expansion / VerificationPanel + stats additive columns + the
+fullflow_home fixture family; Event Protocol / Ingestion / storage DDL / maps /
+skeleton / taxonomy / semantic-pipeline zero diff, openapi additive only (R7).
+This section collects the items only a real machine can close:
 
-1. **版號抽審**：`docker compose -f docker/compose.yml up --build` →
-   側欄 InstanceInfo 顯示 **0.0.8.1**、`contract_version` 仍 **0.0.3**
-   （additive 不升約——ADR-0004）、interpretation `produced_by` 仍
-   `argus-backend/interpretation@0.0.7.1`（本版 scan 邏輯零動——由來見
-   CHANGELOG v0.0.8.1 release-trio 節；非版號漂移）。
-2. **真 home 證據面**：host 真 Hermes home（含實際
-   `.superpowers/sdd/<plan>/` ledger 的 superpowers run）經正門匯入 →
-   rail chip 分級與 ledger 實態一致；drawer 每一證據行可展開到承載它的
-   raw event 逐字行（本倉自己的 v0.0.8.1 ledger 就是現成語料）。沙箱
-   語料為合成時鐘，真庫 offset／worker 差異的面只能在此項關。
-3. **變裝命令真語料回歸**：host session 中凡有 `git commit -m
-   '...task-done...'`／`grep -rn task-done` 字样的 run → 證據面
-   mechanical 零升格（F-T1-R1 變裝法的真料防退釘；沙箱由 famB 釘）。
-4. **重放冪等真機面**：同 dataset-id 重匯 → evidence face 逐位元組
-   等值、canonical rows digest 穩定（沙箱 E 腿的真機同款）。
-5. **UI 真渲染面**：drawer-open 於 1440/1280/1000/768/390 五視窗幾何
-   復測（碰撞 0／overflow 0）＋touch law ≥40px＋三級 chip shape+word
-   雙編碼肉眼覆核；非 superpowers run 與 recognized-零證據 run 的誠實
-   空態各一屏截圖存證。
+1. **Old-DB five-state compatibility (headline item)**: take a **v0.0.7-era
+   argus.db** and start the v0.0.7.1 image directly → an existing run's stored
+   recognition NEVER becomes `ambiguous` (adding a state only allows new
+   projections, never changing old values — Review Focus 1); rescanning the
+   same verdict run → interpretation **zero appendices** (the host face of the
+   replay-pair pin).
+2. **Version + stamp**: `docker compose -f docker/compose.yml up --build` → the
+   sidebar InstanceInfo shows **0.0.7.1**, `contract_version` still **0.0.3**
+   (additive does not bump the contract — ADR-0004); the interpretation
+   record's `produced_by` = **`argus-backend/interpretation@0.0.7.1`** (T1 —
+   the conflicts lift moved the scan verdict; provenance: CHANGELOG v0.0.7.1 T5
+   section; not a release-number drift).
+3. **Real Hermes terminal failure leg**: run a **destined-to-fail** `pytest` on
+   the host (tool-layer ok=True, structured exit_code≠0) → the Verification
+   panel reads that record `failed` (R14' first layer; the real-host re-check
+   of the F-T2-R1 in-flight-leg blind spot — the sandbox already pinned it via
+   live_twin).
+4. **Full-flow fixture real-DB landing**: import `fullflow_home` with both arms
+   → the rail shows Stage→Step→Activity, the internal-step row reads "internal
+   steps are not recorded, per source principle", the `ffh-claim-1` outcome
+   badge reads "Claimed complete; verification evidence not observed", and
+   `ffh-nochild-1` reads "Worker linkage unconfirmed" — the wording matches the
+   e2e_v0071 evidence lines word for word.
+5. **Analytics large-DB face**: `/api/v1/stats` against a real DB (multi-run)
+   returns the additive columns + `missing` denominator; each StatsCards card
+   (sample n | missing m) is readable; the token/cost card always shows "Not
+   provided by source", never 0. Note /stats is a heavy-aggregation face —
+   refetch rides the list-invalidate cadence, do not poll.
 
-Status：**NOT RUN**（0/5）— 全項待 Roy host 執行；v0.0.8 清單（0/8）與
-更早各段未閉項照實掛賬，本版不宣稱解掉。
-
-
-## v0.0.9 後續驗證清單（產出未執行 — Docker/GX10 NOT RUN by directive）
-
-本版改動：純 READ 面——read-time tasks 投影（`argus/tasks.py`，包含邊
-＝session-FK only）＋rework 衍生（`argus/rework.py` 三決定性訊號）＋
-RunDetail additive `tasks`／`rework` 鍵（openapi RE-PIN 鏈
-`f2d3aaac…`→`bfea40b9…`，required 清單零動）＋workflow lanes／Task
-Hierarchy／Rework 三個 UI 面＋§5.2 閱讀序＋release trio 0.0.9；
-events／collector／storage／interpretation／ingest／sse／normalizers
-對 `refs/tags/v0.0.8.1` 位元組零動。本節收只有真機才能關掉的項：
-
-1. **版號抽審**：`docker compose -f docker/compose.yml up --build` →
-   側欄 InstanceInfo 顯示 **0.0.9**、`contract_version` 仍 **0.0.3**
-   （additive 不升約——ADR-0004）、interpretation `produced_by` 仍
-   `argus-backend/interpretation@0.0.7.1`（本版新增＝讀取期衍生，
-   scan 邏輯零動——裁決由來見 CHANGELOG v0.0.9 release-trio 節；
-   非版號漂移）。
-2. **真 home task 樹面**：host 真 Hermes home（含實際 `delegate_task`
-   spawn 的 run）經正門匯入 → 包含邊與 session-FK 實態一致、依賴站立
-   句在場、generic（非方法論）run 有 task 事實仍出樹面（fact 閘而非
-   方法論閘——真機語料才能關此面）；無 task 事實 run＝誠實空態。
-3. **rework 真語料回歸**：真 ledger 帶 `Task N: fix round R/5` 行的
-   run → instance 計數與 ledger 行逐條對帳、attempt 序列可展開到 raw
-   event 逐字；verification-retry 車道（kwarg 預 OFF）對既有呼叫位元組
-   等值抽查（真庫同款 re-runs 不得因本版改臉）。
-4. **重放冪等真機面**：同 dataset-id 重匯 → `tasks`／`rework` face
-   逐位元組等值、canonical rows digest 穩定（沙箱 E 腿的真機同款）。
-5. **UI 真渲染面**：lanes/fan 幾何於 1440/1024/768/390/360 五視窗復測
-   （碰撞 0／overflow 0）＋40px touch 地板＋drawer 鍵盤開合；真資料
-   RunDetail 閱讀序（§5.2）桌面＋手機截圖各一屏存證——§5.4 矩陣
-   65 legs 是沙箱語料面，只能由此項在真語料上重現。
-6. **A-1 豁免邊界真料面**：owner 12/07 裁決 A＝探針對
-   `task-node`／`task-edges` 兩資料載體結構性豁免（沙箱
-   e2e_v008_r5 已 44/44 全綠，`7d6df37`）。真機項＝以 host 真語料 run
-   重跑同款 ②/⑦ 探針，確認豁免範疇不多不少——chrome 全幅仍零 CJK、
-   僅語料資料面豁免（3A 血統邊界在此項關）。
-
-Status：**NOT RUN**（0/6）— 全項待 Roy host 執行；v0.0.8.1 清單（0/5）、
-v0.0.8 清單（0/8）與更早各段未閉項照實掛賬，本版不宣稱解掉。
-
-## v0.0.10 後續驗證清單（產出未執行 — Docker/GX10 NOT RUN by directive）
-
-本版改動＝純架構面（MEP Phase 1）：`argus/profiles/` 封裝（六塊 typed
-slots＋register-time validate＋freeze）＋registry 第 6 slice＋superpowers
-移植成首個完整 Profile（derivator `methodology=` 參數化、單適配點
-`steps._evidence_view`、§20 read/withdraw/freeze 三法）。**批准結算注
-（12/07）**：刀群後段含 M3 止刀（零 commit）與 M4/M5 兩枚 web 微刀
-（`8640720` Tree|List 誤導 affordance 移除、`18497f8` 事實閘錨點
-chips）——「純架構面」宣稱自此限於 M1/M2 主體，web 面誠實有兩處變動
-（vitest 971→972→988，pytest 1123 原封）。openapi／events／
-collector／storage／interpretation／normalizers 對 v0.0.9 tip
-`aca2438`（Roy 12/07 親批 v0.0.9；tag `v0.0.9` 由 controller 落地）
-**位元組零動**；contracts 純
-append §19/§20＝免 RE-PIN。金標準＝fixture 語料 44 端點 4-way byte-EQUAL
-（`e4b868bc…084e9`，`docs/evidence/v010-m2/`）。本節收只有真機才能關掉的項：
-
-1. **版號抽審**：側欄 InstanceInfo 顯示 **0.0.10**、`contract_version`
-   仍 **0.0.3**、interpretation `produced_by` 仍
-   `argus-backend/interpretation@0.0.7.1`——**刻意不 bump 之裁決**（本版
-   未動 scan 邏輯，derivator 參數化＝讀取期適配點；由來見 CHANGELOG
-   v0.0.10 release-trio 節），非版號漂移。
-2. **真語料金標準同款**：host 真實 superpowers run（真 `.superpowers/sdd/`
-   四件套＋ledger 行）經正門匯入 → sdd_evidence／workflow rail／lanes
-   各面與移植前渲染**逐位元組一致**——沙箱 44 端點金標準只證 fixture
-   語料面，真料覆蓋須由此項在 host 重現。
-3. **註冊雙閘真機面**：hermes carrier register→unregister→re-register
-   回放＋（若有）第二 runtime 掛載 → 單表同一性（兩閘寫入互見）、
-   §20 withdraw 警告通道在真路徑**零誤發**；profile 凍結槽在真
-   lifespan 下不可變。
-4. **generic run 回歸**：非 superpowers／profile-less 方法論之真 run →
-   `sdd_evidence` 鍵仍 **ABSENT**（無聲全域 grammar 繼承＝禁止項，
-   真料實證）；unrecognized run 一般視圖如 v0.0.9 原樣。
-5. **UI 面變動自證（批准結算刀更正）**：RunDetail 五視窗截圖對 v0.0.9
-   基線 pixel 比對——除 M4（寬面 Tree|List 切換移除、窄容器 list 帶翻面）
-   與 M5（Run Overview 下方事實閘錨點 chips 列）兩個登記面外，其餘應逐
-   像素一致；任何**其他**差異＝移植洩入 wire 平面，立即上報。（原「本版
-   web 零 diff」宣稱僅對 M1/M2 主體成立，M4/M5 後如實失效。）
-6. **重放冪等真機面**：同 dataset-id 重匯 → 經 profile 表讀取的各衍生面
-   逐位元組等值（金標準的真機同款腿）。
-
-Status：**NOT RUN**（0/6）— 全項待 Roy host 執行；v0.0.9 清單（0/6）、
-v0.0.8.1 清單（0/5）、v0.0.8 清單（0/8）與更早各段未閉項照實掛賬，
-本版不宣稱解掉。
+Status:**NOT RUN** (0/5) — every item awaits execution on Roy's host; the
+v0.0.7 checklist (0/4) and the earlier sections' unclosed items are honestly
+carried on the books, and this version does not claim to have resolved them.
 
 
-## v0.0.10.1 後續驗證清單（產出未執行 — Docker NOT RUN by directive；插版刀群沙箱面已全綠）
+## v0.0.8 follow-up verification checklist (produced but NOT executed — Docker/GX10 NOT RUN by directive)
 
-本版改動＝批准後插版（patch-insert，先例 v0.0.8.1）：trio 0.0.10→0.0.10.1
-＋M6–M9 刀群＋P-093/P-094 閉刀。interpretation／storage／normalizers／
-events／openapi／collector 對 v0.0.9 tip `aca2438` **位元組零動**（本刀
-逐檔 `git diff` 復核＝0 行）；金標準 digest `1bfc11af…31f231d2` 全程
-不變——本節只收只有真機才能關掉的項：
+This version's changes: Event Protocol additive (run_status + optional
+`usage`, owner-1B authorization + declaration RE-PIN) + the six-face stats
+deepening (read-time pure derivation, R-B) + backend on-screen strings turned
+English (2A) + frontend copy fully Englished + parenthetical explanations
+retired + the Analytics views (tokens card / trends SVG / failure facets /
+disclosure collapse) + release trio 0.0.8; storage / interpretation / ingest /
+sse / spool / maps byte-zero-change, semantic-pipeline §14 append only. This
+section collects the items only a real machine can close:
 
-1. **版號抽審**：`docker compose -f docker/compose.yml up --build` →
-   側欄 InstanceInfo 顯示 **0.0.10.1**、`contract_version` 仍 **0.0.3**
-   （插版不升約——ADR-0004）、interpretation `produced_by` 仍
-   `argus-backend/interpretation@0.0.7.1`（scan 邏輯零動——裁決由來見
-   CHANGELOG v0.0.10.1 節＋query.py provenance 塊；非版號漂移）。
-2. **M8 runner 真語料面**：host 真 run 帶 12 個新 runner（rspec／phpunit／
-   dotnet／maven／gradle／gtest／ctest／prove／mix／unittest／nose2／
-   mocha）之實際輸出 → 識別正確＋F-M8-1 失敗守衛（word-first colon
-   詞彙）在真變體上零誤升格／零漏判（沙箱由 68 釘＋6 守衛釘證）。
-3. **M9 fold 真渲染面**：Relations 摺疊／展開於 1440/1024/768/390/360
-   五視窗幾何復測（碰撞 0／overflow 0）＋零邊 run 誠實摺疊態一屏存證；
-   `u1r_*` 六面重拍已證沙箱語料面，真料差異只能由此項關。
-4. **重放冪等真機面**：同 dataset-id 重匯 → 各衍生面逐位元組等值
-   （金標準的真機同款腿）。
+1. **usage-bearing run_status replay (headline item)**: the host's real Hermes
+   home (state.db carrying `session_model_usage`) imported through the front
+   door → the run_status end state carries `usage`; **rerun under the SAME
+   dataset-id** → `rejected=0`, all duplicate, existing payload bytes untouched
+   (the host face of the idempotency pin). Note the CHANGELOG §usage semantics:
+   on a DB where the usage row only grew after first arrival, a re-import is
+   permanently refused with id-conflict (it is a conflict, not a backfill) —
+   register it honestly in the ticket; it is not a bug.
+2. **mixed-offset cohort through the UI**: the real-DB event clock mixes
+   +08:00 / Z notations → the Stats page Trends chart's sum(runs_n) ==
+   totals.runs and sum(failed_n) == by_status.failed (the host face of the
+   F-T2-R1 parse extreme-value law; the sandbox pins
+   `test_trends_mixed_offset_cohort_equality`).
+3. **Honest absence on stats-face expansion**: the six new faces have no
+   event_id/raw_ref carrier against the real DB → the panel offers no
+   click-to-expand (honest, not a defect); the existing carrier paths
+   (interpretation evidence rows expanding to the canonical event,
+   verification/artifact raw hops) remain reachable on real data as before.
+4. **Token & Cost card**: a real home with usage → the seventh card's big
+   number = the server canonical sum (may exceed the four columns' sum;
+   cache_write counts in), `n runs with usage | missing m` readable; no usage
+   source → the single line "Source provided no token or cost data." and it
+   counts into missing, **never showing 0**.
+5. **Version + EN-copy spot review**: `docker compose -f
+   docker/compose.yml up --build` → the sidebar InstanceInfo shows **0.0.8**,
+   `contract_version` still **0.0.3**, interpretation `produced_by` still
+   `argus-backend/interpretation@0.0.7.1` (this version's scan logic
+   zero-change; provenance: CHANGELOG v0.0.8 release-trio section; not a
+   version drift); Chrome (sidebar / Runs / Stats / RunDetail /
+   Interpretation) zero CJK, zero parenthetical explanations — verifiable word
+   for word against the `.superpowers/sdd-v008/e2e_v008.py` evidence lines +
+   `docs/copy-en.md` (the corpus demo's Chinese = data, 3A, off the scan
+   face).
 
-沙箱已閉面（如實記）：pytest 1212+1 skip、vitest 1003、tsc 0 錯、
-e2e trio（v0081 30／v5 23／r5 44 legs）於本 tip 重跑全綠、金標準
-digest 未變、CHECKLIST 指示表 #3/#5/#6/#7/#8 之構建等價腿於沙箱實跑
-（見 v0101 release report NOT RUN 表）。
+**v0.0.8-REDESIGN addenda (the R1–R5 knife group, appended to this section):**
 
-Status：**NOT RUN**（0/4）— 全項待 Roy host 執行；v0.0.10 清單（0/6）、
-v0.0.9 清單（0/6）、v0.0.8.1 清單（0/5）、v0.0.8 清單（0/8）與更早各段
-未閉項照實掛賬，本版不宣稱解掉。
+6. **Route walkthrough**: on the real machine `#/` = Dashboard (full-width four
+   zones + KPI band, no runs table), `#/runs` = Runs Explorer (≥1280
+   master-detail / ≤1279 stacked), `#/run/:id` six zones. Stage-click filtering
+   goes **only through the worker carrier** (`trace.worker_id ==
+   worker.session_id` equality, zero time guessing) — a carrier-less segment
+   must show "the stream cannot be narrowed" with the row count unchanged; the
+   drill-to-events interaction contract (evidence ref → /events landing) is
+   semantically identical to pre-refactor.
+7. **Responsive matrix**: 3 routes × 1440/1280/1000/768/390 = 15 cells of
+   real-machine screenshots + zero horizontal-overflow assertions (the sandbox
+   board `.superpowers/sdd-v008/shots/r5/r5-overflow.json`: 15/15 offPageN=0,
+   scrollW==vw); the 768 band shell flips to topnav, and 390 keeps every column
+   reachable.
+8. **Timeline collision re-measure + zero cross-face**: RunDetail under
+   root-width forced 379/461 + natural 1440, the subtree leaf text bbox
+   collision pairs must = 0 (the sandbox `r5_shots.py` 0/0/0, same as
+   r4_overlap_probe); a real-DB second-level clock's zero-span stage
+   (started==ended) must render the **true-position micro-tick** (title carrying
+   the two original timestamps) and must NOT stretch to the window end — the
+   running-to-end face belongs only to ended absence (the F-R4-R1 amendment
+   law).
+
+Status:**NOT RUN** (0/8, of which 3 are redesign addenda) — every item awaits
+execution on Roy's host; the v0.0.7.1 checklist (0/5) and the earlier sections'
+unclosed items are honestly carried on the books, and this version does not
+claim to have resolved them.
+
+
+## v0.0.8.1 follow-up verification checklist (produced but NOT executed — Docker/GX10 NOT RUN by directive)
+
+This version's changes = pure READ face — query-time SDD evidence derivation
+(`evidence_grammar` + `steps.derive_sdd_evidence`) + RunDetail additive
+`sdd_evidence` (openapi RE-PIN `041871c0…`, required list zero-change) +
+semantic-pipeline §15 append + rail tier chips / drawer evidence list +
+sdd_home synthetic corpus + release trio 0.0.8.1; events / collector / storage
+/ interpretation / ingest / sse / normalizers byte-zero-change (against the
+lineage base `ea8ec66`). This section collects the items only a real machine
+can close:
+
+1. **Version spot review**: `docker compose -f docker/compose.yml up --build` →
+   the sidebar InstanceInfo shows **0.0.8.1**, `contract_version` still
+   **0.0.3** (a patch insert does not bump the contract — ADR-0004),
+   interpretation `produced_by` still
+   `argus-backend/interpretation@0.0.7.1` (this version's scan logic
+   zero-change; provenance: CHANGELOG v0.0.8.1 release-trio section; not a
+   version drift).
+2. **Real-home evidence face**: the host's real Hermes home (a superpowers run
+   with a real `.superpowers/sdd/<plan>/` ledger) imported through the front
+   door → the rail chip tiering matches the ledger's actual state; every
+   evidence row in the drawer expands to the verbatim line of the raw event
+   carrying it (this repo's own v0.0.8.1 ledger is ready-made corpus). The
+   sandbox corpus uses synthetic clocks; the real-DB offset / worker difference
+   face can only be closed here.
+3. **Disguised-command real-corpus regression**: any host session run carrying
+   `git commit -m '...task-done...'` / `grep -rn task-done` strings → the
+   evidence face gets zero mechanical promotion (the real-data anti-regression
+   pin of the F-T1-R1 disguise method; the sandbox pins it via famB).
+4. **Replay idempotency real-machine face**: re-import under the same
+   dataset-id → the evidence face byte-identical position-by-position, the
+   canonical rows digest stable (the real-machine twin of the sandbox E leg).
+5. **UI real-render face**: drawer-open geometry re-measured at 1440/1280/1000/
+   768/390 five-window (collision 0 / overflow 0) + touch law ≥40px + the
+   three-tier chip shape+word dual-encoding eyeball re-check; one screenshot
+   each of the honest empty states for a non-superpowers run and a
+   recognized-zero-evidence run, kept as evidence.
+
+Status:**NOT RUN** (0/5) — every item awaits execution on Roy's host; the
+v0.0.8 checklist (0/8) and the earlier sections' unclosed items are honestly
+carried on the books, and this version does not claim to have resolved them.
+
+
+## v0.0.9 follow-up verification checklist (produced but NOT executed — Docker/GX10 NOT RUN by directive)
+
+This version's changes: pure READ face — read-time tasks projection
+(`argus/tasks.py`, containment edge = session-FK only) + rework derivation
+(`argus/rework.py` three decisive signals) + RunDetail additive `tasks`/
+`rework` keys (openapi RE-PIN chain `f2d3aaac…`→`bfea40b9…`, required list
+zero-change) + workflow lanes / Task Hierarchy / Rework three UI faces + §5.2
+reading order + release trio 0.0.9; events / collector / storage /
+interpretation / ingest / sse / normalizers byte-zero-change against
+`refs/tags/v0.0.8.1`. This section collects the items only a real machine can
+close:
+
+1. **Version spot review**: `docker compose -f docker/compose.yml up --build`
+   → the sidebar InstanceInfo shows **0.0.9**, `contract_version` still
+   **0.0.3** (additive does not bump the contract — ADR-0004), interpretation
+   `produced_by` still `argus-backend/interpretation@0.0.7.1` (this version's
+   additions = read-time derivation, scan logic zero-change; provenance:
+   CHANGELOG v0.0.9 release-trio section; not a version drift).
+2. **Real-home task-tree face**: the host's real Hermes home (with a run that
+   actually `delegate_task`-spawns) imported through the front door → the
+   containment edges match the session-FK actual state, the dependency standing
+   sentence is present, a generic (non-methodology) run with task facts still
+   shows the tree face (fact gate, not methodology gate — only real-machine
+   corpus can close this face); a run with no task facts = honest empty state.
+3. **rework real-corpus regression**: a real-ledger run carrying `Task N: fix
+   round R/5` lines → instance counts reconcile line-by-line against the
+   ledger, the attempt sequence expands to the verbatim raw event; the
+   verification-retry lane (kwarg pre-OFF) spot-checks byte-equality against
+   existing calls (real-DB re-runs must not change face because of this
+   version).
+4. **Replay idempotency real-machine face**: re-import under the same
+   dataset-id → the `tasks`/`rework` face byte-identical position-by-position,
+   the canonical rows digest stable (the real-machine twin of the sandbox E
+   leg).
+5. **UI real-render face**: lanes/fan geometry re-measured at 1440/1024/768/390/
+   360 five-window (collision 0 / overflow 0) + 40px touch floor + drawer
+   keyboard open/close; real-data RunDetail reading order (§5.2) desktop +
+   mobile screenshots one screen each kept as evidence — the §5.4 matrix's
+   65 legs are the sandbox corpus face, reproducible on real corpus only
+   through this item.
+6. **A-1 exemption-boundary real-data face**: owner 12/07 ruling A = probes
+   structurally exempt the two data carriers `task-node`/`task-edges` (the
+   sandbox e2e_v008_r5 already 44/44 all green, `7d6df37`). The real-machine
+   item = re-run the same ②/⑦ probes on a host real-corpus run, confirming
+   the exemption scope is neither more nor less — chrome full-width still zero
+   CJK, only the corpus data face exempt (the 3A lineage boundary closes
+   through this item).
+
+Status:**NOT RUN** (0/6) — every item awaits execution on Roy's host; the
+v0.0.8.1 checklist (0/5), v0.0.8 checklist (0/8), and the earlier sections'
+unclosed items are honestly carried on the books, and this version does not
+claim to have resolved them.
+
+## v0.0.10 follow-up verification checklist (produced but NOT executed — Docker/GX10 NOT RUN by directive)
+
+This version's changes = pure architectural face (MEP Phase 1):
+`argus/profiles/` encapsulation (six typed slots + register-time validate +
+freeze) + registry 6th slice + superpowers ported as the first complete Profile
+(derivator `methodology=` parameterization, single adaptation point
+`steps._evidence_view`, §20 read/withdraw/freeze three methods). **Approval
+settlement note (12/07)**: the knife group's back half includes the M3
+stop-knife (zero commit) and the M4/M5 two web micro-knives (`8640720`
+Tree|List misleading-affordance removal, `18497f8` fact-gate anchor chips) —
+the "pure architectural face" claim is henceforth limited to the M1/M2 body;
+the web face honestly has two changes (vitest 971→972→988, pytest 1123
+untouched). openapi / events / collector / storage / interpretation /
+normalizers byte-zero-change against the v0.0.9 tip `aca2438` (Roy personally
+approved v0.0.9 on 12/07; the `v0.0.9` tag landed by the controller);
+contracts pure append §19/§20 = RE-PIN exempt. Gold standard = fixture corpus
+44 endpoints 4-way byte-EQUAL (`e4b868bc…084e9`, `docs/evidence/v010-m2/`).
+This section collects the items only a real machine can close:
+
+1. **Version spot review**: the sidebar InstanceInfo shows **0.0.10**,
+   `contract_version` still **0.0.3**, interpretation `produced_by` still
+   `argus-backend/interpretation@0.0.7.1` — **the deliberate no-bump ruling**
+   (this version did not touch the scan logic; derivator parameterization =
+   read-time adaptation point; provenance: CHANGELOG v0.0.10 release-trio
+   section), not a version drift.
+2. **Real-corpus gold-standard twin**: the host's real superpowers run (real
+   `.superpowers/sdd/` four-piece set + ledger lines) imported through the
+   front door → each of the sdd_evidence / workflow rail / lanes faces
+   **byte-identical** to the pre-port render — the sandbox 44-endpoint gold
+   standard only proves the fixture corpus face; real-data coverage must be
+   reproduced on the host through this item.
+3. **Registration dual-gate real-machine face**: hermes carrier
+   register→unregister→re-register replay + (if any) second-runtime mount →
+   single-table identity (the two gates' writes mutually visible), the §20
+   withdraw warning channel **zero false-fires** on the real path; the profile
+   freeze slot immutable under the real lifespan.
+4. **generic run regression**: a real run of non-superpowers / profile-less
+   methodology → the `sdd_evidence` key still **ABSENT** (silent global grammar
+   inheritance = forbidden item, real-data proof); the unrecognized run's
+   generic view as-is from v0.0.9.
+5. **UI-face-change self-proof (approval settlement knife correction)**:
+   RunDetail five-window screenshots pixel-compared against the v0.0.9
+   baseline — apart from the two registered faces M4 (wide-face Tree|List
+   toggle removal, narrow-container list-band flip) and M5 (fact-gate anchor
+   chips row below Run Overview), the rest must be pixel-identical; any
+   **other** difference = port leakage into the wire plane, report immediately.
+   (The original "this version web zero diff" claim holds only for the M1/M2
+   body; after M4/M5 it honestly lapses.)
+6. **Replay idempotency real-machine face**: re-import under the same
+   dataset-id → each derived face read through the profile table
+   byte-identical position-by-position (the real-machine twin leg of the gold
+   standard).
+
+Status:**NOT RUN** (0/6) — every item awaits execution on Roy's host; the
+v0.0.9 checklist (0/6), v0.0.8.1 checklist (0/5), v0.0.8 checklist (0/8), and
+the earlier sections' unclosed items are honestly carried on the books, and
+this version does not claim to have resolved them.
+
+
+## v0.0.10.1 follow-up verification checklist (produced but NOT executed — Docker NOT RUN by directive; the patch-insert knife group's sandbox face is already all green)
+
+This version's changes = post-approval patch-insert (precedent v0.0.8.1): trio
+0.0.10→0.0.10.1 + M6–M9 knife group + P-093/P-094 closed knives.
+interpretation / storage / normalizers / events / openapi / collector
+byte-zero-change against the v0.0.9 tip `aca2438` (this knife's per-file
+`git diff` re-check = 0 lines); the gold-standard digest `1bfc11af…31f231d2`
+unchanged throughout — this section collects only the items a real machine can
+close:
+
+1. **Version spot review**: `docker compose -f docker/compose.yml up --build`
+   → the sidebar InstanceInfo shows **0.0.10.1**, `contract_version` still
+   **0.0.3** (a patch insert does not bump the contract — ADR-0004),
+   interpretation `produced_by` still
+   `argus-backend/interpretation@0.0.7.1` (scan logic zero-change; provenance:
+   CHANGELOG v0.0.10.1 section + query.py provenance block; not a version
+   drift).
+2. **M8 runner real-corpus face**: the host's real runs carrying 12 new
+   runners' (rspec / phpunit / dotnet / maven / gradle / gtest / ctest /
+   prove / mix / unittest / nose2 / mocha) actual output → correct
+   recognition + the F-M8-1 failure guard (word-first colon vocabulary) with
+   zero false-promotion / zero missed verdicts on real variants (the sandbox
+   pins it via 68 pins + 6 guard pins).
+3. **M9 fold real-render face**: Relations collapse/expand geometry
+   re-measured at 1440/1024/768/390/360 five-window (collision 0 / overflow 0)
+   + one screen of the zero-edge run's honest folded state kept as evidence;
+   the `u1r_*` six-face re-shoot already proved the sandbox corpus face, the
+   real-data difference can only be closed through this item.
+4. **Replay idempotency real-machine face**: re-import under the same
+   dataset-id → each derived face byte-identical position-by-position (the
+   real-machine twin leg of the gold standard).
+
+Sandbox-closed faces (recorded as-is): pytest 1212+1 skip, vitest 1003, tsc 0
+errors, e2e trio (v0081 30 / v5 23 / r5 44 legs) re-run all green at this tip,
+gold-standard digest unchanged, and the CHECKLIST directive-table #3/#5/#6/
+#7/#8 build-equivalence legs actually run in the sandbox (see the v0101
+release report NOT RUN table).
+
+Status:**NOT RUN** (0/4) — every item awaits execution on Roy's host; the
+v0.0.10 checklist (0/6), v0.0.9 checklist (0/6), v0.0.8.1 checklist (0/5),
+v0.0.8 checklist (0/8), and the earlier sections' unclosed items are honestly
+carried on the books, and this version does not claim to have resolved them.

@@ -64,7 +64,7 @@ ALIAS_PATTERNS: dict[str, re.Pattern] = {
 
 # ------------------------------------------------------- enum value sets ---
 # Listed value-by-value (§6.1: enum must enumerate, never name an external
-# table). These mirror the code's現物 where marked VERIFIED.
+# table). These mirror the code's actual state where marked VERIFIED.
 
 NODE_KINDS = ("task", "gate", "fork", "join")
 EDGE_KINDS = ("sequential", "parallel", "branch", "retry", "rollback")
@@ -86,7 +86,7 @@ QUALITY_ENFORCED_BY_TARGETS = ("check", "claim")
 LANE_BY_VALUES = ("worker", "role")
 LAYOUT_VALUES = ("rail", "dag", "strip")
 TONE_VALUES = ("ok-first", "risk-first")
-#: emphasize cap (roster :469: 各≤16 項).
+#: emphasize cap (roster :469: <=16 items each).
 EMPHASIZE_MAX = 16
 
 # ---------------------------------------------------------- field spec -----
@@ -211,10 +211,13 @@ FIELD_DOMAINS: dict[str, dict[str, dict[str, MappingProxyType]]] = {
                               targets=QUALITY_ENFORCED_BY_TARGETS),
         },
         # --- workflow.checks[] (array of tables) ---
-        # check 族最小還原（Roy 裁決，12/12 全砍後）：check 族的 id 載體列
-        # 回到宣告面——L6 的 gate check_ref 因而有解析目標（L8 resolves
-        # check: against THESE rows）。其餘觀測族（claim/path/line/script）
-        # 維持砍除。列形状鏡像 quality 列（id+statement），無附加欄位。
+        # The check family is minimally RESTORED (Roy ruling, after the
+        # 12/12 full-cut): the check family's id-carrying rows return to
+        # the declaration face — L6's gate check_ref thereby has a
+        # resolution target (L8 resolves check: against THESE rows). The
+        # remaining observation families (claim/path/line/script) stay
+        # CUT. Row shape mirrors the quality rows (id+statement), no
+        # extra fields.
         "checks": {
             "id": _fs("str", "required", format=ID, max_len=64),
             "statement": _fs("prose", "required", max_len=300),
@@ -241,7 +244,7 @@ V1_LEGACY_WORKFLOW_SLOTS = frozenset(
     {"phases", "phase_order", "skill_steps", "evidence_classes"})
 
 #: v1 legacy META slots — forbidden in v2 meta files (roster §6.1 line 468:
-#: ``meta.labels`` — v2 檔禁現, key appearing == red V1.legacy-key; all of its
+#: ``meta.labels`` — forbidden in v2 files, key appearing == red V1.legacy-key; all of its
 #: content has migrated to the named v2 fields). Same home-and-why as the
 #: workflow legacy frozenset above (single source for the v1/v2 boundary).
 V1_LEGACY_META_SLOTS = frozenset({"labels"})

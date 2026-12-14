@@ -8,7 +8,7 @@ e2e scripts reference THIS table (and it for backend strings); do not
 paraphrase either when asserting copy.
 
 Language law (copy.test.ts pinned): zero CJK in rendered strings; zero
-fullwidth `（…）` and no `" (...)"` explanatory suffixes — meaning rides
+fullwidth parentheses and no `" (...)"" explanatory suffixes — meaning rides
 badge shape, panel position, tier chips, `title` attributes and the
 single-line-truncate system, never helper prose.
 
@@ -17,7 +17,7 @@ Unknown / unrecognized / not observed. Duration units: s / min / h.
 
 ## Table
 
-| 原中文（前端上屏字串） | English (shipped) | files |
+| Original Chinese (frontend on-screen strings) | English (shipped) | files |
 |---|---|---|
 | 此 run 以 skeleton 檔次蒐集：只推結構欄與指紋標記，message/result/goal 文字證據未擷取（檔次設定，非缺漏）；args 面指紋仍成立——每事件 metadata.tier 可查證。 | This run was collected at skeleton tier: only structural fields and fingerprint markers are derived — message/result/goal text evidence not captured — a tier setting, … | evidence.ts |
 | text-xs text-ink-soft 獨立呈現 Test／Build／Lint／Review 四類檢查的證據閉環——來源載體、 exit code（若有）、時間與 raw evidence hop。 | text-xs text-ink-soft | views/VerificationPanel.tsx |

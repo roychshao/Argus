@@ -1,11 +1,11 @@
-"""Contract lint — the single-file OpenAPI contract, 12/12 全砍 REWRITE.
+"""Contract lint — the single-file OpenAPI contract, 12/12 full-cut REWRITE.
 
 The knife law this file enforces (Roy 12/12 ruling — cut everything,
 zero backward compat):
 
   * SINGLE FILE — contracts/argus.openapi.yaml is the one contract
     (no external $ref; Roy single-file ruling);
-  * RE-PIN — the contract file's sha256 is PINNED below. The 全砍 wire
+  * RE-PIN — the contract file's sha256 is PINNED below. The full-cut wire
     cut moved it (the Sdd*/Interpretation*/Verification*/Rework*/
     Relation*/Artifact*/StepLayer components + the /interpretation path
     + the methodology param are GONE; RunDetail/RunSummary/Stats
@@ -38,7 +38,7 @@ CONTRACT = ROOT / "contracts" / "argus.openapi.yaml"
 DOC = yaml.safe_load(CONTRACT.read_text(encoding="utf-8"))
 SCHEMAS = DOC["components"]["schemas"]
 
-#: RE-PIN (12/12 全砍): the contract file's sha256 AT the cut. The old
+#: RE-PIN (12/12 full-cut): the contract file's sha256 AT the cut. The old
 #: frozen digests (1f41b393 golden / ddf7264 aggregate / a4258d5) are
 #: DEAD — the wire changed (Roy authorized). A legitimate contract edit
 #: re-pins THIS constant in the same commit.
@@ -48,8 +48,8 @@ SCHEMAS = DOC["components"]["schemas"]
 #: nine-value vocabulary and every pre-existing component untouched.
 #: RE-PIN v0.0.12 Task 4 (run-carries-a-profile query cut, this blade):
 #: the ADDITIVE optional `profile_id` on RunSummary + RunDetail (the
-#: run's OWN bound profile; Roy 12/13「加，可動contract」) + the
-#: RunSummary/RunDetail/RunListPage description amendments (全遮 list
+#: run's OWN bound profile; Roy 12/13 "add; may move contract") + the
+#: RunSummary/RunDetail/RunListPage description amendments (full-mask list
 #: law + per-run binding law). required lists UNCHANGED everywhere; the
 #: event plane (EventKind/PayloadByKind/ProfileBoundPayload) is
 #: byte-untouched. Pure-additive: `git diff` carries no '-' content
@@ -77,7 +77,10 @@ SCHEMAS = DOC["components"]["schemas"]
 #: `git diff HEAD~ -- contracts/argus.openapi.yaml` carries ZERO '-'
 #: content lines (72 insertions only).
 CONTRACT_SHA256 = (
-    "dbaf8d965fb8a9f220606238fba58ef8ac757b0596963e433e564429b21acf44")
+    # RE-PIN v0.0.14 (12/14, de-Sinicization): contract comments translated
+    # zh->EN (zero semantic/structure change). Old pin dbaf8d96... -> new, recorded
+    # honestly per the re-pin law.
+    "e011f825535bfd7cce32a3bec1031171416d3bda0de76e506c0536c314549602")
 
 #: the CUT component names — they must never come back.
 CUT_COMPONENTS = (
@@ -106,7 +109,7 @@ def test_contract_sha256_repin():
     assert got == CONTRACT_SHA256, (
         f"contract drifted: {got} != {CONTRACT_SHA256} — a legitimate "
         "contract edit re-pins this constant in the same commit (the "
-        "12/12 全砍 RE-PIN)")
+        "12/12 full-cut RE-PIN)")
 
 
 def test_path_roster_is_pinned():

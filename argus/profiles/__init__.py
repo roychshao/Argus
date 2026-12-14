@@ -1,22 +1,28 @@
-"""宣告式 Profile 葉 — MetaBlock + WorkflowBlock + Profile + validate()。
+"""Declarative Profile leaf — MetaBlock + WorkflowBlock + Profile + validate().
 
-12/12 Roy 裁決「全砍，零向後兼容」（刀 2+3 合併）后的新方向核心：方法論
-辨識面（identity/grammar/conformance/gating 四段、註冊/凍結機械、指紋比對）
-全數移除；profile 只剩「宣告資料」兩段——meta（身分與呈現）＋ workflow
-（工作流描述，含 K2 v2 圖宣告槽）。宣告檔是 TOML（``argus.backend.
-profile_files`` 載入＋ CLI 匯入），值域單源永住 ``domains.py``
-（FIELD_DOMAINS——本葉不另立第二張值域表）。
+The new-direction core after the 12/12 Roy ruling "full-cut, zero backward
+compatibility" (knives 2+3 merged): the methodology identification face
+(identity/grammar/conformance/gating blocks, register/freeze machinery,
+fingerprint matching) is removed entirely; the profile keeps ONLY the two
+"declaration data" blocks — meta (identity and presentation) + workflow
+(workflow description, incl. the K2 v2 graph declaration slots). The
+declaration file is TOML (loaded by ``argus.backend.profile_files`` + CLI
+import); the value domains live single-source in ``domains.py``
+(FIELD_DOMAINS — this leaf does NOT stand up a second value-domain table).
 
-validate() 是唯一的宣告門：meta 結構律（version/id/stability，stability
-值域讀自 domains 單源）＋ v2 宣告槽表律（§6.1）＋ L9 宣告二值律 ＋ 圖律
-L1–L10（§3）。RECORDED：L8 的 check: 族已最小還原（Roy 裁決，全砍後）
-——workflow.checks 列是 id 載體，gate 的 check_ref 可解析（gate 因此
-可宣告）；claim/path/line/script 族維持砍除（12/12 全砍），此類 ref
-在 L8 為紅。
+validate() is the ONE declaration door: the meta structure laws
+(version/id/stability, stability's value domain read from the domains
+single source) + the v2 declaration-slot table laws (§6.1) + the L9
+declaration-binary law + the graph laws L1–L10 (§3). RECORDED: L8's check:
+family is minimally RESTORED (Roy ruling, after the full-cut) — the
+workflow.checks rows are id carriers, so a gate's check_ref resolves (the
+gate is thereby declarable); the claim/path/line/script families stay CUT
+(12/12 full-cut), and refs of those kinds are RED at L8.
 
-契約錨：``contracts/semantic-pipeline.md`` §23（FROZEN——只動實作，不动
-契約文字）；§23-A3 Roy 12/11 裁決：「不再在乎方法論是哪個，只要按
-profile 定義把 workflow 呈現就好」。
+Contract anchor: ``contracts/semantic-pipeline.md`` §23 (FROZEN — only the
+implementation moves, not the contract text); §23-A3 Roy 12/11 ruling: "no
+longer caring which methodology it is — just render the workflow per the
+profile definition".
 """
 import re
 from dataclasses import dataclass, field
@@ -38,14 +44,15 @@ _KEBAB_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 # ------------------------------------------------------------- the blocks ---
 @dataclass(frozen=True)
 class MetaBlock:
-    """身分與呈現段：id、穩定度、標籤、視圖提示。缺席＝整個 profile 無 id,
-    不得註冊（spec §2）。
+    """The identity-and-presentation block: id, stability, labels, view
+    hints. Absent == the whole profile has no id and must NOT be registered
+    (spec §2).
 
     K2 (Profile-Spec §6.1) adds the v2 declaration slots as OPTIONAL fields
     with absence-neutral defaults: ``description``/``purpose`` (prose),
     ``applicability``/``groups`` (lists), ``provenance`` (inline table). An
     absent v2 slot (``None``/``()``) means "not declared" — it is NEVER
-    rendered as empty/none (the absence law, spec §2 禁空/EMPTY-OK). The v1
+    rendered as empty/none (the absence law, spec §2 no-empty/EMPTY-OK). The v1
     slots (``labels``/``view_hints``) are untouched; ``labels`` is forbidden
     in a v2 meta file (version >= 2) and refused at the door.
 
@@ -67,20 +74,24 @@ class MetaBlock:
     purpose: str | None = None
     applicability: tuple = ()
     groups: tuple = ()
-    # K5 (§4c migration row)：預留描述者群組標籤——前端字面群組已搬至
-    # profile 邊；wire 只承載这份宣告列表，additive+dark：缺席 == 未
-    # 宣告 == 鍵不存在（absence law，12/12 全砍後無 runtime mirror）。
+    # K5 (§4c migration row): reserved descriptor group labels — the
+    # frontend literal groups moved to the profile side; the wire carries
+    # only this declaration list, additive+dark: absent == not declared ==
+    # key does not exist (absence law, after the 12/12 full-cut there is no
+    # runtime mirror).
     reserved_groups: tuple = ()
-    # v0.0.13 (Run Project Grouping Task 1)：run 分組標籤——可選 prose
-    # （≤120，無 pattern，"my-project_v2" 之類的名稱合法；plan Review
-    # Focus）。缺席 == 未分組 == None（absence law）；loader 走 _V2_META_
-    # SCALARS 通用映射，query 層經 run_profile_bind 派生（first-wins）。
+    # v0.0.13 (Run Project Grouping Task 1): run grouping label — optional
+    # prose (<=120, no pattern; names like "my-project_v2" are legal; plan
+    # Review Focus). Absent == ungrouped == None (absence law); the loader
+    # rides the generic _V2_META_SCALARS mapping, and the query layer
+    # derives it via run_profile_bind (first-wins).
     project: str | None = None
     provenance: dict | None = None
 @dataclass(frozen=True)
 class WorkflowBlock:
-    """工作流描述子段：v1 = phases、phase_order、skill_steps、evidence_classes。
-    無編號步驟者如實 stage-direct，不杜撰（spec §2）。
+    """The workflow-description block: v1 = phases, phase_order,
+    skill_steps, evidence_classes. Runs without numbered steps stay
+    stage-direct as stated, never fabricated (spec §2).
 
     K2 (Profile-Spec §3/§6.1) adds the typed workflow graph as OPTIONAL
     slots: ``nodes``/``edges`` (the registered graph, lint laws L1–L10),
@@ -110,9 +121,10 @@ class WorkflowBlock:
     completion: dict | None = None    # {requires: (ref…), note?}
 @dataclass(frozen=True)
 class Profile:
-    """宣告單元 — meta ＋ workflow 兩段（12/12 全砍后的新方向：只剩宣告
-    資料）。Pure data: no methods beyond object machinery, no I/O, no
-    judgment. 載體為 TOML 宣告檔（backend/profile_files.py 載入）。"""
+    """The declaration unit — the meta + workflow blocks (the new direction
+    after the 12/12 full-cut: only declaration data remains). Pure data: no
+    methods beyond object machinery, no I/O, no judgment. The carrier is a
+    TOML declaration file (loaded by backend/profile_files.py)."""
     meta: MetaBlock | None = None
     workflow: WorkflowBlock | None = None
 
@@ -132,7 +144,7 @@ def _require_int_version(block_name: str, version) -> None:
 # K2 — the v2 declaration door (Profile-Spec §3 graph laws + §6.1 single source)
 # ===========================================================================
 # ``validate()`` grows a v2 face WITHOUT touching the v1 law above: the v2
-# slots are optional, absence-neutral (spec §2 禁空/EMPTY-OK — an absent slot
+# slots are optional, absence-neutral (spec §2 no-empty/EMPTY-OK — an absent slot
 # is "not declared", never rendered empty/none), and every value domain is
 # READ from ``domains.FIELD_DOMAINS`` (no second table — §6.1:381-389). The
 # registered-graph laws L1–L10 (§3:177-218) run as named functions at the
@@ -154,7 +166,7 @@ _STRUCTURAL_EDGE_KINDS = frozenset({"sequential", "branch"})
 
 #: the forward edge set for L2 (DAG) and L7 (reachability + terminal): every
 #: edge that is not backward. RECORDED: L2's parenthetical "(sequential/
-#: branch/join/fork-out 邊集)" is read with its defining clause — a fork's
+#: branch/join/fork-out edge set)" is read with its defining clause — a fork's
 #: out-edges may BE parallel markers (L3), so the forward set must include
 #: parallel or branch nodes would be unreachable from the entry (L7). L10 is
 #: the sole law that narrows to _STRUCTURAL_EDGE_KINDS.
@@ -378,7 +390,7 @@ def _check_v2_row_table(pid: str, block: str, slot: str, value,
                     f"{pred_field}={pred_val!r} does not hold — the "
                     f"conditional column and its predicate are bidirectional "
                     f"(RC4)")
-        # id uniqueness within the slot (§6.1:507/520/526/529 槽內唯一)
+        # id uniqueness within the slot (§6.1:507/520/526/529 slot-unique)
         if "id" in row and not row_slot:
             pass  # inline tables have no id-uniqueness law
         for fname, fspec in field_specs.items():
@@ -387,7 +399,7 @@ def _check_v2_row_table(pid: str, block: str, slot: str, value,
 
 
 def _check_v2_id_uniqueness(pid: str, block: str, slot: str, rows) -> None:
-    """槽內唯一 (slot-unique id) for the v2 row slots that carry one —
+    """Slot-unique id for the v2 row slots that carry one —
     duplicate ids would make L1/L8 resolution ambiguous."""
     seen = set()
     for i, row in enumerate(rows):
@@ -808,14 +820,14 @@ def _law_l7_reachability(wf, pid: str) -> None:
 def _law_l8_ref_integrity(profile: Profile, pid: str) -> None:
     """L8 (§3:205-206, =G5 expanded): every ref in the v2 declaration must
     point at an EXISTING, id-carrying row (§3.0 matrix). RECORDED: the verbatim
-    names completion/quality/artifact, but "=G5 擴大" + the §3.0 matrix give
+    names completion/quality/artifact, but "=G5 expanded" + the §3.0 matrix give
     every ref slot an existence law — so L8 resolves ALL ref-carrying slots
     (node.check_ref/done_when/condition_ref, edge.condition_ref,
     artifact.condition_ref/carries, quality.enforced_by, completion.requires).
     carries kind=event → ArtifactKind name (ID format, OPEN set): format-only,
     no existence check (observation-side confirmation, §3.0:108-114).
     RECORDED: the check family is RESTORED minimally (Roy ruling, after
-    the 12/12 全砍): check: refs resolve against the workflow.checks
+    the 12/12 full-cut): check: refs resolve against the workflow.checks
     id-carrying rows — L6's gate check_ref thereby has a resolution
     target. The remaining grammar observation families
     (claim/path/line/script) stay CUT — no id-carrying rows remain for
@@ -836,10 +848,11 @@ def _law_l8_ref_integrity(profile: Profile, pid: str) -> None:
             return rid in artifact_ids
         if kind == "quality":
             return rid in quality_ids
-        # check 族最小還原（Roy 裁決）：check: 解析至 workflow.checks 列。
+        # The check family is minimally RESTORED (Roy ruling): check:
+        # resolves to the workflow.checks rows.
         if kind == "check":
             return rid in check_ids
-        # the remaining grammar families are CUT (12/12 全砍)：claim:/
+        # the remaining grammar families are CUT (12/12 full-cut): claim:/
         # path:/line:/script: refs have no id-carrying rows left ->
         # unresolvable.
         return False
@@ -1082,10 +1095,11 @@ def _lint_v2_declarations(profile: Profile, pid: str) -> None:
     # --- registered-graph laws L1–L10 ---
     _lint_v2_graph(profile, pid)
 def validate(profile: Profile) -> None:
-    """宣告門 lint（spec §4 rule 2，12/12 全砍後收窄）：meta 結構律 ＋
-    v2 宣告槽表律 ＋ 圖律 L1–L10。Raises ValueError on the first defect;
-    returns None when the profile is legal. identity/grammar/conformance/
-    gating 四段已砍——Profile 只承載 meta ＋ workflow。"""
+    """The declaration-door lint (spec §4 rule 2, narrowed after the 12/12
+    full-cut): the meta structure laws + the v2 declaration-slot table laws
+    + the graph laws L1–L10. Raises ValueError on the first defect;
+    returns None when the profile is legal. The identity/grammar/conformance/
+    gating blocks are CUT — the Profile carries only meta + workflow."""
     if not isinstance(profile, Profile):
         raise ValueError(
             f"validate() takes a Profile, got {type(profile).__name__}")

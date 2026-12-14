@@ -2,7 +2,7 @@
 dark-proof leg (docs/architecture/profile-specification-v1.md §6-E1 / §5.3 /
 §9-K3; Roy 12/12 ruling).
 
-The knife law this file enforces (12/12 全砍 rewritten):
+The knife law this file enforces (12/12 full-cut rewritten):
 
   * E1 CARRIER — ``argus/backend/profile_files.py`` is a NON-LEAF backend
     module that reads a profile ``.toml`` with stdlib ``tomllib`` and runs it
@@ -23,7 +23,7 @@ The knife law this file enforces (12/12 全砍 rewritten):
     not. NO stability/candidate/promotion gate is built around
     ``MetaBlock.stability``: a development-stability file loads and
     validates exactly like a stable one;
-  * TWO BLOCKS ONLY — 12/12 全砍: identity/grammar/conformance/gating are
+  * TWO BLOCKS ONLY — 12/12 full-cut: identity/grammar/conformance/gating are
     CUT. The legal top-level tables are ``meta`` + ``workflow``; a file
     carrying a ``[grammar]`` (or any other) table is refused at the door;
   * import-profile CLI — ``argus import-profile <file.toml>`` (offline;
@@ -31,11 +31,11 @@ The knife law this file enforces (12/12 全砍 rewritten):
     empty set, §5 precedent);
   * DARK PROOF (§9-K3) — while the profiles dir is empty (no declared
     profile exists) the declared wire faces stay ABSENT. The golden digest
-    moves with the 全砍 wire cut (the wire CHANGED — Roy authorized); the
+    moves with the full-cut wire cut (the wire CHANGED — Roy authorized); the
     committed pin is RE-PINNED with the regenerated harness run.
 
 Registration hygiene: N/A — there is no table anymore (the mechanism left
-with the 全砍; the leaf is a pure declaration vocabulary).
+with the full-cut; the leaf is a pure declaration vocabulary).
 """
 import os
 import subprocess
@@ -51,7 +51,7 @@ from argus.backend import profile_files as PF
 ROOT = Path(__file__).resolve().parents[1]
 
 #: the committed wire-golden pin the dark leg must reproduce byte-for-byte
-#: (RE-PINNED with the 全砍 wire cut — docs/evidence/v0104-profilespec).
+#: (RE-PINNED with the full-cut wire cut — docs/evidence/v0104-profilespec).
 GOLDEN_PIN = ROOT / "docs" / "evidence" / "v0104-profilespec" / "golden-run" / "GOLDEN.sha256"
 GOLDEN_HARNESS = ROOT / "docs" / "evidence" / "v010-m2" / "golden_wire.py"
 
@@ -66,21 +66,21 @@ def _write(tmp_path, text, name="profile.toml"):
 # validate()/L1-L10 at the door: task nodes, a sequential chain, event-carries
 # artifacts (the open observation-side kind), quality rows, roles, completion.
 # NO gate node: gates ride check_ref, and every check:-family ref is unresolvable
-# post-全砍 (the grammar rows are gone) — a gate is undeclarable, recorded.
+# post-full-cut (the grammar rows are gone) — a gate is undeclarable, recorded.
 VALID_TOML = """
 [meta]
 version = 2
 id = "k3-probe"
 stability = "stable"
 description = "K3 loader probe — a minimal v2 profile."
-purpose = "驗證 TOML 載入門"
-applicability = ["驗證載入"]
+purpose = "verify the TOML load gate"
+applicability = ["verify loading"]
 groups = ["meta"]
 reserved_groups = ["deliverables"]
 
 [meta.provenance]
 generated_by = "hand-ported"
-approved_by = ["2026-12-12: K3 載入門裁決"]
+approved_by = ["2026-12-12: K3 load-gate ruling"]
 
 [workflow]
 version = 2
@@ -128,7 +128,7 @@ carries = { kind = "event", ref = "commit-created" }
 
 [[workflow.quality]]
 id = "gold-law"
-statement = "gold 絕不規則自輸出"
+statement = "gold is never self-emitted by rules"
 
 [[workflow.roles]]
 role = "implementer"
@@ -161,25 +161,26 @@ def test_load_valid_toml_maps_every_block(tmp_path):
     assert len(prof.workflow.edges) == 3
     assert prof.workflow.artifacts and prof.workflow.quality
     assert prof.workflow.roles and prof.workflow.completion
-    # 12/12 全砍: the Profile carries meta + workflow ONLY — no grammar
+    # 12/12 full-cut: the Profile carries meta + workflow ONLY — no grammar
     assert not hasattr(prof, "grammar")
     assert not hasattr(P, "GrammarBlock")
 
 
 def test_checks_slot_rides_the_generic_block_mapping(tmp_path):
-    # check 族最小還原（Roy 裁決）：[[workflow.checks]] 走 GENERIC 的
-    # _build_block 映射（TOML 鍵 → dataclass 欄位名）——載入器零硬編碼，
-    # WorkflowBlock 有 checks 欄位它就自動通過。gate + rollback 的
-    # rework 宣告在門上一次走過（L4/L6/L8 全驗）。
+    # check family minimal restoration (Roy ruling): [[workflow.checks]]
+    # rides the GENERIC _build_block mapping (TOML key -> dataclass field
+    # name) — the loader has zero hardcoding: if WorkflowBlock carries a
+    # checks field it passes automatically. gate + rollback rework
+    # declarations cross the door once (L4/L6/L8 all validated).
     text = VALID_TOML.replace(
         '[[workflow.edges]]\nfrom = "design"',
         '''[[workflow.checks]]
 id = "green"
-statement = "綠閘門通過才算完成"
+statement = "only a green gate counts as done"
 
 [[workflow.edges]]
 from = "design"''', 1)
-    # review -> finish 改經 gate：review 升等為 gate（check_ref 解析）
+    # review -> finish now rides a gate: review is promoted to gate (check_ref resolution)
     text = text.replace('[[workflow.nodes]]\nid = "review"\n',
                         '[[workflow.nodes]]\nid = "review"\n'
                         'kind = "gate"\ncheck_ref = ["check:green"]\n', 1)
@@ -190,9 +191,9 @@ from = "design"''', 1)
                         '\n[[workflow.edges]]\nfrom = "review"\n'
                         'to = "implement"\nkind = "rollback"\non = "fail"\n', 1)
     prof = PF.load_profile_file(_write(tmp_path, text))
-    # 泛載入器把列映射成 tuple of row dicts（零硬編碼路徑）
+    # the generic loader maps rows into a tuple of row dicts (zero-hardcoding path)
     assert prof.workflow.checks == ({"id": "green",
-                                     "statement": "綠閘門通過才算完成"},)
+                                     "statement": "only a green gate counts as done"},)
     P.validate(prof)                       # the door passes (no raise)
 
 
@@ -258,7 +259,7 @@ def test_missing_file_rejected(tmp_path):
 
 
 def test_unknown_top_level_table_rejected(tmp_path):
-    # 12/12 全砍: the legal top-level tables are meta + workflow ONLY —
+    # 12/12 full-cut: the legal top-level tables are meta + workflow ONLY —
     # a [grammar] (the CUT block) or any other table is refused.
     for table in ("[grammar]\nversion = 1\n", "[foo]\nbar = 1\n"):
         with pytest.raises(ValueError, match="unknown top-level"):
@@ -315,7 +316,7 @@ def test_import_stores_verbatim_under_profiles_dir(tmp_path):
 
 
 def test_import_creates_missing_profiles_dir(tmp_path):
-    # 目錄缺＝空集 (§5 precedent): the destination dir is created on store.
+    # missing-dir = empty-set (§5 precedent): the destination dir is created on store.
     src = _write(tmp_path, VALID_TOML)
     dest = PF.import_profile_file(src, data_dir=tmp_path / "fresh")
     assert dest.is_file()
@@ -352,7 +353,7 @@ def test_profiles_dir_honours_argus_data(tmp_path, monkeypatch):
     assert PF.profiles_dir() == tmp_path / "envdata" / "profiles"
 
 
-# ============================== 4. leaf placement law (葉目錄零改) ==
+# ============================== 4. leaf placement law (leaf dir untouched) ==
 
 def test_loader_lives_in_backend_not_the_profiles_leaf():
     # the tomllib carrier is a non-leaf backend module; the profiles leaf
@@ -367,8 +368,8 @@ def test_loader_lives_in_backend_not_the_profiles_leaf():
 def test_dark_proof_empty_profiles_dir_golden_digest_unchanged(tmp_path):
     """THE dark leg: with the profiles dir EMPTY (no declared profile
     exists), the wire golden digest is byte-equal to the committed pin —
-    the declared faces stay ABSENT (目錄缺＝空集). The pin itself was
-    RE-PINNED with the 全砍 wire cut (the wire CHANGED — Roy authorized);
+    the declared faces stay ABSENT (missing-dir = empty-set). The pin itself was
+    RE-PINNED with the full-cut wire cut (the wire CHANGED — Roy authorized);
     proven by re-running the golden harness in a fresh process."""
     if not (GOLDEN_HARNESS.is_file() and GOLDEN_PIN.is_file()):
         pytest.skip("golden harness/pin not present in this tree")

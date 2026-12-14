@@ -20,7 +20,7 @@ REPO = Path(__file__).resolve().parent.parent
 #: owner: whichever blade legitimately edits these files re-pins inside
 #: its own commit and declares it in its report.
 REDLINE_SENTINELS = {
-    # 12/12 全砍: the "collector/spool.py" sentinel left the roster —
+    # 12/12 full-cut: the "collector/spool.py" sentinel left the roster —
     # collector/ is CUT (it imported the cut runtimes_registry /
     # artifacts_grammar; dead code, zero trace).
     # RE-PIN v0.0.7 T2 (this blade, per the protocol above): the ONLY
@@ -67,7 +67,7 @@ REDLINE_SENTINELS = {
     # RE-PIN v0.0.7.1 T4 (this blade, per the protocol above): the ONLY
     # legitimate openapi edit is the StepLayer +`observable` OPTIONAL
     # boolean (brief §1 internal-step honesty law — the UI must render
-    # 「內部步驟，來源原理上不記錄」 instead of an unobserved-lookalike;
+    # "internal steps are not recorded, per source principle" instead of an unobserved-lookalike;
     # the wire otherwise CANNOT distinguish descriptor-internal from
     # nothing-observed). required lists unchanged everywhere (R7); git
     # diff of this blade shows ZERO '-' lines — pure additive.
@@ -185,7 +185,7 @@ REDLINE_SENTINELS = {
     # RE-PIN v0.0.8 V-T (this blade, per the protocol above): the
     # legitimate openapi edits are (a) the trends DESCRIPTION rewording
     # to the §7.5a OWNER trend-connect ruling (ledger 12/05: "openapi
-    # description 用語更新 = additive-safe, type 不動" — the carrier-
+    # description wording update = additive-safe, type unchanged" — the carrier-
     # less null law for the COUNT columns is RETIRED in prose, TRUE
     # zeros stated instead) — '-'-line accounting = 10 description
     # PROSE lines, ZERO schema/enum/example change on the bucket face
@@ -294,7 +294,7 @@ REDLINE_SENTINELS = {
     # H1 blade's steps.py zero-diff assert moved to the same
     # additive-only discipline there.
     "contracts/argus.openapi.yaml":
-        # RE-PIN v0.0.10.2 Knife-3 (12/10, OWNER「H4做」— the approved
+        # RE-PIN v0.0.10.2 Knife-3 (12/10, OWNER ruling "do H4" — the approved
         # schema amendment this pin governs): ToolResultPayload relaxes
         # required:[ok] -> OPTIONAL tristate (absent == no claim readable;
         # pure relaxation, every previously-valid payload stays valid,
@@ -305,7 +305,7 @@ REDLINE_SENTINELS = {
         # RE-PIN v0.0.11 K4 (12/12, this blade, per the protocol above):
         # the ONLY legitimate openapi edits are the OWNER-pre-authorized
         # ADDITIVE E3 wire touch (Profile-Spec §6-E3/§9-K4; §10-B
-        # 「簽可即 RE-PIN」): RunDetail +`profile_meta` (OPTIONAL READ key,
+        # "signed-off => immediate RE-PIN"): RunDetail +`profile_meta` (OPTIONAL READ key,
         # NEW component ProfileMeta — the minimal UI-projection set) +
         # the steps object +`graph` (OPTIONAL READ key, NEW components
         # WorkflowGraph/WorkflowGraphNode/WorkflowGraphEdge — the
@@ -318,8 +318,8 @@ REDLINE_SENTINELS = {
         # join the frozen-aggregate exclusion roster as
         # V011_K4_NEW_COMPONENTS in tests/test_contracts.py (additive
         # defs — absent at BASE 7a91152, the aggregate digest is NOT
-        # re-pinned; the H4-precedent 雙側等值證明 — BASE/current minus
-        # roster 逐位相同 — lives in test_v011_k4_wire_additive.py::
+        # re-pinned; the H4-precedent two-sided equivalence proof — BASE/current minus
+        # roster identical position-by-position — lives in test_v011_k4_wire_additive.py::
         # test_rep_in_double_side_equivalence). Pure-additive proof:
         # `git diff HEAD -- <this file>` carries ZERO '-' content lines.
         # Runtime side DARK: the wire golden digest 1f41b393… is
@@ -328,8 +328,8 @@ REDLINE_SENTINELS = {
         # sha256sum of the working file at this commit.
         # RE-PIN v0.0.11 K5 (12/12, this blade, per the protocol above):
         # the ONLY legitimate openapi edit is the OWNER-pre-authorized
-        # ADDITIVE §4c wire touch (Profile-Spec §4c; §10-B「簽可即
-        # RE-PIN」): the steps object +`reserved_groups` (OPTIONAL READ
+        # ADDITIVE §4c wire touch (Profile-Spec §4c; §10-B "signed-off
+        # => immediate RE-PIN"): the steps object +`reserved_groups` (OPTIONAL READ
         # key — the profile's DECLARED reserved descriptor group labels,
         # the frontend literal groups moved to the profile side; inline
         # string array, NO new component — the aggregate roster is NOT
@@ -344,7 +344,7 @@ REDLINE_SENTINELS = {
         # UNCHANGED — the built-in v1 pair declares no reserved_groups
         # (the dark legs in tests/test_v011_k5_projector_wire.py).
         # Re-pin hash = sha256sum of the working file at this commit.
-        # RE-PIN v0.0.11 Knife 2+3 (12/12 全砍，零向後兼容 — OWNER
+        # RE-PIN v0.0.11 Knife 2+3 (12/12 full-cut, zero backward-compat — OWNER
         # ruling, this blade): the ONE legitimate openapi edit is the
         # FULL CUT of the old-direction read plane — the
         # /interpretation PATH, the `methodology` query param, and the
@@ -355,7 +355,7 @@ REDLINE_SENTINELS = {
         # The Event Protocol (CanonicalEvent/EventKind/EventStatus/
         # x-argus-payload-by-kind) is SEALED and byte-unchanged. The
         # sealed spec body (contracts/semantic-pipeline.md §23 +
-        # REV2.2.4 審查史) is NOT touched — implementation-only, per
+        # REV2.2.4 review history) is NOT touched — implementation-only, per
         # the ruling. The wire golden moves WITH the cut (old 1f41b393
         # is dead; new digest pinned in the golden tree). Re-pin hash =
         # sha256sum of the working file at this commit.
@@ -367,9 +367,9 @@ REDLINE_SENTINELS = {
         # sha256sum of the working file at this commit.
         # RE-PIN v0.0.12 Task 4 (run-carries-a-profile query cut, this
         # blade): the ADDITIVE optional `profile_id` on RunSummary +
-        # RunDetail (the run's OWN bound profile; Roy 12/13「加，可動
-        # contract」) + the RunSummary/RunDetail/RunListPage description
-        # amendments (全遮 list law + per-run binding law). required
+        # RunDetail (the run's OWN bound profile; Roy 12/13 "add; may move
+        # contract") + the RunSummary/RunDetail/RunListPage description
+        # amendments (full-mask list law + per-run binding law). required
         # lists UNCHANGED; the event plane byte-untouched. Re-pin hash =
         # sha256sum of the working file at this commit.
         # RE-PIN v0.0.12 Task 5 (explicit-run-lifecycle, this blade):
@@ -395,7 +395,10 @@ REDLINE_SENTINELS = {
         # `git diff HEAD~ -- <this file>` carries ZERO '-' content
         # lines (72 insertions only). Re-pin hash = sha256sum of the
         # working file at this commit.
-        "dbaf8d965fb8a9f220606238fba58ef8ac757b0596963e433e564429b21acf44",
+        # RE-PIN v0.0.14 (12/14, de-Sinicization): contract comments translated
+        # zh->EN (zero semantic/structure change). Old pin dbaf8d96... dead; new pinned
+        # honestly per the re-pin law.
+        "e011f825535bfd7cce32a3bec1031171416d3bda0de76e506c0536c314549602",
 }
 
 

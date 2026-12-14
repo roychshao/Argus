@@ -5,7 +5,7 @@
 //    (surface-muted via .chip), text = INK, the hue lives in the 8px dot.
 //    A hue may carry TEXT only for the exempted success/error/info trio on
 //    canvas/surface — running/warning are dot/rail hues, never text;
-//  * C-T4.2: 進行中 / SSE-連線中 use the RUNNING hue (.dot-running), no
+//  * C-T4.2: Running / SSE-Connecting use the RUNNING hue (.dot-running), no
 //    longer the old warning slot; C-T4.3: the running dot carries a 1px
 //    darkened ring so the 3:1 non-text floor holds (see theme.css);
 //  * every state is color + text dual-coded; radii <=6px; colors ONLY via
@@ -179,7 +179,7 @@ export function ErrorPanel({ message, onRetry }: { message: string; onRetry: () 
 }
 
 // run_id copy: navigator.clipboard with an execCommand fallback; state is
-// text-dual-coded (複製 / 已複製 / 複製失敗), never color-only.
+// text-dual-coded (Copy / Copied / Copy failed), never color-only.
 export function CopyButton({ text }: { text: string }) {
   const [state, setState] = useState<"idle" | "ok" | "fail">("idle");
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);

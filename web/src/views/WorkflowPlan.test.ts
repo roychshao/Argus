@@ -259,13 +259,13 @@ describe("K5 §4c — the RunDetail dispatch picks the carrier from the plan", (
   });
   it("the plan is projected from the wire face only (no identity input)", () => {
     expect(rdSrc).toContain("project({");
-    // 12/12 全砍: the projection reads the OPTIONAL wire faces verbatim
+    // 12/12 full-cut: the projection reads the OPTIONAL wire faces verbatim
     // (detail?.steps?.graph) — an absent declaration projects to null,
     // never a derived stand-in.
     expect(rdSrc).toMatch(/graph: detail\?\.steps\?\.graph/);
     expect(rdSrc).toMatch(/reservedGroups: detail\?\.steps\?\.reserved_groups/);
   });
-  it("the rail arm routes through the PROJECTED plan only (12/12 全砍: railRows/detail gate CUT with WorkflowLanes)", () => {
+  it("the rail arm routes through the PROJECTED plan only (12/12 full-cut: railRows/detail gate CUT with WorkflowLanes)", () => {
     // the old railRows(detail) gate belonged to the retired lanes view;
     // the rail now receives the projector output — no detail-shaped
     // row model exists anymore.

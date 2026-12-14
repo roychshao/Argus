@@ -85,7 +85,7 @@ it(".clamp-2 = two-line line-clamp + overflow hidden", () => {
 // (payload/evidence blocks, error text, goal excerpts, card numbers —
 // v0.0.4.1 rule: wrapping is a content privilege, never an identifier
 // default). Keys are paths relative to src/.
-// 12/12 全砍 re-pin: the allowlist shrank with the cut — the old args
+// 12/12 full-cut re-pin: the allowlist shrank with the cut — the old args
 // pre / stage Start-End lines / InterpretationPanel payload pre / the
 // v0.0.6 events-page pre are GONE; the ONE surviving RunDetail content
 // sink is the masked payload pre (redact-before-render, F1 law).
@@ -100,7 +100,7 @@ const CONTENT_ALLOWLIST: Array<{ file: string; re: RegExp; why: string }> = [
   { file: "views/StatsCards.tsx", re: /ds-kpi-note mt-1 break-words/, why: "R2 band note — content sentence face" },
   { file: "views/StatsCards.tsx", re: /text-ink font-semibold break-words/, why: "R2 flow-metrics row value — server reason text (content value)" },
   { file: "views/shared.tsx", re: /text-sm mt-1 text-ink break-all">\{message\}/, why: "ErrorPanel message text" },
-  // 12/12 全砍: the VerificationPanel + TaskHierarchy break-* content
+  // 12/12 full-cut: the VerificationPanel + TaskHierarchy break-* content
   // sites left with the identification cut (the new TaskHierarchy renders
   // the wire projection verbatim — ids truncate-1, zero break-*).
 ];
@@ -125,7 +125,7 @@ it("zero break-* outside the CONTENT allowlist (identifier containers clean)", (
 
 it("identifier chip spans in shared.tsx carry truncate-1 and no break rule", () => {
   const shared = readSrc("./views/shared.tsx");
-  // 12/12 全砍: MethodologyBadge left with the identification cut —
+  // 12/12 full-cut: MethodologyBadge left with the identification cut —
   // the chip roster is RuntimeChip alone.
   for (const [name, re] of [
     ["RuntimeChip", /RuntimeChip[\s\S]*?className="font-mono truncate-1"[^>]*>/],
@@ -148,7 +148,7 @@ it("run titles render through .clamp-2 (two lines max, title keeps full)", () =>
   expect(detail).toMatch(/truncate-1 max-w-\[560px\]/);
 });
 
-// F-T4-R1 (v0.0.7.1 T5) — 截斷只准一層: a .chip CLIPS (theme.css: nowrap +
+// F-T4-R1 (v0.0.7.1 T5) — truncation is allowed at only ONE level: a .chip CLIPS (theme.css: nowrap +
 // overflow hidden) but renders NO ellipsis; an identifier value dropped
 // DIRECTLY into the chip hard-clips mid-glyph (the 360px instance-marker
 // finding). The single allowed shape: the chip wraps a .truncate-1 child
@@ -186,7 +186,7 @@ it("V3 law: .chip is single-line BY CSS (nowrap + clip — the height floor)", (
   expect(block![1]).toMatch(/overflow:\s*hidden/);
 });
 
-// 12/12 全砍: the NoDevActivityChip V3 pin is CUT with the component
+// 12/12 full-cut: the NoDevActivityChip V3 pin is CUT with the component
 // (it left shared.tsx with the dev_activity face). The .chip CSS law
 // above stays — it pins the theme, not the dead chip.
 

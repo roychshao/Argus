@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8">
-<title>Argus 架構圖</title>
+<title>Argus Architecture Diagram</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
 body{font-family:'Noto Sans CJK TC','JetBrains Mono',monospace;background:#f9f3ea;color:#282522;padding:24px}
@@ -12,8 +12,8 @@ h1{font-size:20px;font-weight:700}
 .frame{background:#fbf7f0;border:1px solid #d8ccbc;border-radius:12px;padding:14px;overflow-x:auto}
 svg{width:100%;display:block}
 </style></head><body><div class="container">
-<div class="header-row"><div class="dot"></div><h1>Argus 架構圖</h1></div>
-<p class="subtitle">Implemented ✅／進行中 🔄／Planned ⏳ ・ 2026-12-01 ・ 搭配 docs/architecture.md</p>
+<div class="header-row"><div class="dot"></div><h1>Argus Architecture Diagram</h1></div>
+<p class="subtitle">Implemented ✅ / In Progress 🔄 / Planned ⏳ · 2026-12-01 · pairs with docs/architecture.md</p>
 <div class="frame"><svg viewBox="0 0 1500 830">
 <defs>
 <marker id="ah" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto"><polygon points="0 0,9 3.5,0 7" fill="#a65e36"/></marker>
@@ -23,19 +23,19 @@ svg{width:100%;display:block}
 </defs>
 <rect width="1500" height="830" fill="url(#grid)"/>
 
-<text x="1255" y="40" font-size="13" font-weight="700">圖例</text>
-<rect x="1255" y="50" width="16" height="11" rx="3" fill="#e5e9d4" stroke="#687442" stroke-width="1.5"/><text x="1277" y="60" font-size="11">已完成並驗證</text>
-<rect x="1255" y="70" width="16" height="11" rx="3" fill="#f6e6c8" stroke="#d18b32" stroke-width="1.5"/><text x="1277" y="80" font-size="11">v0.0.3.2 進行中</text>
-<rect x="1255" y="90" width="16" height="11" rx="3" fill="#f6efe6" stroke="#8a8378" stroke-width="1.2" stroke-dasharray="3,3"/><text x="1277" y="100" font-size="11">Planned（未實作）</text>
-<line x1="1255" y1="114" x2="1271" y2="114" stroke="#45707a" stroke-width="1.8" marker-end="url(#ahb)"/><text x="1277" y="118" font-size="11">讀取路徑（Dashboard→Instance）</text>
+<text x="1255" y="40" font-size="13" font-weight="700">Legend</text>
+<rect x="1255" y="50" width="16" height="11" rx="3" fill="#e5e9d4" stroke="#687442" stroke-width="1.5"/><text x="1277" y="60" font-size="11">Done and verified</text>
+<rect x="1255" y="70" width="16" height="11" rx="3" fill="#f6e6c8" stroke="#d18b32" stroke-width="1.5"/><text x="1277" y="80" font-size="11">v0.0.3.2 in progress</text>
+<rect x="1255" y="90" width="16" height="11" rx="3" fill="#f6efe6" stroke="#8a8378" stroke-width="1.2" stroke-dasharray="3,3"/><text x="1277" y="100" font-size="11">Planned (not implemented)</text>
+<line x1="1255" y1="114" x2="1271" y2="114" stroke="#45707a" stroke-width="1.8" marker-end="url(#ahb)"/><text x="1277" y="118" font-size="11">Read path (Dashboard→Instance)</text>
 
 <!-- ===== Collector System boundary ===== -->
 <rect x="28" y="64" width="640" height="240" rx="12" fill="rgba(166,94,54,0.03)" stroke="#a65e36" stroke-width="1.5" stroke-dasharray="8,4"/>
-<text x="44" y="86" font-size="14" font-weight="700" fill="#a65e36">Collector System ＝ 下兩區的總稱（不新增第三元件）</text>
+<text x="44" y="86" font-size="14" font-weight="700" fill="#a65e36">Collector System = umbrella name for the two zones below (no third component added)</text>
 
 <!-- agents -->
 <rect x="48" y="100" width="175" height="190" rx="10" fill="rgba(40,37,34,0.03)" stroke="#d8ccbc" stroke-dasharray="6,4"/>
-<text x="60" y="118" font-size="12" font-weight="700" fill="#6f675d">Agent 工具</text>
+<text x="60" y="118" font-size="12" font-weight="700" fill="#6f675d">Agent tools</text>
 <rect x="62" y="130" width="148" height="36" rx="6" fill="#e5e9d4" stroke="#687442" stroke-width="1.5"/>
 <text x="136" y="152" font-size="11" font-weight="600" text-anchor="middle">Hermes ✅</text>
 <rect x="62" y="174" width="148" height="36" rx="6" fill="#f6efe6" stroke="#8a8378" stroke-width="1.2" stroke-dasharray="4,3"/>
@@ -47,23 +47,23 @@ svg{width:100%;display:block}
 <rect x="253" y="100" width="180" height="190" rx="10" fill="rgba(40,37,34,0.03)" stroke="#d8ccbc" stroke-dasharray="6,4"/>
 <text x="265" y="118" font-size="12" font-weight="700" fill="#6f675d">Integration / Adapters</text>
 <rect x="266" y="132" width="155" height="70" rx="6" fill="#e5e9d4" stroke="#687442" stroke-width="1.5"/>
-<text x="343" y="154" font-size="11" font-weight="600" text-anchor="middle">Hermes 擷取器 ✅</text>
-<text x="343" y="170" font-size="9" text-anchor="middle" fill="#6f675d">讀 session log（唯讀）</text>
-<text x="343" y="184" font-size="9" text-anchor="middle" fill="#6f675d">轉 Event Protocol→推送</text>
+<text x="343" y="154" font-size="11" font-weight="600" text-anchor="middle">Hermes collector ✅</text>
+<text x="343" y="170" font-size="9" text-anchor="middle" fill="#6f675d">reads session log (read-only)</text>
+<text x="343" y="184" font-size="9" text-anchor="middle" fill="#6f675d">to Event Protocol→push</text>
 <rect x="266" y="212" width="155" height="62" rx="6" fill="#f6efe6" stroke="#8a8378" stroke-width="1.2" stroke-dasharray="4,3"/>
-<text x="343" y="234" font-size="11" text-anchor="middle" fill="#6f675d">Adapter 擴充架構</text>
-<text x="343" y="252" font-size="9" text-anchor="middle" fill="#8a8378">介面已凍結・新 runtime 加插頭 ⏳v0.0.4</text>
+<text x="343" y="234" font-size="11" text-anchor="middle" fill="#6f675d">Adapter extension architecture</text>
+<text x="343" y="252" font-size="9" text-anchor="middle" fill="#8a8378">interface frozen · new runtime adds a plug ⏳v0.0.4</text>
 
 <!-- Ingestion -->
 <rect x="463" y="100" width="185" height="190" rx="10" fill="rgba(40,37,34,0.03)" stroke="#d8ccbc" stroke-dasharray="6,4"/>
 <text x="475" y="118" font-size="12" font-weight="700" fill="#6f675d">Delivery / Ingestion</text>
 <rect x="476" y="132" width="160" height="56" rx="6" fill="#e5e9d4" stroke="#687442" stroke-width="1.5"/>
-<text x="556" y="153" font-size="11" font-weight="600" text-anchor="middle">POST /ingest（即時）✅</text>
-<text x="556" y="171" font-size="9" text-anchor="middle" fill="#687442">＝Argus Server 的接收端點</text>
+<text x="556" y="153" font-size="11" font-weight="600" text-anchor="middle">POST /ingest (real-time) ✅</text>
+<text x="556" y="171" font-size="9" text-anchor="middle" fill="#687442">= the Argus Server's receiving endpoint</text>
 <rect x="476" y="198" width="160" height="56" rx="6" fill="#e5e9d4" stroke="#687442" stroke-width="1.5"/>
-<text x="556" y="219" font-size="11" font-weight="600" text-anchor="middle">CLI 批次匯入 ✅</text>
-<text x="556" y="237" font-size="9" text-anchor="middle" fill="#6f675d">同驗證同入庫模型・去重冪等</text>
-<text x="475" y="272" font-size="9" fill="#687442">Event Protocol＝與 Backend 共用的同一份契約 ✅</text>
+<text x="556" y="219" font-size="11" font-weight="600" text-anchor="middle">CLI batch import ✅</text>
+<text x="556" y="237" font-size="9" text-anchor="middle" fill="#6f675d">same validation + storage model · dedup idempotent</text>
+<text x="475" y="272" font-size="9" fill="#687442">Event Protocol = the same contract shared with the Backend ✅</text>
 
 <line x1="223" y1="148" x2="251" y2="160" stroke="#a65e36" stroke-width="1.8" marker-end="url(#ah)"/>
 <line x1="223" y1="192" x2="251" y2="200" stroke="#8a8378" stroke-width="1.2" stroke-dasharray="4,3" marker-end="url(#ahg)"/>
@@ -72,20 +72,20 @@ svg{width:100%;display:block}
 
 <!-- ===== Backend boundary ===== -->
 <rect x="700" y="64" width="770" height="560" rx="12" fill="rgba(40,37,34,0.02)" stroke="#6f675d" stroke-width="1.2" stroke-dasharray="8,4"/>
-<text x="716" y="86" font-size="14" font-weight="700" fill="#282522">Argus Instance（Backend ・ 單檔 SQLite）</text>
+<text x="716" y="86" font-size="14" font-weight="700" fill="#282522">Argus Instance (Backend · single-file SQLite)</text>
 
 <!-- pipeline -->
 <rect x="716" y="102" width="738" height="176" rx="10" fill="rgba(166,94,54,0.04)" stroke="#d8ccbc" stroke-dasharray="6,4"/>
-<text x="730" y="122" font-size="12" font-weight="700" fill="#a65e36">Processing Pipeline — 事實進、解讀出（原則：Activity＝做了什麼／Workflow＝怎麼組成／Methodology＝像哪種方法論；證據不足不過度推論）</text>
+<text x="730" y="122" font-size="12" font-weight="700" fill="#a65e36">Processing Pipeline — facts in, interpretations out (principle: Activity = what happened / Workflow = how it composes / Methodology = which methodology it matches; no over-inference on thin evidence)</text>
 <g font-size="10" font-weight="600" text-anchor="middle">
-<rect x="730" y="138" width="115" height="58" rx="6" fill="#e5e9d4" stroke="#687442" stroke-width="1.5"/><text x="787" y="162">接收驗證</text><text x="787" y="180" font-size="8" font-weight="400" fill="#6f675d">Event Protocol</text>
-<rect x="859" y="138" width="115" height="58" rx="6" fill="#f6e6c8" stroke="#d18b32" stroke-width="1.5"/><text x="916" y="162">Normalization</text><text x="916" y="180" font-size="8" font-weight="400" fill="#6f675d">Hermes✓ 更多⏳</text>
-<rect x="988" y="138" width="115" height="58" rx="6" fill="#e5e9d4" stroke="#687442" stroke-width="1.5"/><text x="1045" y="162">Canonical 事件</text><text x="1045" y="180" font-size="8" font-weight="400" fill="#6f675d">統一格式＋溯源</text>
-<rect x="1117" y="138" width="115" height="58" rx="6" fill="#e5e9d4" stroke="#687442" stroke-width="1.5"/><text x="1174" y="162">④ 活動分類</text><text x="1174" y="180" font-size="8" font-weight="400" fill="#6f675d">單一活動・詞表契約</text>
-<rect x="1246" y="138" width="115" height="58" rx="6" fill="#e5e9d4" stroke="#687442" stroke-width="1.5"/><text x="1303" y="162">⑤ 流程偵測</text><text x="1303" y="180" font-size="8" font-weight="400" fill="#6f675d">是不是開發活動</text>
-<rect x="730" y="210" width="175" height="56" rx="6" fill="#e5e9d4" stroke="#687442" stroke-width="1.5"/><text x="817" y="232">⑥ Workflow Resolution</text><text x="817" y="250" font-size="8" font-weight="400" fill="#6f675d">可靠辨識失敗→誠實 unrecognized</text>
-<rect x="919" y="210" width="175" height="56" rx="6" fill="#e5e9d4" stroke="#687442" stroke-width="1.5"/><text x="1006" y="232">⑦ 方法論解讀（Adapter）</text><text x="1006" y="250" font-size="8" font-weight="400" fill="#6f675d">superpowers ✓・其餘 ⏳v0.0.5</text>
-<rect x="1108" y="210" width="253" height="56" rx="6" fill="none" stroke="none"/><text x="1234" y="238" font-size="9" text-anchor="start" fill="#8a6d3b">解讀結果寫進獨立的 Interpretation 庫，</text><text x="1234" y="254" font-size="9" text-anchor="start" fill="#8a6d3b">事實現場永不被改寫（ADR-0001）</text>
+<rect x="730" y="138" width="115" height="58" rx="6" fill="#e5e9d4" stroke="#687442" stroke-width="1.5"/><text x="787" y="162">Ingest validation</text><text x="787" y="180" font-size="8" font-weight="400" fill="#6f675d">Event Protocol</text>
+<rect x="859" y="138" width="115" height="58" rx="6" fill="#f6e6c8" stroke="#d18b32" stroke-width="1.5"/><text x="916" y="162">Normalization</text><text x="916" y="180" font-size="8" font-weight="400" fill="#6f675d">Hermes✓ more ⏳</text>
+<rect x="988" y="138" width="115" height="58" rx="6" fill="#e5e9d4" stroke="#687442" stroke-width="1.5"/><text x="1045" y="162">Canonical events</text><text x="1045" y="180" font-size="8" font-weight="400" fill="#6f675d">unified format + provenance</text>
+<rect x="1117" y="138" width="115" height="58" rx="6" fill="#e5e9d4" stroke="#687442" stroke-width="1.5"/><text x="1174" y="162">④ Activity classification</text><text x="1174" y="180" font-size="8" font-weight="400" fill="#6f675d">single activity · vocabulary contract</text>
+<rect x="1246" y="138" width="115" height="58" rx="6" fill="#e5e9d4" stroke="#687442" stroke-width="1.5"/><text x="1303" y="162">⑤ Workflow detection</text><text x="1303" y="180" font-size="8" font-weight="400" fill="#6f675d">is it a dev activity</text>
+<rect x="730" y="210" width="175" height="56" rx="6" fill="#e5e9d4" stroke="#687442" stroke-width="1.5"/><text x="817" y="232">⑥ Workflow Resolution</text><text x="817" y="250" font-size="8" font-weight="400" fill="#6f675d">recognition fails→honest unrecognized</text>
+<rect x="919" y="210" width="175" height="56" rx="6" fill="#e5e9d4" stroke="#687442" stroke-width="1.5"/><text x="1006" y="232">⑦ Methodology interpretation (Adapter)</text><text x="1006" y="250" font-size="8" font-weight="400" fill="#6f675d">superpowers ✓ · others ⏳v0.0.5</text>
+<rect x="1108" y="210" width="253" height="56" rx="6" fill="none" stroke="none"/><text x="1234" y="238" font-size="9" text-anchor="start" fill="#8a6d3b">Interpretation results are written to a separate</text><text x="1234" y="254" font-size="9" text-anchor="start" fill="#8a6d3b">Interpretation store; the fact scene is never rewritten (ADR-0001)</text>
 </g>
 <g stroke="#a65e36" stroke-width="1.6">
 <line x1="845" y1="167" x2="857" y2="167" marker-end="url(#ah)"/><line x1="974" y1="167" x2="986" y2="167" marker-end="url(#ah)"/><line x1="1103" y1="167" x2="1115" y2="167" marker-end="url(#ah)"/><line x1="1232" y1="167" x2="1244" y2="167" marker-end="url(#ah)"/>
@@ -93,47 +93,47 @@ svg{width:100%;display:block}
 <line x1="905" y1="238" x2="917" y2="238" marker-end="url(#ah)"/>
 </g>
 <path d="M 648 160 L 728 164" fill="none" stroke="#a65e36" stroke-width="1.8" marker-end="url(#ah)"/>
-<text x="652" y="128" font-size="9" fill="#687442">同一份 Event Protocol（contracts/）贯通兩側 ✅</text>
+<text x="652" y="128" font-size="9" fill="#687442">the same Event Protocol (contracts/) runs through both sides ✅</text>
 
 <!-- storage -->
 <rect x="716" y="300" width="465" height="150" rx="10" fill="rgba(40,37,34,0.03)" stroke="#d18b32" stroke-width="1.5" stroke-dasharray="6,4"/>
-<text x="730" y="320" font-size="12" font-weight="700">儲存（WAL＋讀寫鎖 🔄0.0.3.2 加固）</text>
-<rect x="730" y="334" width="130" height="56" rx="6" fill="#e5e9d4" stroke="#687442" stroke-width="1.5"/><text x="795" y="356" font-size="10" font-weight="600" text-anchor="middle">Raw 庫 ✅</text><text x="795" y="374" font-size="8" text-anchor="middle" fill="#6f675d">只增不改</text>
-<rect x="876" y="334" width="130" height="56" rx="6" fill="#e5e9d4" stroke="#687442" stroke-width="1.5"/><text x="941" y="356" font-size="10" font-weight="600" text-anchor="middle">Canonical 庫 ✅</text><text x="941" y="374" font-size="8" text-anchor="middle" fill="#6f675d">可重播查詢</text>
-<rect x="1022" y="334" width="146" height="56" rx="6" fill="#e5e9d4" stroke="#687442" stroke-width="1.5"/><text x="1095" y="356" font-size="10" font-weight="600" text-anchor="middle">Interpretation 庫 ✅</text><text x="1095" y="374" font-size="8" text-anchor="middle" fill="#6f675d">判定歷史・可重解讀</text>
+<text x="730" y="320" font-size="12" font-weight="700">Storage (WAL + read-write lock 🔄0.0.3.2 hardening)</text>
+<rect x="730" y="334" width="130" height="56" rx="6" fill="#e5e9d4" stroke="#687442" stroke-width="1.5"/><text x="795" y="356" font-size="10" font-weight="600" text-anchor="middle">Raw store ✅</text><text x="795" y="374" font-size="8" text-anchor="middle" fill="#6f675d">append-only</text>
+<rect x="876" y="334" width="130" height="56" rx="6" fill="#e5e9d4" stroke="#687442" stroke-width="1.5"/><text x="941" y="356" font-size="10" font-weight="600" text-anchor="middle">Canonical store ✅</text><text x="941" y="374" font-size="8" text-anchor="middle" fill="#6f675d">replayable queries</text>
+<rect x="1022" y="334" width="146" height="56" rx="6" fill="#e5e9d4" stroke="#687442" stroke-width="1.5"/><text x="1095" y="356" font-size="10" font-weight="600" text-anchor="middle">Interpretation store ✅</text><text x="1095" y="374" font-size="8" text-anchor="middle" fill="#6f675d">judgment history · re-interpretable</text>
 <g stroke="#8a8378" stroke-width="1.2" stroke-dasharray="4,3" fill="none"><path d="M 787 196 L 787 290 Q 787 306 795 332" marker-end="url(#ahg)"/><path d="M 1045 196 L 960 332" marker-end="url(#ahg)"/><path d="M 1006 266 L 1060 332" marker-end="url(#ahg)"/></g>
 
 <!-- query + api -->
 <rect x="1205" y="334" width="230" height="56" rx="6" fill="#e5e9d4" stroke="#687442" stroke-width="1.5"/>
-<text x="1320" y="356" font-size="10" font-weight="600" text-anchor="middle">Query / Projection 層 ✅</text>
-<text x="1320" y="374" font-size="8" text-anchor="middle" fill="#6f675d">query.py — routes 全經此層，不直接碰 SQL</text>
+<text x="1320" y="356" font-size="10" font-weight="600" text-anchor="middle">Query / Projection layer ✅</text>
+<text x="1320" y="374" font-size="8" text-anchor="middle" fill="#6f675d">query.py — all routes go through this layer, no direct SQL</text>
 <line x1="1183" y1="362" x2="1203" y2="362" stroke="#a65e36" stroke-width="1.6" marker-end="url(#ah)"/>
-<rect x="716" y="474" width="230" height="56" rx="6" fill="#e5e9d4" stroke="#687442" stroke-width="1.5"/><text x="831" y="496" font-size="11" font-weight="600" text-anchor="middle">REST API（游標分頁＋誠實錯誤碼）✅</text><text x="831" y="514" font-size="9" text-anchor="middle" fill="#6f675d">SSE 即時推播 ✅</text>
+<rect x="716" y="474" width="230" height="56" rx="6" fill="#e5e9d4" stroke="#687442" stroke-width="1.5"/><text x="831" y="496" font-size="11" font-weight="600" text-anchor="middle">REST API (cursor pagination + honest error codes) ✅</text><text x="831" y="514" font-size="9" text-anchor="middle" fill="#6f675d">SSE real-time push ✅</text>
 <path d="M 1320 392 L 1320 448 Q 1320 464 1300 466 L 950 496" fill="none" stroke="#a65e36" stroke-width="1.6" marker-end="url(#ah)"/>
 
 <!-- future inside backend -->
-<rect x="980" y="474" width="220" height="56" rx="6" fill="#f6efe6" stroke="#8a8378" stroke-width="1.2" stroke-dasharray="4,3"/><text x="1090" y="496" font-size="11" text-anchor="middle" fill="#6f675d">產物追蹤（改了哪些檔）</text><text x="1090" y="514" font-size="9" text-anchor="middle" fill="#8a8378">v0.0.6</text>
-<rect x="1230" y="474" width="220" height="56" rx="6" fill="#f6efe6" stroke="#8a8378" stroke-width="1.2" stroke-dasharray="4,3"/><text x="1340" y="496" font-size="11" text-anchor="middle" fill="#6f675d">統計與趨勢（可展開到證據）</text><text x="1340" y="514" font-size="9" text-anchor="middle" fill="#8a8378">v0.0.7</text>
-<rect x="716" y="556" width="230" height="52" rx="6" fill="#f6efe6" stroke="#8a8378" stroke-width="1.2" stroke-dasharray="4,3"/><text x="831" y="576" font-size="11" text-anchor="middle" fill="#6f675d">上報認證 Auth</text><text x="831" y="594" font-size="9" text-anchor="middle" fill="#8a8378">v1.0（現況＝內網零驗證）</text>
+<rect x="980" y="474" width="220" height="56" rx="6" fill="#f6efe6" stroke="#8a8378" stroke-width="1.2" stroke-dasharray="4,3"/><text x="1090" y="496" font-size="11" text-anchor="middle" fill="#6f675d">Artifact tracking (which files changed)</text><text x="1090" y="514" font-size="9" text-anchor="middle" fill="#8a8378">v0.0.6</text>
+<rect x="1230" y="474" width="220" height="56" rx="6" fill="#f6efe6" stroke="#8a8378" stroke-width="1.2" stroke-dasharray="4,3"/><text x="1340" y="496" font-size="11" text-anchor="middle" fill="#6f675d">Stats and trends (expandable to evidence)</text><text x="1340" y="514" font-size="9" text-anchor="middle" fill="#8a8378">v0.0.7</text>
+<rect x="716" y="556" width="230" height="52" rx="6" fill="#f6efe6" stroke="#8a8378" stroke-width="1.2" stroke-dasharray="4,3"/><text x="831" y="576" font-size="11" text-anchor="middle" fill="#6f675d">Reporting auth</text><text x="831" y="594" font-size="9" text-anchor="middle" fill="#8a8378">v1.0 (current = intranet zero-auth)</text>
 
 <!-- ===== Dashboard + Datasource ===== -->
 <rect x="28" y="560" width="640" height="200" rx="12" fill="rgba(69,112,122,0.04)" stroke="#45707a" stroke-width="1.2" stroke-dasharray="8,4"/>
-<text x="44" y="582" font-size="13" font-weight="700" fill="#45707a">Dashboard 讀取路徑（與 Collector 完全獨立：寫入走 Collector，讀取走 Datasource）</text>
+<text x="44" y="582" font-size="13" font-weight="700" fill="#45707a">Dashboard read path (fully independent of the Collector: writes go through the Collector, reads through the Datasource)</text>
 <rect x="52" y="602" width="180" height="70" rx="6" fill="#f6e6c8" stroke="#d18b32" stroke-width="1.5"/>
 <text x="142" y="626" font-size="12" font-weight="600" text-anchor="middle">Dashboard 🔄</text>
-<text x="142" y="644" font-size="9" text-anchor="middle" fill="#6f675d">Runs／詳情／資料源</text>
-<text x="142" y="658" font-size="9" text-anchor="middle" fill="#8a6d3b">v0.0.3.2 UI 重構中</text>
+<text x="142" y="644" font-size="9" text-anchor="middle" fill="#6f675d">Runs / details / datasources</text>
+<text x="142" y="658" font-size="9" text-anchor="middle" fill="#8a6d3b">v0.0.3.2 UI rework in progress</text>
 <rect x="272" y="602" width="180" height="70" rx="6" fill="#e5e9d4" stroke="#687442" stroke-width="1.5"/>
 <text x="362" y="622" font-size="12" font-weight="600" text-anchor="middle">Datasource Registry ✅</text>
-<text x="362" y="640" font-size="9" text-anchor="middle" fill="#6f675d">＝「要讀哪個 Argus Instance」</text>
-<text x="362" y="654" font-size="9" text-anchor="middle" fill="#6f675d">ping＋capabilities 驗證</text>
+<text x="362" y="640" font-size="9" text-anchor="middle" fill="#6f675d">= "which Argus Instance to read"</text>
+<text x="362" y="654" font-size="9" text-anchor="middle" fill="#6f675d">ping + capabilities validation</text>
 <line x1="232" y1="637" x2="270" y2="637" stroke="#45707a" stroke-width="1.8" marker-end="url(#ahb)"/>
 <path d="M 452 637 L 690 637 Q 706 637 706 620 L 706 534" fill="none" stroke="#45707a" stroke-width="1.8" marker-end="url(#ahb)"/>
-<text x="500" y="628" font-size="10" fill="#45707a">REST/SSE 讀取＋即時</text>
+<text x="500" y="628" font-size="10" fill="#45707a">REST/SSE reads + real-time</text>
 <rect x="500" y="668" width="150" height="60" rx="6" fill="#f6efe6" stroke="#8a8378" stroke-width="1.2" stroke-dasharray="4,3"/>
-<text x="575" y="690" font-size="11" text-anchor="middle" fill="#6f675d">其他 Argus Instances</text>
+<text x="575" y="690" font-size="11" text-anchor="middle" fill="#6f675d">Other Argus Instances</text>
 <text x="575" y="708" font-size="9" text-anchor="middle" fill="#8a8378">Multi-Datasource ⏳ v0.0.5</text>
 <path d="M 452 680 L 498 688" fill="none" stroke="#8a8378" stroke-width="1.2" stroke-dasharray="4,3" marker-end="url(#ahg)"/>
-<text x="52" y="740" font-size="10" fill="#6f675d">注意：Datasource 指的從來不是 agent 的資料源，而是「另一台 Argus 後端」；UI 的資料源頁已含隔離說明。</text>
+<text x="52" y="740" font-size="10" fill="#6f675d">Note: Datasource never meant the agent's datasources — it means "another Argus backend"; the UI's datasource page already includes the isolation note.</text>
 </svg></div>
 </div></body></html>

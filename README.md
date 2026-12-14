@@ -6,7 +6,7 @@ ingest/query/SSE backend plus a datasource-driven dashboard. Argus replays
 single canonical trace model, without binding to one agent runtime or one
 development methodology.
 
-Current release: **v0.0.11** — see [CHANGELOG.md](CHANGELOG.md).
+Current release: **v0.0.14** — see [CHANGELOG.md](CHANGELOG.md).
 Product plan and version history: [`docs/ROADMAP.md`](docs/ROADMAP.md), the
 canonical source for scope and sequencing.
 

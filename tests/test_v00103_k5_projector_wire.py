@@ -1,7 +1,7 @@
 """v0.0.10.3 K5 — the projector wire faces: `steps.reserved_groups`
 (§4c migration: the frontend literal groups moved to the profile side)
 + the §4a view_hints ACTIVATION (the door closes the vocabulary) + the
-dark legs. 12/12 全砍 REWRITE (Roy ruling):
+dark legs. 12/12 full-cut REWRITE (Roy ruling):
 
   * the registration machinery + runtimes_registry are CUT — the
     declared profiles are read from $ARGUS_DATA/profiles/*.toml.
@@ -20,9 +20,9 @@ dark legs. 12/12 全砍 REWRITE (Roy ruling):
     projector consumes the declared values and never re-types them);
     loose scalar rows are the retired v1 placeholder: tolerated in v1,
     RED in v2;
-  * DARK: empty/missing dir == 目錄缺＝空集 — facts-only wire; invalid
+  * DARK: empty/missing dir == missing-dir = empty-set — facts-only wire; invalid
     declarations are skipped honestly; the golden pin rides the
-    REGENERATED harness (the 全砍 wire cut moved the digest once —
+    REGENERATED harness (the full-cut wire cut moved the digest once —
     expected per Roy's ruling).
 
 The old built-in v1 dark legs (superpowers/hermes-kanban) are CUT with
@@ -139,7 +139,7 @@ version = 2
 id = "k5-probe"
 stability = "stable"
 display_name = "K5 Probe"
-description = "K5 投影器觀測面探針 — 最小 v2 profile。"
+description = "K5 projector observation-plane probe — minimal v2 profile."
 reserved_groups = ["bootstrap", "meta"]
 
 [[meta.view_hints]]
@@ -185,7 +185,7 @@ def _v2_profile(pid="k5-probe", **meta_kw):
     """The dataclass builder (the DOOR tests never touch the wire)."""
     meta_kw.setdefault("stability", "stable")
     meta_kw.setdefault("display_name", "K5 Probe")
-    meta_kw.setdefault("description", "K5 投影器觀測面探針 — 最小 v2 profile。")
+    meta_kw.setdefault("description", "K5 projector observation-plane probe — minimal v2 profile.")
     meta_kw.setdefault("reserved_groups", ("bootstrap", "meta"))
     meta_kw.setdefault("view_hints", (
         {"lane_by": "worker", "layout": "dag", "tone": "ok-first",
@@ -261,7 +261,7 @@ reserved_groups = ["deliverables"]
 
 
 def test_dark_no_declaration_keeps_the_wire_facts_only(client):
-    """DARK: empty dir == 目錄缺＝空集 — no steps, no profile_meta, and
+    """DARK: empty dir == missing-dir = empty-set — no steps, no profile_meta, and
     the detail still validates against the RE-PINNED schema."""
     (Path(os.environ["ARGUS_DATA"]) / "profiles").mkdir(parents=True)
     post_run(client, "plain")
@@ -364,7 +364,7 @@ def test_view_hints_unknown_keys_are_red():
 
 
 def test_view_hints_emphasize_cap_is_red():
-    """roster :469: emphasize 各≤16 項 — the 17th entry is RED."""
+    """roster :469: emphasize ≤16 entries each — the 17th entry is RED."""
     prof = _v2_profile(
         pid="k5-hints-cap",
         view_hints=({"emphasize": tuple(f"n{i}" for i in range(17))},))
@@ -416,7 +416,7 @@ def test_no_lifecycle_or_identity_data_on_the_new_faces():
     assert list(rg) == ["bootstrap", "meta"]   # declared names, JSON-native
     meta = _profile_meta(cand)
     assert meta == {"id": "k5-cand", "display_name": "K5 Probe",
-                    "description": "K5 投影器觀測面探針 — 最小 v2 profile。"}
+                    "description": "K5 projector observation-plane probe — minimal v2 profile."}
     for forbidden in ("stability", "fingerprints", "recognition",
                       "promotion", "candidate", "labels", "provenance"):
         assert forbidden not in meta

@@ -13,222 +13,222 @@ code{padding:1px 5px;font-size:12px}
 blockquote{border-left:4px solid #f85149;margin:12px 0;padding:6px 14px;color:#ffa198;background:#161b22}
 hr{border:none;border-top:1px solid #30363d;margin:28px 0}
 li{margin:4px 0} a{color:#79c0ff} strong{color:#ffdf7e}
-</style></head><body><h1>Argus Profile Specification v1 — 設計書（DESIGN ONLY）</h1>
-<p><strong>刀型</strong>：docs-only design knife（零代碼 diff；本檔為唯一設計交付）
-<strong>基線</strong>：tip <code>eaca53a</code>（v0.0.10.3 knife-2）。golden wire <code>ok: 44 responses</code>、
-<code>GOLDEN-SHA256 1f41b393728fe6c6…</code>（現行態——skill 舊文記 040c9591 屬 v0.0.10.1
-時代常數，本刀如實記錄已合法的刀間漂移）；symmetry 14P；full <strong>1257P+1S</strong>。
-原始輸出＝<code>docs/evidence/v0104-profilespec/golden-run/</code>。
-<strong>裁決集</strong>（依 owner 反偏見法，先枚舉再選）：SUFFICIENT / SUFFICIENT-WITH-EXTENSION(n) / UNSUITABLE-ALTERNATIVE-PROPOSED
-<strong>本案裁決</strong>：<strong>SUFFICIENT-WITH-EXTENSION(4)</strong>——既有 Profile 六區塊系統已能承載
-brief 十項中的絕大部分；需要且只需要四個擴充（§6 E1–E4），不需要新架構。</p>
+</style></head><body><h1>Argus Profile Specification v1 — Design Document (DESIGN ONLY)</h1>
+<p><strong>Knife type</strong>: docs-only design knife (zero code diff; this file is the sole design deliverable)
+<strong>Baseline</strong>: tip <code>eaca53a</code> (v0.0.10.3 knife-2). golden wire <code>ok: 44 responses</code>,
+<code>GOLDEN-SHA256 1f41b393728fe6c6…</code> (current state — the skill old text records 040c9591 as a v0.0.10.1
+era constant; this knife truthfully records the already-legal inter-knife drift); symmetry 14P; full <strong>1257P+1S</strong>.
+Raw output = <code>docs/evidence/v0104-profilespec/golden-run/</code>.
+<strong>Ruling set</strong> (per the owner anti-bias method, enumerate first then select): SUFFICIENT / SUFFICIENT-WITH-EXTENSION(n) / UNSUITABLE-ALTERNATIVE-PROPOSED
+<strong>This case ruling</strong>: <strong>SUFFICIENT-WITH-EXTENSION(4)</strong> — the existing Profile six-block system can already carry
+the vast majority of the brief ten items; four extensions are needed and only four (§6 E1–E4); no new architecture is needed.</p>
 <hr />
-<h2>0. 一句話</h2>
-<p><strong>客戶端模型負責 Understand, Name &amp; Author；Argus 負責 Validate, Match, Observe, Verify。</strong>
-界面就是一張<strong>封閉 schema 的 TOML 檔</strong>——而這張檔的物件形狀在
-<code>argus/profiles/__init__.py:119-194</code> 已經存在並且已被 lint。本設計的主調是
-<strong>EXTERNALIZE（把已設計好的內部結構外部化），不是 INVENT</strong>。</p>
-<h2>1. 十項 ↔ 既有區塊：keep / extend / add 對照</h2>
+<h2>0. In One Sentence</h2>
+<p><strong>The client-side model is responsible for Understand, Name &amp; Author; Argus is responsible for Validate, Match, Observe, Verify.</strong>
+The interface is a single <strong>closed-schema TOML file</strong> — and the object shape of this file already exists at
+<code>argus/profiles/__init__.py:119-194</code> and is already linted. The main tone of this design is
+<strong>EXTERNALIZE (externalizing an already-designed internal structure), not INVENT</strong>.</p>
+<h2>1. Ten Items ↔ Existing Blocks: keep / extend / add Comparison</h2>
 <table>
 <thead>
 <tr>
-<th>brief 項</th>
-<th>既有承載（file:line）</th>
-<th>處置</th>
+<th>brief item</th>
+<th>Existing carriage (file:line)</th>
+<th>Disposition</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>1 Identity（名稱/描述/目的/適用情境）</td>
-<td><code>MetaBlock.display_name/labels</code>（:126-127）；名字語義在 §3 open-string methodology＋§21.1「names live in runtime map」</td>
-<td><strong>extend meta v2</strong>：+<code>description, purpose, applicability[]</code>（純陳述欄，永不進 matcher——§20 runtime-neutrality law :708-729）</td>
+<td>1 Identity (name/description/purpose/applicable scenarios)</td>
+<td><code>MetaBlock.display_name/labels</code> (:126-127); name semantics in §3 open-string methodology + §21.1 "names live in runtime map"</td>
+<td><strong>extend meta v2</strong>: +<code>description, purpose, applicability[]</code> (pure statement fields, never enter the matcher — §20 runtime-neutrality law :708-729)</td>
 </tr>
 <tr>
-<td>2 Structure（階段/順序/依賴/分支/循環/回退）</td>
-<td><code>WorkflowBlock.phases/phase_order</code>（:157-159）＋觀測面 <code>order_notes</code>（steps.py:115）＝<strong>只有線性序</strong></td>
-<td><strong>extend workflow v2</strong>：<code>nodes[]</code>（含 <code>requiredness</code> 欄——REV2.1 起 optionality 住節點，<code>requirements</code> 槽廢止）＋型別化 <code>edges[]</code>（§3）——本設計最大的新槽</td>
+<td>2 Structure (phases/order/dependencies/branches/loops/rollback)</td>
+<td><code>WorkflowBlock.phases/phase_order</code> (:157-159) + observation face <code>order_notes</code> (steps.py:115) = <strong>linear order only</strong></td>
+<td><strong>extend workflow v2</strong>: <code>nodes[]</code> (with <code>requiredness</code> field — from REV2.1 optionality lives in the node, the <code>requirements</code> slot is deprecated) + typed <code>edges[]</code> (§3) — this design largest new slot</td>
 </tr>
 <tr>
-<td>3 Steps（目的/行為/輸入/輸出/完成條件）</td>
-<td><strong>宣告面</strong>：<code>WorkflowBlock.skill_steps</code>（v1 碼現物，dict step_id→descriptor）；<strong>觀測面</strong>：StepLayer（openapi :2261-2310）</td>
-<td><strong>REV2.2 承載裁決</strong>：Step 的正式宣告承載 = <strong><code>workflow.nodes[kind=task]</code></strong>（+<code>purpose?</code> prose≤300 D-plane、+<code>done_when[]</code> 引用 <code>artifact:*</code>/<code>check:*</code>——不寫自由文字條件）。輸入/輸出<strong>不設欄位</strong>：輸入=入邊與上游 artifacts、輸出=該節點的 <code>workflow.artifacts[].node</code> 反向鍵——另設欄位即第二事實源。<code>skill_steps</code> 降為 <strong>v1 遺留槽</strong>（v2 檔禁用，§6.1 括注）；觀測面 StepLayer <strong>一字不動</strong>（它是 run 的投影，不是宣告）。§1/§6.1 roster/§8 範例/UI 投影四處自此同一個 step 概念</td>
+<td>3 Steps (purpose/behavior/input/output/completion conditions)</td>
+<td><strong>Declaration face</strong>: <code>WorkflowBlock.skill_steps</code> (v1 code-live, dict step_id→descriptor); <strong>observation face</strong>: StepLayer (openapi :2261-2310)</td>
+<td><strong>REV2.2 carriage ruling</strong>: Step formal declaration carriage = <strong><code>workflow.nodes[kind=task]</code></strong> (+<code>purpose?</code> prose≤300 D-plane, +<code>done_when[]</code> references <code>artifact:*</code>/<code>check:*</code> — no free-text conditions). Input/output <strong>get no fields</strong>: input = incoming edges and upstream artifacts, output = the node <code>workflow.artifacts[].node</code> reverse key — setting up separate fields would be a second source of truth. <code>skill_steps</code> demoted to a <strong>v1 legacy slot</strong> (forbidden in v2 files, §6.1 parenthetical note); observation face StepLayer <strong>not one word changed</strong> (it is a projection of the run, not a declaration). §1/§6.1 roster/§8 example/UI projection four places henceforth share the same step concept</td>
 </tr>
 <tr>
-<td>4 Artifacts（檔案/內容/用途/必要性）</td>
-<td>觀測面 <code>grammar.contract_paths</code>（路徑即認，§15 :341「未列路徑＝不認」）；期待面<strong>無槽</strong></td>
-<td><strong>add workflow.artifacts 槽</strong>：行＝{id, node?, path→grammar.path id, purpose?, requiredness}——<strong>引用 grammar path 行 id，不重複 pattern</strong>（X1 反重複釘；REV1-R2 統一形）</td>
+<td>4 Artifacts (files/content/purpose/necessity)</td>
+<td>Observation face <code>grammar.contract_paths</code> (path is recognition, §15 :341 "unlisted path = not recognized"); expectation face <strong>no slot</strong></td>
+<td><strong>add workflow.artifacts slot</strong>: row = {id, node?, path→grammar.path id, purpose?, requiredness} — <strong>references the grammar path row id, does not duplicate the pattern</strong> (X1 anti-duplication pin; REV1-R2 unified form)</td>
 </tr>
 <tr>
-<td>5 Verification（驗證方式/通過條件/證據）</td>
-<td><code>grammar.checks</code>（含 <code>requires_zero_failure</code>，:150）＋讀面 <code>verifications</code></td>
-<td><strong>extend checks 行</strong>：+<code>id</code>、+<code>node?</code>（錨到節點）；<strong>期待面不再另立 verification 槽</strong>（REV1-R2：v0 的 workflow.verification 與 grammar.checks 是同物兩名，消歧收攏到 grammar 側）</td>
+<td>5 Verification (verification method/pass conditions/evidence)</td>
+<td><code>grammar.checks</code> (with <code>requires_zero_failure</code>, :150) + read face <code>verifications</code></td>
+<td><strong>extend checks row</strong>: +<code>id</code>, +<code>node?</code> (anchor to node); <strong>the expectation face no longer sets up a separate verification slot</strong> (REV1-R2: v0 workflow.verification and grammar.checks are the same thing with two names, disambiguated and consolidated to the grammar side)</td>
 </tr>
 <tr>
 <td>6 Quality Criteria</td>
-<td>無第一級槽；最接近＝checks＋claims 行</td>
-<td><strong>add（刻意最小）</strong>：<code>quality[]</code> 行＝{statement（陳述）, enforced_by?→check/claim 行 id}；<strong>無 enforced_by 者 UI 必須如實標 <code>unspecified</code></strong>——品質標準不許假裝有機械檢查</td>
+<td>No first-class slot; closest = checks + claims rows</td>
+<td><strong>add (deliberately minimal)</strong>: <code>quality[]</code> row = {statement (statement), enforced_by?→check/claim row id}; <strong>those without enforced_by the UI must faithfully mark <code>unspecified</code></strong> — quality criteria are not allowed to pretend to have mechanical checks</td>
 </tr>
 <tr>
 <td>7 Roles &amp; Tools</td>
-<td>觀測面 worker lanes（run stages）；宣告面<strong>無槽</strong></td>
-<td><strong>add workflow.roles</strong>：{role, responsibility?, tools[]}——UI 泳道 <code>lane_by: role</code> 的依據；worker↔role 對應是<strong>觀測</strong>，永不反推</td>
+<td>Observation face worker lanes (run stages); declaration face <strong>no slot</strong></td>
+<td><strong>add workflow.roles</strong>: {role, responsibility?, tools[]} — the basis for the UI swimlane <code>lane_by: role</code>; the worker↔role correspondence is <strong>observation</strong>, never reverse-inferred</td>
 </tr>
 <tr>
-<td>8 Exceptions（失敗/重試/替代路徑）</td>
-<td>觀測面 rework 三訊號道（§17）；宣告面<strong>無槽</strong></td>
-<td><strong>由 edges 型別承擔</strong>（retry/rollback/branch 邊即替代路徑；<code>max_attempts?</code> 僅為陳述，不產生判定）——<strong>不新造 block</strong></td>
+<td>8 Exceptions (failure/retry/alternative paths)</td>
+<td>Observation face rework three-signal channels (§17); declaration face <strong>no slot</strong></td>
+<td><strong>carried by edges types</strong> (retry/rollback/branch edges are alternative paths; <code>max_attempts?</code> is statement only, produces no judgment) — <strong>no new block is created</strong></td>
 </tr>
 <tr>
-<td>9 Completion（整體完成條件）</td>
-<td><code>run_status.end_reason</code>（觀測）；宣告面<strong>無槽</strong></td>
-<td><strong>add workflow.completion</strong>：{requires: ("check:</td>
+<td>9 Completion (overall completion conditions)</td>
+<td><code>run_status.end_reason</code> (observation); declaration face <strong>no slot</strong></td>
+<td><strong>add workflow.completion</strong>: {requires: ("check:</td>
 </tr>
 <tr>
-<td>10 Provenance（來源/模型/版本/核可）</td>
-<td><code>ConformanceBlock.provenance</code>（str，:173）</td>
-<td><strong>extend meta v2</strong>：<code>provenance{generated_by?, model?, approved_by[]?, authored_from_run?}</code>——核可紀錄是<strong>結構</strong>，不再是一串 prose</td>
+<td>10 Provenance (source/model/version/approval)</td>
+<td><code>ConformanceBlock.provenance</code> (str, :173)</td>
+<td><strong>extend meta v2</strong>: <code>provenance{generated_by?, model?, approved_by[]?, authored_from_run?}</code> — approval records are <strong>structure</strong>, no longer a string of prose</td>
 </tr>
 </tbody>
 </table>
-<p>區塊集合<strong>維持六個</strong>（owner 11/28 裁決 3「blocks 模組化、可缺席、各自獨立版本化」原樣）。</p>
-<h2>2. 檔案格式評估與定案</h2>
+<p>The block set <strong>is kept at six</strong> (owner 11/28 ruling 3 "blocks modular, optional, independently versioned" as-is).</p>
+<h2>2. File Format Evaluation and Finalization</h2>
 <table>
 <thead>
 <tr>
-<th>候選</th>
-<th>判定</th>
+<th>Candidate</th>
+<th>Verdict</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><strong>TOML（stdlib tomllib）</strong></td>
-<td>✅ <strong>定案</strong>。與 <code>declared.toml</code>（§5，現行唯一資料檔通道，先例完整：檔缺＝空集、不報錯）同格式同族語法；tomllib 為 stdlib——後端（非 profiles 葉）import 不破 stdlib-only 釘（<code>test_v0081_evidence.py:659-665</code> 的 AST 帽只罩 <code>argus/profiles/__init__.py</code>，葉本身<strong>不動</strong>）</td>
+<td><strong>TOML (stdlib tomllib)</strong></td>
+<td>✅ <strong>Finalized</strong>. Same format and same-family syntax as <code>declared.toml</code> (§5, the current sole data-file channel, complete precedent: file missing = empty set, no error); tomllib is stdlib — backend (non-profiles leaf) import does not break the stdlib-only pin (the AST cap in <code>test_v0081_evidence.py:659-665</code> only covers <code>argus/profiles/__init__.py</code>, the leaf itself <strong>not touched</strong>)</td>
 </tr>
 <tr>
-<td>JSON Schema 當執行期驗證器</td>
-<td>❌ 違反 §19:604-606「零 runtime schema validator」。但 <strong>JSON Schema 保留為生成器契約面</strong>（REV1-R5 定稿其出身：見下）</td>
+<td>JSON Schema as a runtime validator</td>
+<td>❌ Violates §19:604-606 "zero runtime schema validator". But <strong>JSON Schema is kept as the generator contract face</strong> (REV1-R5 finalized its origin: see below)</td>
 </tr>
 </tbody>
 </table>
-<p><strong>單一同源契約（REV2-R5 修正——REV1 的宣稱被代碼證偽，收回不護短）</strong>：
-REV1 寫「唯一源=<code>_ROW_SLOTS</code>（現存）」；實查（本刀，VERIFIED）：
-<code>_ROW_SLOTS</code>（<code>argus/profiles/__init__.py:85-102</code>）<strong>只涵蓋 identity/
-grammar/conformance 三區塊的 ROW 槽</strong>；meta/workflow/gating 三區塊的欄位
-requiredness 散在 <code>validate()</code> 碼內（:277-325 的逐欄 if），型別在 dataclass
-預設值，enum 另有出處（<code>STABILITIES</code>/<code>OBSERVATION_GATES</code> 常數，:74-80 區），
-regex 標記在<strong>第二張表</strong> <code>_REGEX_SLOTS</code>（:105-114）。以現狀直接生成 schema
-必然夾帶第二份手寫定義——違反本契約自己的精神。
-- <strong>修正</strong>：E2 建立<strong>一張新的顯式註冊表 <code>FIELD_DOMAINS</code></strong>（block→slot/key→
+<p><strong>Single same-source contract (REV2-R5 revision — REV1 claim was falsified by code, retracted without covering shorts)</strong>:
+REV1 wrote "sole source = <code>_ROW_SLOTS</code> (existing)"; actual inspection (this knife, VERIFIED):
+<code>_ROW_SLOTS</code> (<code>argus/profiles/__init__.py:85-102</code>) <strong>only covers the identity/
+grammar/conformance three blocks ROW slots</strong>; the meta/workflow/gating three blocks field
+requiredness is scattered inside <code>validate()</code> code (:277-325 per-field if), types are in dataclass
+default values, enums have separate sources (<code>STABILITIES</code>/<code>OBSERVATION_GATES</code> constants, :74-80 region),
+regex markers are in a <strong>second table</strong> <code>_REGEX_SLOTS</code> (:105-114). Generating a schema directly from the current state
+would inevitably carry a second handwritten definition — violating this contract own spirit.
+- <strong>Revision</strong>: E2 establishes <strong>a new explicit registration table <code>FIELD_DOMAINS</code></strong> (block→slot/key→
   {type, requiredness, enum?/values?, format?, bounds?, plane=semantics|
-  display}），涵蓋全部六區塊（含 dataclass 標量欄）；<code>_ROW_SLOTS</code>/
-  <code>_REGEX_SLOTS</code> 由它<strong>派生</strong>（K2 重構，lint 行為逐字不變＋等值釘）；
-  schema 生成器與等值釘都只讀 <code>FIELD_DOMAINS</code>——同源宣稱自此<strong>為真</strong>，
-  因為它是一張表而不是一句話。
-- <code>scripts/gen_profile_schema.py</code>（K2 資產，docs/script 非紅線）<strong>只讀
-  FIELD_DOMAINS</strong> 機器生成 <code>docs/schema/profile-spec-v1.json</code>（JSON Schema
-  draft 2020-12；TOML↔JSON 映射表寫進 schema 頂部 <code>x-toml-mapping</code>：
-  array of tables→rows、缺席→unspecified）。<strong>REV2.2：生成鏈的每個下游
-  （lint、schema、prompt）的唯一輸入都是 FIELD_DOMAINS 本體</strong>——
-  <code>_ROW_SLOTS</code>/<code>_REGEX_SLOTS</code> 是它的派生視圖（K2 起由表長出，不再是源）；
-  任何「schema 從 _ROW_SLOTS＋註解生成」的舊表述自本節起作廢。
-- forge 的 prompt 由該 schema 文件生成（人不手抄）；TOML 驗證=既有
-  validate()（不動）。
-- <strong>等值釘（三腿，REV2.2 定稿）</strong>：(a) 派生 <code>_ROW_SLOTS</code>/<code>_REGEX_SLOTS</code> ==
-  現行手寫表（K2 重構前後逐字等）；(b) 生成 schema 的 required/enum/format
-  全集 == FIELD<strong>OMAINS 逐條投影；(c) 生成 prompt</strong>值域字串 == schema 同欄。
-  任何一腿漂移即紅。schema 是 docs 資產：<strong>零 wire、零 openapi、零 RE-PIN</strong>。
-| 自創 DSL | ❌ 第二語法＝第二事實源（§19:591-592 禁第二 store 的同型罪）。 |
-| YAML | ❌ 需 PyYAML 入後端執行期路徑，且語法歧視（tab/anchor）不利安全——放棄 |</p>
-<p><strong>unspecified 紀律</strong>（brief §一末句的機器形態）：宣告面上「未指明」只有兩種合法寫法——鍵<strong>缺席</strong>（推薦）或顯式 <code>stated = "unspecified"</code>；空字串、空清單在 lint 即紅（regex 非空律同族）。UI 對缺席槽一律渲染 <code>unspecified</code> chip，<strong>不得渲染成「無」或留白</strong>（那是把不知道裝成知道——v0.0.10.2 那批『裝知道』在宣告面的同型）。注意語義分層：鐵律 2 的「缺席不造值」管<strong>觀測面</strong>；宣告面的缺席＝「profile 未承諾」，兩者在 UI 上必須用不同詞（<code>Not observed</code> vs <code>Unspecified</code>）。</p>
-<h2>3. Workflow Representation——型別邊（本設計的核心新譜）</h2>
-<p><strong>§3.0 引用紀律（REV2.2 定稿——取代 REV1-R2）</strong>：</p>
+  display}), covering all six blocks (including dataclass scalar fields); <code>_ROW_SLOTS</code>/
+  <code>_REGEX_SLOTS</code> are <strong>derived</strong> from it (K2 refactor, lint behavior verbatim unchanged + equivalence pin);
+  the schema generator and equivalence pins both only read <code>FIELD_DOMAINS</code> — the same-source claim is henceforth <strong>true</strong>,
+  because it is a table and not a sentence.
+- <code>scripts/gen_profile_schema.py</code> (K2 asset, docs/script non-red-line) <strong>only reads
+  FIELD_DOMAINS</strong> to machine-generate <code>docs/schema/profile-spec-v1.json</code> (JSON Schema
+  draft 2020-12; the TOML↔JSON mapping table is written at the schema top as <code>x-toml-mapping</code>:
+  array of tables→rows, absent→unspecified). <strong>REV2.2: every downstream of the generation chain
+  (lint, schema, prompt) has FIELD_DOMAINS itself as its sole input</strong> —
+  <code>_ROW_SLOTS</code>/<code>_REGEX_SLOTS</code> are its derived views (from K2 grown from the table, no longer the source);
+  any old statement of "schema generated from _ROW_SLOTS + annotations" is voided from this section onward.
+- The forge prompt is generated from that schema document (humans do not hand-copy); TOML validation = existing
+  validate() (unchanged).
+- <strong>Equivalence pins (three legs, REV2.2 finalized)</strong>: (a) derived <code>_ROW_SLOTS</code>/<code>_REGEX_SLOTS</code> ==
+  current handwritten tables (verbatim equal before and after the K2 refactor); (b) the generated schema required/enum/format
+  full set == FIELD<strong>OMAINS item-by-item projection; (c) the generated prompt</strong> value-domain strings == the schema same field.
+  Any leg drifting is red. The schema is a docs asset: <strong>zero wire, zero openapi, zero RE-PIN</strong>.
+| Self-invented DSL | ❌ A second syntax = a second source of truth (§19:591-592 forbidden second store same-type sin). |
+| YAML | ❌ Requires PyYAML into the backend runtime path, and syntax discrimination (tab/anchor) is unsafe — abandoned |</p>
+<p><strong>unspecified discipline</strong> (machine form of brief §1 closing sentence): on the declaration face, "not stated" has only two legal ways to write — the key <strong>absent</strong> (recommended) or explicit <code>stated = "unspecified"</code>; empty strings and empty lists are red at lint (same family as the regex non-empty law). The UI renders absent slots uniformly as an <code>unspecified</code> chip, <strong>must not render as "none" or leave blank</strong> (that is dressing not-knowing as knowing — the same-type as that v0.0.10.2 batch of "playing knowing" on the declaration face). Note the semantic layering: iron law 2 "absence does not create value" governs the <strong>observation face</strong>; absence on the declaration face = "the profile did not promise", the two must use different words in the UI (<code>Not observed</code> vs <code>Unspecified</code>).</p>
+<h2>3. Workflow Representation — Typed Edges (This Design's Core New Spectrum)</h2>
+<p><strong>§3.0 Reference discipline (REV2.2 finalized — replaces REV1-R2)</strong>:</p>
 <ul>
-<li><strong>可引用行必帶必填 <code>id</code></strong>（<code>^[a-z][a-z0-9-]*$</code>，檔內全域唯一——跨槽
-  共一個命名空間？否：<strong>槽內唯一＋kind 前綴消歧</strong>）。<strong>禁自動序號 id</strong>
-  （加行平移序號＝默改引用）。v2 TOML 檔中「可被引用但 id 缺席」＝載入紅。</li>
-<li><strong>引用文法</strong> <code>&lt;kind&gt;:&lt;id&gt;</code>，kind 封閉集 = <strong>{node, artifact, check,
-  claim, path, line, script, quality, fingerprint, event}</strong>（REV2.1 缺
-  line/script/fingerprint，REV2.2 補齊；<code>edge</code> <strong>移除</strong>——沒有任何引用
-  以 edge 為目標，故 edge 不設 id 欄，由 (from,on) 對唯一標識。此即
-  brief 八.的裁決：edge id 不必要，其餘可引用行 id 全數必填）。</li>
-<li>path=grammar.contract_paths、line=grammar.lines、script=grammar.scripts、
-  claim=grammar.claims、check=grammar.checks、fingerprint=identity.
-  fingerprints、event=EventKind 九值常數（非行 id）。</li>
-<li><strong>引用矩陣</strong>（誰能引什麼——Schema/roster/圖律三者同表的三個投影）：</li>
+<li><strong>Referencable rows must carry a required <code>id</code></strong> (<code>^[a-z][a-z0-9-]*$</code>, globally unique within the file — across slots
+  share one namespace? No: <strong>unique within slot + kind prefix disambiguation</strong>). <strong>Auto-sequential id is forbidden</strong>
+  (adding a row shifts the sequence number = silently changing references). In a v2 TOML file, "referencable but id absent" = load red.</li>
+<li><strong>Reference grammar</strong> <code>&lt;kind&gt;:&lt;id&gt;</code>, kind closed set = <strong>{node, artifact, check,
+  claim, path, line, script, quality, fingerprint, event}</strong> (REV2.1 was missing
+  line/script/fingerprint, REV2.2 completes them; <code>edge</code> is <strong>removed</strong> — no reference
+  targets edge, so edge gets no id field, uniquely identified by the (from,on) pair. This is
+  the brief eight's ruling: edge id is unnecessary, all other referencable row ids are required).</li>
+<li>path=grammar.contract_paths, line=grammar.lines, script=grammar.scripts,
+  claim=grammar.claims, check=grammar.checks, fingerprint=identity.
+  fingerprints, event=EventKind nine-value constant (not a row id).</li>
+<li><strong>Reference matrix</strong> (who can reference what — three projections of the same Schema/roster/graph-law table):</li>
 </ul>
 <table>
 <thead>
 <tr>
-<th>引用槽位</th>
-<th>允許 kind</th>
-<th>目標存在性律</th>
+<th>Reference slot</th>
+<th>Allowed kind</th>
+<th>Target existence law</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td>node.check_ref[]</td>
 <td>check</td>
-<td>L6：gate ≥1；行必存在</td>
+<td>L6: gate ≥1; row must exist</td>
 </tr>
 <tr>
-<td>edge.condition_ref（branch）</td>
+<td>edge.condition_ref (branch)</td>
 <td>check | quality | node</td>
-<td>L5：值域三元，node: 義=該節點有實例觀察（二值）</td>
+<td>L5: value-domain triple, node: meaning = that node has an instance observed (binary)</td>
 </tr>
 <tr>
-<td>artifact.condition_ref（conditional）</td>
+<td>artifact.condition_ref (conditional)</td>
 <td>check | quality | node</td>
-<td>同上（與 branch 同一條件代數，不另造語法）</td>
+<td>Same as above (same condition algebra as branch, no separate syntax created)</td>
 </tr>
 <tr>
 <td>artifact.carries</td>
 <td>{kind=path|line|script|check|claim|event, ref}</td>
-<td>ref∈該 kind 行 id；event 的 ref∈九值</td>
+<td>ref ∈ that kind's row id; event's ref ∈ nine values</td>
 </tr>
 <tr>
 <td>completion.requires[]</td>
 <td>artifact | check</td>
-<td>L8：行必存在</td>
+<td>L8: row must exist</td>
 </tr>
 <tr>
 <td>quality.enforced_by</td>
 <td>check | claim</td>
-<td>存在即可；無=不強制</td>
+<td>Existence suffices; absent = not enforced</td>
 </tr>
 <tr>
 <td>conformance.pins[].grammar_row</td>
 <td>path|line|script|check|claim:<id></td>
-<td>v2 形；v1 碼形 <code>slot[index]</code> 見 §6.1 遺留條</td>
+<td>v2 form; v1 code form <code>slot[index]</code> see §6.1 legacy clause</td>
 </tr>
 <tr>
 <td>fingerprint.proof[]</td>
-<td>自由字串引用（golden 檔/event id/sha）</td>
-<td>不作圖律檢查，S6 材料</td>
+<td>Free-string reference (golden file/event id/sha)</td>
+<td>Not subject to graph-law check, S6 material</td>
 </tr>
 <tr>
-<td><strong>節點指針</strong>（edge.from/to、artifact.node、checks.node、emphasize）</td>
-<td>—（<strong>node-name 原語：裸名，不進 kind:id 空間</strong>）</td>
-<td>L1.name：目標必為已宣告節點</td>
+<td><strong>Node pointer</strong> (edge.from/to, artifact.node, checks.node, emphasize)</td>
+<td>— (<strong>node-name primitive: bare name, does not enter the kind:id space</strong>)</td>
+<td>L1.name: target must be a declared node</td>
 </tr>
 </tbody>
 </table>
-<p><strong>指針與引用的二分（REV2.2.1）</strong>：<code>kind:id</code> 引用只用於<strong>語義點名</strong>（條件、
-完成、強制、承載——被引物可以住在任何區塊任何槽）；<strong>節點指針</strong>是圖的
-adjacency 鍵，住 node-name 型（裸名）。兩套空間不得互竄：<code>node:</code> 前綴只准
-出現在 condition_ref 的條件代數裡，不准出現在邊端點。<strong>roles 不是引用
-目標</strong>（kind 集無 role——lane_by=role 是渲染策略；任何企圖引 role 的 ref
-在 V3 即紅）。</p>
-<p><strong>一般 reference 與條件 reference 的分別由此矩陣定義</strong>：條件形只有
-<code>condition_ref</code> 一種（branch 與 artifact conditional 共用同一 kind 值域
-{check,quality,node}）；一般 reference 不得冒充條件欄，條件欄不得存自由文字。</p>
-<p><code>workflow.edges</code> 行（全部引用同檔節點 id，節點 id 在檔內唯一，lint 強制）：</p>
-<pre><code class="language-toml"># REV2.2：本塊改寫為**合法 TOML**（REV2.1 教訓：標頭同行內聯鍵非法——
-# 舊塊是示意僭越成偽法，作廢）。語義註解移到行上註釋。
+<p><strong>The dichotomy of pointers and references (REV2.2.1)</strong>: <code>kind:id</code> references are only used for <strong>semantic naming</strong> (conditions,
+completion, enforcement, carriage — the referenced thing can live in any block, any slot); the <strong>node pointer</strong> is the graph's
+adjacency key, living in the node-name type (bare name). The two spaces must not cross-contaminate: the <code>node:</code> prefix is only allowed
+to appear inside condition_ref's condition algebra, not allowed to appear at edge endpoints. <strong>roles is not a reference
+target</strong> (the kind set has no role — lane_by=role is a rendering strategy; any attempt to reference a role
+is red at V3).</p>
+<p><strong>The distinction between general reference and conditional reference is defined by this matrix</strong>: the conditional form has only
+one kind, <code>condition_ref</code> (branch and artifact conditional share the same kind value domain
+{check,quality,node}); a general reference must not impersonate a conditional field, a conditional field must not store free text.</p>
+<p><code>workflow.edges</code> rows (all reference same-file node ids, node ids are unique within the file, lint-enforced):</p>
+<pre><code class="language-toml"># REV2.2: this block rewritten as **legal TOML** (REV2.1 lesson: header same-line inline key illegal —
+# the old block was a schematic overstepping into fake law, voided). Semantic annotations moved to line comments.
 [[workflow.nodes]]
-id = &quot;plan&quot;            # 既有 phases 升格：名稱+描述照舊，+id；kind 預設 task
+id = &quot;plan&quot;            # existing phases promoted: name+description as-is, +id; kind defaults to task
 [[workflow.nodes]]
 id = &quot;review&quot;
-kind = &quot;gate&quot;          # 節點型閉集：task|gate|join|fork；gate 必帶 check_ref（L6）
+kind = &quot;gate&quot;          # node type closed set: task|gate|join|fork; gate must carry check_ref (L6)
 check_ref = [&quot;check:tests-green&quot;]
 [[workflow.edges]]
 from = &quot;plan&quot;
@@ -237,345 +237,345 @@ kind = &quot;sequential&quot;
 [[workflow.edges]]
 from = &quot;a&quot;
 to = &quot;b&quot;
-kind = &quot;parallel&quot;      # 同組並行用 fork/join 節點表達（L3），parallel 僅同層標記
+kind = &quot;parallel&quot;      # same-group parallelism expressed with fork/join nodes (L3), parallel is only a same-layer marker
 [[workflow.edges]]
 from = &quot;implement&quot;
 to = &quot;review&quot;
 kind = &quot;branch&quot;
-condition_ref = &quot;check:tests-green&quot;   # 條件必引矩陣值域，自由文字禁止（§3.0）
+condition_ref = &quot;check:tests-green&quot;   # condition must reference the matrix value domain, free text forbidden (§3.0)
 [[workflow.edges]]
 from = &quot;review&quot;
 to = &quot;implement&quot;
 kind = &quot;retry&quot;
-on = &quot;fail&quot;            # 循環唯一合法形態：gate 出邊＋on=（L4/L6）
-max_attempts = 3       # 界：&gt;=2（1 次重試無意義，寫 1 意圖在別處）
+on = &quot;fail&quot;            # the only legal loop form: gate outgoing edge + on= (L4/L6)
+max_attempts = 3       # bound: &gt;=2 (1 retry is meaningless, writing 1 the intent is elsewhere)
 [[workflow.edges]]
 from = &quot;review&quot;
 to = &quot;plan&quot;
-kind = &quot;rollback&quot;      # 源=gate、目標在前向圖先於源；目標不得是 gate（L4）
+kind = &quot;rollback&quot;      # source=gate, target precedes source in the forward graph; target must not be a gate (L4)
 on = &quot;fail&quot;
 </code></pre>
-<p><strong>註冊圖律</strong>（lint 期，全在 loader→既有 validate() 門後加函數）。REV1-R3 把
-G1-G5 展開為完備九律（原五律全部保留，標 L 系）：
-- <strong>L1（=G1）</strong> 邊端點必須是已宣告 node id；引用不存在＝紅。
-- <strong>L2（=G2）</strong> <strong>前向圖</strong>（sequential/branch/join/fork-out 邊集）必須是 DAG；
-  retry/rollback 是唯一合法後向邊，且不計入可達性與環檢測的前向集。
-- <strong>L3</strong> fork/join 配對律：<code>kind=fork</code> 節點 ≥2 條前向出邊；這些分支<strong>必須</strong>
-  匯聚到同一 <code>kind=join</code> 節點（入邊≥2），分支間禁互連（cross-edge），每個
-  fork 分支上除 join 外不得再有第二 join 提前匯聚（一 fork 一 join）。
-  parallel 標記邊僅允許存在於同一 fork→join 組內。
-- <strong>L4（REV2 精確定義，取代 REV1「同層」模糊語）</strong> 後向邊（retry/rollback）
-  的<strong>源必須是 <code>kind=gate</code> 節點</strong>（回頭決定是閘門的語義職責，task 節點無權
-  宣告回頭）；目標必須是<strong>在前向圖中存在一條到源節點的路徑</strong>的節點。
-  retry 與 rollback 的區分不在拓撲而在<strong>語義宣稱</strong>：retry＝「再跑一次這段，
-  先前觀察不作廢」；rollback＝「這段的工作作廢」（觀察面據此可把該段區間內
-  的實例渲染為 superseded 分組——僅標注，不改寫任何狀態法律）。
-  目標端不得是 gate（回退到閘門無「重新執行」語義）。
-- <strong>L5</strong> branch 出邊每條帶 <code>condition_ref</code>，<strong>同組至多一條 <code>default = true</code></strong>；
-  全組無 default 合法（語義見終止律 T3）。
-- <strong>L6（REV2 精確定義）</strong> gate 節點：≥1 條 <code>check_ref</code>（grammar.checks 行
-  id，全部引用＝合取）；出邊<strong>每條必帶 <code>on = "pass" | "fail"</code></strong>（pass 集
-  ≥1、fail 集≥0），on 的判據恆為該節點自己的 check_ref 集合；fail 邊之
-  kind ∈ {retry, rollback, branch}，pass 邊之 kind ∈ {sequential, branch
-  進組}。<strong><code>on=</code> 僅允許出現在 gate 的出邊</strong>——非 gate 節點不得借用 pass/fail
-  語法（否則「跑過」被偷偷渲染成「通過過」）。有進無出、或 check_ref 為空
-  的 gate＝紅。（L6 的跨 row 面已收編為 RC2/RC3——presence 欄不再宣稱跨 row 條件。）
-- <strong>L7</strong> 可達性：恰一個 entry（無前向入邊的 node），所有 node 自 entry 可達
-  且全部可達某 terminal（無前向出邊，後向邊不計）。孤島節點＝紅——寧可
-  讓作者刪掉它，不允許留一張畫不出路徑的宣告圖。
-- <strong>L8</strong> 引用完整（=G5 擴大）：completion/quality/artifact 的每個 ref 必須
-  指向存在且帶 id 的行（§3.0）。
-- <strong>L9 宣告二值律</strong>：邊與槽只有「宣告了/未宣告」兩態；無權重、無概率、
-  無置信（§2:46-47 禁令的宣告面延伸，登記為 §7 A4 的條文本體）。</p>
-<p><strong>終止語義</strong>（T 律，宣告與觀測各守各的面）：
-- <strong>T1</strong> 宣告面不宣稱終止性：<code>max_attempts</code> 是<strong>上限宣告</strong>不是收斂保證；
-  觀測重複數 &gt; 宣告上限 → 渲染分歧徽標（現行 ordinal ×N 面＋一句宣告超限，
-  復用機制非新譜）。退避無限迴圈由 L2+L4 的結構律排除，不由宣告「保證」。
-- <strong>T2</strong> run 的實際終止永遠由觀測面 <code>run_status</code>（iron law 1）說——
-  completion 槽是「方法論宣稱完成所需條件」清單，逐條渲染 verified/
-  unverified/unobserved 三臉，<strong>絕不合成單一「完成」判定</strong>。
-- <strong>T3</strong> 觀測走到 branch 組而無邊被印證、亦無 default 邊 → 宣告面語言僅
-  「no declared path forward observed」；不得推斷卡死或失敗（缺席不造值）。</p>
-<h3>3.5 Artifact 識別（REV2-R4）——產物、檢查、檔案、非檔案產物的四角關係</h3>
-<p>一個 artifact 期待行 = <code>{id, node?, requiredness, condition_ref?, carries}</code>，
-其中 <strong><code>carries</code> 是唯一的內聯表形</strong> <code>carries = { kind = "&lt;六值&gt;", ref = "&lt;row id 或 artifact_kind&gt;" }</code>
-（REV2.1：§13.4 舊「<code>carries.path = ...</code>」點號形作廢——同一概念只准一種
-TOML 寫法，roster 由 FIELD_DOMAINS 的 sub-fields 定義）；
-<code>carries</code> 封閉列舉六值＝grammar 五個 observation 族＋canonical artifact
-事件，每值綁定<strong>一個既有承載</strong>（零新語法源，VERIFIED：<code>_ROW_SLOTS</code> grammar
-五槽 @ profiles/<strong>init</strong>.py:90-96；artifact 事件 @ events.py:44）：
-| carries | 指向 | 觀測時等於 | 證據類 |
+<p><strong>Registration graph laws</strong> (at lint time, all added as functions behind the loader→existing validate() gate). REV1-R3
+expanded G1-G5 into a complete nine laws (all original five laws kept, marked L-series):
+- <strong>L1 (=G1)</strong> Edge endpoints must be a declared node id; referencing a nonexistent one = red.
+- <strong>L2 (=G2)</strong> The <strong>forward graph</strong> (sequential/branch/join/fork-out edge set) must be a DAG;
+  retry/rollback is the only legal backward edge, and is not counted in the forward set for reachability and cycle detection.
+- <strong>L3</strong> fork/join pairing law: a <code>kind=fork</code> node has ≥2 forward outgoing edges; these branches <strong>must</strong>
+  converge to the same <code>kind=join</code> node (incoming edges ≥2), inter-branch cross-connections are forbidden (cross-edge), and on each
+  fork branch there must not be a second join converging early besides the join (one fork, one join).
+  parallel-marked edges are only allowed to exist within the same fork→join group.
+- <strong>L4 (REV2 precise definition, replaces REV1's vague "same layer" language)</strong> The backward edges (retry/rollback)
+  <strong>source must be a <code>kind=gate</code> node</strong> (the backtrack decision is the gate's semantic duty, a task node has no authority
+  to declare a backtrack); the target must be a node <strong>for which a path to the source node exists in the forward graph</strong>.
+  The distinction between retry and rollback is not in topology but in <strong>semantic claim</strong>: retry = "run this segment again,
+  previous observations are not voided"; rollback = "this segment's work is voided" (the observation face can thereby render the instances within that segment's interval
+  as a superseded group — annotation only, does not rewrite any state law).
+  The target end must not be a gate (rolling back to a gate has no "re-execute" semantics).
+- <strong>L5</strong> Each branch outgoing edge carries <code>condition_ref</code>, <strong>at most one <code>default = true</code> per group</strong>;
+  a whole group with no default is legal (semantics see termination law T3).
+- <strong>L6 (REV2 precise definition)</strong> gate node: ≥1 <code>check_ref</code> (grammar.checks row
+  id, all references = conjunction); outgoing edges <strong>each must carry <code>on = "pass" | "fail"</code></strong> (pass set
+  ≥1, fail set ≥0), the criterion for on is always the node's own check_ref set; the fail edge's
+  kind ∈ {retry, rollback, branch}, the pass edge's kind ∈ {sequential, branch
+  entering a group}. <strong><code>on=</code> is only allowed to appear on a gate's outgoing edges</strong> — non-gate nodes must not borrow pass/fail
+  syntax (otherwise "ran" is sneakily rendered as "passed"). A gate with incoming but no outgoing, or with empty check_ref
+  = red. (L6's cross-row face has been absorbed into RC2/RC3 — the presence field no longer claims cross-row conditions.)
+- <strong>L7</strong> Reachability: exactly one entry (a node with no forward incoming edges), all nodes are reachable from the entry
+  and all can reach some terminal (no forward outgoing edges, backward edges not counted). An isolated node = red — better
+  to let the author delete it than to allow keeping a declaration graph where no path can be drawn.
+- <strong>L8</strong> Reference completeness (=G5 expanded): every ref of completion/quality/artifact must
+  point to an existing row with an id (§3.0).
+- <strong>L9 Declaration binary law</strong>: edges and slots have only two states, "declared/not declared"; no weights, no probabilities,
+  no confidence (the declaration-face extension of the §2:46-47 ban, registered as the clause body of §7 A4).</p>
+<p><strong>Termination semantics</strong> (T laws, declaration and observation each guard their own face):
+- <strong>T1</strong> The declaration face does not claim termination: <code>max_attempts</code> is an <strong>upper-bound declaration</strong> not a convergence guarantee;
+  observed repetition count &gt; declared upper bound → render a divergence badge (current ordinal ×N face + one sentence that the declaration is exceeded,
+  reuse mechanism not a new spectrum). An infinite backoff loop is excluded by L2+L4's structural law, not by a declaration "guarantee".
+- <strong>T2</strong> The run's actual termination is always spoken by the observation face <code>run_status</code> (iron law 1) —
+  the completion slot is a "conditions the methodology claims necessary for completion" list, rendered item-by-item with three faces verified/
+  unverified/unobserved, <strong>never synthesizing a single "complete" judgment</strong>.
+- <strong>T3</strong> Observation reaches a branch group with no edge confirmed and no default edge → the declaration-face language is only
+  "no declared path forward observed"; must not infer stuck or failed (absence does not create value).</p>
+<h3>3.5 Artifact Identification (REV2-R4) — The Four-Corner Relationship of Products, Checks, Files, and Non-File Products</h3>
+<p>An artifact expectation row = <code>{id, node?, requiredness, condition_ref?, carries}</code>,
+where <strong><code>carries</code> is the sole inline-table form</strong> <code>carries = { kind = "&lt;six-values&gt;", ref = "&lt;row id or artifact_kind&gt;" }</code>
+(REV2.1: §13.4's old "<code>carries.path = ...</code>" dot form is voided — the same concept is only allowed one
+TOML notation, the roster is defined by FIELD_DOMAINS' sub-fields);
+<code>carries</code> closed enumeration six values = grammar's five observation families + canonical artifact
+event, each value bound to <strong>one existing carriage</strong> (zero new syntax source, VERIFIED: <code>_ROW_SLOTS</code> grammar
+five slots @ profiles/<strong>init</strong>.py:90-96; artifact event @ events.py:44):
+| carries | Points to | Equals when observed | Evidence class |
 |---|---|---|---|
-| <code>path:&lt;id&gt;</code> | grammar.contract_paths 行 | 該路徑有被事件見證 | artifact |
-| <code>line:&lt;id&gt;</code> | grammar.lines 行 | 該行形在 ledger/contract 被觀察 | artifact |
-| <code>script:&lt;id&gt;</code> | grammar.scripts 行 | 該腳本被呼應（執行觀察） | tool-call |
-| <code>check:&lt;id&gt;</code> | grammar.checks 行 | 該驗證執行且結果印證 | test-run |
-| <code>claim:&lt;id&gt;</code> | grammar.claims 行 | 該宣稱行為被觀察 | git-commit |
-| <code>event:&lt;artifact_kind&gt;</code> | canonical artifact 事件（path/kind/summary） | run 帶該產物事件 | artifact |
-四角分工的法律：<strong>實體檔案</strong>由 path/event 兩類承載；<strong>非檔案產物</strong>（測試
-結果、commit、verdict）由 check/claim 承載——artifact 概念是「產出物的期待
-」的<strong>統一引用名</strong>，不是第五種事件、不是第二份證據。永遠分離的兩條線：
-存在 ≠ 合格（principle 4：合格與否只有 check 行能說）、產出 ≠ 執行序
-（carries 永不產生順序判定）。<code>requiredness=conditional</code> 必帶 condition_ref
-（同 L5 律）。</p>
-<h2>4. UI 消費設計——語義面與呈現面分離</h2>
-<p><strong>a. view_hints 外部化（激活死欄位）</strong>：<code>MetaBlock.view_hints</code>（:128）<strong>現存零消費者</strong>（唯一引用是 <code>web/src/runRow.ts:33</code> 的註解「P3 owns that lane——do NOT grow a…」）——本設計把 P3 驗收項落地為封閉詞彙表：</p>
+| <code>path:&lt;id&gt;</code> | grammar.contract_paths row | That path is witnessed by an event | artifact |
+| <code>line:&lt;id&gt;</code> | grammar.lines row | That line form is observed in ledger/contract | artifact |
+| <code>script:&lt;id&gt;</code> | grammar.scripts row | That script is echoed (execution observation) | tool-call |
+| <code>check:&lt;id&gt;</code> | grammar.checks row | That verification executes and the result is confirmed | test-run |
+| <code>claim:&lt;id&gt;</code> | grammar.claims row | That claiming behavior is observed | git-commit |
+| <code>event:&lt;artifact_kind&gt;</code> | canonical artifact event (path/kind/summary) | run carries that product event | artifact |
+The law of the four-corner division of labor: <strong>entity files</strong> are carried by the path/event two classes; <strong>non-file products</strong> (test
+results, commits, verdicts) are carried by check/claim — the artifact concept is the <strong>unified reference name</strong> of "expectation
+of a product", not a fifth event, not a second piece of evidence. Two lines always separated:
+existence ≠ qualification (principle 4: only a check row can speak of qualification), production ≠ execution order
+(carries never produces an order judgment). <code>requiredness=conditional</code> must carry condition_ref
+(same as L5 law).</p>
+<h2>4. UI Consumption Design — Separation of the Semantic Face and the Presentation Face</h2>
+<p><strong>a. view_hints externalization (activating dead fields)</strong>: <code>MetaBlock.view_hints</code> (:128) <strong>currently zero consumers</strong> (the only reference is the comment in <code>web/src/runRow.ts:33</code> "P3 owns that lane——do NOT grow a…") — this design lands the P3 acceptance item as a closed vocabulary table:</p>
 <pre><code>lane_by = &quot;worker&quot; | &quot;role&quot;          layout = &quot;rail&quot; | &quot;dag&quot; | &quot;strip&quot;
 tone = &quot;ok-first&quot; | &quot;risk-first&quot;     emphasize = [node-id…]
 </code></pre>
-<p><strong>b. 投影函數（純、確定、無模型）</strong>：<code>ui_plan = project(profile.workflow + view_hints, steps 觀測)</code>——流程圖/DAG/進度/泳道全由資料生成；「不得以方法論名稱硬編碼 UI」由此成為<strong>結構性事實</strong>而非紀律口號。
-<strong>c. 硬編碼點遷移清單</strong>（前端 audit 實查 11 處，逐處裁決）：</p>
+<p><strong>b. projection function (pure, deterministic, no model)</strong>: <code>ui_plan = project(profile.workflow + view_hints, steps observation)</code> — flowchart/DAG/progress/swimlanes all generated from data; "must not hard-code the UI with methodology names" thereby becomes a <strong>structural fact</strong> not a discipline slogan.
+<strong>c. hard-code point migration list</strong> (front-end audit actual inspection 11 places, ruled one by one):</p>
 <table>
 <thead>
 <tr>
-<th>現況（file:line 摘）</th>
-<th>裁決</th>
+<th>Current state (file:line excerpt)</th>
+<th>Ruling</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>runRow.ts:36 SUCCESS_TONE_METHODOLOGIES=["superpowers"]</code> 名字色調表</td>
-<td><strong>remove</strong>→profile meta tone 槽</td>
+<td><code>runRow.ts:36 SUCCESS_TONE_METHODOLOGIES=["superpowers"]</code> name tone table</td>
+<td><strong>remove</strong>→profile meta tone slot</td>
 </tr>
 <tr>
-<td><code>RunDetail.tsx:1019-1028</code> 唯一承載插槽掛死 SuperpowersWorkflow</td>
-<td><strong>replace</strong>→投影器按 layout 槽選承載（superpowers 例＝rail）</td>
+<td><code>RunDetail.tsx:1019-1028</code> the sole carriage slot hard-wired to SuperpowersWorkflow</td>
+<td><strong>replace</strong>→the projector selects the carriage by the layout slot (superpowers example = rail)</td>
 </tr>
 <tr>
-<td><code>stepsModel.ts:45-48</code> BOOTSTRAP/META 字面組</td>
-<td><strong>move</strong>→profile <code>reserved_groups</code>（後端 steps.py 現行保留名<strong>不動</strong>，wire 增組名清單欄位）</td>
+<td><code>stepsModel.ts:45-48</code> BOOTSTRAP/META literal group</td>
+<td><strong>move</strong>→profile <code>reserved_groups</code> (the backend steps.py current reserved names <strong>unchanged</strong>, wire adds a group-name list field)</td>
 </tr>
 <tr>
-<td><code>theme.css:333 .sp-*</code> 命名空間</td>
-<td><strong>rename</strong> <code>.wf-*</code>（superpowers 假髮一版 alias）</td>
+<td><code>theme.css:333 .sp-*</code> namespace</td>
+<td><strong>rename</strong> <code>.wf-*</code> (superpowers gets a one-version alias)</td>
 </tr>
 <tr>
-<td><code>SuperpowersWorkflow.tsx</code> 整檔</td>
-<td><strong>freeze-then-retire</strong>：過渡期保留為 superpowers 專屬 legacy arm，K5 投影器上線後轉適配殼</td>
+<td><code>SuperpowersWorkflow.tsx</code> whole file</td>
+<td><strong>freeze-then-retire</strong>: kept during the transition as a superpowers-exclusive legacy arm, after the K5 projector goes live it becomes an adapter shell</td>
 </tr>
 <tr>
-<td><code>stepsModel.ts:222 delegate_task</code> 工具名字面</td>
-<td><strong>keep（豁免）</strong>：這是 runtime 面事實非方法論面——遷入 runtime 地圖常數（ADR-0003 ruling「names live in runtime map」）</td>
+<td><code>stepsModel.ts:222 delegate_task</code> tool-name literal</td>
+<td><strong>keep (exempt)</strong>: this is a runtime-face fact not a methodology-face — moved into the runtime map constant (ADR-0003 ruling "names live in runtime map")</td>
 </tr>
 <tr>
-<td><code>sddEvidenceModel.ts:39-40</code> SDD 區塊常駐</td>
-<td><strong>replace</strong>→<code>&lt;profile_id&gt;_evidence</code> 鍵族（§5:142-144 已預命名）</td>
+<td><code>sddEvidenceModel.ts:39-40</code> SDD block resident</td>
+<td><strong>replace</strong>→<code>&lt;profile_id&gt;_evidence</code> key family (§5:142-144 already pre-named)</td>
 </tr>
 <tr>
-<td>狀態詞表/五詞彙/divergence 面（audit 二.4 全部 8 面）</td>
-<td><strong>keep verbatim</strong>——誠實呈現面是資產，本設計一字不改</td>
+<td>status vocabulary table / five terms / divergence face (audit II.4 all 8 faces)</td>
+<td><strong>keep verbatim</strong> — the honest presentation face is an asset, this design does not change one word</td>
 </tr>
 </tbody>
 </table>
-<p><strong>d. 預期 vs 實際差異面</strong>：五態詞（Completed/Failed/Running/Status unconfirmed/Not observed）＋progressModel <code>declared, not yet observed</code> 全部照用；新增只有：DAG 上<strong>未走過的宣告邊＝灰實線</strong>、<strong>retry/rollback 邊被觀測走過＝現行 recovery-arc 機構按邊渲染</strong>（機制複用，非新譜）。</p>
-<h2>5. 客戶端生成契約（Author）</h2>
+<p><strong>d. expected vs actual difference face</strong>: five-state terms (Completed/Failed/Running/Status unconfirmed/Not observed) + progressModel <code>declared, not yet observed</code> all used as-is; the only additions: on the DAG <strong>an un-walked declared edge = gray solid line</strong>, <strong>a retry/rollback edge observed walked = the current recovery-arc mechanism renders per edge</strong> (mechanism reuse, not a new spectrum).</p>
+<h2>5. Client-Side Generation Contract (Author)</h2>
 <ol>
-<li><strong>觸發</strong>（skill 側，default 政策＝待批項 §10-C）：run 結束且<strong>零擬合</strong>時提示一次「要不要把這次流程登記成 Profile？」。</li>
-<li><strong>生成</strong>：prompt 由 published JSON Schema 導出（元件目錄教訓同款：schema→prompt 自動生成，人不手抄）。模型必答四件事：命名＋目的＋相位切分＋每相位「做到時會看到什麼」；<strong>其他一切欄位準缺席</strong>（unspecified 合法）。幻覺高壓區（grammar pattern）<strong>不要求模型發明天線</strong>：優先引用既有語法行 id；無可引用者標 <code>unspecified</code>，留待 bootstrap 從真實事件長出。</li>
-<li><strong>匯入之門</strong>：<code>argus import-profile &lt;file.toml&gt;</code>（與 <code>python -m argus.backend.importer</code> 同族的離線工具；<strong>不開 HTTP 端點</strong>——端點名要進 PINNED_OPS 凍結表，成本無必要）。落點 <code>$ARGUS_DATA/profiles/&lt;id&gt;.toml</code>（目錄缺＝空集，§5 先例同語法）。</li>
-<li><strong>位置法</strong>（ADR-0006 Alternative rejected 條款）：profile 檔必須住<strong>觀察者側</strong>（Argus 資料目錄），永不隨事件/會話攜帶——本設計天然滿足。</li>
-<li><strong>Candidate Evaluation ≠ Recognition：兩面分離</strong>（REV2-R3 修正承載體）：
-   REV1 宣稱影子評估可依附 §18 grammar_scoped 平行面——本刀實查代碼，
-   <strong>該宣稱證偽（VERIFIED，非推論）</strong>：</li>
-<li>平行面的實際實現是 <code>_evidence_view</code>（<code>argus/steps.py:1465</code> 閘＋
-     :1467-1471 closed-plane 註解：「no profile claims this id → this face
-     renders NOTHING」）——它渲染的是 <strong>grammar 行的觀察</strong>（contract_paths/
-     checks/claims 族），<strong>從不讀 identity.fingerprints</strong>；指紋的消費者是
-     identity 面的 FINGERPRINTS 表（<code>test_extensibility_fake_runtime.py:178-181</code>
-     roster），§21.3 明記該橋未接（owner-frozen）。</li>
-<li>指紋命中若渲染在 §18 面上，等於在「僅允許說 observed」的面做身分歸因——
-     正踩 §18:535-539 紅線。grammar_scoped 閘值本身的代碼分支也未接線
-     （methodology-migration §7(a)，P-091 系）。
-   <strong>REV2 承載體：離線評估工具</strong>（屬 E1 的 CLI 族，非新擴充、零 wire）：
-   <code>argus profile-evaluate &lt;id&gt; [--run &lt;run-id&gt;]</code>——離線套 candidate 檔的
-   指紋/grammar 行於該 run 的 canonical bytes，輸出<strong>評估報告檔</strong>
-   （$ARGUS_DATA/evaluations/*.json：命中行 id、匹配位元組摘錄、run id）。
-   報告即 <code>--approve</code> 的簽核材料；<strong>產品讀面在 promotion 前對 candidate
-   全盲</strong>（比 REV1 更嚴：連 shadow face 都不進 runtime）。
-   <strong>REV2.1 統一流程（三階段，全詞表對齊代碼現物 <code>STABILITIES =
-   {candidate, development, stable}</code>，profiles/<strong>init</strong>.py:74-80，VERIFIED
-   ——REV1/2 文中所有 beta 為誤記，本節起作廢）</strong>：</li>
-<li><strong>Candidate Evaluation</strong>（stability=<code>candidate</code>）：離線 <code>argus
-     profile-evaluate</code> 對任何 run（生成 run 之外）出評估報告檔；產品讀面
-     對此檔<strong>零可見</strong>。評估報告的引用法律＝§18 紅線同源（observed /
-     not observed 兩詞，永不歸因）——但承載是<strong>報告檔</strong>，不是 runtime 面。</li>
-<li><strong>Recognition</strong>（stability≥<code>development</code>→僅 <code>stable</code> 進辨識；
-     <code>development</code> ＝已批准待觀察的過渡態，指紋可進 FINGERPRINTS 派生
-     <strong>但渲染帶 candidate 徽標</strong>——若 owner 認為三態裡不需要過渡態，
-     簡化為 candidate→stable 兩跳亦可，登記為 §10-E 待批項）。</li>
-<li><strong>Promotion</strong>：<code>candidate → development/stable</code> 由 <code>--approve</code> 執行，
-     材料＝評估報告＋逐指紋 proof/reviewed_by（§5.6）；報告檔路徑寫入
-     meta.provenance.approved_by。循環閉合：第一次驗證由離線工具完成，
-     不依賴辨識面先接納。</li>
+<li><strong>Trigger</strong> (skill side, default policy = pending item §10-C): when a run ends with <strong>zero fit</strong>, prompt once "want to register this flow as a Profile?".</li>
+<li><strong>Generation</strong>: the prompt is derived from the published JSON Schema (same lesson as the component catalog: schema→prompt auto-generated, humans do not hand-copy). The model must answer four things: naming + purpose + phase splitting + per phase "what will be seen when done"; <strong>all other fields are allowed to be absent</strong> (unspecified is legal). The high-pressure hallucination zone (grammar pattern) <strong>does not require the model to invent from scratch</strong>: prefer referencing existing grammar row ids; where there is nothing to reference, mark <code>unspecified</code>, leaving it for bootstrap to grow from real events.</li>
+<li><strong>The import door</strong>: <code>argus import-profile &lt;file.toml&gt;</code> (an offline tool of the same family as <code>python -m argus.backend.importer</code>; <strong>no HTTP endpoint opened</strong> — an endpoint name would have to enter the PINNED_OPS freeze table, a cost with no necessity). Landing point <code>$ARGUS_DATA/profiles/&lt;id&gt;.toml</code> (missing dir = empty set, §5 precedent same syntax).</li>
+<li><strong>Position law</strong> (ADR-0006 Alternative rejected clause): the profile file must live on the <strong>observer side</strong> (the Argus data directory), never carried with events/sessions — this design satisfies it naturally.</li>
+<li><strong>Candidate Evaluation ≠ Recognition: two-face separation</strong> (REV2-R3 revised the carriage):
+   REV1 claimed shadow evaluation could attach to the §18 grammar_scoped parallel face — this knife actual-inspected the code,
+   <strong>the claim is falsified (VERIFIED, not inference)</strong>:</li>
+<li>The actual implementation of the parallel face is <code>_evidence_view</code> (<code>argus/steps.py:1465</code> gate +
+     :1467-1471 closed-plane comment: "no profile claims this id → this face
+     renders NOTHING") — what it renders is <strong>the observation of grammar rows</strong> (contract_paths/
+     checks/claims families), <strong>it never reads identity.fingerprints</strong>; the consumer of fingerprints is
+     the identity face FINGERPRINTS table (<code>test_extensibility_fake_runtime.py:178-181</code>
+     roster), §21.3 explicitly records that bridge as not connected (owner-frozen).</li>
+<li>If a fingerprint hit were rendered on the §18 face, it would be equivalent to doing identity attribution on a face
+     "only allowed to say observed" — stepping right on the §18:535-539 red line. The code branch of the grammar_scoped gate value itself is also not wired
+     (methodology-migration §7(a), P-091 family).
+   <strong>REV2 carriage: offline evaluation tool</strong> (belongs to the E1 CLI family, not a new extension, zero wire):
+   <code>argus profile-evaluate &lt;id&gt; [--run &lt;run-id&gt;]</code> — offline applies the candidate file's
+   fingerprint/grammar rows to that run's canonical bytes, outputs an <strong>evaluation report file</strong>
+   ($ARGUS_DATA/evaluations/*.json: hit row id, matched byte excerpt, run id).
+   The report is the sign-off material for <code>--approve</code>; <strong>the product read face is fully blind to candidate
+   before promotion</strong> (stricter than REV1: not even the shadow face enters runtime).
+   <strong>REV2.1 unified flow (three stages, the whole vocabulary aligned to the code-live <code>STABILITIES =
+   {candidate, development, stable}</code>, profiles/<strong>init</strong>.py:74-80, VERIFIED
+   — all beta in the REV1/2 text is a misrecording, voided from this section onward)</strong>:</li>
+<li><strong>Candidate Evaluation</strong> (stability=<code>candidate</code>): offline <code>argus
+     profile-evaluate</code> produces an evaluation report file for any run (other than the generating run); the product read face
+     has <strong>zero visibility</strong> of this file. The evaluation report's reference law = §18 red line same source (observed /
+     not observed two terms, never attributed) — but the carriage is a <strong>report file</strong>, not the runtime face.</li>
+<li><strong>Recognition</strong> (stability≥<code>development</code>→only <code>stable</code> enters recognition;
+     <code>development</code> = the transitional state of approved-pending-observation, fingerprints may enter the FINGERPRINTS derivation
+     <strong>but rendering carries a candidate badge</strong> — if the owner thinks the three states do not need a transitional state,
+     simplifying to the candidate→stable two jumps is also fine, registered as the §10-E pending item).</li>
+<li><strong>Promotion</strong>: <code>candidate → development/stable</code> is executed by <code>--approve</code>,
+     material = evaluation report + per-fingerprint proof/reviewed_by (§5.6); the report file path is written into
+     meta.provenance.approved_by. The loop closes: the first verification is done by the offline tool,
+     not depending on the recognition face accepting it first.</li>
 </ol>
-<h3>5.6 Fingerprint 的來源、驗證與授權邊界（REV1-R4）</h3>
-<p>客戶端模型生成 profile 時，identity.fingerprints 是最危險的一格（假指紋
-＝假辨識）。規則四條，全部機器可執：
-- <strong>S1 欄位統一（REV2）</strong>：指紋行的來源語義由<strong>三欄合力</strong>定義，無第四形：
-  <code>source ∈ {observed-bytes, human-provided}</code>（必標，缺＝載入紅）＋
-  <code>cite</code>（必填非空：observed-bytes→canonical event id 或 artifact 路徑；
-  human-provided→人給出處）＋ <strong>授權欄二選一（S6，REV2.2 同步）</strong>：
-  <code>proof[]</code>（行級機械證據引用）或 <code>reviewed_by</code>（人對該行的明示判斷）——
-  非 candidate 檔每條指紋至少其一，兩者全缺＝拒絕升級（不是缺欄即紅那麼
-  簡單：是「該行無授權證據」，報錯回顯缺的是哪幾行）。每條指紋行必帶
-  <code>id</code>（§3.0 可引用性——評估報告按行 id 點名）＋ <code>source ∈ {observed-bytes,
-  human-provided}</code> ＋ <code>cite</code>：observed-bytes 的 cite 必須指向生成 run 的
-  canonical event id 或 artifact 路徑（loader 驗 cite 欄非空＋格式；抽樣
-  核對屬簽核程序，見 S4）；human-provided 的 cite 記錄人給來源。<strong>模型
-  憑想像寫的 pattern 無合法 source 值可填——載入即紅</strong>，從機制上不存在
-  「未經核可的候選指紋」的合法出生路徑。
-- <strong>S2 隔離（REV2.2——影子面一詞作廢）</strong>：candidate 檔指紋只被離線
-  <code>profile-evaluate</code> 讀（§5.5），經 K1 橋的 stability 閘<strong>結構性進不了</strong>
-  identity 面與 §12 tuple——roster 釘可鎖（K1 刀加 no-identity-leak leg：
-  candidate 檔存在時 FINGERPRINTS 派生集合與現行釘完全相同）。development
-  檔（若保留，§10-E）指紋可進辨識但渲染帶過渡徽標。
-- <strong>S3 升級逐條簽</strong>：<code>--approve</code> 脫 candidate 時 CLI 必須<strong>逐條列出示數</strong>：
-  該行評估命中樣本（run id＋匹配位元組摘錄，取自評估報告檔）＋該行當前的
-  授權滿足形（<code>proof[]</code> 或 <code>reviewed_by</code>，S6 二選一）；人判通過後新行的
-  <code>reviewed_by</code> 寫入——授權鏈是<strong>行級</strong>不是檔案級。
-- <strong>S4 形態帽</strong>：pattern 長度 ≤512、必過 <code>re.compile</code>（既有 lint）、
-  cite 存在性——沿用 §4 rule 2 詞表，不加新 validator。
-- <strong>S5 既有檔遷移（REV2.1 重寫——S6 證據法則適用於一切行）</strong>：
-  本刀實查（VERIFIED）：superpowers 指紋行帶有<strong>行級機械證據</strong>——
-  verbatim-move 標注＋源頭 file:line@commit（superpowers.py:12-13,42,67）
-  且 M2 port 以 <strong>44 條 wire golden 逐位相等</strong>證明語義未動
-  （docs/evidence/v010-m2/GOLDEN.sha256）。據此遷移形定案：
-  <code>source="human-provided"</code>＋<code>cite</code>=行出處＋<code>proof</code>=[移動標注行,
-  golden 檔路徑]＋<code>reviewed_by</code>=owner port 裁決句（12/07）。
-  hermes_kanban 同查（其 identity 指紋來自於 §21 runtime 地圖——若行級
-  證據不可得，該檔降為 development 待補證，<strong>不得憑整體批准佔 stable</strong>）。
-- <strong>S6 逐條證據法則（取代 REV1 的「批准即授權」假設）</strong>：整體實作批准
-  ≠逐條指紋授權。任何非 candidate 檔的每一條指紋行必須自帶行級證據：
-  <code>proof[]</code>（機械證據引用：golden 檔/event id/sha 引用）<strong>或</strong>逐條
-  <code>reviewed_by</code>（人對該行的明示判斷）。兩樣都沒有的行——不管檔的整體
-  被批准過幾次——拒絕升級。此規則無過渡例外：hand-ported 檔靠 S5 的
-  既有機械證據滿足它，不是豁免它。</p>
-<h2>6. 四項擴充（SUFFICIENT-WITH-<strong>EXTENSION(4)</strong> 的 n=4）</h2>
+<h3>5.6 Fingerprint Source, Verification, and Authorization Boundary (REV1-R4)</h3>
+<p>When the client-side model generates a profile, identity.fingerprints is the most dangerous cell (fake fingerprint
+= fake recognition). Four rules, all machine-executable:
+- <strong>S1 field unification (REV2)</strong>: the fingerprint row's source semantics is defined by <strong>three fields combined force</strong>, no fourth form:
+  <code>source ∈ {observed-bytes, human-provided}</code> (must be marked, absent = load red) +
+  <code>cite</code> (required non-empty: observed-bytes→canonical event id or artifact path;
+  human-provided→human-given source) + <strong>authorization field either-or (S6, REV2.2 synchronized)</strong>:
+  <code>proof[]</code> (row-level mechanical evidence reference) or <code>reviewed_by</code> (a human's explicit judgment on that row) —
+  a non-candidate file: every fingerprint has at least one of the two, both fully absent = refuse upgrade (not as simple
+  as "missing field = red": it is "that row has no authorization evidence", the error echoes which rows are missing). Every fingerprint row must carry
+  <code>id</code> (§3.0 referenceability — the evaluation report names by row id) + <code>source ∈ {observed-bytes,
+  human-provided}</code> + <code>cite</code>: the observed-bytes cite must point to the generating run's
+  canonical event id or artifact path (the loader verifies the cite field non-empty + format; sampling
+  cross-check belongs to the sign-off procedure, see S4); the human-provided cite records the human-given source. <strong>A pattern
+  the model writes from imagination has no legal source value to fill — load is red</strong>, mechanically there exists no
+  legal birth path for a "not-yet-approved candidate fingerprint".
+- <strong>S2 isolation (REV2.2 — the term shadow face is voided)</strong>: candidate file fingerprints are only read by the offline
+  <code>profile-evaluate</code> (§5.5), through the K1 bridge's stability gate they <strong>structurally cannot enter</strong>
+  the identity face and §12 tuple — the roster pin can lock (the K1 knife adds a no-identity-leak leg:
+  when a candidate file exists, the FINGERPRINTS derived set is exactly the same as the current pin). development
+  files (if kept, §10-E) fingerprints may enter recognition but rendering carries a transitional badge.
+- <strong>S3 upgrade per-item sign</strong>: when <code>--approve</code> leaves candidate, the CLI must <strong>list the counts item by item</strong>:
+  that row's evaluation hit samples (run id + matched byte excerpt, taken from the evaluation report file) + that row's current
+  authorization satisfaction form (<code>proof[]</code> or <code>reviewed_by</code>, S6 either-or); after the human judges pass, the new row's
+  <code>reviewed_by</code> is written — the authorization chain is <strong>row-level</strong> not file-level.
+- <strong>S4 form cap</strong>: pattern length ≤512, must pass <code>re.compile</code> (existing lint),
+  cite existence — follows the §4 rule 2 vocabulary, no new validator added.
+- <strong>S5 existing file migration (REV2.1 rewrite — the S6 evidence law applies to all rows)</strong>:
+  this knife actual inspection (VERIFIED): the superpowers fingerprint rows carry <strong>row-level mechanical evidence</strong> —
+  verbatim-move annotation + source file:line@commit (superpowers.py:12-13,42,67)
+  and the M2 port proves the semantics unmoved with <strong>44 wire golden identical position-by-position</strong>
+  (docs/evidence/v010-m2/GOLDEN.sha256). The migration form is finalized accordingly:
+  <code>source="human-provided"</code> + <code>cite</code>=row source + <code>proof</code>=[move annotation row,
+  golden file path] + <code>reviewed_by</code>=owner port ruling sentence (12/07).
+  hermes_kanban same check (its identity fingerprints come from the §21 runtime map — if row-level
+  evidence is unavailable, that file is demoted to development pending evidence, <strong>must not occupy stable by whole approval</strong>).
+- <strong>S6 per-item evidence law (replaces REV1's "approval-is-authorization" assumption)</strong>: whole implementation approval
+  ≠ per-fingerprint authorization. Every fingerprint row of any non-candidate file must carry row-level evidence:
+  <code>proof[]</code> (mechanical evidence reference: golden file/event id/sha reference) <strong>or</strong> per-item
+  <code>reviewed_by</code> (a human's explicit judgment on that row). A row with neither — no matter how many times
+  the file as a whole has been approved — refuses upgrade. This rule has no transitional exception: hand-ported files satisfy it
+  via the S5 existing mechanical evidence, not exempt from it.</p>
+<h2>6. Four Extensions (SUFFICIENT-WITH-<strong>EXTENSION(4)</strong>'s n=4)</h2>
 <table>
 <thead>
 <tr>
 <th>#</th>
-<th>擴充</th>
-<th>觸面</th>
-<th>既有法律要求</th>
+<th>Extension</th>
+<th>Touch face</th>
+<th>Existing law requirements</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td><strong>E1</strong></td>
-<td>TOML 檔承載：非葉 loader（<code>argus/backend/profile_files.py</code>）＋import-profile 工具；葉目錄<strong>零改</strong></td>
-<td>新檔案×2</td>
-<td>§19 承載裁決需 owner 修訂（§7 A1）；import-direction/AST 釘自動滿足</td>
+<td>TOML file carriage: non-leaf loader (<code>argus/backend/profile_files.py</code>) + import-profile tool; leaf directory <strong>zero change</strong></td>
+<td>New files ×2</td>
+<td>§19 carriage ruling needs owner revision (§7 A1); import-direction/AST pin auto-satisfied</td>
 </tr>
 <tr>
 <td><strong>E2</strong></td>
-<td>workflow meta/edges/quality/roles/completion 槽（資料類延伸＋圖 lint G1–G5）</td>
-<td><code>argus/profiles/__init__.py</code>（<strong>非紅線</strong>，六區塊正主）</td>
-<td>註冊即 lint 語義不變；built-in 兩 Profile 以 block v1 原樣共存（版本化缺席律）</td>
+<td>workflow meta/edges/quality/roles/completion slots (data-class extension + graph lint G1–G5)</td>
+<td><code>argus/profiles/__init__.py</code> (<strong>non-red-line</strong>, the six blocks' proper owner)</td>
+<td>register-is-lint semantics unchanged; the two built-in Profiles coexist as block v1 as-is (versioning absence law)</td>
 </tr>
 <tr>
 <td><strong>E3</strong></td>
-<td>wire 增鍵：<code>steps.graph</code>（節點/邊宣告投觀測）＋<code>profile_meta</code>（UI 投影所需最小集）——<strong>additive、dark</strong>（無 v2 profile 存在＝鍵缺席＝現行位元組）</td>
-<td>openapi＋query.py steps_view</td>
-<td>RE-PIN 程序（H4 先例雙側等值證明）；property-roster 釘追加；§12 tuple 絕不入（§11 law）</td>
+<td>wire adds keys: <code>steps.graph</code> (node/edge declaration projected to observation) + <code>profile_meta</code> (the minimal set needed for UI projection) — <strong>additive, dark</strong> (no v2 profile exists = key absent = current bytes)</td>
+<td>openapi + query.py steps_view</td>
+<td>RE-PIN procedure (H4 precedent two-sided equivalence proof); property-roster pin appended; §12 tuple never enters (§11 law)</td>
 </tr>
 <tr>
 <td><strong>E4</strong></td>
-<td>辨識橋：外部 profile 的指紋可達 identity 面——<strong>既有債務</strong>（§21.3，roster 釘 <code>set(FINGERPRINTS)=={"superpowers"}</code> owner-frozen，選項 a/b/c 已備）</td>
-<td><code>steps.py</code> 讀閘＋roster 釘 re-pin</td>
-<td>選項 b（registry→FINGERPRINTS 派生＋stability 閘）<strong>是本設計的必選解</strong>，否則 §5 候態無處擱置</td>
+<td>recognition bridge: external profile fingerprints can reach the identity face — <strong>existing debt</strong> (§21.3, roster pin <code>set(FINGERPRINTS)=={"superpowers"}</code> owner-frozen, options a/b/c ready)</td>
+<td><code>steps.py</code> read gate + roster pin re-pin</td>
+<td>option b (registry→FINGERPRINTS derivation + stability gate) <strong>is this design's mandatory solution</strong>, otherwise §5 candidate state has nowhere to rest</td>
 </tr>
 </tbody>
 </table>
-<h2>6.1 FIELD_DOMAINS：唯一生成鏈與完整 Entry Roster（REV2.2）</h2>
-<p><strong>生成鏈（單源多投影，鏈外無定義）</strong>：</p>
-<pre><code>FIELD_DOMAINS (argus/profiles/domains.py，新常數表，K2 落地)
-   ├─→ lint（validate() 讀表驅動；_ROW_SLOTS/_REGEX_SLOTS 由表派生）
-   ├─→ JSON Schema docs/schema/profile-spec-v1.json（gen_profile_schema.py，只讀表）
-   ├─→ Client Agent Prompt（同 schema 文件渲染，人不手抄值域）
-   └─→ 等值釘三腿（§2：派生視圖==現行表 / schema==表投影 / prompt==schema）
+<h2>6.1 FIELD_DOMAINS: the Sole Generation Chain and the Complete Entry Roster (REV2.2)</h2>
+<p><strong>Generation chain (single source, multiple projections, no definitions outside the chain)</strong>:</p>
+<pre><code>FIELD_DOMAINS (argus/profiles/domains.py, new constant table, lands in K2)
+   ├─→ lint (validate() reads the table, table-driven; _ROW_SLOTS/_REGEX_SLOTS derived from the table)
+   ├─→ JSON Schema docs/schema/profile-spec-v1.json (gen_profile_schema.py, read-only on the table)
+   ├─→ Client Agent Prompt (rendered from the same schema document; people never hand-copy value domains)
+   └─→ equivalence-pin three legs (§2: derived view == current table / schema == table projection / prompt == schema)
 </code></pre>
-<p>下游<strong>禁止再維護任何形式的表</strong>。roster 每欄標注<strong>出身</strong>：
-<code>碼現物</code>＝本刀代碼實查存在（VERIFIED）；<code>v2新</code>＝設計新增（未實作，K2 生效）。</p>
-<p><strong>型別系統（正式定義——presence 規則與 value_domain 規則分離）</strong>：</p>
+<p>Downstream is <strong>forbidden from maintaining any form of table</strong>. Each roster column is annotated with its <strong>provenance</strong>:
+<code>code-live</code> = verified present by live code inspection in this blade (VERIFIED); <code>v2-new</code> = newly added by design (not implemented, effective in K2).</p>
+<p><strong>Type system (formal definition — presence rules separated from value_domain rules)</strong>:</p>
 <table>
 <thead>
 <tr>
 <th>primitive</th>
-<th>語義</th>
-<th>value_domain 承載形</th>
+<th>semantics</th>
+<th>value_domain carrier form</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td><code>str</code></td>
-<td>機器名（id/name/family）</td>
-<td><code>format</code>（正則必填）＋<code>max_len</code></td>
+<td>machine name (id/name/family)</td>
+<td><code>format</code> (regex required) + <code>max_len</code></td>
 </tr>
 <tr>
 <td><code>regex</code></td>
-<td>Python re 形</td>
-<td>必過 <code>re.compile</code>＋<code>max_len=512</code></td>
+<td>Python re form</td>
+<td>must pass <code>re.compile</code> + <code>max_len=512</code></td>
 </tr>
 <tr>
 <td><code>int</code></td>
-<td>整數</td>
-<td><code>bounds [min,max]</code>（必填，含 version=1..N）</td>
+<td>integer</td>
+<td><code>bounds [min,max]</code> (required, includes version=1..N)</td>
 </tr>
 <tr>
 <td><code>bool</code></td>
-<td>布林</td>
-<td>—（無第三態：unknown 用鍵缺席）</td>
+<td>boolean</td>
+<td>— (no third state: unknown uses key absence)</td>
 </tr>
 <tr>
 <td><code>enum</code></td>
-<td>封閉值集</td>
-<td><code>values</code>（<strong>必逐值列舉，禁引外部表名</strong>）</td>
+<td>closed value set</td>
+<td><code>values</code> (<strong>every value must be enumerated; citing external table names forbidden</strong>)</td>
 </tr>
 <tr>
 <td><code>ref</code></td>
-<td>語義引用 <code>&lt;kind&gt;:&lt;id&gt;</code>（跨槽/跨檔點名）</td>
-<td><code>targets</code>（§3.0 矩陣列允許 kind＋存在性律）</td>
+<td>reference <code>&lt;kind&gt;:&lt;id&gt;</code> (cross-slot/cross-file naming)</td>
+<td><code>targets</code> (§3.0 matrix lists allowed kinds + existence law)</td>
 </tr>
 <tr>
 <td><code>node-name</code></td>
-<td><strong>節點指針</strong>：裸 node id（ adjacency 語法，非 ref）</td>
-<td>存在性=L1.name（目標必為已宣告節點）；<strong>永不寫 <code>node:</code> 前綴</strong>——邊端點、artifact.node、checks.node、emphasize 全用此型</td>
+<td><strong>Node pointer</strong>: bare node id (adjacency syntax, not ref)</td>
+<td>existence = L1.name (target must be a declared node); <strong>never write the <code>node:</code> prefix</strong> — edge endpoints, artifact.node, checks.node, emphasize all use this type</td>
 </tr>
 <tr>
 <td><code>prose</code></td>
-<td>人讀文字（永不進匹配）</td>
-<td><code>max_len</code>（必填）＋plane=display</td>
+<td>human-readable text (never enters matching)</td>
+<td><code>max_len</code> (required) + plane=display</td>
 </tr>
 <tr>
 <td><code>list&lt;T&gt;</code></td>
-<td>同型列表</td>
-<td><code>T</code>＋<code>max_items</code>；空表＝<code>[]</code> 合法僅當條目註明</td>
+<td>same-type list</td>
+<td><code>T</code> + <code>max_items</code>; empty table = <code>[]</code> legal only when the entry says so</td>
 </tr>
 <tr>
 <td><code>table&lt;T&gt;</code></td>
-<td>內聯子表</td>
-<td><code>fields</code>＝同規則遞迴（鍵封閉 <code>additionalProperties:false</code>）</td>
+<td>inline sub-table</td>
+<td><code>fields</code> = same rules recursively (keys closed <code>additionalProperties:false</code>)</td>
 </tr>
 </tbody>
 </table>
-<p><strong>presence 修飾（與值域正交，REV2.2.1 只准 row-local）</strong>：<code>required</code>
-（缺＝紅）／<code>optional</code>（缺席=unspecified，合法）／<code>conditional-on:&lt;pred&gt;</code>
-（<strong>pred 只准引用本 row 其他欄</strong>，如 <code>conditional-on: requiredness=conditional</code>）。
-值域只在鍵存在時檢查。<strong>依賴跨 row／跨檔狀態的條件不進 presence</strong>——那些是
-relational constraints，獨立編號住下方 RC 表（roster 的 presence 欄以
-<code>RC-n</code> 引用之）。區分的理由：presence 是單欄可判的語法規則（schema 面可完整
-投影），relational 是全域邏輯（只有 loader V3/L 層能查）——混寫會讓
-schema 宣稱它管不了的條件。<strong>RC 表（本設計全部 relational 律，逐條可測）</strong>：
-| RC | 律 | 測試 |
+<p><strong>presence modifiers (orthogonal to value domains, REV2.2.1 only allows row-local)</strong>: <code>required</code>
+(absent = red) / <code>optional</code> (absent = unspecified, legal) / <code>conditional-on:&lt;pred&gt;</code>
+(<strong>pred may only reference other fields of this row</strong>, e.g. <code>conditional-on: requiredness=conditional</code>).
+Value domains are checked only when the key exists. <strong>Conditions depending on cross-row/cross-file state do not enter presence</strong> — those are
+relational constraints, independently numbered in the RC table below (the roster presence column
+references them via <code>RC-n</code>). The reason for the distinction: presence is a single-column-decidable syntactic rule (the schema face can fully
+project it), relational is global logic (only the loader V3/L layer can check it) — mixing them would make
+the schema claim conditions it cannot govern. <strong>RC table (all relational laws of this design, each testable)</strong>:
+| RC | Law | Test |
 |---|---|---|
-| RC1 | 檔 stability≠candidate ⇒ 每條指紋行 proof[]∨reviewed_by（S6） | 正例 fp 帶 proof；負例刪 proof |
-| RC2 | gate 出邊每條必帶 on=；非 gate 出邊禁現 on= | 正例兩 gate 全標；負例各一變體 |
-| RC3 | node.kind=gate ⇒ check_ref≥1（L6 的跨 row 面：節點欄位間聯立） | 正例；負例刪 check_ref |
-| RC4 | node.requiredness=conditional ⇔ condition_ref 在（雙向） | 負例專驗（本例無 conditional node） |</p>
-<p><strong>巢狀結構規範</strong>：block → slot → row（可引用行必帶 <code>id</code>）→ field；
-array-of-tables=rows、inline table=sub-fields、scalar slot=直接鍵。</p>
-<p><strong>完整 Roster（六區塊，碼現物/v2新 如標）</strong>：</p>
+| RC1 | file stability≠candidate ⇒ every fingerprint row has proof[]∨reviewed_by (S6) | positive: fp carries proof; negative: delete proof |
+| RC2 | every gate outgoing edge must carry on=; non-gate outgoing edges forbid on= | positive: both gates fully marked; negative: one variant each |
+| RC3 | node.kind=gate ⇒ check_ref≥1 (L6's cross-row face: node fields are coupled) | positive; negative: delete check_ref |
+| RC4 | node.requiredness=conditional ⇔ condition_ref present (bidirectional) | negative special-check (this example has no conditional node) |</p>
+<p><strong>Nesting structure spec</strong>: block → slot → row (referenceable rows must carry <code>id</code>) → field;
+array-of-tables=rows, inline table=sub-fields, scalar slot=direct key.</p>
+<p><strong>Complete Roster (six blocks; code-live/v2-new as marked)</strong>:</p>
 <table>
 <thead>
 <tr>
@@ -584,7 +584,7 @@ array-of-tables=rows、inline table=sub-fields、scalar slot=直接鍵。</p>
 <th>presence</th>
 <th>value_domain</th>
 <th>plane</th>
-<th>出身</th>
+<th>Provenance</th>
 </tr>
 </thead>
 <tbody>
@@ -594,15 +594,15 @@ array-of-tables=rows、inline table=sub-fields、scalar slot=直接鍵。</p>
 <td>required</td>
 <td>bounds [1,∞)</td>
 <td>S</td>
-<td>碼現物</td>
+<td>code-live</td>
 </tr>
 <tr>
 <td>meta.id</td>
 <td>str</td>
 <td>required</td>
-<td><code>^[a-z][a-z0-9-]*$</code>，全域唯一</td>
+<td><code>^[a-z][a-z0-9-]*$</code>, globally unique</td>
 <td>S</td>
-<td>碼現物</td>
+<td>code-live</td>
 </tr>
 <tr>
 <td>meta.stability</td>
@@ -610,7 +610,7 @@ array-of-tables=rows、inline table=sub-fields、scalar slot=直接鍵。</p>
 <td>required</td>
 <td>{candidate, development, stable}</td>
 <td>S</td>
-<td>碼現物</td>
+<td>code-live</td>
 </tr>
 <tr>
 <td>meta.display_name</td>
@@ -618,23 +618,23 @@ array-of-tables=rows、inline table=sub-fields、scalar slot=直接鍵。</p>
 <td>optional</td>
 <td>≤80</td>
 <td>D</td>
-<td>碼現物</td>
+<td>code-live</td>
 </tr>
 <tr>
 <td>meta.labels</td>
 <td>table[str→str]</td>
 <td>optional</td>
-<td>值≤120；v2 檔禁新 key（承載遷入具名欄）</td>
+<td>values ≤120; v2 files forbid new keys (carried content moves into named fields)</td>
 <td>D</td>
-<td>碼現物·v1 遺留</td>
+<td>code-live · v1 legacy</td>
 </tr>
 <tr>
 <td>meta.view_hints[]</td>
 <td>table</td>
 <td>optional</td>
-<td>鍵封閉：lane_by∈{worker,role}、layout∈{rail,dag,strip}、tone∈{ok-first,risk-first}、emphasize=list<node-name>（各≤16 項）</td>
+<td>keys closed: lane_by∈{worker,role}, layout∈{rail,dag,strip}, tone∈{ok-first,risk-first}, emphasize=list<node-name> (each ≤16 items)</td>
 <td>D</td>
-<td>碼現物（死欄激活，§4a）</td>
+<td>code-live (dead field activated, §4a)</td>
 </tr>
 <tr>
 <td>meta.description / purpose</td>
@@ -642,23 +642,23 @@ array-of-tables=rows、inline table=sub-fields、scalar slot=直接鍵。</p>
 <td>optional</td>
 <td>≤300 / ≤300</td>
 <td>D</td>
-<td>v2新</td>
+<td>v2-new</td>
 </tr>
 <tr>
 <td>meta.applicability[]</td>
 <td>list[prose]</td>
 <td>optional</td>
-<td>每項≤120、≤8 項</td>
+<td>each item ≤120, ≤8 items</td>
 <td>D</td>
-<td>v2新</td>
+<td>v2-new</td>
 </tr>
 <tr>
 <td>meta.groups[]</td>
 <td>list[str]</td>
 <td>optional</td>
-<td><code>^[a-z][a-z0-9-]*$</code>（保留組例：bootstrap/meta——steps.py 現物詞表，profile 側僅陳述）</td>
+<td><code>^[a-z][a-z0-9-]*$</code> (reserved group examples: bootstrap/meta — steps.py live vocabulary, the profile side only states them)</td>
 <td>S</td>
-<td>v2新</td>
+<td>v2-new</td>
 </tr>
 <tr>
 <td>meta.provenance.generated_by</td>
@@ -666,23 +666,23 @@ array-of-tables=rows、inline table=sub-fields、scalar slot=直接鍵。</p>
 <td>required</td>
 <td>{hand-ported, model-generated, human-authored}</td>
 <td>S</td>
-<td>v2新</td>
+<td>v2-new</td>
 </tr>
 <tr>
 <td>meta.provenance.model</td>
 <td>prose</td>
 <td>optional</td>
-<td>≤120（生成器自述）</td>
+<td>≤120 (generator self-description)</td>
 <td>S</td>
-<td>v2新</td>
+<td>v2-new</td>
 </tr>
 <tr>
 <td>meta.provenance.approved_by[]</td>
 <td>list[prose]</td>
 <td>optional</td>
-<td>每項≤200，帶日期形</td>
+<td>each item ≤200, with date form</td>
 <td>S</td>
-<td>v2新</td>
+<td>v2-new</td>
 </tr>
 <tr>
 <td>identity.version</td>
@@ -690,7 +690,7 @@ array-of-tables=rows、inline table=sub-fields、scalar slot=直接鍵。</p>
 <td>required</td>
 <td>[1,∞)</td>
 <td>S</td>
-<td>碼現物</td>
+<td>code-live</td>
 </tr>
 <tr>
 <td>identity.declared_ok</td>
@@ -698,31 +698,31 @@ array-of-tables=rows、inline table=sub-fields、scalar slot=直接鍵。</p>
 <td>required</td>
 <td>—</td>
 <td>S</td>
-<td>碼現物</td>
+<td>code-live</td>
 </tr>
 <tr>
 <td>identity.fingerprints[].id</td>
 <td>str</td>
-<td><strong>required（REV2.2）</strong></td>
-<td>kebab，槽內唯一（§3.0 引用目標）</td>
+<td><strong>required (REV2.2)</strong></td>
+<td>kebab, unique within slot (§3.0 reference target)</td>
 <td>S</td>
-<td>v2新</td>
+<td>v2-new</td>
 </tr>
 <tr>
 <td>identity.fingerprints[].pattern</td>
 <td>regex</td>
 <td>required</td>
-<td>≤512，compile 過</td>
+<td>≤512, passes compile</td>
 <td>S</td>
-<td>碼現物</td>
+<td>code-live</td>
 </tr>
 <tr>
 <td>identity.fingerprints[].cite</td>
 <td>str</td>
 <td>required</td>
-<td>非空；observed-bytes→event id/路徑形，human-provided→人給出處</td>
+<td>non-empty; observed-bytes→event id/path form, human-provided→human-given source</td>
 <td>S</td>
-<td>碼現物</td>
+<td>code-live</td>
 </tr>
 <tr>
 <td>identity.fingerprints[].source</td>
@@ -730,31 +730,31 @@ array-of-tables=rows、inline table=sub-fields、scalar slot=直接鍵。</p>
 <td>required</td>
 <td>{observed-bytes, human-provided}</td>
 <td>S</td>
-<td>v2新（S1）</td>
+<td>v2-new (S1)</td>
 </tr>
 <tr>
 <td>identity.fingerprints[].reviewed_by</td>
 <td>list[prose]</td>
-<td>conditional-on: 非 candidate 檔且無 proof[]（S6 二選一）</td>
-<td>每項≤200 帶日期</td>
+<td>conditional-on: non-candidate file and no proof[] (S6 either-or)</td>
+<td>each item ≤200 with date</td>
 <td>S</td>
-<td>v2新</td>
+<td>v2-new</td>
 </tr>
 <tr>
 <td>identity.fingerprints[].proof[]</td>
 <td>list[str]</td>
-<td>conditional-on: 同上二選一的 alternate</td>
-<td>每項為機械證據引用（golden 檔路徑/event id/sha 形）</td>
+<td>conditional-on: the alternate of the same either-or above</td>
+<td>each item is a mechanical evidence reference (golden file path/event id/sha form)</td>
 <td>S</td>
-<td>v2新（S6）</td>
+<td>v2-new (S6)</td>
 </tr>
 <tr>
 <td>identity.fingerprints[].event_scope</td>
 <td>enum</td>
 <td>optional</td>
-<td>{run_started, run_status, stage_marker, worker_spawned, worker_status, tool_call, tool_result, artifact, message}（VERIFIED：events.py KINDS 九值逐列）</td>
+<td>{run_started, run_status, stage_marker, worker_spawned, worker_status, tool_call, tool_result, artifact, message} (VERIFIED: events.py KINDS nine values listed one by one)</td>
 <td>S</td>
-<td>v2新</td>
+<td>v2-new</td>
 </tr>
 <tr>
 <td>grammar.version</td>
@@ -762,7 +762,7 @@ array-of-tables=rows、inline table=sub-fields、scalar slot=直接鍵。</p>
 <td>required</td>
 <td>[1,∞)</td>
 <td>S</td>
-<td>碼現物</td>
+<td>code-live</td>
 </tr>
 <tr>
 <td>grammar.contract_paths[].id</td>
@@ -770,7 +770,7 @@ array-of-tables=rows、inline table=sub-fields、scalar slot=直接鍵。</p>
 <td>required</td>
 <td>kebab</td>
 <td>S</td>
-<td>v2新</td>
+<td>v2-new</td>
 </tr>
 <tr>
 <td>grammar.contract_paths[].pattern</td>
@@ -778,15 +778,15 @@ array-of-tables=rows、inline table=sub-fields、scalar slot=直接鍵。</p>
 <td>required</td>
 <td>≤512</td>
 <td>S</td>
-<td>碼現物</td>
+<td>code-live</td>
 </tr>
 <tr>
 <td>grammar.contract_paths[].cite</td>
 <td>str</td>
 <td>required</td>
-<td>非空</td>
+<td>non-empty</td>
 <td>S</td>
-<td>碼現物</td>
+<td>code-live</td>
 </tr>
 <tr>
 <td>grammar.lines[].id</td>
@@ -794,23 +794,23 @@ array-of-tables=rows、inline table=sub-fields、scalar slot=直接鍵。</p>
 <td>required</td>
 <td>kebab</td>
 <td>S</td>
-<td>v2新</td>
+<td>v2-new</td>
 </tr>
 <tr>
 <td>grammar.lines[].kind</td>
 <td>enum</td>
 <td>required</td>
-<td>{task-complete, fix-round, ruling, parked, final-review, minor-deferred, ledger-identity}（VERIFIED：LEDGER_LINES 七值逐列）</td>
+<td>{task-complete, fix-round, ruling, parked, final-review, minor-deferred, ledger-identity} (VERIFIED: LEDGER_LINES seven values listed one by one)</td>
 <td>S</td>
-<td>碼現物</td>
+<td>code-live</td>
 </tr>
 <tr>
 <td>grammar.lines[].pattern / cite</td>
 <td>regex / str</td>
 <td>required / required</td>
-<td>≤512 / 非空</td>
+<td>≤512 / non-empty</td>
 <td>S</td>
-<td>碼現物</td>
+<td>code-live</td>
 </tr>
 <tr>
 <td>grammar.scripts[].id</td>
@@ -818,15 +818,15 @@ array-of-tables=rows、inline table=sub-fields、scalar slot=直接鍵。</p>
 <td>required</td>
 <td>kebab</td>
 <td>S</td>
-<td>v2新</td>
+<td>v2-new</td>
 </tr>
 <tr>
 <td>grammar.scripts[].name</td>
 <td>str</td>
 <td>required</td>
-<td><code>^[a-z][a-z0-9-]*$</code>，檔內唯一</td>
+<td><code>^[a-z][a-z0-9-]*$</code>, unique within file</td>
 <td>S</td>
-<td>碼現物</td>
+<td>code-live</td>
 </tr>
 <tr>
 <td>grammar.scripts[].invoke_pattern / task_arg</td>
@@ -834,15 +834,15 @@ array-of-tables=rows、inline table=sub-fields、scalar slot=直接鍵。</p>
 <td>required / optional</td>
 <td>≤512</td>
 <td>S</td>
-<td>碼現物</td>
+<td>code-live</td>
 </tr>
 <tr>
 <td>grammar.scripts[].cite</td>
 <td>str</td>
 <td>required</td>
-<td>非空</td>
+<td>non-empty</td>
 <td>S</td>
-<td>碼現物</td>
+<td>code-live</td>
 </tr>
 <tr>
 <td>grammar.claims[].id</td>
@@ -850,23 +850,23 @@ array-of-tables=rows、inline table=sub-fields、scalar slot=直接鍵。</p>
 <td>required</td>
 <td>kebab</td>
 <td>S</td>
-<td>v2新</td>
+<td>v2-new</td>
 </tr>
 <tr>
 <td>grammar.claims[].kind</td>
 <td>enum</td>
 <td>required</td>
-<td>同 lines.kind 七值表（碼現物子集：task-complete；共用詞表=一個 enum 定義兩處引用，非第二張表）</td>
+<td>same seven-value table as lines.kind (code-live subset: task-complete; shared vocabulary = one enum definition referenced in two places, not a second table)</td>
 <td>S</td>
-<td>碼現物</td>
+<td>code-live</td>
 </tr>
 <tr>
 <td>grammar.claims[].pattern / cite</td>
 <td>regex / str</td>
 <td>required / required</td>
-<td>≤512 / 非空</td>
+<td>≤512 / non-empty</td>
 <td>S</td>
-<td>碼現物</td>
+<td>code-live</td>
 </tr>
 <tr>
 <td>grammar.checks[].id</td>
@@ -874,23 +874,23 @@ array-of-tables=rows、inline table=sub-fields、scalar slot=直接鍵。</p>
 <td>required</td>
 <td>kebab</td>
 <td>S</td>
-<td>v2新</td>
+<td>v2-new</td>
 </tr>
 <tr>
 <td>grammar.checks[].check</td>
 <td>str</td>
 <td>required</td>
-<td><code>^[a-z][a-z0-9-]*$</code>（<strong>工具家族名非封閉 enum</strong>——碼現物詞表 {build,lint,test} 不閉合，強列舉=假封閉；封閉性由格式＋cite 承擔）</td>
+<td><code>^[a-z][a-z0-9-]*$</code> (<strong>tool family name is not a closed enum</strong> — the code-live vocabulary {build,lint,test} is not closed; forcing an enumeration = fake closure; closedness is carried by format + cite)</td>
 <td>S</td>
-<td>碼現物·REV2.2 更正</td>
+<td>code-live · REV2.2 correction</td>
 </tr>
 <tr>
 <td>grammar.checks[].tool</td>
 <td>str</td>
 <td>required</td>
-<td><code>^[a-z][a-z0-9._-]*$</code> ≤40（碼現物 12+ 值家族同款命名法）</td>
+<td><code>^[a-z][a-z0-9._-]*$</code> ≤40 (same naming convention as the 12+ code-live value families)</td>
 <td>S</td>
-<td>碼現物</td>
+<td>code-live</td>
 </tr>
 <tr>
 <td>grammar.checks[].pattern</td>
@@ -898,55 +898,55 @@ array-of-tables=rows、inline table=sub-fields、scalar slot=直接鍵。</p>
 <td>required</td>
 <td>≤512</td>
 <td>S</td>
-<td>碼現物</td>
+<td>code-live</td>
 </tr>
 <tr>
 <td>grammar.checks[].requires_zero_failure</td>
 <td>bool</td>
 <td>optional</td>
-<td>預設 false</td>
+<td>default false</td>
 <td>S</td>
-<td>碼現物</td>
+<td>code-live</td>
 </tr>
 <tr>
 <td>grammar.checks[].node</td>
 <td>node-name</td>
 <td>optional</td>
-<td>裸名指向存在節點（綁定驗證所屬步驟，L1.name）</td>
+<td>bare name pointing to existing node (binds the step the validation belongs to, L1.name)</td>
 <td>S</td>
-<td>v2新·REV2.2.1 定形</td>
+<td>v2-new · REV2.2.1 finalized form</td>
 </tr>
 <tr>
 <td>grammar.checks[].cite</td>
 <td>str</td>
 <td>required</td>
-<td>非空</td>
+<td>non-empty</td>
 <td>S</td>
-<td>碼現物（_ROW_SLOTS 列 optional→v2 升必填，§7-A2 案）</td>
+<td>code-live (_ROW_SLOTS listed optional→v2 promoted to required, §7-A2 proposal)</td>
 </tr>
 <tr>
 <td>workflow.version</td>
 <td>int</td>
 <td>required</td>
-<td>[1,∞)；v2 檔=2</td>
+<td>[1,∞); v2 files = 2</td>
 <td>S</td>
-<td>碼現物</td>
+<td>code-live</td>
 </tr>
 <tr>
 <td>workflow.nodes[].id</td>
 <td>str</td>
 <td>required</td>
-<td>kebab，槽內唯一</td>
+<td>kebab, unique within slot</td>
 <td>S</td>
-<td>v2新</td>
+<td>v2-new</td>
 </tr>
 <tr>
 <td>workflow.nodes[].kind</td>
 <td>enum</td>
 <td>optional</td>
-<td>{task, gate, fork, join}；預設 task</td>
+<td>{task, gate, fork, join}; default task</td>
 <td>S</td>
-<td>v2新</td>
+<td>v2-new</td>
 </tr>
 <tr>
 <td>workflow.nodes[].label</td>
@@ -954,31 +954,31 @@ array-of-tables=rows、inline table=sub-fields、scalar slot=直接鍵。</p>
 <td>optional</td>
 <td>≤80</td>
 <td>D</td>
-<td>v2新</td>
+<td>v2-new</td>
 </tr>
 <tr>
 <td>workflow.nodes[].purpose</td>
 <td>prose</td>
 <td>optional</td>
-<td>≤300（brief 一.3「步驟目的」的正式落點——§1 row3 裁決）</td>
+<td>≤300 (the formal landing point of brief §1.3 "step purpose" — §1 row3 ruling)</td>
 <td>D</td>
-<td>v2新</td>
+<td>v2-new</td>
 </tr>
 <tr>
 <td>workflow.nodes[].done_when[]</td>
 <td>list[ref]</td>
 <td>optional</td>
-<td>targets={artifact, check}（完成條件引用形，禁自由文字）</td>
+<td>targets={artifact, check} (completion-condition reference form, free text forbidden)</td>
 <td>S</td>
-<td>v2新</td>
+<td>v2-new</td>
 </tr>
 <tr>
 <td>workflow.nodes[].check_ref[]</td>
 <td>list[ref]</td>
-<td>optional＋RC3（kind=gate⇒≥1）</td>
+<td>optional + RC3 (kind=gate⇒≥1)</td>
 <td>targets={check}</td>
 <td>S</td>
-<td>v2新</td>
+<td>v2-new</td>
 </tr>
 <tr>
 <td>workflow.nodes[].requiredness</td>
@@ -986,23 +986,23 @@ array-of-tables=rows、inline table=sub-fields、scalar slot=直接鍵。</p>
 <td>optional</td>
 <td>{required, optional, conditional, unknown}</td>
 <td>S</td>
-<td>v2新</td>
+<td>v2-new</td>
 </tr>
 <tr>
 <td>workflow.nodes[].condition_ref</td>
 <td>ref</td>
-<td>conditional-on: 本 row requiredness=conditional（RC4 雙向）</td>
-<td>targets={check, quality, node}；語義=「本節點只在該條件成立時在序列中」</td>
+<td>conditional-on: this row requiredness=conditional (RC4 bidirectional)</td>
+<td>targets={check, quality, node}; semantics = "this node is in the sequence only when that condition holds"</td>
 <td>S</td>
-<td>v2新·REV2.2.1 新增</td>
+<td>v2-new · REV2.2.1 added</td>
 </tr>
 <tr>
 <td>workflow.edges[].from / to</td>
 <td>node-name</td>
 <td>required</td>
-<td>端點必存在（L1.name）；裸名，禁 kind: 前綴</td>
+<td>endpoints must exist (L1.name); bare name, kind: prefix forbidden</td>
 <td>S</td>
-<td>v2新·REV2.2.1 定形</td>
+<td>v2-new · REV2.2.1 finalized form</td>
 </tr>
 <tr>
 <td>workflow.edges[].kind</td>
@@ -1010,23 +1010,23 @@ array-of-tables=rows、inline table=sub-fields、scalar slot=直接鍵。</p>
 <td>required</td>
 <td>{sequential, parallel, branch, retry, rollback}</td>
 <td>S</td>
-<td>v2新</td>
+<td>v2-new</td>
 </tr>
 <tr>
 <td>workflow.edges[].on</td>
 <td>enum</td>
-<td>optional（存在與否由 <strong>RC2</strong>（跨 row：看源節點 kind）裁定，非 presence）</td>
+<td>optional (presence decided by <strong>RC2</strong> (cross-row: looks at source node kind), not presence)</td>
 <td>{pass, fail}</td>
 <td>S</td>
-<td>v2新</td>
+<td>v2-new</td>
 </tr>
 <tr>
 <td>workflow.edges[].condition_ref</td>
 <td>ref</td>
-<td>conditional-on: 本 row kind=branch</td>
-<td>targets={check, quality, node}（§3.0 條件代數）</td>
+<td>conditional-on: this row kind=branch</td>
+<td>targets={check, quality, node} (§3.0 condition algebra)</td>
 <td>S</td>
-<td>v2新</td>
+<td>v2-new</td>
 </tr>
 <tr>
 <td>workflow.edges[].max_attempts</td>
@@ -1034,7 +1034,7 @@ array-of-tables=rows、inline table=sub-fields、scalar slot=直接鍵。</p>
 <td>optional</td>
 <td>bounds [2,∞)</td>
 <td>S</td>
-<td>v2新</td>
+<td>v2-new</td>
 </tr>
 <tr>
 <td>workflow.artifacts[].id</td>
@@ -1042,15 +1042,15 @@ array-of-tables=rows、inline table=sub-fields、scalar slot=直接鍵。</p>
 <td>required</td>
 <td>kebab</td>
 <td>S</td>
-<td>v2新</td>
+<td>v2-new</td>
 </tr>
 <tr>
 <td>workflow.artifacts[].node</td>
 <td>node-name</td>
 <td>optional</td>
-<td>裸名指向存在節點（L1.name）</td>
+<td>bare name pointing to existing node (L1.name)</td>
 <td>S</td>
-<td>v2新·REV2.2.1 定形</td>
+<td>v2-new · REV2.2.1 finalized form</td>
 </tr>
 <tr>
 <td>workflow.artifacts[].requiredness</td>
@@ -1058,7 +1058,7 @@ array-of-tables=rows、inline table=sub-fields、scalar slot=直接鍵。</p>
 <td>required</td>
 <td>{required, optional, conditional, unknown}</td>
 <td>S</td>
-<td>v2新</td>
+<td>v2-new</td>
 </tr>
 <tr>
 <td>workflow.artifacts[].condition_ref</td>
@@ -1066,15 +1066,15 @@ array-of-tables=rows、inline table=sub-fields、scalar slot=直接鍵。</p>
 <td>conditional-on: requiredness=conditional</td>
 <td>targets={check, quality, node}</td>
 <td>S</td>
-<td>v2新</td>
+<td>v2-new</td>
 </tr>
 <tr>
 <td>workflow.artifacts[].carries</td>
 <td>table</td>
 <td>required</td>
-<td><code>fields: {kind: enum{path,line,script,check,claim,event}; ref: 依 kind 判——行類→該 kind 槽存在 id；event→kebab 產物類型名（格式封閉，碼現物 ArtifactPayload.kind 非 enum，VERIFIED）}</code>；鍵封閉</td>
+<td><code>fields: {kind: enum{path,line,script,check,claim,event}; ref: judged by kind — row kinds→the id exists in that kind's slot; event→kebab artifact type name (format-closed, code-live ArtifactPayload.kind is non-enum, VERIFIED)}</code>; keys closed</td>
 <td>S</td>
-<td>v2新</td>
+<td>v2-new</td>
 </tr>
 <tr>
 <td>workflow.artifacts[].purpose</td>
@@ -1082,7 +1082,7 @@ array-of-tables=rows、inline table=sub-fields、scalar slot=直接鍵。</p>
 <td>optional</td>
 <td>≤200</td>
 <td>D</td>
-<td>v2新</td>
+<td>v2-new</td>
 </tr>
 <tr>
 <td>workflow.quality[].id</td>
@@ -1090,31 +1090,31 @@ array-of-tables=rows、inline table=sub-fields、scalar slot=直接鍵。</p>
 <td>required</td>
 <td>kebab</td>
 <td>S</td>
-<td>v2新</td>
+<td>v2-new</td>
 </tr>
 <tr>
 <td>workflow.quality[].statement</td>
 <td>prose</td>
 <td>required</td>
-<td>≤300（呈現文本；強制語義全住 enforced_by）</td>
+<td>≤300 (display text; enforcement semantics live entirely in enforced_by)</td>
 <td>D</td>
-<td>v2新</td>
+<td>v2-new</td>
 </tr>
 <tr>
 <td>workflow.quality[].enforced_by</td>
 <td>ref</td>
 <td>optional</td>
-<td>targets={check, claim}（L8；缺席=不強制，UI 標 Unspecified）</td>
+<td>targets={check, claim} (L8; absent = not enforced, UI marks Unspecified)</td>
 <td>S</td>
-<td>v2新</td>
+<td>v2-new</td>
 </tr>
 <tr>
 <td>workflow.roles[].role</td>
 <td>str</td>
 <td>required</td>
-<td><code>^[a-z][a-z0-9-]*$</code>，槽內唯一。<strong>roles 非引用目標</strong>（REV2.2.1 裁決：kind 集無 role；lane_by=role 是渲染策略不是引用）</td>
+<td><code>^[a-z][a-z0-9-]*$</code>, unique within slot. <strong>roles is not a reference target</strong> (REV2.2.1 ruling: kind set has no role; lane_by=role is a rendering strategy, not a reference)</td>
 <td>S</td>
-<td>v2新</td>
+<td>v2-new</td>
 </tr>
 <tr>
 <td>workflow.roles[].responsibility</td>
@@ -1122,23 +1122,23 @@ array-of-tables=rows、inline table=sub-fields、scalar slot=直接鍵。</p>
 <td>optional</td>
 <td>≤200</td>
 <td>D</td>
-<td>v2新</td>
+<td>v2-new</td>
 </tr>
 <tr>
 <td>workflow.roles[].tools[]</td>
 <td>list[str]</td>
 <td>required</td>
-<td>每項 <code>^[a-z][a-z0-9._-]*$</code> ≤40、≤20 項；陳述性（不產生匹配——歸因永遠住 worker 觀測面，§4c 豁免條同族）</td>
+<td>each item <code>^[a-z][a-z0-9._-]*$</code> ≤40, ≤20 items; declarative (produces no matching — attribution always lives on the worker observation plane, same family as the §4c exemption clause)</td>
 <td>S</td>
-<td>v2新</td>
+<td>v2-new</td>
 </tr>
 <tr>
 <td>workflow.completion.requires[]</td>
 <td>list[ref]</td>
-<td>required（≥1）</td>
-<td>targets={artifact, check}；L8</td>
+<td>required (≥1)</td>
+<td>targets={artifact, check}; L8</td>
 <td>S</td>
-<td>v2新</td>
+<td>v2-new</td>
 </tr>
 <tr>
 <td>workflow.completion.note</td>
@@ -1146,15 +1146,15 @@ array-of-tables=rows、inline table=sub-fields、scalar slot=直接鍵。</p>
 <td>optional</td>
 <td>≤200</td>
 <td>D</td>
-<td>v2新</td>
+<td>v2-new</td>
 </tr>
 <tr>
 <td>workflow.phases / phase_order / skill_steps / evidence_classes</td>
-<td>v1 槽</td>
-<td>v2 檔禁現（混寫=紅）</td>
-<td>phases: table[str→str]；phase_order: list[str]；skill_steps: table（碼現物 StepLayer 宣告側）；evidence_classes: list enum{skill-marker, declared, tool-call, tool-result, test-run, git-commit, artifact, message, delegation, status}（10 值逐列，VERIFIED profiles/superpowers.py）</td>
-<td>混</td>
-<td>碼現物·遺留</td>
+<td>v1 slot</td>
+<td>forbidden in v2 files (mixing = red)</td>
+<td>phases: table[str→str]; phase_order: list[str]; skill_steps: table (code-live StepLayer declaration side); evidence_classes: list enum{skill-marker, declared, tool-call, tool-result, test-run, git-commit, artifact, message, delegation, status} (10 values listed one by one, VERIFIED profiles/superpowers.py)</td>
+<td>mixed</td>
+<td>code-live · legacy</td>
 </tr>
 <tr>
 <td>conformance.version</td>
@@ -1162,47 +1162,47 @@ array-of-tables=rows、inline table=sub-fields、scalar slot=直接鍵。</p>
 <td>required</td>
 <td>[1,∞)</td>
 <td>S</td>
-<td>碼現物</td>
+<td>code-live</td>
 </tr>
 <tr>
 <td>conformance.pins[].grammar_row</td>
 <td>ref</td>
 <td>required</td>
-<td>v2 形 targets={path,line,script,check,claim}；v1 碼形 <code>slot[index]</code> 僅 v1 檔合法（派生規則見 §6.1 生成鏈註）</td>
+<td>v2 form targets={path,line,script,check,claim}; the v1 code form <code>slot[index]</code> is legal only in v1 files (derivation rule see the §6.1 generation-chain note)</td>
 <td>S</td>
-<td>碼現物+v2 形</td>
+<td>code-live + v2 form</td>
 </tr>
 <tr>
 <td>conformance.pins[].test_id</td>
 <td>str</td>
 <td>required</td>
-<td><code>::</code> 分隔 pytest node id 形；測試必存在（既有釘律照舊）</td>
+<td><code>::</code>-separated pytest node id form; the test must exist (existing pin law unchanged)</td>
 <td>S</td>
-<td>碼現物</td>
+<td>code-live</td>
 </tr>
 <tr>
 <td>conformance.counterexamples[].rule</td>
 <td>str</td>
 <td>required</td>
-<td><code>^[A-Z0-9-]+$</code>（規則 id 名）</td>
+<td><code>^[A-Z0-9-]+$</code> (rule id name)</td>
 <td>S</td>
-<td>碼現物</td>
+<td>code-live</td>
 </tr>
 <tr>
 <td>conformance.counterexamples[].test_id</td>
 <td>str</td>
 <td>required</td>
-<td>同上</td>
+<td>Same as above</td>
 <td>S</td>
-<td>碼現物</td>
+<td>code-live</td>
 </tr>
 <tr>
 <td>conformance.provenance</td>
 <td>prose</td>
 <td>optional</td>
-<td>≤2000（<strong>prose-in-S 唯一例外登記</strong>：審計文本，永不進匹配/呈現邏輯）</td>
+<td>≤2000 (<strong>the only prose-in-S exception, registered</strong>: audit text, never enters matching/presentation logic)</td>
 <td>S*</td>
-<td>碼現物</td>
+<td>code-live</td>
 </tr>
 <tr>
 <td>gating.version</td>
@@ -1210,7 +1210,7 @@ array-of-tables=rows、inline table=sub-fields、scalar slot=直接鍵。</p>
 <td>required</td>
 <td>[1,∞)</td>
 <td>S</td>
-<td>碼現物</td>
+<td>code-live</td>
 </tr>
 <tr>
 <td>gating.observation_gate</td>
@@ -1218,20 +1218,20 @@ array-of-tables=rows、inline table=sub-fields、scalar slot=直接鍵。</p>
 <td>required</td>
 <td>{grammar_scoped, identity_scoped}</td>
 <td>S</td>
-<td>碼現物</td>
+<td>code-live</td>
 </tr>
 </tbody>
 </table>
-<h2>7. 需要 OWNER 修訂的法律條款（逐字提案，核可前本設計全部擱置）</h2>
+<h2>7. Legal Clauses Requiring OWNER Revision (verbatim proposals; this design is fully suspended pending approval)</h2>
 <ul>
-<li><strong>A1</strong>（§19:582-586＋<code>profiles/__init__.py:35-36</code> docstring）：<code>「純 Python 承載」→「純 Python 承載為內建 Profile 之形態；外部作者存在後，資料檔經註冊門匯入——『註冊即 lint、零 runtime validator』語義原樣保持」</code>。§19 本體逐字不動（additive-append 律），修訂以 §23 新節登記（§22 先例形）。</li>
-<li><strong>A2</strong>（§19:604-606）：確認 loader 住後端、葉目錄 stdlib-only 帽維持——<strong>無文字改動，屬裁決確認</strong>。</li>
-<li><strong>A3</strong>（§21.3 bridge）：同意 E4 走選項 b，<code>test_extensibility_fake_runtime.py:181/:377</code> roster 釘依 re-pin 程序換形（<code>⊇ {"superpowers"}</code>＋stability 閘腿）。</li>
-<li><strong>A4</strong>（新增紅線句）：宣告面同受 confidence 禁令（本設計 §3 已內建；登記為條文一句以防後續刀走樣）。</li>
-<li>現行紅線<strong>全數零動</strong>：events/collector/storage/normalizers/ingest、contracts §1–§22 verbatim、golden digest（<code>1f41b393…</code> 在 E1–E3 dark 期間<strong>可證明不變</strong>：空目錄 digests byte-equal 腿）。</li>
+<li><strong>A1</strong> (§19:582-586 + <code>profiles/__init__.py:35-36</code> docstring): <code>"pure Python carriage" → "pure Python carriage is the form of built-in Profiles; after external authors exist, data files are imported via the registration gate — the 'registration-is-lint, zero runtime validator' semantics kept as-is"</code>. The §19 body is untouched verbatim (additive-append law); the revision is registered as a new §23 section (§22 precedent form).</li>
+<li><strong>A2</strong> (§19:604-606): confirm the loader lives in the backend, the leaf directory stdlib-only cap is maintained — <strong>no text change, a ruling confirmation</strong>.</li>
+<li><strong>A3</strong> (§21.3 bridge): agree E4 takes option b, <code>test_extensibility_fake_runtime.py:181/:377</code> roster pin changes form per the re-pin procedure (<code>⊇ {"superpowers"}</code> + stability gate leg).</li>
+<li><strong>A4</strong> (new red-line sentence): the declaration face is also subject to the confidence ban (this design §3 already has it built in; registered as a clause sentence to prevent later knives from drifting).</li>
+<li>The current red lines are <strong>all zero-touch</strong>: events/collector/storage/normalizers/ingest, contracts §1–§22 verbatim, golden digest (<code>1f41b393…</code> is <strong>provably unchanged</strong> during the E1–E3 dark period: the empty-directory digests byte-equal leg).</li>
 </ul>
-<h2>8. 完整範例——superpowers Profile（REV2.2.1：規則矩陣覆蓋版）</h2>
-<p><strong>本範例通過 <code>tomllib</code> 解析＋26 規則覆蓋儀</strong>（每條規則＝正例構造＋must-fail 變體，46 負例全抓；輸出矩陣進 gates）。要點更新：指針/引用二分落地——邊端點與 artifact.node 為<strong>裸名 node-name</strong>、<code>node:</code> 前綴只在 condition_ref 條件代數出現；fingerprint 帶 id＋proof[]（S6/RC1）；gate 出邊全帶 on=（RC2）、check_ref≥1（RC3）；setup 用 node.requiredness=optional（存在條件若為 conditional 走 RC4 的 condition_ref 欄）。carries 內聯表形三處同構；retry/rollback 源皆 gate（L4）；script 行在場（grammar.scripts 碼現物形）。UI 讀法：DAG 主臉＋rail 摘要＋worker 泳道，全由本檔投影，零方法論字彙在碼。</p>
+<h2>8. Complete Example — superpowers Profile (REV2.2.1: rule-matrix coverage edition)</h2>
+<p><strong>This example passes <code>tomllib</code> parsing + the 26-rule coverage harness</strong> (each rule = positive construction + must-fail variant, 46 negatives all caught; the output matrix goes into gates). Key updates: the pointer/reference dichotomy lands — edge endpoints and artifact.node are <strong>bare node-name</strong>, the <code>node:</code> prefix appears only in condition_ref condition algebra; fingerprints carry id + proof[] (S6/RC1); gate outgoing edges all carry on= (RC2), check_ref≥1 (RC3); setup uses node.requiredness=optional (if the existence condition is conditional it goes through RC4's condition_ref field). The carries inline-table form is isomorphic in three places; retry/rollback sources are all gate (L4); script rows are present (grammar.scripts code-live form). UI reading: DAG main face + rail summary + worker swimlane, all projected from this file, zero methodology vocabulary in code.</p>
 <pre><code class="language-toml"># superpowers Profile — Profile-Spec v1 TOML, REV2.1 normative example.
 # Machine-checked by validate_example.py (tomllib + roster + L1-L9/T1-T3).
 
@@ -1241,14 +1241,14 @@ id = &quot;superpowers&quot;
 stability = &quot;stable&quot;
 display_name = &quot;Superpowers&quot;
 description = &quot;Skill-driven development: design -&gt; plan -&gt; setup -&gt; TDD -&gt; review -&gt; verification -&gt; finish.&quot;
-purpose = &quot;把 agent 開發過程變成可審計的工程流程&quot;
-applicability = [&quot;多步驟軟體開發&quot;, &quot;需要 review/gate 的交付&quot;]
+purpose = &quot;Turn the agent development process into an auditable engineering workflow&quot;
+applicability = [&quot;multi-step software development&quot;, &quot;deliveries requiring review/gate&quot;]
 groups = [&quot;bootstrap&quot;, &quot;meta&quot;]
 view_hints = [{ lane_by = &quot;worker&quot;, layout = &quot;dag&quot;, emphasize = [&quot;implement&quot;, &quot;review-gate&quot;] }]
 
 [meta.provenance]
 generated_by = &quot;hand-ported&quot;
-approved_by = [&quot;owner「把 superpowers 做出來再跟原版對照」12/07&quot;]
+approved_by = [&quot;2026-12-07: owner port ruling \&quot;build superpowers out, then compare against the original\&quot;&quot;]
 
 [identity]
 version = 1
@@ -1283,7 +1283,7 @@ cite = &quot;argus/evidence_grammar.py:470 (CLAIMS)&quot;
 id = &quot;task-done&quot;
 name = &quot;task-done&quot;
 invoke_pattern = '''(?:^|[;&amp;|]\s*)(?:(?:bash|sh|zsh|python3?|uv run)\s+)?(?:[\w./-]*/)?task\-done(?:\.sh)?\b'''
-cite = &quot;argus/profiles/superpowers.py _SCRIPT_ROWS（verbatim row）&quot;
+cite = &quot;argus/profiles/superpowers.py _SCRIPT_ROWS (verbatim row)&quot;
 
 [[grammar.checks]]
 id = &quot;pytest-board&quot;
@@ -1304,16 +1304,16 @@ cite = &quot;argus/evidence_grammar.py CLAIMS/R15(2) family&quot;
 [workflow]
 [[workflow.nodes]]
 id = &quot;design&quot;
-purpose = &quot;拿出可被否決的形態&quot;
+purpose = &quot;produce a form that can be vetoed&quot;
 
 [[workflow.nodes]]
 id = &quot;plan&quot;
-purpose = &quot;切成可執行的刀&quot;
+purpose = &quot;cut into an executable knife&quot;
 
 [[workflow.nodes]]
 id = &quot;setup&quot;
 requiredness = &quot;optional&quot;
-purpose = &quot;把可重復的環境步驟固化&quot;
+purpose = &quot;solidify the repeatable environment steps&quot;
 
 [[workflow.nodes]]
 id = &quot;implement&quot;
@@ -1415,12 +1415,12 @@ carries = { kind = &quot;event&quot;, ref = &quot;report&quot; }
 
 [[workflow.quality]]
 id = &quot;gold-law&quot;
-statement = &quot;gold 絕不規則自輸出&quot;
+statement = &quot;gold must never be a rule self-output&quot;
 enforced_by = &quot;check:review-verdict&quot;
 
 [[workflow.quality]]
 id = &quot;rerun-law&quot;
-statement = &quot;每刀 committed-state 復跑&quot;
+statement = &quot;every knife re-runs the committed-state&quot;
 
 [[workflow.roles]]
 role = &quot;implementer&quot;
@@ -1443,179 +1443,179 @@ provenance = &quot;M2 port: rows extracted with zero restated values (semantic-p
 version = 1
 observation_gate = &quot;identity_scoped&quot;
 </code></pre>
-<h2>9. 分刀建議（<strong>按風險排序</strong>，非依賴拓撲——熱/凍表面先動、Diff 最小）</h2>
+<h2>9. Blade Recommendations (<strong>Ordered by Risk</strong>, not dependency topology — touch hot/frozen surfaces first, minimal diff)</h2>
 <table>
 <thead>
 <tr>
-<th>刀</th>
-<th>內容</th>
-<th>風險面</th>
-<th>依賴</th>
+<th>Knife</th>
+<th>Content</th>
+<th>Risk face</th>
+<th>Dependency</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td><strong>K0</strong></td>
-<td>Owner 批 A1–A4＋本檔入 contracts §23 附錄節（純 append）</td>
-<td>零代碼</td>
+<td>Owner approves A1–A4 + this file enters the contracts §23 appendix section (pure append)</td>
+<td>Zero code</td>
 <td>—</td>
 </tr>
 <tr>
 <td><strong>K1</strong></td>
-<td>E4 辨識橋（steps.py 讀閘＋roster 釘換形 DECLARED AMENDMENT）——最凍的表面、最小 diff，先做先爆</td>
-<td><strong>高</strong>（redline-adjacent＋owner-frozen pin）</td>
+<td>E4 recognition bridge (steps.py read gate + roster pin re-form DECLARED AMENDMENT) — the most frozen surface, minimal diff; do it first so breakage surfaces early</td>
+<td><strong>High</strong> (redline-adjacent + owner-frozen pin)</td>
 <td>K0</td>
 </tr>
 <tr>
 <td><strong>K2</strong></td>
-<td>E2 workflow/meta v2 槽＋圖 lint G1–G5（<code>profiles/__init__.py</code> 純擴充；內建 Profile 以 v1 缺席律共存）</td>
-<td>中（非紅線，但讀面三-site 釘要跑）</td>
+<td>E2 workflow/meta v2 slots + graph lint G1–G5 (<code>profiles/__init__.py</code> pure extension; built-in Profiles coexist under the v1 absence law)</td>
+<td>Medium (not red-line, but the read-face three-site pin must run)</td>
 <td>K0</td>
 </tr>
 <tr>
 <td><strong>K3</strong></td>
-<td>E1 TOML loader＋import-profile CLI＋候選態門（development 檔加載不進辨識）；dark 證明腿＝空目錄 golden digest byte-equal</td>
-<td>中（後端新模組×2）</td>
+<td>E1 TOML loader + import-profile CLI + candidate-state gate (development files load but do not enter recognition); the dark proof leg = empty-directory golden digest byte-equal</td>
+<td>Medium (backend new modules ×2)</td>
 <td>K2</td>
 </tr>
 <tr>
 <td><strong>K4</strong></td>
-<td>E3 wire additive（steps.graph / profile_meta，dark）＋<strong>RE-PIN 決定點</strong></td>
-<td>中（openapi 雙釘）</td>
-<td>K2；批覆見 §10-B</td>
+<td>E3 wire additive (steps.graph / profile_meta, dark) + <strong>RE-PIN decision point</strong></td>
+<td>Medium (openapi double pin)</td>
+<td>K2; approval see §10-B</td>
 </tr>
 <tr>
 <td><strong>K5</strong></td>
-<td>UI 投影器＋§4c 遷移清單逐點執行（P3 驗收項結案；SuperpowersWorkflow 轉 legacy 殼）</td>
-<td>低（web，golden 無涉）</td>
+<td>UI projector + §4c migration list executed point by point (P3 acceptance item closed; SuperpowersWorkflow becomes a legacy shell)</td>
+<td>Low (web, golden not involved)</td>
 <td>K4</td>
 </tr>
 <tr>
 <td><strong>K6</strong></td>
-<td><code>argus-profile-forge</code> skill（prompt＝schema 導出＋TOML 範本＋匯入指引）</td>
-<td>低（倉庫外側）</td>
-<td>K3（schema 定稿）</td>
+<td><code>argus-profile-forge</code> skill (prompt = schema-derived + TOML template + import guide)</td>
+<td>Low (outside the repo)</td>
+<td>K3 (schema finalized)</td>
 </tr>
 </tbody>
 </table>
-<p>並行軌：K2 ∥ 不可能（K3 需 K2 槽）；K5 設計可與 K4 並行起草。
-<strong>明確不在本案</strong>（反範圍蠕變）：runtime schema validator；profile marketplace/簽名分發；
-confidence/擬合分數；UI 主題引擎；自動 learning/自動改檔；<code>/api/v1/profiles</code> 端點。</p>
-<h2>10. OWNER 待批登記（僅真未決項）</h2>
+<p>Parallel tracks: K2 ∥ impossible (K3 needs K2 slots); the K5 design can be drafted in parallel with K4.
+<strong>Explicitly not in this case</strong> (anti scope-creep): runtime schema validator; profile marketplace/signed distribution;
+confidence/fit scores; UI theme engine; automatic learning/auto file-editing; <code>/api/v1/profiles</code> endpoint.</p>
+<h2>10. OWNER Pending-Approval Registry (only genuinely undecided items)</h2>
 <ul>
-<li><strong>A. A1–A4 法律修訂</strong>逐條簽（本設計全部前置於此）。</li>
-<li><strong>B. K4 的 RE-PIN 授權</strong>（可提前給「簽可即 RE-PIN」形如 H4 先例，免得刀間卡等）。</li>
-<li><strong>C. forge 觸發預設</strong>：「零擬合時問一次」（推薦）vs「每次開發任務都可手動觸發」。</li>
-<li><strong>D. 內建 superpowers 名稱顯示</strong>：維持（推薦，§1 表第 1 行）vs 純簽名化。</li>
-<li><strong>E.（REV2.1 新增）stability 三態是否精簡為兩跳</strong>：development 態保留
-  （過渡觀察＋candidate 徽標，§5.5）vs candidate→stable 直接升級。</li>
+<li><strong>A. A1–A4 legal revisions</strong> signed item by item (this entire design is predicated on these).</li>
+<li><strong>B. K4's RE-PIN authorization</strong> (can be pre-granted in the "signed-off ⇒ immediate RE-PIN" form like the H4 precedent, to avoid inter-knife waiting).</li>
+<li><strong>C. forge trigger default</strong>: "ask once on zero fit" (recommended) vs "manually triggerable on every dev task".</li>
+<li><strong>D. built-in superpowers name display</strong>: keep (recommended, §1 table row 1) vs pure signing.</li>
+<li><strong>E. (REV2.1 new) whether to streamline the three stability states into two jumps</strong>: development state kept
+  (transitional observation + candidate badge, §5.5) vs candidate→stable direct promotion.</li>
 </ul>
-<h2>11. 交付要求對賬（brief 四.1–7）</h2>
-<p>1 完整 Specification＝§1–§3＋§8 範例；2 Workflow Representation＝§3；3 UI 消費＝§4；
-4 客戶端生成＝§5；5 相容性分析＝§6–§7（blocker×10 全部有歸宿：4 條轉為法律修訂提案、
-6 條由設計順勢滿足）；6 Superpowers 範例＝§8（名稱/相位/grammar cite 均取自真實碼
-<code>superpowers.py:88-109,42</code>，未發明明星）；7 分刀與遷移＝§9（高風險先行＋回退點：K1 revert
-即全案 dark、K3 起有資料檔後回退需連同 <code>$ARGUS_DATA/profiles/</code> 一併歸零——reversible-step
-順序備註）。</p>
-<p><em>本刀代碼 diff＝0。等待 owner 審查。</em></p>
+<h2>11. Delivery Requirements Reconciliation (brief §4.1–7)</h2>
+<p>1 Complete Specification = §1–§3 + §8 example; 2 Workflow Representation = §3; 3 UI consumption = §4;
+4 client-side generation = §5; 5 compatibility analysis = §6–§7 (blocker×10 all have a home: 4 turned into legal-revision proposals,
+6 satisfied by the design riding the flow); 6 Superpowers example = §8 (name/phase/grammar cite all taken from real code
+<code>superpowers.py:88-109,42</code>, no invented stars); 7 blade-splitting and migration = §9 (high-risk first + rollback points: K1 revert
+immediately makes the whole case dark, from K3 on once data files exist a rollback must zero <code>$ARGUS_DATA/profiles/</code> together — reversible-step
+order note).</p>
+<p><em>This knife's code diff = 0. Waiting for owner review.</em></p>
 <hr />
-<h2>12. REV1 修訂登記（owner brief 12/11 REV1）</h2>
+<h2>12. REV1 Revision Register (owner brief 12/11 REV1)</h2>
 <table>
 <thead>
 <tr>
 <th>#</th>
-<th>問題</th>
-<th>裁決</th>
-<th>修法與位置</th>
-<th>理由</th>
+<th>Problem</th>
+<th>Ruling</th>
+<th>Fix and location</th>
+<th>Reason</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td>R1</td>
-<td>development 檔進不了辨識 →「非生成 run 命中」永不可得（循環）</td>
+<td>development files can't enter recognition → "non-generating-run hit" is forever unattainable (circular)</td>
 <td><strong>REFRAMED</strong></td>
-<td>§5.5 重寫：Candidate Evaluation 依附 §18 grammar_scoped 平行面（影子面），Recognition 只讀 beta/stable（beta 為誤記，REV2.1-M1 更正）；升級=影子命中＋逐條簽</td>
-<td>循環真實存在（v0 疏漏）。解法用<strong>既有合法載體</strong>（§18 已立法、K1 本就待接線），零新擴充——grep 先行發現現成引擎，符合反重複法</td>
+<td>§5.5 rewritten: Candidate Evaluation attaches to the §18 grammar_scoped parallel face (shadow face), Recognition reads only beta/stable (beta is a misrecord, corrected by REV2.1-M1); promotion = shadow hit + sign each item</td>
+<td>The circularity genuinely exists (v0 oversight). The solution uses an <strong>existing legal carrier</strong> (§18 already legislated, K1 was already pending wiring), zero new extensions — grep-first found the ready-made engine, conforming to the anti-duplication law</td>
 </tr>
 <tr>
 <td>R2</td>
-<td>verification 同物兩名（workflow.verification vs grammar.checks）、completion/artifact 引用格式三處不一致</td>
-<td><strong>TIGHTENED＋認錯</strong></td>
-<td>新增 §3.0 引用紀律（顯式 id、<code>kind:id</code>、禁自動序號）；§1 表 4/5/9 行與 §3 例、§8 例統一改形；workflow.verification 槽<strong>刪除</strong>（收攏進 grammar.checks 的 id/node 擴充）</td>
-<td>v0 的 §8 違反了自己 §1 的表——設計書自我矛盾是實作期第一毒源；自動序號引用在加行時默改語義，簽名系統老教訓</td>
+<td>verification same thing two names (workflow.verification vs grammar.checks), completion/artifact reference format inconsistent in three places</td>
+<td><strong>TIGHTENED + acknowledge mistake</strong></td>
+<td>Added §3.0 reference discipline (explicit id, <code>kind:id</code>, no auto-serial); §1 table rows 4/5/9 and the §3 example, §8 example unified in form; the workflow.verification slot is <strong>deleted</strong> (folded into the grammar.checks id/node extension)</td>
+<td>v0's §8 violated its own §1 table — a design doc self-contradiction is the number-one poison source in the implementation phase; auto-serial references silently change semantics when rows are added, an old lesson from signature systems</td>
 </tr>
 <tr>
 <td>R3</td>
-<td>G1-G5 不足以判 DAG/parallel/fork-join/retry/rollback 合法性，終止語義空白</td>
-<td><strong>TIGHTENED（展開非改寫）</strong></td>
-<td>§3 圖律展開 L1-L9＋終止律 T1-T3：一 fork 一 join、後向邊僅 retry/rollback 且不計可達、branch default 唯一、gate 必有進出、孤島即紅；宣告不保收斂、completion 不合成單一判定、無路可走觀測面緘默</td>
-<td>原五律皆對但留縫：無 join 配對律的 parallel 畫不出圖；無 default 律的 branch 會誘導「卡死=失敗」推論——T 律把每條縫的<strong>誠實出口</strong>先寫死</td>
+<td>G1-G5 insufficient to judge DAG/parallel/fork-join/retry/rollback legality, termination semantics blank</td>
+<td><strong>TIGHTENED (expansion not rewrite)</strong></td>
+<td>§3 graph laws expanded to L1-L9 + termination laws T1-T3: one fork one join, backward edges only retry/rollback and not counted for reachability, branch default unique, gate must have in/out, an isolated node is red; declaration does not guarantee convergence, completion does not synthesize a single judgment, a no-path observation face stays silent</td>
+<td>The original five laws are all right but leave gaps: parallel without a join-pairing law can't draw a graph; branch without a default law would induce "stuck = failure" inference — the T laws write down the <strong>honest exit</strong> for each gap first</td>
 </tr>
 <tr>
 <td>R4</td>
-<td>模型生成指紋無來源/授權界</td>
+<td>model-generated fingerprints have no source/authorization boundary</td>
 <td><strong>TIGHTENED</strong></td>
-<td>新增 §5.6 S1-S4：來源二類必標（無 source 即載入紅——想像指紋沒有合法出生路徑）、影子隔離由 stability 閘<strong>結構性</strong>保證（K1 加 no-identity-leak 釘）、升級逐條簽（行級授權鏈）、形態帽沿用既有 lint</td>
-<td>「先擋出生、再隔離存在、後逐條授權」——三層中僅第一層是新規則，其餘是把 R1/E4 既有機制的法律講到行級，最小介入</td>
+<td>Added §5.6 S1-S4: two source categories must be marked (no source = load red — an imagined fingerprint has no legal birth path), shadow isolation is <strong>structurally</strong> guaranteed by the stability gate (K1 adds a no-identity-leak pin), promotion signs each item (row-level authorization chain), the form cap reuses existing lint</td>
+<td>"First block birth, then isolate existence, then authorize each item" — of the three layers only the first is a new rule, the rest are speaking the law of the R1/E4 existing mechanisms down to row level, minimal intervention</td>
 </tr>
 <tr>
 <td>R5</td>
-<td>Prompt/TOML/lint 三份契約無同源保證</td>
-<td><strong>CONFIRMED＋EXTERNALIZED</strong></td>
-<td>§2 單一同源節：唯一源=<code>_ROW_SLOTS</code>（profiles/<strong>init</strong>.py:85 現存），schema 由 script 機器生成、prompt 由 schema 生成、等值釘 pytest leg；schema 為 docs 資產零 RE-PIN</td>
-<td>_ROW_SLOTS 已是 lint 的事實源——第三份契約若手寫即第二事實源；生成鏈讓「同一份契約」從口號變結構</td>
+<td>Prompt/TOML/lint three contracts have no same-source guarantee</td>
+<td><strong>CONFIRMED + EXTERNALIZED</strong></td>
+<td>§2 single-same-source section: sole source = <code>_ROW_SLOTS</code> (profiles/<strong>init</strong>.py:85 existing), the schema is machine-generated by script, the prompt is generated from the schema, equivalence-pin pytest leg; the schema is a docs asset, zero RE-PIN</td>
+<td>_ROW_SLOTS is already lint's factual source — if the third contract is hand-written it becomes a second factual source; the generation chain turns "the same contract" from slogan into structure</td>
 </tr>
 </tbody>
 </table>
-<p><strong>未變清單</strong>（原設計已成立、REV1 一字不動）：六區塊與可缺席/版本化律、TOML 定案、E1–E4 名與邊界、view_hints 外部化＋11 點硬編碼處置、命名雙規則＋結構簽名降格、風險排序 K0–K6、不做清單、§7 修訂案 A1–A4 全文。
-<strong>擴充計數</strong>：仍＝4（R2 的 grammar id 槽與 R4 的 source 欄屬 E2 槽位細節；R1 是 E4 閘的第二讀分支；R5 是 K2 的 script 資產——無一新增 E）。本刀代碼 diff＝0。</p>
-<h2>13. Entry Value Constraints（REV2.2 重整——presence 與 value_domain 分離）</h2>
-<p><strong>原則</strong>：profile 檔每個 entry 的合法值是<strong>資料不是口頭法</strong>；Argus 永不
-補值，客戶端模型永不越界。全部規則住在 §6.1 型別系統＋FIELD_DOMAINS 一張
-表；本節只定驗證次序與錯誤接口。</p>
-<p><strong>13.1 兩組獨立規則（REV2.2 結構重整）</strong>：
-- <strong>Presence 規則（row-local only，REV2.2.1）</strong>：<code>required</code> 缺鍵＝紅；
-  <code>optional</code> 缺鍵＝unspecified（合法，UI 渲染 chip）；<code>conditional-on:&lt;pred&gt;</code>
-  ——<strong>pred 只准引用本 row 其他鍵</strong>。跨 row／跨檔狀態的存在義務不進 presence，
-  住 §6.1 RC 表（RC1 指紋授權、RC2 gate-on、RC3 gate-check_ref、
-  RC4 node-conditional）：fp.reviewed_by 的存在由 RC1 裁、edges.on 由 RC2 裁。
-  presence 層因此純語法、schema 可完整投影——這是它與 relational 的分界。
-- <strong>Value_domain 規則</strong>（鍵在時值合不合法）：type → enum values → format
-  regex → bounds → ref targets（存在性另立 V3 層）。presence 通過才有
-  value_domain 檢查——<strong>兩組規則永不分離於任何一個欄位，但各自單源</strong>。
-- 型別與巢狀結構的正式定義見 §6.1 型別系統表（原 REV2.1「四元組」並入：
-  type∈九 primitive；requiredness→presence；values/bounds/format/ref-targets
-  →value_domain；plane 不變）。</p>
-<p><strong>13.2 unknown 語義（不變）</strong>：三態——required 缺＝紅；optional 缺席＝
-unspecified（合法）；特定 enum 欄（requiredness 族）值集內含顯式 <code>unknown</code>。
-<strong>禁</strong>空字串/空清單/null 表達未知；模型無法判定的正確動作=<strong>省略整個鍵</strong>。</p>
-<p><strong>13.3 生成器契約三句（不變＋補一）</strong>：forge prompt 由 schema 生成自動帶
-值域；越界在載入期拒，錯誤回顯合法值集；<strong>（REV2.2 補）載入器內部規則
-必須從 FIELD_DOMAINS 讀取——validate()/schema/prompt 三者的值域字串若
-不同源，等值釘腿 (b)(c) 紅</strong>。</p>
-<p><strong>13.4 範例三視圖（同一 FIELD_DOMAINS 條目的三個投影——carries 結構三處全同）</strong>：</p>
-<pre><code class="language-python"># 源（FIELD_DOMAINS 條目）
+<p><strong>Unchanged list</strong> (original design already established, REV1 not one word changed): six blocks and the optional-absence/versioning law, TOML finalized, E1–E4 names and boundaries, view_hints externalization + 11-point hard-code handling, naming double-rule + structure-signature demotion, risk-ordering K0–K6, the not-doing list, §7 revision proposals A1–A4 full text.
+<strong>Extension count</strong>: still = 4 (R2's grammar id slot and R4's source field belong to E2 slot details; R1 is the E4 gate's second read branch; R5 is K2's script asset — none adds a new E). This knife's code diff = 0.</p>
+<h2>13. Entry Value Constraints (REV2.2 restructuring — presence separated from value_domain)</h2>
+<p><strong>Principle</strong>: the legal value of each entry in a profile file is <strong>data, not oral law</strong>; Argus never
+supplies values, the client-side model never oversteps. All rules live in the §6.1 type system + FIELD_DOMAINS one
+table; this section only defines the validation order and error interface.</p>
+<p><strong>13.1 Two independent rule groups (REV2.2 structural restructuring)</strong>:
+- <strong>Presence rules (row-local only, REV2.2.1)</strong>: <code>required</code> missing key = red;
+  <code>optional</code> missing key = unspecified (legal, UI renders a chip); <code>conditional-on:&lt;pred&gt;</code>
+  — <strong>pred may only reference other keys of this row</strong>. The existence obligation of cross-row/cross-file state does not enter presence,
+  it lives in the §6.1 RC table (RC1 fingerprint authorization, RC2 gate-on, RC3 gate-check_ref,
+  RC4 node-conditional): the existence of fp.reviewed_by is decided by RC1, edges.on by RC2.
+  The presence layer is therefore pure syntax, schema can fully project it — this is its boundary with relational.
+- <strong>Value_domain rules</strong> (whether the value is legal when the key is present): type → enum values → format
+  regex → bounds → ref targets (existence is separately set up in the V3 layer). Only after presence passes does the
+  value_domain check happen — <strong>the two rule groups are never separated in any single field, but each is single-sourced</strong>.
+- The formal definition of type and nested structure see the §6.1 type-system table (the original REV2.1 "four-tuple" is merged in:
+  type ∈ nine primitives; requiredness → presence; values/bounds/format/ref-targets
+  → value_domain; plane unchanged).</p>
+<p><strong>13.2 unknown semantics (unchanged)</strong>: three states — required missing = red; optional absent =
+unspecified (legal); specific enum fields (the requiredness family) have a value set containing explicit <code>unknown</code>.
+<strong>Forbidden</strong> to use empty string/empty list/null to express unknown; the correct action when the model cannot decide = <strong>omit the entire key</strong>.</p>
+<p><strong>13.3 Generator contract three sentences (unchanged + one added)</strong>: the forge prompt is generated from the schema and automatically carries the
+value domain; out-of-bounds is rejected at load time, the error echoes the legal value set; <strong>(REV2.2 added) loader internal rules
+must be read from FIELD_DOMAINS — if the value-domain strings of the three: validate()/schema/prompt
+are not same-sourced, equivalence-pin legs (b)(c) go red</strong>.</p>
+<p><strong>13.4 Example three views (three projections of the same FIELD_DOMAINS entry — the carries structure is identical in all three places)</strong>:</p>
+<pre><code class="language-python"># source (FIELD_DOMAINS entry)
 &quot;workflow.artifacts&quot;: {
   &quot;id&quot;:            {&quot;type&quot;: &quot;str&quot;,  &quot;presence&quot;: &quot;required&quot;, &quot;format&quot;: KEBAB, &quot;plane&quot;: &quot;S&quot;},
-  &quot;node&quot;:          {&quot;type&quot;: &quot;node-name&quot;, &quot;presence&quot;: &quot;optional&quot;, &quot;plane&quot;: &quot;S&quot;},   # 裸名指針，非 ref
+  &quot;node&quot;:          {&quot;type&quot;: &quot;node-name&quot;, &quot;presence&quot;: &quot;optional&quot;, &quot;plane&quot;: &quot;S&quot;},   # bare-name pointer, not ref
   &quot;requiredness&quot;:  {&quot;type&quot;: &quot;enum&quot;, &quot;presence&quot;: &quot;required&quot;, &quot;values&quot;: [&quot;required&quot;,&quot;optional&quot;,&quot;conditional&quot;,&quot;unknown&quot;], &quot;plane&quot;: &quot;S&quot;},
   &quot;condition_ref&quot;: {&quot;type&quot;: &quot;ref&quot;,  &quot;presence&quot;: &quot;conditional-on: requiredness=conditional&quot;, &quot;targets&quot;: [&quot;check&quot;,&quot;quality&quot;,&quot;node&quot;], &quot;plane&quot;: &quot;S&quot;},
   &quot;carries&quot;:       {&quot;type&quot;: &quot;table&quot;,&quot;presence&quot;: &quot;required&quot;, &quot;fields&quot;: {
       &quot;kind&quot;: {&quot;type&quot;: &quot;enum&quot;, &quot;presence&quot;: &quot;required&quot;, &quot;values&quot;: [&quot;path&quot;,&quot;line&quot;,&quot;script&quot;,&quot;check&quot;,&quot;claim&quot;,&quot;event&quot;]},
-      &quot;ref&quot;:  {&quot;type&quot;: &quot;str&quot;,  &quot;presence&quot;: &quot;required&quot;, &quot;format&quot;: &quot;依 kind 選槽：行類=KEBAB 且該 kind 槽存在此 id；event=KEBAB 產物類型名&quot;}},
+      &quot;ref&quot;:  {&quot;type&quot;: &quot;str&quot;,  &quot;presence&quot;: &quot;required&quot;, &quot;format&quot;: &quot;slot chosen by kind: row kinds=KEBAB and this id exists in that kind's slot; event=KEBAB artifact type name&quot;}},
       &quot;plane&quot;: &quot;S&quot;},
   &quot;purpose&quot;:       {&quot;type&quot;: &quot;prose&quot;,&quot;presence&quot;: &quot;optional&quot;, &quot;max_len&quot;: 200, &quot;plane&quot;: &quot;D&quot;},
 }
 </code></pre>
-<pre><code class="language-toml"># TOML 面（與 §8 範例、§3.5 定義逐字同構）
+<pre><code class="language-toml"># TOML face (verbatim isomorphic with the §8 example, §3.5 definition)
 [[workflow.artifacts]]
 id = &quot;plan-doc&quot;
 requiredness = &quot;conditional&quot;
 condition_ref = &quot;node:setup&quot;
-carries = { kind = &quot;path&quot;, ref = &quot;plan-doc&quot; }   # ref=grammar.contract_paths 行 id（與 §8 同體）
+carries = { kind = &quot;path&quot;, ref = &quot;plan-doc&quot; }   # ref=grammar.contract_paths row id (same entity as §8)
 </code></pre>
-<pre><code class="language-json">{&quot;$comment&quot;: &quot;JSON Schema 面——由 gen_profile_schema.py 對上條目的機械投影（非手寫）&quot;,
+<pre><code class="language-json">{&quot;$comment&quot;: &quot;JSON Schema face — mechanical projection of the above entry by gen_profile_schema.py (not hand-written)&quot;,
  &quot;workflow.artifacts&quot;: {&quot;items&quot;: {&quot;properties&quot;: {
    &quot;id&quot;: {&quot;type&quot;: &quot;string&quot;, &quot;pattern&quot;: &quot;^[a-z][a-z0-9-]*$&quot;},
    &quot;node&quot;: {&quot;type&quot;: &quot;string&quot;, &quot;pattern&quot;: &quot;^node:[a-z][a-z0-9-]*$&quot;},
@@ -1628,278 +1628,278 @@ carries = { kind = &quot;path&quot;, ref = &quot;plan-doc&quot; }   # ref=gramma
    &quot;purpose&quot;: {&quot;type&quot;: &quot;string&quot;, &quot;maxLength&quot;: 200}},
  &quot;required&quot;: [&quot;id&quot;,&quot;requiredness&quot;,&quot;carries&quot;], &quot;additionalProperties&quot;: false}}}
 </code></pre>
-<p>（<strong>分工精確定義（REV2.2.1）</strong>：JSON Schema 面管<strong>形</strong>——type/presence/
-enum/format/bounds/max_len（單欄與同 row 可判者，含 row-local
-conditional-on）；Loader V3 管<strong>義</strong>——ref 目標存在性、§3.0 引用矩陣、
-node-name 指針解析、RC1–RC4 全域律、L/T 圖律。schema 不得宣稱跨 row 條件
-（那是 RC 表的工作）；loader 不得內嵌第二份形規則（它讀 FIELD_DOMAINS
-派生的同一張表）。此為 §2「JSON Schema 不當執行期驗證器」原語的精確化，
-本體未動。）</p>
-<p><strong>驗證次序（載入門）</strong>：V1 型別＋presence → V2 value_domain（enum/format/
-bounds）→ V3 ref 存在性＋§3.0 矩陣（全檔掃完才查，報錯含建議集）→
-V4 圖律 L1–L9＋L7′＋T 律 → V5 plane 紀律（D-plane 文字現蹤 S 邏輯=紅；
-唯一例外 conformance.provenance 已登記）→ V6 授權閘（非 candidate 檔逐條
-proof[]∨reviewed_by，S6）。六層全過才進 registry；任何一層紅＝整檔拒絕，
-<strong>沒有部分接受</strong>。</p>
-<h2>14. REV2 修訂登記（owner brief 12/11 REV2）</h2>
+<p>(<strong>Division-of-labor precise definition (REV2.2.1)</strong>: the JSON Schema face governs <strong>form</strong> — type/presence/
+enum/format/bounds/max_len (the single-column and same-row decidable ones, including row-local
+conditional-on); Loader V3 governs <strong>meaning</strong> — ref target existence, the §3.0 reference matrix,
+node-name pointer resolution, RC1–RC4 global laws, L/T graph laws. The schema must not claim cross-row conditions
+(that is the RC table's job); the loader must not embed a second copy of form rules (it reads the same table derived from FIELD_DOMAINS
+). This is the refinement of the §2 "JSON Schema is not an execution-time validator" original wording,
+the body is unchanged.)</p>
+<p><strong>Validation order (load gate)</strong>: V1 type + presence → V2 value_domain (enum/format/
+bounds) → V3 ref existence + §3.0 matrix (checked only after the whole file is scanned, the error includes a suggested set) →
+V4 graph laws L1–L9 + L7′ + T laws → V5 plane discipline (D-plane text appearing in S logic = red;
+the only exception conformance.provenance is registered) → V6 authorization gate (non-candidate files item-by-item
+proof[]∨reviewed_by, S6). Only after all six layers pass does it enter the registry; any layer red = the whole file rejected,
+<strong>no partial acceptance</strong>.</p>
+<h2>14. REV2 Revision Register (owner brief 12/11 REV2)</h2>
 <table>
 <thead>
 <tr>
 <th>#</th>
-<th>問題</th>
-<th>裁決</th>
-<th>位置</th>
-<th>理由</th>
-<th>VERIFIED／INFERRED</th>
+<th>Problem</th>
+<th>Ruling</th>
+<th>Location</th>
+<th>Reason</th>
+<th>VERIFIED/INFERRED</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td>N1</td>
-<td>§8 範例未全過 L1-L9/T1-T3；「同層」與 gate 結構含糊</td>
-<td><strong>TIGHTENED</strong>（改範例不降律：review 改判 gate＝verdict 本是決策點）</td>
-<td>§3 L4/L6 重寫；§8 全重構＋自查清單</td>
-<td>圖律是契約，範例是課後習題——兩者衝突時永遠改習題</td>
-<td>VERIFIED（superpowers WORKFLOW:88-109 真名）</td>
+<td>§8 example does not fully pass L1-L9/T1-T3; "same layer" and gate structure are vague</td>
+<td><strong>TIGHTENED</strong> (change the example without lowering the law: review reclassified as gate = verdict is originally a decision point)</td>
+<td>§3 L4/L6 rewritten; §8 fully restructured + self-check list</td>
+<td>Graph laws are the contract, the example is homework — when the two conflict, always change the homework</td>
+<td>VERIFIED (superpowers WORKFLOW:88-109 real name)</td>
 </tr>
 <tr>
 <td>N2</td>
-<td>source/cite/reviewed_by 三欄無統一形；hand-ported 檔會被迫走例外</td>
+<td>source/cite/reviewed_by three columns have no unified form; hand-ported files would be forced to take exceptions</td>
 <td><strong>TIGHTENED</strong></td>
-<td>§5.6 S1 三欄合力＋S5 回填遷移</td>
-<td>回填＝陳述事實（port 確由人選 regex），例外＝法律有洞——選前者，規則保持零例外</td>
-<td>VERIFIED（superpowers.py:12-18 port 出處現成可用）</td>
+<td>§5.6 S1 three-column combined force + S5 backfill migration</td>
+<td>Backfill = stating facts (the port was indeed chosen by human regex), exception = the law has a hole — choose the former, the rule keeps zero exceptions</td>
+<td>VERIFIED (superpowers.py:12-18 port source ready and usable)</td>
 </tr>
 <tr>
 <td>N3</td>
-<td>REV1「candidate 依附 §18 平行面」經代碼實查<strong>證偽</strong>：該面不讀指紋，指紋面未接橋，渲染指紋命中踩 §18 紅線</td>
+<td>REV1 "candidate attaches to the §18 parallel face" was <strong>falsified</strong> by code inspection: that face does not read fingerprints, the fingerprint face is not bridged, rendering a fingerprint hit steps on the §18 red line</td>
 <td><strong>REFRAMED</strong></td>
-<td>§5.5 重寫：承載體改為離線 <code>profile-evaluate</code> 工具（E1 族），產品面對 candidate 全盲</td>
-<td>宣稱被代碼推翻就收回——影子證據的法律效力來自可簽核的報告檔，不來自 runtime 渲染；比 REV1 更嚴且少假設</td>
-<td>VERIFIED：steps.py:1465-1471 closed-plane、test_extensibility_fake_runtime.py:178-181 roster、§21.3 橋未接；grammar_scoped 分支未接線＝migration §7(a) 記載</td>
+<td>§5.5 rewritten: the carrier becomes the offline <code>profile-evaluate</code> tool (E1 family), the product face is fully blind to candidate</td>
+<td>If a claim is overturned by code, retract it — the legal force of shadow evidence comes from a sign-off-able report file, not from runtime rendering; stricter than REV1 and with fewer assumptions</td>
+<td>VERIFIED: steps.py:1465-1471 closed-plane, test_extensibility_fake_runtime.py:178-181 roster, §21.3 bridge not connected; the grammar_scoped branch not wired = recorded in migration §7(a)</td>
 </tr>
 <tr>
 <td>N4</td>
-<td>artifact 識別與 check/檔案/非檔案產物關係未定</td>
+<td>artifact identification and its relation to check/file/non-file products undetermined</td>
 <td><strong>TIGHTENED</strong></td>
-<td>新 §3.5：carries 六值封閉＝grammar 五族＋artifact 事件，零新語法源</td>
-<td>統一「期待」的引用名，不統一「證據」的來源——存在≠合格、產出≠執行序兩條線寫死</td>
-<td>VERIFIED（_ROW_SLOTS:90-96 五槽、events.py:44）</td>
+<td>New §3.5: carries six-value closed = grammar five families + artifact event, zero new syntax source</td>
+<td>Unify the reference name of "expectation", do not unify the source of "evidence" — existence ≠ qualification, production ≠ execution order, two lines written down dead</td>
+<td>VERIFIED (_ROW_SLOTS:90-96 five slots, events.py:44)</td>
 </tr>
 <tr>
 <td>N5</td>
-<td><code>_ROW_SLOTS</code> 不足以生成完整 schema（三區塊缺席、enum/型別四散、正則在第二表）——REV1 同源宣稱過強</td>
+<td><code>_ROW_SLOTS</code> is insufficient to generate a complete schema (three blocks absent, enum/type scattered, regex in a second table) — the REV1 same-source claim was too strong</td>
 <td><strong>REFRAMED</strong></td>
-<td>§2 R5 段改為 FIELD_DOMAINS 單一源設計；_ROW_SLOTS/_REGEX_SLOTS 降為其派生視圖</td>
-<td>不能一邊宣稱單一源一邊靠四處讀碼拼 schema；新表讓宣稱「因是一張表而為真」</td>
-<td>VERIFIED：profiles/<strong>init</strong>.py:85-114 實讀＋validate() :277-325 標量欄散查</td>
+<td>§2 R5 paragraph changed to the FIELD_DOMAINS single-source design; _ROW_SLOTS/_REGEX_SLOTS demoted to its derived views</td>
+<td>One cannot claim single-source while relying on reading code in four places to piece together a schema; the new table makes the claim "true because it is a table"</td>
+<td>VERIFIED: profiles/<strong>init</strong>.py:85-114 actual read + validate() :277-325 scalar-column scattered check</td>
 </tr>
 <tr>
 <td>—</td>
-<td>二.1–7 Entry Value Constraints</td>
-<td><strong>ADDED（新節 13）</strong></td>
-<td>值域四元組/三態 unknown/生成器回饋接口/六層驗證序</td>
-<td>七款要求全部折進既有 E1/E2 載體（FIELD_DOMAINS 就是第 7 款要的共同值域源），無新擴充</td>
-<td>設計推論（待 K2 實證）</td>
+<td>II.1–7 Entry Value Constraints</td>
+<td><strong>ADDED (new section 13)</strong></td>
+<td>Value-domain four-tuple / three-state unknown / generator feedback interface / six-layer validation order</td>
+<td>All seven requirements folded into existing E1/E2 carriers (FIELD_DOMAINS is the common value-domain source item 7 requires), no new extensions</td>
+<td>Design inference (pending K2 empirical verification)</td>
 </tr>
 </tbody>
 </table>
-<p><strong>擴充計數</strong>：4→4（N1-N5 全在 E1/E2 邊界內；profile-evaluate 是 E1 工具族第 2 支）。
-<strong>架構未動</strong>：六區塊、TOML、EXTERNALIZE、K0-K6 刀序（K3 更動一格描述：載入門多掛 V1-V6 序）。代碼 diff＝0、未觸 RE-PIN、未進 K0。</p>
+<p><strong>Extension count</strong>: 4→4 (N1-N5 all within the E1/E2 boundary; profile-evaluate is the 2nd piece of the E1 tool family).
+<strong>Architecture unchanged</strong>: six blocks, TOML, EXTERNALIZE, K0-K6 knife sequence (K3 changed one cell description: the load gate adds the V1-V6 order). Code diff = 0, no RE-PIN touched, did not enter K0.</p>
 <hr />
-<h2>15. REV2.1 修訂登記（owner brief 12/11 REV2.1，最終輪）</h2>
+<h2>15. REV2.1 Revision Register (owner brief 12/11 REV2.1, final round)</h2>
 <table>
 <thead>
 <tr>
 <th>#</th>
-<th>問題</th>
-<th>裁決</th>
-<th>位置</th>
-<th>證據性質</th>
+<th>Problem</th>
+<th>Ruling</th>
+<th>Location</th>
+<th>Evidence nature</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td>M1</td>
-<td>§5.5 殘留 REV1「依附 §18 平行面/UI candidate 卡」與離線方案同檔打架；beta 為不存在的詞表值</td>
+<td>§5.5 retains the REV1 "attach to the §18 parallel face / UI candidate card" fighting the offline scheme in the same file; beta is a nonexistent value-table word</td>
 <td><strong>CLEANED</strong></td>
-<td>§5.5 殘塊刪除；三階段統一流程；<strong>beta→{candidate,development,stable} 全文更正</strong></td>
-<td>VERIFIED：STABILITIES 實物三值 profiles/<strong>init</strong>.py:74-80（前兩輪「beta」系誤記，本刀認帳）</td>
+<td>§5.5 residual block deleted; three-stage unified flow; <strong>beta→{candidate,development,stable} full-text correction</strong></td>
+<td>VERIFIED: STABILITIES actual three values profiles/<strong>init</strong>.py:74-80 (the previous two rounds' "beta" was a misrecord, this knife owns it)</td>
 </tr>
 <tr>
 <td>M2</td>
-<td>FIELD_DOMAINS 生成鏈無正文；roster 未列</td>
+<td>FIELD_DOMAINS generation chain has no body text; roster not listed</td>
 <td><strong>ADDED</strong></td>
-<td>新 §6.1：鏈圖＋六區塊逐欄表＋下游手寫定義禁令（K2 grep 釘）</td>
-<td>roster 逐欄出處=代碼現物（:85-114/:74-80/evidence_grammar:160-186）或標設計新增</td>
+<td>New §6.1: chain diagram + six-block per-column table + downstream handwritten-definition ban (K2 grep pin)</td>
+<td>roster per-column source = code live object (:85-114/:74-80/evidence_grammar:160-186) or marked design-new</td>
 </tr>
 <tr>
 <td>M3</td>
-<td>carries 三處三形（字符串/點號/內聯表）</td>
+<td>carries three places three forms (string/dot notation/inline table)</td>
 <td><strong>UNIFIED</strong></td>
-<td>唯一內聯表形 §3.5；§13.4 同步；§8 即證</td>
-<td>設計整理</td>
+<td>sole inline-table form §3.5; §13.4 synchronized; §8 is the proof</td>
+<td>Design cleanup</td>
 </tr>
 <tr>
 <td>M4</td>
-<td>requirements 槽與 node.requiredness 雙源；condition_ref 值域未定義；schema 缺範例欄</td>
+<td>requirements slot and node.requiredness dual source; condition_ref value domain undefined; schema missing example column</td>
 <td><strong>TIGHTENED</strong></td>
-<td>requirements 槽<strong>廢止</strong>→L7'；condition_ref∈{check,quality,node}:id（node 義=該節點有實例觀察，二值）；§6.1 roster 為正式超集，範例欄位全數在表內</td>
-<td>VERIFIED（雙源=實跑發現）＋設計定案</td>
+<td>requirements slot <strong>abolished</strong>→L7'; condition_ref∈{check,quality,node}:id (node meaning = that node has an instance observed, binary); the §6.1 roster is the formal superset, example columns all in the table</td>
+<td>VERIFIED (dual source = found by actual run) + design finalized</td>
 </tr>
 <tr>
 <td>M5</td>
-<td>範例只有人工自查</td>
+<td>The example only has manual self-check</td>
 <td><strong>REPLACED BY MACHINE PROOF</strong></td>
-<td>§8=生成器產出實檔，<code>validate_example.py</code> <strong>tomllib 解析＋134 checks PASS</strong>；實跑當場抓到兩個語法錯（標頭同行內聯鍵非法；割點問題）</td>
-<td>VERIFIED（本刀執行輸出在 gates）</td>
+<td>§8 = generator-produced real file, <code>validate_example.py</code> <strong>tomllib parsing + 134 checks PASS</strong>; the actual run caught two syntax errors on the spot (header same-line inline key illegal; cut-point issue)</td>
+<td>VERIFIED (this knife's execution output is in gates)</td>
 </tr>
 <tr>
 <td>M6</td>
-<td>S5「續用整體裁決句」=把批量批准冒充逐條授權</td>
+<td>S5 "keep using the whole-ruling sentence" = passing off batch approval as per-item authorization</td>
 <td><strong>REFRAMED</strong></td>
-<td>S5 重寫＋<strong>S6 逐條證據法則</strong>：非 candidate 的每條指紋需行級 proof[] 或逐條 reviewed_by，缺＝拒絕升級；superpowers 行級證據實查存在（port 標注＋GOLDEN.sha256，VERIFIED）；kanban 若不可得→降 development，不佔 stable</td>
-<td>VERIFIED：superpowers.py:12-13,42,67＋docs/evidence/v010-m2/</td>
+<td>S5 rewritten + <strong>S6 per-item evidence law</strong>: every fingerprint of a non-candidate needs row-level proof[] or per-item reviewed_by, missing = refuse upgrade; superpowers row-level evidence verified present (port annotation + GOLDEN.sha256, VERIFIED); kanban if unattainable → demote to development, do not occupy stable</td>
+<td>VERIFIED: superpowers.py:12-13,42,67 + docs/evidence/v010-m2/</td>
 </tr>
 </tbody>
 </table>
-<p><strong>架構零改</strong>（六區塊/TOML/E1-E4/K 序不動）、<strong>擴充仍＝4</strong>（S6 與 L7' 是規則收緊；§6.1 是 E2 的正文化）。代碼 diff＝0、無 RE-PIN、不進 K0。</p>
+<p><strong>Architecture zero change</strong> (six blocks/TOML/E1-E4/K sequence unchanged), <strong>extensions still = 4</strong> (S6 and L7' are rule tightening; §6.1 is E2's canonical text). Code diff = 0, no RE-PIN, not entering K0.</p>
 <hr />
-<h2>16. REV2.2 修訂登記（owner brief 12/11 REV2.2，design-only）</h2>
+<h2>16. REV2.2 Revision Register (owner brief 12/11 REV2.2, design-only)</h2>
 <table>
 <thead>
 <tr>
 <th>#</th>
-<th>問題</th>
-<th>裁決</th>
-<th>位置</th>
-<th>證據性質</th>
+<th>Problem</th>
+<th>Ruling</th>
+<th>Location</th>
+<th>Evidence nature</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td>P1</td>
-<td>§2 仍寫「schema 從 <code>_ROW_SLOTS</code>＋槽型註解生成」——與 §6.1 FIELD_DOMAINS 單源鏈同檔打架</td>
+<td>§2 still writes "the schema is generated from <code>_ROW_SLOTS</code> + slot-type annotations" — fighting the §6.1 FIELD_DOMAINS single-source chain in the same file</td>
 <td><strong>CLEANED</strong></td>
-<td>§2 生成鏈改「lint/schema/prompt 唯一輸入=FIELD_DOMAINS」；等值釘定稿三腿 (a)(b)(c)</td>
-<td>文本矛盾實查（REV2.1 殘留）</td>
+<td>§2 generation chain changed to "the sole input of lint/schema/prompt = FIELD_DOMAINS"; equivalence pin finalized as three legs (a)(b)(c)</td>
+<td>Text contradiction verified by live inspection (REV2.1 residue)</td>
 </tr>
 <tr>
 <td>P2</td>
-<td>presence 與 value_domain 混寫在「四元組」裡；型別無正式定義</td>
+<td>presence and value_domain mixed inside the "four-tuple"; type has no formal definition</td>
 <td><strong>RESTRUCTURED</strong></td>
-<td>§13 重整：型別系統 9 primitives（str/regex/int/bool/enum/ref/prose/list/table）＋presence 三修飾（required/optional/conditional-on）＋值域檢查僅鍵在時跑；巢狀規範 block&gt;slot&gt;row&gt;field</td>
-<td>設計定案（roster 全欄按此重排）</td>
+<td>§13 restructured: type system 9 primitives (str/regex/int/bool/enum/ref/prose/list/table) + presence three modifiers (required/optional/conditional-on) + value-domain check runs only when the key exists; nesting spec block&gt;slot&gt;row&gt;field</td>
+<td>Design finalized (roster all columns re-sorted by this)</td>
 </tr>
 <tr>
 <td>P3</td>
-<td>引用 kind 缺 line/script/fingerprint；branch/artifact 條件與一般引用無分別</td>
+<td>Reference kind missing line/script/fingerprint; branch/artifact conditions no different from general references</td>
 <td><strong>COMPLETED</strong></td>
-<td>§3.0 引用矩陣：kind 封閉集 10 值；<code>edge</code> 從可引用集<strong>移除</strong>；條件代數統一 condition_ref∈{check,quality,node}（branch 與 artifact conditional 共用）；完成/強制/承載各槽值域逐列</td>
-<td>設計定案＋VERIFIED（events.py KINDS 九值、ArtifactPayload.kind 非 enum）</td>
+<td>§3.0 reference matrix: kind closed set 10 values; <code>edge</code> <strong>removed</strong> from the referenceable set; condition algebra unified condition_ref∈{check,quality,node} (branch and artifact conditional share it); completion/enforcement/carriage each slot value domain listed one by one</td>
+<td>Design finalized + VERIFIED (events.py KINDS nine values, ArtifactPayload.kind non-enum)</td>
 </tr>
 <tr>
 <td>P4</td>
-<td>S1 寫「非 candidate 必填 reviewed_by」與 S6「proof∨reviewed_by」矛盾；S2/S3 殘「影子面」</td>
+<td>S1 writes "non-candidate must fill reviewed_by" contradicting S6 "proof∨reviewed_by"; S2/S3 retain "shadow face"</td>
 <td><strong>UNIFIED</strong></td>
-<td>S1 改二選一＋報錯點名缺證行；S2 影子面一詞作廢（candidate=離線評估、development=過渡徽標）；S3 逐條出示 proof/ reviewed_by 滿足形；roster/範例同步（fp +id +proof[]）</td>
-<td>文本矛盾實查＋VERIFIED（superpowers wire golden 行級證據在案）</td>
+<td>S1 changed to either-or + the error names the missing-evidence row; S2 the term shadow face voided (candidate = offline evaluation, development = transitional badge); S3 presents the proof/reviewed_by satisfaction form item by item; roster/example synchronized (fp +id +proof[])</td>
+<td>Text contradiction verified by live inspection + VERIFIED (superpowers wire golden row-level evidence on file)</td>
 </tr>
 <tr>
 <td>P5</td>
-<td>carries 三視圖不同構（13.4 JSON 面還是 oneOf 手寫形）</td>
+<td>carries three views non-isomorphic (13.4 JSON face still the oneOf handwritten form)</td>
 <td><strong>UNIFIED</strong></td>
-<td>三視圖全同 <code>{kind, ref}</code>；JSON 面改為<strong>機械投影示例</strong>（type:object/required/pattern——由表生成，非手寫）</td>
-<td>設計定案（§13.4 重寫）</td>
+<td>Three views all identical <code>{kind, ref}</code>; the JSON face changed to a <strong>mechanical-projection example</strong> (type:object/required/pattern — generated from the table, not handwritten)</td>
+<td>Design finalized (§13.4 rewritten)</td>
 </tr>
 <tr>
 <td>P6</td>
-<td>「134 checks」只是範例自查——規則無 must-fail 覆蓋</td>
+<td>"134 checks" is only example self-check — rules have no must-fail coverage</td>
 <td><strong>UPGRADED</strong></td>
-<td>規則覆蓋儀：正例 0 違規＋21 負例（每規則一變體）<strong>21/21 caught</strong>；覆蓋矩陣即 gates 輸出</td>
-<td>VERIFIED（本刀實跑）</td>
+<td>Rule-coverage harness: positives 0 violations + 21 negatives (one variant per rule) <strong>21/21 caught</strong>; the coverage matrix is the gates output</td>
+<td>VERIFIED (this knife's live run)</td>
 </tr>
 <tr>
 <td>P7</td>
-<td>Step 承載位置未裁決（§1 row3 說 skill_steps、roster 說 nodes——同檔兩源）</td>
+<td>Step carriage location not ruled (§1 row3 says skill_steps, roster says nodes — two sources in one file)</td>
 <td><strong>ADJUDICATED</strong></td>
-<td><strong>Step 正式宣告承載 = workflow.nodes[kind=task]</strong>（+purpose ≤300 D、+done_when[] refs）；輸入/輸出=邊與 artifacts 的反向鍵，不設欄；skill_steps=v1 遺留槽禁混寫；觀測面 StepLayer 一字不動</td>
-<td>設計裁決＋VERIFIED（StepLayer 欄位實查 step_id/title/status/evidence/observable）</td>
+<td><strong>Step formal declaration carriage = workflow.nodes[kind=task]</strong> (+purpose ≤300 D, +done_when[] refs); input/output = the edges and artifacts reverse keys, no field set up; skill_steps = v1 legacy slot, mixed writing forbidden; the observation-face StepLayer not one word changed</td>
+<td>Design ruling + VERIFIED (StepLayer fields verified live step_id/title/status/evidence/observable)</td>
 </tr>
 <tr>
 <td>P8</td>
-<td>edge id 必要性未裁；可引用行 id 必填與否散落</td>
+<td>edge id necessity not ruled; whether referenceable-row id is required is scattered</td>
 <td><strong>ADJUDICATED</strong></td>
-<td>edge <strong>不設 id</strong>（無引用目標；(from,on) 唯一標識，L5/L6 已保證組內無歧義）；所有可被引用槽（fingerprints/grammar 五行/nodes/artifacts/quality）在 v2 檔 <strong>id 必填</strong>，指向無 id 行=紅；v1 碼形 <code>slot[index]</code>（pins）僅限 v1 檔（roles 可否被引用＝懸而未決→REV2.2.1-Q5 裁決：不可）</td>
-<td>設計裁決＋VERIFIED（碼行無 id 欄、pins 用 slot[index] 形）</td>
+<td>edge <strong>gets no id</strong> (no reference target; (from,on) unique identifier, L5/L6 already guarantee no intra-group ambiguity); all referenceable slots (fingerprints/grammar five rows/nodes/artifacts/quality) in v2 files <strong>id required</strong>, pointing to an id-less row = red; the v1 code form <code>slot[index]</code> (pins) is limited to v1 files (whether roles can be referenced = pending → REV2.2.1-Q5 ruling: cannot)</td>
+<td>Design ruling + VERIFIED (code rows have no id field, pins use the slot[index] form)</td>
 </tr>
 </tbody>
 </table>
-<p><strong>更正登記（誠實欄）</strong>：REV2.1 roster 宣稱 checks.check 封閉六值——實查碼現物
-只有 {build,lint,test} 三值且非 loader enum（開放命名域）。REV2.2 改判：
-<code>check</code>=格式封閉（kebab）＋cite 必填的<strong>名</strong>欄，不冒充 enum（issue 6「不得
-引用未列出的外部詞表」的正確解是<strong>如實宣告開放性</strong>，不是偽造封閉）。
-tool/event-ref 同理按格式封閉。</p>
-<p>架構六區塊/TOML/E1–E4 不動；擴充計數仍 4；代碼 diff 0；無 RE-PIN；不進 K0。</p>
+<p><strong>Correction register (honesty column)</strong>: the REV2.1 roster claimed checks.check is a closed six values — live inspection of the code live object shows
+only {build,lint,test} three values and it is not a loader enum (an open naming domain). REV2.2 re-rules:
+<code>check</code> = a <strong>name</strong> field with format-closure (kebab) + cite required, not impersonating an enum (the correct solution for issue 6 "must not
+cite unlisted external vocabulary tables" is <strong>truthfully declaring openness</strong>, not faking closure).
+tool/event-ref likewise by format-closure.</p>
+<p>Architecture six blocks/TOML/E1–E4 unchanged; extension count still 4; code diff 0; no RE-PIN; not entering K0.</p>
 <hr />
-<h2>17. REV2.2.1 修訂登記（owner brief 12/11 REV2.2.1，一致性收口）</h2>
+<h2>17. REV2.2.1 Revision Register (owner brief 12/11 REV2.2.1, consistency close)</h2>
 <table>
 <thead>
 <tr>
 <th>#</th>
-<th>問題</th>
-<th>裁決</th>
-<th>位置</th>
-<th>證據性質</th>
+<th>Problem</th>
+<th>Ruling</th>
+<th>Location</th>
+<th>Evidence nature</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td>Q1</td>
-<td>presence 的 conditional-on 只准 row-local 謂詞，fp.reviewed_by／edges.on 卻依賴跨 row 狀態</td>
+<td>presence's conditional-on only allows row-local predicates, yet fp.reviewed_by/edges.on depend on cross-row state</td>
 <td><strong>SPLIT</strong></td>
-<td>presence=純 row-local（schema 可投影）；跨 row/跨檔條件收編 <strong>RC1–RC4 relational 表</strong>（§6.1），roster 以 RC-n 引用；§13.1 同步</td>
-<td>設計矛盾實查（§1–§16 全檢產物）</td>
+<td>presence = pure row-local (schema can project it); cross-row/cross-file conditions folded into the <strong>RC1–RC4 relational table</strong> (§6.1), the roster references them via RC-n; §13.1 synchronized</td>
+<td>Design contradiction verified by live inspection (product of the full §1–§16 inspection)</td>
 </tr>
 <tr>
 <td>Q2</td>
-<td>edges.from/to 宣告 ref(node) 卻寫裸名，與 §3.0 kind:id 文法撞車</td>
+<td>edges.from/to declare ref(node) yet write bare names, colliding with the §3.0 kind:id grammar</td>
 <td><strong>ADJUDICATED</strong></td>
-<td>新原語 <strong>node-name</strong>（裸名指針，存在性=L1.name）：邊端點/artifact.node/checks.node/emphasize 全改此型；<code>node:</code> 前綴只准住 condition_ref。指針/引用二分入 §3.0</td>
-<td>實查：roster 說 ref、範例寫裸名、儀查 <code>^node:</code>——三處三份法</td>
+<td>New primitive <strong>node-name</strong> (bare-name pointer, existence = L1.name): edge endpoints/artifact.node/checks.node/emphasize all changed to this type; the <code>node:</code> prefix only allowed in condition_ref. The pointer/reference dichotomy enters §3.0</td>
+<td>Live inspection: the roster says ref, the example writes bare names, the instrument checks <code>^node:</code> — three places, three laws</td>
 </tr>
 <tr>
 <td>Q3</td>
-<td>nodes.requiredness=conditional 指向「done_when 內 condition_ref」——該欄不存在</td>
+<td>nodes.requiredness=conditional points to "the condition_ref inside done_when" — that field does not exist</td>
 <td><strong>FIXED</strong></td>
-<td>node 新增正式欄 <code>condition_ref</code>（targets={check,quality,node}；RC4 雙向律）；done_when 回本職（完成條件，非存在條件）</td>
-<td>空引用實查</td>
+<td>node adds the formal field <code>condition_ref</code> (targets={check,quality,node}; RC4 bidirectional law); done_when returns to its proper duty (completion condition, not existence condition)</td>
+<td>Empty reference verified by live inspection</td>
 </tr>
 <tr>
 <td>Q4</td>
-<td>§13.4 carries ref=sdd-plan-root 與 §8 行 id plan-doc 不同體；schema/loader 分工含糊</td>
+<td>§13.4 carries ref=sdd-plan-root and the §8 row id plan-doc are not the same entity; the schema/loader division of labor is vague</td>
 <td><strong>UNIFIED</strong></td>
-<td>改 ref="plan-doc"；13.4 尾段精確分工：Schema=形（單欄+row-local）、Loader V3=義（存在性+矩陣+RC+圖律）</td>
-<td>文本不一致實查</td>
+<td>Changed to ref="plan-doc"; the 13.4 tail paragraph precise division of labor: Schema = form (single column + row-local), Loader V3 = meaning (existence + matrix + RC + graph laws)</td>
+<td>Text inconsistency verified by live inspection</td>
 </tr>
 <tr>
 <td>Q5</td>
-<td>roles 是否引用目標未裁</td>
+<td>Whether roles are reference targets not ruled</td>
 <td><strong>CLOSED</strong></td>
-<td>roles 非引用目標：kind 集無 role、無 id 欄、role 名槽內唯一；企圖引 role=V3 紅</td>
-<td>設計裁決（全檔無欄引用 role；lane_by=role 係渲染策略）</td>
+<td>roles is not a reference target: the kind set has no role, no id field, the role name is unique within the slot; attempting to reference a role = V3 red</td>
+<td>Design ruling (no field in the whole file references a role; lane_by=role is a rendering strategy)</td>
 </tr>
 <tr>
 <td>Q6</td>
-<td>規則覆蓋有假陽性（RC2 負例實際由 L6.out 頂數）</td>
+<td>Rule coverage has false positives (the RC2 negative is actually counted by L6.out)</td>
 <td><strong>CLOSED</strong></td>
-<td>覆蓋儀重寫為 26 規則 id×(正例構造+must-fail 變體)，<strong>46 負例全抓</strong>；矩陣輸出進 gates；過程中儀自身被抓兩缺陷（RC2 死條件、allidx 鍵倒置）——如實登記</td>
-<td>VERIFIED（本刀實跑：POS 0＋COVERAGE 全綠）</td>
+<td>Coverage instrument rewritten as 26 rule ids × (positive construction + must-fail variant), <strong>46 negatives all caught</strong>; the matrix output enters gates; during the process the instrument itself was caught with two defects (RC2 dead condition, allidx key inversion) — registered truthfully</td>
+<td>VERIFIED (this knife's live run: POS 0 + COVERAGE all green)</td>
 </tr>
 </tbody>
 </table>
-<p><strong>§1–§16 全文一致性復核記錄（本刀）</strong>：kind:id/裸名混寫 9 處定形（Q2）；
-presence 跨 row 宣稱 3 處收編 RC（Q1）；§13.4↔§8 同體（Q4）；「影子面」再掃=0；
-beta 再掃=0；requirements 再掃=僅存廢止登記條文；emphasize/checks.node 型別
-與儀一致；§16-P8 懸帳註記（Q5）。架構不動、擴充仍 4、代碼 diff 0、無 RE-PIN、
-不進 K0。</p></body></html>
+<p><strong>§1–§16 full-text consistency recheck record (this knife)</strong>: kind:id/bare-name mixed writing 9 places finalized (Q2);
+presence cross-row claims 3 places folded into RC (Q1); §13.4↔§8 same entity (Q4); "shadow face" re-scan = 0;
+beta re-scan = 0; requirements re-scan = only the abolition-register clause remains; the emphasize/checks.node type
+consistent with the instrument; §16-P8 suspense-account note (Q5). Architecture unchanged, extensions still 4, code diff 0, no RE-PIN,
+not entering K0.</p></body></html>

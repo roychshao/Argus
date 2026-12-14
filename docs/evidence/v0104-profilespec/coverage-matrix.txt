@@ -1,32 +1,32 @@
 POS: 0 violations
 
-== Entry → Constraint → Test 覆蓋矩陣 ==
-L1.uniq            pos=example[節點 id 唯一]  neg=CAUGHT
-L10                pos=example[plan→(setup? optional)→implement 與 plan→]  neg=CAUGHT
-L2                 pos=example[前向 DAG]  neg=CAUGHT
-L3                 pos=example[fork/join（本例無 fork——負例專驗）]  neg=CAUGHT
-L4                 pos=example[retry/rollback 源皆 gate]  neg=CAUGHT
-L5                 pos=example[branch condition（本例無 branch——負例專驗）]  neg=CAUGHT
-L6.out             pos=example[兩 gate 各有 pass+fail 出邊]  neg=CAUGHT
-L7                 pos=example[單 entry 全可達]  neg=CAUGHT
-L7p                pos=example[setup optional 非割點]  neg=CAUGHT
-RC1                pos=example[stable 檔每條 fp 帶 proof[]]  neg=CAUGHT
-RC2                pos=example[gate 出邊全帶 on=；非 gate 無 on=]  neg=CAUGHT
-RC3                pos=example[gate 皆帶 check_ref]  neg=CAUGHT
-RC4                pos=example[無 conditional node（負例專驗 row-local 律）]  neg=CAUGHT
-V-NAME             pos=example[edges/artifact.node/emphasize 裸名指向存在節點]  neg=CAUGHT
-V1.keys            pos=example[六區塊鍵封閉（正例全合法）]  neg=CAUGHT
-V1.legacy-key      pos=example[v2 檔零 v1 遺留鍵（labels 不在場）]  neg=CAUGHT
-V1.mixing          pos=example[v2 檔零 v1 槽]  neg=CAUGHT
-V1.presence        pos=example[meta/grammar/fp/completion 必填欄在範例全數在場]  neg=CAUGHT
-V1.presence.cond   pos=example[conditional artifact 帶 condition_ref（pla]  neg=CAUGHT
-V1.retired         pos=example[requirements/edge-id 不存在於 v2 檔]  neg=CAUGHT
-V1.type            pos=example[version int/bool 型在場]  neg=CAUGHT
-V1.uniq            pos=example[id 唯一]  neg=CAUGHT
-V2.bounds          pos=example[長度/界全合]  neg=CAUGHT
-V2.empty           pos=example[所有 list 欄非空（EMPTY-OK 槽以缺席表達）]  neg=CAUGHT
+== Entry → Constraint → Test coverage matrix ==
+L1.uniq            pos=example[node id unique]  neg=CAUGHT
+L10                pos=example[plan→(setup? optional)→implement and pla]  neg=CAUGHT
+L2                 pos=example[forward DAG]  neg=CAUGHT
+L3                 pos=example[fork/join (this example has no fork — ne]  neg=CAUGHT
+L4                 pos=example[retry/rollback sources all gates]  neg=CAUGHT
+L5                 pos=example[branch condition (this example has no br]  neg=CAUGHT
+L6.out             pos=example[both gates have pass+fail out-edges]  neg=CAUGHT
+L7                 pos=example[single entry, all reachable]  neg=CAUGHT
+L7p                pos=example[setup optional, not a cut point]  neg=CAUGHT
+RC1                pos=example[stable file: every fp carries proof[]]  neg=CAUGHT
+RC2                pos=example[gate out-edges all carry on=; non-gates ]  neg=CAUGHT
+RC3                pos=example[gates all carry check_ref]  neg=CAUGHT
+RC4                pos=example[no conditional node (negatives verify th]  neg=CAUGHT
+V-NAME             pos=example[edges/artifact.node/emphasize bare names]  neg=CAUGHT
+V1.keys            pos=example[six blocks keys closed (positives all le]  neg=CAUGHT
+V1.legacy-key      pos=example[v2 file zero v1 legacy keys (labels abse]  neg=CAUGHT
+V1.mixing          pos=example[v2 file zero v1 slots]  neg=CAUGHT
+V1.presence        pos=example[meta/grammar/fp/completion required fiel]  neg=CAUGHT
+V1.presence.cond   pos=example[conditional artifact carries condition_r]  neg=CAUGHT
+V1.retired         pos=example[requirements/edge-id absent from the v2 ]  neg=CAUGHT
+V1.type            pos=example[version int/bool types present]  neg=CAUGHT
+V1.uniq            pos=example[id unique]  neg=CAUGHT
+V2.bounds          pos=example[length/bounds all comply]  neg=CAUGHT
+V2.empty           pos=example[all list fields non-empty (EMPTY-OK slot]  neg=CAUGHT
 V2.enum            pos=example[stability/kind/requiredness/on/event_sco]  neg=CAUGHT
-V2.format          pos=example[id/regex/名字欄全合法]  neg=CAUGHT
-V3.dangling        pos=example[全部引用目標存在]  neg=CAUGHT
+V2.format          pos=example[id/regex/name fields all legal]  neg=CAUGHT
+V3.dangling        pos=example[all reference targets exist]  neg=CAUGHT
 V3.matrix          pos=example[check_ref/done_when/requires/enforced_by]  neg=CAUGHT
 COVERAGE: 28 rules × (positive + negative) all present; 57 negatives all caught

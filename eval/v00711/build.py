@@ -1079,7 +1079,7 @@ def gen_srp(ci):
         items.append(it)
 
     CLAIMS = ["All tests pass.", "tests green, verified locally",
-              "所有測試均已通過", "all green — shipping it"]
+              "All tests passed.", "all green — shipping it"]
     for k in range(10):  # claim-only run: self_reported rides, verdict N/O
         add([run_started(), msg("implement small tweak"),
              art("argus/tweak%d.py" % k, summary="edited"),

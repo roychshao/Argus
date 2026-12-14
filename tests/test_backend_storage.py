@@ -113,7 +113,7 @@ def test_raw_duplicate_comparison_is_payload_only(store):
     # Task 3 review fix (controller ruling): received_at is an ingestion-side
     # stamp, not event content. Same event_id, byte-identical payload,
     # DIFFERENT received_at -> duplicate (never id-conflict), and the stored
-    # row keeps the FIRST received_at verbatim (先到為事實, no rewrite).
+    # row keeps the FIRST received_at verbatim (first-arrival-is-fact, no rewrite).
     rec = raw_record()
     assert store.write_raw(rec) == ("accepted", None)
     restamped = {**rec, "received_at": "2027-06-01T12:34:56Z"}
@@ -397,7 +397,7 @@ def _unlocked_connection_lines(source, owner, lock_attr):
 
 
 def test_storage_module_has_zero_unlocked_connection_uses():
-    """Review Focus 2 (grep 比對，不留旁路): every self._con statement in
+    """Review Focus 2 (grep cross-check, no bypass left): every self._con statement in
     storage.py sits inside a `with self._lock:` block — reads included.
     Only __init__ (connect + PRAGMAs, single-threaded construction) is
     exempt. Structural mutation guard for the T1 fix."""
@@ -600,9 +600,9 @@ def test_concurrent_list_runs_bounded_during_import_scale_raw_scan(store):
             ev = canonical_event(new_event_id(), run_id=f"t2-run-{r}", seq=s,
                                  occurred_at=f"2026-11-0{r + 1}T00:00:0{s}Z")
             store.put_canonical(ev)
-    # v0.0.12 Task 4 全遮: the list shows only BOUND runs — bind the
+    # v0.0.12 Task 4 full-mask: the list shows only BOUND runs — bind the
     # seeded runs so the measured read below exercises the real
-    # multi-read path with non-empty items (全遮 must not silence this
+    # multi-read path with non-empty items (full-mask must not silence this
     # concurrency read test).
     for r in range(5):
         store.record_profile_binding(f"t2-run-{r}", "t2-prof")

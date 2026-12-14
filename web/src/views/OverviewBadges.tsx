@@ -1,5 +1,5 @@
-// OverviewBadges — 12/12 全砍 REWRITE: the compact badge strip under the
-// Run Overview. 12/12 全砍后的 badge set is the FACT-only trio:
+// OverviewBadges — 12/12 full-cut REWRITE: the compact badge strip under the
+// Run Overview. The post-full-cut badge set is the FACT-only trio:
 //   * status   — the run's fold status (dual-coded, shared StatusChip);
 //   * tasks    — the fact-gated wire projection observed / not observed
 //                (stated absence, never a 0-claim);

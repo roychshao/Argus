@@ -1,4 +1,4 @@
-// TaskHierarchy.test.ts — 12/12 全砍 REWRITE: the fact-gated task face.
+// TaskHierarchy.test.ts — 12/12 full-cut REWRITE: the fact-gated task face.
 // The component now consumes the WIRE projection (TaskProjection)
 // directly — the old tasksModel derivation layer (evidence-grammar /
 // recognition keyed) is CUT. Pins: roots/children grouping rides the
@@ -100,7 +100,7 @@ describe("TaskHierarchy — the wire projection renders verbatim", () => {
   });
 });
 
-describe("TaskHierarchy — structural no-identification law (12/12 全砍)", () => {
+describe("TaskHierarchy — structural no-identification law (12/12 full-cut)", () => {
   const raw = fs.readFileSync(new URL("./TaskHierarchy.tsx", import.meta.url), "utf8");
   // the header comment NAMES the cut layer (tasksModel) as documentation;
   // the law is about shipped code — strip comments before scanning.

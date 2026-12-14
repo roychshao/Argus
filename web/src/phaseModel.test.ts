@@ -38,7 +38,7 @@ describe("observedPhases — the tasks-face derivation (pure)", () => {
 
   it("only stage_marker items join — a spawn title is goal prose", () => {
     const out = observedPhases(proj([
-      spawn("把子任務跑完整條交付流程"),
+      spawn("run the subtask through the whole delivery pipeline"),
       marker("design", "done", "w1"),
     ]));
     expect(out).toEqual([{ phase: "design", status: "done" }]);

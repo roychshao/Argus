@@ -5,12 +5,13 @@
 // Honesty rules baked in (Global Constraints / audit E):
 //  * Status is color + TEXT dual-coded: statusTone picks the dot hue,
 //    statusLabel carries the word — never color-only.
-//  * No new API fields: the registry entry is the sole input. '本 instance
+//  * No new API fields: the registry entry is the sole input. 'this-instance
 //    datasets' comes from dataset_ids cached on the entry by a SUCCESSFUL
 //    ping (registry.pingAndMark); never pinged -> honest Not available,
 //    empty list -> a DIFFERENT honest message (a fact, not a missing value).
-//  * 最近接收時間 is ALWAYS 「Not available（API 未提供）」— no endpoint
-//    exposes a per-datasource last-received timestamp (Review Focus 5).
+//  * last-received time is ALWAYS "Not available — the API exposes no
+//    last-received field" — no endpoint exposes a per-datasource
+//    last-received timestamp (Review Focus 5).
 //  * Non-http entries stay observable: the registry (audit E) already
 //    keeps them pinned offline with a reason; this view CONSUMES
 //    connection_type verbatim instead of re-parsing storage.
@@ -42,9 +43,9 @@ export interface DatasourceViewModel {
   lastChecked: string | null;
   /** verbatim failure reason when present. */
   lastError: string | null;
-  /** the 「本 instance datasets: …」 value (ids joined, or honest text). */
+  /** the "this-instance datasets: …" value (ids joined, or honest text). */
   datasetsText: string;
-  /** 「最近接收時間」 value — structurally constant, never derived. */
+  /** "last-received time" value — structurally constant, never derived. */
   lastReceivedText: string;
 }
 

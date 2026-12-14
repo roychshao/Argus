@@ -292,7 +292,7 @@ body {
 
   /* <768px runs-table collapse: rows become labelled blocks — every column
      keeps its name via the data-label prefix, so nothing is hidden (spec §4
-     窄屏降級不藏功能). thead is visually hidden, not removed. */
+     "narrow-screen degradation hides no function" law). thead is visually hidden, not removed. */
   @media (max-width: 767px) {
     .runs-table,
     .runs-table thead,
@@ -680,7 +680,7 @@ body {
    * row = path label column + track column; the track's INNER box is
    * inset by the dot half-width so a dot at 0%/100% can never spill
    * horizontally (five-viewport geometry gate). Same-path dots ride ONE
-   * thin serial line (the 「關係」 visual). Touch floor: the dot button is
+   * thin serial line (the "relationship" visual). Touch floor: the dot button is
    * a --touch-min square hit area, the glyph sits centred inside it. */
   .al-row {
     display: grid;
@@ -720,7 +720,7 @@ body {
   .al-dot[aria-current="true"] { background-color: var(--color-surface-muted); }
   .al-glyph { width: 18px; height: 18px; display: block; }
   /* no usable run span (or an unplaceable dot): EVEN spacing — the view
-   * already labelled it 時間未提供; wrapping keeps narrow viewports dry. */
+   * already labelled it "time not provided"; wrapping keeps narrow viewports dry. */
   .al-inner-even {
     display: flex;
     align-items: center;
@@ -755,12 +755,14 @@ body {
 
 
 /* ---- v0.0.4.1 T1: wrap→truncate utilities (Roy typography ruling) ------- *
- * 識別詞（runtime id / methodology / session id / endpoint / chip 值）永不
- * mid-word 斷行：單行 + ellipsis，完整值由 title attr（run_id 另有
- * CopyButton）取得。狀態 dot 是截斷 span 的【外面】的兄弟，永遠不縮。
- * word-break / break-* 在識別詞容器上禁用；多行【內容】(payload/args/
- * goal excerpt/錯誤訊息) 仍照 v0.0.4 規則換行。min-width:0 內建，
- * 落進 flex/grid 鏈即可縮。用法見 docs/design-system.md §2。 */
+ * Identifier tokens (runtime id / methodology / session id / endpoint / chip
+ * values) never break mid-word: single line + ellipsis; the full value is
+ * obtained via the title attr (run_id also has a CopyButton). The status
+ * dot is a sibling OUTSIDE the truncated span, and never shrinks.
+ * word-break / break-* are disabled on identifier containers; multi-line
+ * CONTENT (payload/args/goal excerpt/error message) still wraps per the
+ * v0.0.4 rules. min-width:0 is built in — drop into a flex/grid chain and
+ * it shrinks. See docs/design-system.md §2 for usage. */
 @layer utilities {
   .truncate-1 {
     overflow: hidden;
@@ -768,9 +770,10 @@ body {
     white-space: nowrap;
     min-width: 0;
   }
-  /* run titles: 兩行上限 + ellipsis；必須配 title attr（完整值仍可取得）。
-     -webkit-box 給舊引擎、標準 line-clamp 給新 Chromium（探針實測
-     clamp 後 clientHeight = 2 行高）。 */
+  /* run titles: two-line cap + ellipsis; must be paired with a title attr
+     (full value still retrievable). -webkit-box for old engines, standard
+     line-clamp for new Chromium (probe-measured: after clamp,
+     clientHeight = 2 line-heights). */
   .clamp-2 {
     display: -webkit-box;
     -webkit-box-orient: vertical;
@@ -1699,7 +1702,7 @@ body {
     .th-tree-face { display: none; }
     .th-list-face { display: block; }
     /* narrow panes: the list table stacks into labelled blocks — the same
-       窄屏降級不藏功能 law the runs table ships (column names survive via
+       "narrow-screen degradation hides no function" law the runs table ships (column names survive via
        data-label, thead is visually hidden, never removed). */
     .th-table,
     .th-table thead,
@@ -1736,14 +1739,14 @@ body {
 }
 
 @layer components {
-  /* v0.0.10 M5 (owner 12/07 「要」) — section anchor chips: the single-row
+  /* v0.0.10 M5 (owner 12/07: "want it") — section anchor chips: the single-row
      strip directly under Run Overview. WRAPS to multiple lines on narrow
      panes (flex-wrap, never a horizontal scroll — overflow-0 law @390/360);
      buttons ride the --touch-min floor like every other control; chips
      stay one line each (truncate-1 never needed — labels are short EN
      zone names). Static class literals — Tailwind content-scan purge-safe
      (V2 lesson). */
-  /* the Raw Events fold toggle (Roy 12/12: 預測fold起來) — a compact
+  /* the Raw Events fold toggle (Roy 12/12: "fold up the prediction") — a compact
      control in the section header; the fact stream is the SECONDARY
      tier, folded by default. */
   .rd-fold-btn {
@@ -1857,7 +1860,7 @@ body {
 }
 
 /* ---- v0.0.13 graph face: the DAG carrier as a real GRAPH (Roy
-   12/12: 「做成一個graph」). Nodes = boxes positioned by longest-path
+   12/12: "make it a graph"). Nodes = boxes positioned by longest-path
    level; edges = SVG arrows (the dependency structure SEEN). Colors
    ONLY through tokens.css vars (hex-zero guard). */
 
@@ -1869,7 +1872,7 @@ body {
 }
 
 /* node box: surface fill, neutral border by default — the STATUS rides
-   the dot + word, not a loud border (Roy: 不要讓虛線框成為主要視覺特徵).
+   the dot + word, not a loud border (Roy: do not let the dashed border become the main visual feature).
    A subtle status tint is allowed; unobserved stays quiet-solid. */
 .wf-node-box {
   fill: var(--color-surface);
@@ -1885,7 +1888,7 @@ body {
   stroke-opacity: 0.9;
 }
 /* current node: the clearest highlight — heavier accent ring + glow
-   (「當前做到哪裡」 must jump out at a glance) */
+   ("where we are now" must jump out at a glance) */
 .wf-node-current .wf-node-box {
   stroke: var(--color-accent);
   stroke-opacity: 1;
@@ -1907,7 +1910,7 @@ body {
   stroke: var(--color-ink-soft);
   stroke-width: 1.5;
 }
-/* SHAPE channel (Roy: 不要只依靠顏色區分狀態): failed rides an X mark,
+/* SHAPE channel (Roy: do not rely on color alone to distinguish status): failed rides an X mark,
    running rides an outer ring — distinct glyphs, not just a hue swap.
    The X is painted in the canvas color so it reads on the filled dot. */
 .wf-node-dot-mark {
@@ -1923,7 +1926,7 @@ body {
   stroke-opacity: 0.7;
 }
 
-/* PASS / FAIL edge labels (Roy: PASS/FAIL 應標示在對應的連線附近).
+/* PASS / FAIL edge labels (Roy: PASS/FAIL should be labeled near the corresponding edge).
    Subdued success / warning hues — they annotate the edge, never shout. */
 .wf-edge-label {
   font-size: 10px;
@@ -1936,7 +1939,7 @@ body {
   stroke-linejoin: round;
 }
 .wf-edge-label-pass { fill: var(--color-success); }
-.wf-edge-label-fail { fill: var(--color-error); }  /* Roy 12/14: Fail要用紅色 */
+.wf-edge-label-fail { fill: var(--color-error); }  /* Roy 12/14: Fail must use red */
 
 /* node text */
 .wf-node-label {
@@ -2056,7 +2059,7 @@ body {
 
 /* the expansion panel (under the workflow section): a quiet reading
    face — the .card recipe's surface + hairline border, NO status hue
-   (the panel answers「誰做的」, it is not a status claim). The inner
+   (the panel answers "who did it", it is not a status claim). The inner
    diagram caps at a compact width (design §5: compact) — the SAME
    carrier CSS renders it; the cap keeps it from stretching past the
    run-level face on wide panes. */
@@ -2104,7 +2107,7 @@ body {
   max-width: 560px;
 }
 
-/* ---- Task 6 anchor fix (Roy 12/13: 「按了上面的w之後就應該從那個節點展開」).
+/* ---- Task 6 anchor fix (Roy 12/13: "after clicking the w above, it should expand from that node").
    The chip-node expansion must unfold FROM the node it was opened from,
    not drop as a detached full-width card below the whole graph. The
    workflow face is wrapped in a position:relative scope; the panel is

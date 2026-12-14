@@ -1,7 +1,7 @@
 /**
  * Theme Registry - Export all themes
  * 
- * 每个主题都有完整的 134 字段颜色配置
+ * Every theme has a complete 134-field color configuration
  */
 
 export { gruvboxDark } from './gruvbox-dark';
@@ -30,7 +30,7 @@ import { oneDark } from './one-dark';
 import type { ThemeConfig } from '../themes-new';
 
 /**
- * 所有主题的注册表
+ * Registry of all themes
  */
 export const themes: Record<string, ThemeConfig> = {
   'gruvbox-dark': gruvboxDark,
@@ -47,14 +47,14 @@ export const themes: Record<string, ThemeConfig> = {
 };
 
 /**
- * 获取所有可用的主题名称
+ * Get all available theme names
  */
 export function getThemeNames(): string[] {
   return Object.keys(themes);
 }
 
 /**
- * 获取主题配置
+ * Get theme configuration
  */
 export function getTheme(name: string): ThemeConfig | undefined {
   return themes[name];

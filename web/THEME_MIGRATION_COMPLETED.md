@@ -1,92 +1,92 @@
 # Theme System Migration - COMPLETED ✅
 
-## 完成状态
+## Completion status
 
-Roy 选择 Option B：使用新的 themes-new.ts（134 个字段的完整接口），为所有 9 个主题重新实现完整的颜色配置。
+Roy chose Option B: use the new themes-new.ts (the complete interface with 134 fields) and re-implement the complete color configuration for all 9 themes.
 
-### ✅ 已完成
+### ✅ Completed
 
-**新接口定义**
-- `themes-new.ts`: 134 个字段的完整 ThemeConfig 接口
-  - 5 层背景（canvas → surface → surfaceMuted → surfaceRaised → surfaceOverlay）
-  - 4 层文字（ink → inkSoft → inkMuted → inkDisabled）
-  - 4 层边框（border → borderSubtle → borderStrong → borderFocus）
-  - 完整的状态颜色（每个状态三件套：primary/soft/border）
-  - 组件特定颜色（按钮、卡片、输入框、表格、badge）
-  - 交互状态完整（hover/active/focus）
-  - 阴影和覆盖层
+**New interface definition**
+- `themes-new.ts`: the complete ThemeConfig interface with 134 fields
+  - 5 background layers (canvas → surface → surfaceMuted → surfaceRaised → surfaceOverlay)
+  - 4 text layers (ink → inkSoft → inkMuted → inkDisabled)
+  - 4 border layers (border → borderSubtle → borderStrong → borderFocus)
+  - Complete status colors (a trio per status: primary/soft/border)
+  - Component-specific colors (buttons, cards, inputs, tables, badges)
+  - Complete interactive states (hover/active/focus)
+  - Shadows and overlays
 
-**9 个主题完整实现**
-1. ✅ `gruvbox-dark.ts` - Gruvbox 橙色主色
-2. ✅ `tokyo-night.ts` - Tokyo Night 蓝色主色
-3. ✅ `nord.ts` - Nord 蓝绿色主色
-4. ✅ `everforest.ts` - Everforest 绿色主色
-5. ✅ `kanagawa.ts` - Kanagawa 蓝色主色
-6. ✅ `solarized-osaka.ts` - Solarized cyan/teal 主色
-7. ✅ `monokai-pro.ts` - Monokai 黄色主色
-8. ✅ `dracula.ts` - Dracula 紫色主色
-9. ✅ `one-dark.ts` - One Dark 蓝色主色
+**Complete implementation of the 9 themes**
+1. ✅ `gruvbox-dark.ts` - Gruvbox orange primary
+2. ✅ `tokyo-night.ts` - Tokyo Night blue primary
+3. ✅ `nord.ts` - Nord teal primary
+4. ✅ `everforest.ts` - Everforest green primary
+5. ✅ `kanagawa.ts` - Kanagawa blue primary
+6. ✅ `solarized-osaka.ts` - Solarized cyan/teal primary
+7. ✅ `monokai-pro.ts` - Monokai yellow primary
+8. ✅ `dracula.ts` - Dracula purple primary
+9. ✅ `one-dark.ts` - One Dark blue primary
 
-**导出文件**
-- ✅ `themes/index.ts` - 导出所有主题和注册表
+**Export file**
+- ✅ `themes/index.ts` - exports all themes and the registry
 
-**文档**
-- ✅ `THEME_COLOR_GUIDE.md` - 每个颜色的明确用途
-- ✅ `THEME_REDESIGN_SUMMARY.md` - 重新设计摘要
-- ✅ `THEME_MIGRATION_PLAN.md` - 迁移计划
-- ✅ `THEME_STATUS.md` - 当前状态
+**Docs**
+- ✅ `THEME_COLOR_GUIDE.md` - the clear purpose of every color
+- ✅ `THEME_REDESIGN_SUMMARY.md` - redesign summary
+- ✅ `THEME_MIGRATION_PLAN.md` - migration plan
+- ✅ `THEME_STATUS.md` - current status
 
-### 📊 统计
+### 📊 Statistics
 
-- **总字段数**: 134 个/主题 × 9 主题 = 1,206 个颜色值
-- **代码行数**: 每个主题约 200 行，总计 ~1,800 行
-- **Build 状态**: ✅ 成功
+- **Total fields**: 134 per theme x 9 themes = 1,206 color values
+- **Lines of code**: ~200 lines per theme, ~1,800 lines total
+- **Build status**: ✅ success
 
-### 🎯 下一步
+### 🎯 Next steps
 
-1. **更新现有的 themes.ts** - 使用新的主题系统
-2. **更新 CSS** - 确保使用新的 CSS variables
-3. **测试所有主题** - 截图每个主题的视觉效果
-4. **更新 ThemeSettings 组件** - 使用新的主题注册表
+1. **Update the existing themes.ts** - use the new theme system
+2. **Update the CSS** - make sure the new CSS variables are used
+3. **Test all themes** - screenshot the visual appearance of each theme
+4. **Update the ThemeSettings component** - use the new theme registry
 
-### 📝 使用方式
+### 📝 Usage
 
 ```typescript
-// 导入主题
+// import themes
 import { themes, getTheme } from './themes';
 
-// 应用主题
+// apply a theme
 import { applyTheme } from './themes-new';
 applyTheme('tokyo-night');
 
-// 获取所有主题名称
+// get all theme names
 import { getThemeNames } from './themes';
 const names = getThemeNames(); // ['gruvbox-dark', 'tokyo-night', ...]
 ```
 
-## 颜色系统设计原则
+## Color system design principles
 
-### 1. 层次分明
-- 背景：从 canvas（最底）到 surfaceOverlay（最高）
-- 文字：从 ink（主要）到 inkDisabled（禁用）
-- 边框：从 borderSubtle（细）到 borderStrong（粗）
+### 1. Clear hierarchy
+- Background: from canvas (bottom) to surfaceOverlay (top)
+- Text: from ink (primary) to inkDisabled (disabled)
+- Borders: from borderSubtle (thin) to borderStrong (heavy)
 
-### 2. 状态完整
-每个状态都有三件套：
-- **primary**: 状态主色（badge、icon）
-- **soft**: 状态背景（badge bg、alert bg）
-- **border**: 状态边框（alert border）
+### 2. Complete states
+Every status has a trio:
+- **primary**: the status main color (badge, icon)
+- **soft**: the status background (badge bg, alert bg)
+- **border**: the status border (alert border)
 
-### 3. 组件特定
-- 按钮：primary、secondary、ghost（各带 hover）
-- 卡片：bg、border、hover
-- 输入框：bg、border、focus、placeholder
-- 表格：header、row hover、row selected
+### 3. Component-specific
+- Buttons: primary, secondary, ghost (each with hover)
+- Cards: bg, border, hover
+- Inputs: bg, border, focus, placeholder
+- Tables: header, row hover, row selected
 
-### 4. 交互状态
-- 所有可交互元素都有 hover、active、focus 状态
-- Sidebar 有 itemHover 和 itemActive
+### 4. Interactive states
+- All interactive elements have hover, active, focus states
+- The Sidebar has itemHover and itemActive
 
-### 5. 可访问性
-- 确保文字和背景的对比度足够
-- 每个颜色都有明确的用途说明
+### 5. Accessibility
+- Ensure enough contrast between text and background
+- Every color has a clear usage description

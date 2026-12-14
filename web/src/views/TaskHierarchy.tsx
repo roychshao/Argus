@@ -1,4 +1,4 @@
-// TaskHierarchy — 12/12 全砍 REWRITE: the fact-gated TASK face, driven
+// TaskHierarchy — 12/12 full-cut REWRITE: the fact-gated TASK face, driven
 // by the WIRE projection alone (detail.tasks — argus/tasks.py, pure
 // fact derivation). The old tasksModel derivation layer (which keyed
 // on the evidence grammar / recognition faces) is CUT; this component
@@ -6,7 +6,7 @@
 //   * the tree: roots (no parent_ref) with their contained children
 //     (containment_edges), each node showing task_id / source_kind /
 //     status word / evidence count — the count is the fact, the rows
-//     are the drill (folded by default, 缺 != 0);
+//     are the drill (folded by default, absent != 0);
 //   * anomalies: the wire's data-quality rows verbatim (type + task_ids
 //     + detail) — never re-judged here;
 //   * NO methodology/fingerprint/evidence-grammar branch exists: the

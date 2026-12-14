@@ -1,13 +1,16 @@
-// wfTerms — 12/12 全砍搬運站：K5 三個 carrier 與 uiProjector 所需的
-// 純渲染詞彙（原住 stepsModel.ts 已隨舊渲染邏輯全砍）。純常數＋純
-// 函式，零 I/O、零 React。
+// wfTerms — the 12/12 full-cut relay station: the pure-rendering vocabulary
+// the K5 three carriers and uiProjector need (the former resident
+// stepsModel.ts was full-cut along with the old rendering logic). Pure
+// constants + pure functions, zero I/O, zero React.
 //
-// Wording law (§2:84)：宣告面缺席渲染 `Unspecified` —  never 無/blank，
-// 且永不借用 `Not observed`（那是觀測面的詞，兩词永不混用）。
+// Wording law (§2:84): the declaration face renders `Unspecified` when
+// absent — never a CJK "none"/blank, and never borrows `Not observed` (that
+// is the observation plane's word; the two words never mix).
 
-/** 預留描述者群組標籤 — 前端字面群組的遷移目的地是 profile 宣告邊
- *  （wire `steps.reserved_groups`，K5 §4c）；这里只是 projector 的
- *  documented fallback（wire 未宣告時），永不作為來源。 */
+/** Reserved describer-group labels — the migration destination for the
+ *  frontend literal groups is the profile declaration edge (wire
+ *  `steps.reserved_groups`, K5 §4c); here it is only the projector's
+ *  documented fallback (when the wire declares none), never a source. */
 export const BOOTSTRAP_GROUP = "bootstrap";
 export const META_GROUP = "meta";
 

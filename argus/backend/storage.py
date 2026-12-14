@@ -1,6 +1,6 @@
 """SQLite persistence for the v0.0.3 standalone backend (blade 2).
 
-Append-friendly event stores in one WAL database (design spec §架構):
+Append-friendly event stores in one WAL database (design spec §Architecture):
 
     raw            RawEvent Store — permanent, append-only (storage-policy §1, §4)
     canonical      Canonical Store — derived, rebuildable from raw (§3)
@@ -25,11 +25,11 @@ json.dumps(..., sort_keys=True, separators=(",", ":")).  bytes values
 never dropped.
 
 On the raw plane, "content" is the payload JSON ONLY (contract phrase:
-同 id、同內容 — 內容 = payload). received_at is an ingestion-side stamp,
+same id, same content — content = payload). received_at is an ingestion-side stamp,
 not event content, so it is excluded from the duplicate/id-conflict
 comparison (Task 3 review fix, controller ruling): a re-submit of an
 identical payload under a different received_at is a duplicate, and the
-stored row keeps its FIRST-arrival received_at verbatim (先到為事實).
+stored row keeps its FIRST-arrival received_at verbatim (first-arrival-is-fact).
 dataset_id is already carried in the raw_id key itself; runtime/native_id
 ride along as honest first-arrival metadata, never rewritten.
 

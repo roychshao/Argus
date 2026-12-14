@@ -1,200 +1,235 @@
-# Argus Semantic Pipeline — 解釋記錄 / 證據 / revision 鏈（v0.0.2.1 刀1）
+# Argus Semantic Pipeline — Interpretation Records / Evidence / revision chain (v0.0.2.1 Knife 1)
 
-> 基準文件：`contracts/argus.openapi.yaml`（`CanonicalEvent`、`EventSource.raw_ref`、
-> `InterpretationRecord`/`InterpretationResponse`）、`contracts/storage-policy.md`
-> （§1 raw↔canonical 同 UUID 配對、§3 derived 定位）、`contracts/reliability-spec.md`
-> （§Idempotency 的重算等價性前提）；決策依據：`docs/adr/0001-interpretation-layer-separation.md`、
-> `docs/adr/0002-deterministic-methodology-resolution.md`、`docs/adr/0003-open-methodology-field-and-taxonomy-placement.md`。
-> 本檔是解釋管線（Detection / Resolution / 解釋記錄 / revision / dev_activity / declared 通道）
-> 條文的**唯一權威**——別檔只引用本檔章節錨（§Record、§Evidence、§Resolution、§Full-Text、
-> §Declared、§Revision、§Dev-Activity、§Store），不另立條款。
-> spec-only：實作歸 v0.0.3（ROADMAP v3；本刀零程式碼）。
+> Reference documents: `contracts/argus.openapi.yaml` (`CanonicalEvent`, `EventSource.raw_ref`,
+> `InterpretationRecord`/`InterpretationResponse`), `contracts/storage-policy.md`
+> (§1 raw↔canonical same-UUID pairing, §3 derived positioning), `contracts/reliability-spec.md`
+> (§Idempotency's recomputation-equivalence premise); decision basis:
+> `docs/adr/0001-interpretation-layer-separation.md`,
+> `docs/adr/0002-deterministic-methodology-resolution.md`,
+> `docs/adr/0003-open-methodology-field-and-taxonomy-placement.md`.
+> This file is the **sole authority** for the interpretation-pipeline (Detection / Resolution /
+> interpretation records / revision / dev_activity / declared channel) clauses — other files
+> only cite this file's section anchors (§Record, §Evidence, §Resolution, §Full-Text,
+> §Declared, §Revision, §Dev-Activity, §Store), and establish no separate clauses.
+> spec-only: implementation belongs to v0.0.3 (ROADMAP v3; this knife carries zero code).
 
-## 1. §Record — 解釋記錄的欄位表
+## 1. §Record — the interpretation-record field table
 
-Interpretation Store 的每條記錄 **MUST** 恰好帶下列欄位（ADR-0001 欄位表，v0.0.2.1
-定稿其持久形態）：
+Each record in the Interpretation Store **MUST** carry exactly the following fields
+(ADR-0001 field table, v0.0.2.1 finalizes its persistent form):
 
-| 欄 | 語義 |
+| Field | Semantics |
 |---|---|
-| `interpretation_id` | 記錄主鍵——UUIDv7（`argus/events.py::new_event_id()` 同款佈局，reliability-spec §ID） |
-| `run_id` | 被解釋的 run |
-| `methodology` | adapter id 或 `null`（→ 投影為 `unrecognized`） |
-| `dev_activity` | `boolean \| null`——本 run 是否觀察到開發活動（§Dev-Activity 的定義） |
-| `evidence[]` | `{type, ref, value}`——type ∈ `fingerprint \| declared`（ADR-0002）；ref 指回 canonical event 或宣告來源 |
-| `supersedes` | 上一版解釋記錄 id——辨識歷程鏈 |
-| `produced_by` | 產生本記錄的 component（normalizer / adapter / user-declaration） |
-| `created_at` | UTC wall clock，記錄產生的時刻 |
+| `interpretation_id` | record primary key — UUIDv7 (same layout as `argus/events.py::new_event_id()`, reliability-spec §ID) |
+| `run_id` | the interpreted run |
+| `methodology` | adapter id or `null` (→ projected as `unrecognized`) |
+| `dev_activity` | `boolean \| null` — whether this run is observed to have development activity (the §Dev-Activity definition) |
+| `evidence[]` | `{type, ref, value}` — type ∈ `fingerprint \| declared` (ADR-0002); ref points back to a canonical event or a declaration source |
+| `supersedes` | the previous interpretation-record id — the identification-history chain |
+| `produced_by` | the component that produced this record (normalizer / adapter / user-declaration) |
+| `created_at` | UTC wall clock, the moment the record was produced |
 
-- 解釋記錄 **MUST NOT** 帶表外欄位（`additionalProperties: false`，openapi
-  `InterpretationRecord`）。
-- 解釋記錄是**衍生物**：可從 canonical（必要時經 `raw_ref` 取全文，§Full-Text）重算，
-  與 Canonical Store 同享 storage-policy §4 的「可回收、可重建」定位（ADR-0001 規則 2）。
-- CanonicalEvent 事實流 **MUST** 保持零解釋內涵：事件欄位與枚舉 **MUST NOT** 新增
-  方法論專有名詞（ADR-0001 規則 1）。
+- Interpretation records **MUST NOT** carry fields outside the table
+  (`additionalProperties: false`, openapi `InterpretationRecord`).
+- Interpretation records are **derivative artifacts**: recomputable from canonical (when
+  necessary via `raw_ref` for full text, §Full-Text), sharing the Canonical Store's
+  storage-policy §4 "reclaimable, reconstructible" positioning (ADR-0001 rule 2).
+- The CanonicalEvent fact stream **MUST** stay at zero interpretation content: event
+  fields and enums **MUST NOT** add methodology proper nouns (ADR-0001 rule 1).
 
-## 2. §Evidence — 證據只有兩種型別
+## 2. §Evidence — evidence has exactly two types
 
-一個 run 被標定方法論，**MUST** 只有以下兩種決定性證據（ADR-0002 裁決 1），每條
-`evidence[]` 條目為 `{type, ref, value}`：
+A run being tagged with a methodology **MUST** rest on only the following two decisive
+evidence types (ADR-0002 ruling 1), each `evidence[]` entry being `{type, ref, value}`:
 
-| type | ref | value | 語義 |
+| type | ref | value | Semantics |
 |---|---|---|---|
-| `fingerprint` | 命中所在的 canonical `event_id` | 命中的 marker 字串 | adapter 自訂的決定性標記；目前指紋表唯一條目 `superpowers`，regex `superpowers:[A-Za-z0-9][A-Za-z0-9._-]*`（與 `argus/adapters/superpowers.py` 同字串） |
-| `declared` | `config://declared` | 使用者宣告的方法論名 | integrator 設定層的宣告（§Declared） |
+| `fingerprint` | the canonical `event_id` where the hit sits | the matched marker string | the adapter's custom decisive marker; currently the fingerprint table's only entry `superpowers`, regex `superpowers:[A-Za-z0-9][A-Za-z0-9._-]*` (same string as `argus/adapters/superpowers.py`) |
+| `declared` | `config://declared` | the methodology name the user declared | a declaration at the integrator configuration layer (§Declared) |
 
-- **MUST NOT** 實作任何 confidence 分數——規則加分制與統計模型皆排除（ADR-0002 裁決 3）：
-  解釋記錄只帶證據類型與出處，「有幾分像」不是 Argus 該發明的語義。
-- 證據 **MUST** 支持 Workflow Resolution（身分辨識），**MUST NOT** 構成任何 compliance
-  判定（ADR-0002 裁決 5）；「載入/宣告 skill」≠「遵循該方法論」。
+- **MUST NOT** implement any confidence score — rule-point systems and statistical models
+  are both excluded (ADR-0002 ruling 3): an interpretation record carries only evidence
+  type and provenance; "how much it looks like" is not a semantics Argus should invent.
+- Evidence **MUST** support Workflow Resolution (identity identification), **MUST NOT**
+  constitute any compliance verdict (ADR-0002 ruling 5); "loading/declaring a skill" ≠
+  "following that methodology".
 
-## 3. §Resolution — 投影值域與無命中語義
+## 3. §Resolution — projection value domain and no-hit semantics
 
-- `methodology` 投影欄為**開放字串**（ADR-0003 裁決 1）：值域＝已註冊 adapter id ∪
-  `unrecognized`；既有兩個值語義不變（向後相容，僅放寬不收緊）。
-- 全部證據 miss → 單一值 **`unrecognized`**（單一名詞，不另設 `custom`——ADR-0002 裁決 2）。
-- 宣告了本安裝無 adapter 對應的方法論名：投影仍 **MUST** 為 `unrecognized`，但宣告值
-  與出處 **MUST** 完整保留在解釋記錄 `evidence[]`——資料不丟、不誤標。
-- `unrecognized` 的 run **MUST** 走一般 Run/Event 視圖（ROADMAP 原則 9）。
+- The `methodology` projection field is an **open string** (ADR-0003 ruling 1): value
+  domain = registered adapter ids ∪ `unrecognized`; the two existing values' semantics are
+  unchanged (backward compatible, only relaxed never tightened).
+- All evidence miss → single value **`unrecognized`** (a single noun, no separate `custom`
+  — ADR-0002 ruling 2).
+- Declaring a methodology name with no adapter correspondence in this install: the
+  projection still **MUST** be `unrecognized`, but the declared value and provenance
+  **MUST** be fully preserved in the interpretation record's `evidence[]` — data is not
+  dropped, not mislabeled.
+- An `unrecognized` run **MUST** go through the general Run/Event view (ROADMAP principle
+  9).
 
-## 4. §Full-Text — 判測不得只依賴截斷文字
+## 4. §Full-Text — detection must not rely on truncated text alone
 
-- fingerprint 匹配 **MUST** 能取得完整文字：經 canonical 事件 `source.raw_ref` 回查
-  raw store（storage-policy §1 的一跳直達）。
-- fingerprint 掃描 **MUST NOT** 只依賴 canonical 側截斷 excerpt——現行 goal 500 字元
-  截斷（`argus/runtimes/hermes.py:470`，integration-contract §4 已登記）為已知誤判源：
-  marker 落在第 500 字元之後即錯標 `unrecognized`。實作修正列 v0.0.3（同一欠帳）。
-- raw 側 **MUST NOT** 有任何承載於 canonical excerpt 的替代判測捷徑：能回答「為何這般
-  判定」的只有 raw 全文與證據條目。
+- fingerprint matching **MUST** be able to obtain the full text: via the canonical event's
+  `source.raw_ref` looking back into the raw store (storage-policy §1's one-hop direct
+  reach).
+- fingerprint scanning **MUST NOT** rely only on the canonical-side truncated excerpt —
+  the current goal 500-character truncation (`argus/runtimes/hermes.py:470`, registered in
+  integration-contract §4) is a known misjudgment source: a marker landing past the 500th
+  character is mislabeled `unrecognized`. The implementation fix is listed for v0.0.3
+  (same debt).
+- The raw side **MUST NOT** have any alternative detection shortcut carried by the
+  canonical excerpt: only the raw full text and the evidence entries can answer "why this
+  verdict".
 
-## 5. §Declared — 宣告通道
+## 5. §Declared — the declaration channel
 
-- 宣告通道為 `$ARGUS_DATA/declared.toml`，語法（TOML，stdlib `tomllib` 可讀）：
+- The declaration channel is `$ARGUS_DATA/declared.toml`, syntax (TOML, readable by
+  stdlib `tomllib`):
 
   ```toml
   [runtime]
-  hermes = "superpowers"        # 鍵 = runtime id，值 = 方法論名
+  hermes = "superpowers"        # key = runtime id, value = methodology name
 
   [dataset]
-  "<dataset_id>" = "superpowers" # 鍵 = storage-policy §2 的 dataset_id，值 = 方法論名
+  "<dataset_id>" = "superpowers" # key = the dataset_id of storage-policy §2, value = methodology name
   ```
 
-- 段 `[runtime]` / `[dataset]`，值一律為方法論名字串；`[dataset]` 命中 **MUST** 優先於
-  `[runtime]`（較精確的宣告覆蓋較广的宣告）。
-- 一個 run 對應到 `[dataset]` 鍵的方式：取其 raw／canonical 列所帶的 `dataset_id`
-  （canonical 經 `source.raw_ref` 配對，storage-policy §1/§2）。
-- 缺檔／缺段 = 無宣告（空集合），**MUST NOT** 因缺檔報錯——宣告是可選增強，不是前提。
-- 命中宣告時 **MUST** 產出 evidence `{type: "declared", ref: "config://declared", value: <name>}`
-  （§Evidence 表）。
+- Sections `[runtime]` / `[dataset]`, values are always methodology-name strings; a
+  `[dataset]` hit **MUST** take precedence over `[runtime]` (a more precise declaration
+  overrides a broader declaration).
+- How a run maps to a `[dataset]` key: take the `dataset_id` carried by its raw/canonical
+  rows (canonical paired via `source.raw_ref`, storage-policy §1/§2).
+- Missing file/missing section = no declaration (empty set), **MUST NOT** error because of
+  a missing file — a declaration is an optional enhancement, not a prerequisite.
+- On a declaration hit **MUST** produce evidence
+  `{type: "declared", ref: "config://declared", value: <name>}` (§Evidence table).
 
-## 6. §Revision — 改判只 append，永不原地改
+## 6. §Revision — a re-judgment only appends, never rewrites in place
 
-- 改判 **MUST** ＝ append 新記錄＋`supersedes` 指向上一版記錄 id，**MUST NOT** 原地覆蓋
-  （ADR-0001 規則 3）；首版記錄 `supersedes` 為 `null`。
-- 一個 `run_id` 的 `latest`（`supersedes` 鏈末端）**MUST** 恰好一條；全部歷史版本
-  **MUST** 可查（`GET /api/v1/runs/{run_id}/interpretation` 的 `{current, history}`，
-  `history` 依 `created_at` 升序）。
-- 重放整條事件流 **MUST** 可復現每一次判定及其依據——先判 `unrecognized`、後取得明確
-  證據改判，兩版本都在鏈上（ADR-0001 Context 的要求，v0.0.3 驗收同款）。
-- 冪等：以相同輸入重跑判測，若結果與 latest 記錄的 `methodology` 與 `dev_activity`
-  皆相同 → **MUST NOT** append（識別性重算不是改判）。
+- A re-judgment **MUST** = append a new record + `supersedes` pointing at the previous
+  record's id, **MUST NOT** overwrite in place (ADR-0001 rule 3); the first-version
+  record's `supersedes` is `null`.
+- A `run_id`'s `latest` (the `supersedes` chain's end) **MUST** be exactly one; all
+  historical versions **MUST** be queryable
+  (`GET /api/v1/runs/{run_id}/interpretation`'s `{current, history}`, `history` in
+  `created_at` ascending order).
+- Replaying the whole event stream **MUST** be able to reproduce every verdict and its
+  basis — first judging `unrecognized`, later obtaining clear evidence and re-judging,
+  both versions are on the chain (the ADR-0001 Context requirement, same v0.0.3
+  acceptance).
+- Idempotency: rerunning detection with the same input, if the result's `methodology` and
+  `dev_activity` are both identical to the latest record → **MUST NOT** append (an
+  identity recomputation is not a re-judgment).
 
-## 7. §Dev-Activity — 非開發 run 的標註
+## 7. §Dev-Activity — annotating non-development runs
 
-- 每條解釋記錄帶 `dev_activity: boolean | null`，語義：
+- Every interpretation record carries `dev_activity: boolean | null`, semantics:
 
-  | 條件 | 值 | 呈現 |
+  | Condition | Value | Presentation |
   |---|---|---|
-  | activity_index 有 ≥1 個非 UNKNOWN 活動（`category ≠ UNKNOWN`） | `true` | 如常 |
-  | activity_index 有列但全為 UNKNOWN | `false` | UI 標「未觀察到開發活動」 |
-  | activity_index 無任何列（資料不足） | `null` | 不標（缺席不造值，鐵律 2） |
+  | activity_index has ≥1 non-UNKNOWN activity (`category ≠ UNKNOWN`) | `true` | as usual |
+  | activity_index has rows but all UNKNOWN | `false` | UI labels "no development activity observed" |
+  | activity_index has no rows at all (insufficient data) | `null` | no label (absence creates no value, iron law 2) |
 
-- `dev_activity` 在 `RunSummary` / `RunDetail` 為 **optional 新增欄**——已存回應可無此欄，
-  消費者 **MUST** 容忍缺席。
-- 標註是呈現資訊不是分類判定：非開發 run **MUST** 照常顯示，資料不消失、不誤分類
-  （ADR-0002 Consequences，Roy 裁示）。活動詞表與索引條目 shape 見
-  `contracts/activity-taxonomy.md`。
+- `dev_activity` is an **optional added field** in `RunSummary` / `RunDetail` — an existing
+  response may lack this field, consumers **MUST** tolerate absence.
+- The annotation is presentation information, not a classification verdict: a
+  non-development run **MUST** still display as usual, data does not disappear, no
+  misclassification (ADR-0002 Consequences, Roy's ruling). For the activity vocabulary and
+  index-entry shape see `contracts/activity-taxonomy.md`.
 
-## 8. §Store — Interpretation Store 的定位
+## 8. §Store — the Interpretation Store's positioning
 
-- v0.0.3 backend 儲存 **MUST** 將 Interpretation Store 與 Canonical Store 分離存放
-  （ADR-0001 Decision），條目即 §Record 的欄位表。
-- 方法論注入的階段邊界 **MUST** 由解釋記錄承載，**MUST NOT** 寫回事實流——
-  `stage_marker` kind 僅供來源/runtime 明確發出的事實性階段邊界使用
-  （ADR-0003 裁決 2；openapi `StageMarkerPayload` description 同調）。
-- adapter 職責 **MUST** 收窄為「canonical events（必要時經 raw 全文）→ 解釋記錄」的純函數；
-  **MUST NOT** 回寫事實流事件或 run 欄位（ADR-0001 規則 4）。
-- 契約版本協商：消費端投遞/解讀前 **MUST** 先讀 `GET /api/v1/instance` 的
-  `capabilities`，依 `contract_version` 決定行為（ADR-0004 裁決 2）。
+- The v0.0.3 backend storage **MUST** store the Interpretation Store separately from the
+  Canonical Store (ADR-0001 Decision), entries are exactly the §Record field table.
+- The methodology-injection phase boundary **MUST** be carried by interpretation records,
+  **MUST NOT** be written back to the fact stream — the `stage_marker` kind is only for
+  factual phase boundaries explicitly emitted by the source/runtime (ADR-0003 ruling 2;
+  openapi `StageMarkerPayload` description in tune).
+- The adapter's duty **MUST** be narrowed to a pure function of "canonical events (when
+  necessary via raw full text) → interpretation record"; **MUST NOT** write back
+  fact-stream events or run fields (ADR-0001 rule 4).
+- Contract version negotiation: the consumer side **MUST** first read
+  `GET /api/v1/instance`'s `capabilities` before delivering/interpreting, deciding
+  behavior by `contract_version` (ADR-0004 ruling 2).
 
-## 9. 交叉引用點
+## 9. Cross-reference points
 
-| 文件 / 位置 | 引用本檔章節 |
+| Document / location | Cites this file's section |
 |---|---|
 | openapi `InterpretationRecord` description | §Record |
-| openapi `RunSummary.methodology` / `RunDetail.methodology`（開放字串） | §Resolution |
+| openapi `RunSummary.methodology` / `RunDetail.methodology` (open string) | §Resolution |
 | openapi `RunSummary.dev_activity` / `RunDetail.dev_activity` | §Dev-Activity |
-| openapi `StageMarkerPayload` description | §Store（stage_marker 事實流退場） |
-| openapi `GET /api/v1/runs/{run_id}/interpretation` | §Record、§Revision |
-| `contracts/activity-taxonomy.md` | §Dev-Activity（UNKNOWN 判定輸入） |
-| `argus/backend/interpretation.py`（v0.0.3 實作） | 本檔全文為驗收基準 |
+| openapi `StageMarkerPayload` description | §Store (stage_marker exits the fact stream) |
+| openapi `GET /api/v1/runs/{run_id}/interpretation` | §Record, §Revision |
+| `contracts/activity-taxonomy.md` | §Dev-Activity (UNKNOWN-determination input) |
+| `argus/backend/interpretation.py` (v0.0.3 implementation) | this file's full text is the acceptance baseline |
 
 ---
 
-# 增補（amendment）— 2026-12-02，v0.0.6 契約元組扩張
+# Amendment — 2026-12-02, v0.0.6 contract-tuple expansion
 
-> **amendment 2026-12-02（v0.0.6），OWNER-approved additive**（Roy 12/02 批准
-> 契約觸點：additive 為限，向後相容——既有 required 欄零變動、本節新欄全
-> optional，Event Protocol 與 Collector 契約零 diff，由 `tests/test_contracts.py`
-> hash-pin 釘選）。上方 §1–§9 原文**逐字保留**；以下三節為追加條文，編號
-> §10–§12。先碼後約紀律：本節文字照 Task 2 已交付的 wire 形狀追認
-> （`argus/backend/query.py` / `argus/steps.py` / openapi），非新設計。
+> **amendment 2026-12-02 (v0.0.6), OWNER-approved additive** (Roy 12/02 approval —
+> contract touchpoints: additive only, backward compatible — existing required fields
+> zero change, this section's new fields all optional, Event Protocol and Collector
+> contract zero diff, pinned by `tests/test_contracts.py` hash-pin). The §1–§9 text above
+> is **preserved verbatim**; the three sections below are appended clauses, numbered
+> §10–§12. Code-first-then-contract discipline: this section's text ratifies the wire
+> shape already delivered by Task 2 (`argus/backend/query.py` / `argus/steps.py` /
+> openapi) — not a new design.
 
-## 10. §Recognition — 觀測完整性欄（正交於 methodology）
+## 10. §Recognition — the observation-completeness field (orthogonal to methodology)
 
-- `methodology` 欄值語義**不變**（§Resolution／ADR-0002：識別只出自
-  fingerprint／declared 證據）；本節新增一個正交的「觀測完整性」判別
-  `recognition`，值域四態，判據一律引用**事實流可查事件**，不按 status
-  值猜測子狀態（ADR-0002 不猜測鐵律的延伸）：
+- The `methodology` field-value semantics are **unchanged** (§Resolution/ADR-0002:
+  identification comes only from fingerprint/declared evidence); this section adds an
+  orthogonal "observation completeness" discriminator `recognition`, a four-state value
+  domain whose criteria always cite **fact-stream-queryable events**, never guessing
+  sub-states from status values (extension of ADR-0002's no-guessing iron law):
 
-| recognition | 條件（全部為 canonical 事件級事實）；求值順序：零 canonical 事件之防守格（`unknown`）**先於**其餘各判——無事件即無 `run_status` 可言，不得落入 insufficient 格——其餘依表列順序先命中先得 |
+| recognition | Condition (all canonical-event-level facts); evaluation order: the zero-canonical-event defensive cell (`unknown`) **precedes** the other judgments — with no events there is no `run_status` to speak of, and it must not fall into the insufficient cell — the rest follow the table order, first hit wins |
 |---|---|
-| `recognized` | 指紋命中或 registered-declared 命中（現況 §Evidence 路徑） |
-| `insufficient-evidence` | 零命中 ∧（無任何 `run_status` 事件 ∨ 最新 `run_status` ∈ {running, interrupted, timed_out, unknown}） |
-| `unrecognized` | 零命中 ∧ 最新 `run_status` ∈ {done, failed} |
-| `unknown` | 該 run 零 canonical 事件（僅 store 級可達的防守格——API 列舉出自 canonical，正常路徑不存在此 run） |
+| `recognized` | fingerprint hit or registered-declared hit (the current §Evidence path) |
+| `insufficient-evidence` | zero hits ∧ (no `run_status` event at all ∨ latest `run_status` ∈ {running, interrupted, timed_out, unknown}) |
+| `unrecognized` | zero hits ∧ latest `run_status` ∈ {done, failed} |
+| `unknown` | the run has zero canonical events (a defensive cell reachable only at store level — API enumeration comes from canonical, so this run does not exist on the normal path) |
 
-- **UI 措辭非契約**（Roy 修正 2）：本表只釘「條件 → 欄值」；前端展示文案
-  （含「未觀察到 run 結束事件，未觀察到方法論證據——暫無法判定」／
-  「已觀察到 run 結束；未觀察到已登記方法論之決定性證據」等）屬呈現層，
-  **不構成契約條款**，改措辭不需動本檔。`unrecognized` 的措辭不得暗示
-  「觀測完整／資料齊全」。
-- **Arm 不對稱登記為事實**（builder-check #7）：歷史匯入路徑把
-  interrupted/timed_out 折疊為 failed（`argus/runtimes/hermes.py` STATUS_MAP），
-  live collector 臂保留 interrupted（`collector/mapper.py`）→ 同一「中斷」的
-  run 走歷史匯入讀作 `unrecognized`、走 live 讀作 `insufficient-evidence`。
-  這是事實流本身的差異，**不是 bug**：本契約**不**要求兩臂對稱，實作者
-  **MUST NOT** 以「修正」normalizer 的方式抹平它（穩定約束）；UI 對 import
-  來源加註。
-- **承載**：record 欄 `recognition`（storage 增欄，NULL＝pre-v0.0.6 舊列）＋
-  RunDetail 欄 `recognition`。舊列 **MUST NOT** 批次回填／re-ingest：query
-  讀到 NULL → 按本表從事實流**就地推導呈現**，**MUST NOT** 回寫記錄
-  （衍生不落盤，§Derivation 同則）；任何後續 scan_run 追加新記錄時一併
-  寫入欄值。
-- **有事件但無 run_status 事件 → `insufficient-evidence`**，永不默默歸
-  `unrecognized`（不猜測落格，review focus 2）。
+- **UI wording is not contract** (Roy's correction 2): this table only pins "condition →
+  field value"; frontend display copy (including "no run-end event observed, no
+  methodology evidence observed — cannot judge yet" / "run end observed; no decisive
+  evidence of a registered methodology observed" and the like) belongs to the
+  presentation layer, **does not constitute a contract clause** — changing wording does
+  not require touching this file. The `unrecognized` wording must not imply "observation
+  complete / data complete".
+- **Arm asymmetry registered as fact** (builder-check #7): the historical-import path
+  folds interrupted/timed_out into failed (`argus/runtimes/hermes.py` STATUS_MAP), the
+  live collector arm preserves interrupted (`collector/mapper.py`) → the same
+  "interrupted" run reads as `unrecognized` through historical import and
+  `insufficient-evidence` through live. This is a difference in the fact stream itself,
+  **not a bug**: this contract **does not** require the two arms to be symmetric, and the
+  implementer **MUST NOT** smooth it over by "fixing" the normalizer (stability
+  constraint); the UI annotates import sources.
+- **Carriage**: record field `recognition` (storage adds a column, NULL = pre-v0.0.6 old
+  rows) + RunDetail field `recognition`. Old rows **MUST NOT** be batch-backfilled /
+  re-ingested: query reads NULL → derives in place from the fact stream per this table
+  for presentation, **MUST NOT** write back to the record (derivations do not land on
+  disk, §Derivation same principle); any subsequent scan_run appending a new record
+  writes the field value along with it.
+- **Events exist but no run_status event → `insufficient-evidence`**, never silently
+  classified as `unrecognized` (no guessing into a cell, review focus 2).
 
-## 11. §Derivation — steps / verification_hints 為 query-time 衍生視圖
+## 11. §Derivation — steps / verification_hints are query-time derived views
 
-**定位**：`steps` 與 `verification_hints`（RunDetail optional 欄，openapi
-AMENDED 面）是**讀取期衍生**——**不入 storage、不入 revision 比較元組、
-重放不變**（builder-check #6：steps 的輸入**不是** record 的 evidence[]；
-record 只承判定，live run 的後續階段實例永遠讀 record 必失真）。執行拓撲
-歸 `argus/steps.py` 純函數＋`query.py` 單點餵料（canonical events＋同趟
-raw 全文 sweep 命中集＋descriptor）。
+**Positioning**: `steps` and `verification_hints` (RunDetail optional fields, the openapi
+AMENDED face) are **read-time derivations** — **not into storage, not into the revision
+comparison tuple, replay-invariant** (builder-check #6: steps' input is **not** the
+record's evidence[]; the record only carries the verdict — a live run's later-phase
+instances reading the record must distort). The execution topology belongs to
+`argus/steps.py` pure functions + `query.py` single-point feeding (canonical events +
+the same-pass raw full-text sweep hit set + descriptor).
 
-**規範形狀（normative derivation-output shape，ledger-R5 freeze，openapi
-`RunDetail.steps` 逐字鏡像）**：
+**Normative shape (normative derivation-output shape, ledger-R5 freeze, openapi
+`RunDetail.steps` verbatim mirror)**:
 
 ```json
 {"phases":[{"phase":"<string>","status":"done|failed|running|unknown|unobserved",
@@ -206,78 +241,90 @@ raw 全文 sweep 命中集＋descriptor）。
  "order_notes":[{"from_phase":"<string>","to_phase":"<string>"}]}
 ```
 
-`verification_hints` 為 `{"hint": string, "event_id": uuid7, "ts": ISO|null,
-"ok": boolean|null}` 陣列；線索按 ts 落入 phase span 者歸屬該 phase，無歸屬
-者列「未關聯」（歸屬為呈現層，非欄位契約）。
+`verification_hints` is an array of `{"hint": string, "event_id": uuid7, "ts": ISO|null,
+"ok": boolean|null}`; a hint whose ts falls inside a phase span belongs to that phase,
+and unattributed ones are listed as 'unassociated' (attribution is the presentation
+layer, not a field contract).
 
-**推導規則**：
+**Derivation rules**:
 
-- **declared 型證據不構成 step**：推導只取 `type=="fingerprint"` 命中；
-  `ref=="config://declared"` 的宣告只決定方法論歸屬，不产生實例。
-- **marker 只定位、不出證據**：phase `status` **只由事件判**（F-T1-R1 折疊，
-  順序束縛）：全等 done ∧ run 最新 `run_status` ∈ {done,failed} → `done`；
-  任一 failed → `failed`；任一 running → `running`；interrupted／timed_out／
-  狀態缺失／含糊 → `unknown`——**interrupted 不是完成**；零實例 →
-  `unobserved`。
-- **`unobserved` 是顯示態不是狀態態**：觀測缺席（observed-absence），
-  **MUST NOT** 渲染為失敗或任何負面判定；措辭「未觀察到」（bootstrap 類 phase 按
-  phase 分級預設「來源通常不記錄」）。
-- **orphan-canonical 跳過**：canonical 列在 raw 側無配對雙生 → 該事件對兩條
-  衍生通道（markers／hints）**如實缺席**，與 interpretation §Full-Text 的
-  孤兒跳過紀律同則；字節型 raw payload 對衍生通道不可見（F-T2-R2 登記為
-  已知 false-negative 面，與指紋通道同款紀律，不另立法）。
-- **重複＝第 N 次觀察**（`ordinal` 1 起算）；**返工＝順序回收**
-  （`order_notes`：phase-rank 對 seq 序出現下降；兩實例照列，**不宣稱原因**）。
-- **驗證線索只到「觀察到測試/版本控制活動」**：成敗僅引用事件 `ok` 布林
-  原值，不解析 exit-code、不宣稱通過；掃描对象是 raw 全文非 excerpt。
-- **descriptor 缺席＝欄整個缺席**：run 的 methodology 無對應 workflow
-  descriptor 時 `steps`/`verification_hints` 兩欄**不出現**（非 null、非空
-  陣列），消費者降級到通用視圖；兩欄**MUST** 同進同出。
-- 措辭鐵律沿用 plan Global Constraints：跳過=「未觀察到」、重試=「第 N 次
-  觀察」、返工=「順序回收」；本增補章節（§10–§13）不含任何對 run 的服從性
-  判定字樣（衍生只陳述觀測，不評行為）。
+- **declared-type evidence does not constitute a step**: derivation only takes
+  `type=="fingerprint"` hits; a `ref=="config://declared"` declaration only decides
+  methodology attribution and produces no instance.
+- **marker only locates, produces no evidence**: phase `status` is **judged by events
+  only** (F-T1-R1 fold, order binding): all done ∧ the run's latest `run_status` ∈
+  {done,failed} → `done`; any failed → `failed`; any running → `running`;
+  interrupted/timed_out/status missing/ambiguous → `unknown` — **interrupted is not
+  completion**; zero instances → `unobserved`.
+- **`unobserved` is a display state, not a status state**: observed-absence, **MUST NOT**
+  be rendered as failure or any negative verdict; wording 'not observed' (bootstrap-class
+  phases default per phase grading to 'the source usually does not record').
+- **orphan-canonical skip**: a canonical row with no paired twin on the raw side → that
+  event is **honestly absent** from both derivation channels (markers/hints), same
+  principle as interpretation §Full-Text's orphan-skip discipline; byte-type raw payloads
+  are invisible to the derivation channels (F-T2-R2 registered as a known false-negative
+  face, same discipline as the fingerprint channel, no separate law).
+- **repetition = Nth observation** (`ordinal` counting from 1); **rework = order recovery**
+  (`order_notes`: a phase-rank decrease appears against seq order; both instances listed,
+  **no cause claimed**).
+- **verification hints only reach 'test/version-control activity observed'**:
+  success/failure cites only the event `ok` boolean raw value, never parses exit-code,
+  never claims a pass; the scan target is the raw full text, not the excerpt.
+- **descriptor absent = the field entirely absent**: when a run's methodology has no
+  corresponding workflow descriptor, the `steps`/`verification_hints` fields **do not
+  appear** (not null, not empty arrays), and consumers degrade to the general view; the
+  two fields **MUST** appear together or be absent together.
+- Wording iron laws carry over from the plan Global Constraints: skip = 'not observed',
+  retry = 'Nth observation', rework = 'order recovery'; this amendment section (§10–§13)
+  contains no compliance-verdict wording about any run (derivation only states
+  observations, never judges behavior).
 
-## 12. §Revision — 比較元組 amendment（追加，原文不動）
+## 12. §Revision — comparison-tuple amendment (appended, original text untouched)
 
-§6 原文（v0.0.2.1）照留；**amendment 2026-12-02（v0.0.6），OWNER-approved
-additive**：R-B「latest 翻轉才追加」之比較元組由 `(methodology, dev_activity)`
-扩為：
+§6's original text (v0.0.2.1) stays; **amendment 2026-12-02 (v0.0.6), OWNER-approved
+additive**: R-B's "append only when latest flips" comparison tuple expands from
+`(methodology, dev_activity)` to:
 
 ```
 (methodology, dev_activity, recognition)
 ```
 
-- `steps`／`verification_hints` **不在**比較元組內——讀取期衍生，revision 鏈
-  零污染（§Derivation；builder-check #6 同則延伸）。
-- 冪等條款照舊：相同輸入重跑，三元組全同 → **MUST NOT** append。
-- 本節為 §Revision 條文之一部分；§6 原文與本追加衝突時，以本追加為準
-  （比較元組條目數）。
+- `steps`/`verification_hints` are **not** in the comparison tuple — read-time
+  derivations, revision chain zero pollution (§Derivation; builder-check #6 same-principle
+  extension).
+- The idempotency clause stands: same input rerun, the triple all identical → **MUST NOT**
+  append.
+- This section is part of the §Revision clauses; when §6's original text and this append
+  conflict, this append prevails (the comparison-tuple entry count).
 
-## 13. 交叉引用點（增補）
+## 13. Cross-reference points (amendment)
 
-| 文件 / 位置 | 引用本增補章節 |
+| Document / location | Cites this amendment section |
 |---|---|
-| openapi `RunDetail.recognition` / `InterpretationRecord.recognition` | §10（§Recognition） |
-| openapi `RunDetail.steps` / `RunDetail.verification_hints` | §11（§Derivation） |
-| `argus/steps.py`（derive_steps / derive_verification / classify_recognition） | §10、§11 為驗收基準 |
-| `argus/backend/query.py`（`_steps_projection` / `run_detail`） | §11（query-time 定位） |
-| `argus/backend/interpretation.py`（R-B 三元組） | §12（amendment 後之 §Revision） |
+| openapi `RunDetail.recognition` / `InterpretationRecord.recognition` | §10 (§Recognition) |
+| openapi `RunDetail.steps` / `RunDetail.verification_hints` | §11 (§Derivation) |
+| `argus/steps.py` (derive_steps / derive_verification / classify_recognition) | §10, §11 are the acceptance baseline |
+| `argus/backend/query.py` (`_steps_projection` / `run_detail`) | §11 (query-time positioning) |
+| `argus/backend/interpretation.py` (R-B triple) | §12 (§Revision after the amendment) |
 
-## 14. §Wording — UI 文案語言增補（追加，原文不動）
+## 14. §Wording — UI copy language amendment (appended, original text untouched)
 
-**amendment 2026-12-04（v0.0.8 T3，Roy 12/04 裁決 2A）**：全站 UI 產品文案
-（前端 copy tables＋後端讀取期衍生之上屏字串）之語言為**英文**；§3/§11 之
-state→wording 映射法與措辭鐵律（跳過=未觀察到、重試=第 N 次觀察、返工=
-順序回收、缺席≠0、宣稱≠驗證證據）**語種無關、零修訂**——本節只換渲染字串
-之語種，映射表本身不動。
+**amendment 2026-12-04 (v0.0.8 T3, Roy 12/04 ruling 2A)**: the language of the whole-site
+UI product copy (frontend copy tables + backend read-time-derived on-screen strings) is
+**English**; §3/§11's state→wording mapping method and the wording iron laws (skip = not
+observed, retry = Nth observation, rework = order recovery, absent ≠ 0, claim ≠
+verification evidence) are **language-agnostic, zero revision** — this section only swaps
+the language of the rendered strings; the mapping table itself is untouched.
 
-- demo／synthetic 語料之中文（run 標題、對話原文）屬**資料內容**非 UI 文案
-  （裁決 3A），不在本節約束之掃描面。
-- `SKILL_STEPS` descriptor 標題自本版起為 SKILL.md 之**逐字英文**（裁決 2A），
-  與 openapi `StepLayer.title` 之「SKILL.md wording verbatim」宣稱一致，修復
-  舊中文轉述與契約宣稱相牴觸之既存矛盾。
-- §1–§9 原文逐字不動（additive-only）；本節為語言增補條款，與 §1–§9 衝突時
-  以「法律不變、語種為英文」為準。
+- Chinese in the demo/synthetic corpora (run titles, original dialogue text) is **data
+  content**, not UI copy (ruling 3A) — outside this section's constrained scan face.
+- `SKILL_STEPS` descriptor titles are from this version on **verbatim English** of
+  SKILL.md (ruling 2A), consistent with openapi `StepLayer.title`'s "SKILL.md wording
+  verbatim" claim, repairing the existing contradiction between the old Chinese paraphrases
+  and the contract claim.
+- §1–§9's text stays verbatim untouched (additive-only); this section is a language
+  amendment clause — when it conflicts with §1–§9, "the law is unchanged, the language is
+  English" prevails.
 
 ---
 
@@ -288,7 +335,7 @@ what a superpowers skill LANDS in a contract file is.** The query-time
 derivation `argus.steps.derive_sdd_evidence` (fed the SAME single raw-twin
 sweep as every other read face — zero new raw reads) grades each
 observation into exactly one of three strengths, reusing the existing
-confirmed/inferred vocabulary family and inventing no new concept族
+confirmed/inferred vocabulary family and inventing no new concept family
 (§Derivation discipline):
 
 - **mechanical** — a registered SDD script (`argus.evidence_grammar.
@@ -317,7 +364,8 @@ confirmed/inferred vocabulary family and inventing no new concept族
 - **claim-only** — the same line grammar present ONLY in assistant prose.
   `self_reported` rides status `not_observed` and NEVER promotes
   (ADR-0002, §5 ladder untouched). No chat NLP: the judgment is purely
-  the negative 「宣稱有、承載無」against the two carrier channels.
+  the negative 'claim present, carrier absent' against the two carrier
+  channels.
 
 **Conflict law (owner ruling 4A): a claim and the ledger that disagree
 are rendered DUAL** — both ship inside `sdd_evidence[].lines[]`, each
@@ -326,7 +374,7 @@ the claim is never erased (4A doctrine: no cause attribution). **Per-run
 attribution (ruling 2A): evidence counts in the run whose events carried
 the write/execution**; lines another run appended to the same file never
 appear in this run's records — they count for the run that actually
-carried the write (計入實際寫入它的 run; no pointer affordance ships).
+carried the write (no pointer affordance ships).
 
 **The wire (RunDetail, additive):** OPTIONAL READ key `sdd_evidence` —
 array of per-task records `{task_n, status ∈ {mechanical, file-landed,
@@ -335,23 +383,24 @@ methodology resolves to an evidence-grammar registered methodology AND
 whose stream carries at least one observation — absent == no methodology
 carrier observed, NEVER an empty array or null (iron law 2, §Derivation).
 `text` entries are VERBATIM lines with a sha256 `text_digest` and the
-observing `event_id`/`raw_ref` — the acceptance answer to 「Task N 號稱
-完成——支撐它的是哪個檔案哪一行、由哪個事件觀察到」 is one field walk.
+observing `event_id`/`raw_ref` — the acceptance answer to 'Task N claims
+completion — which file, which line supports it, by which event was it
+observed' is one field walk.
 
 **Grammar placement law (R15, extended):** every path, line, script and
 claim pattern lives in `argus/evidence_grammar.py` (pure data + pure
 matchers, stdlib-only, zero I/O, zero backend imports — the
 artifacts_grammar discipline). The derivation code carries ZERO
 methodology vocabulary (pinned by source scan); an UNLISTED path is not
-recognized (未列路徑＝不認); the extension seam for a future methodology
+recognized (unlisted path = not recognized); the extension seam for a future methodology
 is one `EVIDENCE_METHODOLOGIES` row + its grammar rows + its pins.
 
 **Red line (this version's architecture selling point):** pure READ
 plane — `argus/events.py`, `collector/`, storage DDL, ingest, normalizer
 carry ZERO diff; no new event kind is observed, the evidence rides the
 events the fact stream ALREADY ships. The record plane never stores this
-view (v0.0.6 lesson 「讀 record 必失真」): replay-stable derivation over
-the fact stream, builder-check #6 family.
+view (v0.0.6 lesson 'reading a record always distorts'): replay-stable
+derivation over the fact stream, builder-check #6 family.
 
 
 ## 16. §Task-Hierarchy — read-time task identity and containment law (v0.0.9 H1 amendment, OWNER-approved 12/06; §1–§15 verbatim untouched, this section is pure addition)
@@ -453,10 +502,10 @@ recurrence with per-attempt provenance; NOTHING else:
    round NUMBER is read via `evidence_grammar.FIX_ROUND_RE` (grammar
    plane, R15 placement law extended). Only LANDED lines count — a
    fix-round sentence in agent prose is claim-only and NEVER forms an
-   instance (§15 tier law + instruction §3.1: 「I will retry」is a claim,
+   instance (§15 tier law + instruction §3.1: 'I will retry' is a claim,
    not proof; mutation-pinned wire-side too).
 2. `phase_regression` — the §Derivation rail law's `order_notes` (a
-   phase-rank decrease in seq order; 「兩實例照列」). One instance per
+   phase-rank decrease in seq order; 'both instances listed as-is'). One instance per
    note: `by_signal.phase_regression` per run SUMS to the dashboard
    `rework_count`/`rework_hotspots` — the SAME notes counted, the COUNT
    law byte-compatible, this face the per-run INSPECTION layer, never a
@@ -527,16 +576,17 @@ one `observation_gate` value:
   event stream carries at least ONE verbatim hit of a registered grammar row
   of that profile (path/line/script/claim/check grammar — the §15 grammar
   placement law unchanged). Identity resolution is NOT an input: a run whose
-  `methodology == unrecognized` renders the face honestly — 「身分未辨識，
-  但這些落盤被觀察到了」 is a true sentence, not a contradiction.
+  `methodology == unrecognized` renders the face honestly — 'identity
+  unrecognized, but these landings were observed' is a true sentence, not a
+  contradiction.
 
 **The red line (ADR-0006 decision 1).** A grammar hit NEVER writes the
 `methodology` field, NEVER enters the §12 revision comparison tuple, NEVER
 becomes a third `evidence[].type`, and NEVER forms an identity claim. UI
 wording of a grammar_scoped face takes OBSERVATION as its only subject
-(「observed / not observed 〈construct〉」); a methodology-attribution
+("observed / not observed <construct>"); a methodology-attribution
 sentence MUST NOT appear in it. Surfacing without this decoupling is the
-forbidden inference 「有 spec 檔 ≠ 在用 SDD」 restated.
+forbidden inference 'having a spec file ≠ using SDD' restated.
 
 **Dedup law — profiles are VIEWS over facts.** A grammar_scoped hit creates
 NO canonical fact duplication: the same event bytes are the SAME fact no
@@ -560,8 +610,8 @@ brief prescribes, not a ranking law).
 signature of TDD — the SAME test command observed RED, then a source-edit
 observation, then GREEN (a composition of §11 verification facts, exit
 codes already carried) — MAY surface as methodology-neutral observed
-activity SEQUENCE rows, e.g. `check_sequences`: 「observation 1: command X
-failed (event …); observation 2: command X passed (event …)」. This is a
+activity SEQUENCE rows, e.g. `check_sequences`: 'observation 1: command X
+failed (event …); observation 2: command X passed (event …)'. This is a
 statement of sequence, NEVER a TDD-conformance claim, NEVER a
 `methodology` assignment (ADR-0002 ruling 3, ADR-0005: inferring TDD from
 test frequency or commit interleaving is the inference plane and stays
@@ -572,7 +622,6 @@ permanently shut). The only honest identity route for TDD remains
 verbatim: absent == no carrier observed, NEVER an empty array or null;
 every field rides the events the fact stream already ships; replay of the
 same stream yields byte-identical output.
-
 
 
 ## 19. §Profile-Registration — the Methodology Evidence Profile as the sixth registry slice (v0.0.10 M1 amendment, OWNER-ruled 2026-12-07: "strategy+specification+registry", pure-Python carrier; §1–§18 verbatim untouched, this section is pure addition)
@@ -593,7 +642,7 @@ single-adaptation-point law). An unregistered profile id degrades exactly
 as §18 prescribes: its grammar_scoped face renders nowhere; lookup returns
 None, never raises, never guesses.
 
-**Validation law — 註冊即 lint, 零 runtime schema validator.** All
+**Validation law — registration-is-lint, zero runtime schema validator.** All
 structural validation runs at register time and raises ValueError before
 anything is stored: id kebab and globally unique; stability in the
 three-value roster; every present block carries an integer `version >= 1`;
@@ -697,7 +746,7 @@ profiles MUST NOT import `argus.backend`/`argus.runtimes`/`argus.adapters`
 (the lint roster, unchanged, plus the docstring's stricter prose).
 Ported profiles MAY import the pure grammar leaves (`evidence_grammar`,
 `check_grammars`) because extraction over those tables IS the single
-source — the owner ruling 12/07「抽取而非複製」; and the shim re-export
+source — the owner ruling 12/07 'extract rather than copy'; and the shim re-export
 (`adapters -> profiles`) plus the registry's bridges are the only other
 edges INTO `argus/profiles/`. Shipped-code reads of
 `argus.profiles.PROFILES` live at exactly three sites: this table's
@@ -806,65 +855,99 @@ declined).
 
 ---
 
-## 22. §Honesty-Addendum — unmapped close wording, goal-less delegates, and the truncation register (v0.0.10.2 honesty blade, OWNER-approved 2026-12-10「開」; §1–§21 verbatim untouched, this section is pure addition)
+## 22. §Honesty-Addendum — unmapped close wording, goal-less delegates, and the truncation register (v0.0.10.2 honesty blade, OWNER-approved 2026-12-12 "open"; §1–§21 verbatim untouched, this section is pure addition)
 
-- **H1 end_reason 映射外的誠實**：一 run 的 `end_reason` 若為**未登記措辭**
-  （不在 `runtimes/hermes.py` 的 verified `end_reason_map`、亦不含
-  `fail_text_markers`），其 status 投影為 `unknown` — 不再借用 `done`。
-  對映 §10 判據精神：只有事實流可查的詞形才撐得起「完成」。
-- **H2 goal-less delegate**：無 goal／無 child title 可讀的委派 stage **保留出廠
-  `kind="other"`、`name=""`** — 意圖不得以預設值虛構；task 平面維持 plan_task-only
-  law（§H1/K1 設計紀律的延伸）。
-- **H6 截斷登記（追加第二來源）**：除本檔 §Full-Text 已登記的 goal-500 截斷外，
-  tool_result 側 `TOOL_RESULT_CAP=400` 落盤截斷同列**已知誠實限制**——回查 raw
-  僅能取回截斷前文本；判讀缺口的治法屬未來 Evidence Aggregation 層（寫入面全文
-  承載），現行契約不以任何截斷文本為可判前提。
-- **H7 recognition 值域補記**：§10 表之「四態」為初稿；v0.0.7.1 T1/C4（R13）已
-  加入 `ambiguous` 為實際第五態（`conflicts` 非空時先於 `recognized` 判）。
-  本條為文檔追碼，表格本體依 §1–§21 verbatim 紀律不改，判讀以本條為準。
+- **H1 honesty beyond the end_reason map**: a run whose `end_reason` is
+  **unregistered wording** (not in `runtimes/hermes.py`'s verified
+  `end_reason_map`, nor containing `fail_text_markers`) has its status
+  projected as `unknown` — no longer borrowing `done`.
+  Mirroring §10's criteria spirit: only a word form queryable in the
+  fact stream can carry 'complete'.
+- **H2 goal-less delegate**: a delegate stage with no goal / no readable
+  child title **keeps the factory `kind="other"`, `name=""`** — intent
+  must not be fabricated with default values; the task plane keeps the
+  plan_task-only law (extension of the §H1/K1 design discipline).
+- **H6 truncation register (second source appended)**: besides this
+  file's §Full-Text-registered goal-500 truncation, the tool_result-side
+  `TOOL_RESULT_CAP=400` landed truncation is likewise listed as a
+  **known honest limitation** — looking back at raw can only retrieve
+  the pre-truncation text; the cure for the reading gap belongs to a
+  future Evidence Aggregation layer (full-text carriage on the write
+  face), and the current contract takes no truncated text as a judgeable
+  premise.
+- **H7 recognition value-domain addendum**: §10 table's 'four states'
+  was a first draft; v0.0.7.1 T1/C4 (R13) already added `ambiguous` as
+  the actual fifth state (judged before `recognized` when `conflicts`
+  is non-empty). This clause is a doc-after-the-fact code note; the
+  table body stays unchanged per the §1–§21 verbatim discipline, and
+  reading follows this clause.
 
 ## 23. §Workflow-Profile-Spec — externalizable workflow profiles: TOML carrier through the registration gate, and the client-agent forge skill (Profile Spec blade, OWNER-approved 2026-12-12; §1–§22 verbatim untouched, this section is pure addition)
 
-**承載外部化律（A1——§19 承載修訂）.** The §19 six-block Profile system
-(`meta`/`identity`/`grammar`/`workflow`/`conformance`/`gating`, each independently
-versioned) is no longer carrier-exclusive pure Python. **純 Python 承載為內建
-Profile 之形態；外部作者存在後，資料檔（TOML）經既有註冊門匯入——「註冊即 lint、
-零 runtime validator」語義原樣保持.** §19 本體逐字不動（additive-append 律）；本
-§23 即承載修訂登記處（§22 先例形）。live table 仍是 `argus.profiles.PROFILES`
-——內建與匯入 Profile 同落那一張表；第二個 profile store 仍禁止（§4.2
-single-adaptation-point law）。
+**Carrier externalization law (A1 — §19 carrier amendment).** The §19
+six-block Profile system (`meta`/`identity`/`grammar`/`workflow`/
+`conformance`/`gating`, each independently versioned) is no longer
+carrier-exclusive pure Python. **Pure-Python carriage is the form of
+built-in Profiles; once external authors exist, data files (TOML) import
+through the existing registration gate — the 'registration-is-lint, zero
+runtime validator' semantics are preserved as-is.** §19's body stays
+verbatim untouched (additive-append law); this §23 is the
+carrier-amendment registration site (§22 precedent form). The live table
+remains `argus.profiles.PROFILES` — built-in and imported Profiles land
+in that ONE table; a second profile store remains forbidden (§4.2
+single-adaptation-point law).
 
-**Loader 位置（A2——裁決確認，無文字改動）.** TOML loader 為非葉後端模組
-（`argus/backend/profile_files.py`）＋import-profile 工具；葉目錄 `argus/profiles/`
-的 stdlib-only 帽維持。import-direction／AST 釘自動滿足。
+**Loader placement (A2 — ruling confirmed, no text change).** The TOML
+loader is a non-leaf backend module (`argus/backend/profile_files.py`)
++ an import-profile tool; the leaf directory `argus/profiles/`'s
+stdlib-only cap is kept. The import-direction/AST pins are satisfied
+automatically.
 
-**辨識橋（A3——E4 走選項 b）— ⛔ CUT，未實作（Roy 12/11 裁決）.** 裁決：「不再在乎
-方法論是哪個，只要按 profile 定義把 workflow 呈現就好」。本段所述 E4 橋＝擴充方法論
-辨識，撞此裁決；且其標的 §21.3 欠帳已隨 12/8 pivot Q-P8 隨除。K1 刀因此砍掉（葉、無
-刀依賴）。下文留記錄、不實作——roster 釘 `set(FINGERPRINTS)=={"superpowers"}` 維持
-現狀不動、不換形。關聯上下文＝12/8 pivot Q-P1/Q-P2。
-~~外部 Profile 指紋經 registry→FINGERPRINTS 派生＋stability 閘達 identity 面（§21.3
-選項 b——必選解，否則 §5 候態無處擱置）。roster 釘
-`test_extensibility_fake_runtime.py:181/:377` 依 RE-PIN 程序換形為 `⊇ {"superpowers"}`
-＋stability 閘腿。~~
+**Recognition bridge (A3 — E4 takes option b) — ⛔ CUT, NOT IMPLEMENTED
+(Roy 12/11 ruling).** Ruling: 'no longer care which methodology it is;
+just render the workflow per the profile definition'. The E4 bridge
+described in this paragraph = extending methodology recognition, which
+collides with this ruling; and its target, the §21.3 debt, was removed
+with the 12/8 pivot Q-P8. The K1 knife is therefore cut (a leaf, with no
+knife dependencies). The text below is kept as a record, NOT implemented
+— the roster pin `set(FINGERPRINTS)=={"superpowers"}` stays exactly
+as-is, no re-shaping. Related context = 12/8 pivot Q-P1/Q-P2.
+~~External Profile fingerprints derived via registry→FINGERPRINTS + a
+stability gate reaching the identity face (§21.3 option b — the mandatory
+solution, otherwise §5's candidate state has nowhere to sit). The roster
+pin `test_extensibility_fake_runtime.py:181/:377` reshapes per the
+RE-PIN procedure to `⊇ {"superpowers"}` + a stability-gate leg.~~
 
-**宣告面誠實（A4——新紅線句）.** Profile 宣告面同受 confidence 禁令——與觀測面
-一致（§3）：Profile 任何處不得有 confidence／擬合分數。登記為條文一句，防後續刀走樣。
+**Declaration-face honesty (A4 — new red-line sentence).** The Profile
+declaration face is under the same confidence ban — consistent with the
+observation plane (§3): a Profile must not carry a confidence/fitting
+score anywhere. Registered as a one-sentence clause, to keep later knives
+from going astray.
 
-**設計裁決登記（A5/A6）.** A5——L10 跳過菱形局部拓撲定稿（D(u,m,t) 五元組條件＋
-六種紅形枚舉；三條 target-only 負例；過律自我加嚴的 RC2.fail 撤回，規則計數
-29→28，如實登記）。A6——格式別名表 11 別名（ID/REF/RE/TOOLNAME/FAMILY/PROOFREF/
-DPROSE/PROSE(n)/PATHIDX/TESTID/ENUM）為 roster 格式／長度欄唯一來源，禁止散落正則。
+**Design-ruling register (A5/A6).** A5 — the L10 skip-diamond local
+topology is finalized (the D(u,m,t) five-tuple condition + six red-form
+enumerations; three target-only negative examples; the RC2.fail withdrawn
+because the self-tightening over-passed the law, rule count 29→28,
+registered as-is). A6 — the format-alias table's 11 aliases
+(ID/REF/RE/TOOLNAME/FAMILY/PROOFREF/DPROSE/PROSE(n)/PATHIDX/TESTID/ENUM)
+are the SINGLE source for roster format/length columns; scattered regex
+is forbidden.
 
-**forge skill（K6）— client-agent 自動擷取，OWNER 2026-12-12.** 一個
-`argus-profile-forge` skill 讓任何 client agent 在開發時把自身 workflow 擷取成
-Profile：agent 檢查 Argus 是否 enabled；是則把 workflow 寫成 TOML Profile、經註冊
-門匯入。skill 的 prompt 由 Profile JSON Schema **生成**（單源 FIELD_DOMAINS →
-schema → prompt；人不手抄值域），故 skill 與 schema 不會脫節。此自動觸發裁決覆蓋
-§10-C「零擬合時問一次」推薦項；Profile 重用／client 端保存由實作側決定。
+**forge skill (K6) — client-agent auto-capture, OWNER 2026-12-12.** One
+`argus-profile-forge` skill lets any client agent, during development,
+capture its own workflow into a Profile: the agent checks whether Argus
+is enabled; if so, it writes the workflow as a TOML Profile and imports
+it through the registration gate. The skill's prompt is **generated**
+from the Profile JSON Schema (single source FIELD_DOMAINS → schema →
+prompt; humans never hand-copy value domains), so the skill and the
+schema cannot drift apart. This auto-trigger ruling overrides the §10-C
+'ask once when zero fitting' recommendation; Profile reuse / client-side
+storage is decided by the implementation side.
 
-**未變.** 六區塊 roster、可缺席／各自獨立版本化律、TOML 定案、E1–E4 名與邊界、
-註冊即 lint／零 runtime validator、以及反範圍蠕變清單（無 profile marketplace／
-簽名分發／runtime schema validator／confidence 分數）全部照舊。完整規範文字：
-`docs/architecture/profile-specification-v1.md`（REV2.2.4）；機器證據：
-`docs/evidence/v0104-profilespec/`。
+**Unchanged.** The six-block roster, the optionally-absent /
+independently-versioned-each law, the TOML decision, the E1–E4 names and
+boundaries, registration-is-lint / zero runtime validator, and the
+anti-scope-creep list (no profile marketplace / signed distribution /
+runtime schema validator / confidence scores) all stay as before. Full
+spec text: `docs/architecture/profile-specification-v1.md` (REV2.2.4);
+machine evidence: `docs/evidence/v0104-profilespec/`.

@@ -120,7 +120,7 @@ describe("trendChartModel — §7.5a: true zeros, bridges, and the null ledger",
 
   it("a null BREAKS the SOLID segments but the line CONTINUES via a bridge", () => {
     // RENEWED (was "segments split, never bridged"): §7.5a rules the
-    // trend VISUALLY CONTINUOUS — "不連起來怎麼叫 Trend". Solid segments
+    // trend VISUALLY CONTINUOUS — "how can you call it a Trend if it's not connected". Solid segments
     // stay the observed-only runs (a solid stroke across a null would
     // claim data that was never seen); the null stretch is carried by
     // exactly ONE dashed bridge joining the adjacent REAL points.

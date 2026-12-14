@@ -7,9 +7,10 @@
 // v0.0.3.2 T5: restyle onto the token utilities (.card/.chip/.band-muted,
 // shared Button/Input/Badge — full default/hover/focus/active/disabled
 // states), and make the FOUR connection states explicit per entry:
-// 已註冊（registry 存在，事實）/ 已檢查（有無測過 + last_checked 時間）/
-// 連線結果（statusLabel 上線|離線|未測試，dot+text）/ 已收資料（成功 ping
-// 快取的 dataset ids，缺→誠實 Not available 語句）。texts come from
+// registered (the registry entry exists — fact) / checked (tested or not +
+// last_checked time) / connection result (statusLabel Online|Offline|Not
+// tested, dot+text) / data received (the dataset ids cached by a successful
+// ping; absent -> honest Not available sentence). texts come from
 // datasourceView verbatim; the only derived bit is the datasets chip dot
 // tone (ids present & non-empty -> success, else neutral), mirroring the
 // model's own branch — never a new claim.
@@ -29,7 +30,7 @@ export default function Datasources() {
 
   // v0.0.6.1: the shell quick-switcher changes the registry from OUTSIDE
   // this page's own handlers — ride the same events App syncs on so the
-  // 「目前」 mark can never point at a stale row.
+  // "Current" mark can never point at a stale row.
   useEffect(() => {
     const sync = () => setEntries(loadEntries());
     window.addEventListener(REGISTRY_EVENT, sync);
@@ -92,7 +93,7 @@ export default function Datasources() {
                     {busy === v.name ? "Testing…" : "Test connection"}
                   </Button>
                   {/* v0.0.6.1 quick switch from the page itself: the active
-                      row says 目前 and its button is disabled (no churn). */}
+                      row says Current and its button is disabled (no churn). */}
                   <Button variant="secondary"
                     onClick={() => update(setActive(entries, v.name))}
                     disabled={v.name === currentName}
@@ -133,7 +134,7 @@ export default function Datasources() {
         <Input className="w-full min-w-0" placeholder="Name" value={name} onChange={(ev) => setName(ev.target.value)} />
         {/* F2 (final review 3f): the old long placeholder measured 359.9px vs
             a 336px input at the 420px viewport -> visibly clipped. Keep the
-            visible hint to the short form; the full example + 留空 semantics
+            visible hint to the short form; the full example + leave-empty semantics
             live on title (hover) and aria-label (AT). */}
         <Input className="w-full min-w-0" placeholder="https://…"
           title="endpoint — leave empty for same origin, e.g. http://localhost:8230"

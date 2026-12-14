@@ -1,5 +1,5 @@
 """Argus v0.0.10.3 — demo corpus generator (PURE profile-driven, 12/12
-全砍 architecture).
+full-cut architecture).
 
 ``python -m argus.demo seed [DIR] [--store PATH] [--count N] [--seed S]``
 synthesizes a deterministic FACTS-ONLY corpus and imports it through the
@@ -14,8 +14,9 @@ provably synthetic (dataset id ``demo:<seed>``, banner driven by /stats
 ``synthetic_datasets``; the probe grammar is anchored ^demo:, never a
 substring).
 
-The corpus is PURE PROFILE-DRIVEN (Roy 12/11 §23-A3:「不再在乎方法論是
-哪個，只要按 profile 定義把 workflow 呈現就好」):
+The corpus is PURE PROFILE-DRIVEN (Roy 12/11 §23-A3: "no longer care
+which methodology it is — just render the workflow per the profile
+definition"):
 
   * ``seed`` ALSO installs the demo declaration (``DEMO_PROFILE_TOML`` —
     a v2 meta+workflow profile: the workflow graph + view_hints rows)
@@ -29,14 +30,14 @@ The corpus is PURE PROFILE-DRIVEN (Roy 12/11 §23-A3:「不再在乎方法論是
     OBSERVATION CONDITIONS — run_status facts the source stated, and the
     honest absence of one (unknown is never defaulted to done) — never
     via identification buckets (those faces are CUT).
-  * Task 6 (demo修, Roy 12/13): the demo is a LEGITIMATE showcase —
+  * Task 6 (demo-fix, Roy 12/13): the demo is a LEGITIMATE showcase —
     every run's stream DECLARES one ``profile_bound`` event
     (payload.profile_id = the declaration's meta.id, ``DEMO_PROFILE_ID``).
     ``seed`` installs the declaration through the E1 carrier door BEFORE
     the corpus rides the ONE door, and every run renders from it — so
     the binding is STATED BY THE SOURCE, never fabricated store-side
     (iron law points the other way: a profile-less run never gets a
-    bind). The seeded run list stays ALIVE under 全遮.
+    bind). The seeded run list stays ALIVE under full-mask.
 
 Corpus shapes (templates cycle over `count` runs; SIX templates — the
 default count=10 hits the first four twice and unknown/rework once
@@ -62,8 +63,8 @@ each, so all four buckets are reachable):
                  failed → implement re-run → verify passes → run done),
                  so the rework count for this run = 2 (the count law:
                  observed gate markers − 1, argus/tasks.count_reworks).
-                 假設 executor 重跑時會重發 verify marker — 待真實
-                 executor 驗證.
+                 ASSUMPTION: the executor re-emits the verify marker on
+                 re-runs — pending verification on a real executor.
 
 Determinism: everything derives from ``--seed S`` (default 42) via
 ``random.Random(S)`` — run starts spread over a 30-day window anchored
@@ -109,7 +110,7 @@ DEFAULT_SEED = 42
 #: rework once each)
 DEFAULT_COUNT = 10
 
-#: 30-day spread window (design §4: 時間戳遍歷 30 天), fixed anchor so the
+#: 30-day spread window (design §4: timestamps spread over 30 days), fixed anchor so the
 #: corpus is deterministic across invocations (see module docstring).
 _ANCHOR_START = datetime(2026, 11, 1, tzinfo=timezone.utc)
 _SPAN = timedelta(days=30)
@@ -126,12 +127,13 @@ DEMO_PROFILE_ID = "demo-delivery"
 
 #: the demo declaration — a legal v2 profile (meta + workflow ONLY):
 #: the workflow graph (nodes/edges, lint laws L1–L10) + the activated
-#: view_hints rows (§4a closed vocabulary). verify 是 gate（check_ref
-#: 解析至 workflow.checks 列——check 族最小還原，Roy 裁決），on=fail 的
-#: rollback 邊 = rework 結構（L4：gate 才有回退權）。Seeded through the
+#: view_hints rows (§4a closed vocabulary). verify IS a gate (check_ref
+#: resolves to the workflow.checks rows — check family minimally
+#: restored, Roy ruling); the on=fail rollback edge = rework structure
+#: (L4: only a gate holds rollback authority). Seeded through the
 #: E1 carrier door so the read model projects it onto every run. Roy
-#: 12/11 §23-A3:「不再在乎方法論是哪個，只要按 profile 定義把 workflow
-#: 呈現就好」。
+#: 12/11 §23-A3: "no longer care which methodology it is — just render
+#: the workflow per the profile definition".
 DEMO_PROFILE_TOML = """\
 # Demo delivery Profile — the demo corpus's declared workflow
 # (Profile-Spec v2: meta + workflow ONLY). Seeded by
@@ -143,7 +145,7 @@ version = 2
 id = "demo-delivery"
 stability = "stable"
 display_name = "Demo Delivery"
-description = "宣告式交付 workflow：design → implement → verify；呈現只讀這份宣告。"
+description = "declarative delivery workflow: design → implement → verify; the presentation reads only this declaration."
 view_hints = [{ lane_by = "worker", layout = "dag", tone = "ok-first", emphasize = ["implement", "verify"] }]
 reserved_groups = ["bootstrap", "meta"]
 
@@ -156,7 +158,7 @@ version = 2
 [[workflow.nodes]]
 id = "design"
 label = "Design"
-purpose = "把需求打磨成可執行的形態"
+purpose = "polish the requirement into an executable form"
 
 [[workflow.nodes]]
 id = "implement"
@@ -168,7 +170,7 @@ id = "verify"
 label = "Verify"
 kind = "gate"
 check_ref = ["check:verify-green"]
-purpose = "綠閘門通過才算完成"
+purpose = "only a green gate counts as done"
 
 [[workflow.nodes]]
 id = "complete"
@@ -198,7 +200,7 @@ on = "fail"
 
 [[workflow.checks]]
 id = "verify-green"
-statement = "綠閘門通過才算完成"
+statement = "only a green gate counts as done"
 
 [[workflow.artifacts]]
 id = "ledger"
@@ -208,7 +210,7 @@ carries = { kind = "event", ref = "task-complete" }
 
 [workflow.completion]
 requires = ["artifact:ledger"]
-note = "ledger 寫完即完成"
+note = "complete once the ledger is written"
 """
 
 # ---------------------------------------------------------------- corpus gen
@@ -231,10 +233,10 @@ def _tpl_done_full(rng, t0, run_id, child_id):
     return {"t0": t0, "run_id": run_id, "child_id": child_id, "dur": dur,
             "events": [
                 (0, "run_started",
-                 {"title": "重構匯入管線（全流程交付）", "model": MODELS[0]},
+                 {"title": "Refactor the import pipeline (full-workflow delivery)", "model": MODELS[0]},
                  False),
                 (10, "worker_spawned",
-                 {"goal_excerpt": "把子任務跑完整條交付流程",
+                 {"goal_excerpt": "run the subtask through the whole delivery pipeline",
                   "model": MODELS[1]}, True),
                 (20, "tool_call",
                  {"name": "terminal", "args_excerpt": "pytest tests/"},
@@ -254,7 +256,7 @@ def _tpl_done_full(rng, t0, run_id, child_id):
                 (405, "tool_result", {"name": "read_file", "ok": True},
                  False),
                 (410, "message",
-                 {"role": "assistant", "text": "全流程走完，交付完成。"},
+                 {"role": "assistant", "text": "Full workflow done; delivery complete."},
                  False),
                 ("END", "run_status",
                  {"status": "done",
@@ -268,14 +270,14 @@ def _tpl_done_quick(rng, t0, run_id, child_id):
     return {"t0": t0, "run_id": run_id, "child_id": child_id, "dur": dur,
             "events": [
                 (0, "run_started",
-                 {"title": "Spike：stats 端點可行性", "model": MODELS[1]},
+                 {"title": "Spike: stats endpoint feasibility", "model": MODELS[1]},
                  False),
                 (30, "tool_call",
                  {"name": "patch", "args_excerpt": "web/src/api.ts"},
                  False),
                 (35, "tool_result", {"name": "patch", "ok": True}, False),
                 (45, "message",
-                 {"role": "assistant", "text": "spike 完成，結論附在報告。"},
+                 {"role": "assistant", "text": "Spike done; conclusion attached in the report."},
                  False),
                 ("END", "run_status", {"status": "done"}, False),
             ]}
@@ -296,7 +298,7 @@ def _tpl_failed(rng, t0, run_id, child_id):
     return {"t0": t0, "run_id": run_id, "child_id": child_id, "dur": dur,
             "events": [
                 (0, "run_started",
-                 {"title": "部署腳本上 CI（失敗中止）", "model": MODELS[2]},
+                 {"title": "Deploy scripts onto CI (failed, aborted)", "model": MODELS[2]},
                  False),
                 (10, "stage_marker",
                  {"stage_name": "design", "stage_kind": "plan_task"},
@@ -305,7 +307,7 @@ def _tpl_failed(rng, t0, run_id, child_id):
                  {"stage_name": "implement", "stage_kind": "plan_task"},
                  False),
                 (25, "worker_spawned",
-                 {"goal_excerpt": "重跑驗證閘門", "model": MODELS[1]},
+                 {"goal_excerpt": "re-run the verification gate", "model": MODELS[1]},
                  True),
                 (30, "stage_marker",
                  {"stage_name": "verify", "stage_kind": "plan_task"}, True),
@@ -316,7 +318,7 @@ def _tpl_failed(rng, t0, run_id, child_id):
                 (55, "tool_result", {"name": "terminal", "ok": False},
                  False),
                 (65, "message",
-                 {"role": "assistant", "text": "部署器離線，先暫停。"},
+                 {"role": "assistant", "text": "Deployer offline; pausing for now."},
                  False),
                 ("END", "run_status", {"status": "failed"}, False),
             ]}
@@ -331,7 +333,7 @@ def _tpl_running(rng, t0, run_id, child_id):
     return {"t0": t0, "run_id": run_id, "child_id": child_id, "dur": dur,
             "events": [
                 (0, "run_started",
-                 {"title": "WIP：Tailwind v4 升級", "model": MODELS[0]},
+                 {"title": "WIP: Tailwind v4 upgrade", "model": MODELS[0]},
                  False),
                 (10, "stage_marker",
                  {"stage_name": "design", "stage_kind": "plan_task"},
@@ -343,7 +345,7 @@ def _tpl_running(rng, t0, run_id, child_id):
                  False),
                 (45, "message",
                  {"role": "assistant",
-                  "text": "先處理 breaking change 清單…"}, False),
+                  "text": "Working through the breaking-change list first..."}, False),
                 ("END", "run_status", {"status": "running"}, False),
             ]}
 
@@ -356,11 +358,11 @@ def _tpl_unknown(rng, t0, run_id, child_id):
     return {"t0": t0, "run_id": run_id, "child_id": child_id, "dur": dur,
             "events": [
                 (0, "run_started",
-                 {"title": "(transcript 已修剪的歷史 run)",
+                 {"title": "(transcript-pruned historical run)",
                   "model": MODELS[2]}, False),
                 (60, "message",
                  {"role": "assistant",
-                  "text": "(歷史轉錄已修剪，無狀態事件)"}, False),
+                  "text": "(historical transcript pruned; no status events)"}, False),
             ]}
 
 
@@ -370,7 +372,8 @@ def _tpl_rework(rng, t0, run_id, child_id):
     kind=rollback) fires, the run walks back through implement, and
     verify is re-stated.
 
-    假設 executor 重跑時會重發 verify marker — 待真實 executor 驗證。
+    ASSUMPTION: the executor re-emits the verify marker on re-runs —
+    pending verification on a real executor.
     (ASSUMPTION, binding for this template: the executor RE-EMITS the
     verify plan_task marker on each rework pass. The count law keys on
     this re-emission — if a real executor merged re-runs into ONE
@@ -388,7 +391,7 @@ def _tpl_rework(rng, t0, run_id, child_id):
     return {"t0": t0, "run_id": run_id, "child_id": child_id, "dur": dur,
             "events": [
                 (0, "run_started",
-                 {"title": "驗證閘門重跑迴圈（rework）",
+                 {"title": "Verification gate re-run loop (rework)",
                   "model": MODELS[0]}, False),
                 (10, "stage_marker",
                  {"stage_name": "design", "stage_kind": "plan_task"},
@@ -397,7 +400,7 @@ def _tpl_rework(rng, t0, run_id, child_id):
                  {"stage_name": "implement", "stage_kind": "plan_task"},
                  False),
                 (25, "worker_spawned",
-                 {"goal_excerpt": "跑綠閘門，未綠就打回實作",
+                 {"goal_excerpt": "run the green gate; if not green, bounce back to implementation",
                   "model": MODELS[1]}, True),
                 # verify pass 1 — the gate fires and says failed
                 (30, "stage_marker",
@@ -405,7 +408,7 @@ def _tpl_rework(rng, t0, run_id, child_id):
                 (105, "worker_status", {"status": "failed"}, True),
                 # implement re-run 1 — the main stream does the fix work
                 (125, "tool_call",
-                 {"name": "patch", "args_excerpt": "依驗證回報修補核心"},
+                 {"name": "patch", "args_excerpt": "patch the core per the verification report"},
                  False),
                 (130, "tool_result", {"name": "patch", "ok": True}, False),
                 # verify pass 2 — the re-emitted marker, failed again
@@ -414,7 +417,7 @@ def _tpl_rework(rng, t0, run_id, child_id):
                 (225, "worker_status", {"status": "failed"}, True),
                 # implement re-run 2
                 (245, "tool_call",
-                 {"name": "patch", "args_excerpt": "第二輪修補"}, False),
+                 {"name": "patch", "args_excerpt": "second-round patch"}, False),
                 (250, "tool_result", {"name": "patch", "ok": True}, False),
                 # verify pass 3 — the re-emitted marker, passes
                 (270, "stage_marker",
@@ -422,7 +425,7 @@ def _tpl_rework(rng, t0, run_id, child_id):
                 (315, "worker_status", {"status": "done"}, True),
                 (330, "message",
                  {"role": "assistant",
-                  "text": "三輪走完，綠閘門通過，交付完成。"}, False),
+                  "text": "Three rounds done; green gate passed; delivery complete."}, False),
                 ("END", "run_status", {"status": "done"}, False),
             ]}
 
@@ -467,7 +470,7 @@ def build_corpus(path: Path, dataset_id: str,
         run_id = f"demo-{seed_value}-r{i + 1:02d}"
         tpl = TEMPLATES[i % len(TEMPLATES)]
         runs.append(tpl(rng, t0, run_id, f"{run_id}-c1"))
-    # Task 6 (demo修, Roy 12/13): the binding is DECLARED BY THE SOURCE.
+    # Task 6 (demo-fix, Roy 12/13): the binding is DECLARED BY THE SOURCE.
     # seed() installs the declaration through the E1 carrier door BEFORE
     # the corpus rides the ONE door, and EVERY run renders from it — so
     # each run's stream declares EXACTLY ONE ``profile_bound`` event
@@ -586,9 +589,9 @@ def seed(store_arg: str | Path | None = None, *,
     """Generate + import the demo corpus through the ONE door, and
     install the declared profile through the E1 carrier door. The
     corpus DECLARES one ``profile_bound`` event per run (Task 6,
-    demo修: the declaration is installed BEFORE the corpus rides the
+    demo-fix: the declaration is installed BEFORE the corpus rides the
     door, and every run renders from it), so the seeded runs are BOUND
-    — the 全遮 read plane shows a live showcase. Returns an
+    — the full-mask read plane shows a live showcase. Returns an
     honest summary (dataset id, door dispositions, generated paths)."""
     db_path = resolve_store(store_arg)
     db_path.parent.mkdir(parents=True, exist_ok=True)
@@ -647,7 +650,7 @@ def format_stats_table(s: dict) -> str:
         f" | running {by.get('running', 0)} | unknown {by.get('unknown', 0)}"
         f"  (sum == runs: {sum(by.values()) == t['runs']})",
         f"  duration          : avg {dur(d['avg_ms'])} | p50 {dur(d['p50_ms'])}"
-        f" | count {d['count']}/{t['runs']} runs 計入",
+        f" | count {d['count']}/{t['runs']} runs counted",
         f"  tool_calls_total  : {s['tool_calls_total']}",
         f"  window            : {w['since']}  ->  {w['until']}",
         f"  synthetic_datasets: "

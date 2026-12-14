@@ -1,6 +1,6 @@
-"""v0.0.4 T1 — import-direction lint (design spec §1 依賴方向鐵律).
+"""v0.0.4 T1 — import-direction lint (design spec §1 iron law of import direction).
 
-12/12 全砍 REWRITE: the crossing point itself is GONE — the backend no
+12/12 full-cut REWRITE: the crossing point itself is GONE — the backend no
 longer has a registry to cross through. ``runtimes_registry.py``,
 ``argus/runtimes/`` and ``argus/adapters/`` all left with the cut, so the
 EXEMPT roster is EMPTY: NO module under argus/backend/ may import
@@ -20,7 +20,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 BACKEND = REPO_ROOT / "argus" / "backend"
-EXEMPT: frozenset = frozenset()   # 12/12 全砍: the crossing point is GONE
+EXEMPT: frozenset = frozenset()   # 12/12 full-cut: the crossing point is GONE
 FORBIDDEN = ("argus.runtimes", "argus.adapters")
 
 
@@ -94,7 +94,7 @@ def test_backend_modules_never_cross_into_runtime_or_adapter_packages():
                  for py in files
                  if py.name not in EXEMPT and (hits := _scan_file(py))}
     assert not offenders, (
-        "import-direction violation (design §1): 12/12 全砍 — the "
+        "import-direction violation (design §1): 12/12 full-cut — the "
         f"registry crossing point is GONE, zero exemptions remain — {offenders}")
 
 

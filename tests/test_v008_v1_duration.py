@@ -102,7 +102,7 @@ def mk(run, seq, kind="message", payload=None, ts=None, worker=None):
 
 
 def seed(client, runs):
-    # v0.0.12 (Task 4) 全遮: a run is listed only when BOUND — each
+    # v0.0.12 (Task 4) full-mask: a run is listed only when BOUND — each
     # seeded run also carries a `profile_bound` event through the SAME
     # door (ts = the run's start, ordering key undisturbed), keeping the
     # duration laws observable. The binding id need not resolve.

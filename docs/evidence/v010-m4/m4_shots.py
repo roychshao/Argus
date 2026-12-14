@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Argus v0.0.10 knife M4 — remove the Tree|List toggle affordance:
-RENDERED evidence (owner ruling 2026-12-07 "把tree選項直接拿掉就好了").
+RENDERED evidence (owner ruling 2026-12-07 "just remove the tree option outright").
 
 Pattern: the established blade harness (u1_shots.py) — real uvicorn +
 demo seed 42 + the sdd_home corpus through the real /ingest door + a BUILT

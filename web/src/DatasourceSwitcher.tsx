@@ -18,7 +18,7 @@ export interface SwitcherStatus {
 }
 
 // Dot hues mirror the shell's LiveDot vocabulary (bg-success / bg-neutral);
-// offline rides the neutral dot + the 離線 word (dot+word dual-coded).
+// offline rides the neutral dot + the Offline word (dot+word dual-coded).
 export function switcherStatus(status: DataSourceEntry["status"]): SwitcherStatus {
   return status === "online"
     ? { dotClass: "bg-success", word: "Online" }

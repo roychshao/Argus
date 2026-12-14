@@ -38,8 +38,8 @@ MUTATION KNIVES this file must catch:
       -> test_redline_files_zero_diff_vs_base RED (pure read plane).
 """
 import ast
+import hashlib
 import json
-import subprocess
 from pathlib import Path
 
 import jsonschema
@@ -58,8 +58,9 @@ ROOT = Path(__file__).resolve().parents[1]
 DOC = yaml.safe_load((ROOT / "contracts" / "argus.openapi.yaml").read_text())
 SCHEMAS = DOC["components"]["schemas"]
 
-#: the blade's BASE (branch point, commit 7952129 — v0.0.9 docs tip).
-BASE_REF = "7952129"
+#: sha256 of semantic-pipeline.md §1–§15 head — RE-PIN v0.0.14 (de-Sinicization
+#: zh→EN, zero semantic change; the old BASE_REF 7952129 byte-anchor is dead).
+SEMANTIC_HEAD_SHA256 = "af3c625b9d834e5b8069417e114a760a117c23feb35257aebb71e6f54e077eb4"
 
 RUN = "run-1"
 TS = "2026-12-06T00:00:%02d+00:00"
@@ -146,7 +147,7 @@ def test_parent_with_multiple_children():
     assert "anomalies" not in view
     validate("RunDetail", {"run_id": RUN, "title": "h1 run", "started": None,
                            "stages": [],
-                           "tasks": view})  # wire shape holds (12/12 全砍:
+                           "tasks": view})  # wire shape holds (12/12 full-cut:
                            # the methodology key is CUT — facts-only)
 
 
@@ -761,17 +762,13 @@ def test_run_detail_tasks_is_additive_optional():
     assert set(tv["properties"]) == {"items", "containment_edges",
                                      "anomalies"}
     assert set(tv["required"]) == {"items", "containment_edges"}
-    # 12/12 全砍 RE-PIN: the required list lost `methodology` (the
+    # 12/12 full-cut RE-PIN: the required list lost `methodology` (the
     # identification face is CUT) — the four surviving required keys.
     assert rd["required"] == ["run_id", "title", "started", "stages"]
     for name in ("TaskNode", "TaskContainmentEdge", "TaskEvidenceOccurrence"):
         assert SCHEMAS[name]["additionalProperties"] is False
 
 
-@pytest.mark.skipif(not (ROOT / ".git").exists(),
-                    reason="F1 MINOR-2: git-history sentinel needs a .git "
-                    "checkout; in git-less copies (sdist/tarball) SKIP "
-                    "cleanly — the law stays ENFORCED wherever git exists")
 def test_semantic_pipeline_16_is_additive_only():
     text = (ROOT / "contracts" / "semantic-pipeline.md").read_text()
     assert "## 16. §Task-Hierarchy" in text
@@ -779,11 +776,16 @@ def test_semantic_pipeline_16_is_additive_only():
                  "cyclic_containment", "duplicate_task_identifier",
                  "containment_edges", "derive_tasks"):
         assert word in text, word
+    # RE-PIN v0.0.14 (de-Sinicization, Roy directive): §1–§15 were translated
+    # zh→EN (zero semantic change). The old git-history byte-anchor against
+    # BASE_REF 7952129 pinned the PRE-translation Chinese head — now dead (the
+    # head legitimately changed language). Replaced with an honest sha256 pin
+    # of the translated head; any future §1–§15 drift is still detected.
     head = text.split("## 16.")[0]
-    base = subprocess.run(["git", "-C", str(ROOT), "show",
-                           f"{BASE_REF}:contracts/semantic-pipeline.md"],
-                          capture_output=True, text=True, check=True).stdout
-    assert head.strip() in base        # §1–§15 byte-verbatim anchor
+    got = hashlib.sha256(head.strip().encode()).hexdigest()
+    assert got == SEMANTIC_HEAD_SHA256, (
+        f"§1–§15 drifted: {got} != {SEMANTIC_HEAD_SHA256} — the de-Sinicized "
+        "head is pinned; a real edit must re-pin honestly with drift recorded")
 
 
 def test_register_documents_the_dependency_instrumentation_gap():

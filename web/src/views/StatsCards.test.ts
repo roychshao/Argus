@@ -1,10 +1,10 @@
-// StatsCards.test.ts — 12/12 全砍 REWRITE: the dashboard card model.
+// StatsCards.test.ts — 12/12 full-cut REWRITE: the dashboard card model.
 // The methodology-distribution + verification-evidence cards are CUT
 // with the identification faces (Roy 12/12, zero backward compat) —
 // the model carries the fact-only five (total/status/duration/metrics/
 // tokens) + the KPI band + the analytics extension. Every honesty pin
 // carries over: NOT_AVAILABLE is the ONLY filler, the tokens absent
-// face stays BYTE-EQUAL to the backend constant, 缺 != 0, the demo
+// face stays BYTE-EQUAL to the backend constant, absent != 0, the demo
 // banner keys off synthetic_datasets ONLY, true zeros render "0".
 import { describe, expect, it } from "vitest";
 const fsSpec = "node:fs";
@@ -47,7 +47,7 @@ const full: StatsResponse = {
 const byKind = (data: StatsResponse | null | undefined, kind: string) =>
   statsViewModel(data).cards.find((c) => c.kind === kind);
 
-describe("statsViewModel — the fact-only five (12/12 全砍 roster)", () => {
+describe("statsViewModel — the fact-only five (12/12 full-cut roster)", () => {
   it("the card roster is exactly total/status/duration/metrics/tokens", () => {
     expect(statsViewModel(full).cards.map((c) => c.kind)).toEqual(
       ["total", "status", "duration", "metrics", "tokens"]);
@@ -191,7 +191,7 @@ describe("analyticsModel — by_tool + worker_perf (honest absence faces)", () =
   });
 });
 
-describe("12/12 全砍 structural law — the view source carries no identification faces", () => {
+describe("12/12 full-cut structural law — the view source carries no identification faces", () => {
   const raw = fs.readFileSync(new URL("./StatsCards.tsx", import.meta.url), "utf8");
   // comments document the cut (the header NAMES the removed panels);
   // the law is about shipped code — strip comments before scanning.

@@ -1,11 +1,11 @@
 {
  "$schema": "https://json-schema.org/draft/2020-12/schema",
- "x-toml-mapping": "array-of-tables=rows; 鍵缺席=unspecified; 空清單僅 EMPTY-OK 槽（§6.1）",
+ "x-toml-mapping": "array-of-tables=rows; key-absent=unspecified; empty list only for EMPTY-OK slots (§6.1)",
  "x-loader-only": [
   "RC1–RC4 relational constraints",
   "L1–L10/T graph laws",
-  "ref 存在性（V3）",
-  "node-name 指針解析（L1.name）"
+  "ref existence (V3)",
+  "node-name pointer resolution (L1.name)"
  ],
  "type": "object",
  "properties": {

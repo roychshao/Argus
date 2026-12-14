@@ -338,7 +338,7 @@ def count_reworks(events: list[dict], rollback_edges) -> int | None:
       * ``None`` — no rollback edge is declared, OR the stream never
         stated a plan_task marker at any rollback source: the rework
         condition was never observed, so NO count exists. Absence is
-        never 0 (the 缺 != 0 iron law).
+        never 0 (the absent != 0 iron law).
       * ``n - 1`` for ``n >= 1`` — Roy's rule verbatim: one observation
         yields 0 (the gate fired once, zero reworks — a REAL count),
         two yield 1, three yield 2, and so on.

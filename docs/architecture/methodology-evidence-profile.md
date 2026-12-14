@@ -57,43 +57,43 @@ import); `profiles/<id>.toml` + loader is left for the future stage of external
 author contributions.
 
 ```yaml
-# 範例 shape（僅示意結構，非任何真實 profile）
+# Example shape (illustrates structure only, not any real profile)
 meta:
   version: 1
-  id: <kebab-string>              # = ADR-0003 值域的註冊 id
-  stability: development|candidate|stable   # OTel 三級標記（研究報告 §2.1）
+  id: <kebab-string>              # = the registration id in the ADR-0003 value domain
+  stability: development|candidate|stable   # OTel three-level marker (research report §2.1)
   display_name: <string>
   labels: {<key>: <string>}
-  view_hints: [<string>]          # ADR-0003 裁決 5 顯示剖面欄的合法形態（Q3 已裁——裁決 3）
+  view_hints: [<string>]          # the legal form of the ADR-0003 ruling-5 presentation-profile column (Q3 already ruled — ruling 3)
 identity:
   version: 1
-  fingerprints:                   # 空陣列＝無指紋方法論（合法常態）
+  fingerprints:                   # empty array = fingerprint-free methodology (a legal normal state)
     - pattern: <regex>
-      cite: <string>              # 法律出處（contract 章節/官方 docs URL）
+      cite: <string>              # legal source (contract section / official docs URL)
       event_scope: <string>
-  declared_ok: <bool>             # id ∈ declared 值域（SP-STRONG-02 路徑）
+  declared_ok: <bool>             # id ∈ declared value domain (SP-STRONG-02 path)
 grammar:
   version: 1
-  contract_paths: [{pattern, cite}]        # 未列路徑＝不認
-  lines: [{kind, pattern, cite}]           # 認行形不讀心
+  contract_paths: [{pattern, cite}]        # unlisted path = not recognized
+  lines: [{kind, pattern, cite}]           # recognize line forms, do not read minds
   scripts: [{name, invoke_pattern, task_arg?, cite}]
-  claims: [{kind, pattern, cite}]          # prose 只是宣稱（claim-only）
+  claims: [{kind, pattern, cite}]          # prose is only a claim (claim-only)
   checks: [{check, tool, pattern, requires_zero_failure}]
 workflow:
   version: 1
   phases: {<name>: <desc>}
-  phase_order: [<name>]                    # bootstrap/meta 為保留組
+  phase_order: [<name>]                    # bootstrap/meta are the reserved set
   skill_steps: {<skill>: [{step_id, title, observable, evidence[]}]}
-                                           # 無編號步驟者如實 stage-direct，不杜撰
-  evidence_classes: [<string>]             # 閉合觀測詞表（非 per-run 宣稱）
+                                           # unnumbered-step cases: stage-direct as-is, no fabrication
+  evidence_classes: [<string>]             # closed observation vocabulary (not per-run claims)
 conformance:
   version: 1
-  pins: [{grammar_row, test_id}]           # 每語法行 ↔ 每 pin test（TCK 式coverage）
-  counterexamples: [{rule, test_id}]       # 每規則 ≥1 條近反例
-  provenance: <string>                     # 逐字抽取紀錄＋drift check 慣例
+  pins: [{grammar_row, test_id}]           # each grammar row ↔ each pin test (TCK-style coverage)
+  counterexamples: [{rule, test_id}]       # ≥1 near-counterexample per rule
+  provenance: <string>                     # verbatim extraction record + drift-check convention
 gating:
   version: 1
-  observation_gate: identity_scoped|grammar_scoped   # §18 兩值，預設 identity_scoped
+  observation_gate: identity_scoped|grammar_scoped   # §18 two values, default identity_scoped
 ```
 
 **All six sections are optional; absence = that plane/that face is closed**
@@ -330,7 +330,7 @@ is invisible to the event stream.
 | meta | id `openspec`; display_name "OpenSpec"; stability development |
 | identity | fingerprints: path `(^\|/)openspec/(config\.yaml\|changes/\|specs/)` (cite O3/O6); declared_ok true |
 | grammar | scripts: command token `\bopenspec\b` (cite O3–O5); contract_paths: `openspec/config\.yaml`, `openspec/(specs/[\w-]+/)?spec\.md` form (per O2/O3 as-is: `specs/<capability>/spec.md`), `openspec/changes/[^/]+/(proposal\.md\|tasks\.md\|openspec\.yaml)` (cite O6), `openspec/changes/archive/` (cite O5), `.openspec-target` (cite O5); lines: `^### Requirement: `, `^#### Scenario: `, `^## (ADDED\|MODIFIED\|REMOVED) Requirements` (among the latter three delta words only `ADDED` personally seen in O1, MODIFIED/REMOVED variants marked UNVERIFIED), `^\- \*\*(WHEN\|THEN)\*\*` (cite O1/O3); claims: README/plan prose rows → claim-only layering |
-| workflow | phases: `propose（create change）→ apply → archive` (cite O4 "creation, apply, and archive" + O5 archive directory); skill_steps not applicable → stage-direct, no fabrication |
+| workflow | phases: `propose (create change) → apply → archive` (cite O4 "creation, apply, and archive" + O5 archive directory); skill_steps not applicable → stage-direct, no fabrication |
 | conformance | pins: each lines row pinned with one verbatim golden (source file + URL into cite) |
 | gating | observation_gate: grammar_scoped (ruling 2) |
 

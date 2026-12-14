@@ -1,4 +1,4 @@
-// RunDetail — 12/12 全砍 REWRITE (Roy 12/12 ruling: 全砍，零向後兼容).
+// RunDetail — 12/12 full-cut REWRITE (Roy 12/12 ruling: full-cut, zero backward-compat).
 // The six-zone V2 reading order is REPLACED by the fact-only zone set:
 //   1. Run Overview  — title (single line, full value on title), status
 //      chip (dual-coded), started, the declared profile chip
@@ -8,17 +8,17 @@
 //      (uiProjector) picks the carrier from the run's DECLARED profile
 //      data (steps.graph + steps.reserved_groups). A declared graph
 //      WITH edges renders the DAG carrier as a real GRAPH (nodes +
-//      dependency arrows, Roy 12/12: 「做成一個graph」); every carrier
+//      dependency arrows, Roy 12/12: "make it into a graph"); every carrier
 //      renders the plan ONLY — NO face is keyed on a run's identity.
 //      Absent declaration -> the honest empty sentence (dark law).
 //   3. Stages        — the run's worker-group facts verbatim (name /
 //      status / started / ended / model / goal / Tools (N) / summary).
-//   4. Raw Events    — LAST + FOLDED by default (Roy 12/12: 太醜+預測
-//      fold起來): the paged fact stream is the SECONDARY tier, shown
+//   4. Raw Events    — LAST + FOLDED by default (Roy 12/12: too ugly +
+//      predictions folded up): the paged fact stream is the SECONDARY tier, shown
 //      on demand. The tasks projection no longer has its own zone — it
 //      rides the WORKFLOW graph as the observation face (phaseModel).
 // Honesty laws carried UNCHANGED: null/absent fields render the stated
-// fallback; 缺 != 0; unobserved is never a failure claim; the
+// fallback; absent != 0; unobserved is never a failure claim; the
 // no-href-hash law (F-T4-R1) binds every face; duration is NEVER
 // derived client-side (ruling A: the server's faces only).
 // Narrow master-detail panes: EVERY responsive face here is CSS
@@ -308,7 +308,7 @@ export default function RunDetail({ datasourceEndpoint, runId, invalidateSignal 
   const [query, setQuery] = useState("");
   const [kindFilter, setKindFilter] = useState("");
   const [workerFilter, setWorkerFilter] = useState("");
-  // Raw Events folds by default (Roy 12/12: 預測fold起來) — the fact
+  // Raw Events folds by default (Roy 12/12: predictions folded up) — the fact
   // stream is the SECONDARY tier; the graph face carries the reading.
   const [eventsOpen, setEventsOpen] = useState(false);
   // Task 6: the chip-node selection — the expansion panel opens on a
@@ -623,7 +623,7 @@ export default function RunDetail({ datasourceEndpoint, runId, invalidateSignal 
       </Section>
 
       {/* zone 4 — Raw Events: the paged fact stream, FOLDED by default
-          (Roy 12/12: 太醜+預測fold起來) — the secondary tier. */}
+          (Roy 12/12: too ugly + predictions folded up) — the secondary tier. */}
       {ds && (
         <section className="ds-section" aria-labelledby="raw-events-heading">
           <div className="flex items-center justify-between gap-2">

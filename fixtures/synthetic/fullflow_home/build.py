@@ -16,10 +16,10 @@ face end-to-end from the importer arm, one deterministic file:
   * the OBSERVABLE:FALSE legs: receiving-code-review rows 1/2/4 and
     verification-before-completion rows 1/4 are descriptor-internal —
     their marker rows exist (so the rows render) but no event can ever
-    evidence them (the honest 「內部步驟，來源原理上不記錄」 face).
+    evidence them (the honest "internal steps are not recorded, per source principle" face).
     NOTE (T5 deviation, report-logged): the dispatch line said
     "writing-plans internals" — the frozen SKILL_STEPS table has NO
-    writing-plans rows at all (stage-direct per the real-file 校對), so
+    writing-plans rows at all (stage-direct per the real-file cross-check), so
     the internal legs ride the two skills that DO carry observable:False
     rows. Descriptor fact beats dispatch wording (global-constraints
     provenance law).
@@ -28,20 +28,20 @@ face end-to-end from the importer arm, one deterministic file:
     (change carrier) -> pytest tests/test_widget.py exit 0 "6 passed"
     (GREEN) -> red-green/confirmed with an event_id on every link (DoD2).
   * TDD NEGATIVE arm (ffh-green-1): ONLY a passing test run ->
-    green-only + 「測試通過；未觀察到 RED」 — never a full-cycle claim.
-  * SELF-REPORT-ONLY run (ffh-claim-1): an assistant 「所有測試均已通過」
+    green-only + "tests passed; RED not observed" — never a full-cycle claim.
+  * SELF-REPORT-ONLY run (ffh-claim-1): an assistant "all tests passed"
     message and NO test carrier -> a self_reported record, status
-    not_observed, and NOTHING verified (DoD6: 自述 != 驗證).
+    not_observed, and NOTHING verified (DoD6: self-report != verification).
   * MIXED-METHODOLOGY CONFLICT run (ffh-conflict-1): BOTH a
     superpowers:executing-plans marker AND the fakeflow adapter's
     `fakeflow:plan` marker. With only superpowers registered it reads
     recognized; tests/test_v0071_fullflow_fixture.py registers the
     fakeflow adapter (tests/fixtures/fakemethodology, the v0.0.5 public
     seam) and re-scans -> the stored judgment moves to `ambiguous`
-    (DoD4's 衝突 arm on REAL door data, not in-memory fixtures).
+    (DoD4's conflict arm on REAL door data, not in-memory fixtures).
   * MISSING CHILD SESSION arm (ffh-nochild-1): a delegate_task call whose
     child session was never recorded -> attribution stays UNCONFIRMED
-    (「Worker 關聯未確認」, DoD3's negative half).
+    ("Worker association unconfirmed", DoD3's negative half).
   * DELEGATED CHILD WITH ITS OWN STEPS (ffh-1-w1): parent-FK child
     (real subagent row shape) running executing-plans with its own
     write_file / pytest-green / git-commit legs -> confirmed delegation
@@ -49,7 +49,7 @@ face end-to-end from the importer arm, one deterministic file:
     ffh-1-w2 is the reviewer child (requesting-code-review:2 delegation
     leg).
   * PRE-v0.0.7-STYLE LEGACY IMPORT FACE (ffh-legacy-1): rows stored
-    OUT OF ORDER (insertion order != timestamp order — the 亂序舊料
+    OUT OF ORDER (insertion order != timestamp order — the out-of-order legacy-data
     nail), the generic `write` tool with the `file_path` alias (the
     v0.0.6-era grammar), and a session that NEVER ENDS — for the
     replay-identity/absence-honesty clause (DoD9/7: re-import appends
@@ -183,18 +183,18 @@ def sessions():
     import is v0.0.7 replay law)."""
     root_msgs = [
         {"kind": "user", "ts": _t(9, 0, 5),
-         "text": "fullflow：brainstorm→plan→execute(TDD RED→GREEN)→"
-                 "委派→review→finish，證據全程可追溯。"},
+         "text": "fullflow: brainstorm→plan→execute(TDD RED→GREEN)→"
+                 "delegate→review→finish, evidence traceable end to end."},
         # ---- design phase (brainstorming) ----
         {"kind": "assistant", "ts": _t(9, 0, 30), "text": None,
          "calls": [_skill("brainstorming", "call_ff000001")]},
         {"kind": "assistant", "ts": _t(9, 1, 0),
-         "text": "方案 A（純讀取面）與方案 B（新事件 kind）並陳，夥伴擇 A。"},
+         "text": "Plan A (pure read plane) and Plan B (new event kind) presented side by side; the partner picks A."},
         {"kind": "assistant", "ts": _t(9, 2, 0), "text": None,
          "calls": [_call("write_file", {"path": PATH_DESIGN,
-                                        "content": "# FFH design\n方案 A"},
+                                        "content": "# FFH design\nPlan A"},
                              {"ok": True, "written": 24}, "call_ff000002")]},
-        {"kind": "user", "ts": _t(9, 3, 0), "text": "設計文件批准。"},
+        {"kind": "user", "ts": _t(9, 3, 0), "text": "Design doc approved."},
         # ---- plan phase (writing-plans — stage-direct, NO step rows by
         # descriptor fact; the absence itself is the honest face) ----
         {"kind": "assistant", "ts": _t(9, 4, 0), "text": None,
@@ -231,9 +231,9 @@ def sessions():
         {"kind": "assistant", "ts": _t(9, 12, 0), "text": None,
          "calls": [_call("delegate_task",
                          {"tasks": [{"goal": "Use superpowers:executing-plans"
-                                          " — 產出 " + PATH_LEDGER}]},
+                                          " — produce " + PATH_LEDGER}]},
                          {"results": [{"task_index": 0, "status": "completed",
-                                       "summary": "ledger 已產出",
+                                       "summary": "ledger produced",
                                        "model": "fixture-model"}]},
                          "call_ff000011")]},
         # ---- review phase ----
@@ -257,7 +257,7 @@ def sessions():
                          {"ok": True, "text": "def w(): return 42"},
                          "call_ff000016")]},
         {"kind": "assistant", "ts": _t(9, 19, 0),
-         "text": "已讀取回饋並逐項核對本 codebase。"},
+         "text": "feedback read and cross-checked against this codebase item by item."},
         {"kind": "assistant", "ts": _t(9, 20, 0), "text": None,
          "calls": [_call("write_file", {"path": PATH_FIX,
                                         "content": "# review fix"},
@@ -272,7 +272,7 @@ def sessions():
          "calls": [_term("pytest -q", exit_code=0,
                          output="18 passed in 1.02s", cid="call_ff000020")]},
         {"kind": "assistant", "ts": _t(9, 23, 0),
-         "text": "全套測試 18 passed——宣稱附證據。"},
+         "text": "full suite 18 passed — claim carries evidence."},
         {"kind": "assistant", "ts": _t(9, 24, 0), "text": None,
          "calls": [_skill("finishing-a-development-branch", "call_ff000021")]},
         {"kind": "assistant", "ts": _t(9, 25, 0), "text": None,
@@ -284,12 +284,12 @@ def sessions():
                          "git commit -m 'merge'", exit_code=0, output="",
                          cid="call_ff000023")]},
         {"kind": "assistant", "ts": _t(9, 26, 0),
-         "text": "fullflow 完成：RED→GREEN 鏈、委派子會話、review 內部步驟"
-                 "如實標示。"},
+         "text": "fullflow done: RED→GREEN chain, delegated child session, review internal steps"
+                 " marked as-is."},
     ]
     impl_msgs = [
         {"kind": "user", "ts": _t(9, 12, 5),
-         "text": "Use superpowers:executing-plans — 產出 " + PATH_LEDGER},
+         "text": "Use superpowers:executing-plans — produce " + PATH_LEDGER},
         {"kind": "assistant", "ts": _t(9, 12, 30), "text": None,
          "calls": [_skill("executing-plans", "call_fw100001")]},
         {"kind": "assistant", "ts": _t(9, 13, 0), "text": None,
@@ -305,7 +305,7 @@ def sessions():
         {"kind": "assistant", "ts": _t(9, 13, 50), "text": None,
          "calls": [_skill("test-driven-development", "call_fw100005")]},
         {"kind": "assistant", "ts": _t(9, 13, 55),
-         "text": "child：ledger 與測試完成。"},
+         "text": "child: ledger and tests done."},
     ]
     rev_msgs = [
         {"kind": "user", "ts": _t(9, 15, 35),
@@ -315,29 +315,29 @@ def sessions():
                          {"ok": True, "text": "def w(): return 42"},
                          "call_fw200001")]},
         {"kind": "assistant", "ts": _t(9, 16, 30),
-         "text": "review：一項 Important（缺類型註解）。"},
+         "text": "review: one Important item (missing type annotations)."},
     ]
     green_msgs = [
         {"kind": "user", "ts": _t(10, 0, 5),
-         "text": "只在某次執行跑過的測試任務。"},
+         "text": "a test task run only in one execution."},
         {"kind": "assistant", "ts": _t(10, 0, 30), "text": None,
          "calls": [_skill("executing-plans", "call_fg000001")]},
         {"kind": "assistant", "ts": _t(10, 1, 0), "text": None,
          "calls": [_term("pytest -q tests/test_only.py", exit_code=0,
                          output="3 passed in 0.09s", cid="call_fg000002")]},
-        {"kind": "assistant", "ts": _t(10, 1, 30), "text": "測試通過。"},
+        {"kind": "assistant", "ts": _t(10, 1, 30), "text": "Tests passed."},
     ]
     claim_msgs = [
-        {"kind": "user", "ts": _t(10, 10, 5), "text": "完成並彙報。"},
+        {"kind": "user", "ts": _t(10, 10, 5), "text": "Finish and report."},
         {"kind": "assistant", "ts": _t(10, 10, 30), "text": None,
          "calls": [_skill("executing-plans", "call_fc000001")]},
         {"kind": "assistant", "ts": _t(10, 11, 0),
-         "text": "所有測試均已通過，功能完成。"},
+         "text": "All tests passed; the feature is done."},
     ]
     conflict_msgs = [
         {"kind": "user", "ts": _t(10, 20, 5),
-         "text": f"兩套方法論證據並存：{FAKEMARKER} 與 "
-                 f"superpowers:executing-plans 同場。"},
+         "text": f"two methodology evidence sets coexist: {FAKEMARKER} and "
+                 f"superpowers:executing-plans in the same run."},
         {"kind": "assistant", "ts": _t(10, 20, 30), "text": None,
          "calls": [_skill("executing-plans", "call_fk000001")]},
         # the corpus's STANDALONE failed leg lives here (a check command
@@ -350,19 +350,19 @@ def sessions():
          "text": "done under both banners"},
     ]
     nochild_msgs = [
-        {"kind": "user", "ts": _t(10, 30, 5), "text": "委派但子會話缺席。"},
+        {"kind": "user", "ts": _t(10, 30, 5), "text": "delegated, but the child session is absent."},
         {"kind": "assistant", "ts": _t(10, 30, 30), "text": None,
          "calls": [_skill("executing-plans", "call_fn000001")]},
         {"kind": "assistant", "ts": _t(10, 31, 0), "text": None,
          "calls": [_call("delegate_task",
-                         {"tasks": [{"goal": "orphan worker（其 state.db "
-                                          "行遺失）"}]},
+                         {"tasks": [{"goal": "orphan worker (its state.db "
+                                          "row is lost)"}]},
                          {"results": [{"task_index": 0,
                                        "status": "completed"}]},
                          "call_fn000002")]},
-        {"kind": "assistant", "ts": _t(10, 31, 30), "text": "worker 回報完成。"},
+        {"kind": "assistant", "ts": _t(10, 31, 30), "text": "worker reports done."},
     ]
-    # ---- LEGACY face: rows INSERTED out of timestamp order (the 亂序釘),
+    # ---- LEGACY face: rows INSERTED out of timestamp order (the out-of-order nail),
     # the v0.0.6-era generic `write` + file_path alias, and NO end row.
     # `raw_rows` escapes the message-spec grammar entirely: build writes
     # these tuples verbatim (insertion order IS the rowid order here).
@@ -394,7 +394,7 @@ def sessions():
         ("tool", json.dumps({"output": "1 passed in 0.02s",
                              "exit_code": 0, "error": None}),
          "terminal", "call_fl000003", None, _t(11, 2, 1)),
-        ("user", "舊式匯入：行序與時間序不一致", None, None, None,
+        ("user", "legacy import: row order and timestamp order disagree", None, None, None,
          _t(11, 0, 5)),
     ]
     return [
@@ -404,26 +404,26 @@ def sessions():
         {"id": CHILD_REV_ID, "parent": ROOT_ID, "model": "fixture-model",
          "started_at": _t(9, 15, 34), "ended_at": _t(9, 16, 35),
          "end_reason": "agent_close", "messages": rev_msgs},
-        {"id": GREEN_ID, "title": "fullflow 負例：只有 GREEN",
+        {"id": GREEN_ID, "title": "fullflow negative arm: GREEN only",
          "model": "fixture-model", "started_at": _t(10, 0, 0),
          "ended_at": _t(10, 2, 0), "end_reason": "cli_close",
          "messages": green_msgs},
-        {"id": CLAIM_ID, "title": "fullflow 自述臂：僅宣稱",
+        {"id": CLAIM_ID, "title": "fullflow self-report arm: claim only",
          "model": "fixture-model", "started_at": _t(10, 10, 0),
          "ended_at": _t(10, 12, 0), "end_reason": "cli_close",
          "messages": claim_msgs},
-        {"id": CONFLICT_ID, "title": "fullflow 衝突臂：混方法論",
+        {"id": CONFLICT_ID, "title": "fullflow conflict arm: mixed methodology",
          "model": "fixture-model", "started_at": _t(10, 20, 0),
          "ended_at": _t(10, 22, 0), "end_reason": "cli_close",
          "messages": conflict_msgs},
-        {"id": NOCHILD_ID, "title": "fullflow 缺子會話臂",
+        {"id": NOCHILD_ID, "title": "fullflow missing-child-session arm",
          "model": "fixture-model", "started_at": _t(10, 30, 0),
          "ended_at": _t(10, 32, 0), "end_reason": "cli_close",
          "messages": nochild_msgs},
-        {"id": LEGACY_ID, "title": "legacy 亂序舊料面（無結束）",
+        {"id": LEGACY_ID, "title": "legacy out-of-order old-data face (no end)",
          "model": "fixture-model", "started_at": _t(11, 0, 0),
          "ended_at": None, "end_reason": None, "raw_rows": legacy_raw},
-        {"id": ROOT_ID, "title": "fullflow fixture：全流程＋TDD 正反＋衝突",
+        {"id": ROOT_ID, "title": "fullflow fixture: full flow + TDD positive/negative + conflict",
          "model": "fixture-model", "started_at": _t(9, 0, 0),
          "ended_at": _t(9, 27, 0), "end_reason": "cli_close",
          "messages": root_msgs},
@@ -568,7 +568,7 @@ def live_twin():
             if c["id"] == "call_ff000011":     # implementer dispatch point
                 h("subagent_start", parent_session_id=ROOT_ID,
                   child_session_id=CHILD_IMPL_ID,
-                  child_goal="Use superpowers:executing-plans — 產出 "
+                  child_goal="Use superpowers:executing-plans — produce "
                              + PATH_LEDGER,
                   model="fixture-model")
                 _hooks_for_session(
@@ -625,7 +625,7 @@ def live_twin():
     h("on_session_start", session_id=LEGACY_ID, model="fixture-model",
       title=ss[LEGACY_ID]["title"])
     h("post_llm_call", session_id=LEGACY_ID,
-      user_message="舊式匯入：行序與時間序不一致")
+      user_message="legacy import: row order and timestamp order disagree")
     h("pre_tool_call", session_id=LEGACY_ID, tool_name="skill_view",
       args={"name": "superpowers:executing-plans"},
       tool_call_id="call_fl000001")
@@ -642,7 +642,7 @@ def live_twin():
     h("post_tool_call", session_id=LEGACY_ID, tool_name="terminal",
       result={"ok": True, "output": "1 passed in 0.02s", "exit_code": 0,
               "error": None}, status="ok", tool_call_id="call_fl000003")
-    # NO on_session_end — the unfinished legacy face (無結束列)
+    # NO on_session_end — the unfinished legacy face (no end row)
     return hooks
 
 

@@ -1,6 +1,6 @@
 """v0.0.10.3 K4 — the E3 wire faces: `steps.graph` + `profile_meta`
 (+ `steps.reserved_groups`, the K5 carrier) driven by the ON-DISK
-declared TOML profiles. 12/12 全砍 REWRITE (Roy ruling):
+declared TOML profiles. 12/12 full-cut REWRITE (Roy ruling):
 
   * the registration machinery + runtimes_registry are CUT — the
     declared profiles are read from $ARGUS_DATA/profiles/*.toml.
@@ -16,8 +16,8 @@ declared TOML profiles. 12/12 全砍 REWRITE (Roy ruling):
     artifacts / rework / interpretation faces are CUT — absent keys,
     never null/empty degradation (the absence law);
   * DARK law: with NO valid declaration on disk (empty or missing dir —
-    目錄缺＝空集) the declared faces are ALL ABSENT and the wire bytes
-    are facts-only (the golden pin, RE-PINNED with the 全砍 wire cut);
+    missing-dir = empty-set) the declared faces are ALL ABSENT and the wire bytes
+    are facts-only (the golden pin, RE-PINNED with the full-cut wire cut);
   * an INVALID TOML on disk is skipped honestly (a broken declaration
     never 500s the read face);
   * schema side: contracts/argus.openapi.yaml is RE-PINNED to the cut
@@ -27,7 +27,7 @@ declared TOML profiles. 12/12 全砍 REWRITE (Roy ruling):
     required = [run_id, title, started, stages]).
 
 The golden digest 1f41b393… is DEAD (the wire CHANGED — expected per the
-全砍 ruling); the committed pin rides docs/evidence/v0104-profilespec/
+full-cut ruling); the committed pin rides docs/evidence/v0104-profilespec/
 golden-run/GOLDEN.sha256, regenerated with the cut harness.
 """
 import hashlib
@@ -141,14 +141,14 @@ def post_run(client, run_id, title=None, profile_id=None):
 #: conformance/gating blocks are CUT) with the DECLARED workflow graph:
 #: nodes carry label/purpose/requiredness prose+enum rows, edges are plain
 #: sequential. Passes validate()/L1-L10 at the door. NO gate node: gates
-#: ride check_ref and every check: ref is unresolvable post-全砍.
+#: ride check_ref and every check: ref is unresolvable post-full-cut.
 PROBE_TOML = """
 [meta]
 version = 2
 id = "k4-probe"
 stability = "stable"
 display_name = "K4 Probe"
-description = "K4 觀測面投影探針 — 最小 v2 profile。"
+description = "K4 observation-plane projection probe — minimal v2 profile."
 reserved_groups = ["bootstrap", "meta"]
 
 [workflow]
@@ -157,7 +157,7 @@ version = 2
 [[workflow.nodes]]
 id = "design"
 label = "Design"
-purpose = "拿出可被否決的形態"
+purpose = "produce a form that can be vetoed"
 
 [[workflow.nodes]]
 id = "implement"
@@ -218,12 +218,12 @@ def test_declared_v2_profile_opens_the_faces_on_the_wire(client, tmp_path):
         {"from": "implement", "to": "finish", "kind": "sequential"}]
     # projection fidelity: the declared prose/enum rows ride VERBATIM
     assert graph["nodes"][0]["label"] == "Design"
-    assert graph["nodes"][0]["purpose"] == "拿出可被否決的形態"
+    assert graph["nodes"][0]["purpose"] == "produce a form that can be vetoed"
     assert graph["nodes"][1]["requiredness"] == "optional"
     # profile_meta — the minimal UI-projection set
     assert detail["profile_meta"] == {
         "id": "k4-probe", "display_name": "K4 Probe",
-        "description": "K4 觀測面投影探針 — 最小 v2 profile。"}
+        "description": "K4 observation-plane projection probe — minimal v2 profile."}
     # reserved_groups — the K5 declaration face
     assert detail["steps"]["reserved_groups"] == ["bootstrap", "meta"]
 
@@ -307,7 +307,7 @@ def test_binding_resolves_the_runs_own_profile_by_id(client, tmp_path):
 
 
 def test_dark_empty_dir_keeps_the_wire_facts_only(client, tmp_path):
-    """DARK: with the profiles dir EMPTY (目錄缺＝空集), the declared
+    """DARK: with the profiles dir EMPTY (missing-dir = empty-set), the declared
     faces are ALL ABSENT — the wire carries facts only, and the detail
     still validates against the RE-PINNED schema."""
     (tmp_path / "data" / "profiles").mkdir(parents=True)
@@ -347,7 +347,7 @@ def test_dark_invalid_declaration_never_opens_the_gate(client, tmp_path):
 
 def test_dark_proof_golden_digest_byte_equal(tmp_path):
     """DARK, the byte leg: with the profiles dir EMPTY, the wire golden
-    digest is byte-equal to the committed RE-PINNED pin (the 全砍 wire
+    digest is byte-equal to the committed RE-PINNED pin (the full-cut wire
     cut moved the digest once — expected per Roy's ruling; the pin now
     rides the regenerated harness). Proven by re-running the golden
     harness in a fresh process."""
@@ -426,7 +426,7 @@ def test_projection_carries_no_second_value_domain_table():
 
 
 def test_no_builtin_profiles_remain():
-    """12/12 全砍: superpowers/hermes-kanban are CUT — the leaf carries
+    """12/12 full-cut: superpowers/hermes-kanban are CUT — the leaf carries
     the declaration vocabulary ONLY, and no in-memory table exists."""
     names = sorted(p.name for p in (ROOT / "argus" / "profiles").iterdir()
                    if p.suffix == ".py")

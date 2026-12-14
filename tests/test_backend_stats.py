@@ -1,4 +1,4 @@
-"""GET /api/v1/stats — the 12/12 全砍 REWRITE: honest aggregation over
+"""GET /api/v1/stats — the 12/12 full-cut REWRITE: honest aggregation over
 the FACTS-only read model.
 
 The RE-PINNED contract (contracts/argus.openapi.yaml, sha256-pinned in

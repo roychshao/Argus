@@ -1,8 +1,8 @@
 /**
  * Kanagawa Theme - Complete Color System
  * 
- * 基于 Kanagawa Wave 原始配色方案，扩展为完整的 134 字段系统
- * 参考：https://github.com/rebelot/kanagawa.nvim
+ * Based on the Kanagawa Wave original color scheme, extended to a complete 134-field system
+ * Reference: https://github.com/rebelot/kanagawa.nvim
  */
 
 import type { ThemeConfig } from '../themes-new';
@@ -12,84 +12,84 @@ export const kanagawa: ThemeConfig = {
   description: 'Dark theme inspired by the Great Wave off Kanagawa, with deep blue backgrounds and warm accents',
 
   // ============================================
-  // Background Layers（背景层次）
+  // Background Layers
   // ============================================
-  canvas: '#1f1f28',           // 最底层：sumiInk-0 ( darkest)
+  canvas: '#1f1f28',           // Bottom layer: sumiInk-0 ( darkest)
   canvasRgb: '31 31 40',
-  surface: '#2a2a37',          // 第二层：sumiInk-1
+  surface: '#2a2a37',          // Second layer: sumiInk-1
   surfaceRgb: '42 42 55',
-  surfaceMuted: '#22222e',     // 第三层：sumiInk0 ( darker)
+  surfaceMuted: '#22222e',     // Third layer: sumiInk0 ( darker)
   surfaceMutedRgb: '34 34 46',
-  surfaceRaised: '#363646',    // 第四层：sumiInk-2 (浮起元素)
+  surfaceRaised: '#363646',    // Fourth layer: sumiInk-2 (raised element)
   surfaceRaisedRgb: '54 54 70',
-  surfaceOverlay: '#434369',   // 第五层：waveBlue-1 (最高层)
+  surfaceOverlay: '#434369',   // Fifth layer: waveBlue-1 (top layer)
   surfaceOverlayRgb: '67 67 105',
 
   // ============================================
-  // Text Hierarchy（文字层次）
+  // Text Hierarchy
   // ============================================
-  ink: '#dcd7ba',              // 主要文字：fujiWhite
+  ink: '#dcd7ba',              // Primary text: fujiWhite
   inkRgb: '220 215 186',
-  inkSoft: '#c8c093',          // 次要文字：oldWhite
+  inkSoft: '#c8c093',          // Secondary text: oldWhite
   inkSoftRgb: '200 192 147',
-  inkMuted: '#727169',         // 提示文字：fujiGray
+  inkMuted: '#727169',         // Hint text: fujiGray
   inkMutedRgb: '114 113 105',
-  inkDisabled: '#54546d',      // 禁用文字：sumiInk-4
+  inkDisabled: '#54546d',      // Disabled text: sumiInk-4
   inkDisabledRgb: '84 84 109',
 
   // ============================================
-  // Borders（边框）
+  // Borders
   // ============================================
-  border: '#54546d',           // 一般边框：sumiInk-4
+  border: '#54546d',           // General border: sumiInk-4
   borderRgb: '84 84 109',
-  borderSubtle: '#2a2a37',     // 细分隔线：sumiInk-1
+  borderSubtle: '#2a2a37',     // Subtle divider: sumiInk-1
   borderSubtleRgb: '42 42 55',
-  borderStrong: '#6267a3',     // 强调边框：waveBlue-2
+  borderStrong: '#6267a3',     // Strong border: waveBlue-2
   borderStrongRgb: '98 103 163',
-  borderFocus: '#7e9cd8',      // Focus 边框：crystalBlue
+  borderFocus: '#7e9cd8',      // Focus border: crystalBlue
   borderFocusRgb: '126 156 216',
 
   // ============================================
-  // Sidebar（侧边栏）
+  // Sidebar
   // ============================================
-  sidebar: '#16161d',          // 侧边栏背景：sumiInk0 ( darkest)
+  sidebar: '#16161d',          // Sidebar background: sumiInk0 ( darkest)
   sidebarRgb: '22 22 29',
-  sidebarSurface: '#2a2a37',   // 侧边栏内区域：sumiInk-1
+  sidebarSurface: '#2a2a37',   // Sidebar inner area: sumiInk-1
   sidebarSurfaceRgb: '42 42 55',
-  sidebarText: '#dcd7ba',      // 侧边栏文字：fujiWhite
+  sidebarText: '#dcd7ba',      // Sidebar text: fujiWhite
   sidebarTextRgb: '220 215 186',
-  sidebarItemHover: '#363646', // 导航项 hover：sumiInk-2
+  sidebarItemHover: '#363646', // Nav item hover: sumiInk-2
   sidebarItemHoverRgb: '54 54 70',
-  sidebarItemActive: '#7e9cd8', // 导航项 active：crystalBlue
+  sidebarItemActive: '#7e9cd8', // Nav item active: crystalBlue
   sidebarItemActiveRgb: '126 156 216',
 
   // ============================================
-  // Accent（品牌色 - Kanagawa 用蓝色作为主色）
+  // Accent (brand color - Kanagawa uses blue as primary)
   // ============================================
-  accent: '#7e9cd8',           // 主色：crystalBlue
+  accent: '#7e9cd8',           // Primary color: crystalBlue
   accentRgb: '126 156 216',
-  accentHover: '#6b8bc4',      // hover：稍暗的 blue
+  accentHover: '#6b8bc4',      // hover: slightly darker blue
   accentHoverRgb: '107 139 196',
-  accentActive: '#5878b0',     // active：更暗
+  accentActive: '#5878b0',     // active: darker
   accentActiveRgb: '88 120 176',
-  accentSoft: '#363646',       // 柔和背景：sumiInk-2
+  accentSoft: '#363646',       // Soft background: sumiInk-2
   accentSoftRgb: '54 54 70',
-  accentSoftHover: '#434369',  // 柔和背景 hover：waveBlue-1
+  accentSoftHover: '#434369',  // Soft background hover: waveBlue-1
   accentSoftHoverRgb: '67 67 105',
 
   // ============================================
-  // Status Colors（状态颜色 - 每个状态三件套）
+  // Status Colors (each status has a primary/soft/border trio)
   // ============================================
   
-  /** 成功：Kanagawa green (autumnGreen) */
+  /** Success: Kanagawa green (autumnGreen) */
   success: '#98bb6c',
   successRgb: '152 187 108',
-  successSoft: '#2a2a37',      // 用 sumiInk-1 作为背景
+  successSoft: '#2a2a37',      // Use sumiInk-1 as background
   successSoftRgb: '42 42 55',
   successBorder: '#87a556',    // darker green (border)
   successBorderRgb: '135 165 86',
   
-  /** 错误：Kanagawa red (autumnRed) */
+  /** Error: Kanagawa red (autumnRed) */
   error: '#c34043',
   errorRgb: '195 64 67',
   errorSoft: '#2a2a37',
@@ -97,7 +97,7 @@ export const kanagawa: ThemeConfig = {
   errorBorder: '#e82424',      // samuraiRed (brighter)
   errorBorderRgb: '232 36 36',
   
-  /** 运行中：Kanagawa yellow (carpYellow) */
+  /** Running: Kanagawa yellow (carpYellow) */
   running: '#e6c384',
   runningRgb: '230 195 132',
   runningSoft: '#2a2a37',
@@ -105,7 +105,7 @@ export const kanagawa: ThemeConfig = {
   runningBorder: '#dca561',    // darker yellow
   runningBorderRgb: '220 165 97',
   
-  /** 警告：Kanagawa orange (roninYellow) */
+  /** Warning: Kanagawa orange (roninYellow) */
   warning: '#ffa066',
   warningRgb: '255 160 102',
   warningSoft: '#2a2a37',
@@ -113,41 +113,41 @@ export const kanagawa: ThemeConfig = {
   warningBorder: '#ff9e3b',    // brighter orange
   warningBorderRgb: '255 158 59',
   
-  /** 等待中：用 Kanagawa 的 violet */
+  /** Pending: use Kanagawa’s violet */
   pending: '#938aa9',
   pendingRgb: '147 138 169',
   pendingSoft: '#2a2a37',
   pendingSoftRgb: '42 42 55',
   
-  /** 排队中：用类似的 blue */
+  /** Queued: use a similar blue */
   queued: '#7fb4ca',
   queuedRgb: '127 180 202',
   queuedSoft: '#2a2a37',
   queuedSoftRgb: '42 42 55',
 
   // ============================================
-  // Component-Specific（组件特定颜色）
+  // Component-Specific
   // ============================================
   
-  /** 主按钮：用 accent */
+  /** Primary button: use accent */
   buttonPrimary: '#7e9cd8',
   buttonPrimaryRgb: '126 156 216',
   buttonPrimaryHover: '#6b8bc4',
   buttonPrimaryHoverRgb: '107 139 196',
   
-  /** 次要按钮：用 surface */
+  /** Secondary button: use surface */
   buttonSecondary: '#2a2a37',
   buttonSecondaryRgb: '42 42 55',
   buttonSecondaryHover: '#363646',
   buttonSecondaryHoverRgb: '54 54 70',
   
-  /** Ghost 按钮：透明 */
+  /** Ghost button: transparent */
   buttonGhost: 'transparent',
   buttonGhostRgb: '0 0 0',
   buttonGhostHover: '#2a2a37',
   buttonGhostHoverRgb: '42 42 55',
   
-  /** 卡片 */
+  /** Card */
   cardBg: '#2a2a37',
   cardBgRgb: '42 42 55',
   cardBorder: '#54546d',
@@ -155,7 +155,7 @@ export const kanagawa: ThemeConfig = {
   cardHover: '#363646',
   cardHoverRgb: '54 54 70',
   
-  /** 输入框 */
+  /** Input */
   inputBg: '#22222e',
   inputBgRgb: '34 34 46',
   inputBorder: '#54546d',
@@ -165,7 +165,7 @@ export const kanagawa: ThemeConfig = {
   inputPlaceholder: '#727169',
   inputPlaceholderRgb: '114 113 105',
   
-  /** 表格 */
+  /** Table */
   tableHeaderBg: '#2a2a37',
   tableHeaderBgRgb: '42 42 55',
   tableRowHover: '#363646',
@@ -173,14 +173,14 @@ export const kanagawa: ThemeConfig = {
   tableRowSelected: '#434369',
   tableRowSelectedRgb: '67 67 105',
   
-  /** Badge/Chip 中性 */
+  /** Badge/Chip neutral */
   badgeNeutralBg: '#54546d',
   badgeNeutralBgRgb: '84 84 109',
   badgeNeutralText: '#dcd7ba',
   badgeNeutralTextRgb: '220 215 186',
 
   // ============================================
-  // Shadows & Overlays（阴影和覆盖层）
+  // Shadows & Overlays
   // ============================================
   shadowSm: '0 0 0',
   shadowSmRgb: '0 0 0',
@@ -194,7 +194,7 @@ export const kanagawa: ThemeConfig = {
   backdropRgb: '0 0 0',
 
   // ============================================
-  // Semantic Extras（额外语义色）
+  // Semantic Extras
   // ============================================
   info: '#7fb4ca',             // Kanagawa springBlue
   infoRgb: '127 180 202',

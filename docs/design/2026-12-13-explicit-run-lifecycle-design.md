@@ -1,6 +1,6 @@
 # Explicit Run Lifecycle + Worker Inner Profiles (v0.0.12)
 
-**Date**: 2026-12-13 ・ **Branch**: `feat/run-profile-binding` ・ **Status**: implemented + approved (v0.0.12, merged 2026-12-13)
+**Date**: 2026-12-13 · **Branch**: `feat/run-profile-binding` · **Status**: implemented + approved (v0.0.12, merged 2026-12-13)
 **Extends**: `2026-12-13-run-profile-binding-design.md` (v0.0.12 core — approved 12/13)
 
 ## One-liner
@@ -11,18 +11,18 @@ import **binds that worker to an inner profile** (never mints a run). The workfl
 gains a quiet bridge chip on phases a subagent executed, and clicking the node expands
 the worker's inner workflow right there — no cross-referencing STAGES.
 
-## Roy's rulings (2026-12-13, thread「Argus開發」)
+## Roy's rulings (2026-12-13, thread "Argus Development")
 
 1. Fold into the still-untagged **v0.0.12** (branch not merged yet).
-2. Retire auto session=run —「是不是就不需要讓一個run記錄的東西自動跨到整個session」→ yes: a run exists only when explicitly declared.
-3. 「子agent跟隨parent的run是正確的」— workers ride the run they were spawned in.
-4. Subagent inner profile:「在某些時候也許這是client想要的，而有時則否」→ handled by **context**: a subagent's import binds the worker, never mints a run; the client expresses want/don't-want by whether the worker imports at all. No new flag, no CLI.
-5. Diagram bridge —「聽起來在圖上加橋還不錯」＋「可以用展開來看subagent的workflow diagram對嗎」＋「這樣會比stage直觀，因為使用者還要找到這個節點是哪個stage」→ chip on the node + expansion **at the node**; the DAG stays macro.
+2. Retire auto session=run — "shouldn't things recorded under one run no longer need to span the whole session automatically?" → yes: a run exists only when explicitly declared.
+3. "A child agent following the parent's run is correct" — workers ride the run they were spawned in.
+4. Subagent inner profile: "sometimes this may be what the client wants, and sometimes not" → handled by **context**: a subagent's import binds the worker, never mints a run; the client expresses want/don't-want by whether the worker imports at all. No new flag, no CLI.
+5. Diagram bridge — "adding a bridge on the diagram sounds nice" + "we can use expansion to view the subagent's workflow diagram, right" + "this is more intuitive than stage, because the user would otherwise have to find which stage this node belongs to" → chip on the node + expansion **at the node**; the DAG stays macro.
 
 ## Current state (what changes)
 
 - Collector: `run_id = ROOT session id` (`derive_run_id` walks the parent-FK); `on_session_start` → `run_started`; every event rides the session-derived run.
-- v0.0.12 core (landed): `profile_bound` event kind, `run_profile_bind` (first-wins), 全遮 run list (bound runs only), per-run run_detail.
+- v0.0.12 core (landed): `profile_bound` event kind, `run_profile_bind` (first-wins), full-mask run list (bound runs only), per-run run_detail.
 - The problem this solves: one session = one run = at most one binding → a second task inside the same session cannot be represented, and a worker's own workflow is invisible as a workflow.
 
 ## Design
@@ -35,7 +35,7 @@ the worker's inner workflow right there — no cross-referencing STAGES.
 - **Events before the first import: not recorded** (no declared run = no run; never fabricate). Behavior change vs today: they used to land in the hidden session run; now they are dropped at the door.
 - `on_session_start` no longer emits `run_started` (nothing auto-starts). `derive_run_id` retires.
 - `on_session_end`: emit `run_status` for the current run (honest mapping — never default done); no current run → emit nothing.
-- Re-import by the main session (same or different profile) = **another new run** — each import is one task. The SKILL.md「reuse = re-import」law already forces the call; it now also means a new run.
+- Re-import by the main session (same or different profile) = **another new run** — each import is one task. The SKILL.md "reuse = re-import" law already forces the call; it now also means a new run.
 
 ### 2. Worker inner binding (subagent session)
 
@@ -55,20 +55,20 @@ the worker's inner workflow right there — no cross-referencing STAGES.
 ### 4. Read plane
 
 - `run_detail`: each worker entry gains `profile_id` (inner profile when bound) + the inner workflow plan — the existing profile projector renders the worker's events against the inner profile's phases (reuse, no second engine).
-- RunSummary / run list / 全遮: unchanged (workers do not affect masking).
+- RunSummary / run list / full-mask: unchanged (workers do not affect masking).
 - `contracts/argus.openapi.yaml`: optional `profile_id` on the worker projection — additive; `contract_version` stays (the v0.0.4 additive precedent).
-- The golden digest **moves** (read-plane wire output changes) → honest re-pin with the drift line recorded in the commit message + an evidence note. Roy's approval of this doc is the authorization (same law as the v0.0.12 全遮 re-pin).
+- The golden digest **moves** (read-plane wire output changes) → honest re-pin with the drift line recorded in the commit message + an evidence note. Roy's approval of this doc is the authorization (same law as the v0.0.12 full-mask re-pin).
 
 ### 5. UI — DAG bridge + expansion
 
-- **Bridge chip**: a phase node executed by ≥1 subagent gets a small neutral「w」badge (「w×N」when several) in the node corner — quiet metadata, no loud border (the just-landed visual law holds: status rides dots+words; the chip is not a status).
+- **Bridge chip**: a phase node executed by ≥1 subagent gets a small neutral "w" badge ("w×N" when several) in the node corner — quiet metadata, no loud border (the just-landed visual law holds: status rides dots+words; the chip is not a status).
 - **Expansion**: clicking a chip-bearing node opens a panel (inline section under the DAG) showing: (1) who executed this phase — main agent / the worker list with statuses; (2) for each worker **with** an inner profile: its workflow diagram, compact, same projector rendering; (3) workers **without** an inner profile: a plain summary (status + event count) — no fake diagram, ever.
 - Nodes with no subagent involvement: no chip, no expansion — the macro flow stays clean.
-- STAGES section: unchanged (raw list). The expansion answers「這個節點是哪個 stage / 誰做的」at the point of the question.
+- STAGES section: unchanged (raw list). The expansion answers "which stage is this node / who did it" at the point of the question.
 
 ### 6. SKILL.md contract (client skill)
 
-- Main agent:「每個任務開始時 `argus import-profile <file>`＝宣告一個新 run」— the import is the run's door. Reuse = re-import = new run.
+- Main agent: "at each task start, `argus import-profile <file>` = declaring a new run" — the import is the run's door. Reuse = re-import = new run.
 - Workers: import an inner profile **only** when the client wants that worker's workflow recorded and visualized; a worker never mints a run.
 - Edit is additive — the c1–c4 pin law (never delete a pinned string) holds.
 
@@ -89,7 +89,7 @@ the worker's inner workflow right there — no cross-referencing STAGES.
 ## What we do NOT do (deferred)
 
 - **Top-level nested runs** (a subagent's work as its own row in the run list) — the Run→Worker hierarchy carries it; revisit on real demand.
-- **`argus run-start` without a profile** — meaningless under 全遮 (an unbound run is invisible anyway); binding **is** the declaration.
+- **`argus run-start` without a profile** — meaningless under full-mask (an unbound run is invisible anyway); binding **is** the declaration.
 - **Worker lanes / subagent topology inside the macro DAG** — the DAG stays macro; bridge + expansion is the only subagent surface in it.
 
 ## Verification plan
