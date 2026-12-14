@@ -126,3 +126,51 @@ describe("Task 6 — chip interactivity gating (structural)", () => {
     expect(chipRule).not.toContain("filter");
   });
 });
+
+describe("fix wave — the anchored expansion yields the backward arcs (stray-fragment fix, Roy 12/13)", () => {
+  // The defect: with the anchored chip-node panel OPEN, the opaque panel
+  // is seated beneath the node row — exactly where the backward
+  // (retry/rollback) arcs dip. The arc cutting the panel left stray
+  // dashed stubs poking out beside the NON-expanded nodes. The fix
+  // (WorkflowDag.tsx, BACKWARD_EDGE_KINDS branch): while a panel is
+  // open (expandedId != null) the backward arcs YIELD — not rendered,
+  // marker + label included — and return in full when it closes. The
+  // inner face inside the panel carries no expandedId, so its own
+  // rework arcs are unaffected. These pins lock that law so a future
+  // edit cannot silently reintroduce the stray stubs.
+  const rollbackGraph: WorkflowGraph = {
+    nodes: [
+      { id: "fix", label: "Fix", kind: "task" },
+      { id: "verify", label: "Verify", kind: "task" },
+    ],
+    edges: [
+      { from: "fix", to: "verify", kind: "order" },
+      { from: "verify", to: "fix", kind: "rollback" },
+    ],
+  };
+  const phases = [phase("fix", "done"), phase("verify", "done")];
+
+  it("with NO panel open, the rollback arc RENDERS (wf-edge-rework present)", () => {
+    const plan = project({ graph: rollbackGraph, phases });
+    const html = renderToStaticMarkup(
+      createElement(WorkflowDag, { plan, onNodeSelect: () => {} }));
+    expect(html).toContain("wf-edge-rework-verify-fix");
+  });
+
+  it("with the panel OPEN (expandedId set), the backward arc YIELDS — zero wf-edge-rework", () => {
+    const plan = project({ graph: rollbackGraph, phases });
+    const html = renderToStaticMarkup(
+      createElement(WorkflowDag, {
+        plan, onNodeSelect: () => {}, expandedId: "fix",
+      }));
+    expect(html).not.toContain("wf-edge-rework");
+  });
+
+  it("the yield is gated on expandedId alone (a closed panel keeps the full labeled arc)", () => {
+    // structural pin: the source carries the explicit `expandedId != null`
+    // guard inside the backward-edge branch (the single law both faces
+    // above obey) — guards against a refactor dropping the yield.
+    expect(dagSrc).toMatch(/expandedId != null/);
+    expect(dagSrc).toMatch(/BACKWARD_EDGE_KINDS\.has\(e\.kind\)/);
+  });
+});

@@ -1,7 +1,7 @@
 # Design: a run is a development run only when it carries a Profile — per-run binding + run-list filtering
 
 **Date:** 2026-12-13
-**Status:** proposed — awaiting Roy approval (HARD-GATE: nothing gets built until approved)
+**Status:** implemented + approved (v0.0.12, merged 2026-12-13)
 **Version target:** v0.0.12 (v0.0.11 is frozen; this lands above it)
 
 ## Intent and the why

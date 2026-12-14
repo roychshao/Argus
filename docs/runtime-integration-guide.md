@@ -1,10 +1,17 @@
-# Argus Runtime Integration Guide (v0.0.4 T1)
+# Argus Runtime Integration Guide (v0.0.12)
 
 > This guide is written **in reverse**: first there is `tests/fixtures/fakeruntime/`
 > (a complete, disposable "second runtime" proof artifact), then every action of
 > it is turned into a rule. All statements are grounded in that fixture and its
-> test `tests/test_extensibility_fake_runtime.py` — the two are the source of
+> test suite — the two are the source of
 > truth for this file; changing the fixture requires changing this file in sync.
+>
+> **v0.0.12 update**: `derive_run_id` is retired. Run identity is now **import-minted UUIDv7**
+> (a root session's `argus import-profile` declares a new run by minting `new_event_id()`).
+> `on_session_reset` records the FK link only (no event); a post-reset session is a child →
+> cannot mint → its events drop (the run terminates). A new run starts only when the next
+> session imports a profile. See `collector/hermes/mapper.py` + the explicit-run-lifecycle
+> design docs for the full law.
 
 ## 0. Design rulings (why this shape)
 
@@ -268,14 +275,9 @@ fetched and verified 2026-12-02):
 | `post_llm_call` | `message`×2 (user/assistant; the empty side is omitted) — the contract kind is exactly faithful, no UNKNOWN rule needed |
 | `subagent_start` / `subagent_stop` | `worker_spawned` / `worker_status` (child_status rides the importer's same `status_map`, semantics consistent across arms) |
 | `on_session_end` | `run_status` (status always present: completed→done, interrupted→interrupted, fail marker→failed, no evidence→**unknown**, never default done) |
-| `on_session_reset` | T1 produces no events, only records the FK link for the run_id root walk (reconciliation is taken over by T3) |
+| `on_session_reset` | records the FK link only (no event); a post-reset session is a child → cannot mint → its events drop (the run terminates by event starvation). A new run starts only when the next session imports a profile. |
 
-Identity determinacy: `run_id` = root session id (`derive_run_id` = the
-same-rule twin of the importer arm's `_root_of`; cross-validation test
-`tests/test_collector_live_loop.py::test_same_session_same_run_id_across_arms`,
-mutation red line: changing it to a per-event random uuid must turn that test
-red). `event_id` is minted at the source (`argus.events.new_event_id`, §ID/§Assignment
-Matrix live row); `raw_ref` = `raw://live/<event_id>`.
+Identity determinacy: `run_id` is **import-minted UUIDv7** (a root session's `argus import-profile` declares a new run by minting `new_event_id()`; `derive_run_id` is retired — the old "run_id = root session id" model is gone). `event_id` is minted at the source (`argus.events.new_event_id`); `raw_ref` = `raw://live/<event_id>`.
 
 F2 ruling (ledger 12/02): `origin:"live"` and the privacy tier `tier` go into
 the existing `CanonicalEvent.metadata` — openapi's that field `type: object,

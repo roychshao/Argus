@@ -1,6 +1,6 @@
 # Explicit Run Lifecycle + Worker Inner Profiles (v0.0.12)
 
-**Date**: 2026-12-13 ・ **Branch**: `feat/run-profile-binding` ・ **Status**: awaiting Roy approval
+**Date**: 2026-12-13 ・ **Branch**: `feat/run-profile-binding` ・ **Status**: implemented + approved (v0.0.12, merged 2026-12-13)
 **Extends**: `2026-12-13-run-profile-binding-design.md` (v0.0.12 core — approved 12/13)
 
 ## One-liner
