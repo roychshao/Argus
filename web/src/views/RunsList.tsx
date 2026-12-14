@@ -7,11 +7,14 @@
 // title "timing in run view" (ruling A stays the absent face —
 // durations are NEVER derived client-side from partial fields).
 //
-// Filters: runtime / status ride listRuns (the methodology filter param
-// is CUT with the identification face). The filter CHIPS are
-// disclosures wrapping those exact controls; the search box is
-// CLIENT-side over the loaded page (name/id substring) because the
-// listRuns contract has no q param.
+// Filters: runtime / status / project ride listRuns (the methodology
+// filter param is CUT with the identification face). v0.0.13 (Run
+// Project Grouping, Task 3): the project dropdown's options come from
+// GET /api/v1/projects — the run-bound roster (a project with zero
+// bound runs never appears; 全遮 law), wrapped {"projects": [...]}.
+// The filter CHIPS are disclosures wrapping those exact controls; the
+// search box is CLIENT-side over the loaded page (name/id substring)
+// because the listRuns contract has no q param.
 //
 // >=1280px master-detail: click/Enter selects in place; below that the
 // rows navigate the existing #/run/<id> deep links (unchanged scheme).
@@ -21,7 +24,7 @@
 // filters" + clear-filters action; first load -> skeleton rows. The
 // fetch/filter/cursor/SSE state machine is unchanged (no regressions).
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { listRuns, type ListRunsParams, type RunSummary } from "../api";
+import { listProjects, listRuns, type ListRunsParams, type RunSummary } from "../api";
 import { useDatasourceEntries, useDatasourceTab } from "../endpointSync";
 import { fullValueTitle } from "../truncate";
 import {
@@ -111,9 +114,12 @@ export function visibleRuns(runs: RunSummary[], query: string): RunSummary[] {
 }
 
 /** Any active narrowing (server filters OR the search box)? Drives the
- *  empty-state choice below. 12/12 全砍：the methodology filter is gone. */
-export function hasActiveNarrowing(f: { runtime: string; status: string }, query: string): boolean {
-  return Boolean(f.runtime || f.status || query.trim());
+ *  empty-state choice below. 12/12 全砍：the methodology filter is gone.
+ *  v0.0.13 Task 3: project joins the narrowing set (OPTIONAL key —
+ *  the v0.0.4 pins that call this with runtime+status alone stay
+ *  type-legal). */
+export function hasActiveNarrowing(f: { runtime: string; status: string; project?: string }, query: string): boolean {
+  return Boolean(f.runtime || f.status || f.project || query.trim());
 }
 
 export const NO_RUNS_COPY = "No runs yet — this datasource has no execution records.";
@@ -216,10 +222,17 @@ export default function RunsList({ invalidateSignal, datasourceEndpoint }:
   // param — API frozen, design §6). It never touches the fetch machine.
   const [query, setQuery] = useState("");
   // 12/12 全砍：the methodology filter is CUT (no identification rides
-  // the wire) — the filter state carries runtime + status only.
-  const [filters, setFilters] = useState<{ runtime: string; status: string }>({
-    runtime: "", status: "",
+  // the wire) — the filter state carries runtime + status. v0.0.13
+  // (Run Project Grouping, Task 3): project joins the server-filter set.
+  const [filters, setFilters] = useState<{ runtime: string; status: string; project: string }>({
+    runtime: "", status: "", project: "",
   });
+  // v0.0.13 Task 3: the dropdown roster — GET /api/v1/projects, the
+  // run-bound distinct project names (wrapped {"projects": [...]}).
+  // Refetch rides the datasource identity; a failed/absent roster
+  // degrades to [] (the dropdown then shows only "All projects" —
+  // absence, never an error face).
+  const [projects, setProjects] = useState<string[]>([]);
 
   const ds = datasources[active];
 
@@ -232,6 +245,7 @@ export default function RunsList({ invalidateSignal, datasourceEndpoint }:
         limit: PAGE_SIZE,
         runtime: filters.runtime || undefined,
         status: (filters.status || undefined) as ListRunsParams["status"],
+        project: filters.project || undefined,
         cursor: nextCursor ?? undefined,
       };
       try {
@@ -255,6 +269,19 @@ export default function RunsList({ invalidateSignal, datasourceEndpoint }:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fetchPage, active]);
 
+  // v0.0.13 Task 3: the project roster refetches exactly when the ACTIVE
+  // datasource changes (same identity law as the runs fetch). The stale-
+  // response guard keeps a slow answer from a previous datasource from
+  // overwriting the current roster.
+  useEffect(() => {
+    if (!ds) { setProjects([]); return; }
+    let alive = true;
+    listProjects(ds)
+      .then((r) => { if (alive) setProjects(r.projects); })
+      .catch(() => { if (alive) setProjects([]); });
+    return () => { alive = false; };
+  }, [ds]);
+
   // SSE frame -> invalidate the current page fetch (never a fake row insert).
   // App-level debounce keeps a burst to one refetch; appended "更多" pages
   // reset to page 1 on invalidate — honest, the cursor stays available.
@@ -272,7 +299,7 @@ export default function RunsList({ invalidateSignal, datasourceEndpoint }:
   };
 
   const clearFilters = () => {
-    setFilters({ runtime: "", status: "" });
+    setFilters({ runtime: "", status: "", project: "" });
     setQuery("");
   };
 
@@ -309,6 +336,17 @@ export default function RunsList({ invalidateSignal, datasourceEndpoint }:
               <option value="failed">failed</option>
               <option value="running">running</option>
               <option value="unknown">unknown</option>
+            </Select>
+          </FilterChip>
+          <FilterChip kind="project" active={Boolean(filters.project)}
+                      summary={filters.project || "all"}>
+            <Select
+              aria-label="project filter"
+              value={filters.project}
+              onChange={(e) => setFilters((f) => ({ ...f, project: e.target.value }))}
+            >
+              <option value="">All projects</option>
+              {projects.map((p) => <option key={p} value={p}>{p}</option>)}
             </Select>
           </FilterChip>
           <FilterChip kind="runtime" active={Boolean(filters.runtime)}

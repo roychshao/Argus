@@ -52,6 +52,13 @@ export interface RunSummary {
    *  law (start -> main-stage terminal run_status). ABSENT == unmeasured
    *  run (never null, never 0) — tolerate. */
   duration_ms?: number;
+  /** v0.0.13 Run Project Grouping (Task 2, additive): the run's DERIVED
+   *  project — the bound declaration's meta.project (the ONE derivation,
+   *  run_profile_bind → meta.project join). ABSENT == the bound profile
+   *  declares no project (or the binding resolves to none) — the
+   *  absence law: never null-filled (same discipline duration_ms
+   *  rides); consumers MUST tolerate absence as "no project". */
+  project?: string;
 }
 
 export interface RunListPage {
@@ -352,8 +359,23 @@ export interface StatsResponse {
 export interface ListRunsParams {
   runtime?: string;
   status?: RunStatus | "";
+  /** v0.0.13 Run Project Grouping (Task 2, additive): filter the list by
+   *  the run's DERIVED project (run_profile_bind → bound declaration's
+   *  meta.project). A value no run carries answers an empty page — never
+   *  an error. ABSENT == no project filter. */
+  project?: string;
   limit?: number;
   cursor?: string;
+}
+
+/** GET /api/v1/projects (v0.0.13 Run Project Grouping, additive) — the
+ *  distinct sorted project names of the BOUND runs (run_profile_bind →
+ *  declared meta.project join). WRAPPED shape `{"projects": [...]}` (NOT
+ *  a bare array — Task 2 review note 1); the UI project-filter dropdown's
+ *  data source. Run-bound: a profile whose runs are all unbound (or that
+ *  declares no project) never appears here. */
+export interface ProjectList {
+  projects: string[];
 }
 
 export class ApiError extends Error {
@@ -407,9 +429,17 @@ export const listRuns = (d: DataSourceEntry, params: ListRunsParams = {}): Promi
   request(d, "/api/v1/runs", {
     runtime: params.runtime,
     status: params.status,
+    project: params.project,
     limit: params.limit,
     cursor: params.cursor,
   });
+
+/** v0.0.13 Run Project Grouping (Task 3): the project roster for the
+ *  runs-list filter dropdown — the wrapped {"projects": [...]} face of
+ *  GET /api/v1/projects (the client reads `.projects`, never a bare
+ *  array; Task 2 review note 1). Run-bound roster (全遮 law). */
+export const listProjects = (d: DataSourceEntry): Promise<ProjectList> =>
+  request(d, "/api/v1/projects");
 
 export const getRunDetail = (d: DataSourceEntry, runId: string): Promise<RunDetail> =>
   request(d, `/api/v1/runs/${encodeURIComponent(runId)}`);
