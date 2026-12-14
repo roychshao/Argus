@@ -121,6 +121,7 @@ meta.description :: string maxLength=300 :: optional
 meta.display_name :: string maxLength=80 :: optional
 meta.groups[] :: string pattern=^[a-z][a-z0-9-]*$ :: optional
 meta.id :: string pattern=^[a-z][a-z0-9-]{0,63}$ maxLength=64 :: required
+meta.project :: string maxLength=120 :: optional
 meta.provenance.approved_by[] :: string pattern=^\d{4}-\d{2}-\d{2}: .{1,180}$ :: optional
 meta.provenance.generated_by :: string enum=hand-ported|model-generated|human-authored :: required
 meta.provenance.model :: string maxLength=120 :: optional

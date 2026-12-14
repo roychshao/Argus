@@ -71,6 +71,11 @@ class MetaBlock:
     # profile 邊；wire 只承載这份宣告列表，additive+dark：缺席 == 未
     # 宣告 == 鍵不存在（absence law，12/12 全砍後無 runtime mirror）。
     reserved_groups: tuple = ()
+    # v0.0.13 (Run Project Grouping Task 1)：run 分組標籤——可選 prose
+    # （≤120，無 pattern，"my-project_v2" 之類的名稱合法；plan Review
+    # Focus）。缺席 == 未分組 == None（absence law）；loader 走 _V2_META_
+    # SCALARS 通用映射，query 層經 run_profile_bind 派生（first-wins）。
+    project: str | None = None
     provenance: dict | None = None
 @dataclass(frozen=True)
 class WorkflowBlock:
@@ -989,7 +994,7 @@ _V2_ROW_SLOTS = ("nodes", "edges", "artifacts", "quality", "checks", "roles")
 #: v2 meta scalar/list slots validated against FIELD_DOMAINS (the inline
 #: provenance table is handled separately as a row-slot-style table).
 _V2_META_SCALARS = ("description", "purpose", "applicability", "groups",
-                    "reserved_groups")
+                    "reserved_groups", "project")
 
 
 def _lint_v2_declarations(profile: Profile, pid: str) -> None:

@@ -124,6 +124,13 @@ FIELD_DOMAINS: dict[str, dict[str, dict[str, MappingProxyType]]] = {
         # domain as groups; the profile side only STATES them.
         "reserved_groups": _fs("list", "optional", items="str",
                                format=r"^[a-z][a-z0-9-]*$"),
+        # v0.0.13 (Run Project Grouping Task 1): the run-grouping label a
+        # profile declares — optional prose (NO pattern: names like
+        # "my-project_v2" must work, plan Review Focus), ≤120. Absent ==
+        # ungrouped (the absence law); the query layer derives each run's
+        # project through run_profile_bind → this slot (first-wins,
+        # append-only — the profile is the declaration home).
+        "project": _fs("prose", "optional", max_len=120),
         # K5 (§4a dead-field activation): view_hints rows — CLOSED keys,
         # value domains from THIS table (the single source; the frontend
         # projector consumes the declared values and never re-types the

@@ -140,6 +140,17 @@ paths:
           description: Opaque cursor from a previous next_cursor; absent == first page.
           schema:
             type: string
+        - name: project
+          in: query
+          required: false
+          description: >-
+            Filter by the run's DERIVED project (v0.0.13 Run Project
+            Grouping, additive): the run_profile_bind → the bound
+            profile's declared meta.project join. A value no run in the
+            window carries answers an empty page — never an error,
+            never a fallthrough to all runs.
+          schema:
+            type: string
       responses:
         '200':
           description: One page of RunSummary rows plus opaque next_cursor (null at end of list).
@@ -280,6 +291,25 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
+  /api/v1/projects:
+    get:
+      operationId: listProjects
+      summary: Distinct projects of bound runs (v0.0.13 Run Project Grouping, additive).
+      description: >-
+        The distinct non-null project names derived from the BOUND
+        runs' profiles (run_profile_bind → declared meta.project
+        join), sorted ascending — the UI project-filter dropdown's data
+        source. A profile declaring no project, and a binding resolving
+        to no declaration, contribute nothing. An empty corpus answers
+        an empty list — never an error (目錄缺＝空集). Additive
+        endpoint: existing clients are unaffected. No query parameters.
+      responses:
+        '200':
+          description: The distinct project names (sorted ascending, no nulls).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectList'
 
 components:
   schemas:
@@ -746,6 +776,13 @@ components:
         `profile_id` — the id of the Profile this run BOUND; the run
         list is 全遮-filtered to bound runs only, so every listed row
         carries the key. required list unchanged.
+        AMENDMENT v0.0.13 (run-project-grouping, Task 2, additive):
+        OPTIONAL `project` — the project DERIVED from the meta of the
+        Profile this run BOUND (run_profile_bind → declaration join;
+        the profile meta is the source of truth). Absent == the bound
+        profile declares no project (or the binding resolves to
+        nothing) — the absence law, never null-filled. required list
+        unchanged.
       required: [run_id, title, started, stages_done, stages_total, status]
       properties:
         run_id:
@@ -795,6 +832,20 @@ components:
             unchanged; consumers MUST tolerate absence (the absence
             law: an unbound run never reaches the list, and a binding
             the source never stated is an absent key, never null).
+        project:
+          type: string
+          description: >-
+            AMENDMENT v0.0.13 (run-project-grouping, Task 2,
+            additive): the run's DERIVED project — the `project`
+            declared in the meta of the Profile this run BOUND
+            (run_profile_bind → on-disk declaration join; the profile
+            meta is the source of truth; first-wins is inherited from
+            the binding). OPTIONAL READ key — a run whose bound profile
+            declares no project (or whose binding resolves to no
+            declaration) OMITS the key entirely (the absence law:
+            never null, never fabricated); required list unchanged.
+            Empty string is unreachable: the profile door refuses empty
+            prose (Task 1 review note).
 
     RunListPage:
       type: object
@@ -814,6 +865,27 @@ components:
         next_cursor:
           type: ["string", "null"]
           description: Opaque cursor for the following page; null == end of list. No page numbers exist.
+
+    ProjectList:
+      type: object
+      additionalProperties: false
+      description: >-
+        GET /api/v1/projects (v0.0.13 Run Project Grouping, additive) —
+        the distinct non-null project names of the BOUND runs, sorted
+        ascending (deterministic; no set-iteration order is ever
+        exposed). ONE derivation law: each bound run's
+        run_profile_bind → the declared profile's meta.project join.
+        A profile declaring no project, and a binding resolving to no
+        declaration, contribute nothing. An empty corpus — or a corpus
+        declaring no projects at all — answers an empty list, never an
+        error.
+      required: [projects]
+      properties:
+        projects:
+          type: array
+          items:
+            type: string
+          description: Distinct project names, sorted ascending, no nulls.
 
     RunDetail:
       type: object

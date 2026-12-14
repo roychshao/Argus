@@ -216,6 +216,35 @@ def test_load_writes_nothing(tmp_path, monkeypatch):
     assert not (tmp_path / "data").exists()
 
 
+# --- v0.0.13 (Run Project Grouping Task 1): the project slot rides the
+# generic block mapping — _build_block is field-name-generic, so a TOML
+# ``project = "..."`` in [meta] lands on MetaBlock.project with zero
+# loader-specific parsing (the value domain is the single-source door's).
+
+PROJECT_TOML = """
+[meta]
+version = 2
+id = "k3-proj"
+stability = "stable"
+project = "argus"
+"""
+
+
+def test_project_slot_rides_the_toml_loader(tmp_path):
+    prof = PF.load_profile_file(_write(tmp_path, PROJECT_TOML))
+    assert prof.meta.project == "argus"
+    P.validate(prof)                       # the door passes (no raise)
+
+
+def test_absent_project_is_none(tmp_path):
+    # backward compatibility: a profile WITHOUT project still loads —
+    # project = None (the absence law; existing profiles keep working).
+    toml = PROJECT_TOML.replace('project = "argus"\n', "")
+    prof = PF.load_profile_file(_write(tmp_path, toml))
+    assert prof.meta.project is None
+    P.validate(prof)
+
+
 # ============================== 2. loader negative (reject malformed/invalid) ==
 
 def test_malformed_toml_rejected(tmp_path):

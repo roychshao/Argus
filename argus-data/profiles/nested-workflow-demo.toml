@@ -1,0 +1,29 @@
+[meta]
+version = 2
+id = "nested-workflow-demo"
+display_name = "Nested Workflow Demo"
+project = "demo-project"
+description = "Demo profile with nested workflow (outer run + subagent)"
+
+[workflow]
+version = 2
+
+[[workflow.nodes]]
+id = "design"
+label = "Design"
+
+[[workflow.nodes]]
+id = "implement"
+label = "Implement"
+
+[[workflow.nodes]]
+id = "verify"
+label = "Verify"
+
+[[workflow.edges]]
+from = "design"
+to = "implement"
+
+[[workflow.edges]]
+from = "implement"
+to = "verify"

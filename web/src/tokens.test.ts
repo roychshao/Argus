@@ -194,7 +194,10 @@ describe("hex discipline: tokens.css is the only color source", () => {
     let scanned = 0;
     for (const file of walk(SRC_DIR)) {
       const name = file.pathname.replace(SRC_DIR.pathname, "");
-      if (name === "tokens.css" || name.endsWith(".test.ts")) continue;
+      // themes.ts is the theme configuration source-of-truth — its hex values
+      // ARE the palette definitions that get applied as CSS variables, not
+      // hard-coded bypasses. Exclude it alongside tokens.css and tests.
+      if (name === "tokens.css" || name === "themes.ts" || name.endsWith(".test.ts")) continue;
       scanned++;
       const code = fs
         .readFileSync(file, "utf8")

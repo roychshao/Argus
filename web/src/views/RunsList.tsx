@@ -7,11 +7,14 @@
 // title "timing in run view" (ruling A stays the absent face —
 // durations are NEVER derived client-side from partial fields).
 //
-// Filters: runtime / status ride listRuns (the methodology filter param
-// is CUT with the identification face). The filter CHIPS are
-// disclosures wrapping those exact controls; the search box is
-// CLIENT-side over the loaded page (name/id substring) because the
-// listRuns contract has no q param.
+// Filters: runtime / status / project ride listRuns (the methodology
+// filter param is CUT with the identification face). v0.0.13 (Run
+// Project Grouping, Task 3): the project dropdown's options come from
+// GET /api/v1/projects — the run-bound roster (a project with zero
+// bound runs never appears; 全遮 law), wrapped {"projects": [...]}.
+// The filter CHIPS are disclosures wrapping those exact controls; the
+// search box is CLIENT-side over the loaded page (name/id substring)
+// because the listRuns contract has no q param.
 //
 // >=1280px master-detail: click/Enter selects in place; below that the
 // rows navigate the existing #/run/<id> deep links (unchanged scheme).
@@ -21,12 +24,12 @@
 // filters" + clear-filters action; first load -> skeleton rows. The
 // fetch/filter/cursor/SSE state machine is unchanged (no regressions).
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { listRuns, type ListRunsParams, type RunSummary } from "../api";
+import { listProjects, listRuns, type ListRunsParams, type RunSummary } from "../api";
 import { useDatasourceEntries, useDatasourceTab } from "../endpointSync";
 import { fullValueTitle } from "../truncate";
 import {
-  StatusChip, CopyButton, fmtTime, ErrorPanel, RuntimeChip, Button,
-  Input, Select, Tabs, NO_DATASOURCE_TEXT,
+  StatusChip, fmtTime, ErrorPanel, RuntimeChip, Button,
+  Input, Tabs, NO_DATASOURCE_TEXT,
 } from "./shared";
 
 const PAGE_SIZE = 25;
@@ -69,7 +72,7 @@ export function fmtDuration(ms: number): string {
 /** RunSummary -> the five columns (12/12 全砍：inline fact mapping —
  *  the runRow identification model is CUT; honest fallbacks unchanged:
  *  untitled -> "Untitled", runtime split verbatim, duration server-only
- *  or null). */
+ *  or null). v0.0.13: project rides as an OPTIONAL badge under the title. */
 export function runTableCells(row: RunSummary) {
   const runtimeIds = row.runtime
     ? row.runtime.split(",").map((s) => s.trim()).filter(Boolean)
@@ -78,6 +81,7 @@ export function runTableCells(row: RunSummary) {
     runId: row.run_id,
     objective: row.title ?? "Untitled",
     hasTitle: row.title !== null && row.title !== undefined,
+    project: row.project, // v0.0.13: OPTIONAL — absent key means no project
     status: row.status,
     runtimeIds: runtimeIds && runtimeIds.length > 0 ? runtimeIds : null,
     started: row.started, // raw ISO passthrough — fmtTime is the view's job
@@ -111,9 +115,12 @@ export function visibleRuns(runs: RunSummary[], query: string): RunSummary[] {
 }
 
 /** Any active narrowing (server filters OR the search box)? Drives the
- *  empty-state choice below. 12/12 全砍：the methodology filter is gone. */
-export function hasActiveNarrowing(f: { runtime: string; status: string }, query: string): boolean {
-  return Boolean(f.runtime || f.status || query.trim());
+ *  empty-state choice below. 12/12 全砍：the methodology filter is gone.
+ *  v0.0.13 Task 3: project joins the narrowing set (OPTIONAL key —
+ *  the v0.0.4 pins that call this with runtime+status alone stay
+ *  type-legal). */
+export function hasActiveNarrowing(f: { runtime: string; status: string; project?: string }, query: string): boolean {
+  return Boolean(f.runtime || f.status || f.project || query.trim());
 }
 
 export const NO_RUNS_COPY = "No runs yet — this datasource has no execution records.";
@@ -175,27 +182,60 @@ function SkeletonRows() {
 // DISCLOSES the exact control the v0.0.4 filters used — same aria-labels,
 // same values flowing into listRuns params. `summary` is the current face
 // ("all" when nothing is picked).
-function FilterChip({ kind, summary, active, children }:
-{ kind: string; summary: string; active: boolean; children: ReactNode }) {
+function FilterChip({ kind, summary, active, children, highlight = false }:
+{ kind: string; summary: string; active: boolean; children: ReactNode; highlight?: boolean }) {
   const [open, setOpen] = useState(false);
+  const chipStyle = highlight && !active ? { borderColor: 'var(--color-accent)' } : {};
   return (
-    <span className="relative inline-flex flex-col items-start">
+    <span className="relative inline-flex flex-col items-start" style={{ overflow: "visible" }}>
       <button
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
         className={`chip${active ? " chip-active" : ""}`}
+        style={chipStyle}
         title={`${kind} filter`}
       >
         <span className="min-w-0 truncate-1">{kind}: {summary} ▾</span>
       </button>
       {open && (
-        <div className="card card-raised absolute mt-1 p-2 flex flex-col gap-1 min-w-[200px]"
-             style={{ zIndex: "var(--z-sticky)" }}>
+        <div className="card card-raised absolute right-0 mt-1 p-2 flex flex-col gap-1 min-w-[220px] border border-border shadow-lg"
+             style={{ zIndex: 9999 }}
+             onClick={() => setOpen(false)}>
           {children}
         </div>
       )}
     </span>
+  );
+}
+
+// Custom dropdown option button — matches the chip aesthetic instead of
+// using native <select> options that inherit OS styling.
+function FilterOption({ 
+  value, 
+  current, 
+  onClick,
+  label
+}: { 
+  value: string; 
+  current: string; 
+  onClick: (v: string) => void;
+  label?: string;
+}) {
+  const isSelected = value === current || (value === "" && !current);
+  const displayLabel = label || (value || "all");
+  return (
+    <button
+      type="button"
+      onClick={() => onClick(value)}
+      className={`w-full text-left px-3 py-2 rounded text-sm transition-colors ${
+        isSelected
+          ? "bg-accent text-surface"
+          : "hover:bg-surface-muted text-ink"
+      }`}
+    >
+      {displayLabel}
+    </button>
   );
 }
 
@@ -216,10 +256,17 @@ export default function RunsList({ invalidateSignal, datasourceEndpoint }:
   // param — API frozen, design §6). It never touches the fetch machine.
   const [query, setQuery] = useState("");
   // 12/12 全砍：the methodology filter is CUT (no identification rides
-  // the wire) — the filter state carries runtime + status only.
-  const [filters, setFilters] = useState<{ runtime: string; status: string }>({
-    runtime: "", status: "",
+  // the wire) — the filter state carries runtime + status. v0.0.13
+  // (Run Project Grouping, Task 3): project joins the server-filter set.
+  const [filters, setFilters] = useState<{ runtime: string; status: string; project: string }>({
+    runtime: "", status: "", project: "",
   });
+  // v0.0.13 Task 3: the dropdown roster — GET /api/v1/projects, the
+  // run-bound distinct project names (wrapped {"projects": [...]}).
+  // Refetch rides the datasource identity; a failed/absent roster
+  // degrades to [] (the dropdown then shows only "All projects" —
+  // absence, never an error face).
+  const [projects, setProjects] = useState<string[]>([]);
 
   const ds = datasources[active];
 
@@ -232,6 +279,7 @@ export default function RunsList({ invalidateSignal, datasourceEndpoint }:
         limit: PAGE_SIZE,
         runtime: filters.runtime || undefined,
         status: (filters.status || undefined) as ListRunsParams["status"],
+        project: filters.project || undefined,
         cursor: nextCursor ?? undefined,
       };
       try {
@@ -255,6 +303,19 @@ export default function RunsList({ invalidateSignal, datasourceEndpoint }:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fetchPage, active]);
 
+  // v0.0.13 Task 3: the project roster refetches exactly when the ACTIVE
+  // datasource changes (same identity law as the runs fetch). The stale-
+  // response guard keeps a slow answer from a previous datasource from
+  // overwriting the current roster.
+  useEffect(() => {
+    if (!ds) { setProjects([]); return; }
+    let alive = true;
+    listProjects(ds)
+      .then((r) => { if (alive) setProjects(r.projects); })
+      .catch(() => { if (alive) setProjects([]); });
+    return () => { alive = false; };
+  }, [ds]);
+
   // SSE frame -> invalidate the current page fetch (never a fake row insert).
   // App-level debounce keeps a burst to one refetch; appended "更多" pages
   // reset to page 1 on invalidate — honest, the cursor stays available.
@@ -272,7 +333,7 @@ export default function RunsList({ invalidateSignal, datasourceEndpoint }:
   };
 
   const clearFilters = () => {
-    setFilters({ runtime: "", status: "" });
+    setFilters({ runtime: "", status: "", project: "" });
     setQuery("");
   };
 
@@ -299,17 +360,55 @@ export default function RunsList({ invalidateSignal, datasourceEndpoint }:
           />
           <FilterChip kind="status" active={Boolean(filters.status)}
                       summary={filters.status || "all"}>
-            <Select
-              aria-label="status filter"
-              value={filters.status}
-              onChange={(e) => setFilters((f) => ({ ...f, status: e.target.value }))}
-            >
-              <option value="">All statuses</option>
-              <option value="done">done</option>
-              <option value="failed">failed</option>
-              <option value="running">running</option>
-              <option value="unknown">unknown</option>
-            </Select>
+            <FilterOption
+              value=""
+              current={filters.status}
+              onClick={(v) => setFilters((f) => ({ ...f, status: v }))}
+              label="All statuses"
+            />
+            <FilterOption
+              value="done"
+              current={filters.status}
+              onClick={(v) => setFilters((f) => ({ ...f, status: v }))}
+              label="done"
+            />
+            <FilterOption
+              value="failed"
+              current={filters.status}
+              onClick={(v) => setFilters((f) => ({ ...f, status: v }))}
+              label="failed"
+            />
+            <FilterOption
+              value="running"
+              current={filters.status}
+              onClick={(v) => setFilters((f) => ({ ...f, status: v }))}
+              label="running"
+            />
+            <FilterOption
+              value="unknown"
+              current={filters.status}
+              onClick={(v) => setFilters((f) => ({ ...f, status: v }))}
+              label="unknown"
+            />
+          </FilterChip>
+          <FilterChip kind="project" active={Boolean(filters.project)}
+                      summary={filters.project || "all"}
+                      highlight={true}>
+            <FilterOption
+              value=""
+              current={filters.project}
+              onClick={(v) => setFilters((f) => ({ ...f, project: v }))}
+              label="All projects"
+            />
+            {projects.map((p) => (
+              <FilterOption
+                key={p}
+                value={p}
+                current={filters.project}
+                onClick={(v) => setFilters((f) => ({ ...f, project: v }))}
+                label={p}
+              />
+            ))}
           </FilterChip>
           <FilterChip kind="runtime" active={Boolean(filters.runtime)}
                       summary={filters.runtime || "all"}>
@@ -390,9 +489,16 @@ export default function RunsList({ invalidateSignal, datasourceEndpoint }:
                           title={fullValueTitle(m.hasTitle ? r.title : null)}>
                       {m.objective}
                     </span>
+                    {/* v0.0.13: project badge under the title (OPTIONAL) */}
+                    {m.project && (
+                      <div className="mt-1">
+                        <span className="chip text-xs" style={{ backgroundColor: 'var(--color-accent-soft)' }}>
+                          {m.project}
+                        </span>
+                      </div>
+                    )}
                     <div className="mt-1.5 flex items-center gap-x-2 text-xs text-ink-soft min-w-0">
                       <span className="font-mono truncate-1" title={m.runId}>{m.runId}</span>
-                      <CopyButton text={m.runId} />
                     </div>
                   </td>
                   <td data-label="Status">

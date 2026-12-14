@@ -121,6 +121,10 @@ describe("search + narrowing pure models", () => {
     expect(hasActiveNarrowing({ runtime: "", status: "done" }, "")).toBe(true);
     expect(hasActiveNarrowing({ runtime: "", status: "" }, "q")).toBe(true);
   });
+  it("v0.0.13 Task 3: project joins the narrowing set (OPTIONAL key)", () => {
+    expect(hasActiveNarrowing({ runtime: "", status: "", project: "argus" }, "")).toBe(true);
+    expect(hasActiveNarrowing({ runtime: "", status: "", project: "" }, "")).toBe(false);
+  });
 });
 
 describe("empty-state machine", () => {
