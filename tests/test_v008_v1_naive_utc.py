@@ -124,7 +124,7 @@ MIXED = [
 
 @pytest.fixture
 def mixed(client):
-    # v0.0.12 (Task 4) 全遮: a run is listed only when BOUND — each
+    # v0.0.12 (Task 4) full-mask: a run is listed only when BOUND — each
     # mixed run also carries a `profile_bound` event (ts = the run's
     # start, so the naive/aware ordering law under test is undisturbed).
     for evs in MIXED:
@@ -193,7 +193,7 @@ def test_ingest_door_accepts_malformed_iso_honestly(store, client):
     bad = [mk("d-banana", 0, "run_started", {}, "banana-not-a-date"),
            mk("d-banana", 1, "run_status", {"status": "done"},
               "2026-11-01T00:10:00+00:00"),
-           # v0.0.12 Task 4 全遮: bind the run so it appears in the list
+           # v0.0.12 Task 4 full-mask: bind the run so it appears in the list
            # (the duration-absence law below is asserted on the LIST).
            mk("d-banana", 2, "profile_bound",
               {"profile_id": "v008-naive"}, "2026-11-01T00:10:00+00:00")]
@@ -238,7 +238,7 @@ def test_store_level_unparseable_end_and_nonstr(client, store):
     put("s-badstart", 0, "run_started", 12345)           # non-str start
     put("s-badstart", 1, "run_status", "2026-11-02T00:10:00+00:00",
         {"status": "done"})
-    # v0.0.12 Task 4 全遮: bind both runs (store level — these fixtures
+    # v0.0.12 Task 4 full-mask: bind both runs (store level — these fixtures
     # bypass the HTTP door) so the list face below can see them.
     store.record_profile_binding("s-badend", "v008-naive")
     store.record_profile_binding("s-badstart", "v008-naive")

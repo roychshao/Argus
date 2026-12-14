@@ -1,4 +1,4 @@
-// RunDetail.test.ts — 12/12 全砍 REWRITE: the fact-only detail page.
+// RunDetail.test.ts — 12/12 full-cut REWRITE: the fact-only detail page.
 // The old six-zone pins (Methodology recognition card, Relations,
 // Progress strip, evidence drill, artifacts lane, rework section) are
 // CUT with the identification faces. What remains pinned: the pure
@@ -93,7 +93,7 @@ describe("carrier dispatch — the projected face (K5, structural)", () => {
   });
 });
 
-describe("12/12 全砍 structural law — the source carries no identification tokens", () => {
+describe("12/12 full-cut structural law — the source carries no identification tokens", () => {
   it("no methodology/fingerprint/recognition/evidence-grammar/Sdd token", () => {
     for (const bad of ["methodology", "fingerprint", "recognition",
                        "evidence_grammar", "Sdd", "runModel", "outcomeModel",
@@ -118,7 +118,7 @@ describe("12/12 全砍 structural law — the source carries no identification t
 });
 
 // ---- Task 6 (explicit-run-lifecycle): the chip-node expansion ---------
-// The panel answers「這個節點是哪個 stage / 誰做的」at the node. Its
+// The panel answers "which stage is this node / who made it" at the node. Its
 // data source is the EVENT-DERIVED face already in run_detail (tasks +
 // stages) — complete + synchronous; the paged raw-event stream is never
 // the source (a partial page would claim a partial count as whole).

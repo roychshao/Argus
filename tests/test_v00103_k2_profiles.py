@@ -1,7 +1,7 @@
 """v0.0.10.3 knife K2 — the declaration laws: validate() v2 slots + the
 registered-graph laws L1-L10 (Profile-Spec §3/§6.1; Roy 12/12 ruling).
 
-12/12 全砍 rewritten:
+12/12 full-cut rewritten:
   * the registration/freeze machinery is CUT — there is NO PROFILES table,
     NO register/get/unregister door; validate() is the ONE door and the
     leaf carries NO built-in profiles (superpowers/hermes-kanban left with
@@ -53,7 +53,7 @@ def _edge(src, dst, kind, **kw):
 
 
 def _full_v2_profile(pid="k2-probe"):
-    """The maximal LEGAL v2 profile post-全砍 — meta + workflow ONLY, task
+    """The maximal LEGAL v2 profile post-full-cut — meta + workflow ONLY, task
     nodes, a skip diamond (setup optional), sequential edges, event-carries
     artifacts (the open observation-side kind), quality rows, roles,
     completion. Task-only on purpose: the gate battery lives in its own
@@ -63,17 +63,17 @@ def _full_v2_profile(pid="k2-probe"):
         pid=pid,
         description="Task-driven development: design -> plan -> setup -> "
                     "implement -> finish.",
-        purpose="把 agent 開發過程變成可審計的工程流程",
-        applicability=("多步驟軟體開發",),
+        purpose="turn the agent development process into an auditable engineering workflow",
+        applicability=("multi-step software development",),
         groups=("bootstrap", "meta"),
         reserved_groups=("deliverables",),
         provenance={"generated_by": "hand-ported",
-                    "approved_by": ("2026-12-12: K2 全砍裁決",)},
+                    "approved_by": ("2026-12-12: K2 full-cut ruling",)},
     )
     wf = _wf2(
         nodes=(
-            _node("design", purpose="拿出可被否決的形態"),
-            _node("plan", purpose="切成可執行的刀"),
+            _node("design", purpose="produce a form that can be vetoed"),
+            _node("plan", purpose="cut into an executable knife"),
             _node("setup", requiredness="optional"),
             _node("implement", done_when=("artifact:ledger",)),
             _node("finish", done_when=("artifact:blade-commit",)),
@@ -96,8 +96,8 @@ def _full_v2_profile(pid="k2-probe"):
              "carries": {"kind": "event", "ref": "report"}},
         ),
         quality=(
-            {"id": "gold-law", "statement": "gold 絕不規則自輸出"},
-            {"id": "rerun-law", "statement": "每刀 committed-state 復跑"},
+            {"id": "gold-law", "statement": "gold never self-outputs rules"},
+            {"id": "rerun-law", "statement": "every knife re-runs on committed-state"},
         ),
         roles=(
             {"role": "implementer",
@@ -116,7 +116,7 @@ def test_full_v2_profile_validates():
 
 
 def test_the_profiles_leaf_exposes_no_registration_surface():
-    # 12/12 全砍: the registration/freeze machinery is GONE — no PROFILES
+    # 12/12 full-cut: the registration/freeze machinery is GONE — no PROFILES
     # table, no register/get/unregister. validate() is the one door.
     for attr in ("PROFILES", "register", "get", "unregister",
                  "GrammarBlock", "IdentityBlock", "ConformanceBlock",
@@ -125,7 +125,7 @@ def test_the_profiles_leaf_exposes_no_registration_surface():
 
 
 def test_builtin_profile_modules_are_cut():
-    # superpowers + hermes_kanban left with the 全砍: the profiles leaf
+    # superpowers + hermes_kanban left with the full-cut: the profiles leaf
     # carries ONLY the declaration vocabulary (__init__ + domains).
     names = sorted(p.name for p in (ROOT / "argus" / "profiles").iterdir()
                    if p.suffix == ".py")
@@ -166,7 +166,7 @@ def test_v1_workflow_slots_forbidden_in_v2(slot, value):
 
 
 def test_v1_meta_labels_forbidden_in_v2():
-    prof = P.Profile(meta=_meta2(labels={"zh": "探針"}))
+    prof = P.Profile(meta=_meta2(labels={"zh": "probe"}))
     with pytest.raises(ValueError, match="FORBIDDEN in a v2 meta"):
         P.validate(prof)
 
@@ -481,7 +481,7 @@ def test_l5_negative_two_defaults_one_group():
 
 
 # --------------------------------------------- L6 gate discipline ---
-# check 族最小還原（Roy 裁決，全砍後）：gates ARE declarable — L6's
+# check family minimally restored (Roy ruling, post-full-cut): gates ARE declarable — L6's
 # check_ref resolves against the workflow.checks rows at L8. The
 # negative discipline still fires target-only below; the POSITIVE gate
 # battery (gate + rollback rework) is restored in its own section.
@@ -528,19 +528,21 @@ def test_l6_negative_fail_edge_sequential_kind():
         P.validate(prof)
 
 
-# ---------------- check 族最小還原（Roy 裁決，全砍後） ----------------
-# check 族以宣告列的形式回來：workflow.checks 是 id 載體——L8 的 check:
-# 解析至它，L6 的 gate check_ref 因而有解析目標，gate 因此可宣告。
-# rework 結構（verify gate + rollback 邊）在門上一次走過。
+# ---------------- check family minimally restored (Roy ruling, post-full-cut) ----------------
+# the check family returns as declared rows: workflow.checks is the id
+# carrier — L8's check: resolves to it, so L6's gate check_ref has a
+# resolution target and gates become declarable.
+# The rework structure (verify gate + rollback edge) walks the door once.
 
 def test_checks_slot_presence_projection():
-    # checks 列鏡像 quality 列：id + statement required、封閉 roster
-    # （未知鍵紅——L9 declaration binary）、statement ≤300。
+    # the checks row mirrors the quality row: id + statement required,
+    # closed roster (unknown keys red — L9 declaration binary),
+    # statement ≤300.
     P.validate(P.Profile(meta=_meta2(),
                          workflow=_wf2(checks=({"id": "c1",
-                                               "statement": "綠閘門通過"},))))
+                                               "statement": "green gate passes"},))))
     prof = P.Profile(meta=_meta2(),
-                     workflow=_wf2(checks=({"statement": "綠閘門通過"},)))
+                     workflow=_wf2(checks=({"statement": "green gate passes"},)))
     with pytest.raises(ValueError, match="missing required field"):
         P.validate(prof)
     prof = P.Profile(meta=_meta2(),
@@ -560,14 +562,14 @@ def test_checks_slot_presence_projection():
 
 
 def test_l8_positive_check_ref_resolves_against_a_declared_row():
-    # L8 正向：check: 解析至 workflow.checks 列（族回來了）。
+    # L8 positive: check: resolves to the workflow.checks rows (the family is back).
     wf = _wf2(nodes=(_node("a", done_when=("check:ok",)),),
               checks=({"id": "ok", "statement": "s"},))
     P.validate(P.Profile(meta=_meta2(), workflow=wf))
 
 
 def test_l8_positive_carries_check_resolves_against_a_declared_row():
-    # carries kind=check 解析至 checks 列（check 族是 id 載體）。
+    # carries kind=check resolves to the checks rows (the check family is the id carrier).
     wf = _wf2(artifacts=({"id": "a1", "requiredness": "required",
                           "carries": {"kind": "check", "ref": "ok"}},),
               checks=({"id": "ok", "statement": "s"},))
@@ -575,21 +577,23 @@ def test_l8_positive_carries_check_resolves_against_a_declared_row():
 
 
 def test_l6_positive_gate_with_check_ref_is_declarable():
-    # L6 正向（還原的電池）：gate 帶可解析的 check_ref + on=pass 出邊，
-    # 門通過（全砍後 gate 不可宣告的現狀終結）。
+    # L6 positive (the restored battery): a gate with a resolvable
+    # check_ref + an on=pass out-edge passes the door (this ends the
+    # post-full-cut state where gates could not be declared).
     wf = _wf2(nodes=(_node("a"),
                      _node("g", kind="gate", check_ref=("check:green",)),
                      _node("b")),
               edges=(_edge("a", "g", "sequential"),
                      _edge("g", "b", "sequential", on="pass")),
-              checks=({"id": "green", "statement": "綠閘門通過"},))
+              checks=({"id": "green", "statement": "green gate passes"},))
     P.validate(P.Profile(meta=_meta2(), workflow=wf))
 
 
 def test_rework_profile_verify_gate_with_rollback_validates():
-    # rework 結構 end-to-end（Roy 裁決）：verify gate（check_ref 解析）
-    # + on=pass 前向邊 + on=fail rollback 邊——L4（源是 gate、目標非
-    # gate、目標有前向路徑回源）/L6/L8 全過。
+    # rework structure end-to-end (Roy ruling): verify gate (check_ref
+    # resolves) + on=pass forward edge + on=fail rollback edge — L4
+    # (source is a gate, target is not a gate, target has a forward path
+    # back to the source) / L6 / L8 all pass.
     wf = _wf2(nodes=(_node("design"), _node("implement"),
                      _node("verify", kind="gate",
                            check_ref=("check:verify-green",)),
@@ -599,7 +603,7 @@ def test_rework_profile_verify_gate_with_rollback_validates():
                      _edge("verify", "complete", "sequential", on="pass"),
                      _edge("verify", "implement", "rollback", on="fail")),
               checks=({"id": "verify-green",
-                       "statement": "綠閘門通過才算完成"},))
+                       "statement": "only a green gate counts as done"},))
     P.validate(P.Profile(meta=_meta2(), workflow=wf))
 
 
@@ -664,8 +668,10 @@ def test_l8_negative_dangling_done_when():
 
 
 def test_l8_negative_check_ref_without_a_row_is_red():
-    # check 族最小還原後的存在律：check: ref 解析至 workflow.checks 列——
-    # 列不存在時照紅（L8 存在律；全砍前它是「族已砍」紅，現在是「列缺席」紅）。
+    # the existence law post check-family minimal restore: check: ref
+    # resolves to the workflow.checks rows — when the row is absent it
+    # is still red (L8 existence law; pre-full-cut it was "family cut"
+    # red, now it is "row absent" red).
     wf = _wf2(nodes=(_node("a", done_when=("check:nope",)),), edges=())
     prof = P.Profile(meta=_meta2(), workflow=wf)
     with pytest.raises(ValueError, match="L8"):
@@ -673,8 +679,9 @@ def test_l8_negative_check_ref_without_a_row_is_red():
 
 
 def test_l8_negative_other_grammar_families_stay_cut():
-    # 全砍維持：claim/path/line/script 族無 id 載體列——carries 的
-    # 此類 ref 在 L8 紅（check 之外的族不還原）。
+    # full-cut maintained: the claim/path/line/script families have no
+    # id-carrier rows — such refs of carries are red at L8 (families
+    # other than check are not restored).
     for kind in ("claim", "path", "line", "script"):
         wf = _wf2(artifacts=({"id": "a1", "requiredness": "required",
                               "carries": {"kind": kind, "ref": "x"}},))
@@ -773,7 +780,7 @@ def test_l10_negative_mixed_sequential_branch():
 # The run-grouping label: optional prose (≤120, NO pattern — names like
 # "my-project_v2" are legal, plan Review Focus). Absent == ungrouped ==
 # None (the absence law); empty string is red like every other prose slot
-# (§2 禁空 — the only legal "not declared" writing is key absence).
+# (§2 empty-forbidden — the only legal "not declared" writing is key absence).
 
 def test_project_field_is_optional():
     """A profile without a project field is valid — project = None."""
@@ -798,7 +805,7 @@ def test_project_allows_special_characters():
 
 
 def test_empty_project_rejected():
-    """Empty string is red (V2.empty, §2 禁空) — same law as every other
+    """Empty string is red (V2.empty, §2 empty-forbidden) — same law as every other
     prose slot; the legal unspecified writing is key absence."""
     prof = P.Profile(meta=_meta2(project=""))
     with pytest.raises(ValueError, match="non-empty"):

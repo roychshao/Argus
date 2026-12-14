@@ -83,7 +83,7 @@ describe("V3 touch law — JSX carriers", () => {
     const banner = src.slice(src.indexOf("function SyntheticBanner"));
     expect(banner.slice(0, banner.indexOf("</button>"))).toContain("min-h-[40px]");
   });
-  it("the fact-stream row toggle carries the floor (12/12 全砍: VerificationPanel left with the cut)", () => {
+  it("the fact-stream row toggle carries the floor (12/12 full-cut: VerificationPanel left with the cut)", () => {
     // the old pin rode <summary> faces + VerificationPanel; the shipped
     // fact-stream toggle is the EventRow head button — same 40px floor.
     expect(readSrc("views/RunDetail.tsx")).toMatch(
@@ -118,7 +118,7 @@ describe("v0.0.10 M5 touch law — the Raw Events fold toggle", () => {
   });
 });
 
-describe("v0.0.10 M9 touch law — the fold toggle floor (re-pinned 12/12 全砍)", () => {
+describe("v0.0.10 M9 touch law — the fold toggle floor (re-pinned 12/12 full-cut)", () => {
   it("the EventRow fold toggle carries the 40px floor class", () => {
     // RelationsBlock/CompletenessBlock left with the identification cut;
     // the surviving fold face is the event-row toggle — same law, same

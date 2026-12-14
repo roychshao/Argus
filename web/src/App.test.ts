@@ -93,14 +93,13 @@ describe("route ownership (source greps — the Dashboard must not host runs)", 
     expect(dash).toMatch(/<StatsCards data=\{stats\} error=\{error\} loading=\{loading\} onRetry=\{\(\) => void load\(\)\} \/>/);
     expect(dash).not.toMatch(/w-\[60%\]|w-\[40%\]|col-span-8/);
   });
-  it("nav is exactly Dashboard | Runs | Datasources | Workflow Demo | Themes (anchor L14)", () => {
-    const labels = [...app.matchAll(/<NavLink href="([^"]+)"[^>]*>(\w+|Workflow Demo)<\/NavLink>/g)]
+  it("nav is exactly Dashboard | Runs | Datasources | Themes (anchor L14)", () => {
+    const labels = [...app.matchAll(/<NavLink href="([^"]+)"[^>]*>(\w+)<\/NavLink>/g)]
       .map((m) => [m[1], m[2]]);
     expect(labels).toEqual([
       ["#/", "Dashboard"], 
       ["#/runs", "Runs"], 
       ["#/datasources", "Datasources"],
-      ["#/workflow-demo", "Workflow Demo"],
       ["#/themes", "Themes"]
     ]);
   });

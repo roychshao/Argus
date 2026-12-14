@@ -3,6 +3,49 @@
 All versions ship as annotated tags on the branch history (pushed to
 `roychshao/Argus`); per-blade detail lives in [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
+## v0.0.14 — repo-wide Englishization + theme build-fix — 2026-12-14
+
+- **repo-wide de-Sinicization**: every Chinese string/comment translated to
+  English (zero semantic change) across ~136 tracked files — run in parallel
+  via subagents; the contract + sentinel files re-pinned by hand. Functional
+  CJK kept where it IS the subject under test: real captured session fixtures,
+  simplified/traditional detection char-sets (`eval/` + evidence build
+  scripts), CJK-mask / fullwidth-paren test inputs, the zh→EN copy comparison
+  column.
+- **honest re-pins** (no bypass): `contracts/argus.openapi.yaml` and
+  `semantic-pipeline.md` §1–§15 changed language → their sha256 pins updated
+  with drift recorded (`test_contracts`, `test_storage_migration_v006`,
+  `test_v009_h1_tasks`). backend API version stays `0.0.10.3` — golden digest
+  untouched (red line).
+- **theme build-fix**: finished the two light themes (gruvbox-light,
+  solarized-light) — added their 12 runtime-consumed status/accent fields from
+  the v2 palette (fixes `undefined` CSS vars when selected) and made 28
+  unconsumed / v2-style fields optional → `tsc --noEmit` clean, unblocking
+  `npm run build` (`tsc --noEmit && vite build`). Pre-existing since v0.0.13.
+- **Workflow Demo removal finished**: dropped the orphaned route/import/render
+  + `WorkflowDemo.tsx` (the nav itself went in v0.0.13).
+- Verification: backend 459 passed/1 skipped; web vitest 505 passed; `tsc
+  --noEmit` clean.
+
+## v0.0.13 — run project grouping + theme system v2 — 2026-12-14
+
+- **run project grouping**: optional `project` field on profile meta; project
+  derived from the profile binding; project filter on the runs list.
+- **theme system v2**: 134-field `ThemeConfig` (`themes-new.ts`), 9 dark +
+  2 light themes, ThemeSettings page (`#/themes`) with live preview, red FAIL
+  edge labels, gruvbox accent orange → cream; removed the Workflow Demo nav +
+  CopyButton; demo data (nested workflow + bound-worker inner profile).
+
+## v0.0.12 — cut-time hygiene — 2026-12-14
+
+- runtime-integration-guide: retired `derive_run_id` (run_id is now an
+  import-minted UUIDv7); a post-reset session is a child → cannot mint → its
+  events drop → the run terminates by event starvation.
+- design docs (explicit-run-lifecycle, run-profile-binding) marked implemented
+  + approved.
+- WorkflowDagChip.test: pinned the anchored-expansion backward-arc yield.
+- Verification: backend 441 passed/1 skipped; web vitest 504 passed; `tsc` clean.
+
 ## v0.0.11 — collector reorganization + repo cleanup + client skill into repo — 2026-12-13
 
 - **collector reorganization (Route B)**: cut the hollowed-out Hermes live collector entirely, reorganized into `collector/hermes/` as a standalone
@@ -132,8 +175,8 @@ byte-by-byte equivalence** not a claim.
 
 ### Laws (newly established this version, item-by-item)
 
-- **Profile = pure Python module of six-block typed slots** (`meta／identity／grammar／
-  workflow／conformance／gating`), enumerated declaration, **zero runtime schema validator**;
+- **Profile = pure Python module of six-block typed slots** (`meta/identity/grammar/
+  workflow/conformance/gating`), enumerated declaration, **zero runtime schema validator**;
   register-time validate-before-mutation (malformed profile never half-lands) +
   passing gate immediately freeze (trust-after-register, §19/§20 freeze law).
 - **Single-table law (§19)**: live table only = `argus.profiles.PROFILES`; direct gate and

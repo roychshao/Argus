@@ -9,8 +9,8 @@
 //      only state, tokens only).
 //   3. source greps: the SAME <DatasourceSwitcher /> is mounted in BOTH
 //      shell modes; App threads datasourceEndpoint into RunsList/RunDetail
-//      (the views' own refetch chain); Datasources row carries 「Set current」
-//      with the 「current」 mark on the active row.
+//      (the views' own refetch chain); Datasources row carries "Set current"
+//      with the "current" mark on the active row.
 import { describe, expect, it, vi } from "vitest";
 
 const fsSpec = "node:fs";
@@ -151,12 +151,12 @@ describe("shell mounting (decision 2: one component, both modes)", () => {
   it("imports the single DatasourceSwitcher component", () => {
     expect(/import\s+DatasourceSwitcher\s+from\s+"\.\/DatasourceSwitcher"/.test(app)).toBe(true);
   });
-  it("mounted in the SIDEBAR branch (brand 下方)", () => {
+  it("mounted in the SIDEBAR branch (brand below)", () => {
     expect(at).toBeGreaterThan(0);
     expect(app.slice(at, top).match(/<DatasourceSwitcher\s*\/>/g)?.length ?? 0)
       .toBeGreaterThanOrEqual(1);
   });
-  it("mounted in the TOPNAV branch (頂欄右側)", () => {
+  it("mounted in the TOPNAV branch (top-bar right side)", () => {
     expect(top).toBeGreaterThan(at);
     expect(app.slice(top).match(/<DatasourceSwitcher\s*\/>/g)?.length ?? 0)
       .toBeGreaterThanOrEqual(1);

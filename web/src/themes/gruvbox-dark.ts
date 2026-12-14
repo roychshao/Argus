@@ -1,8 +1,8 @@
 /**
  * Gruvbox Dark Theme - Complete Color System
  * 
- * 基于 Gruvbox 原始配色方案，扩展为完整的 134 字段系统
- * 参考：https://github.com/morhetz/gruvbox
+ * Based on the Gruvbox original color scheme, extended to a complete 134-field system
+ * Reference: https://github.com/morhetz/gruvbox
  */
 
 import type { ThemeConfig } from '../themes-new';
@@ -12,84 +12,84 @@ export const gruvboxDark: ThemeConfig = {
   description: 'Gruvbox dark with gray background, warm and colorful but not too bright',
 
   // ============================================
-  // Background Layers（背景层次）
+  // Background Layers
   // ============================================
-  canvas: '#282828',           // 最底层：hard dark
+  canvas: '#282828',           // Bottom layer: hard dark
   canvasRgb: '40 40 40',
-  surface: '#3c3836',          // 第二层：dark0 (soft)
+  surface: '#3c3836',          // Second layer: dark0 (soft)
   surfaceRgb: '60 56 54',
-  surfaceMuted: '#32302f',     // 第三层：dark0_hard
+  surfaceMuted: '#32302f',     // Third layer: dark0_hard
   surfaceMutedRgb: '50 48 47',
-  surfaceRaised: '#504945',    // 第四层：dark1 (浮起元素)
+  surfaceRaised: '#504945',    // Fourth layer: dark1 (raised element)
   surfaceRaisedRgb: '80 73 69',
-  surfaceOverlay: '#665c54',   // 第五层：dark2 (最高层)
+  surfaceOverlay: '#665c54',   // Fifth layer: dark2 (top layer)
   surfaceOverlayRgb: '102 92 84',
 
   // ============================================
-  // Text Hierarchy（文字层次）
+  // Text Hierarchy
   // ============================================
-  ink: '#ebdbb2',              // 主要文字：light4
+  ink: '#ebdbb2',              // Primary text: light4
   inkRgb: '235 219 178',
-  inkSoft: '#d5c4a1',          // 次要文字：light3
+  inkSoft: '#d5c4a1',          // Secondary text: light3
   inkSoftRgb: '213 196 161',
-  inkMuted: '#a89984',         // 提示文字：light2
+  inkMuted: '#a89984',         // Hint text: light2
   inkMutedRgb: '168 153 132',
-  inkDisabled: '#7c6f64',      // 禁用文字：light1
+  inkDisabled: '#7c6f64',      // Disabled text: light1
   inkDisabledRgb: '124 111 100',
 
   // ============================================
-  // Borders（边框）
+  // Borders
   // ============================================
-  border: '#504945',           // 一般边框：dark1
+  border: '#504945',           // General border: dark1
   borderRgb: '80 73 69',
-  borderSubtle: '#3c3836',     // 细分隔线：dark0
+  borderSubtle: '#3c3836',     // Subtle divider: dark0
   borderSubtleRgb: '60 56 54',
-  borderStrong: '#665c54',     // 强调边框：dark2
+  borderStrong: '#665c54',     // Strong border: dark2
   borderStrongRgb: '102 92 84',
-  borderFocus: '#83a598',      // Focus 边框：blue (gruvbox blue)
+  borderFocus: '#83a598',      // Focus border: blue (gruvbox blue)
   borderFocusRgb: '131 165 152',
 
   // ============================================
-  // Sidebar（侧边栏）
+  // Sidebar
   // ============================================
-  sidebar: '#1d2021',          // 侧边栏背景：dark hard
+  sidebar: '#1d2021',          // Sidebar background: dark hard
   sidebarRgb: '29 32 33',
-  sidebarSurface: '#3c3836',   // 侧边栏内区域：dark0
+  sidebarSurface: '#3c3836',   // Sidebar inner area: dark0
   sidebarSurfaceRgb: '60 56 54',
-  sidebarText: '#ebdbb2',      // 侧边栏文字：light4
+  sidebarText: '#ebdbb2',      // Sidebar text: light4
   sidebarTextRgb: '235 219 178',
-  sidebarItemHover: '#3c3836', // 导航项 hover：dark0
+  sidebarItemHover: '#3c3836', // Nav item hover: dark0
   sidebarItemHoverRgb: '60 56 54',
-  sidebarItemActive: '#504945', // 导航项 active：dark1
+  sidebarItemActive: '#504945', // Nav item active: dark1
   sidebarItemActiveRgb: '80 73 69',
 
   // ============================================
-  // Accent（品牌色 - Gruvbox 用橙色作为主色）
+  // Accent (brand color - Gruvbox uses orange as primary)
   // ============================================
-  accent: '#ebdbb2',           // 主色：light4 (米色/cream) - 舒服不刺眼
+  accent: '#ebdbb2',           // Primary color: light4 (beige/cream) - comfortable, not eye-straining
   accentRgb: '235 219 178',
-  accentHover: '#d65d0e',      // hover：darker orange
+  accentHover: '#d65d0e',      // hover: darker orange
   accentHoverRgb: '214 93 14',
-  accentActive: '#b85c0a',     // active：even darker
+  accentActive: '#b85c0a',     // active: even darker
   accentActiveRgb: '184 92 10',
-  accentSoft: '#504945',       // 柔和背景：dark1
+  accentSoft: '#504945',       // Soft background: dark1
   accentSoftRgb: '80 73 69',
-  accentSoftHover: '#665c54',  // 柔和背景 hover：dark2
+  accentSoftHover: '#665c54',  // Soft background hover: dark2
   accentSoftHoverRgb: '102 92 84',
 
   // ============================================
-  // Status Colors（状态颜色 - 每个状态三件套）
+  // Status Colors (each status has a primary/soft/border trio)
   // ============================================
   
-  /** 成功：Gruvbox bright_green */
+  /** Success: Gruvbox bright_green */
   success: '#b8bb26',
   successRgb: '184 187 38',
-  successSoft: '#3c3836',      // 用 dark0 作为背景
+  successSoft: '#3c3836',      // Use dark0 as background
   successSoftRgb: '60 56 54',
   successBorder: '#98971a',    // neutral_green (border)
   successBorderRgb: '152 151 26',
   
-  /** 错误：Gruvbox bright_red */
+  /** Error: Gruvbox bright_red */
   error: '#fb4934',
   errorRgb: '251 73 52',
   errorSoft: '#3c3836',
@@ -97,7 +97,7 @@ export const gruvboxDark: ThemeConfig = {
   errorBorder: '#cc241d',      // neutral_red
   errorBorderRgb: '204 36 29',
   
-  /** 运行中：Gruvbox bright_blue */
+  /** Running: Gruvbox bright_blue */
   running: '#83a598',
   runningRgb: '131 165 152',
   runningSoft: '#3c3836',
@@ -105,7 +105,7 @@ export const gruvboxDark: ThemeConfig = {
   runningBorder: '#458588',    // neutral_blue
   runningBorderRgb: '69 133 136',
   
-  /** 警告：Gruvbox bright_yellow */
+  /** Warning: Gruvbox bright_yellow */
   warning: '#fabd2f',
   warningRgb: '250 189 47',
   warningSoft: '#3c3836',
@@ -113,41 +113,41 @@ export const gruvboxDark: ThemeConfig = {
   warningBorder: '#d79921',    // neutral_yellow
   warningBorderRgb: '215 153 33',
   
-  /** 等待中：用 Gruvbox 的 gray */
+  /** Pending: use Gruvbox’s gray */
   pending: '#a89984',
   pendingRgb: '168 153 132',
   pendingSoft: '#3c3836',
   pendingSoftRgb: '60 56 54',
   
-  /** 排队中：用类似的 gray */
+  /** Queued: use a similar gray */
   queued: '#928374',
   queuedRgb: '146 131 116',
   queuedSoft: '#3c3836',
   queuedSoftRgb: '60 56 54',
 
   // ============================================
-  // Component-Specific（组件特定颜色）
+  // Component-Specific
   // ============================================
   
-  /** 主按钮：用 accent */
+  /** Primary button: use accent */
   buttonPrimary: '#fe8019',
   buttonPrimaryRgb: '254 128 25',
   buttonPrimaryHover: '#d65d0e',
   buttonPrimaryHoverRgb: '214 93 14',
   
-  /** 次要按钮：用 surface */
+  /** Secondary button: use surface */
   buttonSecondary: '#3c3836',
   buttonSecondaryRgb: '60 56 54',
   buttonSecondaryHover: '#504945',
   buttonSecondaryHoverRgb: '80 73 69',
   
-  /** Ghost 按钮：透明 */
+  /** Ghost button: transparent */
   buttonGhost: 'transparent',
   buttonGhostRgb: '0 0 0',
   buttonGhostHover: '#3c3836',
   buttonGhostHoverRgb: '60 56 54',
   
-  /** 卡片 */
+  /** Card */
   cardBg: '#3c3836',
   cardBgRgb: '60 56 54',
   cardBorder: '#504945',
@@ -155,7 +155,7 @@ export const gruvboxDark: ThemeConfig = {
   cardHover: '#504945',
   cardHoverRgb: '80 73 69',
   
-  /** 输入框 */
+  /** Input */
   inputBg: '#32302f',
   inputBgRgb: '50 48 47',
   inputBorder: '#504945',
@@ -165,7 +165,7 @@ export const gruvboxDark: ThemeConfig = {
   inputPlaceholder: '#7c6f64',
   inputPlaceholderRgb: '124 111 100',
   
-  /** 表格 */
+  /** Table */
   tableHeaderBg: '#3c3836',
   tableHeaderBgRgb: '60 56 54',
   tableRowHover: '#32302f',
@@ -173,14 +173,14 @@ export const gruvboxDark: ThemeConfig = {
   tableRowSelected: '#504945',
   tableRowSelectedRgb: '80 73 69',
   
-  /** Badge/Chip 中性 */
+  /** Badge/Chip neutral */
   badgeNeutralBg: '#504945',
   badgeNeutralBgRgb: '80 73 69',
   badgeNeutralText: '#ebdbb2',
   badgeNeutralTextRgb: '235 219 178',
 
   // ============================================
-  // Shadows & Overlays（阴影和覆盖层）
+  // Shadows & Overlays
   // ============================================
   shadowSm: '0 0 0',           // rgba(0, 0, 0, 0.05)
   shadowSmRgb: '0 0 0',
@@ -194,7 +194,7 @@ export const gruvboxDark: ThemeConfig = {
   backdropRgb: '0 0 0',
 
   // ============================================
-  // Semantic Extras（额外语义色）
+  // Semantic Extras
   // ============================================
   info: '#83a598',             // Gruvbox blue
   infoRgb: '131 165 152',

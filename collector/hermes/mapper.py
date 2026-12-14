@@ -47,7 +47,7 @@ _FAIL_MARKERS = ("interrupted", "timed_out", "timed out", "failed",
                  "crashed", "error")
 _ARGS_EXCERPT_LEN = 200
 
-# ---- Task 5 (路 A): import-profile detection grammars ----------------------
+# ---- Task 5 (Route A): import-profile detection grammars -------------------
 # The collector parses the pre_tool_call args itself (the client agent pays
 # zero load). Any documented form (argus/backend/profile_files.py main()
 # strips the optional `import-profile` token, so all three are equivalent):

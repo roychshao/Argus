@@ -1,133 +1,133 @@
 /**
  * Argus Theme Configuration System
  * 
- * 设计原则：
- * 1. 每个主题需要完整的颜色层次（5-7层背景、4层文字、3层边框）
- * 2. 每个颜色都有明确的用途（用在什么组件、什么状态）
- * 3. 状态颜色需要完整（primary/soft/border 三件套）
- * 4. 组件特定颜色（按钮、卡片、输入框、表格）
- * 5. 交互状态完整（hover/active/focus/disabled）
+ * Design principles:
+ * 1. Each theme needs a complete color hierarchy (5-7 background layers, 4 text layers, 3 border layers)
+ * 2. Every color has a clear purpose (which component, which state it is used in)
+ * 3. Status colors must be complete (the primary/soft/border trio)
+ * 4. Component-specific colors (buttons, cards, inputs, tables)
+ * 5. Complete interactive states (hover/active/focus/disabled)
  */
 
 export interface ThemeConfig {
   // ============================================
-  // Background Layers（背景层次 - 从底到顶）
+  // Background Layers (bottom to top)
   // ============================================
   
-  /** 最底层：页面主背景 */
+  /** Bottom layer: main page background */
   canvas: string;
   canvasRgb: string;
   
-  /** 第二层：主要容器背景（cards, panels） */
+  /** Second layer: main container background (cards, panels) */
   surface: string;
   surfaceRgb: string;
   
-  /** 第三层：次要区域（disabled sections, muted areas） */
+  /** Third layer: secondary areas (disabled sections, muted areas) */
   surfaceMuted: string;
   surfaceMutedRgb: string;
   
-  /** 第四层：浮起元素（modals, dropdowns, popovers） */
+  /** Fourth layer: raised elements (modals, dropdowns, popovers) */
   surfaceRaised: string;
   surfaceRaisedRgb: string;
   
-  /** 第五层：最高层 overlay（tooltips, context menus） */
+  /** Fifth layer: top-layer overlay (tooltips, context menus) */
   surfaceOverlay: string;
   surfaceOverlayRgb: string;
 
   // ============================================
-  // Text Hierarchy（文字层次 - 从主到次）
+  // Text Hierarchy (primary to secondary)
   // ============================================
   
-  /** 主要文字：标题、重要内容 */
+  /** Primary text: titles, important content */
   ink: string;
   inkRgb: string;
   
-  /** 次要文字：描述、副标题 */
+  /** Secondary text: descriptions, subtitles */
   inkSoft: string;
   inkSoftRgb: string;
   
-  /** 提示文字：labels、hints、placeholders */
+  /** Hint text: labels, hints, placeholders */
   inkMuted: string;
   inkMutedRgb: string;
   
-  /** 禁用状态文字 */
+  /** Disabled-state text */
   inkDisabled: string;
   inkDisabledRgb: string;
 
   // ============================================
-  // Borders（边框 - 从细到粗）
+  // Borders (subtle to strong)
   // ============================================
   
-  /** 一般边框：卡片、容器 */
+  /** General border: cards, containers */
   border: string;
   borderRgb: string;
   
-  /** 细分隔线：dividers、separators */
+  /** Subtle divider: dividers, separators */
   borderSubtle: string;
   borderSubtleRgb: string;
   
-  /** 强调边框：重要容器、active 状态 */
+  /** Strong border: important containers, active state */
   borderStrong: string;
   borderStrongRgb: string;
   
-  /** Focus 边框：输入框 focus 状态 */
+  /** Focus border: input focus state */
   borderFocus: string;
   borderFocusRgb: string;
 
   // ============================================
-  // Sidebar（侧边栏）
+  // Sidebar
   // ============================================
   
-  /** 侧边栏背景 */
+  /** Sidebar background */
   sidebar: string;
   sidebarRgb: string;
   
-  /** 侧边栏内卡片/区域背景 */
+  /** Card/area background inside the sidebar */
   sidebarSurface: string;
   sidebarSurfaceRgb: string;
   
-  /** 侧边栏文字 */
+  /** Sidebar text */
   sidebarText: string;
   sidebarTextRgb: string;
   
-  /** 导航项 hover 背景 */
+  /** Nav item hover background */
   sidebarItemHover: string;
   sidebarItemHoverRgb: string;
   
-  /** 导航项 active/selected 背景 */
+  /** Nav item active/selected background */
   sidebarItemActive: string;
   sidebarItemActiveRgb: string;
 
   // ============================================
-  // Accent（品牌色 - 主色调）
+  // Accent (brand color - primary tone)
   // ============================================
   
-  /** 主色：主按钮、links、active 状态 */
+  /** Primary color: primary buttons, links, active state */
   accent: string;
   accentRgb: string;
   
-  /** 主色 hover */
+  /** Primary color hover */
   accentHover: string;
   accentHoverRgb: string;
   
-  /** 主色 active/pressed */
+  /** Primary color active/pressed */
   accentActive: string;
   accentActiveRgb: string;
   
-  /** 主色柔和背景：次要按钮背景、选中状态背景 */
+  /** Primary color soft background: secondary button background, selected-state background */
   accentSoft: string;
   accentSoftRgb: string;
   
-  /** 主色柔和背景 hover */
+  /** Primary color soft background hover */
   accentSoftHover: string;
   accentSoftHoverRgb: string;
 
   // ============================================
-  // Status Colors（状态颜色 - 每个状态三件套）
-  // 每个状态都有：primary（主色）、soft（背景）、border（边框）
+  // Status Colors (each status has a primary/soft/border trio)
+  // Every status has: primary (main color), soft (background), border (border)
   // ============================================
   
-  /** 成功状态：完成、通过 */
+  /** Success state: done, passed */
   success: string;
   successRgb: string;
   successSoft: string;
@@ -135,7 +135,7 @@ export interface ThemeConfig {
   successBorder: string;
   successBorderRgb: string;
   
-  /** 错误状态：失败、错误 */
+  /** Error state: failed, error */
   error: string;
   errorRgb: string;
   errorSoft: string;
@@ -143,7 +143,7 @@ export interface ThemeConfig {
   errorBorder: string;
   errorBorderRgb: string;
   
-  /** 运行状态：进行中 */
+  /** Running state: in progress */
   running: string;
   runningRgb: string;
   runningSoft: string;
@@ -151,7 +151,7 @@ export interface ThemeConfig {
   runningBorder: string;
   runningBorderRgb: string;
   
-  /** 警告状态：需要注意 */
+  /** Warning state: needs attention */
   warning: string;
   warningRgb: string;
   warningSoft: string;
@@ -159,41 +159,41 @@ export interface ThemeConfig {
   warningBorder: string;
   warningBorderRgb: string;
   
-  /** 等待状态：queued、scheduled */
+  /** Pending state: queued, scheduled */
   pending: string;
   pendingRgb: string;
   pendingSoft: string;
   pendingSoftRgb: string;
   
-  /** 排队状态：在队列中 */
+  /** Queued state: in the queue */
   queued: string;
   queuedRgb: string;
   queuedSoft: string;
   queuedSoftRgb: string;
 
   // ============================================
-  // Component-Specific（组件特定颜色）
+  // Component-Specific
   // ============================================
   
-  /** 主按钮（CTA） */
+  /** Primary button (CTA) */
   buttonPrimary: string;
   buttonPrimaryRgb: string;
   buttonPrimaryHover: string;
   buttonPrimaryHoverRgb: string;
   
-  /** 次要按钮 */
+  /** Secondary button */
   buttonSecondary: string;
   buttonSecondaryRgb: string;
   buttonSecondaryHover: string;
   buttonSecondaryHoverRgb: string;
   
-  /** Ghost 按钮（透明背景） */
+  /** Ghost button (transparent background) */
   buttonGhost: string;
   buttonGhostRgb: string;
   buttonGhostHover: string;
   buttonGhostHoverRgb: string;
   
-  /** 卡片 */
+  /** Card */
   cardBg: string;
   cardBgRgb: string;
   cardBorder: string;
@@ -201,7 +201,7 @@ export interface ThemeConfig {
   cardHover: string;
   cardHoverRgb: string;
   
-  /** 输入框 */
+  /** Input */
   inputBg: string;
   inputBgRgb: string;
   inputBorder: string;
@@ -211,7 +211,7 @@ export interface ThemeConfig {
   inputPlaceholder: string;
   inputPlaceholderRgb: string;
   
-  /** 表格 */
+  /** Table */
   tableHeaderBg: string;
   tableHeaderBgRgb: string;
   tableRowHover: string;
@@ -226,44 +226,44 @@ export interface ThemeConfig {
   badgeNeutralTextRgb: string;
 
   // ============================================
-  // Shadows & Overlays（阴影和覆盖层）
+  // Shadows & Overlays
   // ============================================
   
-  /** 小阴影：subtle elevation */
+  /** Small shadow: subtle elevation */
   shadowSm: string;
   shadowSmRgb: string;
   
-  /** 中阴影：卡片、dropdowns */
+  /** Medium shadow: cards, dropdowns */
   shadowMd: string;
   shadowMdRgb: string;
   
-  /** 大阴影：modals */
+  /** Large shadow: modals */
   shadowLg: string;
   shadowLgRgb: string;
   
-  /** Overlay 背景 */
+  /** Overlay background */
   overlayBg: string;
   overlayBgRgb: string;
   
-  /** 全屏 backdrop（modal 背景） */
+  /** Full-screen backdrop (modal background) */
   backdrop: string;
   backdropRgb: string;
 
   // ============================================
-  // Semantic Extras（额外语义色）
+  // Semantic Extras
   // ============================================
   
-  /** 信息色：提示、说明 */
+  /** Info color: hints, notes */
   info: string;
   infoRgb: string;
   infoSoft: string;
   infoSoftRgb: string;
   
-  /** 中性色：默认、未分类 */
+  /** Neutral color: default, uncategorized */
   neutral: string;
   neutralRgb: string;
   
-  /** 紫色：特殊标记 */
+  /** Purple: special marks */
   mutedPurple: string;
   mutedPurpleRgb: string;
 
@@ -271,10 +271,10 @@ export interface ThemeConfig {
   // Metadata
   // ============================================
   
-  /** 主题名称 */
+  /** Theme name */
   name: string;
   
-  /** 主题描述 */
+  /** Theme description */
   description: string;
 }
 
@@ -283,8 +283,8 @@ export interface ThemeConfig {
 // ============================================
 
 export const themes: Record<string, ThemeConfig> = {
-  // 主题将在这里定义
-  // 每个主题需要完整实现上述所有颜色字段
+  // Themes will be defined here
+  // Each theme must fully implement all the color fields above
 };
 
 // ============================================
@@ -294,8 +294,8 @@ export const themes: Record<string, ThemeConfig> = {
 let currentThemeName = 'gruvbox-dark';
 
 /**
- * 应用主题到 CSS variables
- * 所有颜色都通过 CSS variables，切换主题时自动更新
+ * Apply a theme to CSS variables
+ * All colors go through CSS variables and update automatically when the theme switches
  */
 export function applyTheme(themeName: string): void {
   const theme = themes[themeName];
@@ -307,23 +307,23 @@ export function applyTheme(themeName: string): void {
   applyThemeToCSS(theme);
   currentThemeName = themeName;
   
-  // 保存到 localStorage
+  // Save to localStorage
   try {
     localStorage.setItem('argus-theme', themeName);
   } catch (e) {
-    // localStorage 不可用（隐私模式等），忽略
+    // localStorage unavailable (private mode, etc.), ignore
   }
 }
 
 /**
- * 获取当前主题名称
+ * Get the current theme name
  */
 export function getCurrentTheme(): string {
   return localStorage.getItem('argus-theme') || currentThemeName;
 }
 
 /**
- * 将主题配置应用到 CSS variables
+ * Apply the theme configuration to CSS variables
  */
 function applyThemeToCSS(theme: ThemeConfig): void {
   const root = document.documentElement;

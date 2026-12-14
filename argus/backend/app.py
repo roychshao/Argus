@@ -6,7 +6,7 @@ GET /api/v1/instance, GET /api/v1/runs, GET /api/v1/projects (v0.0.13 Run
 Project Grouping, Task 2 — additive), GET /api/v1/runs/{run_id}, GET
 /api/v1/runs/{run_id}/events, GET /api/v1/stream, GET /api/v1/stats (v0.0.4 T3 additive
 contract amendment, OWNER approved 12/01) — nothing else is added (12/12
-全砍：the /interpretation route is CUT with the interpretation module; the
+full-cut: the /interpretation route is CUT with the interpretation module; the
 Datasource Registry is Dashboard-side state, integration-contract §3, hence
 no /import endpoint: home imports stay CLI-side and enter through the same
 ingest door, ruling R-G).
@@ -87,14 +87,14 @@ def create_app(store: Store, bus: EventBus | None = None) -> FastAPI:
         bus.bind_loop(asyncio.get_running_loop())
         yield
 
-    # 12/12 全砍（刀 2+3）release label — trio (query.RELEASE_VERSION +
+    # 12/12 full-cut (knife 2+3) release label — trio (query.RELEASE_VERSION +
     # here + tests), same channel as v0.0.4-v0.0.10. The old-direction read
     # model is cut; the wire narrows to facts + declared profile faces.
     app = FastAPI(title="Argus backend", version="0.0.10.3", lifespan=lifespan,
                   docs_url=None, redoc_url=None, openapi_url=None)
     # v0.0.6.1 fix — cross-origin datasource reads (ROADMAP principle 5:
-    # "Datasource-driven Dashboard: 一個 Dashboard 可連多個 Argus
-    # Instance(本機/LAN/遠端)"). When the Dashboard switches to a
+    # "Datasource-driven Dashboard: one Dashboard can connect to multiple
+    # Argus Instances (local/LAN/remote)"). When the Dashboard switches to a
     # datasource on another origin, the browser only lets its GETs through
     # if THIS backend sends CORS headers — without them the quick-switch
     # feature works only same-origin and fails in production cross-origin

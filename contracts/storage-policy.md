@@ -1,58 +1,66 @@
-# Argus Storage Policy — Raw Store / Canonical Store（v0.0.2 刀1b）
+# Argus Storage Policy — Raw Store / Canonical Store (v0.0.2 Knife 1b)
 
-> 基準文件：`contracts/argus.openapi.yaml`（CanonicalEvent、RawEvent）、
-> `argus/events.py`（物化 dataclass 與 `new_event_id()`）。
-> Kickoff 2026-11-30 決議之保存策略條文；修改本檔需 Roy 確認。
+> Reference documents: `contracts/argus.openapi.yaml` (CanonicalEvent, RawEvent),
+> `argus/events.py` (materialized dataclass and `new_event_id()`).
+> Retention clauses resolved at Kickoff 2026-11-30; changing this file requires Roy's
+> confirmation.
 
-## 1. Raw Event Store（append-only）
+## 1. Raw Event Store (append-only)
 
-- **Append-only**：raw 列寫入後永不改寫、永不刪除（見 §4 retention）。
-- 列格式 == OpenAPI `components/schemas.RawEvent`：
-  `raw_id / received_at / dataset_id / runtime / native_id / payload`。
-- **`raw_id = "raw://" + dataset_id + "/" + event_id`**。
-  這裡的 `event_id` 與對應 canonical event 的 `event_id` 是**同一個 UUID**：
-  canonical ↔ raw 一一配對，是整個系統的回溯命脈（debug 時由 canonical
-  的 `source.raw_ref` 一跳直達 raw 原檔；reparse 時由 raw 一跳重建
-  canonical）。`source.raw_ref` 必填即此規則的 contract 化（鐵律 3）。
-- `payload` 為來源原樣位元組/JSON，**永不重寫、永不縮寫**——canonical
-  裡的 excerpt/截斷只存在於 canonical 側。
+- **Append-only**: a raw row is never rewritten, never deleted after write (see §4
+  retention).
+- Row format == OpenAPI `components/schemas.RawEvent`:
+  `raw_id / received_at / dataset_id / runtime / native_id / payload`.
+- **`raw_id = "raw://" + dataset_id + "/" + event_id`**.
+  The `event_id` here and the `event_id` of the corresponding canonical event are
+  **the same UUID**: canonical ↔ raw pair one-to-one — this is the entire system's
+  traceability lifeline (when debugging, `source.raw_ref` on the canonical side jumps
+  straight to the raw original; on reparse, raw jumps straight back to rebuild
+  canonical). The mandatory `source.raw_ref` is this rule's contract-ization (iron law
+  3).
+- `payload` is the source's verbatim bytes/JSON — **never rewritten, never abbreviated**;
+  excerpts/truncation exist only on the canonical side.
 
-## 2. dataset_id 規則
+## 2. dataset_id rules
 
-| 來源 | dataset_id |
+| Source | dataset_id |
 |---|---|
-| Live（`IngestRequest.origin = "live"`） | 常數 `live` |
-| Historical Import（`origin = "historical_import"`） | 每次 import 由 **importer 產生一個 UUIDv7**（用 `argus.events.new_event_id()`），該批所有 raw 列共用 |
+| Live (`IngestRequest.origin = "live"`) | constant `live` |
+| Historical Import (`origin = "historical_import"`) | each import has **the importer generate one UUIDv7** (using `argus.events.new_event_id()`), shared by all raw rows of that batch |
 
-一個 historical import 批次 = 一個 dataset = 一個可獨立重放/作廢的單位。
+One historical import batch = one dataset = one unit that can be independently
+replayed/voided.
 
-## 3. Canonical Store = 可完整重建的衍生物
+## 3. Canonical Store = a fully reconstructible derivative
 
-Canonical Store 是 Raw Store 的**衍生物（derived）**，不是事實來源：
+The Canonical Store is a **derivative (derived)** of the Raw Store, not the source of
+facts:
 
-- **parser/normalizer 升級 → 重放（replay）raw 即得新 canonical**，無需
-  來源端重新送數據。這是 raw 必須「原樣、完整」保存的全部理由。
-- 重建時的冪等/去重依據：**去重索引 = `event_id` 唯一**。同一
-  `event_id` 重複抵達：內容相同 → `duplicate`；內容不同 → `rejected`
-  + `reason: "id-conflict"`（見 `IngestResponse`）。
-- Canonical 列格式 == `components/schemas.CanonicalEvent`，由
-  `argus/events.py` 物化；三鐵律（status 閉合詞彙、缺席欄不造值、
-  `raw_ref` 必填）在 `CanonicalEvent.from_dict()` 強制。
+- **A parser/normalizer upgrade → replay the raw to get new canonical**, with no need
+  for the source side to resend data. This is the entire reason raw must be kept
+  "verbatim, complete".
+- The idempotency/dedup basis at rebuild time: **the dedup index = `event_id` unique**.
+  The same `event_id` arriving again: same content → `duplicate`; different content →
+  `rejected` + `reason: "id-conflict"` (see `IngestResponse`).
+- The canonical row format == `components/schemas.CanonicalEvent`, materialized by
+  `argus/events.py`; the three iron laws (status closed vocabulary, absent fields
+  create no values, `raw_ref` mandatory) are enforced in `CanonicalEvent.from_dict()`.
 
 ## 4. Retention
 
-- **Raw：永久**（permanent）。任何情況不得回收——它是重建權的唯一抵押。
-- **Canonical：可回收、可重建**（reclaimable）。儲存壓力下可丟棄任一
-  dataset 的 canonical 列，之後由 raw 重放補回。
+- **Raw: permanent**. It must never be reclaimed under any circumstance — it is the
+  sole collateral of the right to rebuild.
+- **Canonical: reclaimable, reconstructible**. Under storage pressure any dataset's
+  canonical rows may be dropped, then rebuilt later by raw replay.
 
-## 5. §投影：canonical 六值 status → trace.py 四值 status
+## 5. §Projection: canonical six-value status → trace.py four-value status
 
-Review Focus 2。canonical 詞彙（`EventStatus`／`argus.events.STATUSES`，
-六值）投影到 `argus/trace.py` 的 `Stage/Worker.status`（四值
-`done|failed|running|unknown`）規則如下，與 `sources.py`
-`_mapping.status_map` 現行行為一致：
+Review Focus 2. The canonical vocabulary (`EventStatus` / `argus.events.STATUSES`,
+six values) projects onto `argus/trace.py`'s `Stage/Worker.status` (four values
+`done|failed|running|unknown`) by the rules below, consistent with the current behavior
+of `sources.py`'s `_mapping.status_map`:
 
-| canonical | trace.py 四值 |
+| canonical | trace.py four-value |
 |---|---|
 | `done` | `done` |
 | `failed` | `failed` |
@@ -60,7 +68,7 @@ Review Focus 2。canonical 詞彙（`EventStatus`／`argus.events.STATUSES`，
 | `timed_out` | `failed` |
 | `running` | `running` |
 | `unknown` | `unknown` |
-| （詞彙外的未知來源值） | `unknown`（永不落成 `done`——鐵律 1） |
+| (unknown source value outside the vocabulary) | `unknown` (never lands as `done` — iron law 1) |
 
-**v0.0.2 範圍：本節只記錄，不改 `trace.py`**；投影邏輯由後刀（normalizer/
-server 刀）實作。
+**v0.0.2 scope: this section only records, does not change `trace.py`**; the projection
+logic is implemented by a later knife (the normalizer/server knife).

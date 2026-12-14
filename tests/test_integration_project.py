@@ -7,7 +7,7 @@ HTTP wire (``GET /api/v1/runs?project=X`` / ``GET /api/v1/projects``).
 
 The brief's sample test was pseudo-code (``list_runs_page(store,
 project=...)`` returns the page dict, not a bare list — and since
-v0.0.12 the list is 全遮 to BOUND runs), so this file pins the real
+v0.0.12 the list is full-masked to BOUND runs), so this file pins the real
 shape: bound runs only, page dict, optional-key absence law.
 
 Case matrix (the plan's Task 3 acceptance, at the integration level):

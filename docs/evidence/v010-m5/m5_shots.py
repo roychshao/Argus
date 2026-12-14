@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Argus v0.0.10 knife M5 — fact-gated section anchor chips under Run
-Overview: RENDERED evidence (owner 12/07 「要」).
+Overview: RENDERED evidence (owner 12/07 "yes").
 
 Pattern: the established blade harness (u1_shots.py / m4_shots.py) — real
 uvicorn + demo seed 42 + the sdd_home corpus through the real /ingest door +

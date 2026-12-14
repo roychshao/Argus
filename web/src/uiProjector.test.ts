@@ -194,7 +194,7 @@ describe("K5 §4b — progress facts + reserved groups", () => {
     });
     expect(plan.progress).toEqual({ done: 2, total: 3 });
   });
-  it("a DECLARED graph counts the DECLARED total (當前做到哪裡 = X-of-Y steps)", () => {
+  it("a DECLARED graph counts the DECLARED total (how far it has come = X-of-Y steps)", () => {
     // Roy 12/12: with a declared workflow the progress reads against
     // the declared steps (the workflow's actual size), not the observed
     // count — a run that stated 1 of 3 steps reads 0/3, not 0/1.

@@ -22,7 +22,7 @@
 // through to the observation-face default instead of being guessed.
 //
 // UI RENDERING LAW (spec §2:84): declaration-face absence renders the
-// `Unspecified` chip — never 無/blank, and NEVER `Not observed` (that
+// `Unspecified` chip — never a CJK "none"/blank, and NEVER `Not observed` (that
 // word belongs to the OBSERVATION face, stepsModel). The plan carries
 // the slot states (declared value or null + the unspecified list);
 // the carriers render the chips.
@@ -154,7 +154,7 @@ export interface UiPlan {
   /** declared emphasize node names — declaration order, deduped. */
   emphasize: string[];
   /** the declaration slots the profile did NOT commit — the carriers
-   *  render these as Unspecified chips (§2:84: never 無/blank, never
+   *  render these as Unspecified chips (§2:84: never a CJK "none"/blank, never
    *  the observation word). Slot NAMES are the plan's shape, not a
    *  re-typed value vocabulary. */
   unspecified: string[];
@@ -294,7 +294,7 @@ export function project(input: ProjectorInput): UiPlan {
   });
 
   // --- progress facts: over the DECLARED workflow when a graph is
-  // declared (the workflow's actual steps — 「當前做到哪裡」reads
+  // declared (the workflow's actual steps — "how far it has come" reads
   // X-of-Y declared steps done), else over the observation face.
   // null == nothing to count (no declared graph AND nothing observed;
   // an absent face never renders a 0/0 claim) ---

@@ -16,8 +16,9 @@ uvicorn on THIS tree + demo seed 42 + the sdd_home corpus through the real
 dist (web/dist at the pinned tip). Deterministic, rerunnable x2 (the run
 hashes every PNG; byte-equality across runs is the determinism gate).
 
-Extra M9 legs (the owner ruling 「Relations左邊也太空，把relations做成能fold
-起來」 — this script PROVES the live fold, the vitest pins hold the source):
+Extra M9 legs (the owner ruling "the left side of Relations is too empty as
+well — make relations foldable" — this script PROVES the live fold, the vitest
+pins hold the source):
   * first-paint states: edges>0 expanded with the count; the crafted
     NO-relations run m9-empty folded with the honest zero word;
   * the toggle flips the DOM (aria-expanded true<->false, the edge list

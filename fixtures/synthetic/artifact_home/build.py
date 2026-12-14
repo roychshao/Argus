@@ -8,7 +8,7 @@ of the artifact grammar from the importer arm, one deterministic file:
   * write_file  FAILURE            -> artifact, ok=False  (root, result
                                      carries the `"success": false` marker
                                      — argus/runtimes/hermes._result_says_failure)
-  * write_file  NO RESULT ROW      -> artifact, ok=null   (root, 未觀察到 —
+  * write_file  NO RESULT ROW      -> artifact, ok=null   (root, not observed —
                                      Review Focus 4: never a success default)
   * patch       REWORK same path   -> TWO artifacts on notes/alpha.md
                                      (rework pair — same-run occurrence series)
@@ -136,7 +136,7 @@ def _truncated_args(path, ok_marker):
 def sessions():
     """The fixture's session rows (importer arm), as plain dicts."""
     root_msgs = [
-        {"kind": "user", "text": "跑 v0.0.7 artifact fixture：寫入、返工、委派各一",
+        {"kind": "user", "text": "Run the v0.0.7 artifact fixture: one write, one rework, one delegation each",
          "ts": _t(9, 0, 10)},
         # skill_view marker row #1 (root, plan phase) — recognition + stage
         {"kind": "assistant", "text": None, "ts": _t(9, 0, 40),
@@ -198,7 +198,7 @@ def sessions():
         # Placed AFTER every write_file result of the run on purpose: the
         # canonical plane has no call-id pairing (name-FIFO, v0.0.6
         # discipline) — a pending call BEFORE other results would steal a
-        # later verdict. 未觀察到 must stay 未觀察到.
+        # later verdict. not-observed must stay not-observed.
         {"kind": "assistant", "text": None, "ts": _t(9, 19, 20),
          "calls": [_call("write_file", {"path": PATH_GAMMA, "content": "v1"},
                          None, "call_ah000012")]},
@@ -206,10 +206,10 @@ def sessions():
         {"kind": "assistant", "text": None, "ts": _t(9, 19, 30),
          "calls": [_call("delegate_task",
                          {"tasks": [{"goal":
-                             "Use superpowers:executing-plans — 產出 "
+                             "Use superpowers:executing-plans — produce "
                              "reports/delegated_summary.md"}]},
                          {"results": [{"task_index": 0, "status": "completed",
-                                       "summary": "檔案已產出",
+                                       "summary": "file produced",
                                        "model": "fixture-model"}]},
                          "call_ah000013")]},
         # skill_view marker row #2b (root, implement phase — widens the
@@ -218,12 +218,12 @@ def sessions():
          "calls": [_call("skill_view", {"name": "superpowers:test-driven-development"},
                          {"ok": True, "skill": "superpowers:test-driven-development"},
                          "call_ah000015")]},
-        {"kind": "assistant", "text": "fixture 跑完：六檔宣稱、兩負例、一委派。",
+        {"kind": "assistant", "text": "fixture run complete: six file declarations, two negatives, one delegation.",
          "ts": _t(9, 40, 0)},
     ]
     child_msgs = [
         {"kind": "user", "text":
-            "Use superpowers:executing-plans — 產出 reports/delegated_summary.md",
+            "Use superpowers:executing-plans — produce reports/delegated_summary.md",
          "ts": _t(9, 19, 35)},
         # skill_view marker row #3 (the delegated worker's own load)
         {"kind": "assistant", "text": None, "ts": _t(9, 20, 0),
@@ -233,13 +233,13 @@ def sessions():
         {"kind": "assistant", "text": None, "ts": _t(9, 25, 0),
          "calls": [_call("write_file", {"path": PATH_CHILD, "content": "worker"},
                          {"ok": True, "written": 6}, "call_ah000101")]},
-        {"kind": "assistant", "text": "worker 檔案完成。", "ts": _t(9, 33, 0)},
+        {"kind": "assistant", "text": "worker file done.", "ts": _t(9, 33, 0)},
     ]
     return [
         {"id": CHILD_ID, "parent": ROOT_ID, "model": "fixture-model",
          "started_at": _t(9, 19, 32), "ended_at": _t(9, 33, 0),
          "end_reason": "agent_close", "messages": child_msgs},
-        {"id": ROOT_ID, "title": "Artifact fixture：雙截斷列＋返工＋委派",
+        {"id": ROOT_ID, "title": "Artifact fixture: dual-truncated row + rework + delegation",
          "model": "fixture-model", "started_at": _t(9, 0, 0),
          "ended_at": _t(9, 40, 0), "end_reason": "cli_close",
          "messages": root_msgs},
@@ -321,7 +321,7 @@ def live_twin():
     hooks = []
     h = lambda hook, **kw: hooks.append({"hook": hook, "kwargs": kw})
     h("on_session_start", session_id=ROOT_ID, model="fixture-model",
-      title="Artifact fixture：雙截斷列＋返工＋委派")
+      title="Artifact fixture: dual-truncated row + rework + delegation")
     h("post_llm_call", session_id=ROOT_ID, user_message=sessions()[1]["messages"][0]["text"])
     h("pre_tool_call", session_id=ROOT_ID, tool_name="skill_view",
       args={"name": "superpowers:writing-plans"}, tool_call_id="call_ah000001")
@@ -374,22 +374,22 @@ def live_twin():
     h("post_tool_call", session_id=ROOT_ID, tool_name="write_file",
       result={"success": False, "error": "read-only file system"},
       status="error", tool_call_id="call_ah000011")
-    # the PENDING write_file — pre only, NO post twin (未觀察到 arm)
+    # the PENDING write_file — pre only, NO post twin (not-observed arm)
     h("pre_tool_call", session_id=ROOT_ID, tool_name="write_file",
       args={"path": PATH_GAMMA, "content": "v1"}, tool_call_id="call_ah000012")
     h("post_llm_call", session_id=ROOT_ID,
-      assistant_response="寫入、返工、與雙截斷列完成。")
+      assistant_response="write, rework, and the dual-truncated row are done.")
     h("pre_tool_call", session_id=ROOT_ID, tool_name="delegate_task",
-      args={"tasks": [{"goal": "Use superpowers:executing-plans — 產出 "
+      args={"tasks": [{"goal": "Use superpowers:executing-plans — produce "
                                 "reports/delegated_summary.md"}]},
       tool_call_id="call_ah000013")
     h("subagent_start", parent_session_id=ROOT_ID,
       child_session_id=CHILD_ID,
-      child_goal="Use superpowers:executing-plans — 產出 "
+      child_goal="Use superpowers:executing-plans — produce "
                  "reports/delegated_summary.md", model="fixture-model")
     h("on_session_start", session_id=CHILD_ID, model="fixture-model")
     h("post_llm_call", session_id=CHILD_ID,
-      user_message="Use superpowers:executing-plans — 產出 "
+      user_message="Use superpowers:executing-plans — produce "
                    "reports/delegated_summary.md")
     h("pre_tool_call", session_id=CHILD_ID, tool_name="skill_view",
       args={"name": "superpowers:executing-plans"}, tool_call_id="call_ah000100")
@@ -410,7 +410,7 @@ def live_twin():
     h("post_tool_call", session_id=ROOT_ID, tool_name="skill_view",
       result={"ok": True}, status="ok", tool_call_id="call_ah000015")
     h("post_llm_call", session_id=ROOT_ID,
-      assistant_response="fixture 跑完：六檔宣稱、兩負例、一委派。")
+      assistant_response="fixture run complete: six file declarations, two negatives, one delegation.")
     h("on_session_end", session_id=ROOT_ID, completed=True, reason="cli_close")
     return hooks
 

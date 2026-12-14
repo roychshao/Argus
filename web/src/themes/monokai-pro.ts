@@ -1,8 +1,8 @@
 /**
  * Monokai Pro Theme - Complete Color System
  * 
- * 基于 Monokai Pro 原始配色方案，扩展为完整的 134 字段系统
- * 参考：https://monokai.pro/
+ * Based on the Monokai Pro original color scheme, extended to a complete 134-field system
+ * Reference: https://monokai.pro/
  */
 
 import type { ThemeConfig } from '../themes-new';
@@ -12,84 +12,84 @@ export const monokaiPro: ThemeConfig = {
   description: 'Modern Monokai with refined contrast and vibrant syntax colors',
 
   // ============================================
-  // Background Layers（背景层次）
+  // Background Layers
   // ============================================
-  canvas: '#2d2a2e',           // 最底层：background
+  canvas: '#2d2a2e',           // Bottom layer: background
   canvasRgb: '45 42 46',
-  surface: '#403e41',          // 第二层：background-alt
+  surface: '#403e41',          // Second layer: background-alt
   surfaceRgb: '64 62 65',
-  surfaceMuted: '#363437',     // 第三层：稍暗
+  surfaceMuted: '#363437',     // Third layer: slightly darker
   surfaceMutedRgb: '54 52 55',
-  surfaceRaised: '#525055',    // 第四层：浮起元素
+  surfaceRaised: '#525055',    // Fourth layer: raised element
   surfaceRaisedRgb: '82 80 85',
-  surfaceOverlay: '#646267',   // 第五层：最高层
+  surfaceOverlay: '#646267',   // Fifth layer: top layer
   surfaceOverlayRgb: '100 98 103',
 
   // ============================================
-  // Text Hierarchy（文字层次）
+  // Text Hierarchy
   // ============================================
-  ink: '#fcfcfa',              // 主要文字：foreground
+  ink: '#fcfcfa',              // Primary text: foreground
   inkRgb: '252 252 250',
-  inkSoft: '#e8e8e5',          // 次要文字：稍暗的 fg
+  inkSoft: '#e8e8e5',          // Secondary text: slightly darker fg
   inkSoftRgb: '232 232 229',
-  inkMuted: '#939293',         // 提示文字：comment
+  inkMuted: '#939293',         // Hint text: comment
   inkMutedRgb: '147 146 147',
-  inkDisabled: '#727072',      // 禁用文字：comment-dark
+  inkDisabled: '#727072',      // Disabled text: comment-dark
   inkDisabledRgb: '114 112 114',
 
   // ============================================
-  // Borders（边框）
+  // Borders
   // ============================================
-  border: '#575b60',           // 一般边框
+  border: '#575b60',           // General border
   borderRgb: '87 91 96',
-  borderSubtle: '#403e41',     // 细分隔线：background-alt
+  borderSubtle: '#403e41',     // Subtle divider: background-alt
   borderSubtleRgb: '64 62 65',
-  borderStrong: '#6e6d70',     // 强调边框
+  borderStrong: '#6e6d70',     // Strong border
   borderStrongRgb: '110 109 112',
-  borderFocus: '#ffd866',      // Focus 边框：yellow
+  borderFocus: '#ffd866',      // Focus border: yellow
   borderFocusRgb: '255 216 102',
 
   // ============================================
-  // Sidebar（侧边栏）
+  // Sidebar
   // ============================================
-  sidebar: '#221f22',          // 侧边栏背景： darker
+  sidebar: '#221f22',          // Sidebar background:  darker
   sidebarRgb: '34 31 34',
-  sidebarSurface: '#403e41',   // 侧边栏内区域：background-alt
+  sidebarSurface: '#403e41',   // Sidebar inner area: background-alt
   sidebarSurfaceRgb: '64 62 65',
-  sidebarText: '#fcfcfa',      // 侧边栏文字：foreground
+  sidebarText: '#fcfcfa',      // Sidebar text: foreground
   sidebarTextRgb: '252 252 250',
-  sidebarItemHover: '#525055', // 导航项 hover
+  sidebarItemHover: '#525055', // Nav item hover
   sidebarItemHoverRgb: '82 80 85',
-  sidebarItemActive: '#ffd866', // 导航项 active：yellow
+  sidebarItemActive: '#ffd866', // Nav item active: yellow
   sidebarItemActiveRgb: '255 216 102',
 
   // ============================================
-  // Accent（品牌色 - Monokai 用黄色作为主色）
+  // Accent (brand color - Monokai uses yellow as primary)
   // ============================================
-  accent: '#ffd866',           // 主色：yellow
+  accent: '#ffd866',           // Primary color: yellow
   accentRgb: '255 216 102',
-  accentHover: '#ebc65a',      // hover：稍暗的 yellow
+  accentHover: '#ebc65a',      // hover: slightly darker yellow
   accentHoverRgb: '235 198 90',
-  accentActive: '#d4b44e',     // active：更暗
+  accentActive: '#d4b44e',     // active: darker
   accentActiveRgb: '212 180 78',
-  accentSoft: '#525055',       // 柔和背景
+  accentSoft: '#525055',       // Soft background
   accentSoftRgb: '82 80 85',
-  accentSoftHover: '#646267',  // 柔和背景 hover
+  accentSoftHover: '#646267',  // Soft background hover
   accentSoftHoverRgb: '100 98 103',
 
   // ============================================
-  // Status Colors（状态颜色 - 每个状态三件套）
+  // Status Colors (each status has a primary/soft/border trio)
   // ============================================
   
-  /** 成功：Monokai green */
+  /** Success: Monokai green */
   success: '#a9dc76',
   successRgb: '169 220 118',
-  successSoft: '#403e41',      // 用 background-alt 作为背景
+  successSoft: '#403e41',      // Use background-alt as background
   successSoftRgb: '64 62 65',
   successBorder: '#87b55e',    // darker green
   successBorderRgb: '135 181 94',
   
-  /** 错误：Monokai pink/red */
+  /** Error: Monokai pink/red */
   error: '#ff6188',
   errorRgb: '255 97 136',
   errorSoft: '#403e41',
@@ -97,7 +97,7 @@ export const monokaiPro: ThemeConfig = {
   errorBorder: '#e0456b',      // darker pink
   errorBorderRgb: '224 69 107',
   
-  /** 运行中：Monokai orange */
+  /** Running: Monokai orange */
   running: '#fc9867',
   runningRgb: '252 152 103',
   runningSoft: '#403e41',
@@ -105,7 +105,7 @@ export const monokaiPro: ThemeConfig = {
   runningBorder: '#e07d4f',    // darker orange
   runningBorderRgb: '224 125 79',
   
-  /** 警告：Monokai yellow (同 accent) */
+  /** Warning: Monokai yellow (same as accent) */
   warning: '#ffd866',
   warningRgb: '255 216 102',
   warningSoft: '#403e41',
@@ -113,41 +113,41 @@ export const monokaiPro: ThemeConfig = {
   warningBorder: '#ebc65a',    // darker yellow
   warningBorderRgb: '235 198 90',
   
-  /** 等待中：用 Monokai 的 purple */
+  /** Pending: use Monokai’s purple */
   pending: '#ab9df2',
   pendingRgb: '171 157 242',
   pendingSoft: '#403e41',
   pendingSoftRgb: '64 62 65',
   
-  /** 排队中：用类似的 cyan */
+  /** Queued: use a similar cyan */
   queued: '#78dce8',
   queuedRgb: '120 220 232',
   queuedSoft: '#403e41',
   queuedSoftRgb: '64 62 65',
 
   // ============================================
-  // Component-Specific（组件特定颜色）
+  // Component-Specific
   // ============================================
   
-  /** 主按钮：用 accent */
+  /** Primary button: use accent */
   buttonPrimary: '#ffd866',
   buttonPrimaryRgb: '255 216 102',
   buttonPrimaryHover: '#ebc65a',
   buttonPrimaryHoverRgb: '235 198 90',
   
-  /** 次要按钮：用 surface */
+  /** Secondary button: use surface */
   buttonSecondary: '#403e41',
   buttonSecondaryRgb: '64 62 65',
   buttonSecondaryHover: '#525055',
   buttonSecondaryHoverRgb: '82 80 85',
   
-  /** Ghost 按钮：透明 */
+  /** Ghost button: transparent */
   buttonGhost: 'transparent',
   buttonGhostRgb: '0 0 0',
   buttonGhostHover: '#403e41',
   buttonGhostHoverRgb: '64 62 65',
   
-  /** 卡片 */
+  /** Card */
   cardBg: '#403e41',
   cardBgRgb: '64 62 65',
   cardBorder: '#575b60',
@@ -155,7 +155,7 @@ export const monokaiPro: ThemeConfig = {
   cardHover: '#525055',
   cardHoverRgb: '82 80 85',
   
-  /** 输入框 */
+  /** Input */
   inputBg: '#2d2a2e',
   inputBgRgb: '45 42 46',
   inputBorder: '#575b60',
@@ -165,7 +165,7 @@ export const monokaiPro: ThemeConfig = {
   inputPlaceholder: '#939293',
   inputPlaceholderRgb: '147 146 147',
   
-  /** 表格 */
+  /** Table */
   tableHeaderBg: '#403e41',
   tableHeaderBgRgb: '64 62 65',
   tableRowHover: '#525055',
@@ -173,14 +173,14 @@ export const monokaiPro: ThemeConfig = {
   tableRowSelected: '#646267',
   tableRowSelectedRgb: '100 98 103',
   
-  /** Badge/Chip 中性 */
+  /** Badge/Chip neutral */
   badgeNeutralBg: '#575b60',
   badgeNeutralBgRgb: '87 91 96',
   badgeNeutralText: '#fcfcfa',
   badgeNeutralTextRgb: '252 252 250',
 
   // ============================================
-  // Shadows & Overlays（阴影和覆盖层）
+  // Shadows & Overlays
   // ============================================
   shadowSm: '0 0 0',
   shadowSmRgb: '0 0 0',
@@ -194,7 +194,7 @@ export const monokaiPro: ThemeConfig = {
   backdropRgb: '0 0 0',
 
   // ============================================
-  // Semantic Extras（额外语义色）
+  // Semantic Extras
   // ============================================
   info: '#78dce8',             // Monokai cyan
   infoRgb: '120 220 232',

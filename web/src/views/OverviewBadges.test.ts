@@ -1,4 +1,4 @@
-// OverviewBadges.test.ts — 12/12 全砍 REWRITE: the badge strip is the
+// OverviewBadges.test.ts — 12/12 full-cut REWRITE: the badge strip is the
 // FACT-only trio (status chip rides the header; the strip carries the
 // tasks + declared-profile faces). The old recognition/outcome/evidence
 // badge pins (overviewBadges() model, badge-${b.key} cells, source-field
@@ -34,7 +34,7 @@ describe("OverviewBadges component surface — the fact-only trio", () => {
     expect(comp).toContain("detail.profile_meta.display_name ?? detail.profile_meta.id");
     expect(comp).toContain("title={`profile: ${detail.profile_meta.id}`}");
   });
-  it("every badge states its SOURCE field (title attr) — 來源欄位 documented", () => {
+  it("every badge states its SOURCE field (title attr) — source field documented", () => {
     expect(comp).toContain('title="tasks: wire projection observed"');
     expect(comp).toContain('title="tasks: no task fact in this run\'s stream"');
     expect(comp).toContain('title="profile: no declared profile face on this run"');
@@ -43,7 +43,7 @@ describe("OverviewBadges component surface — the fact-only trio", () => {
     expect(comp).not.toMatch(/href=/);
     expect(comp).not.toMatch(/#[0-9a-fA-F]{3,6}\b/);
   });
-  it("12/12 全砍: no identification token in the shipped code", () => {
+  it("12/12 full-cut: no identification token in the shipped code", () => {
     for (const bad of ["methodology", "Methodology", "recognition",
                        "outcomeModel", "deriveOutcome", "evidenceModel",
                        "fingerprint", "Sdd"]) {

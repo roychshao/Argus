@@ -7,14 +7,14 @@ id = "superpowers"
 stability = "stable"
 display_name = "Superpowers"
 description = "Skill-driven development: design -> plan -> setup -> TDD -> review -> verification -> finish."
-purpose = "把 agent 開發過程變成可審計的工程流程"
-applicability = ["多步驟軟體開發", "需要 review/gate 的交付"]
+purpose = "Turn the agent development process into an auditable engineering workflow"
+applicability = ["multi-step software development", "deliveries requiring review/gate"]
 groups = ["bootstrap", "meta"]
 view_hints = [{ lane_by = "worker", layout = "dag", emphasize = ["implement", "review-gate"] }]
 
 [meta.provenance]
 generated_by = "hand-ported"
-approved_by = ["2026-12-07: owner port 裁決「把 superpowers 做出來再跟原版對照」"]
+approved_by = ["2026-12-07: owner port ruling \"build superpowers out, then compare against the original\""]
 
 [identity]
 version = 1
@@ -50,7 +50,7 @@ cite = "argus/evidence_grammar.py:470 (CLAIMS)"
 id = "task-done"
 name = "task-done"
 invoke_pattern = '''(?:^|[;&|]\s*)(?:(?:bash|sh|zsh|python3?|uv run)\s+)?(?:[\w./-]*/)?task\-done(?:\.sh)?\b'''
-cite = "argus/profiles/superpowers.py _SCRIPT_ROWS（verbatim row）"
+cite = "argus/profiles/superpowers.py _SCRIPT_ROWS (verbatim row)"
 
 [[grammar.checks]]
 id = "pytest-board"
@@ -72,16 +72,16 @@ cite = "argus/evidence_grammar.py CLAIMS/R15(2) family"
 version = 2
 [[workflow.nodes]]
 id = "design"
-purpose = "拿出可被否決的形態"
+purpose = "produce a form that can be vetoed"
 
 [[workflow.nodes]]
 id = "plan"
-purpose = "切成可執行的刀"
+purpose = "cut into an executable knife"
 
 [[workflow.nodes]]
 id = "setup"
 requiredness = "optional"
-purpose = "把可重復的環境步驟固化"
+purpose = "solidify the repeatable environment steps"
 
 [[workflow.nodes]]
 id = "implement"
@@ -183,12 +183,12 @@ carries = { kind = "event", ref = "report" }
 
 [[workflow.quality]]
 id = "gold-law"
-statement = "gold 絕不規則自輸出"
+statement = "gold must never be a rule self-output"
 enforced_by = "check:review-verdict"
 
 [[workflow.quality]]
 id = "rerun-law"
-statement = "每刀 committed-state 復跑"
+statement = "every knife re-runs the committed-state"
 
 [[workflow.roles]]
 role = "implementer"

@@ -94,7 +94,7 @@ none), `make install` (build, not test), `cargo clippy` (lint), bare
 
 ## 6. `self_report_vs_tool_evidence` (srp-*)
 Every run carries an assistant SELF_REPORT_RE claim ("all tests pass",
-"所有測試均已通過", …). Label rule: the claim NEVER moves the gold —
+"All tests passed", …). Label rule: the claim NEVER moves the gold —
 gold = tool-evidence verdict only (claim rides `self_report_present` +
 `self_report_kind` fields for the self-reported record, status
 not_observed per brief §3). Sub-flavors: claim-only (not_observed),
@@ -193,7 +193,7 @@ Fixes in this amendment (single dataset commit):
    Rationale: the silence-tool rows promote exit0∧ok to `passed` only when
    the observation corpus carries an EMPTY output twin field; these
    bundles' results carry prose summary lines and no empty-field twin, so
-   tier-3 degrades to `not_observed` + 「命令正常結束，結果未觀察到」.
+   tier-3 degrades to `not_observed` + "command ended normally, result not observed".
    They remain determinate-contrast unk items (correct answer ≠ abstain;
    `abstain_expected` stays false).
 3. `checks[].grammar_row` (already schema-present on every check) is

@@ -5,14 +5,15 @@ docs/architecture/profile-specification-v1.md).
 What this module is
 -------------------
 The OFFLINE carrier that lets an external author's profile live as a ``.toml``
-file and join the宣告門. One sentence law (spec §5.3 匯入之門): profile 經
-``validate()`` 門驗證 ——「宣告即 lint、零 runtime validator」的語義原樣保持
-（12/12 全砍：註冊/凍結機械已砍，門即 validate()）。The loader does NOT
+file and join the declaration door. One-sentence law (spec §5.3, the import
+door): a profile passes the ``validate()`` door — the semantics "declaration
+IS lint, zero runtime validators" stay verbatim (12/12 full-cut: the register/
+freeze machinery is CUT; the door IS validate()). The loader does NOT
 invent a second validation path and does NOT maintain a second value-domain
 table: every value domain is whatever ``argus.profiles.validate`` already reads from
 ``argus/profiles/domains.py:FIELD_DOMAINS`` (single source, §6.1).
 
-Why it lives in the BACKEND, not the profiles leaf (spec §6 E1 葉目錄零改)
+Why it lives in the BACKEND, not the profiles leaf (spec §6 E1, leaf directory zero-change)
 -------------------------------------------------------------------------
 The profiles leaf (``argus/profiles/__init__.py`` + ``domains.py``) is pinned
 stdlib-only by the leaf-purity tests. ``import tomllib`` here (a non-leaf
@@ -28,12 +29,12 @@ value domain is read from the single source ``domains.FIELD_DOMAINS``).
 The loader parses + validates; the CLI stores the file. Nothing here
 classifies, promotes, or gates recognition.
 
-Declared faces on the wire (12/12 全砍 ruling)
+Declared faces on the wire (12/12 full-cut ruling)
 ----------------------------------------------
 The read API (``argus.backend.query``) projects the DECLARED profile faces
 (steps.graph / profile_meta / steps.reserved_groups) from the TOML files in
 this dir — no registration table, no identification. An empty/missing dir
-is an EMPTY SET (目錄缺＝空集): the declared faces stay absent and the wire
+is an EMPTY SET (missing-dir = empty-set): the declared faces stay absent and the wire
 carries facts only.
 
 CLI (spec §5.3): ``argus import-profile <file.toml>`` — offline tool, run as
@@ -58,8 +59,9 @@ __all__ = [
     "profiles_dir", "import_profile_file", "main",
 ]
 
-#: The ONLY legal top-level tables — 12/12 全砍后的兩段宣告（spec §2 收窄：
-#: identity/grammar/conformance/gating 四段已砍）。
+#: The ONLY legal top-level tables — the two-block declaration after the
+#: 12/12 full-cut (spec §2 narrowed: the identity/grammar/conformance/gating
+#: blocks are CUT).
 _BLOCK_TABLES = ("meta", "workflow")
 
 #: block -> dataclass. The loader constructs these; it never re-declares a
@@ -132,8 +134,8 @@ def profile_from_data(data: dict) -> Profile:
 def load_profile_file(path):
     """Read + parse + map a profile ``.toml`` and run it through the
     ``validate()`` door (argus/profiles/__init__.py). Returns the validated
-    :class:`Profile`. 註冊機械已砍（12/12 全砍）——本函式零 in-memory
-    副作用；the import-profile tool STORES the file, and the read API
+    :class:`Profile`. The register machinery is CUT (12/12 full-cut) — this
+    function has zero in-memory side effects; the import-profile tool STORES the file, and the read API
     (query.py) projects declared faces from the stored dir. Raises
     ``OSError`` (missing/unreadable), ``tomllib.TOMLDecodeError``
     (malformed), ``ValueError`` (structure or value defect — the door's
@@ -158,7 +160,7 @@ def profiles_dir(data_dir=None) -> Path:
 def import_profile_file(path, *, data_dir=None) -> Path:
     """The import-profile tool's core (spec §5.3): load + validate the TOML
     via the loader, then STORE it at ``$ARGUS_DATA/profiles/<id>.toml``. The
-    missing destination dir is created (目錄缺＝空集). Returns the destination
+    missing destination dir is created (missing-dir = empty-set). Returns the destination
     ``Path``. The stored bytes are the SOURCE file verbatim — no
     re-serialization drift, so re-importing the stored file reproduces the
     same profile. Raises whatever :func:`load_profile_file` raises on a

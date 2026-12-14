@@ -23,10 +23,10 @@
 
 ## Review Focus
 
-- A run that never imported a profile must NOT appear in `/api/v1/runs` (全遮) — but its events stay in storage and a direct `#/run/<id>` must render a sane empty state, not crash.
+- A run that never imported a profile must NOT appear in `/api/v1/runs` (full-mask) — but its events stay in storage and a direct `#/run/<id>` must render a sane empty state, not crash.
 - A run bound twice (same profile, re-import) stays bound once (idempotent); a run bound to a *different* second profile keeps the FIRST (first-wins, no UPDATE).
 - The collector must not emit a bind event when the matched command's file is missing/unreadable/invalid (skip → run stays hidden; never fabricate).
-- The golden digest moves under 全遮 — the re-pin must record the drift line, not silently pass.
+- The golden digest moves under full-mask — the re-pin must record the drift line, not silently pass.
 - The demo corpus must stay visible (its runs bound) so the dashboard is not shipped dark.
 
 ---
@@ -87,7 +87,7 @@
 
 ---
 
-### Task 4: Query — 全遮 run list + per-run run_detail + unbound empty state
+### Task 4: Query — full-mask run list + per-run run_detail + unbound empty state
 
 **Files:**
 - Modify: `argus/backend/query.py` (`list_runs_page` L293 — use `bound_run_ids()`; `run_detail` L463 — replace `_declared_profile()` L392 with the per-run bound Profile; add `profile_id` to the RunSummary/RunDetail projections)
@@ -136,7 +136,7 @@
 - Produces: the demo generator emits a `profile_bound` event for each demo run that has a profile, so the seeded dashboard shows bound runs (not a dark list).
 
 - [ ] **Step 1: Write the failing test** — seed the demo into a tmp store, then assert `bound_run_ids()` is non-empty (the demo runs are bound) and `/api/v1/runs` (via the read plane) returns them.
-- [ ] **Step 2: Run test to verify it fails** — FAIL (demo runs unbound → 全遮 hides them).
+- [ ] **Step 2: Run test to verify it fails** — FAIL (demo runs unbound → full-mask hides them).
 - [ ] **Step 3: Implement** — in the demo seed path, after importing each demo profile, emit a `profile_bound` event (run_id = the demo run, payload.profile_id = the demo profile's `meta.id`) through the ingest door so the binding is recorded.
 - [ ] **Step 4: Run test to verify it passes** — PASS.
 - [ ] **Step 5: Commit.**
@@ -169,12 +169,12 @@
 
 **Interfaces:**
 - Consumes: Tasks 1–6 landed (the read-plane wire output now filters).
-- Produces: the golden pin reflects the post-全遮 wire output; the drift is recorded honestly.
+- Produces: the golden pin reflects the post-full-mask wire output; the drift is recorded honestly.
 
 - [ ] **Step 1: Run the golden harness to get the new digest** — run the harness against the current tree; capture the new `GOLDEN.sha256` value.
 - [ ] **Step 2: Update the pin** — write the new digest into `docs/evidence/v0104-profilespec/golden-run/GOLDEN.sha256`.
 - [ ] **Step 3: Run the dark-proof tests** — `uv run pytest tests/test_v00103_k4_wire_additive.py tests/test_v00103_k6_schema.py -v` → PASS (pin matches the new wire).
-- [ ] **Step 4: Record the drift line** — in the commit message (and/or an evidence note), state: "全遮 cut moves the read-plane golden digest from caa7fdc3… to <new>; authorized by Roy 12/13 (option a), precedent test_contracts.py:43." 
+- [ ] **Step 4: Record the drift line** — in the commit message (and/or an evidence note), state: "full-mask cut moves the read-plane golden digest from caa7fdc3… to <new>; authorized by Roy 12/13 (option a), precedent test_contracts.py:43." 
 - [ ] **Step 5: Full-suite verification** — `uv run pytest -q` → all green on committed-state.
 - [ ] **Step 6: Commit.**
 
@@ -182,6 +182,6 @@
 
 ## Self-Review notes
 
-- **Spec coverage:** Task 1 (kind), 2 (bind table), 3 (ingest write), 4 (全遮 + per-run detail), 5 (collector emit), 6 (demo), 7 (SKILL.md), 8 (digest re-pin) — all six Roy rulings + the design's decided-how are covered.
+- **Spec coverage:** Task 1 (kind), 2 (bind table), 3 (ingest write), 4 (full-mask + per-run detail), 5 (collector emit), 6 (demo), 7 (SKILL.md), 8 (digest re-pin) — all six Roy rulings + the design's decided-how are covered.
 - **Type consistency:** `record_profile_binding(run_id, profile_id)`, `bound_run_ids()`, `profile_bound_for(run_id)` are defined in Task 2 and consumed identically in Tasks 3–4; the `profile_bound` payload key is `profile_id` everywhere (Tasks 1, 3, 5, 6).
 - **Proportion:** the plan is task/signature-level; bodies are only given where the signature + tests do not determine them (the ingest one-liner, the collector helper).

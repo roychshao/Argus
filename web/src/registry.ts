@@ -127,7 +127,7 @@ export function removeEntry(entries: DataSourceEntry[], name: string): DataSourc
 
 // v0.0.6.1 decision 1: the ACTIVE datasource is index 0 (App.tsx syncs
 // loadEntries()[0]?.endpoint). setActive is the pure reorder behind the
-// shell quick-switcher and the Datasources 「設為目前」 button: the target
+// shell quick-switcher and the Datasources "Set current" button: the target
 // moves to the front, EVERY OTHER ENTRY KEEPS ITS RELATIVE ORDER (stability
 // is pinned by tests — a sort would silently reshuffle untouched rows).
 // Unknown name -> the list unchanged, never a fabricated entry.
@@ -191,7 +191,7 @@ export async function pingAndMark(
     last_checked: new Date().toISOString(),
     last_error: result.ok ? null : result.error ?? "unknown error",
     // Task 5: cache the instance's dataset ids on the entry (dashboard-local
-    // state) so the Datasources page can show 「本 instance datasets」 without
+    // state) so the Datasources page can show "this-instance datasets" without
     // a second round-trip. Failure CLEARS the cache — stale ids of a dead
     // connection are never presented as current.
     dataset_ids: result.ok ? result.info?.dataset_ids : undefined,

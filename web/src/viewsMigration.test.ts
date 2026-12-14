@@ -3,8 +3,8 @@
 // so any alias-class re-introduction would silently render transparent/
 // nothing. Two pins: (1) zero alias-class usages across all view/shell
 // sources, (2) zero alias CSS vars in theme.css. Plus the Datasources
-// four-state honesty labels (design spec §4 T6-3: 註冊/測試/連線/已收資料
-// stay distinguishable with dot+text, never fabricated).
+// four-state honesty labels (design spec §4 T6-3: registered/tested/connected/
+// data-received stay distinguishable with dot+text, never fabricated).
 import { describe, expect, it } from "vitest";
 
 const fsSpec = "node:fs";
@@ -18,7 +18,7 @@ const ALIAS_CLASS =
   /(?:hover:|focus:)?(?:bg|text|border|ring|from|to|via|divide|accent|outline|decoration)-(?:bg|panel-alt|panel|line|primary-hover|primary|orange-accent)\b(?![-\w])/;
 // (panel-alt before panel; negative lookahead keeps text-ink-soft etc. safe)
 
-// 12/12 全砍 re-pin: the roster is the SHIPPED view set — the cut views
+// 12/12 full-cut re-pin: the roster is the SHIPPED view set — the cut views
 // (InterpretationPanel / FailureFacets / WorkflowLanes / ReworkSection /
 // ArtifactLane / VerificationPanel) left the alias-retirement scan with
 // the identification faces (DELETED — zero trace).

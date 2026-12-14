@@ -4,7 +4,7 @@ import App from "./App";
 import "./theme.css";
 import { restoreTheme } from "./themes";
 
-// 恢复保存的主题（如果没有则使用默认主题）
+// restore the saved theme (fall back to the default theme if none)
 restoreTheme();
 
 createRoot(document.getElementById("root")!).render(

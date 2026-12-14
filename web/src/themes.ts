@@ -59,45 +59,45 @@ export interface ThemeConfig {
   successRgb: string;
   successSoft: string;
   successSoftRgb: string;
-  successStrong: string;          // NEW: stronger success variant
+  successStrong?: string;          // NEW: stronger success variant
   
   error: string;
   errorRgb: string;
   errorSoft: string;
   errorSoftRgb: string;
-  errorStrong: string;            // NEW: stronger error variant
+  errorStrong?: string;            // NEW: stronger error variant
   
   running: string;
   runningRgb: string;
   runningSoft: string;
   runningSoftRgb: string;
-  runningStrong: string;          // NEW: stronger running variant
+  runningStrong?: string;          // NEW: stronger running variant
   
   warning: string;
   warningRgb: string;
-  warningSoft: string;            // NEW: warning background
-  warningSoftRgb: string;
-  warningStrong: string;          // NEW: stronger warning variant
+  warningSoft?: string;            // NEW: warning background
+  warningSoftRgb?: string;
+  warningStrong?: string;          // NEW: stronger warning variant
 
   // ---- Info & Neutral ----
   info: string;
   infoRgb: string;
-  infoSoft: string;               // NEW: info background
-  infoSoftRgb: string;
+  infoSoft?: string;               // NEW: info background
+  infoSoftRgb?: string;
   
   neutral: string;
   neutralRgb: string;
-  neutralSoft: string;            // NEW: neutral background
-  neutralSoftRgb: string;
+  neutralSoft?: string;            // NEW: neutral background
+  neutralSoftRgb?: string;
   
   mutedPurple: string;
   mutedPurpleRgb: string;
   
   // ---- Additional semantic colors ----
-  cyan: string;                   // NEW: cyan for special highlights
-  cyanRgb: string;
-  orange: string;                 // NEW: orange for warnings/active
-  orangeRgb: string;
+  cyan?: string;                   // NEW: cyan for special highlights
+  cyanRgb?: string;
+  orange?: string;                 // NEW: orange for warnings/active
+  orangeRgb?: string;
   pink: string;                   // NEW: pink for special states
   pinkRgb: string;
   teal: string;                   // NEW: teal for accents
@@ -106,10 +106,26 @@ export interface ThemeConfig {
   // Metadata
   name: string;
   description: string;
+
+  // ---- Optional v2-style UI-component fields (only the light themes carry these) ----
+  pending?: string;
+  pendingRgb?: string;
+  buttonPrimary?: string;
+  buttonPrimaryRgb?: string;
+  buttonSecondary?: string;
+  buttonSecondaryRgb?: string;
+  cardBg?: string;
+  cardBgRgb?: string;
+  cardBorder?: string;
+  cardBorderRgb?: string;
+  inputBg?: string;
+  inputBgRgb?: string;
+  inputBorder?: string;
+  inputBorderRgb?: string;
 }
 
 // ============================================================
-// Theme: Gruvbox Dark (米色 accent)
+// Theme: Gruvbox Dark (beige accent)
 // ============================================================
 const gruvboxDark: ThemeConfig = {
   name: 'gruvbox-dark',
@@ -150,7 +166,7 @@ const gruvboxDark: ThemeConfig = {
   sidebarMuted: '#a89984',
   sidebarHover: '#3c3836',
 
-  // Accent - cream/beige (primary brand) - Roy 12/14: 橘色太刺眼，改成米色
+  // Accent - cream/beige (primary brand) - Roy 12/14: orange was too eye-straining, changed to beige
   accent: '#ebdbb2',
   accentRgb: '235 219 178',
   accentHover: '#d65d0e',
@@ -639,13 +655,13 @@ const kanagawa: ThemeConfig = {
 };
 
 // ============================================================
-// Theme: Gruvbox Light (白底)
+// Theme: Gruvbox Light (white background)
 // ============================================================
 const gruvboxLight: ThemeConfig = {
   name: 'gruvbox-light',
   description: 'Gruvbox light with cream background, warm and comfortable colors',
   
-  // Background (白底)
+  // Background (white background)
   canvas: '#f9f5d7',
   canvasRgb: '249 245 215',
   surface: '#fbf1c7',
@@ -660,7 +676,7 @@ const gruvboxLight: ThemeConfig = {
   borderSubtle: '#ebdbb2',
   borderSubtleRgb: '235 219 178',
   
-  // Text (深色)
+  // Text (dark)
   ink: '#282828',
   inkRgb: '40 40 40',
   inkSoft: '#3c3836',
@@ -669,7 +685,7 @@ const gruvboxLight: ThemeConfig = {
   inkMutedRgb: '124 111 100',
   inkInverse: '#f9f5d7',
   
-  // Sidebar (米色)
+  // Sidebar (beige)
   sidebar: '#ebdbb2',
   sidebarRgb: '235 219 178',
   sidebarSurface: '#f2e5bc',
@@ -679,7 +695,7 @@ const gruvboxLight: ThemeConfig = {
   sidebarMuted: '#7c6f64',
   sidebarHover: '#d5c4a1',
   
-  // Accent (茶色 green)
+  // Accent (tea-brown green)
   accent: '#689d6a',
   accentRgb: '104 157 106',
   accentHover: '#557e55',
@@ -720,16 +736,30 @@ const gruvboxLight: ThemeConfig = {
   pinkRgb: '177 98 134',
   teal: '#689d6a',
   tealRgb: '104 157 106',
+
+  // ---- runtime-consumed fields (v2 themes/gruvbox-light.ts authoritative light values) ----
+  successSoft: '#fbf1c7',
+  successSoftRgb: '251 241 199',
+  errorSoft: '#fbf1c7',
+  errorSoftRgb: '251 241 199',
+  runningSoft: '#fbf1c7',
+  runningSoftRgb: '251 241 199',
+  info: '#458588',
+  infoRgb: '69 133 136',
+  neutral: '#7c6f64',
+  neutralRgb: '124 111 100',
+  mutedPurple: '#b16286',
+  mutedPurpleRgb: '177 98 134',
 };
 
 // ============================================================
-// Theme: Solarized Light (白底)
+// Theme: Solarized Light (white background)
 // ============================================================
 const solarizedLight: ThemeConfig = {
   name: 'solarized-light',
   description: 'Solarized light theme with precise cyan and olive accents on a warm white background',
   
-  // Background (白底)
+  // Background (white background)
   canvas: '#fdf6e3',
   canvasRgb: '253 246 227',
   surface: '#eee8d5',
@@ -744,7 +774,7 @@ const solarizedLight: ThemeConfig = {
   borderSubtle: '#eee8d5',
   borderSubtleRgb: '238 232 213',
   
-  // Text (深色)
+  // Text (dark)
   ink: '#657b83',
   inkRgb: '101 123 131',
   inkSoft: '#586e75',
@@ -753,7 +783,7 @@ const solarizedLight: ThemeConfig = {
   inkMutedRgb: '131 148 150',
   inkInverse: '#fdf6e3',
   
-  // Sidebar (白底)
+  // Sidebar (white background)
   sidebar: '#eee8d5',
   sidebarRgb: '238 232 213',
   sidebarSurface: '#e8dfc4',
@@ -804,6 +834,20 @@ const solarizedLight: ThemeConfig = {
   pinkRgb: '211 54 130',
   teal: '#2aa198',
   tealRgb: '42 161 152',
+
+  // ---- runtime-consumed fields (v2 themes/solarized-light.ts authoritative light values) ----
+  successSoft: '#eee8d5',
+  successSoftRgb: '238 232 213',
+  errorSoft: '#eee8d5',
+  errorSoftRgb: '238 232 213',
+  runningSoft: '#eee8d5',
+  runningSoftRgb: '238 232 213',
+  info: '#2aa198',
+  infoRgb: '42 161 152',
+  neutral: '#839496',
+  neutralRgb: '131 148 150',
+  mutedPurple: '#6c71c4',
+  mutedPurpleRgb: '108 113 196',
 };
 
 // ============================================================
@@ -1367,7 +1411,7 @@ export function restoreTheme(): void {
     if (savedTheme && themes[savedTheme]) {
       applyTheme(savedTheme);
     } else {
-      // 默认主题
+      // Default theme
       applyTheme('warm-gruvbox');
     }
   } catch (e) {

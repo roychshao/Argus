@@ -142,13 +142,13 @@ one kind, `condition_ref` (branch and artifact conditional share the same kind v
 `workflow.edges` rows (all reference same-file node ids, node ids are unique within the file, lint-enforced):
 
 ```toml
-# REV2.2：本塊改寫為**合法 TOML**（REV2.1 教訓：標頭同行內聯鍵非法——
-# 舊塊是示意僭越成偽法，作廢）。語義註解移到行上註釋。
+# REV2.2: this block is rewritten as **legal TOML** (REV2.1 lesson: inline keys on the header line are illegal —
+# the old block let a schematic overreach into pseudo-law — voided). Semantic notes move to line comments.
 [[workflow.nodes]]
-id = "plan"            # 既有 phases 升格：名稱+描述照舊，+id；kind 預設 task
+id = "plan"            # existing phases promoted: name+description as-is, +id; kind defaults to task
 [[workflow.nodes]]
 id = "review"
-kind = "gate"          # 節點型閉集：task|gate|join|fork；gate 必帶 check_ref（L6）
+kind = "gate"          # node-kind closed set: task|gate|join|fork; gate must carry check_ref (L6)
 check_ref = ["check:tests-green"]
 [[workflow.edges]]
 from = "plan"
@@ -157,22 +157,22 @@ kind = "sequential"
 [[workflow.edges]]
 from = "a"
 to = "b"
-kind = "parallel"      # 同組並行用 fork/join 節點表達（L3），parallel 僅同層標記
+kind = "parallel"      # same-group parallelism is expressed with fork/join nodes (L3); parallel is a same-level marker only
 [[workflow.edges]]
 from = "implement"
 to = "review"
 kind = "branch"
-condition_ref = "check:tests-green"   # 條件必引矩陣值域，自由文字禁止（§3.0）
+condition_ref = "check:tests-green"   # conditions must reference the matrix value domain; free text is forbidden (§3.0)
 [[workflow.edges]]
 from = "review"
 to = "implement"
 kind = "retry"
-on = "fail"            # 循環唯一合法形態：gate 出邊＋on=（L4/L6）
-max_attempts = 3       # 界：>=2（1 次重試無意義，寫 1 意圖在別處）
+on = "fail"            # the only legal cycle form: gate out-edge + on= (L4/L6)
+max_attempts = 3       # bound: >=2 (a single retry is meaningless — writing 1 is an intent expressed elsewhere)
 [[workflow.edges]]
 from = "review"
 to = "plan"
-kind = "rollback"      # 源=gate、目標在前向圖先於源；目標不得是 gate（L4）
+kind = "rollback"      # source=gate, target precedes the source in the forward graph; target must not be a gate (L4)
 on = "fail"
 ```
 

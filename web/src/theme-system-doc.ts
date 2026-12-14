@@ -1,67 +1,67 @@
 /**
  * Complete Theme Color System
- * 
- * 设计原则：
- * 1. 每个主题需要 ~150-200 个颜色值
- * 2. 每个颜色都有明确的用途
- * 3. 完整的层次系统（背景、文字、边框）
- * 4. 完整的状态颜色（每个状态三件套）
- * 5. 组件特定颜色
- * 6. 交互状态完整
+ *
+ * Design principles:
+ * 1. Each theme needs ~150-200 color values
+ * 2. Every color has a clear purpose
+ * 3. Complete hierarchy system (background, text, borders)
+ * 4. Complete status colors (a trio for each status)
+ * 5. Component-specific colors
+ * 6. Complete interactive states
  */
 
-// 这个文件将包含所有主题的完整颜色定义
-// 每个主题都需要实现完整的 ThemeConfig 接口
+// This file will contain the complete color definitions for all themes
+// Each theme needs to implement the complete ThemeConfig interface
 
 export const themeDocumentation = `
-# 完整主题颜色系统
+# Complete Theme Color System
 
-## 颜色分类和用途
+## Color categories and purposes
 
-### 1. 背景层次（5层）
-- canvas: 页面最底层背景
-- surface: 主要容器（cards, panels）
-- surfaceMuted: 次要区域（disabled sections）
-- surfaceRaised: 浮起元素（modals, dropdowns）
-- surfaceOverlay: 最高层（tooltips, popovers）
+### 1. Background layers — 5 layers
+- canvas: the bottom-most page background
+- surface: main containers — cards, panels
+- surfaceMuted: secondary areas — disabled sections
+- surfaceRaised: raised elements — modals, dropdowns
+- surfaceOverlay: top-most layer — tooltips, popovers
 
-### 2. 文字层次（4层）
-- ink: 主要文字（标题、重要内容）
-- inkSoft: 次要文字（描述、副标题）
-- inkMuted: 提示文字（labels, placeholders）
-- inkDisabled: 禁用状态文字
+### 2. Text hierarchy — 4 layers
+- ink: primary text — titles, important content
+- inkSoft: secondary text — descriptions, subtitles
+- inkMuted: hint text — labels, placeholders
+- inkDisabled: disabled-state text
 
-### 3. 边框层次（4层）
-- border: 一般边框（卡片、容器）
-- borderSubtle: 细分隔线（dividers）
-- borderStrong: 强调边框（重要容器）
-- borderFocus: Focus 边框（输入框）
+### 3. Border hierarchy — 4 layers
+- border: general borders — cards, containers
+- borderSubtle: subtle dividers
+- borderStrong: strong borders — important containers
+- borderFocus: focus border — inputs
 
-### 4. 状态颜色（6个状态 × 3 = 18个颜色）
-每个状态都有：
-- primary: 状态主色
-- soft: 状态背景
-- border: 状态边框
+### 4. Status colors — 6 statuses x 3 = 18 colors
+Every status has:
+- primary: status main color
+- soft: status background
+- border: status border
 
-状态：
-- success（成功）
-- error（错误）
-- running（运行中）
-- warning（警告）
-- pending（等待中）
-- queued（排队中）
+Statuses:
+- success — done
+- error
+- running — in progress
+- warning
+- pending — waiting
+- queued — in queue
 
-### 5. 组件特定颜色
-- 按钮：primary, secondary, ghost（各带 hover）
-- 卡片：bg, border, hover
-- 输入框：bg, border, focus, placeholder
-- 表格：header, row hover, row selected
-- Badge：neutral bg, neutral text
+### 5. Component-specific colors
+- Buttons: primary, secondary, ghost — each with hover
+- Cards: bg, border, hover
+- Inputs: bg, border, focus, placeholder
+- Tables: header, row hover, row selected
+- Badge: neutral bg, neutral text
 
-### 6. 阴影和覆盖层
-- shadowSm, shadowMd, shadowLg（三级阴影）
+### 6. Shadows and overlays
+- shadowSm, shadowMd, shadowLg — three-level shadows
 - overlayBg, backdrop
 
-## 每个主题的完整颜色数量
-预计每个主题需要：150-200 个颜色值
+## Complete color count per theme
+Estimated per theme: 150-200 color values
 `

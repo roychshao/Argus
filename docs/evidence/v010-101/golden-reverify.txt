@@ -11,7 +11,7 @@ interpretation_id declared leaves only).
 - field-level delta of that leg = `{version: "0.0.10" -> "0.0.10.1"}` ONLY
   (contract_version 0.0.3 / live_stream / dataset_ids / name byte-equal) —
   i.e. the release-label leg of the trio bump itself, by convention
-  (v0.0.8.1 precedent: CHECKLIST「側欄 InstanceInfo 顯示 0.0.8.1」).
+  (v0.0.8.1 precedent: CHECKLIST "sidebar InstanceInfo shows 0.0.8.1").
 - swap-leg reconstruction: aggregate with the `instance` hash taken from
   `docs/evidence/v010-m8/golden/manifest-after2.json` →
   `1bfc11af…31f231d2` == pinned (**MATCH**).

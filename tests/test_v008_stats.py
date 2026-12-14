@@ -1,6 +1,6 @@
 """v0.0.8 T2 — stats_view aggregation deepening (plan Task 2).
 
-12/12 全砍 REWRITE: the four surviving deep faces on GET /api/v1/stats —
+12/12 full-cut REWRITE: the four surviving deep faces on GET /api/v1/stats —
 PURE read-time derivation from the event facts (R-B: zero storage
 writes; the interpretation plane is CUT, nothing to touch):
 
@@ -151,7 +151,7 @@ def stats(client):
 #         n_runs_with_usage 2, missing_n 1        (u2 counted ONCE)
 # missing.token: value 100+20+150+30+5+2+7=314 (grand total of every
 #         token-field sum), n 2, missing_n 1, NO reason key (usage was
-#         observed — 「來源未提供」 would be a lie here).
+#         observed — "source not provided" would be a lie here).
 # missing.cost: value 0.75 (actuals preferred; no actual anywhere ->
 #         estimated sum; none at all -> null), n 2, missing_n 1.
 
@@ -723,7 +723,7 @@ FACES_10 = ("totals", "duration", "window", "synthetic_datasets",
 
 def test_all_faces_validate_and_required_on_rich_corpus(ucorpus, btcorpus,
                                                          wpcorpus):
-    """12/12 全砍: the ten surviving faces validate AND are REQUIRED on
+    """12/12 full-cut: the ten surviving faces validate AND are REQUIRED on
     the wire — the optional-face backward-compat convention is dead (the
     re-pinned schema requires them). The CUT faces leave zero trace
     (pinned in tests/test_backend_stats.py)."""

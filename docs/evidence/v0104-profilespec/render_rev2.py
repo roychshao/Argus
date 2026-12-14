@@ -10,16 +10,16 @@ css = ('body{font:13px/1.6 "Noto Sans CJK TC","PingFang TC",sans-serif;'
 p = root / "docs/evidence/v0104-profilespec/exec-onepager.html"
 s = p.read_text(encoding="utf-8")
 rev2 = ("<p style=\"border-top:2px solid #a65e36;padding-top:10px\">"
-        "<b class=\"t\">REV2（五項修正＋值域契約）要點</b>："
-        "範例全圖重構過 L1-L9（review/verify 改判 gate，retry/rollback 的源必須是閘門——律不為範例低頭）；"
-        "指紋三欄統一（source/cite/reviewed_by），hand-ported 走「事實回填」不走例外；"
-        "REV1 的「candidate 寄生 §18 平行面」經代碼實查<b>證偽</b>（該面不讀指紋、渲染指紋命中踩紅線），"
-        "承載體改為離線 profile-evaluate 工具＋報告檔簽核——產品面對 candidate 全盲，比 REV1 更嚴；"
-        "artifact 識別收攏為 carries 六值（grammar 五族＋artifact 事件，零新語法源）；"
-        "同源契約修正：_ROW_SLOTS 只蓋三區塊、enum/型別四散——E2 新立 FIELD_DOMAINS 一張表為唯一源，舊表降為派生視圖；"
-        "Entry Value Constraints 成文為 §13（值域四元組／三態 unknown／六層驗證序，全長在 E1/E2 上）。"
-        "擴充計數仍＝4，代碼 diff＝0。"
-        "</p>\n<p>全文＝")
-s = s.replace("<p>全文＝", rev2)
+        "<b class=\"t\">REV2 (five corrections + value-domain contract) key points</b>: "
+        "the example's full graph was rebuilt over L1-L9 (review/verify re-judged as gate; retry/rollback sources must be gates — the law does not bow to the example); "
+        "fingerprint three fields unified (source/cite/reviewed_by); hand-ported goes the \"fact backfill\" route, not an exception; "
+        "REV1's \"candidate parasitizes the §18 parallel face\" was <b>falsified</b> by code actual inspection (that face does not read fingerprints; rendering fingerprint hits steps on the red line), "
+        "carriage changed to the offline profile-evaluate tool + report-file sign-off — the product face is fully blind to candidate, stricter than REV1; "
+        "artifact identification consolidated into the carries six values (grammar five families + artifact event, zero new syntax source); "
+        "same-source contract correction: _ROW_SLOTS covers only three blocks, enum/types scattered — E2 establishes FIELD_DOMAINS as a single table as the sole source, the old table demoted to a derived view; "
+        "Entry Value Constraints written up as §13 (value-domain four-tuple / three-state unknown / six-layer validation order, all length on E1/E2). "
+        "Extension count still = 4, code diff = 0."
+        "</p>\n<p>Full text =")
+s = s.replace("<p>Full text =", rev2)
 p.write_text(s, encoding="utf-8")
 print("html ok")

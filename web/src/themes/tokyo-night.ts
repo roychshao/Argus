@@ -1,8 +1,8 @@
 /**
  * Tokyo Night Theme - Complete Color System
  * 
- * 基于 Tokyo Night 原始配色方案，扩展为完整的 134 字段系统
- * 参考：https://github.com/folke/tokyo.nvim
+ * Based on the Tokyo Night original color scheme, extended to a complete 134-field system
+ * Reference: https://github.com/folke/tokyo.nvim
  */
 
 import type { ThemeConfig } from '../themes-new';
@@ -12,84 +12,84 @@ export const tokyoNight: ThemeConfig = {
   description: 'Deep blue-black backgrounds with vibrant neon accents, inspired by Tokyo city lights',
 
   // ============================================
-  // Background Layers（背景层次）
+  // Background Layers
   // ============================================
-  canvas: '#1a1b26',           // 最底层：dark
+  canvas: '#1a1b26',           // Bottom layer: dark
   canvasRgb: '26 27 38',
-  surface: '#24283b',          // 第二层：dark2 (表面)
+  surface: '#24283b',          // Second layer: dark2 (surface)
   surfaceRgb: '36 40 59',
-  surfaceMuted: '#1f2335',     // 第三层：稍暗的表面
+  surfaceMuted: '#1f2335',     // Third layer: slightly darker surface
   surfaceMutedRgb: '31 35 53',
-  surfaceRaised: '#292e42',    // 第四层：浮起元素（cursorline）
+  surfaceRaised: '#292e42',    // Fourth layer: raised element (cursorline)
   surfaceRaisedRgb: '41 46 66',
-  surfaceOverlay: '#343a52',   // 第五层：最高层 overlay
+  surfaceOverlay: '#343a52',   // Fifth layer: top-layer overlay
   surfaceOverlayRgb: '52 58 82',
 
   // ============================================
-  // Text Hierarchy（文字层次）
+  // Text Hierarchy
   // ============================================
-  ink: '#c0caf5',              // 主要文字：foreground
+  ink: '#c0caf5',              // Primary text: foreground
   inkRgb: '192 202 245',
-  inkSoft: '#a9b1d6',          // 次要文字：fg_dark
+  inkSoft: '#a9b1d6',          // Secondary text: fg_dark
   inkSoftRgb: '169 177 214',
-  inkMuted: '#565f89',         // 提示文字：comment
+  inkMuted: '#565f89',         // Hint text: comment
   inkMutedRgb: '86 95 137',
-  inkDisabled: '#414868',      // 禁用文字：terminal_black
+  inkDisabled: '#414868',      // Disabled text: terminal_black
   inkDisabledRgb: '65 72 104',
 
   // ============================================
-  // Borders（边框）
+  // Borders
   // ============================================
-  border: '#414868',           // 一般边框：terminal_black
+  border: '#414868',           // General border: terminal_black
   borderRgb: '65 72 104',
-  borderSubtle: '#24283b',     // 细分隔线：dark2
+  borderSubtle: '#24283b',     // Subtle divider: dark2
   borderSubtleRgb: '36 40 59',
-  borderStrong: '#545c7e',     // 强调边框：visual
+  borderStrong: '#545c7e',     // Strong border: visual
   borderStrongRgb: '84 92 126',
-  borderFocus: '#7aa2f7',      // Focus 边框：blue (neon)
+  borderFocus: '#7aa2f7',      // Focus border: blue (neon)
   borderFocusRgb: '122 162 247',
 
   // ============================================
-  // Sidebar（侧边栏）
+  // Sidebar
   // ============================================
-  sidebar: '#16161e',          // 侧边栏背景：darker
+  sidebar: '#16161e',          // Sidebar background: darker
   sidebarRgb: '22 22 30',
-  sidebarSurface: '#24283b',   // 侧边栏内区域：dark2
+  sidebarSurface: '#24283b',   // Sidebar inner area: dark2
   sidebarSurfaceRgb: '36 40 59',
-  sidebarText: '#c0caf5',      // 侧边栏文字：foreground
+  sidebarText: '#c0caf5',      // Sidebar text: foreground
   sidebarTextRgb: '192 202 245',
-  sidebarItemHover: '#292e42', // 导航项 hover：cursorline
+  sidebarItemHover: '#292e42', // Nav item hover: cursorline
   sidebarItemHoverRgb: '41 46 66',
-  sidebarItemActive: '#7aa2f7', // 导航项 active：blue
+  sidebarItemActive: '#7aa2f7', // Nav item active: blue
   sidebarItemActiveRgb: '122 162 247',
 
   // ============================================
-  // Accent（品牌色 - Tokyo Night 用蓝色作为主色）
+  // Accent (brand color - Tokyo Night uses blue as primary)
   // ============================================
-  accent: '#7aa2f7',           // 主色：blue (neon)
+  accent: '#7aa2f7',           // Primary color: blue (neon)
   accentRgb: '122 162 247',
-  accentHover: '#5d8cdf',      // hover：稍暗的 blue
+  accentHover: '#5d8cdf',      // hover: slightly darker blue
   accentHoverRgb: '93 140 223',
-  accentActive: '#4a7bcf',     // active：更暗
+  accentActive: '#4a7bcf',     // active: darker
   accentActiveRgb: '74 123 207',
-  accentSoft: '#292e42',       // 柔和背景：cursorline
+  accentSoft: '#292e42',       // Soft background: cursorline
   accentSoftRgb: '41 46 66',
-  accentSoftHover: '#343a52',  // 柔和背景 hover：overlay
+  accentSoftHover: '#343a52',  // Soft background hover: overlay
   accentSoftHoverRgb: '52 58 82',
 
   // ============================================
-  // Status Colors（状态颜色 - 每个状态三件套）
+  // Status Colors (each status has a primary/soft/border trio)
   // ============================================
   
-  /** 成功：Tokyo Night bright_green */
+  /** Success: Tokyo Night bright_green */
   success: '#9ece6a',
   successRgb: '158 206 106',
-  successSoft: '#24283b',      // 用 dark2 作为背景
+  successSoft: '#24283b',      // Use dark2 as background
   successSoftRgb: '36 40 59',
   successBorder: '#73daca',    // cyan-green (border)
   successBorderRgb: '115 218 170',
   
-  /** 错误：Tokyo Night bright_red */
+  /** Error: Tokyo Night bright_red */
   error: '#f7768e',
   errorRgb: '247 118 142',
   errorSoft: '#24283b',
@@ -97,7 +97,7 @@ export const tokyoNight: ThemeConfig = {
   errorBorder: '#db4b4b',      // red (border)
   errorBorderRgb: '219 75 75',
   
-  /** 运行中：Tokyo Night yellow */
+  /** Running: Tokyo Night yellow */
   running: '#e0af68',
   runningRgb: '224 175 104',
   runningSoft: '#24283b',
@@ -105,7 +105,7 @@ export const tokyoNight: ThemeConfig = {
   runningBorder: '#c79658',    // darker yellow
   runningBorderRgb: '199 150 88',
   
-  /** 警告：Tokyo Night orange */
+  /** Warning: Tokyo Night orange */
   warning: '#ff9e64',
   warningRgb: '255 158 100',
   warningSoft: '#24283b',
@@ -113,41 +113,41 @@ export const tokyoNight: ThemeConfig = {
   warningBorder: '#e68a5a',    // darker orange
   warningBorderRgb: '230 138 90',
   
-  /** 等待中：用 Tokyo Night 的 gray */
+  /** Pending: use Tokyo Night’s gray */
   pending: '#565f89',
   pendingRgb: '86 95 137',
   pendingSoft: '#24283b',
   pendingSoftRgb: '36 40 59',
   
-  /** 排队中：用类似的 gray */
+  /** Queued: use a similar gray */
   queued: '#414868',
   queuedRgb: '65 72 104',
   queuedSoft: '#24283b',
   queuedSoftRgb: '36 40 59',
 
   // ============================================
-  // Component-Specific（组件特定颜色）
+  // Component-Specific
   // ============================================
   
-  /** 主按钮：用 accent */
+  /** Primary button: use accent */
   buttonPrimary: '#7aa2f7',
   buttonPrimaryRgb: '122 162 247',
   buttonPrimaryHover: '#5d8cdf',
   buttonPrimaryHoverRgb: '93 140 223',
   
-  /** 次要按钮：用 surface */
+  /** Secondary button: use surface */
   buttonSecondary: '#24283b',
   buttonSecondaryRgb: '36 40 59',
   buttonSecondaryHover: '#292e42',
   buttonSecondaryHoverRgb: '41 46 66',
   
-  /** Ghost 按钮：透明 */
+  /** Ghost button: transparent */
   buttonGhost: 'transparent',
   buttonGhostRgb: '0 0 0',
   buttonGhostHover: '#24283b',
   buttonGhostHoverRgb: '36 40 59',
   
-  /** 卡片 */
+  /** Card */
   cardBg: '#24283b',
   cardBgRgb: '36 40 59',
   cardBorder: '#414868',
@@ -155,7 +155,7 @@ export const tokyoNight: ThemeConfig = {
   cardHover: '#292e42',
   cardHoverRgb: '41 46 66',
   
-  /** 输入框 */
+  /** Input */
   inputBg: '#1f2335',
   inputBgRgb: '31 35 53',
   inputBorder: '#414868',
@@ -165,7 +165,7 @@ export const tokyoNight: ThemeConfig = {
   inputPlaceholder: '#565f89',
   inputPlaceholderRgb: '86 95 137',
   
-  /** 表格 */
+  /** Table */
   tableHeaderBg: '#24283b',
   tableHeaderBgRgb: '36 40 59',
   tableRowHover: '#1f2335',
@@ -173,14 +173,14 @@ export const tokyoNight: ThemeConfig = {
   tableRowSelected: '#292e42',
   tableRowSelectedRgb: '41 46 66',
   
-  /** Badge/Chip 中性 */
+  /** Badge/Chip neutral */
   badgeNeutralBg: '#414868',
   badgeNeutralBgRgb: '65 72 104',
   badgeNeutralText: '#c0caf5',
   badgeNeutralTextRgb: '192 202 245',
 
   // ============================================
-  // Shadows & Overlays（阴影和覆盖层）
+  // Shadows & Overlays
   // ============================================
   shadowSm: '0 0 0',           // rgba(0, 0, 0, 0.05)
   shadowSmRgb: '0 0 0',
@@ -194,7 +194,7 @@ export const tokyoNight: ThemeConfig = {
   backdropRgb: '0 0 0',
 
   // ============================================
-  // Semantic Extras（额外语义色）
+  // Semantic Extras
   // ============================================
   info: '#7dcfff',             // Tokyo Night cyan
   infoRgb: '125 207 255',

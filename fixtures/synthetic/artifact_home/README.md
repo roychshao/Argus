@@ -8,9 +8,9 @@ Task 4 Step 1, Review Focus 2/3/4/5):
 |---|---|
 | write success | `write_file notes/alpha.md` → artifact, paired ok=True |
 | write failure | `write_file notes/beta.md` result `{"success": false}` → artifact, ok=False |
-| no result row | `write_file notes/gamma.md` (no `post_tool_call` twin) → artifact, ok=null 「未觀察到」 |
-| patch rework, same path | `patch notes/alpha.md` twice (ok=True then failure) → occurrence series 第2筆/第3筆 |
-| redirect negative | `execute_code "echo generated > /tmp/artifact_home_redirect_bait.txt"` → ZERO artifacts (不抽不猜) |
+| no result row | `write_file notes/gamma.md` (no `post_tool_call` twin) → artifact, ok=null "not observed" |
+| patch rework, same path | `patch notes/alpha.md` twice (ok=True then failure) → occurrence series entries #2/#3 |
+| redirect negative | `execute_code "echo generated > /tmp/artifact_home_redirect_bait.txt"` → ZERO artifacts (no inference, no guessing) |
 | read negative | `read_file notes/alpha.md` → ZERO artifacts (table miss) |
 | >200-char excerpt, path in tail, TWO calls ONE row | one assistant row, two `write_file` calls with 316/317-char args (ledger F-T2-R1) → lane-2 ordinal pairing; differing result verdicts make a swap red |
 | delegated worker | child session `art-home-1-c1` (parent FK) spawns `reports/delegated_summary.md` |

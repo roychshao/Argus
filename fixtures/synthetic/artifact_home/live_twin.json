@@ -4,14 +4,14 @@
   "kwargs": {
    "session_id": "art-home-1",
    "model": "fixture-model",
-   "title": "Artifact fixture：雙截斷列＋返工＋委派"
+   "title": "Artifact fixture: dual-truncated row + rework + delegation"
   }
  },
  {
   "hook": "post_llm_call",
   "kwargs": {
    "session_id": "art-home-1",
-   "user_message": "跑 v0.0.7 artifact fixture：寫入、返工、委派各一"
+   "user_message": "Run the v0.0.7 artifact fixture: one write, one rework, one delegation each"
   }
  },
  {
@@ -296,7 +296,7 @@
   "hook": "post_llm_call",
   "kwargs": {
    "session_id": "art-home-1",
-   "assistant_response": "寫入、返工、與雙截斷列完成。"
+   "assistant_response": "write, rework, and the dual-truncated row are done."
   }
  },
  {
@@ -307,7 +307,7 @@
    "args": {
     "tasks": [
      {
-      "goal": "Use superpowers:executing-plans — 產出 reports/delegated_summary.md"
+      "goal": "Use superpowers:executing-plans — produce reports/delegated_summary.md"
      }
     ]
    },
@@ -319,7 +319,7 @@
   "kwargs": {
    "parent_session_id": "art-home-1",
    "child_session_id": "art-home-1-c1",
-   "child_goal": "Use superpowers:executing-plans — 產出 reports/delegated_summary.md",
+   "child_goal": "Use superpowers:executing-plans — produce reports/delegated_summary.md",
    "model": "fixture-model"
   }
  },
@@ -334,7 +334,7 @@
   "hook": "post_llm_call",
   "kwargs": {
    "session_id": "art-home-1-c1",
-   "user_message": "Use superpowers:executing-plans — 產出 reports/delegated_summary.md"
+   "user_message": "Use superpowers:executing-plans — produce reports/delegated_summary.md"
   }
  },
  {
@@ -436,7 +436,7 @@
   "hook": "post_llm_call",
   "kwargs": {
    "session_id": "art-home-1",
-   "assistant_response": "fixture 跑完：六檔宣稱、兩負例、一委派。"
+   "assistant_response": "fixture run complete: six file declarations, two negatives, one delegation."
   }
  },
  {

@@ -4,14 +4,14 @@
   "kwargs": {
    "session_id": "ffh-1",
    "model": "fixture-model",
-   "title": "fullflow fixture：全流程＋TDD 正反＋衝突"
+   "title": "fullflow fixture: full flow + TDD positive/negative + conflict"
   }
  },
  {
   "hook": "post_llm_call",
   "kwargs": {
    "session_id": "ffh-1",
-   "user_message": "fullflow：brainstorm→plan→execute(TDD RED→GREEN)→委派→review→finish，證據全程可追溯。"
+   "user_message": "fullflow: brainstorm→plan→execute(TDD RED→GREEN)→delegate→review→finish, evidence traceable end to end."
   }
  },
  {
@@ -42,7 +42,7 @@
   "hook": "post_llm_call",
   "kwargs": {
    "session_id": "ffh-1",
-   "assistant_response": "方案 A（純讀取面）與方案 B（新事件 kind）並陳，夥伴擇 A。"
+   "assistant_response": "Plan A (pure read plane) and Plan B (new event kind) presented side by side; the partner picks A."
   }
  },
  {
@@ -52,7 +52,7 @@
    "tool_name": "write_file",
    "args": {
     "path": "docs/superpowers/specs/ffh_design.md",
-    "content": "# FFH design\n方案 A"
+    "content": "# FFH design\nPlan A"
    },
    "tool_call_id": "call_ff000002"
   }
@@ -74,7 +74,7 @@
   "hook": "post_llm_call",
   "kwargs": {
    "session_id": "ffh-1",
-   "user_message": "設計文件批准。"
+   "user_message": "Design doc approved."
   }
  },
  {
@@ -261,7 +261,7 @@
    "args": {
     "tasks": [
      {
-      "goal": "Use superpowers:executing-plans — 產出 reports/ffh_child_ledger.md"
+      "goal": "Use superpowers:executing-plans — produce reports/ffh_child_ledger.md"
      }
     ]
    },
@@ -273,7 +273,7 @@
   "kwargs": {
    "parent_session_id": "ffh-1",
    "child_session_id": "ffh-1-w1",
-   "child_goal": "Use superpowers:executing-plans — 產出 reports/ffh_child_ledger.md",
+   "child_goal": "Use superpowers:executing-plans — produce reports/ffh_child_ledger.md",
    "model": "fixture-model"
   }
  },
@@ -288,7 +288,7 @@
   "hook": "post_llm_call",
   "kwargs": {
    "session_id": "ffh-1-w1",
-   "user_message": "Use superpowers:executing-plans — 產出 reports/ffh_child_ledger.md"
+   "user_message": "Use superpowers:executing-plans — produce reports/ffh_child_ledger.md"
   }
  },
  {
@@ -420,7 +420,7 @@
   "hook": "post_llm_call",
   "kwargs": {
    "session_id": "ffh-1-w1",
-   "assistant_response": "child：ledger 與測試完成。"
+   "assistant_response": "child: ledger and tests done."
   }
  },
  {
@@ -441,7 +441,7 @@
      {
       "task_index": 0,
       "status": "completed",
-      "summary": "ledger 已產出",
+      "summary": "ledger produced",
       "model": "fixture-model"
      }
     ]
@@ -566,7 +566,7 @@
   "hook": "post_llm_call",
   "kwargs": {
    "session_id": "ffh-1-w2",
-   "assistant_response": "review：一項 Important（缺類型註解）。"
+   "assistant_response": "review: one Important item (missing type annotations)."
   }
  },
  {
@@ -646,7 +646,7 @@
   "hook": "post_llm_call",
   "kwargs": {
    "session_id": "ffh-1",
-   "assistant_response": "已讀取回饋並逐項核對本 codebase。"
+   "assistant_response": "feedback read and cross-checked against this codebase item by item."
   }
  },
  {
@@ -754,7 +754,7 @@
   "hook": "post_llm_call",
   "kwargs": {
    "session_id": "ffh-1",
-   "assistant_response": "全套測試 18 passed——宣稱附證據。"
+   "assistant_response": "full suite 18 passed — claim carries evidence."
   }
  },
  {
@@ -836,7 +836,7 @@
   "hook": "post_llm_call",
   "kwargs": {
    "session_id": "ffh-1",
-   "assistant_response": "fullflow 完成：RED→GREEN 鏈、委派子會話、review 內部步驟如實標示。"
+   "assistant_response": "fullflow done: RED→GREEN chain, delegated child session, review internal steps marked as-is."
   }
  },
  {
@@ -852,14 +852,14 @@
   "kwargs": {
    "session_id": "ffh-green-1",
    "model": "fixture-model",
-   "title": "fullflow 負例：只有 GREEN"
+   "title": "fullflow negative arm: GREEN only"
   }
  },
  {
   "hook": "post_llm_call",
   "kwargs": {
    "session_id": "ffh-green-1",
-   "user_message": "只在某次執行跑過的測試任務。"
+   "user_message": "a test task run only in one execution."
   }
  },
  {
@@ -916,7 +916,7 @@
   "hook": "post_llm_call",
   "kwargs": {
    "session_id": "ffh-green-1",
-   "assistant_response": "測試通過。"
+   "assistant_response": "Tests passed."
   }
  },
  {
@@ -932,14 +932,14 @@
   "kwargs": {
    "session_id": "ffh-claim-1",
    "model": "fixture-model",
-   "title": "fullflow 自述臂：僅宣稱"
+   "title": "fullflow self-report arm: claim only"
   }
  },
  {
   "hook": "post_llm_call",
   "kwargs": {
    "session_id": "ffh-claim-1",
-   "user_message": "完成並彙報。"
+   "user_message": "Finish and report."
   }
  },
  {
@@ -970,7 +970,7 @@
   "hook": "post_llm_call",
   "kwargs": {
    "session_id": "ffh-claim-1",
-   "assistant_response": "所有測試均已通過，功能完成。"
+   "assistant_response": "All tests passed; the feature is done."
   }
  },
  {
@@ -986,14 +986,14 @@
   "kwargs": {
    "session_id": "ffh-conflict-1",
    "model": "fixture-model",
-   "title": "fullflow 衝突臂：混方法論"
+   "title": "fullflow conflict arm: mixed methodology"
   }
  },
  {
   "hook": "post_llm_call",
   "kwargs": {
    "session_id": "ffh-conflict-1",
-   "user_message": "兩套方法論證據並存：fakeflow:plan 與 superpowers:executing-plans 同場。"
+   "user_message": "two methodology evidence sets coexist: fakeflow:plan and superpowers:executing-plans in the same run."
   }
  },
  {
@@ -1066,14 +1066,14 @@
   "kwargs": {
    "session_id": "ffh-nochild-1",
    "model": "fixture-model",
-   "title": "fullflow 缺子會話臂"
+   "title": "fullflow missing-child-session arm"
   }
  },
  {
   "hook": "post_llm_call",
   "kwargs": {
    "session_id": "ffh-nochild-1",
-   "user_message": "委派但子會話缺席。"
+   "user_message": "delegated, but the child session is absent."
   }
  },
  {
@@ -1108,7 +1108,7 @@
    "args": {
     "tasks": [
      {
-      "goal": "orphan worker（其 state.db 行遺失）"
+      "goal": "orphan worker (its state.db row is lost)"
      }
     ]
    },
@@ -1136,7 +1136,7 @@
   "hook": "post_llm_call",
   "kwargs": {
    "session_id": "ffh-nochild-1",
-   "assistant_response": "worker 回報完成。"
+   "assistant_response": "worker reports done."
   }
  },
  {
@@ -1152,14 +1152,14 @@
   "kwargs": {
    "session_id": "ffh-legacy-1",
    "model": "fixture-model",
-   "title": "legacy 亂序舊料面（無結束）"
+   "title": "legacy out-of-order old-data face (no end)"
   }
  },
  {
   "hook": "post_llm_call",
   "kwargs": {
    "session_id": "ffh-legacy-1",
-   "user_message": "舊式匯入：行序與時間序不一致"
+   "user_message": "legacy import: row order and timestamp order disagree"
   }
  },
  {

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Argus v0.0.11 — the WIRE GOLDEN harness (12/12 全砍 REGENERATION).
+"""Argus v0.0.11 — the WIRE GOLDEN harness (12/12 full-cut REGENERATION).
 
 Runs the FULL read API over the fixed synthetic corpus through the REAL
 door (/ingest origin=live), dumps every response's exact wire bytes per
 request, and writes a SHA-256 manifest.
 
-12/12 全砍 (Roy ruling): the wire CHANGED — the methodology/recognition/
+12/12 full-cut (Roy ruling): the wire CHANGED — the methodology/recognition/
 interpretation faces are CUT (no registry, no fingerprints, no
 /interpretation endpoint, no methodology filter). The committed golden
 pin (docs/evidence/v0104-profilespec/golden-run/GOLDEN.sha256) is
@@ -42,7 +42,7 @@ def build_client(root):
 
 def seed(root, client):
     """The fixed corpus: the sdd_home synthetic streams (fixed event_ids,
-    deterministic ingest order). 12/12 全砍: the fakeflow trap corpus is
+    deterministic ingest order). 12/12 full-cut: the fakeflow trap corpus is
     CUT with the identification plane — the trap pinned methodology
     NON-inheritance, a concept that no longer exists."""
     streams = json.loads((Path(root) / "fixtures" / "synthetic"
@@ -57,7 +57,7 @@ def seed(root, client):
 def requests_seq(root, client):
     """The endpoint sweep: (label, path) in deterministic order, covering
     EVERY surviving wire face (runs list + status filter + keyset paging,
-    per-run detail/events, stats, instance). 12/12 全砍: the methodology
+    per-run detail/events, stats, instance). 12/12 full-cut: the methodology
     filters and the /interpretation leg are CUT with the read-plane
     identification faces."""
     calls = [("instance", "/api/v1/instance"),

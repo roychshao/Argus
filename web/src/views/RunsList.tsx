@@ -1,5 +1,5 @@
-// Runs EXPLORER — the standalone #/runs route (12/12 全砍 REWRITE).
-// The 全砍 wire cut the methodology face: the six-column table becomes
+// Runs EXPLORER — the standalone #/runs route (12/12 full-cut REWRITE).
+// The full-cut wire cut the methodology face: the six-column table becomes
 // FIVE columns — Run (name + id secondary line) / Status / Runtime /
 // Duration / Started. The Duration face (v0.0.8 R3b, owner ruling B
 // 12/05): the server's optional duration_ms renders via the ONE shared
@@ -11,7 +11,7 @@
 // filter param is CUT with the identification face). v0.0.13 (Run
 // Project Grouping, Task 3): the project dropdown's options come from
 // GET /api/v1/projects — the run-bound roster (a project with zero
-// bound runs never appears; 全遮 law), wrapped {"projects": [...]}.
+// bound runs never appears; full-mask law), wrapped {"projects": [...]}.
 // The filter CHIPS are disclosures wrapping those exact controls; the
 // search box is CLIENT-side over the loaded page (name/id substring)
 // because the listRuns contract has no q param.
@@ -35,7 +35,7 @@ import {
 const PAGE_SIZE = 25;
 
 // --- table topology pure maps (views/RunsList.test.ts pins) ---------------
-/** Columns are BINDING (12/12 全砍：the Methodology column is CUT —
+/** Columns are BINDING (12/12 full-cut: the Methodology column is CUT —
  *  five columns, the ledger records the 6->5 edit). */
 export const RUN_TABLE_COLUMNS = ["Run", "Status", "Runtime", "Duration", "Started"] as const;
 
@@ -69,7 +69,7 @@ export function fmtDuration(ms: number): string {
   return `${(m / 60).toFixed(1)}h`;
 }
 
-/** RunSummary -> the five columns (12/12 全砍：inline fact mapping —
+/** RunSummary -> the five columns (12/12 full-cut: inline fact mapping —
  *  the runRow identification model is CUT; honest fallbacks unchanged:
  *  untitled -> "Untitled", runtime split verbatim, duration server-only
  *  or null). v0.0.13: project rides as an OPTIONAL badge under the title. */
@@ -115,7 +115,7 @@ export function visibleRuns(runs: RunSummary[], query: string): RunSummary[] {
 }
 
 /** Any active narrowing (server filters OR the search box)? Drives the
- *  empty-state choice below. 12/12 全砍：the methodology filter is gone.
+ *  empty-state choice below. 12/12 full-cut: the methodology filter is gone.
  *  v0.0.13 Task 3: project joins the narrowing set (OPTIONAL key —
  *  the v0.0.4 pins that call this with runtime+status alone stay
  *  type-legal). */
@@ -245,7 +245,7 @@ export default function RunsList({ invalidateSignal, datasourceEndpoint }:
   // changes; fetchPage below rides that identity (refetch on switch).
   const datasources = useDatasourceEntries(datasourceEndpoint);
   // F-61-A: the tab index resets to 0 exactly when the active endpoint
-  // identity changes (the new 「目前」 entry sits at index 0); same-endpoint
+  // identity changes (the new "current" entry sits at index 0); same-endpoint
   // re-renders keep the user's pick. setActive(0) below stays a no-op there.
   const [active, setActive] = useDatasourceTab(datasourceEndpoint);
   const [runs, setRuns] = useState<RunSummary[]>([]);
@@ -255,7 +255,7 @@ export default function RunsList({ invalidateSignal, datasourceEndpoint }:
   // R3: the search box is client-side (the listRuns contract carries no q
   // param — API frozen, design §6). It never touches the fetch machine.
   const [query, setQuery] = useState("");
-  // 12/12 全砍：the methodology filter is CUT (no identification rides
+  // 12/12 full-cut: the methodology filter is CUT (no identification rides
   // the wire) — the filter state carries runtime + status. v0.0.13
   // (Run Project Grouping, Task 3): project joins the server-filter set.
   const [filters, setFilters] = useState<{ runtime: string; status: string; project: string }>({
@@ -317,7 +317,7 @@ export default function RunsList({ invalidateSignal, datasourceEndpoint }:
   }, [ds]);
 
   // SSE frame -> invalidate the current page fetch (never a fake row insert).
-  // App-level debounce keeps a burst to one refetch; appended "更多" pages
+  // App-level debounce keeps a burst to one refetch; appended "More" pages
   // reset to page 1 on invalidate — honest, the cursor stays available.
   useEffect(() => {
     if (invalidateSignal) void fetchPage(false);
@@ -465,7 +465,7 @@ export default function RunsList({ invalidateSignal, datasourceEndpoint }:
           <TableHead />
           <tbody aria-busy={loading}>
             {rows.map((r) => {
-              // Cells come from the inline fact mapping (12/12 全砍：the
+              // Cells come from the inline fact mapping (12/12 full-cut: the
               // runRow identification model is CUT): Duration shows the
               // server's formatted duration_ms when the row carries it —
               // the em-dash + pointer otherwise (never a client-side

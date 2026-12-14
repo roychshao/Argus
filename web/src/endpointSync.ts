@@ -4,7 +4,7 @@
 // loadEntries()[0]?.endpoint on hashchange/storage/REGISTRY_EVENT). Views
 // receive it as the `datasourceEndpoint` prop: while the string is stable
 // they keep their mount-time snapshot (zero churn, same as before v0.0.6.1);
-// the moment it CHANGES (shell quick-switch or 「設為目前」), the next
+// the moment it CHANGES (shell quick-switch or "Set current"), the next
 // render's fetches must run against the FRESH registry. Refetch chains ride
 // the entry-object identity (fetchPage/load callbacks), so exactly ONE
 // reload happens per switch — never a fetch against the dead endpoint,
@@ -17,8 +17,8 @@ import type { DataSourceEntry } from "./api";
 // endpoint identity as the snapshot above. Quick-switch reorders the
 // registry (move-to-front), so a stale non-zero tab index would keep
 // pointing at whatever now sits at that index — switching could show no
-// visible change, an owner-spec gap (切換→看到改變). Reset to tab 0 (the new
-// 「目前」 entry) EXACTLY on endpoint-identity change; same endpoint (mount,
+// visible change, an owner-spec gap (switch→see the change). Reset to tab 0 (the new
+// "current" entry) EXACTLY on endpoint-identity change; same endpoint (mount,
 // unrelated re-renders, SSE ticks) preserves the user's choice. Ref-guarded
 // like useDatasourceEntries — dropping `datasourceEndpoint` from the deps
 // goes RED in datasourceTabReset.test.ts.

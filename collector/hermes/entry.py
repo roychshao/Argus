@@ -13,8 +13,8 @@ SDK shape (docs/developer-guide/plugins + /observer-hooks): a plugin ships
 accept ``**kwargs``; the host injects ``telemetry_schema_version``; network
 export is offloaded to a background thread (endorsed by the docs).
 
-CUT for minimal (vs the pre-全砍 collector): spool write-ahead, dead-letter,
-reconciler 對帳臂, delivery ledger, restart seq-restore. Additive later.
+CUT for minimal (vs the pre-full-cut collector): spool write-ahead, dead-letter,
+reconciler reconciliation arm, delivery ledger, restart seq-restore. Additive later.
 """
 import json
 import logging

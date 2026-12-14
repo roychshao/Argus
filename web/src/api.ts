@@ -1,8 +1,8 @@
 // Typed client for the Argus HTTP surface (contracts/argus.openapi.yaml,
-// 12/12 全砍 RE-PIN). Base URL always comes from the registry entry.
+// 12/12 full-cut RE-PIN). Base URL always comes from the registry entry.
 // 4xx/5xx carry the ErrorEnvelope {error:{code,message,details?}} shape.
 //
-// 全砍 wire 律 (Roy 12/12, zero backward compat)：the methodology /
+// full-cut wire law (Roy 12/12, zero backward compat): the methodology /
 // recognition / fingerprint / evidence / verification / rework /
 // artifacts / relations faces are CUT — they are ABSENT keys on the
 // wire (never null, never empty degradation). What remains: run facts
@@ -156,7 +156,7 @@ export interface ProfileMeta {
   description?: string;
 }
 
-/** 全砍后的 steps face：DECLARED graph + reserved group labels ONLY.
+/** post-full-cut steps face: DECLARED graph + reserved group labels ONLY.
  *  The observation-face phases/order_notes/skill_steps (steps.py) are
  *  CUT with the old steps logic — the projector consumes the declared
  *  graph alone (phases/orderNotes stay undefined in the pure input). */
@@ -178,7 +178,7 @@ export interface StepPhase {
   status: "done" | "failed" | "running" | "unknown" | "unobserved";
 }
 
-// ---- tasks (fact-gated, survived 全砍: pure fact derivation) ---------
+// ---- tasks (fact-gated, survived full-cut: pure fact derivation) --------
 
 /** The wire status vocabulary (argus/tasks.py TASK_STATUSES — the
  *  backend single source; off-vocabulary degrades to unknown). */
@@ -233,7 +233,7 @@ export interface TaskProjection {
   anomalies?: TaskAnomaly[];
 }
 
-// ---- run detail (全砍 wire) ------------------------------------------
+// ---- run detail (full-cut wire) -----------------------------------------
 
 export interface RunDetail {
   run_id: string;
@@ -268,7 +268,7 @@ export interface EventPage {
   next_after_seq: number | null;
 }
 
-// ---- stats (全砍 wire) ------------------------------------------------
+// ---- stats (full-cut wire) -----------------------------------------------
 
 export interface ToolPerfRow {
   name: string;
@@ -326,7 +326,7 @@ export interface TokensFace {
   missing_n: number; // totals.runs - n_runs_with_usage (absent != 0)
 }
 
-// GET /api/v1/stats — 全砍后的 shape：by_methodology / verification /
+// GET /api/v1/stats — post-full-cut shape: by_methodology / verification /
 // rework_count / avg_step_duration_ms / failure_facets / bottleneck /
 // runs_with_verification faces are CUT (the interpretation + evidence
 // grammar modules are gone). Every remaining key is REQUIRED (the
@@ -437,7 +437,7 @@ export const listRuns = (d: DataSourceEntry, params: ListRunsParams = {}): Promi
 /** v0.0.13 Run Project Grouping (Task 3): the project roster for the
  *  runs-list filter dropdown — the wrapped {"projects": [...]} face of
  *  GET /api/v1/projects (the client reads `.projects`, never a bare
- *  array; Task 2 review note 1). Run-bound roster (全遮 law). */
+ *  array; Task 2 review note 1). Run-bound roster (full-mask law). */
 export const listProjects = (d: DataSourceEntry): Promise<ProjectList> =>
   request(d, "/api/v1/projects");
 

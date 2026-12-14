@@ -2,7 +2,7 @@
 
 The four brief cases, plus the edges the cut must not break:
 
-  (a) 全遮 (Roy's call): a store with one bound + one unbound run —
+  (a) full-mask (Roy's call): a store with one bound + one unbound run —
       ``list_runs_page`` returns ONLY the bound run. Unbound runs are
       hidden from the list; their events stay in storage (the anti-goal:
       the filter never deletes data — a direct run-detail URL still
@@ -207,11 +207,11 @@ def _worker_of(d, wid):
     return stage["worker"]
 
 
-# ============================== (a)+(b) 全遮 list + profile_id ==
+# ============================== (a)+(b) full-mask list + profile_id ==
 
 
 def test_list_runs_page_hides_unbound_runs_full_screen(store):
-    """(a) 全遮: one bound + one unbound run -> the list returns ONLY
+    """(a) full-mask: one bound + one unbound run -> the list returns ONLY
     the bound run. The unbound run's events stay in storage (the filter
     hides the VIEW, never the data)."""
     _mk_run(store, "r-bound")

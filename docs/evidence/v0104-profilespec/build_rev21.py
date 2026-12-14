@@ -34,18 +34,18 @@ h1{color:#79c0ff;font-size:27px;border-bottom:2px solid #30363d;padding-bottom:1
 .warn{background:#161b22;border-left:4px solid #f85149;padding:10px 16px;margin:14px 0;color:#ffa198}
 .ok{color:#7ee787} li{margin:6px 0} strong{color:#ffdf7e}
 </style></head><body>
-<h1>Profile Specification v1 — REV2.2.1（一致性收口）</h1>
-<p><span class="k">架構不動</span><span class="k">六區塊 TOML</span><span class="k">E1–E4＝4</span><span class="k">代碼 diff 0</span><span class="k">不進 K0</span></p>
+<h1>Profile Specification v1 — REV2.2.1 (consistency closure)</h1>
+<p><span class="k">Architecture unmoved</span><span class="k">six blocks TOML</span><span class="k">E1–E4=4</span><span class="k">code diff 0</span><span class="k">does not enter K0</span></p>
 <ul>
-<li><strong class="ok">Presence 二分</strong>：presence=純 row-local（schema 可投影）；跨 row/跨檔條件收編 <strong>RC1–RC4 relational 表</strong>（指紋授權/gate-on/gate-check_ref/node-conditional）。</li>
-<li><strong class="ok">指針/引用二分</strong>：新原語 node-name——邊端點、artifact.node、checks.node、emphasize 全為裸名指針（L1.name 存在律）；<code>kind:id</code> 只准住語義引用與 condition_ref 條件代數。roster/範例/儀三處同規。</li>
-<li><strong class="ok">conditional node 補件</strong>：node 新增正式欄 condition_ref（RC4 雙向律）——REV2.2 指向不存在的「done_when 內 condition_ref」空引用已修。</li>
-<li><strong class="ok">§13.4 同體</strong>：carries ref 改 plan-doc 與 §8 一致；Schema=形（單欄+row-local）、Loader V3=義（存在性/矩陣/RC/圖律）分工精確定義。</li>
-<li><strong class="ok">roles 收帳</strong>：非引用目標（kind 集無 role；lane_by=role 係渲染策略）。</li>
-<li><strong class="ok">覆蓋矩陣交付</strong>：26 規則 ×（正例構造＋must-fail 變體）＝46 負例全抓＋正例 0 違規。儀自身兩缺陷（RC2 死條件、索引鍵倒置）被矩陣逼出並如實登記。</li>
-<li><strong class="ok">全文復核</strong>：§1–§16 混寫 9 處定形、跨 row presence 3 處收編、影子面/beta/requirements 再掃零殘留。</li>
+<li><strong class="ok">Presence split</strong>: presence = pure row-local (schema can project); cross-row/cross-file conditions absorbed into the <strong>RC1–RC4 relational table</strong> (fingerprint authorization/gate-on/gate-check_ref/node-conditional).</li>
+<li><strong class="ok">Pointer/reference split</strong>: new primitive node-name — edge endpoints, artifact.node, checks.node, emphasize are all bare-name pointers (L1.name existence law); <code>kind:id</code> is only allowed to live in semantic references and condition_ref condition algebra. roster/example/harness: same rule in three places.</li>
+<li><strong class="ok">conditional node completion</strong>: node adds the formal field condition_ref (RC4 bidirectional law) — the REV2.2 dangling reference to the nonexistent "condition_ref inside done_when" is fixed.</li>
+<li><strong class="ok">§13.4 same body</strong>: carries ref changed to plan-doc, consistent with §8; Schema = form (single field + row-local), Loader V3 = meaning (existence/matrix/RC/graph laws) division precisely defined.</li>
+<li><strong class="ok">roles settled</strong>: not a reference target (kind set has no role; lane_by=role is a rendering strategy).</li>
+<li><strong class="ok">Coverage matrix delivered</strong>: 26 rules × (positive construction + must-fail variants) = 46 negatives all caught + positives 0 violations. The harness's own two defects (RC2 dead condition, allidx key inversion) were forced out by the matrix and faithfully registered.</li>
+<li><strong class="ok">Full-text recheck</strong>: 9 mixed-writing places in §1–§16 finalized, 3 cross-row presence places absorbed, shadow-face/beta/requirements re-scan zero residual.</li>
 </ul>
-<div class="warn">待批：A–E（§10）。架構/六區塊/TOML/E1–E4 不動、擴充=4、代碼 diff 0、不進 K0。本刀止於設計，等 owner 審查。</div>
+<div class="warn">Pending approval: A–E (§10). Architecture/six blocks/TOML/E1–E4 unmoved, extension=4, code diff 0, does not enter K0. This knife stops at design, awaiting owner review.</div>
 </body></html>"""
 (EV / "exec-onepager.html").write_text(exec_html, encoding="utf-8")
 

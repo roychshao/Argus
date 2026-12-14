@@ -2,7 +2,7 @@
 (v0.0.3 blade 4/8, Task 5).
 
 Ruling R-G (no bypass): the HTTP route (argus/backend/app.py) is THE door —
-``ingest_events`` carries every write. (12/12 全砍：the historical importer
+``ingest_events`` carries every write. (12/12 full-cut: the historical importer
 is CUT — no second door exists.) Idempotency dispositions for the same
 canonical events are byte-identical via the one door. The per-event write
 sequence is: raw twin first (receipt is permanent, storage-policy §1/§4),

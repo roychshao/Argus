@@ -31,7 +31,7 @@
 - **Spawn-time pin:** a main-session re-import while a worker is active does NOT drag the worker into the new run; the worker keeps its pin.
 - **Chip/expansion honesty:** the chip appears only on phases with ≥1 subagent event; the expansion shows an inner diagram ONLY when the worker has a bound inner profile; otherwise a plain summary (status + event count) — never a fabricated diagram.
 - **Demo path intact:** the demo corpus ingests run-level `profile_bound` (no worker field) → run binding → dashboard not dark.
-- **Golden digest moves** (worker faces change the read-plane wire) — the re-pin records the drift line; Roy's design approval (12/13) is the authorization, same law as the v0.0.12 全遮 re-pin.
+- **Golden digest moves** (worker faces change the read-plane wire) — the re-pin records the drift line; Roy's design approval (12/13) is the authorization, same law as the v0.0.12 full-mask re-pin.
 
 ---
 
@@ -131,7 +131,7 @@
 - Test: `web/src/views/RunDetail.test.ts`, `web/src/views/WorkflowPlan.test.ts` (+ a DAG chip test)
 
 **Interfaces:**
-- Consumes: Task 5 faces (`profile_id`/`inner_meta` per worker) + events already in run_detail. Produces: chip「w」(「w×N」when N>1) on phases with ≥1 subagent event; clicking a chip node expands a panel: who executed this phase (main / worker list + status) → per worker WITH an inner profile: the inner workflow diagram (the SAME uiProjector, fed the worker's events + `inner_meta`); per worker WITHOUT: plain summary (status + event count). STAGES unchanged. Nodes without subagents: no chip, no expansion.
+- Consumes: Task 5 faces (`profile_id`/`inner_meta` per worker) + events already in run_detail. Produces: chip "w" ("w×N" when N>1) on phases with ≥1 subagent event; clicking a chip node expands a panel: who executed this phase (main / worker list + status) → per worker WITH an inner profile: the inner workflow diagram (the SAME uiProjector, fed the worker's events + `inner_meta`); per worker WITHOUT: plain summary (status + event count). STAGES unchanged. Nodes without subagents: no chip, no expansion.
 
 - [ ] **Step 1: Write the failing tests** — (a) a phase with a subagent event → chip present; without → absent; (b) expansion of a chip node with an inner-profile worker → renders the inner diagram (node count == inner phases); (c) expansion with a worker lacking an inner profile → summary text, NO diagram element; (d) main-only phase → clicking opens nothing.
 - [ ] **Step 2: Run tests to verify they fail** (`npx vitest run` on the web tests).
@@ -167,7 +167,7 @@
 - [ ] **Step 1: Run the golden harness** on the current tree → capture the new digest (the worker faces move the read-plane wire).
 - [ ] **Step 2: Update the pin** in `GOLDEN.sha256`.
 - [ ] **Step 3: Run the dark-proof tests** → PASS.
-- [ ] **Step 4: Record the drift line** — commit message: "read-plane wire moves under worker inner faces (profile_id/inner_meta); golden digest re-pinned honestly; authorized by Roy 12/13 (explicit-run-lifecycle design approval), precedent: v0.0.12 全遮 re-pin."
+- [ ] **Step 4: Record the drift line** — commit message: "read-plane wire moves under worker inner faces (profile_id/inner_meta); golden digest re-pinned honestly; authorized by Roy 12/13 (explicit-run-lifecycle design approval), precedent: v0.0.12 full-mask re-pin."
 - [ ] **Step 5: Full-suite verification** — `uv run pytest -q` all green; web `tsc --noEmit` + `vitest run` green; Simplified-Chinese scan of new text CLEAN; `contract_version` unchanged.
 - [ ] **Step 6: Commit.**
 
@@ -176,7 +176,7 @@
 ### Task 9: Storage hygiene — drop the dead faces
 
 **Files:**
-- Modify: `argus/backend/storage.py` — remove the dormant `activity_index` writer (~L628–656) and its DDL (L168) + the `import_manifest` DDL/index (L176/L182) + the `interpretation` INSERT writer (~L577) and DDL; the R-J hooks (activity_index assignment + interpretation scan_run) were CUT with the registry/interpretation modules, and the historical importer is CUT (12/12 全砍) — these faces have NO live caller and sit at 0 rows.
+- Modify: `argus/backend/storage.py` — remove the dormant `activity_index` writer (~L628–656) and its DDL (L168) + the `import_manifest` DDL/index (L176/L182) + the `interpretation` INSERT writer (~L577) and DDL; the R-J hooks (activity_index assignment + interpretation scan_run) were CUT with the registry/interpretation modules, and the historical importer is CUT (12/12 full-cut) — these faces have NO live caller and sit at 0 rows.
 - Test: `tests/test_backend_storage.py` (audit first: no test pins the dropped methods; the no-UPDATE/no-DELETE red-line pin stays green)
 
 **Interfaces:**
@@ -187,7 +187,7 @@
 - [ ] **Step 3: Run the storage tests** — the no-UPDATE/no-DELETE pin intact, no regressions.
 - [ ] **Step 4: Commit.**
 
-**NOT in this task (law):** no prune of legacy pre-v0.0.12 hidden unbound runs — 全遮 already hides them, and deleting recorded facts violates the append-only / no-DELETE red line (iron law). Storage volume is addressed by Task 1 (undeclared sessions store nothing), not by deletion.
+**NOT in this task (law):** no prune of legacy pre-v0.0.12 hidden unbound runs — full-mask already hides them, and deleting recorded facts violates the append-only / no-DELETE red line (iron law). Storage volume is addressed by Task 1 (undeclared sessions store nothing), not by deletion.
 
 ---
 

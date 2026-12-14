@@ -14,7 +14,7 @@
 // (invalidate), never a fake row insert.
 //
 // v0.0.3.2 T4 shell (design spec §4, binding): a dark 240px SIDEBAR band at
-// >=1024px (logo + version, Runs/資料源 nav with the accent active state,
+// >=1024px (logo + version, Runs/Datasources nav with the accent active state,
 // the SSE status dot+word at the band foot); below 1024px it collapses
 // to a single top nav ROW with an aria-expanded disclosure — no drawer, no
 // lost actions (768-1023 flip added in T6 per CF-T6.1, see shellMode).
@@ -27,7 +27,6 @@ import Dashboard from "./views/Dashboard";
 import RunDetail from "./views/RunDetail";
 import Datasources from "./views/Datasources";
 import ThemeSettings from "./views/ThemeSettings";
-import WorkflowDemo from "./views/WorkflowDemo";
 import { connectLive, type LiveStatus } from "./live";
 import { loadEntries, REGISTRY_EVENT } from "./registry";
 import DatasourceSwitcher from "./DatasourceSwitcher";
@@ -40,7 +39,6 @@ export function parseRoute(hash: string): { view: string; param?: string } {
   if (path === "/runs") return { view: "runs" };
   if (path === "/datasources") return { view: "datasources" };
   if (path === "/themes") return { view: "themes" };
-  if (path === "/workflow-demo") return { view: "workflow-demo" };
   return { view: "dashboard" };
 }
 
@@ -201,7 +199,7 @@ export default function App() {
     </>
   );
   // v0.0.6.1: the views ALSO get the active endpoint string. Any change
-  // (quick-switcher or 「設為目前」) flows through the REGISTRY_EVENT sync
+  // (quick-switcher or "Set current") flows through the REGISTRY_EVENT sync
   // above into this prop, and endpointSync.ts invalidates their data.
   const datasourceEndpoint = endpoint ?? undefined;
   const view = (
@@ -210,7 +208,6 @@ export default function App() {
       {route.view === "runs" && <RunsList invalidateSignal={liveTick} datasourceEndpoint={datasourceEndpoint} />}
       {route.view === "run" && <RunDetail key={route.param!} runId={route.param!} invalidateSignal={liveTick} datasourceEndpoint={datasourceEndpoint} />}
       {route.view === "datasources" && <Datasources />}
-      {route.view === "workflow-demo" && <WorkflowDemo />}
       {route.view === "themes" && <ThemeSettings />}
     </>
   );

@@ -1,5 +1,5 @@
 // WorkflowDag — the DAG carrier: a real GRAPH face (Roy 12/12:
-// 「做成一個graph，而不是一個一個排下來」). Nodes are boxes positioned
+// "make it into a graph, not a list laid out one by one"). Nodes are boxes positioned
 // by longest-path level over the DECLARED edges; edges are drawn as
 // ARROWS — the dependency structure is SEEN, not listed. The plan is
 // read ONLY (no identity field; the projector's structural
@@ -10,7 +10,7 @@
 //     channel) — dual-coding law; absence is a SHAPE (hollow ring for
 //     `Not observed`), never a color claim.
 //   - current node: the first declared node (projection order) whose
-//     status is not done — a heavier ring shows 「當前做到哪裡」. Only
+//     status is not done — a heavier ring shows "how far it has come". Only
 //     rendered when observations exist (never a fabricated current).
 //   - edges: walked (e.on) = accent solid; untraversed = neutral
 //     solid; recovery (exact pair join) = warning dashed; BACKWARD
@@ -24,7 +24,7 @@
 //     no count claim (null) renders exactly today's face — never a
 //     fake 0 (the count rides the EXISTING wire channels; see
 //     uiProjector's reworkCount law).
-//   - progress: done COUNT ratio bar + 「X/Y steps done」+ current
+//   - progress: done COUNT ratio bar + "X/Y steps done" + current
 //     step name (count law: never a clock derivation).
 //   - hint chips: rendered ONLY when at least one slot is declared
 //     (today's wire carries none -> the face stays clean; the §2:84
@@ -38,7 +38,7 @@ import {
 } from "../wfTerms";
 
 /** Node box geometry (SVG user units) — compact, professional workflow
- *  diagram (Roy: 簡潔、緊湊的矩形節點, not oversized dashboard cards). */
+ *  diagram (Roy: clean, compact rectangular nodes, not oversized dashboard cards). */
 const NODE_W = 150;
 const NODE_H = 56;
 const GAP_X = 48;
@@ -47,7 +47,7 @@ const PAD = 20;
 /** The subagent bridge chip (Task 6): a QUIET corner badge — small,
  *  neutral ink, no loud border, no glow (it must not compete with the
  *  stage nodes; status rides the dots + words, the chip is NOT a
- *  status). CHIP_W grows with the label (「w」/「w×N」); the height is
+ *  status). CHIP_W grows with the label ("w"/"w×N"); the height is
  *  a fixed pill. */
 const CHIP_H = 15;
 const chipWidth = (label: string): number =>
@@ -324,7 +324,7 @@ export default function WorkflowDag({ plan, onNodeSelect, expandedId, expansionR
             unobserved) — so the five statuses never ride on color alone.
             The subagent bridge chip (Task 6) rides the node corner ONLY
             when the phase carries >=1 subagent worker (the projector's
-            workers face): a QUIET neutral pill —「w」/「w×N」— never a
+            workers face): a QUIET neutral pill — "w"/"w×N" — never a
             status claim, never a glow. The SAME gate drives the
             interactive face: only chip-bearing nodes are activatable
             (a main-only phase opens nothing). */}
@@ -413,7 +413,7 @@ export default function WorkflowDag({ plan, onNodeSelect, expandedId, expansionR
         <div aria-hidden="true" style={{ height: `${expansionReserve}px` }} />
       )}
 
-      {/* progress face: done COUNT ratio + current step (「當前做到哪裡」) */}
+      {/* progress face: done COUNT ratio + current step ("how far it has come") */}
       {plan.progress && pct !== null && (
         <div className="wf-plan-progress" data-testid="wf-dag-progress">
           <div className="wf-bar" aria-hidden="true">

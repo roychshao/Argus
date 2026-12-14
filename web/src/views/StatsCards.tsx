@@ -1,7 +1,7 @@
-// v0.0.4 T4 — Runs 頁統計卡 — REBUILT v0.0.8 R2 into the four-zone 12-col
+// v0.0.4 T4 — Runs page stats cards — REBUILT v0.0.8 R2 into the four-zone 12-col
 // observability dashboard (binding anchor:
 // docs/evidence/v008-redesign/mock-dashboard.html + design §6), then
-// CUT to the fact-only faces by the 12/12 全砍 ruling (zero backward
+// CUT to the fact-only faces by the 12/12 full-cut ruling (zero backward
 // compat — the identification cards left with them):
 //
 //   Zone 1  KPI BAND   — ONE continuous bordered strip (ds-strip), five
@@ -62,7 +62,7 @@ export interface StatusCell {
 
 /** v0.0.7.1 T5 — one metric line of the base-metrics card; every value
  *  arrives from the payload, the hint is the server-declared triplet
- *  (樣本 n｜缺 missing_n) — 每卡樣本數＋缺失率上UI (plan §5.1). */
+ *  (sample n | missing_n) — per-card sample count + missing rate on the UI (plan §5.1). */
 export interface MetricRow {
   label: string;
   value: string;
@@ -70,7 +70,7 @@ export interface MetricRow {
 }
 
 export interface StatsCardModel {
-  // 12/12 全砍：the methodology + verification card kinds are CUT with
+  // 12/12 full-cut: the methodology + verification card kinds are CUT with
   // the identification faces — the model carries the fact-only five.
   kind: "total" | "status" | "duration" | "metrics" | "tokens";
   label: string;
@@ -150,10 +150,10 @@ export function statsViewModel(
       : undefined,
   };
 
-  // ---- 基礎指標 card. Every number rides the payload; absent key ==
-  // NOT_AVAILABLE (0-fill forbidden — 缺資料不可當 0 law; a present 0
-  // renders a true "0"). The triplet hints (樣本 n｜缺 m) come from
-  // data.missing ONLY — never recomputed here. 12/12 全砍：the rework +
+  // ---- Base Metrics card. Every number rides the payload; absent key ==
+  // NOT_AVAILABLE (0-fill forbidden — absent-data-must-not-count-as-0 law; a present 0
+  // renders a true "0"). The triplet hints (sample n | missing m) come from
+  // data.missing ONLY — never recomputed here. 12/12 full-cut: the rework +
   // avg-step rows are CUT with the removed faces.
   const tripHint = (k: string): string | null => {
     const t = data?.missing?.[k];
@@ -165,7 +165,7 @@ export function statsViewModel(
     if (!t) return NOT_AVAILABLE;              // old server: key absent
     if (isNum(t.value)) return String(t.value);
     return t.reason ?? NOT_AVAILABLE;          // null value + reason ==
-  };                                          // honest 來源未提供 (token/cost)
+  };                                          // honest not-provided-by-source (token/cost)
   const metrics: StatsCardModel = {
     kind: "metrics",
     label: "Base Metrics",
@@ -629,7 +629,7 @@ export default function StatsCards({
       </div>
 
       {/* ---- Zone 2 — Trends: chart span 8 + run-status panel span 4
-          (12/12 全砍：the methodology composition panel is CUT with the
+          (12/12 full-cut: the methodology composition panel is CUT with the
           identification face — the run-status bar carries the zone). ---- */}
       <Section label="Trends" id="sect-trends">
         <div className="ds-grid">

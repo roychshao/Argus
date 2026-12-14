@@ -129,7 +129,7 @@ def mk_event(run, seq, kind="message", payload=None, ts=None):
 def seed(client, runs):
     """One door POST per run — runs is a list of event lists.
 
-    v0.0.12 (Task 4) 全遮: a run is listed only when BOUND — each
+    v0.0.12 (Task 4) full-mask: a run is listed only when BOUND — each
     seeded run also carries a `profile_bound` event through the SAME
     door (ts = the run's start, so the MIN(occurred_at) ordering key is
     undisturbed), keeping the duration laws under test observable on

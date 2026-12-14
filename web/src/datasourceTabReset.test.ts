@@ -5,7 +5,7 @@
 //   1. useDatasourceTab REAL behavior: the tab index is the user's until the
 //      ACTIVE endpoint identity changes — same endpoint (mount, unrelated
 //      re-renders) PRESERVES the chosen tab; a quick-switch RESETS it to 0
-//      (the new 「current」 entry sits at index 0 by setActive's move-to-front).
+//      (the new "current" entry sits at index 0 by setActive's move-to-front).
 //      Deleting the reset goes RED here (mutation gate).
 //   2. source greps: RunsList wires useDatasourceTab(datasourceEndpoint) and
 //      keeps the refetch/pagination machine untouched ([fetchPage, active]
@@ -102,7 +102,7 @@ describe("useDatasourceTab — F-61-A endpoint-identity tab reset", () => {
     expect(renderTab("http://a")).toBe(2); // still nobody touched the endpoint
   });
 
-  it("ACTIVE endpoint change -> tab resets to 0 (the new 「current」 row)", () => {
+  it("ACTIVE endpoint change -> tab resets to 0 (the new \"current\" row)", () => {
     expect(pickTab("http://a", 2)).toBe(2); // user sat on the 3rd tab of A
     expect(renderTab("http://b")).toBe(0); // quick-switch: must NOT keep index 2
   });

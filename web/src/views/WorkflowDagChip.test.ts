@@ -2,8 +2,8 @@
 // subagent bridge chip on the macro DAG (design §5, Roy 12/13 bar).
 // Pins:
 //  * chip presence rule: a phase node with >=1 subagent worker (the
-//    projector-derived workers face) carries the small「w」chip in the
-//    node corner;「w×N」when N>1; a node WITHOUT subagents carries NO
+//    projector-derived workers face) carries the small "w" chip in the
+//    node corner; "w×N" when N>1; a node WITHOUT subagents carries NO
 //    chip and NO interactive face (the macro flow stays clean);
 //  * the chip is QUIET metadata, not a status: it rides neutral token
 //    inks (theme.css) — no status hue, no glow;
@@ -38,7 +38,7 @@ const graph: WorkflowGraph = {
 };
 
 describe("Task 6 — the bridge chip presence rule (>=1 subagent event)", () => {
-  it("a phase WITH a subagent worker renders the quiet「w」chip on its node", () => {
+  it("a phase WITH a subagent worker renders the quiet \"w\" chip on its node", () => {
     const plan = project({
       graph,
       phases: [phase("plan", "done"), phase("implement", "running")],
@@ -52,7 +52,7 @@ describe("Task 6 — the bridge chip presence rule (>=1 subagent event)", () => 
     expect(html).not.toContain("w×");       // one worker: no count claim
   });
 
-  it("N>1 workers render「w×N」(the stated count, never a fake 1)", () => {
+  it("N>1 workers render \"w×N\" (the stated count, never a fake 1)", () => {
     const plan = project({
       graph,
       phaseWorkers: [
