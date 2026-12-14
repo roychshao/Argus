@@ -767,3 +767,46 @@ def test_l10_negative_mixed_sequential_branch():
     prof = P.Profile(meta=_meta2(), workflow=wf)
     with pytest.raises(ValueError, match="L10"):
         P.validate(prof)
+
+
+# ------------------------ v0.0.13 project meta slot (Task 1) ------------------
+# The run-grouping label: optional prose (≤120, NO pattern — names like
+# "my-project_v2" are legal, plan Review Focus). Absent == ungrouped ==
+# None (the absence law); empty string is red like every other prose slot
+# (§2 禁空 — the only legal "not declared" writing is key absence).
+
+def test_project_field_is_optional():
+    """A profile without a project field is valid — project = None."""
+    prof = P.Profile(meta=_meta2())
+    P.validate(prof)
+    assert prof.meta.project is None
+
+
+def test_project_field_accepts_string():
+    """A profile declaring project = "argus" validates and carries it."""
+    prof = P.Profile(meta=_meta2(project="argus"))
+    P.validate(prof)
+    assert prof.meta.project == "argus"
+
+
+def test_project_allows_special_characters():
+    """"my-project_v2" is legal — the prose slot carries no pattern
+    (Review Focus: no validation beyond the schema format/max_len)."""
+    prof = P.Profile(meta=_meta2(project="my-project_v2"))
+    P.validate(prof)
+    assert prof.meta.project == "my-project_v2"
+
+
+def test_empty_project_rejected():
+    """Empty string is red (V2.empty, §2 禁空) — same law as every other
+    prose slot; the legal unspecified writing is key absence."""
+    prof = P.Profile(meta=_meta2(project=""))
+    with pytest.raises(ValueError, match="non-empty"):
+        P.validate(prof)
+
+
+def test_project_over_120_rejected():
+    """The FIELD_DOMAINS prose max_len=120 bound."""
+    prof = P.Profile(meta=_meta2(project="x" * 121))
+    with pytest.raises(ValueError, match="at most 120"):
+        P.validate(prof)
