@@ -18,6 +18,12 @@ remains:
     the declared faces stay absent (a direct URL renders a sane empty
     state, never a fake profile). An empty/missing dir is the EMPTY
     SET — the declared faces stay absent (目錄缺＝空集);
+    v0.0.13 (Run Project Grouping, Task 2): a run's project is DERIVED
+    at query time — the run_profile_bind → bound-declaration
+    meta.project join (get_run_project, the ONE law; nothing stored per
+    run); the list row carries it as an OPTIONAL key (the absence law),
+    ``?project=`` filters the window, and GET /api/v1/projects lists
+    the distinct sorted project names of the bound runs;
   * tasks 面 — argus/tasks.py 純事實投影（fact-gated，未砍）;
   * stats 純事件衍面 — totals/duration/window/synthetic_datasets/
     tool_calls_total/by_tool/worker_perf/trends/tokens/missing。
@@ -36,8 +42,8 @@ from .. import tasks as _tasks
 from .profile_files import load_profile_file, profiles_dir
 from .storage import Store
 
-__all__ = ["instance_info", "list_runs_page", "run_detail",
-           "run_events_page", "stats_view",
+__all__ = ["instance_info", "list_runs_page", "list_projects", "run_detail",
+           "run_events_page", "stats_view", "get_run_project",
            "RUN_EXISTS_SQL", "SYNTHETIC_DATASET_PREFIX"]
 
 #: v0.0.4 T3 (design §4): a dataset id with this prefix is SYNTHETIC
@@ -259,6 +265,35 @@ def _facts(store: Store, run_id: str) -> dict:
             "stages": stages, "status": status}
 
 
+def _declared_project(pid: str | None) -> str | None:
+    """Resolve a bound profile id against the on-disk declarations and
+    return its DECLARED project (the meta slot — the source of truth,
+    v0.0.13 Run Project Grouping Task 1). None == unbound / no matching
+    declaration / declaration without the project slot (the absence law:
+    nothing is fabricated). "" is unreachable here: the profile door
+    refuses empty prose (Task 1 review note) — stored declarations only
+    ever carry a non-empty project or none at all."""
+    if pid is None:
+        return None
+    prof = next((p for p in _declared_profiles() if p.meta.id == pid), None)
+    return prof.meta.project if prof is not None else None
+
+
+def get_run_project(store: Store, run_id: str) -> str | None:
+    """Derive a run's project: ``run_profile_bind`` → the bound
+    profile's declared ``meta.project`` (v0.0.13 Run Project Grouping,
+    Task 2). The project lives in the profile meta (the declaration
+    door is the single source of truth); a run DERIVES its project by
+    joining its binding to the on-disk declaration — nothing is stored
+    per run, nothing is copied at ingest. Unbound run, binding with no
+    matching declaration (the TOML gone/invalid), or a declaration
+    without the project slot -> None (the absence law: the source never
+    said — never fabricated; the wire omits the key, never null-fills).
+    First-wins is inherited from the binding itself (run_profile_bind
+    is INSERT OR IGNORE — a run binds at most one profile, ever)."""
+    return _declared_project(store.profile_bound_for(run_id))
+
+
 def _summary_row(store: Store, run_id: str, f: dict | None = None) -> dict:
     """List-row projection — 全砍后的事實面（no methodology, no
     dev_activity：the interpretation-record face is CUT）。runtime field
@@ -296,6 +331,17 @@ def _summary_row(store: Store, run_id: str, f: dict | None = None) -> dict:
     pid = store.profile_bound_for(run_id)
     if pid is not None:
         row["profile_id"] = pid
+        # v0.0.13 (Run Project Grouping, Task 2, additive OPTIONAL key):
+        # the run's DERIVED project — the bound declaration's
+        # meta.project (get_run_project is the ONE derivation; resolved
+        # here from the SAME binding read, so profile_id and project on
+        # one row can never disagree). A bound profile that declares no
+        # project OMITS the key — the absence law, the same discipline
+        # duration_ms/profile_id ride (never null, never 0, never
+        # fabricated; "" is unreachable — the profile door refuses it).
+        project = _declared_project(pid)
+        if project is not None:
+            row["project"] = project
     return row
 
 
@@ -338,6 +384,7 @@ def _run_duration_ms(f: dict) -> int | None:
 
 def list_runs_page(store: Store, *, runtime: str | None = None,
                    status: str | None = None,
+                   project: str | None = None,
                    limit: int = 25, cursor: dict | None = None) -> dict:
     """GET /api/v1/runs — deterministic keyset pagination (v0.0.3.1 audit A;
     the spine order is MIN(occurred_at), run_id tiebreak).
@@ -349,6 +396,13 @@ def list_runs_page(store: Store, *, runtime: str | None = None,
     profile). bound_run_ids() keeps the SAME MIN(occurred_at)/run_id
     order as run_ids() (the canonical inner-join supplies the key), so
     every downstream law below is unchanged.
+
+    v0.0.13 (Run Project Grouping, Task 2, additive OPTIONAL filter):
+    ``project`` filters the window by the run's DERIVED project (the
+    run_profile_bind → declared meta.project join — ``get_run_project``
+    is the ONE derivation; a value no run in the window carries answers
+    an empty page, never an error, never a fallthrough). The filter runs
+    WITHIN the window exactly like runtime/status (R-CURSOR-1 shape).
 
     R-CURSOR-1: the window is taken over the FULL ordered keyed run list
     FIRST — key = (run_first_ts, run_id), the bound-spine order — then
@@ -377,11 +431,30 @@ def list_runs_page(store: Store, *, runtime: str | None = None,
             continue
         if status is not None and f["status"] != status:
             continue
+        if project is not None and get_run_project(store, run_id) != project:
+            continue
         items.append(_summary_row(store, run_id, f))
     nxt = start + len(window)
     return {"items": items,
             "next_cursor": (encode_cursor(first[window[-1]], window[-1])
                             if window and nxt < len(keys) else None)}
+
+
+def list_projects(store: Store) -> dict:
+    """GET /api/v1/projects — the distinct project names of the BOUND
+    runs (v0.0.13 Run Project Grouping, Task 2; the UI dropdown's data
+    source). One derivation law: every bound run's project comes through
+    ``get_run_project`` (run_profile_bind → declared meta.project) —
+    None contributes nothing (a no-project profile and a ghost binding
+    both stay off the roster), duplicates collapse, and the roster is
+    SORTED ascending (deterministic; no set-iteration order is ever
+    exposed — the same discipline every stats face follows). An empty
+    corpus / no declared projects answers an empty list (目錄缺＝空集),
+    never an error."""
+    projects = {p for p in (get_run_project(store, rid)
+                            for rid in store.bound_run_ids())
+                if p is not None}
+    return {"projects": sorted(projects)}
 
 
 def encode_cursor(first_occurred_at: str, run_id: str) -> str:

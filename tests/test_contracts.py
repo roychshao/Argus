@@ -63,8 +63,21 @@ SCHEMAS = DOC["components"]["schemas"]
 #: (EventKind/PayloadByKind/ProfileBoundPayload) and every
 #: pre-existing schema body are byte-untouched. Pure-additive proof:
 #: `git diff` carries ZERO '-' content lines (55 insertions only).
+#: RE-PIN v0.0.13 (run-project-grouping Task 2, this blade): the
+#: ADDITIVE project-grouping touch (docs/plans/2026-12-14-run-project-
+#: grouping.md Task 2) — (a) the `project` query param on /api/v1/runs
+#: (the run's DERIVED project filter; run_profile_bind → declared
+#: meta.project join), (b) the NEW path /api/v1/projects (the distinct
+#: sorted project names of the bound runs) + the NEW component
+#: ProjectList, (c) the OPTIONAL `project` property on RunSummary +
+#: the RunSummary description amendment note. required lists UNCHANGED
+#: everywhere (the RunSummary required list keeps its six keys); the
+#: event plane (EventKind/PayloadByKind/ProfileBoundPayload) and every
+#: pre-existing schema body are byte-untouched. Pure-additive proof:
+#: `git diff HEAD~ -- contracts/argus.openapi.yaml` carries ZERO '-'
+#: content lines (72 insertions only).
 CONTRACT_SHA256 = (
-    "8b0edf8d7a2b7856262a10c5c4febeb64c9eaaa7ba0191748934aac6b23daf44")
+    "dbaf8d965fb8a9f220606238fba58ef8ac757b0596963e433e564429b21acf44")
 
 #: the CUT component names — they must never come back.
 CUT_COMPONENTS = (
@@ -101,6 +114,7 @@ def test_path_roster_is_pinned():
         "/ingest",
         "/api/v1/instance",
         "/api/v1/runs",
+        "/api/v1/projects",          # v0.0.13 additive (Task 2)
         "/api/v1/runs/{run_id}",
         "/api/v1/runs/{run_id}/events",
         "/api/v1/stream",
@@ -111,10 +125,29 @@ def test_path_roster_is_pinned():
     assert "/api/v1/runs/{run_id}/interpretation" not in DOC["paths"]
 
 
+def test_projects_endpoint_is_additive():
+    """v0.0.13 (run-project-grouping Task 2) additive re-pin: the new
+    /api/v1/projects path answers 200 with the ProjectList component
+    and accepts no parameters; ProjectList is a strict object with the
+    one required `projects` array of strings (the distinct sorted
+    roster — no nulls possible in the shape)."""
+    op = DOC["paths"]["/api/v1/projects"]["get"]
+    assert "parameters" not in op
+    assert op["responses"]["200"]["content"]["application/json"]["schema"][
+        "$ref"] == "#/components/schemas/ProjectList"
+    pl = SCHEMAS["ProjectList"]
+    assert pl["additionalProperties"] is False
+    assert pl["required"] == ["projects"]
+    assert pl["properties"]["projects"]["type"] == "array"
+    assert pl["properties"]["projects"]["items"]["type"] == "string"
+
+
 def test_runs_query_params_pinned():
     params = [p["name"] for p in DOC["paths"]["/api/v1/runs"]["get"]
               ["parameters"]]
-    assert params == ["runtime", "status", "limit", "cursor"]
+    # v0.0.13 additive re-pin (Task 2): `project` appended LAST — the
+    # pre-existing four keep their order (runtime, status, limit, cursor)
+    assert params == ["runtime", "status", "limit", "cursor", "project"]
     # the methodology filter is CUT with the interpretation plane
     assert "methodology" not in params
 
@@ -126,12 +159,12 @@ def test_component_roster_is_pinned():
         "EventPage", "EventSource", "EventStatus", "EventTrace",
         "IngestRequest", "IngestResponse", "InstanceInfo",
         "MessagePayload", "ProfileBoundPayload", "ProfileMeta", "RawEvent",
-        "RunDetail", "RunListPage", "RunStartedPayload", "RunStatusPayload",
-        "RunSummary", "StageMarkerPayload", "StatsResponse", "StreamEvent",
-        "TaskContainmentEdge", "TaskEvidenceOccurrence", "TaskNode",
-        "ToolCallPayload", "ToolResultPayload", "WorkerSpawnedPayload",
-        "WorkerStatusPayload", "WorkflowGraph", "WorkflowGraphEdge",
-        "WorkflowGraphNode",
+        "ProjectList", "RunDetail", "RunListPage", "RunStartedPayload",
+        "RunStatusPayload", "RunSummary", "StageMarkerPayload",
+        "StatsResponse", "StreamEvent", "TaskContainmentEdge",
+        "TaskEvidenceOccurrence", "TaskNode", "ToolCallPayload",
+        "ToolResultPayload", "WorkerSpawnedPayload", "WorkerStatusPayload",
+        "WorkflowGraph", "WorkflowGraphEdge", "WorkflowGraphNode",
     ])
     for gone in CUT_COMPONENTS:
         assert gone not in SCHEMAS, gone
@@ -186,6 +219,11 @@ def test_run_summary_is_facts_only():
     # profile) is an OPTIONAL READ key — required list unchanged above.
     assert "profile_id" in rs["properties"]
     assert rs["properties"]["profile_id"]["type"] == "string"
+    # v0.0.13 Task 2 additive re-pin: `project` (the run's DERIVED
+    # project — run_profile_bind → the bound declaration's meta.project)
+    # is an OPTIONAL READ key — required list unchanged above.
+    assert "project" in rs["properties"]
+    assert rs["properties"]["project"]["type"] == "string"
     assert rs["additionalProperties"] is False
 
 

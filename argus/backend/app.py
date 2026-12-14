@@ -2,7 +2,8 @@
 4/8, Task 5; v0.0.4 adds the GET /api/v1/stats route — see query.stats_view).
 
 Routes == the pinned openapi roster (tests/test_contracts.py): POST /ingest,
-GET /api/v1/instance, GET /api/v1/runs, GET /api/v1/runs/{run_id}, GET
+GET /api/v1/instance, GET /api/v1/runs, GET /api/v1/projects (v0.0.13 Run
+Project Grouping, Task 2 — additive), GET /api/v1/runs/{run_id}, GET
 /api/v1/runs/{run_id}/events, GET /api/v1/stream, GET /api/v1/stats (v0.0.4 T3 additive
 contract amendment, OWNER approved 12/01) — nothing else is added (12/12
 全砍：the /interpretation route is CUT with the interpretation module; the
@@ -44,8 +45,8 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .ingest import MAX_BODY_BYTES, ingest_events
 from .query import (decode_cursor, instance_info,
-                    list_runs_page, run_detail, run_events_page, run_exists,
-                    stats_view)
+                    list_projects, list_runs_page, run_detail,
+                    run_events_page, run_exists, stats_view)
 from .sse import RECONNECT_TOO_OLD, EventBus
 from .storage import Store, json_bytes_default
 
@@ -231,9 +232,24 @@ def create_app(store: Store, bus: EventBus | None = None) -> FastAPI:
                 return _bad_param("cursor", "opaque strings only")
         return list_runs_page(
             store,
-            runtime=request.query_params.get("runtime"),
-            status=request.query_params.get("status"),
+            runtime=qp.get("runtime"),
+            status=qp.get("status"),
+            # v0.0.13 (Run Project Grouping, Task 2, additive): filter by
+            # the run's DERIVED project (run_profile_bind → the bound
+            # declaration's meta.project). Hand-validated like every
+            # other face: a plain string passes (a value no run carries
+            # answers an empty page — the plan Review Focus, never an
+            # error); no hand-rolled rejection rules to drift.
+            project=qp.get("project"),
             limit=limit, cursor=cur)
+
+    @app.get("/api/v1/projects")
+    def get_projects():
+        # v0.0.13 (Run Project Grouping, Task 2, additive): the distinct
+        # sorted project names of the BOUND runs (the UI dropdown's data
+        # source). No query parameters — unknown params would be ignored
+        # here exactly like /api/v1/instance (the roster pin governs).
+        return list_projects(store)
 
     @app.get("/api/v1/runs/{run_id}")
     def get_run(run_id: str):

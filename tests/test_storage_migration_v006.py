@@ -381,7 +381,21 @@ REDLINE_SENTINELS = {
         # seven keys); the event plane byte-untouched; pure-additive
         # (`git diff` carries ZERO '-' content lines). Re-pin hash =
         # sha256sum of the working file at this commit.
-        "8b0edf8d7a2b7856262a10c5c4febeb64c9eaaa7ba0191748934aac6b23daf44",
+        # RE-PIN v0.0.13 (run-project-grouping Task 2, this blade):
+        # the ADDITIVE project-grouping touch — (a) the `project` query
+        # param on /api/v1/runs (the run's DERIVED project filter;
+        # run_profile_bind → declared meta.project join), (b) the NEW
+        # path /api/v1/projects + the NEW component ProjectList (the
+        # distinct sorted project names of the bound runs), (c) the
+        # OPTIONAL `project` property on RunSummary + its description
+        # amendment note. required lists UNCHANGED everywhere (the
+        # RunSummary required list keeps its six keys); the event plane
+        # (EventKind/PayloadByKind/ProfileBoundPayload), storage DDL,
+        # ingest.py, collector/: byte-zero. Pure-additive proof:
+        # `git diff HEAD~ -- <this file>` carries ZERO '-' content
+        # lines (72 insertions only). Re-pin hash = sha256sum of the
+        # working file at this commit.
+        "dbaf8d965fb8a9f220606238fba58ef8ac757b0596963e433e564429b21acf44",
 }
 
 
