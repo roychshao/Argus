@@ -10,6 +10,10 @@ between them, declared in TOML, then imported on the observer side so Argus can
 run it. Every field has a legal value set (a *value domain*) published as a JSON
 Schema — read domains from the schema or the block below; never hand-copy them.
 
+Progress-marking — emitting the `argus mark-phase` convention command at each
+phase boundary — is covered by the **argus-progress-mark** skill; this skill
+stops at writing and importing the Profile.
+
 ## When this runs
 
 This skill **auto-triggers** during **software development**. Do not wait to be
