@@ -15,7 +15,7 @@ Mapping (hook kwargs per docs/developer-guide/observer-hooks):
 | on_session_reset              | FK link only, no event                   |
 | post_llm_call                 | message(user) + message(assistant)       |
 | pre_tool_call                 | tool_call {name, args_excerpt(200)}; + profile_bound {profile_id} when the args parse as `argus import-profile <file>` (Task 5, read via tomllib); FULL args -> artifact declarations buffered (Task 6) |
-| post_tool_call                | tool_result {name, ok, text_excerpt(400)}|
+| post_tool_call                | tool_result {name, ok, text_excerpt(400)}; + stage_marker{gate, <check id>} when args hit a bound check's match tokens and status=="ok" (Task 3) |
 | subagent_start                | worker_spawned {goal_excerpt(500)}       |
 | subagent_stop                 | worker_status {status}                   |
 
@@ -109,6 +109,40 @@ def _str_or_none(value):
     return value if isinstance(value, str) and value else None
 
 
+def _args_hit(args: str, tokens) -> bool:
+    """True iff any token occurs in ``args`` at a word boundary — the
+    SAME semantics as argus/check_tokens.py's ``token_hits`` regex
+    (case-sensitive; multi-word phrases need exact word order). The
+    flat token list comes from the bound profile's ``workflow.checks``
+    ``match`` field (Task 2) — the collector matches it directly, so
+    there is no vendored table to drift (standalone law)."""
+    return any(re.search(rf"\b{re.escape(token)}\b", args)
+               for token in tokens)
+
+
+def _workflow_checks(data) -> tuple:
+    """``workflow.checks`` rows as ``( {"id": str, "match": (str, ...)}, ... )``
+    — lenient: a row is kept only with a non-empty string id; ``match``
+    defaults to () when absent or not a list of non-empty strings (a row
+    without an anchor can never hit — absence is not a wildcard)."""
+    wf = data.get("workflow")
+    rows = wf.get("checks") if isinstance(wf, dict) else None
+    if not isinstance(rows, list):
+        return ()
+    out = []
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        cid = row.get("id")
+        if not (isinstance(cid, str) and cid):
+            continue
+        match = row.get("match")
+        tokens = (tuple(t for t in match if isinstance(t, str) and t)
+                  if isinstance(match, list) else ())
+        out.append({"id": cid, "match": tokens})
+    return tuple(out)
+
+
 def _safe(hook: str) -> str:
     return "".join(c if c.isalnum() or c == "_" else "_" for c in str(hook))
 
@@ -123,6 +157,9 @@ class CollectorMapper:
         self._current_run: dict = {}  # session -> declared run_id. Root: minted
         #   on `import-profile`. Child: inherited from the parent's current run
         #   at spawn time (the spawn-time pin). Absent = undeclared -> drop.
+        self._run_checks: dict = {}   # run_id -> () of {id, match} rows from
+        #   the bound profile's workflow.checks (Task 3: post_tool_call
+        #   matches hook args against these when the typed status is "ok").
         self._start_info: dict = {}  # session -> {title, model} cached at start
         self._decls: list = []       # Task 6: buffered {event_id, path}
         #   artifact declarations (drained by the pump onto the wire)
@@ -194,12 +231,13 @@ class CollectorMapper:
             raise ValueError("pre_tool_call without tool_name (contract-required "
                              "payload 'name' is never fabricated)")
         args = _json_args(kw.get("args"))
-        pid = self._profile_bound_from_args(args)
+        pid, checks = self._profile_bound_from_args(args)
         # An import on a ROOT session DECLARES a new run: mint a UUIDv7 run_id,
         # emit run_started (from the cached session-start info) + the observed
         # tool_call + profile_bound. Each import = one task = one run.
         if pid is not None and not self.is_child(sid):
             self._current_run[sid] = new_event_id()
+            self._run_checks[self._current_run[sid]] = checks
             info = self._start_info.get(sid, {})
             started = self._event("run_started", "pre_tool_call", sid, kw,
                                   payload={"title": info.get("title"),
@@ -257,27 +295,32 @@ class CollectorMapper:
             self._decls = []
             return out
 
-    def _profile_bound_from_args(self, args) -> str | None:
+    def _profile_bound_from_args(self, args) -> tuple[str | None, tuple]:
         """Detect an import-profile invocation in the args string and read
-        the file's ``meta.id`` via tomllib (stdlib). Returns the profile id
-        or None on ANY defect — no grammar match, missing/unreadable file,
-        malformed TOML, absent/empty meta.id. Never raises: the heuristic
-        must never take the tool_call event down with it."""
+        the file's ``meta.id`` via tomllib (stdlib). Returns
+        ``(profile_id, checks)``: the profile id, plus the tuple of
+        ``workflow.checks`` rows ``{"id": str, "match": (str, ...)}``
+        (Task 3 — post_tool_call matches hook args against ``match``).
+        Both degrade to None/() on ANY defect — no grammar match,
+        missing/unreadable file, malformed TOML, absent/empty meta.id.
+        Never raises: the heuristic must never take the tool_call event
+        down with it."""
         if not args:
-            return None
+            return None, ()
         m = _IMPORT_PROFILE_RE.search(args)
         if m is None:
-            return None
+            return None, ()
         try:
             with open(m.group(1), "rb") as fh:
                 data = tomllib.load(fh)
         except Exception:  # OSError (missing/unreadable), TOMLDecodeError, ...
-            return None
+            return None, ()
         if not isinstance(data, dict):
-            return None
+            return None, ()
         meta = data.get("meta")
         pid = meta.get("id") if isinstance(meta, dict) else None
-        return pid if isinstance(pid, str) and pid else None
+        pid = pid if isinstance(pid, str) and pid else None
+        return pid, _workflow_checks(data)
 
     def _post_tool_call(self, kw):
         sid = self._sid(kw)
@@ -288,11 +331,28 @@ class CollectorMapper:
         # tri-state ok: True ONLY for "ok"; False ONLY for explicit "error";
         # blocked/cancelled/unknown/silent => key ABSENT (dropped below).
         ok = {"ok": True, "error": False}.get((status or "").lower())
-        return [self._event("tool_result", "post_tool_call", sid, kw,
-                            payload={"name": _str_or_none(kw.get("tool_name")),
-                                     "ok": ok,
-                                     "text_excerpt": _excerpt(result, _TOOL_RESULT_CAP)
-                                     if result else None})]
+        out = [self._event("tool_result", "post_tool_call", sid, kw,
+                           payload={"name": _str_or_none(kw.get("tool_name")),
+                                    "ok": ok,
+                                    "text_excerpt": _excerpt(result, _TOOL_RESULT_CAP)
+                                    if result else None})]
+        # Task 3 (ruling 4a): observe a check PASS — the host's typed status
+        # "ok" + the hook args hitting a bound check's flat match token list.
+        # Reuses the EXISTING stage_marker kind (no new wire kind, no openapi
+        # change); a marker for an undeclared run drops via _event (iron law).
+        run_id = self.run_id_for(sid)
+        if run_id is not None and (status or "").lower() == "ok":
+            args = _json_args(kw.get("args"))
+            if args:
+                for check in self._run_checks.get(run_id, ()):
+                    if _args_hit(args, check["match"]):
+                        marker = self._event(
+                            "stage_marker", "post_tool_call", sid, kw,
+                            payload={"stage_kind": "gate",
+                                     "stage_name": check["id"]})
+                        if marker is not None:
+                            out.append(marker)
+        return out
 
     # ------------------------------------------------------ subagent face
     def _subagent_start(self, kw):
