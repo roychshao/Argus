@@ -8,13 +8,15 @@
 //     (the heavier ring + the progress face's "current:" name move);
 //  2. ALL nodes done -> current = null (no fabricated current — the
 //     progress face drops the "current:" claim entirely);
-//  3. (regression, the absence law) a run with NO observation face
-//     (the wire's steps.phases ABSENT -> the projector input []) and
-//     an all-unobserved face -> current never fabricates: with no
-//     declared nodes at all it is null; with a declared graph but
-//     nothing observed the existing law keeps current at the FIRST
-//     declared node (the `Not observed` face) — pinned verbatim so a
-//     future edit cannot silently change it.
+//  3. (regression, the absence law — Roy's ruling: ZERO observation
+//     does NOT light) a run with NO observation face (the wire's
+//     steps.phases ABSENT -> the projector input []) projects every
+//     declared node to status null -> current = null (no ring, no
+//     `current:` claim — the first node must NOT light); with no
+//     declared nodes at all it is null too. An all-unobserved face
+//     (status `unobserved` is a REAL non-null status) keeps current
+//     at the FIRST declared node — pinned verbatim so a future edit
+//     cannot silently change it.
 // Node-only render discipline (no jsdom in this repo): assertions ride
 // renderToStaticMarkup, exactly like the sibling WorkflowDagChip test.
 import { describe, expect, it } from "vitest";
@@ -106,16 +108,19 @@ describe("Task 5 — absence law regression (no observation never fabricates a c
     expect(html).not.toContain("current:");
   });
 
-  it("declared graph + steps.phases ABSENT (projector input []) -> current stays at the FIRST declared node, never beyond", () => {
+  it("declared graph + steps.phases ABSENT (projector input []) -> current = null (zero observation, no fabrication)", () => {
     // RunDetail feeds `detail?.steps?.phases ?? []` — the wire-absent
-    // face projects to [] -> every declared node renders `Not
-    // observed`. The existing law keeps current at the FIRST declared
-    // node (a claimed current must never skip ahead on zero evidence).
+    // face projects to [] -> every declared node's status is null.
+    // Roy's ruling (a): ZERO observation -> current = null. The first
+    // node must NOT light — a claimed current without any observation
+    // would be fabrication (no ring, no `current:` claim).
     const plan = project({ graph: chain, phases: [] });
     expect(plan.nodes.map((n) => n.status)).toEqual([null, null, null]);
     const html = renderToStaticMarkup(createElement(WorkflowDag, { plan }));
-    expect(currentRingNode(html)).toBe("gather");
-    expect((html.match(/wf-node-current/g) || []).length).toBe(1);
+    expect(currentRingNode(html)).toBeNull();
+    expect(html).not.toContain("wf-node-current");
+    // the progress face makes NO current claim at all
+    expect(html).not.toContain("current:");
     // the count face stays honest: 0/3 done
     expect(html).toContain("0/3 steps done");
   });

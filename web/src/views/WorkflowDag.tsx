@@ -148,9 +148,13 @@ function nodeStatusClass(status: string | null): string {
 /** The current node: the first declared node (projection order) whose
  *  status is not done — ONLY when observations exist (a claimed
  *  current without any observation would be fabrication). null ==
- *  nothing to claim (no observations, or all done). */
+ *  nothing to claim (no observations, or all done). The guard is
+ *  `!= null`: UiPlanNode.status is `T | null` (REQUIRED field, the
+ *  projector fills `?? null`), so it is NEVER undefined — a declared
+ *  graph with zero observation (every status null) must NOT light the
+ *  first node. */
 function currentNodeId(plan: UiPlan): string | null {
-  const hasObservation = plan.nodes.some((n) => n.declared && n.status !== undefined);
+  const hasObservation = plan.nodes.some((n) => n.declared && n.status != null);
   if (!hasObservation) return null;
   const cur = plan.nodes.find((n) => n.declared && n.status !== "done");
   return cur?.id ?? null;
