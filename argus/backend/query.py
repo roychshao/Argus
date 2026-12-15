@@ -40,7 +40,7 @@ from datetime import datetime, timedelta, timezone
 from types import MappingProxyType
 
 from .. import tasks as _tasks
-from .observation import derive_phases
+from .observation import derive_phases, mark_done
 from .profile_files import load_profile_file, profiles_dir
 from .storage import Store
 
@@ -684,12 +684,27 @@ def run_detail(store: Store, run_id: str) -> dict:
     # ride DETAIL only.
     if prof is not None:
         wf = prof.workflow
+        decls = store.artifact_decls_for_run(run_id)
         phases = derive_phases(
             [row["id"] for row in wf.nodes] if wf is not None else [],
             wf.artifacts if wf is not None else (),
-            store.artifact_decls_for_run(run_id),
+            decls,
             f["events"])
         if phases is not None:
+            # The done_when overlay (check-evidence-progress Task 4):
+            # a node rides status "done" iff EVERY ref of its
+            # DECLARED done_when is satisfied by the run's OWN
+            # evidence — stored decl rows (artifact legs, verbatim
+            # path) x gate markers (check legs, stage_name == check
+            # id). Node-agnostic: no phase name hardcoded; empty/
+            # absent done_when never fabricates done. The projector +
+            # currentNodeId consume "done" unchanged (the StepPhase
+            # vocabulary already carries it — the frozen wire is
+            # untouched), so current advances with real progress.
+            phases = mark_done(phases,
+                               wf.nodes if wf is not None else (),
+                               wf.artifacts if wf is not None else (),
+                               decls, f["events"])
             detail.setdefault("steps", {})["phases"] = phases
     return detail
 

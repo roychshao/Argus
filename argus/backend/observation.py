@@ -42,7 +42,7 @@ The signed laws (Task 4 brief):
   claim.
 """
 
-__all__ = ["derive_phases"]
+__all__ = ["derive_phases", "mark_done"]
 
 
 def derive_phases(node_ids: list[str], artifact_rows: tuple,
@@ -112,3 +112,116 @@ def derive_phases(node_ids: list[str], artifact_rows: tuple,
             "instances": instances,
         })
     return phases
+
+
+def mark_done(phases: list[dict] | None, node_rows: tuple,
+              artifact_rows: tuple, decl_rows: tuple,
+              tool_events: tuple) -> list[dict] | None:
+    """The done_when overlay: a node is DONE when EVERY ref in its
+    declared ``done_when`` is satisfied by the run's OWN evidence —
+    pure, no I/O (the module's purity laws ride verbatim; the caller
+    feeds the declared rows, the stored rows and the run's events).
+
+    Ref resolution — the closed vocabulary (artifact/check, the door
+    validated every ref at import; this face never re-litigates):
+
+    * ``artifact:<id>`` — the declared artifacts row carrying that id
+      binds a NON-EMPTY string ``path`` AND a stored declaration row
+      carries the SAME path BYTE-FOR-BYTE (verbatim equality — R6:
+      path IS the binding, carries.ref plays no role). A row binding
+      no such path (absent/""/non-str — R1: "" is door-legal but NOT
+      a binding) leaves the ref UNSATISFIED: never guessed, never
+      fabricated. The id resolves BY ID — the row's ``node`` field is
+      derive_phases' instance-lighting join, not this resolution key.
+    * ``check:<id>`` — the run's canonical events carry a
+      ``stage_marker`` whose payload reads ``stage_kind == "gate"``
+      AND ``stage_name == <id>`` (the collector's gate evidence,
+      check-evidence-progress Task 3). The kind pair is the whole
+      signal: a plan_task marker naming the same id NEVER counts.
+    * any other/malformed ref (unknown kind, bare lexeme, empty id,
+      non-str) -> UNSATISFIED. The vocabulary is closed; guessing is
+      fabrication.
+
+    EMPTY/absent ``done_when`` -> the node is NOT done: nothing
+    declared, nothing satisfied (the iron law — a node with no
+    done_when carrier is never fabricated done). ``None`` in,
+    ``None`` out — the absence law rides above this overlay (no
+    carrier -> no face -> nothing to overlay).
+
+    The overlay NEVER demotes and never touches phase/span/instances:
+    a node keeps observed/unobserved unless EVERY ref is satisfied.
+    A NEW list rides out (rows that stay pass through by identity);
+    the input face is never mutated."""
+    if phases is None:
+        return None
+
+    # -- evidence set 1: the stored declaration paths (verbatim
+    #    strings — a stored row IS the fact; an orphan event never
+    #    un-declares it, the orphan law belongs to the instance join
+    #    in derive_phases, not to this evidence check).
+    stored_paths = {row.get("path") for row in decl_rows
+                    if isinstance(row.get("path"), str)}
+
+    # -- evidence set 2: the gate-marker check ids (stage_kind "gate"
+    #    + a non-empty stage_name; anything else is not evidence).
+    gate_ids: set[str] = set()
+    for ev in tool_events:
+        if not isinstance(ev, dict) or ev.get("kind") != "stage_marker":
+            continue
+        payload = ev.get("payload")
+        if not isinstance(payload, dict):
+            continue
+        if payload.get("stage_kind") != "gate":
+            continue
+        name = payload.get("stage_name")
+        if isinstance(name, str) and name:
+            gate_ids.add(name)
+
+    # -- the declared artifact bindings: id -> non-empty string path
+    #    (R1/R6: "" and non-str paths bind nothing, so their ids stay
+    #    OUT of this map — an unsatisfiable ref, never a fabricated
+    #    one).
+    art_paths: dict[str, str] = {}
+    for row in artifact_rows:
+        rid = row.get("id")
+        p = row.get("path")
+        if (isinstance(rid, str) and rid
+                and isinstance(p, str) and p):
+            art_paths[rid] = p
+
+    # -- per declared node: is EVERY done_when ref satisfied?
+    done_ids: set[str] = set()
+    for row in node_rows:
+        nid = row.get("id")
+        if not (isinstance(nid, str) and nid):
+            continue
+        refs = row.get("done_when")
+        if not isinstance(refs, (list, tuple)) or not refs:
+            continue                      # empty/absent -> never done
+        satisfied = True
+        for ref in refs:
+            if not isinstance(ref, str):
+                satisfied = False
+                break
+            kind, _, rid = ref.partition(":")
+            if kind == "artifact":
+                p = art_paths.get(rid)
+                if p is None or p not in stored_paths:
+                    satisfied = False
+                    break
+            elif kind == "check":
+                if rid not in gate_ids:
+                    satisfied = False
+                    break
+            else:
+                satisfied = False         # closed vocabulary — never guess
+                break
+        if satisfied:
+            done_ids.add(nid)
+
+    # -- the overlay: a NEW list; satisfied nodes ride status "done"
+    #    (the StepPhase vocabulary's word — the frozen wire is
+    #    untouched), every other row passes through by identity.
+    return [{**p, "status": "done"} if p.get("phase") in done_ids
+            else p for p in phases]
+
