@@ -224,11 +224,16 @@ FIELD_DOMAINS: dict[str, dict[str, dict[str, MappingProxyType]]] = {
         # the declaration face — L6's gate check_ref thereby has a
         # resolution target (L8 resolves check: against THESE rows). The
         # remaining observation families (claim/path/line/script) stay
-        # CUT. Row shape mirrors the quality rows (id+statement), no
-        # extra fields.
+        # CUT. Row shape mirrors the quality rows (id+statement), PLUS
+        # the optional ``match`` anchor (check-evidence-progress Task 2):
+        # a reference-only token list the collector (Task 3) machine-
+        # matches against tool-call args. The item domain is plain str —
+        # the runner vocabulary (argus/check_tokens.py) is matched
+        # downstream, never re-enforced at the declaration door.
         "checks": {
             "id": _fs("str", "required", format=ID, max_len=64),
             "statement": _fs("prose", "required", max_len=300),
+            "match": _fs("list", "optional", items="str", max_items=20),
         },
         # --- workflow.roles[] (array of tables; NOT a ref target) ---
         "roles": {

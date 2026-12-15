@@ -143,6 +143,8 @@ workflow.artifacts[].path :: string maxLength=255 :: optional
 workflow.artifacts[].purpose :: string maxLength=200 :: optional
 workflow.artifacts[].requiredness :: string enum=required|optional|conditional|unknown :: required
 workflow.checks[].id :: string pattern=^[a-z][a-z0-9-]{0,63}$ maxLength=64 :: required
+workflow.checks[].match :: array maxItems=20 :: optional
+workflow.checks[].match[] :: string :: optional
 workflow.checks[].statement :: string maxLength=300 :: required
 workflow.completion.note :: string maxLength=200 :: optional
 workflow.completion.requires[] :: string targets=artifact,check :: required

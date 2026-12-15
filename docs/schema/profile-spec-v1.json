@@ -410,6 +410,13 @@
               "statement": {
                 "type": "string",
                 "maxLength": 300
+              },
+              "match": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 20
               }
             },
             "required": [

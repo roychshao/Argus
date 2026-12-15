@@ -116,7 +116,7 @@ class WorkflowBlock:
     artifacts: tuple = ()             # rows: {id, node?, requiredness,
                                       #        condition_ref?, carries, purpose?}
     quality: tuple = ()               # rows: {id, statement, enforced_by?}
-    checks: tuple = ()                # rows: {id, statement}
+    checks: tuple = ()                # rows: {id, statement, match?}
     roles: tuple = ()                 # rows: {role, responsibility?, tools}
     completion: dict | None = None    # {requires: (ref…), note?}
 @dataclass(frozen=True)
