@@ -216,6 +216,28 @@ describe("K5 §4b — progress facts + reserved groups", () => {
   });
 });
 
+describe("Task 8 (R2) — progress counts `observed` toward the lit nodes", () => {
+  // The run-level wire face (Task 5) emits ONLY {observed, unobserved}
+  // — `done` does not appear at the run level (Q4 single source), so
+  // these pins assert OBSERVED is counted; the tasks-derived WORKER
+  // inner face keeps its own projection (done statuses ride THAT
+  // face — the existing pins above cover it).
+  it("observed lights the count: {observed, observed, unobserved} -> 2/3", () => {
+    const plan = project({
+      phases: [phase("a", "observed"), phase("b", "observed"),
+               phase("c", "unobserved")],
+    });
+    expect(plan.progress).toEqual({ done: 2, total: 3 });
+  });
+  it("the DECLARED branch counts observed the same way (X-of-Y lit)", () => {
+    const plan = project({
+      graph: { nodes: [{ id: "a" }, { id: "b" }, { id: "c" }], edges: [] },
+      phases: [phase("a", "observed")],
+    });
+    expect(plan.progress).toEqual({ done: 1, total: 3 });
+  });
+});
+
 describe("K5 §4b — the plan is a plain data shape (JSON-native, tuple-law safe)", () => {
   it("the whole plan survives a JSON round-trip unchanged (§12: wire is JSON/list)", () => {
     const plan: UiPlan = project({

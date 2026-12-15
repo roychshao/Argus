@@ -156,10 +156,11 @@ export interface ProfileMeta {
   description?: string;
 }
 
-/** post-full-cut steps face: DECLARED graph + reserved group labels ONLY.
- *  The observation-face phases/order_notes/skill_steps (steps.py) are
- *  CUT with the old steps logic — the projector consumes the declared
- *  graph alone (phases/orderNotes stay undefined in the pure input). */
+/** post-full-cut steps face: DECLARED graph + reserved group labels +
+ *  the OBSERVED phases face (Task 5 restoration, owner-signed). The
+ *  old steps logic (order_notes/skill_steps) stays CUT — the projector
+ *  consumes the declared graph + the wire's observed phases face (order
+ *  Notes stay undefined in the pure input). */
 export interface StepsFace {
   /** ABSENT == not declared (the dark law). */
   graph?: WorkflowGraph;
@@ -167,15 +168,65 @@ export interface StepsFace {
    *  ABSENT == not declared; the frontend literal fallback (wfTerms
    *  BOOTSTRAP/META) is the documented fallback, never the source. */
   reserved_groups?: string[];
+  /** Task 5 (observation-face, OWNER-signed): the run's OBSERVED phases
+   *  face — the query-time matcher (declared artifacts rows × stored
+   *  declarations × canonical events) over the binding profile's
+   *  declarations. ABSENT (the absence law) == the binding profile
+   *  declares NO artifacts row with a path: the web renders every
+   *  declared node unobserved — never a crash, never a fabricated
+   *  carrier. Zero stored declarations is NOT absence: the face rides
+   *  with every node `unobserved`. DETAIL-only (the list face never
+   *  carries it). */
+  phases?: StepPhaseRow[];
 }
 
-/** The projector's pure status vocabulary (uiProjector input type —
- *  the wire no longer carries phases; the type keeps the projector's
- *  status-join contract intact). */
+/** One observed instance in a `steps.phases` row (Task 5 wire, design
+ *  Q3): pure observed facts — event_id + seq + ts + the VERBATIM-
+ *  matched declared path. NO marker, NO skill (the recognition face
+ *  stays CUT); `worker_id` rides ONLY when the event's trace carries
+ *  one (never fabricated). Field names verbatim from the openapi. */
+export interface StepPhaseInstance {
+  event_id: string;
+  seq: number;
+  /** the event's occurred_at; null == clock not provided (never invented). */
+  ts: string | null;
+  /** present ONLY when the source stated it (trace worker_id). */
+  worker_id?: string;
+  /** the declared path the stored declaration matched VERBATIM
+   *  (byte-for-byte — no normalization, the Review-Focus-3 law). */
+  path: string;
+}
+
+/** A `steps.phases` row (Task 5 wire, owner-signed): ONE declared node
+ *  per row, IN DECLARATION order — the openapi item shape verbatim
+ *  ({phase, status, span, instances}, all four required). Extends
+ *  StepPhase, so the projector consumes the rows UNCHANGED (the RUN-
+ *  level single source, Q4: `detail?.steps?.phases ?? []`). The face
+ *  emits ONLY `observed` (>=1 instance — evidence present) or
+ *  `unobserved` (zero instances — observed-absence, a DISPLAY state,
+ *  never a failure claim); the wider status vocabulary rides for
+ *  consumers (a node-level `done` != workflow complete — the #3
+ *  overclaim law). */
+export interface StepPhaseRow extends StepPhase {
+  /** min/max of the instances' ts; null when no instance carries a
+   *  clock (no invented clocks, ever). */
+  span: { start: string | null; end: string | null } | null;
+  /** the observed declarations in seq order (a total deterministic
+   *  order — input row order never leaks). */
+  instances: StepPhaseInstance[];
+}
+
+/** The projector's pure status vocabulary (uiProjector input type).
+ *  The wire's observed face rides StepPhaseRow (above) — it EXTENDS
+ *  this type, so the projector consumes the wire rows unchanged.
+ *  `observed` (Task 5, design Q2) is the EVIDENCE word — evidence
+ *  present; NOT `done` (a node-level observation never claims workflow
+ *  completion — the #3 lifecycle truth). */
 export interface StepPhase {
   phase: string;
   // `unobserved` is a DISPLAY state (observed-absence), not a failure.
-  status: "done" | "failed" | "running" | "unknown" | "unobserved";
+  status: "done" | "failed" | "running" | "unknown" | "unobserved"
+    | "observed";
 }
 
 // ---- tasks (fact-gated, survived full-cut: pure fact derivation) --------

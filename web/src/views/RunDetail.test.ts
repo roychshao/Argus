@@ -14,10 +14,12 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { eventMatches } from "./RunDetail";
 import { phaseExpansion, PhaseExpansion } from "./RunDetail";
+import WorkflowRail from "./WorkflowRail";
 import { project } from "../uiProjector";
 import type {
   CanonicalEvent, RunDetail as RunDetailData, RunStage, RunWorker,
-  StepPhase, TaskNode, TaskProjection, TaskStatus, WorkflowGraph,
+  StepPhase, StepPhaseRow, TaskNode, TaskProjection, TaskStatus,
+  WorkflowGraph,
 } from "../api";
 
 const rawSrc = fs.readFileSync(new URL("./RunDetail.tsx", import.meta.url), "utf8");
@@ -76,12 +78,16 @@ describe("carrier dispatch — the projected face (K5, structural)", () => {
     // hand-rolled plan type to drift from the projector contract.
     expect(src).not.toMatch(/interface\s+\w*Plan\w*\s*\{/);
   });
-  it("the observation face rides the wire's TASKS projection (stage_marker join)", () => {
-    // the phases input is derived by the pure model from detail.tasks
-    // (marker task titles ARE the stated stage names) — never a
-    // stand-in, never an identity field.
+  it("the RUN-level observation face IS the wire's steps.phases (Q4 single source)", () => {
+    // Task 8 (Q4 resolution): `detail?.steps?.phases ?? []` REPLACES
+    // the tasks-derived observedPhases(...) at the RUN level — single
+    // source, no coexistence, no double-count. The tasks projection
+    // still rides the zone through the phase<->worker statements
+    // (phaseWorkerFacts, unchanged) and the WORKER inner face (pinned
+    // in the Task 8 block below — a different projection, untouched).
     expect(src).toContain('from "../phaseModel"');
-    expect(src).toMatch(/phases: observedPhases\(detail\?\.tasks\)/);
+    expect(src).toMatch(/phases: detail\?\.steps\?\.phases \?\? \[\]/);
+    expect(src).not.toMatch(/phases: observedPhases\(detail\?\.tasks\)/);
   });
   it("the stage rows carry a status rail (wire statuses only, visual)", () => {
     expect(src).toContain("stage-rail");
@@ -107,10 +113,13 @@ describe("12/12 full-cut structural law — the source carries no identification
     expect(src).toContain('from "../uiProjector"');
     expect(src).toContain("plan.carrier");
   });
-  it("the tasks face feeds the workflow graph (observedPhases), never a separate zone", () => {
-    // Roy 12/12: the tasks zone is REMOVED — the wire's tasks projection
-    // now rides the WORKFLOW graph as the observation face (the pure
-    // phaseModel derivation); there is no standalone Tasks section.
+  it("the tasks face rides the workflow zone (chips + worker inner face), never a separate zone", () => {
+    // Roy 12/12: the tasks zone is REMOVED — there is no standalone
+    // Tasks section. Post-Task-8 (Q4): the RUN-level observation face
+    // is the wire's steps.phases (pinned above); the tasks projection
+    // still rides the zone through the phase<->worker chip statements
+    // (phaseWorkerFacts) and the WORKER inner face (observedPhases —
+    // a different projection, kept as-is).
     expect(src).toContain("detail?.tasks");
     expect(src).toContain("observedPhases");
     expect(src).not.toContain("No task data observed for this run.");
@@ -283,5 +292,108 @@ describe("Task 6 — PhaseExpansion renders the panel (node-only)", () => {
     expect(html).not.toContain("wf-graph");
     expect(html).not.toContain("wf-dag");
     expect(html).not.toContain("wf-node");
+  });
+});
+
+// ---- Task 8 (observation-face): the wire `steps.phases` face at the
+// RUN level (Q4 single source) + the `observed` evidence word (Q2) ----
+// The run-level project() call consumes `detail?.steps?.phases ?? []`
+// (pinned structurally in the carrier-dispatch block above); the
+// WORKER inner face KEEPS its tasks-derived projection (a different
+// projection — pinned below). ABSENCE LAW (Task 5): steps.phases is
+// OPTIONAL — a detail WITHOUT it projects to [] and renders `Not
+// observed` per declared node (the honest post-cut-aligned state for
+// profiles without artifact rows); never a crash, never a fabricated
+// carrier.
+
+const wirePh = (
+  phase: string, status: StepPhase["status"],
+): StepPhaseRow => ({
+  phase, status, span: null, instances: [],
+});
+
+const detailWith = (over: Partial<RunDetailData> = {}): RunDetailData =>
+  ({ run_id: "r1", title: "T", started: null, stages: [], ...over });
+
+describe("Task 8 — Q4: the RUN-level single source (structural)", () => {
+  const runCallAt = src.indexOf("const plan = useMemo(() => project({");
+  const runCall = src.slice(runCallAt, src.indexOf("}), [detail]"));
+
+  it("the run-level project() call consumes the WIRE face — no tasks-derived phases coexist", () => {
+    expect(runCallAt).toBeGreaterThan(-1);
+    expect(runCall).toContain("phases: detail?.steps?.phases ?? []");
+    // single source, no coexistence/double-count: the run-level call
+    // NEVER re-derives phases from the tasks projection.
+    expect(runCall).not.toContain("observedPhases");
+    // the phase<->worker chip statements (Task 6) are a DIFFERENT
+    // derivation and stay tasks-derived (unchanged by Q4).
+    expect(runCall).toContain("phaseWorkers: phaseWorkerFacts(detail?.tasks)");
+  });
+
+  it("the WORKER inner face KEEPS its tasks-derived projection (untouched — a different projection)", () => {
+    expect(src).toMatch(/phases: observedPhases\(detail\.tasks, wid\)/);
+  });
+});
+
+describe("Task 8 — the absence law + the observed face (behavioral)", () => {
+  it("ABSENCE: a detail WITHOUT steps.phases -> [] -> Not observed per declared node (never a crash, never a fabricated carrier)", () => {
+    const noSteps = detailWith();
+    const stepsNoPhases = detailWith({ steps: { graph: linGraph } });
+    // the EXACT run-level expression (Q4 single source):
+    const phasesOf = (d: RunDetailData): StepPhase[] => d.steps?.phases ?? [];
+    expect(phasesOf(noSteps)).toEqual([]);
+    expect(phasesOf(stepsNoPhases)).toEqual([]);
+    const plan = project({ graph: linGraph, phases: phasesOf(noSteps) });
+    // every declared node: null status (the observation face stated
+    // NOTHING — never a stand-in).
+    expect(plan.nodes.every((n) => n.status === null)).toBe(true);
+    const html = renderToStaticMarkup(createElement(WorkflowRail, { plan }));
+    // two declared nodes -> two `Not observed` words; NO evidence
+    // word, NO lit hue (absence is a SHAPE, never a color claim).
+    expect((html.match(/>Not observed</g) ?? []).length).toBe(2);
+    expect(html).not.toContain(">Observed<");
+    expect(html).not.toContain("ds-dot-success");
+  });
+
+  it("PRESENT: wire rows (observed + unobserved) feed the projector UNCHANGED -> the evidence word + the lit done hue (Q2)", () => {
+    const detail = detailWith({
+      steps: {
+        graph: linGraph,
+        phases: [
+          wirePh("design", "observed"),
+          wirePh("implement", "unobserved"),
+        ],
+      },
+    });
+    const plan = project({
+      graph: detail.steps?.graph ?? null,
+      phases: detail.steps?.phases ?? [],
+    });
+    expect(plan.nodes.find((n) => n.id === "design")?.status).toBe("observed");
+    expect(plan.nodes.find((n) => n.id === "implement")?.status)
+      .toBe("unobserved");
+    const html = renderToStaticMarkup(createElement(WorkflowRail, { plan }));
+    // the EVIDENCE word (Q2 — NOT the done word: #3 overclaim law)
+    // + the LIT dot class reusing the done hue (no new CSS claim).
+    expect(html).toContain(">Observed<");
+    expect(html).toContain("ds-dot-success");
+    expect(html).not.toContain(">Completed<");
+    // the unobserved sibling still states its display state
+    expect(html).toContain(">Not observed<");
+  });
+
+  it("PROGRESS: observed counts toward the lit nodes (R2 — the pin asserts observed is counted)", () => {
+    // R2: after the Q4 swap the run-level wire vocabulary is
+    // {observed, unobserved} — no pin here asserts `done` contributes
+    // at the run level; the worker inner face keeps its own
+    // tasks-derived projection (done statuses ride THAT face).
+    const plan = project({
+      phases: [
+        wirePh("a", "observed"),
+        wirePh("b", "observed"),
+        wirePh("c", "unobserved"),
+      ],
+    });
+    expect(plan.progress).toEqual({ done: 2, total: 3 });
   });
 });

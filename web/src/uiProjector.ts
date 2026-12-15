@@ -163,9 +163,12 @@ export interface UiPlan {
   /** the EFFECTIVE reserved group labels: the wire-declared list when
    *  present, else the steps.py runtime mirror (documented fallback). */
   reservedGroups: string[];
-  /** progress facts over the OBSERVATION face: done/total across the
-   *  observed phases; null == nothing observed (never 0/0 — the
-   *  absent face renders no progress claim). */
+  /** progress facts over the OBSERVATION face: LIT/total across the
+   *  observed phases — the `done` count is the LIT-node count (status
+   *  `done` OR `observed`, Task 8/R2: the wire face's evidence word
+   *  lights the node; `done` never appears at the run level); null ==
+   *  nothing observed (never 0/0 — the absent face renders no progress
+   *  claim). */
   progress: { done: number; total: number } | null;
 }
 
@@ -296,17 +299,25 @@ export function project(input: ProjectorInput): UiPlan {
   // --- progress facts: over the DECLARED workflow when a graph is
   // declared (the workflow's actual steps — "how far it has come" reads
   // X-of-Y declared steps done), else over the observation face.
+  // LIT = `done` OR `observed` (Task 8, R2): the run-level wire face
+  // (steps.phases, Q4 single source) emits ONLY {observed, unobserved}
+  // — `observed` (evidence-present) lights the count; `done` never
+  // appears at the run level. Counting both keeps the ONE progress
+  // math honest on BOTH faces: the tasks-derived WORKER inner face
+  // (observedPhases fold) CAN state `done`.
   // null == nothing to count (no declared graph AND nothing observed;
   // an absent face never renders a 0/0 claim) ---
+  const isLit = (s: StepPhase["status"] | null | undefined): boolean =>
+    s === "done" || s === "observed";
   const declaredNodes = graph?.nodes ?? [];
   const progress = declaredNodes.length > 0
     ? {
-        done: declaredNodes.filter((n) => statusOf.get(n.id) === "done").length,
+        done: declaredNodes.filter((n) => isLit(statusOf.get(n.id))).length,
         total: declaredNodes.length,
       }
     : phases.length > 0
       ? {
-          done: phases.filter((p) => p.status === "done").length,
+          done: phases.filter((p) => isLit(p.status)).length,
           total: phases.length,
         }
       : null;

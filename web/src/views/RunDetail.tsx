@@ -449,13 +449,21 @@ export default function RunDetail({ datasourceEndpoint, runId, invalidateSignal 
   // The projector input carries NO identity field (structural law):
   // declared graph + reserved groups in, plan out; the carrier pick is
   // the declared layout verbatim with the rail default. The OBSERVATION
-  // face rides the wire's tasks projection (the pure phaseModel
-  // derivation: stage_marker task titles ARE the stated stage names) —
-  // a stated absence projects to null statuses, never a stand-in.
+  // face (Task 8, Q4 SINGLE SOURCE) IS the wire's `steps.phases` face
+  // (Task 5): `detail?.steps?.phases ?? []` REPLACES the tasks-derived
+  // observedPhases(...) at the RUN level — no coexistence, no
+  // double-count. ABSENT steps.phases (the absence law: the binding
+  // profile declares no artifact row with a path) projects to [] ->
+  // every declared node renders `Not observed` — never a crash, never
+  // a fabricated carrier. The tasks projection still rides the zone
+  // through the phase<->worker chip statements (below); the WORKER
+  // inner face (phaseExpansion) keeps its OWN tasks-derived projection
+  // (observedPhases(detail.tasks, wid) — a different projection,
+  // untouched by the Q4 swap).
   const plan = useMemo(() => project({
     graph: detail?.steps?.graph ?? null,
     reservedGroups: detail?.steps?.reserved_groups ?? null,
-    phases: observedPhases(detail?.tasks),
+    phases: detail?.steps?.phases ?? [],
     // the phase<->worker statements (Task 6): the query-time derivation
     // over the SAME event-derived face — a worker_id on a stated marker
     // IS the stating event's trace.worker_id (root events carry none).

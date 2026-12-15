@@ -20,9 +20,14 @@ export const PHASE_UNKNOWN_TEXT = "Status unconfirmed";
 
 const STEP_STATUS_WORDS: Record<string, string> = {
   done: "Completed", failed: "Failed", running: "Running",
+  // Task 8 (Q2 resolution): the EVIDENCE word — observed means
+  // evidence-present, NEVER "Completed" (reusing the done word would
+  // re-create the #3 overclaim confusion: a node-level observation is
+  // not workflow completion).
+  observed: "Observed",
 };
 
-/** The five-vocab step/phase status word (off-vocabulary -> honest
+/** The six-vocab step/phase status word (off-vocabulary -> honest
  *  unknown, never a guess — same law as the carriers' phase copy). */
 export function stepStatusWord(status: string | null): string {
   if (status === "unobserved") return PHASE_UNOBSERVED_TEXT;
@@ -40,10 +45,14 @@ export function stepStatusWord(status: string | null): string {
 // neutral. ABSENCE is a SHAPE: an unobserved node rides a hollow ring
 // (wf-dot-unobserved, no hue), never a "not-observed" color claim.
 
-/** status -> dot classes (the five-vocab face; off-vocabulary degrades
- *  to the neutral dot — honest, never a guess). */
+/** status -> dot classes (the six-vocab face; off-vocabulary degrades
+ *  to the neutral dot — honest, never a guess). `observed` rides the
+ *  LIT done hue (Task 8, Q2): the dot is the visual evidence-present
+ *  channel — REUSING the done primitive, NO new CSS claim (the word
+ *  above stays the distinct evidence channel). */
 const PHASE_DOT_CLASSES: Record<string, string> = {
   done: "ds-dot ds-dot-success",
+  observed: "ds-dot ds-dot-success",
   failed: "ds-dot ds-dot-error",
   running: "ds-dot ds-dot-running",
   unknown: "ds-dot ds-dot-neutral",
