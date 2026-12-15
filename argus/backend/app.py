@@ -190,17 +190,23 @@ def create_app(store: Store, bus: EventBus | None = None) -> FastAPI:
             return JSONResponse(
                 _envelope("invalid-request", "body is not valid JSON"),
                 status_code=400)
-        if isinstance(batch, dict) and set(batch) - {"events", "origin"}:
+        if isinstance(batch, dict) and set(batch) - {
+                "events", "origin", "artifact_declarations"}:
             # IngestRequest additionalProperties:false — the door's private
-            # key (_raw_twins) is NOT a wire field (R-G).
+            # key (_raw_twins) is NOT a wire field (R-G). R10 (Task 6):
+            # `artifact_declarations` IS a DECLARED wire field now (the
+            # owner-signed additive optional key — openapi IngestRequest);
+            # the gate keeps its strictness for truly unknown keys.
             # S1: the offending key NAMES are input — withheld from the
             # wire body, logged server-side only.
             _logger.debug("unknown top-level key(s): %s",
-                          sorted(set(batch) - {"events", "origin"}))
+                          sorted(set(batch) - {
+                              "events", "origin", "artifact_declarations"}))
             return JSONResponse(
                 _envelope("invalid-request",
                           "unknown top-level key(s) in the request body — "
-                          "only 'events' and 'origin' are defined "
+                          "only 'events', 'origin' and "
+                          "'artifact_declarations' are defined "
                           "(names logged server-side)"),
                 status_code=400)
         status, payload = await run_in_threadpool(

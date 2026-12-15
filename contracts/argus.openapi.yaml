@@ -646,6 +646,12 @@ components:
         that the importer mints its own event_ids; CanonicalEvent itself
         stays event_id-required, so this relaxation is normative in the
         integration/reliability contracts, not in the per-event schema).
+        observation-face Task 6 amendment (R10, controller-sanctioned):
+        the request gains ONE additive OPTIONAL key — `artifact_declarations`
+        (the LIVE arm's {event_id, path} artifact claims, collector-extracted
+        from FULL hook args; request-side only, canonical events stay
+        byte-identical). additionalProperties stays false; the required list
+        [events, origin] is UNTOUCHED; the RESPONSE face is untouched.
       required: [events, origin]
       properties:
         events:
@@ -658,6 +664,34 @@ components:
           type: string
           enum: [live, historical_import]
           description: Provenance of the batch; live traffic vs historical import.
+        artifact_declarations:
+          type: array
+          description: >-
+            observation-face Task 6 (R10): the LIVE arm's artifact
+            declarations — {event_id, path} claims the collector extracts
+            from FULL hook args (the client agent pays zero load; the
+            canonical events are untouched — this key rides the REQUEST
+            side only). Door strictness: every event_id must exist in the
+            batch or already be stored, else the WHOLE batch is refused
+            400 invalid-request (zero writes). OPTIONAL — absence and an
+            empty array are honest no-ops (the source never said).
+          items:
+            type: object
+            additionalProperties: false
+            required: [event_id, path]
+            properties:
+              event_id:
+                type: string
+                minLength: 1
+                description: >-
+                  The declared event's id — it must exist in this batch
+                  or already be stored (door strictness).
+              path:
+                type: string
+                minLength: 1
+                description: >-
+                  The artifact path, VERBATIM as the source carried it
+                  (no normalization, no case folding).
 
     IngestResponse:
       type: object

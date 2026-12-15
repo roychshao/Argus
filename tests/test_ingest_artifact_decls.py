@@ -337,3 +337,95 @@ def test_pump_body_omits_key_when_nothing_declares(tmp_path, monkeypatch):
     stats = c.pump()
     assert stats["posted"] == 3
     assert "artifact_declarations" not in captured["body"]
+
+
+# ============================== HTTP wire face (R10: the event-loss close)
+
+
+def test_http_post_with_key_is_200_and_stores(tmp_path):
+    # R10 pin: POST /ingest WITH artifact_declarations must answer 200
+    # (NOT 400 "unknown top-level key" — the app.py route gate now
+    # declares the key), the event lands, and the declarations are
+    # stored via Task 2's add_artifact_decl. This closes the
+    # collector-400-drops-chunk event-loss concern AT the wire level.
+    from fastapi.testclient import TestClient
+
+    from argus.backend.app import create_app
+    from argus.backend.sse import EventBus
+
+    s = Store(tmp_path / "argus.db")
+    try:
+        ev = _tool_call_event("run-6")
+        with TestClient(create_app(s, EventBus())) as client:
+            resp = client.post("/ingest", json={
+                "events": [ev], "origin": "live",
+                "artifact_declarations": [
+                    {"event_id": ev["event_id"], "path": "docs/plan.md"}]})
+        assert resp.status_code == 200, resp.text
+        body = resp.json()
+        assert body["results"][0]["disposition"] == "accepted"
+        assert s.get_canonical(ev["event_id"]) is not None
+        assert s.artifact_decls_for_run("run-6") == [
+            {"event_id": ev["event_id"], "run_id": "run-6",
+             "path": "docs/plan.md"}]
+    finally:
+        s.close()
+
+
+def test_http_post_byte_identical_with_and_without_key(tmp_path):
+    # The byte-identity pin AT the wire level: the same event posted
+    # WITH and WITHOUT the key (two stores) answers 200 on both, the
+    # results are identical, and the stored canonical rows are
+    # byte-identical — the key rides request-side only.
+    from fastapi.testclient import TestClient
+
+    from argus.backend.app import create_app
+    from argus.backend.sse import EventBus
+
+    a = Store(tmp_path / "a.db")
+    b = Store(tmp_path / "b.db")
+    try:
+        ev = _tool_call_event("run-6")
+        with TestClient(create_app(a, EventBus())) as client:
+            r1 = client.post("/ingest", json={
+                "events": [ev], "origin": "live",
+                "artifact_declarations": [
+                    {"event_id": ev["event_id"], "path": "docs/plan.md"}]})
+        with TestClient(create_app(b, EventBus())) as client:
+            r2 = client.post("/ingest", json={"events": [ev],
+                                              "origin": "live"})
+        assert r1.status_code == 200 and r2.status_code == 200
+        assert r1.json() == r2.json()  # results identical
+        ja = a._read("SELECT event FROM canonical WHERE event_id = ?",
+                     (ev["event_id"],))[0][0]
+        jb = b._read("SELECT event FROM canonical WHERE event_id = ?",
+                     (ev["event_id"],))[0][0]
+        assert ja == jb  # the stored canonical JSON bytes are identical
+        # the key path stored the declaration; the plain path none
+        assert len(a.artifact_decls_for_run("run-6")) == 1
+        assert b.artifact_decls_for_run("run-6") == []
+    finally:
+        a.close()
+        b.close()
+
+
+def test_http_post_truly_unknown_key_still_400(tmp_path):
+    # The gate keeps its strictness (R10): a key OUTSIDE the declared
+    # set {events, origin, artifact_declarations} is still refused 400
+    # (offending names logged server-side only — the S1 note).
+    from fastapi.testclient import TestClient
+
+    from argus.backend.app import create_app
+    from argus.backend.sse import EventBus
+
+    s = Store(tmp_path / "argus.db")
+    try:
+        ev = _tool_call_event("run-6")
+        with TestClient(create_app(s, EventBus())) as client:
+            resp = client.post("/ingest", json={
+                "events": [ev], "origin": "live", "bogus_key": 1})
+        assert resp.status_code == 400
+        assert resp.json()["error"]["code"] == "invalid-request"
+        assert s.get_canonical(ev["event_id"]) is None  # zero writes
+    finally:
+        s.close()

@@ -98,11 +98,24 @@ SCHEMAS = DOC["components"]["schemas"]
 #: run with an empty profiles dir, so the signed face is DARK there
 #: (phases ride ONLY bound runs whose profile declares artifact paths);
 #: re-run base×2 == tip×2 proven in the Task 5 report.
+#: RE-PIN observation-face Task 6 (2026-12-15, R10 controller ruling):
+#: the /ingest REQUEST face — IngestRequest += ONE additive OPTIONAL
+#: `artifact_declarations` property (array of {event_id, path} objects,
+#: both required non-empty strings — the live arm's collector-extracted
+#: claims; request-side only). PURE-ADDITIVE proof: the contract diff
+#: carries ZERO '-' content lines (34 insertions — a layered AMENDMENT
+#: note on the IngestRequest description + the new property block).
+#: additionalProperties:false STAYS (the key is now DECLARED, so the
+#: app.py route gate allows exactly it); required [events, origin]
+#: UNTOUCHED; no component added/removed (the roster pin is untouched);
+#: the RESPONSE face (steps.phases) is UNTOUCHED — the wire-golden
+#: digest 0fa141ea… does NOT move (request-side only; base×2 == tip×2
+#: verified in the Task 6 report).
 CONTRACT_SHA256 = (
     # RE-PIN v0.0.14 (12/14, de-Sinicization): contract comments translated
     # zh->EN (zero semantic/structure change). Old pin dbaf8d96... -> new, recorded
     # honestly per the re-pin law.
-    "5ce3e4568226bb8b70c93cc433846dfb354bea736ebaa4e21c2fc9b9a5b70601")
+    "caaa5f1f72cadd5b59e5456abcbce55d788ef76316df7569613b56f982b7fc91")
 
 #: the CUT component names — they must never come back.
 CUT_COMPONENTS = (

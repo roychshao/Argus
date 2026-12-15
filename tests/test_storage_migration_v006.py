@@ -418,7 +418,22 @@ REDLINE_SENTINELS = {
         # lines (116 insertions only — the description amendments are
         # layered AMENDMENT notes, no pre-existing line touched).
         # Re-pin hash = sha256sum of the working file at this commit.
-        "5ce3e4568226bb8b70c93cc433846dfb354bea736ebaa4e21c2fc9b9a5b70601",
+        # RE-PIN observation-face Task 6 (2026-12-15, R10 controller
+        # ruling, this blade, per the protocol above): the ONLY
+        # legitimate openapi edit is the /ingest REQUEST face —
+        # IngestRequest += ONE additive OPTIONAL `artifact_declarations`
+        # property (array of {event_id, path} objects, both required
+        # non-empty strings — the live arm's collector-extracted claims;
+        # request-side only) + the layered AMENDMENT note in the
+        # IngestRequest description. additionalProperties:false STAYS
+        # (the key is now DECLARED, so the app.py route gate allows
+        # exactly it); required [events, origin] UNTOUCHED; NO new
+        # component (inline shape — the roster is untouched); the
+        # RESPONSE face (steps.phases) UNTOUCHED. Pure-additive proof:
+        # `git diff HEAD~ -- <this file>` carries ZERO '-' content
+        # lines (34 insertions only). Re-pin hash = sha256sum of the
+        # working file at this commit.
+        "caaa5f1f72cadd5b59e5456abcbce55d788ef76316df7569613b56f982b7fc91",
 }
 
 
