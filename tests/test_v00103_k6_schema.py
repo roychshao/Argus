@@ -216,6 +216,26 @@ def test_a6_artifacts_presence_projection():
          "required when requiredness")
 
 
+def test_a6b_artifacts_path_optional_field():
+    """The artifacts row's optional ``path`` field (observation-face knife,
+    controller ruling R6): a row may carry a verbatim file path — the
+    machine-matchable binding; ``carries`` stays the door-legal event shape
+    (kind="event", open set) and ``carries.ref`` plays NO role in the
+    matcher. Optional presence keeps every existing legal row legal
+    (absence law — the a6 baseline row is path-free and stays green).
+    ``path=""`` is DOOR-LEGAL: the non-empty law is prose-only (pre-flight
+    ruling R1 — the str spec carries no non-empty check; the derivation
+    ignores empty paths, pinned in Task 4)."""
+    base = {"id": "a1", "requiredness": "required",
+            "carries": {"kind": "event", "ref": "report"}}
+    P.validate(_profile(artifacts=(dict(base),)))   # path absent — legal (a6 baseline)
+    P.validate(_profile(artifacts=({**base, "path": "docs/plan.md"},)))
+    P.validate(_profile(artifacts=({**base, "path": ""},)))   # "" DOOR-LEGAL (R1)
+    # over-255 path reds per the table (max_len=255)
+    _red(_profile(artifacts=({**base, "path": "x" * 256},)),
+         "must be at most 255 chars")
+
+
 def test_a7_quality_roles_presence_projection():
     P.validate(_profile(quality=({"id": "q1", "statement": "statement"},)))
     _red(_profile(quality=({"statement": "statement"},)), "missing required field")

@@ -185,6 +185,14 @@ FIELD_DOMAINS: dict[str, dict[str, dict[str, MappingProxyType]]] = {
         "artifacts": {
             "id": _fs("str", "required", format=ID, max_len=64),
             "node": _fs("node-name", "optional", format=NAME64),
+            # Observation-face blade (Task 1): the verbatim file path the row
+            # binds to evidence — the machine-matchable binding (verbatim path
+            # equality, no normalization; the matcher reads THIS field, not
+            # carries.ref — controller ruling R6). Optional presence keeps
+            # every existing legal row legal (absence law); "" is DOOR-LEGAL
+            # (the non-empty law is prose-only, pre-flight ruling R1 — the
+            # derivation ignores empty paths).
+            "path": _fs("str", "optional", max_len=255),
             "requiredness": _fs("enum", "required", values=REQUIREDNESS),
             "condition_ref": _fs("ref",
                                "conditional-on:requiredness=conditional",

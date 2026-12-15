@@ -139,6 +139,7 @@ workflow.artifacts[].carries.ref :: string pattern=^[a-z][a-z0-9-]{0,63}$ :: req
 workflow.artifacts[].condition_ref :: string targets=check,quality,node :: conditional-on:requiredness=conditional
 workflow.artifacts[].id :: string pattern=^[a-z][a-z0-9-]{0,63}$ maxLength=64 :: required
 workflow.artifacts[].node :: string pattern=^[a-z][a-z0-9-]{0,63}$ :: optional
+workflow.artifacts[].path :: string maxLength=255 :: optional
 workflow.artifacts[].purpose :: string maxLength=200 :: optional
 workflow.artifacts[].requiredness :: string enum=required|optional|conditional|unknown :: required
 workflow.checks[].id :: string pattern=^[a-z][a-z0-9-]{0,63}$ maxLength=64 :: required
