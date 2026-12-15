@@ -213,3 +213,20 @@ def test_mark_phase_unbound_run_emits_nothing():
     evs = m.map_hook("post_tool_call", session_id="s", tool_name="terminal",
                      status="ok", args="argus mark-phase suite-green")
     assert evs == []
+
+
+def test_mark_phase_undeclared_check_id_still_emits(tmp_path):
+    # collector-stays-dumb ruling: the check id is NOT validated against the
+    # bound profile's checks — an id the profile does NOT declare ("ghost-check"
+    # is absent from the bound profile, which carries only "suite-green") still
+    # mints a stage_marker; the backend drops unknowns, not the collector.
+    m = _suite_green_declared(tmp_path)
+    evs = m.map_hook("post_tool_call", session_id="s", tool_name="terminal",
+                     status="ok", args="argus mark-phase ghost-check")
+    marks = _markers(evs)
+    assert len(marks) == 1
+    mark = marks[0]
+    assert mark["payload"] == {"stage_kind": "gate",
+                               "stage_name": "ghost-check"}
+    # the wire contract accepts it (same shape as Task 3 — ruling 4a)
+    CanonicalEvent.from_dict(mark)

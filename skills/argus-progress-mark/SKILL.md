@@ -82,7 +82,7 @@ check you never mark stays dark.** No matter how much real work the run does —
 the run can finish, every test can pass, and the node still renders `unobserved`.
 Marking is what advances the bar.
 
-## A check only fires with its anchor
+## A check fires only with evidence — an anchor or a mark
 
 `done_when` may rest on `check:<id>`, but a check is satisfied **only** by a gate
 marker, and the collector mints that marker when a tool call ended `ok` and its
@@ -101,6 +101,8 @@ workflow lights up:
   never generic `test`/`run`/`check` — those collide with ordinary prose and are
   not evidence.
 
-So: anchor every check a `done_when` references, and mark it at its boundary. If
-you cannot name a real anchor, do not rest a node's done state on that check —
-a check nobody anchors and nobody marks will never light.
+So: anchor every check a `done_when` references, and mark it at its boundary.
+An anchor is not the only way to fire a check — if you cannot name a real
+anchor, mark that check explicitly to advance the node. Do not rest a node's
+done state on a check you will never mark: a check nobody anchors and nobody
+marks will never light.
