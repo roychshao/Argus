@@ -217,3 +217,37 @@ The five inputs most likely to bite, each pinned by the task named:
 3. **Type consistency**: `derive_phases(node_ids, artifact_rows, decl_rows, tool_events)` (T4) == T5's call; `add_artifact_decl(event_id, run_id, path)` (T2) == T6/T7 callers; `artifact_candidates(tool_name, args)` (T3) == T6 vendored copy + T7; `declarations_drain()` (T6) == entry.py body; StepPhase instances `{event_id, seq, ts, worker_id?, path}` (T5 wire == T8 web type).
 4. **Review Focus**: all five lines pinned (T3×2, T4×2, T7, T6 content-first positive).
 5. **Proportion**: plan ≈ spec length; code blocks are signatures/assertions only.
+
+---
+
+## Closeout (ledger entry — observation-face knife, 2026-12-15)
+
+**The knife:** revive the observation face — workflow nodes light up from evidence via a rules-first, query-time derivation (declared artifact `path` bindings × observed write-tool declarations × the run's canonical events), riding the restored `steps.phases` wire face. Owner-approved minimal-B (reintroduce derivation, not align-to-cut). Closes #2 (the 12/12 full-cut residue).
+
+**Files (branch `feat/observation-face`, base e2d9080 → tip 01fc326):**
+- Schema: `argus/profiles/domains.py` (artifacts `path` field, FIELD_DOMAINS single-source) + `scripts/gen_profile_schema.py` + `docs/schema/profile-spec-v1.json` + `skills/argus-profile-forge/SKILL.md` (VALUE-DOMAIN verbatim).
+- Storage: `argus/backend/storage.py` (`artifact_decl` internal table + helpers, INSERT OR IGNORE idempotent).
+- Grammar: `argus/artifacts_grammar.py` (resurrected from 04be2e3~1 lineage; write-family verbatim-path vocabulary, 不抽不猜 — read/terminal/execute_code declare NOTHING).
+- Matcher: `argus/backend/observation.py` (`derive_phases` pure: declared × observed × events → phases; verbatim path equality; absence law).
+- Wire: `argus/backend/query.py` (`steps.phases` assembly) + `contracts/argus.openapi.yaml` (status enum += `observed`; instances item shape; `phases` OPTIONAL, required list untouched).
+- Live arm: `collector/hermes/artifact_vocab.py` (vendored, SYNC-pinned == argus) + `collector/hermes/mapper.py` (`_pre_tool_call` extraction from FULL hook args) + `collector/hermes/entry.py` + `argus/backend/ingest.py` + `argus/backend/app.py` (R10: `/ingest` allow-list += `artifact_declarations` additive optional key).
+- Backfill: `scripts/backfill_artifact_decls.py` (ONE-TIME transcript repair: runtime `messages.tool_calls` full args → artifact_decl; idempotent; honest-absence).
+- Web: `web/src/api.ts` + `web/src/wfTerms.ts` (observed word + lit class) + `web/src/uiProjector.ts` (isLit = done||observed, R2) + `web/src/views/RunDetail.tsx` (Q4 run-level single source) + `web/src/views/WorkflowDag.tsx` (R11: observed arm → lit done class, concern-1 fix).
+
+**Signed amendments (owner-law compliant):** status enum += `observed` (distinct from `done`/Completed, Q2); instances item `{event_id, seq, ts, worker_id?, path}` (pure observed facts, Q3); `/ingest` additive optional `artifact_declarations` (last-resort channel — excerpt-only infeasible, request-side only, canonical events byte-identical); backfill = ONE-TIME repair (not a standing client duty).
+
+**Builder-check provenance (Q1-Q4):** Q1 excerpt-only INFEASIBLE (write_file content-first, path never in ≤200-char excerpt) → collector extracts FULL hook args + one-time backfill; Q2 +`observed` enum (not reuse `done`); Q3 instances = pure observed facts; Q4 web MUST change (run-level single source).
+
+**Rulings (controller):** R1 `path=""` door-legal; R2 progress counts observed (LIT = done||observed); R3 process ledger gitignored, closeout evidence → ISSUES.md + ledger; R4 blade = branch in main checkout, merge = ask Roy; R5 dispatch hygiene; R6 door-legal carries kind="event" (path family CUT, L8 unconditional RED); R7 CARRIES_KINDS dead-vocab = follow-up; R8 grammar docstring rides T6; R9 dispatch slimming; R10 /ingest wire-face completion; R11 concern-1 WorkflowDag observed arm (mechanical completion, consistent R2).
+
+**Verification evidence:**
+- Full gates (Step 1): backend `uv run --extra dev pytest -q` = **543 passed, 1 skipped (environmental), 1 warning (pre-existing starlette)**; web `npx vitest run` = **520 passed (24 files)**; wire golden stable (base×2==tip×2, conscious re-pin); opencc per-char s2t = **PASS (traditional only, zero simplified — added CJK 不抽猜 s2t-identity)**; redline green (additive, no amendment).
+- Backfill (demo home): 37 transcript items → 32 matched → **15 declarations**; idempotent (re-run = 15 rows not 30). Census reconciled w/ Task 7 (16 write / 15 join / 1 dropped).
+- Demo (run 01a2771b-0256, tasklog-dev): curl local + public → `steps.phases` PRESENT: brainstorm/plan/implement = `observed` (instances carry verbatim paths), verify = `unobserved` (honest). Run-level status untouched (#3 lifecycle truth).
+- Vision self-check (controller gate): `task9-rundetail.png` (concern-1: observed dag nodes HOLLOW) → R11 fix → `task9-rundetail-fixed.png` (re-vision: Brainstorm/Plan/Implement LIT filled, Verify hollow honest, title #1-fix live, no regression). Served asset index-v0eNRcyn.js.
+
+**Commits (oldest→newest):** e2d9080→231efd3→e561661→36f3495→a7cf21f→6fea642→9e0c0e5→b1e5322→d19640b→b223e96→4d467b2→d3e2262→01fc326. All author Roy + exact `Co-authored-by: Hermes Agent <noreply@nousresearch.com>`.
+
+**Honest-dark (by law):** verify node (no artifact evidence); #3 run-level status = lifecycle truth (session ended → done, NOT "all nodes observed"); profiles without artifact rows → `steps.phases` ABSENT (never an all-unobserved carrier).
+
+**State:** Tasks 1–10 complete; branch `feat/observation-face` ready; merge-to-main = owner decision (ask Roy, R4/SDD stop-rule). NO CHANGELOG/README version edits (law).
