@@ -112,10 +112,14 @@ SCHEMAS = DOC["components"]["schemas"]
 #: digest 0fa141ea… does NOT move (request-side only; base×2 == tip×2
 #: verified in the Task 6 report).
 CONTRACT_SHA256 = (
-    # RE-PIN v0.0.14 (12/14, de-Sinicization): contract comments translated
-    # zh->EN (zero semantic/structure change). Old pin dbaf8d96... -> new, recorded
+    # RE-PIN check-evidence-progress final-review fix wave (2026-12-15):
+    # DOCS-ONLY prose pass — the steps.phases description + face-presence
+    # note now acknowledge the done_when overlay (a node whose every
+    # declared ref is satisfied rides `done`). PROSE-ONLY: enum values,
+    # order, required lists, structure all UNTOUCHED (`done` already
+    # rode the StepPhase enum). Old pin caaa5f1f... -> new, recorded
     # honestly per the re-pin law.
-    "caaa5f1f72cadd5b59e5456abcbce55d788ef76316df7569613b56f982b7fc91")
+    "9341da37375582cc85eb0bf8166058c44eace4b7bb13f2ba0475d6f72e70db5b")
 
 #: the CUT component names — they must never come back.
 CUT_COMPONENTS = (

@@ -201,12 +201,12 @@ export interface StepPhaseInstance {
  *  per row, IN DECLARATION order — the openapi item shape verbatim
  *  ({phase, status, span, instances}, all four required). Extends
  *  StepPhase, so the projector consumes the rows UNCHANGED (the RUN-
- *  level single source, Q4: `detail?.steps?.phases ?? []`). The face
- *  emits ONLY `observed` (>=1 instance — evidence present) or
- *  `unobserved` (zero instances — observed-absence, a DISPLAY state,
- *  never a failure claim); the wider status vocabulary rides for
- *  consumers (a node-level `done` != workflow complete — the #3
- *  overclaim law). */
+ *  level single source, Q4: `detail?.steps?.phases ?? []`). The BASE
+ *  derivation emits ONLY `observed` (>=1 instance — evidence present)
+ *  or `unobserved` (zero instances — observed-absence, a DISPLAY
+ *  state, never a failure claim); the done_when overlay may ride
+ *  `done` on a satisfied node (a node-level `done` != workflow
+ *  complete — the #3 overclaim law). */
 export interface StepPhaseRow extends StepPhase {
   /** min/max of the instances' ts; null when no instance carries a
    *  clock (no invented clocks, ever). */

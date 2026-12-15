@@ -300,11 +300,12 @@ export function project(input: ProjectorInput): UiPlan {
   // declared (the workflow's actual steps — "how far it has come" reads
   // X-of-Y declared steps done), else over the observation face.
   // LIT = `done` OR `observed` (Task 8, R2): the run-level wire face
-  // (steps.phases, Q4 single source) emits ONLY {observed, unobserved}
-  // — `observed` (evidence-present) lights the count; `done` never
-  // appears at the run level. Counting both keeps the ONE progress
-  // math honest on BOTH faces: the tasks-derived WORKER inner face
-  // (observedPhases fold) CAN state `done`.
+  // (steps.phases, Q4 single source) emits the {observed, unobserved}
+  // base PLUS `done` from the done_when overlay (a node whose every
+  // declared ref is satisfied) — either word lights the count.
+  // Counting both keeps the ONE progress math honest on BOTH faces:
+  // the tasks-derived WORKER inner face (observedPhases fold) CAN
+  // state `done`.
   // null == nothing to count (no declared graph AND nothing observed;
   // an absent face never renders a 0/0 claim) ---
   const isLit = (s: StepPhase["status"] | null | undefined): boolean =>

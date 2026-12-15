@@ -1020,11 +1020,14 @@ components:
                 declares >=1 artifacts row with a non-empty `path` —
                 otherwise the key is ABSENT (never an all-unobserved
                 carrier, never null). Zero stored declarations is NOT
-                absence: the face rides with every node `unobserved`
-                (a DISPLAY state — observed-absence, never a failure
-                claim). The run-level status is untouched (the #3
-                lifecycle truth). DETAIL-only: the list face never
-                carries it.
+                absence: the face rides — with the done_when overlay
+                (check-evidence-progress Task 4) a node whose EVERY
+                declared ref is satisfied rides `done` (a check ref
+                rides gate-marker events, never stored rows), every
+                other node `unobserved` (a DISPLAY state — observed-
+                absence, never a failure claim). The run-level status
+                is untouched (the #3 lifecycle truth). DETAIL-only:
+                the list face never carries it.
               items:
                 type: object
                 additionalProperties: false
@@ -1040,13 +1043,21 @@ components:
                     description: >-
                       CONSCIOUS enum amendment (design Q2): `observed`
                       appended — the pre-cut five values keep their
-                      exact order. THIS face emits only the pair:
-                      `observed` iff >=1 instance; `unobserved` ==
-                      zero instances (observed-absence — a display
-                      state, never a failure claim). The remaining
-                      values ride the closed vocabulary for consumers;
-                      this face never emits them (node-level `done`
-                      != workflow complete — the #3 overclaim law).
+                      exact order. The BASE derivation emits only the
+                      pair: `observed` iff >=1 instance; `unobserved`
+                      == zero instances (observed-absence — a display
+                      state, never a failure claim). AMENDMENT (check-
+                      evidence-progress Task 4): the done_when overlay
+                      — a node whose EVERY declared `done_when` ref is
+                      satisfied by the run's OWN evidence (a check ref
+                      rides gate-marker events, so a check-only node
+                      can ride `done` with ZERO stored declarations)
+                      rides `done` over the base; the overlay never
+                      demotes and never touches span/instances. The
+                      remaining values (failed/running/unknown) ride
+                      the closed vocabulary for consumers; this face
+                      never emits them (node-level `done` != workflow
+                      complete — the #3 overclaim law).
                   span:
                     type: ["object", "null"]
                     additionalProperties: false

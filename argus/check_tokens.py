@@ -1,12 +1,15 @@
-"""argus/check_tokens.py — the single-source check-token vocabulary (v1).
+"""argus/check_tokens.py — the reference-only check-token vocabulary (v1).
 
 Pure vocabulary module: stdlib only, zero I/O, zero imports from other
 argus modules (repo discipline — mirrors argus/artifacts_grammar.py).
 
-Task 1 of the check-evidence-progress plan: this table is the SINGLE
-truth source for "which tool-args strings look like a check-runner
-invocation". Task 3 (later) matches tool-call args against these
-tokens; nothing else may re-declare runner names.
+Task 1 of the check-evidence-progress plan: this table is the CANONICAL
+REFERENCE vocabulary for "which tool-args strings look like a check-
+runner invocation" — reference-only, with ZERO runtime consumers. The
+effective matcher as built is the profile-declared flat
+``workflow.checks[].match`` list, matched inline by the collector's
+mapper (Task 3, ``collector/hermes/mapper.py``) against tool-call args;
+the mapper is standalone by law and never imports this table.
 
 Honesty rules baked into the table:
   * bare general words (``test``, ``run``, ``check``) are NOT tokens —

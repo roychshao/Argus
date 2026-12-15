@@ -433,7 +433,13 @@ REDLINE_SENTINELS = {
         # `git diff HEAD~ -- <this file>` carries ZERO '-' content
         # lines (34 insertions only). Re-pin hash = sha256sum of the
         # working file at this commit.
-        "caaa5f1f72cadd5b59e5456abcbce55d788ef76316df7569613b56f982b7fc91",
+        # RE-PIN check-evidence-progress final-review fix wave (2026-12-15,
+        # docs-only pass): the steps.phases prose now acknowledges the
+        # done_when overlay (a node whose every declared ref is satisfied
+        # rides `done`; a check ref rides gate-marker events). PROSE-ONLY
+        # — enum values, required lists, structure byte-untouched. Re-pin
+        # hash = sha256sum of the working file at this commit.
+        "9341da37375582cc85eb0bf8166058c44eace4b7bb13f2ba0475d6f72e70db5b",
 }
 
 
