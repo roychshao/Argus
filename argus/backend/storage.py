@@ -151,6 +151,16 @@ _DDL = (
         profile_id TEXT NOT NULL
     )
     """,
+    """
+    CREATE TABLE IF NOT EXISTS artifact_decl (
+        event_id TEXT NOT NULL,
+        run_id   TEXT NOT NULL,
+        path     TEXT NOT NULL,
+        PRIMARY KEY (event_id, path)
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS artifact_decl_run "
+    "ON artifact_decl (run_id)",
 )
 
 
@@ -513,6 +523,40 @@ class Store:
             "SELECT profile_id FROM worker_profile_bind WHERE worker_id = ?",
             (worker_id,))
         return rows[0][0] if rows else None
+
+    # ------------------------------------------- artifact decl (obs face)
+
+    def add_artifact_decl(self, event_id: str, run_id: str,
+                          path: str) -> None:
+        """Observation layer (Task 2): record ONE artifact declaration —
+        the source's CLAIM, extracted from full hook args (Task 6) or from
+        a transcript backfill (Task 7).
+
+        INSERT OR IGNORE is the whole mechanism: PRIMARY KEY
+        (event_id, path) makes a re-run land ZERO duplicate rows
+        (Review Focus 5 — idempotent backfill). Re-runnable by
+        construction, so the busy-retry premise holds. Append-shaped
+        write; the store's no-UPDATE/no-DELETE red line holds."""
+        def op():
+            with self._lock:
+                self._con.execute(
+                    "INSERT OR IGNORE INTO artifact_decl "
+                    "(event_id, run_id, path) VALUES (?, ?, ?)",
+                    (event_id, run_id, path),
+                )
+                self._con.commit()
+        self._retry_on_busy(op)
+
+    def artifact_decls_for_run(self, run_id: str) -> list[dict]:
+        """One run's artifact declarations as rows {event_id, run_id,
+        path} — scoped exactly to run_id (rows of other runs never
+        leak). Absence law: a run that declared nothing reads [] — the
+        honest absence, never a fabricated row, never an error."""
+        rows = self._read(
+            "SELECT event_id, run_id, path FROM artifact_decl "
+            "WHERE run_id = ?", (run_id,))
+        return [{"event_id": r[0], "run_id": r[1], "path": r[2]}
+                for r in rows]
 
     # -------------------------------------------------------------- plumbing
 
