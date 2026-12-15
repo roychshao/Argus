@@ -174,3 +174,54 @@ describe("fix wave — the anchored expansion yields the backward arcs (stray-fr
     expect(dagSrc).toMatch(/BACKWARD_EDGE_KINDS\.has\(e\.kind\)/);
   });
 });
+
+describe("fix R11 — observed dag nodes render LIT (not hollow); word stays distinct", () => {
+  // Ruling R11 (mechanical completion of the owner-signed observed face,
+  // NOT a new product decision): the run-detail face emits status
+  // "observed" for evidence-present phases (Brainstorm/Plan/Implement).
+  // nodeStatusClass had arms for done/failed/running/unknown then fell
+  // through to wf-node-unobserved (the HOLLOW ring) for observed — so
+  // the word said "Observed" while the circle drew unfilled/gray. The
+  // Rail/Strip phase dots already follow the R2 convention (LIT = done
+  // OR observed; wfTerms.ts PHASE_DOT_CLASSES maps observed ->
+  // ds-dot-success, uiProjector progress counts observed as lit). The
+  // DAG node must do the same: observed reuses the LIT done class
+  // (wf-node-done = filled success dot, theme.css). The word channel
+  // (stepStatusWord) still says "Observed", never "Completed" — only
+  // the node hue is unified, the text stays the distinct evidence face.
+  const observedGraph: WorkflowGraph = {
+    nodes: [
+      { id: "brainstorm", label: "Brainstorm", kind: "task" },
+      { id: "plan", label: "Plan", kind: "task" },
+      { id: "implement", label: "Implement", kind: "task" },
+    ],
+    edges: [
+      { from: "brainstorm", to: "plan", kind: "order" },
+      { from: "plan", to: "implement", kind: "order" },
+    ],
+  };
+  const observedPhases = [
+    phase("brainstorm", "observed"),
+    phase("plan", "observed"),
+    phase("implement", "observed"),
+  ];
+
+  it("an observed node renders the LIT done class (wf-node-done), NOT hollow unobserved", () => {
+    const plan = project({ graph: observedGraph, phases: observedPhases });
+    const html = renderToStaticMarkup(
+      createElement(WorkflowDag, { plan }));
+    // LIT: observed reuses the done class (filled success dot, theme.css)
+    expect(html).toContain("wf-node-done");
+    // NOT hollow: the unobserved ring class must not appear on any node
+    expect(html).not.toContain("wf-node-unobserved");
+  });
+
+  it("the word channel stays distinct: observed reads \"Observed\", never \"Completed\"", () => {
+    const plan = project({ graph: observedGraph, phases: observedPhases });
+    const html = renderToStaticMarkup(
+      createElement(WorkflowDag, { plan }));
+    // hue unifies (lit), the WORD still distinguishes evidence-present
+    expect(html).toContain(">Observed</text>");
+    expect(html).not.toContain(">Completed</text>");
+  });
+});

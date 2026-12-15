@@ -138,6 +138,10 @@ function nodeStatusClass(status: string | null): string {
   if (status === "failed") return "wf-node-failed";
   if (status === "running") return "wf-node-running";
   if (status === "unknown") return "wf-node-unknown";
+  // observed -> LIT done class (R2: LIT = done OR observed — the
+  // Rail/Strip dots + progress count already follow this); the word
+  // channel still reads "Observed", so only the node hue unifies.
+  if (status === "observed") return "wf-node-done";
   return "wf-node-unobserved";
 }
 
