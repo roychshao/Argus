@@ -915,6 +915,12 @@ components:
         null/empty degradation (the absence law). stages rows expose
         the public fields only (the internal _runtime tag is filtered
         at the projection site).
+        AMENDMENT 2026-12-15 (observation-face blade, Task 5,
+        OWNER-signed): the steps face carries `phases` — the query-time
+        matcher's OBSERVED phases face (declared artifact `path`
+        bindings × the run's stored declarations × the run's canonical
+        events), an OPTIONAL property per the absence law; every
+        required list is UNTOUCHED.
       required: [run_id, title, started, stages]
       properties:
         run_id:
@@ -939,6 +945,18 @@ components:
             profile declares a graph or reserved_groups; each key
             gates on its own declaration (never null, never empty);
             no valid declaration on disk == the whole key ABSENT.
+            AMENDMENT 2026-12-15 (observation-face blade, Task 5,
+            OWNER-signed): `phases` = the OBSERVED phases face — the
+            query-time matcher (argus/backend/observation.py,
+            derive_phases) over the binding profile's DECLARED
+            artifacts rows (the verbatim `path` binding) × the run's
+            STORED artifact declarations × the run's canonical events.
+            The absence law EXTENDS: `steps` appears ONLY when the
+            binding profile declares a graph, reserved_groups, OR
+            phases; each key still gates on its own declaration. The
+            signed shape rides the `phases` property (status enum +=
+            `observed` per design Q2; instances items per Q3 — pure
+            observed facts, no marker/skill).
           properties:
             graph:
               $ref: '#/components/schemas/WorkflowGraph'
@@ -950,6 +968,104 @@ components:
                 rendered empty).
               items:
                 type: string
+            phases:
+              type: array
+              description: >-
+                AMENDMENT 2026-12-15 (observation-face blade, Task 5,
+                OWNER-signed): the run's OBSERVED phases face — the
+                query-time matcher (argus/backend/observation.py,
+                derive_phases) over the binding profile's DECLARED
+                artifacts rows (the verbatim `path` binding) × the
+                run's STORED artifact declarations × the run's
+                canonical events. One row per declared node, IN
+                DECLARATION order. VERBATIM-EQUALITY law: a stored
+                declaration lights a node only when its path equals
+                the declared path BYTE-FOR-BYTE (no normalization, no
+                glob, no prose matching). Absence law (Review Focus
+                4): the key appears ONLY when the binding profile
+                declares >=1 artifacts row with a non-empty `path` —
+                otherwise the key is ABSENT (never an all-unobserved
+                carrier, never null). Zero stored declarations is NOT
+                absence: the face rides with every node `unobserved`
+                (a DISPLAY state — observed-absence, never a failure
+                claim). The run-level status is untouched (the #3
+                lifecycle truth). DETAIL-only: the list face never
+                carries it.
+              items:
+                type: object
+                additionalProperties: false
+                required: [phase, status, span, instances]
+                properties:
+                  phase:
+                    type: string
+                    description: The declared node id (declaration order).
+                  status:
+                    type: string
+                    enum: [done, failed, running, unknown, unobserved,
+                           observed]
+                    description: >-
+                      CONSCIOUS enum amendment (design Q2): `observed`
+                      appended — the pre-cut five values keep their
+                      exact order. THIS face emits only the pair:
+                      `observed` iff >=1 instance; `unobserved` ==
+                      zero instances (observed-absence — a display
+                      state, never a failure claim). The remaining
+                      values ride the closed vocabulary for consumers;
+                      this face never emits them (node-level `done`
+                      != workflow complete — the #3 overclaim law).
+                  span:
+                    type: ["object", "null"]
+                    additionalProperties: false
+                    required: [start, end]
+                    description: >-
+                      min/max of the instances' ts; null when no
+                      instance carries a clock (no invented clocks).
+                    properties:
+                      start:
+                        type: ["string", "null"]
+                      end:
+                        type: ["string", "null"]
+                  instances:
+                    type: array
+                    description: >-
+                      The observed declarations in seq order — a total
+                      deterministic order (seq, event_id, path): the
+                      storage edge carries NO ORDER BY, so input row
+                      order never leaks. AMENDMENT (design Q3): pure
+                      OBSERVED facts — NO marker, NO skill (the
+                      fingerprint/descriptor recognition face stays
+                      CUT; the pre-cut item shape cannot be restored
+                      verbatim). Repeats are the OBSERVED FACT "Nth
+                      occurrence" (retry/rework wording lives in the
+                      UI layer).
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [event_id, seq, ts, path]
+                      properties:
+                        event_id:
+                          type: string
+                          pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+                          description: >-
+                            Canonical event carrying the observation
+                            (uuid7, as minted at the door).
+                        seq:
+                          type: integer
+                          minimum: 0
+                        ts:
+                          type: ["string", "null"]
+                          description: Event occurred_at; null == clock not provided.
+                        worker_id:
+                          type: string
+                          description: >-
+                            Rides ONLY when the event's trace carries
+                            one (never fabricated — Q3 optional).
+                        path:
+                          type: string
+                          description: >-
+                            The declared path the stored declaration
+                            matched VERBATIM (the binding the source
+                            stated).
         tasks:
           type: object
           additionalProperties: false

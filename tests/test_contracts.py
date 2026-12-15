@@ -76,11 +76,33 @@ SCHEMAS = DOC["components"]["schemas"]
 #: pre-existing schema body are byte-untouched. Pure-additive proof:
 #: `git diff HEAD~ -- contracts/argus.openapi.yaml` carries ZERO '-'
 #: content lines (72 insertions only).
+#: RE-PIN observation-face Task 5 (2026-12-15, this blade): the
+#: OWNER-signed `steps.phases` wire face (design REV2 Q2/Q3 + the
+#: absence-law resolution) — the steps object +`phases` (OPTIONAL READ
+#: property: the query-time matcher's OBSERVED phases face; the status
+#: enum carries the CONSCIOUS `observed` append — the pre-cut five
+#: values keep their order; the instances items are the Q3 observed-
+#: facts shape {event_id, seq, ts, worker_id?, path} — NO marker/skill,
+#: the recognition face stays CUT) + the RunDetail/steps description
+#: amendment notes. required lists UNTOUCHED everywhere (RunDetail
+#: keeps [run_id, title, started, stages]; steps keeps NO required
+#: list — phases rides OPTIONAL per the absence law); the event plane
+#: (EventKind/EventStatus/PayloadByKind) and every pre-existing
+#: component are byte-untouched; NO new component (the phases shape is
+#: inline — the roster pin is untouched). Pure-additive proof:
+#: `git diff HEAD~ -- contracts/argus.openapi.yaml` carries ZERO '-'
+#: content lines (116 insertions only — the description amendments are
+#: layered AMENDMENT notes, no pre-existing line touched).
+#: Runtime side: the wire-golden digest 0fa141ea… is UNCHANGED — the
+#: golden corpus is unbound (no profile_bound facts) and the dark legs
+#: run with an empty profiles dir, so the signed face is DARK there
+#: (phases ride ONLY bound runs whose profile declares artifact paths);
+#: re-run base×2 == tip×2 proven in the Task 5 report.
 CONTRACT_SHA256 = (
     # RE-PIN v0.0.14 (12/14, de-Sinicization): contract comments translated
     # zh->EN (zero semantic/structure change). Old pin dbaf8d96... -> new, recorded
     # honestly per the re-pin law.
-    "e011f825535bfd7cce32a3bec1031171416d3bda0de76e506c0536c314549602")
+    "5ce3e4568226bb8b70c93cc433846dfb354bea736ebaa4e21c2fc9b9a5b70601")
 
 #: the CUT component names — they must never come back.
 CUT_COMPONENTS = (
@@ -245,10 +267,30 @@ def test_run_detail_is_facts_plus_declared_faces():
     assert "profile_id" in rd["properties"]
     assert rd["properties"]["profile_id"]["type"] == "string"
     steps = rd["properties"]["steps"]
-    assert set(steps["properties"]) == {"graph", "reserved_groups"}
+    # observation-face Task 5 (2026-12-15, OWNER-signed): `phases`
+    # joins the steps face as an OPTIONAL property (the absence law —
+    # the required list stays UNTOUCHED: steps keeps NO required list,
+    # RunDetail keeps [run_id, title, started, stages]).
+    assert set(steps["properties"]) == {"graph", "reserved_groups",
+                                        "phases"}
     assert "required" not in steps
     assert steps["properties"]["graph"]["$ref"] == \
         "#/components/schemas/WorkflowGraph"
+    # the amended phases shape, pinned value-by-value (design Q2/Q3):
+    # status enum = the pre-cut five + the CONSCIOUS `observed` append;
+    # instances items = the observed-facts shape (NO marker/skill —
+    # the recognition face stays CUT); worker_id OPTIONAL (Q3).
+    ph = steps["properties"]["phases"]
+    assert ph["type"] == "array"
+    item = ph["items"]
+    assert item["required"] == ["phase", "status", "span", "instances"]
+    assert item["properties"]["status"]["enum"] == [
+        "done", "failed", "running", "unknown", "unobserved", "observed"]
+    inst = item["properties"]["instances"]["items"]
+    assert inst["required"] == ["event_id", "seq", "ts", "path"]
+    assert "worker_id" in inst["properties"]
+    assert "marker" not in inst["properties"]
+    assert "skill" not in inst["properties"]
     assert "tasks" in rd["properties"]
 
 

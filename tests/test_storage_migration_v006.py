@@ -398,7 +398,27 @@ REDLINE_SENTINELS = {
         # RE-PIN v0.0.14 (12/14, de-Sinicization): contract comments translated
         # zh->EN (zero semantic/structure change). Old pin dbaf8d96... dead; new pinned
         # honestly per the re-pin law.
-        "e011f825535bfd7cce32a3bec1031171416d3bda0de76e506c0536c314549602",
+        # RE-PIN observation-face Task 5 (2026-12-15, this blade, per the
+        # protocol above): the ONLY legitimate openapi edit is the
+        # OWNER-signed `steps.phases` wire face — the steps object
+        # +`phases` (OPTIONAL READ property; the query-time matcher's
+        # OBSERVED phases face; the status enum carries the CONSCIOUS
+        # `observed` append per design Q2 — the pre-cut five values keep
+        # their order; the instances items are the Q3 observed-facts
+        # shape {event_id, seq, ts, worker_id?, path} — NO marker/skill,
+        # the recognition face stays CUT) + the RunDetail/steps
+        # description amendment notes. required lists UNTOUCHED
+        # everywhere (RunDetail keeps [run_id, title, started, stages];
+        # steps keeps NO required list — phases rides OPTIONAL per the
+        # absence law); the event plane (EventKind/EventStatus/
+        # PayloadByKind) and every pre-existing component are
+        # byte-untouched; NO new component (inline shape — the
+        # component roster is untouched). Pure-additive proof:
+        # `git diff HEAD~ -- <this file>` carries ZERO '-' content
+        # lines (116 insertions only — the description amendments are
+        # layered AMENDMENT notes, no pre-existing line touched).
+        # Re-pin hash = sha256sum of the working file at this commit.
+        "5ce3e4568226bb8b70c93cc433846dfb354bea736ebaa4e21c2fc9b9a5b70601",
 }
 
 

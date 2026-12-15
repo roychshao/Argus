@@ -499,3 +499,254 @@ def test_title_fallback_never_fabricates(store):
     _mk_run_no_title(store, "r-plain")
     _bind(store, "r-plain", "plain-prof")
     assert run_detail(store, "r-plain")["title"] is None
+
+
+# ========== observation-face Task 5: the steps.phases wire face
+# ========== (read plane; red-first — the assembly does not exist yet)
+
+
+#: A declaration WITH artifacts rows carrying ``path`` — the machine-
+#: matchable binding (Task 1 field; R6 door-legal
+#: carries{kind="event", ref="report"} shape — carries.ref plays NO
+#: role in the matching, the path IS the binding). Nodes plan+build,
+#: one path-bound row each.
+OBS_PROBE = """
+[meta]
+version = 2
+id = "obs-prof"
+stability = "stable"
+display_name = "OBS"
+
+[workflow]
+version = 2
+
+[[workflow.nodes]]
+id = "plan"
+label = "Plan"
+
+[[workflow.nodes]]
+id = "build"
+label = "Build"
+
+[[workflow.edges]]
+from = "plan"
+to = "build"
+kind = "sequential"
+
+[[workflow.artifacts]]
+id = "plan-doc"
+node = "plan"
+path = "plan.md"
+requiredness = "optional"
+
+[workflow.artifacts.carries]
+kind = "event"
+ref = "report"
+
+[[workflow.artifacts]]
+id = "build-log"
+node = "build"
+path = "logs/build.log"
+requiredness = "optional"
+
+[workflow.artifacts.carries]
+kind = "event"
+ref = "report"
+"""
+
+#: Artifacts rows that bind NOTHING: ``path = ""`` is DOOR-LEGAL (R1 —
+#: the non-empty law is prose-only) and a row without the path key at
+#: all; the derivation ignores both -> the face stays ABSENT (Review
+#: Focus 4 at the wire level).
+OBS_NOPATH = """
+[meta]
+version = 2
+id = "nopath-prof"
+stability = "stable"
+
+[workflow]
+version = 2
+
+[[workflow.nodes]]
+id = "plan"
+label = "Plan"
+
+[[workflow.artifacts]]
+id = "empty-path-row"
+node = "plan"
+path = ""
+requiredness = "optional"
+
+[workflow.artifacts.carries]
+kind = "event"
+ref = "report"
+
+[[workflow.artifacts]]
+id = "no-path-row"
+node = "plan"
+requiredness = "optional"
+
+[workflow.artifacts.carries]
+kind = "event"
+ref = "report"
+"""
+
+
+def _phases_run(store, run_id, decls=(), *, ts_w="2026-12-13T00:00:02+00:00"):
+    """A bound run WITH one worker tool_call event (the declaration's
+    attach point) + the given (event_id, path) decl rows. Returns the
+    tool_call event so tests can reference its event_id."""
+    ev = _ev(run_id, 2, "tool_call",
+             {"name": "write_file", "args_excerpt": "{\"path\": ...}"},
+             ts=ts_w, worker_id="w")
+    _ingest(store, [
+        _ev(run_id, 0, "run_started", {"title": f"{run_id} t5obs"}),
+        _ev(run_id, 1, "worker_spawned", {"goal_excerpt": "g"},
+            worker_id="w"),
+        ev,
+        _ev(run_id, 3, "worker_status", {"status": "done"},
+            worker_id="w"),
+        _ev(run_id, 4, "run_status", {"status": "done"}),
+    ])
+    _bind(store, run_id, "obs-prof")
+    for event_id, path in decls:
+        store.add_artifact_decl(event_id, run_id, path)
+    return ev
+
+
+def test_phases_face_rides_when_the_bound_profile_declares_paths(store):
+    """(a) the positive pin: a run bound to a profile WITH artifacts
+    rows carrying a path + a decl row whose path equals the declared
+    path verbatim -> ``steps.phases`` PRESENT, Task-4 shape: one row
+    per declared node IN DECLARATION order; the lit node ``observed``
+    with the joined instance fields (event_id/seq/ts/worker_id/path)
+    + span; the unlit node ``unobserved`` (display state, never a
+    failure claim) with span None + empty instances."""
+    _declare(OBS_PROBE, "obs.toml")
+    ev = _phases_run(store, "r-ph")             # seed decls AFTER: the
+    # decl row's event_id must BE the run's event (the matcher joins by
+    # event_id — an unknown id is an orphan, ignored)
+    store.add_artifact_decl(ev["event_id"], "r-ph", "plan.md")
+    d = run_detail(store, "r-ph")
+    assert "phases" in d["steps"]
+    phases = d["steps"]["phases"]
+    assert [p["phase"] for p in phases] == ["plan", "build"]
+    plan, build = phases
+    assert plan["status"] == "observed"
+    assert plan["span"] == {"start": "2026-12-13T00:00:02+00:00",
+                            "end": "2026-12-13T00:00:02+00:00"}
+    assert plan["instances"] == [
+        {"event_id": ev["event_id"], "seq": 2,
+         "ts": "2026-12-13T00:00:02+00:00", "worker_id": "w",
+         "path": "plan.md"}]
+    assert build["status"] == "unobserved"
+    assert build["span"] is None
+    assert build["instances"] == []
+
+
+def test_phases_absent_when_no_artifact_row_carries_a_path(store):
+    """(b) Review Focus 4 at the wire level: the bound profile declares
+    NO artifacts row with a non-empty path (PROBE_A: nodes only;
+    OBS_NOPATH: path="" door-legal + a path-less row) -> ``steps``
+    carries NO ``phases`` key — ABSENT, never an all-unobserved
+    carrier (the absence law)."""
+    _declare(PROBE_A, "aaa.toml")               # nodes only, no artifacts
+    _mk_run(store, "r-np1")
+    _bind(store, "r-np1", "aaa-prof")
+    d = run_detail(store, "r-np1")
+    assert "graph" in d["steps"]                # the graph face rides
+    assert "phases" not in d["steps"]           # the phases face: ABSENT
+    _declare(OBS_NOPATH, "nopath.toml")         # empty/absent paths only
+    _mk_run(store, "r-np2")
+    _bind(store, "r-np2", "nopath-prof")
+    d2 = run_detail(store, "r-np2")
+    assert "phases" not in d2["steps"]          # never an all-unobserved carrier
+
+
+def test_unbound_run_carries_no_phases(store):
+    """(c) an UNBOUND run -> no phases — even WITH a path-declaring
+    declaration on disk AND decl rows stored for the run (the binding
+    gate: no run_profile_bind -> no declared faces, ever)."""
+    _declare(OBS_PROBE, "obs.toml")
+    _mk_run(store, "r-up")
+    store.add_artifact_decl("EVT-UP-1", "r-up", "plan.md")
+    d = run_detail(store, "r-up")
+    assert "steps" not in d
+    assert "phases" not in d.get("steps", {})
+    assert "profile_id" not in d
+
+
+def test_bound_but_unresolved_run_carries_no_phases(store):
+    """The unresolved-binding edge (the run-level ghost law, phases
+    half): a binding to an id NO on-disk declaration matches ->
+    ``profile_id`` rides (the binding is a fact), the declared faces —
+    phases included — stay absent (None==NOT-DECLARED)."""
+    _declare(OBS_PROBE, "obs.toml")
+    _mk_run(store, "r-gh")
+    _bind(store, "r-gh", "ghost-prof")
+    d = run_detail(store, "r-gh")
+    assert d["profile_id"] == "ghost-prof"
+    assert "steps" not in d
+    assert "phases" not in d.get("steps", {})
+
+
+def test_phases_present_all_unobserved_when_the_run_declared_nothing(store):
+    """The absence-law CONTRAST pin: the bound profile DOES declare
+    paths, but the run stored ZERO decl rows -> the face is PRESENT
+    with every node ``unobserved`` (display state — the source declared
+    the workflow, the run just never wrote the artifacts). Absence
+    lives at the DECLARATION (no path-bound row), never at zero
+    instances."""
+    _declare(OBS_PROBE, "obs.toml")
+    _phases_run(store, "r-du")                  # decls=() — nothing stored
+    d = run_detail(store, "r-du")
+    phases = d["steps"]["phases"]
+    assert [p["phase"] for p in phases] == ["plan", "build"]
+    for p in phases:
+        assert p["status"] == "unobserved"
+        assert p["span"] is None
+        assert p["instances"] == []
+
+
+def test_near_miss_path_never_lights_the_node(store):
+    """Review Focus 3 at the wire level (costume): a decl row whose
+    path differs from the declared path by CASE (``Plan.MD`` vs
+    ``plan.md``) -> the node stays ``unobserved`` — verbatim equality
+    rides through the assembly (no normalization anywhere)."""
+    _declare(OBS_PROBE, "obs.toml")
+    ev = _phases_run(store, "r-nm", decls=[])
+    store.add_artifact_decl(ev["event_id"], "r-nm", "Plan.MD")
+    d = run_detail(store, "r-nm")
+    plan = d["steps"]["phases"][0]
+    assert plan["status"] == "unobserved"
+    assert plan["instances"] == []
+
+
+def test_list_face_never_carries_phases(store):
+    """phases ride DETAIL only: the list face (list_runs_page) is
+    UNCHANGED — the summary row never carries a phases key (the brief:
+    list face untouched)."""
+    _declare(OBS_PROBE, "obs.toml")
+    _phases_run(store, "r-lf", decls=[])
+    item, = list_runs_page(store)["items"]
+    assert item["run_id"] == "r-lf"
+    assert "phases" not in item
+    assert "steps" not in item
+
+
+def test_phases_detail_validates_against_the_contract(store):
+    """The wire == the contract: a phases-carrying run_detail validates
+    against the AMENDED RunDetail schema (the phases property is
+    OPTIONAL — the absence law; the required list is UNTOUCHED)."""
+    import jsonschema
+    import yaml
+    contract = (Path(__file__).resolve().parents[1]
+                / "contracts" / "argus.openapi.yaml")
+    doc = yaml.safe_load(contract.read_text(encoding="utf-8"))
+    _declare(OBS_PROBE, "obs.toml")
+    ev = _phases_run(store, "r-vd")
+    store.add_artifact_decl(ev["event_id"], "r-vd", "plan.md")
+    d = run_detail(store, "r-vd")
+    schema = {"$ref": "#/components/schemas/RunDetail",
+              "components": doc["components"]}
+    jsonschema.Draft202012Validator(schema).validate(d)

@@ -40,6 +40,7 @@ from datetime import datetime, timedelta, timezone
 from types import MappingProxyType
 
 from .. import tasks as _tasks
+from .observation import derive_phases
 from .profile_files import load_profile_file, profiles_dir
 from .storage import Store
 
@@ -620,7 +621,10 @@ def run_detail(store: Store, run_id: str) -> dict:
     filtered). The new-direction wire after the 12/12 full-cut: run facts (title/started/
     stages/status) + the tasks projection (argus/tasks.py, fact-gated) +
     the DECLARED profile faces (profile_meta + steps.graph +
-    steps.reserved_groups) of the run's OWN BOUND profile — v0.0.12
+    steps.reserved_groups + steps.phases — the observation-face blade,
+    Task 5: the query-time matcher's face, riding ONLY when the bound
+    profile declares artifacts rows with a path; else ABSENT — the
+    absence law) of the run's OWN BOUND profile — v0.0.12
     (run-carries-a-profile, Task 4): the binding is per-run
     (store.profile_bound_for), the bound id resolved against the
     on-disk TOML declarations; NO global fallback. The
@@ -665,6 +669,28 @@ def run_detail(store: Store, run_id: str) -> dict:
     reserved = _reserved_groups(prof)
     if reserved is not None:
         detail.setdefault("steps", {})["reserved_groups"] = reserved
+    # observation-face blade (Task 5, owner-signed): the `steps.phases`
+    # face — the query-time matcher (derive_phases) over the bound
+    # declaration's artifacts rows (the verbatim `path` bindings) x the
+    # run's STORED artifact declarations (artifact_decls_for_run — no
+    # ORDER BY; the matcher sorts by seq) x the run's canonical events.
+    # The matcher OWNS the absence law (None iff NO artifact row carries
+    # a non-empty path — Review Focus 4): the key rides ONLY when the
+    # bound profile DECLARES artifacts with a path, else it stays
+    # ABSENT (never an all-unobserved carrier). Zero stored decl rows
+    # is NOT absence: the face rides with every node `unobserved` (the
+    # display state). UNBOUND/UNRESOLVED (prof None) -> no declared
+    # paths -> the key never assembles. List face untouched — phases
+    # ride DETAIL only.
+    if prof is not None:
+        wf = prof.workflow
+        phases = derive_phases(
+            [row["id"] for row in wf.nodes] if wf is not None else [],
+            wf.artifacts if wf is not None else (),
+            store.artifact_decls_for_run(run_id),
+            f["events"])
+        if phases is not None:
+            detail.setdefault("steps", {})["phases"] = phases
     return detail
 
 
