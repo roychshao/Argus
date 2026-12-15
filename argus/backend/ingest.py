@@ -172,6 +172,60 @@ def ingest_events(store: Store, batch: dict, *,
                               "origin=live requires every raw_ref to name the "
                               "'live' dataset (storage-policy §2, ruling R-H)")
 
+    # ------------------------------------------------- artifact declarations
+    # Task 6 (live arm): the ONE additive optional request key — the
+    # observation layer's claims {event_id, path}, extracted collector-
+    # side from FULL hook args (the client agent pays zero load; the
+    # canonical events are untouched — the key rides request-side only,
+    # byte-identical). DOOR STRICTNESS: every event_id MUST exist in
+    # this batch (post-leniency, the resolved ids above) or ALREADY be
+    # stored — else 400 invalid-request for the WHOLE batch, zero
+    # writes. run_id comes FROM the event (batch or storage), never the
+    # wire; the path is VERBATIM (no normalization).
+    decls_raw = batch.get("artifact_declarations")
+    decls: list[tuple[str, str, str]] = []  # (event_id, run_id, path)
+    if decls_raw is not None:
+        if not isinstance(decls_raw, list):
+            return 400, _envelope("invalid-request",
+                                  "artifact_declarations must be an array "
+                                  "of {event_id, path} objects")
+        batch_ids = {ev["event_id"] for _, ev in prepared}
+        dprobs: list[str] = []
+        for i, d in enumerate(decls_raw):
+            if not isinstance(d, dict):
+                dprobs.append(f"artifact_declarations[{i}]: must be an object")
+                continue
+            eid, path = d.get("event_id"), d.get("path")
+            if not isinstance(eid, str) or not eid:
+                dprobs.append(f"artifact_declarations[{i}]: event_id must be "
+                              "a non-empty string")
+                continue
+            if not isinstance(path, str) or not path:
+                dprobs.append(f"artifact_declarations[{i}]: path must be a "
+                              "non-empty string (verbatim — no "
+                              "normalization)")
+                continue
+            if eid in batch_ids:
+                run_id = next(ev["trace"]["run_id"]
+                              for _, ev in prepared
+                              if ev["event_id"] == eid)
+            else:
+                stored = store.get_canonical(eid)
+                if stored is None:
+                    dprobs.append(
+                        f"artifact_declarations[{i}]: event_id {eid!r} "
+                        "exists neither in this batch nor in storage "
+                        "(door strictness — the claim must name a real "
+                        "event)")
+                    continue
+                run_id = stored["trace"]["run_id"]
+            decls.append((eid, run_id, path))
+        if dprobs:
+            return 400, _envelope(
+                "invalid-request",
+                "artifact_declarations invalid; nothing was stored",
+                {"errors": dprobs[:10], "count": len(dprobs)})
+
     # ---------------------------------------------------------------- write
     results: list[dict] = []
     referenced: set[str] = set()
@@ -217,6 +271,13 @@ def ingest_events(store: Store, batch: dict, *,
                         store.record_worker_binding(wid, pid)
                     else:
                         store.record_profile_binding(ev["trace"]["run_id"], pid)
+    # Task 6: the observation-layer declarations — stored AFTER the
+    # canonical events (the claim references an event that now exists),
+    # via Task 2's INSERT OR IGNORE helper (idempotent by construction).
+    # The canonical events above are untouched: byte-identical with or
+    # without the key.
+    for eid, run_id, path in decls:
+        store.add_artifact_decl(eid, run_id, path)
     for ref in sorted(set(twins_by_ref) - referenced):   # zero-event receipts
         store.write_raw(twins_by_ref[ref])               # (system rows etc.)
     return 200, {"results": results}

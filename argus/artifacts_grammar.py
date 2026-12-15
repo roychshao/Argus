@@ -5,8 +5,8 @@ resurrected from a4b66ec lineage, amended 12/15 (observation-face design REV2).
 Mirrors argus/steps.py discipline: a PURE module — stdlib only, zero I/O,
 zero imports from normalizer/collector/backend modules. It is the single
 truth source for "which tool args declare a file artifact", shared verbatim
-by both arms (``argus/backend/normalizers/hermes.py`` historical fan-out and
-``collector/mapper.py`` live fan-out), so the artifact multiset is
+by the live fan-out (``collector/hermes/mapper.py``; the historical
+``normalizers/hermes.py`` fan-out is CUT), so the artifact multiset is
 arm-identical by construction (design §3.1, Review Focus 5).
 
 Honesty rules baked into the table (design §2 Anti-goals — 不抽不猜):

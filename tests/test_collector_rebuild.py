@@ -58,6 +58,18 @@ def test_uuidv7_is_monotonic_and_wellformed():
     assert ids == sorted(ids)  # lexicographic monotonic within the process
 
 
+# ------------------------------------------------------- vendored vocabulary
+def test_vendored_artifact_vocab_table_matches_argus():
+    # SYNC pin (Task 6 drift guard): the collector's VENDORED vocabulary
+    # TABLE must stay == argus.artifacts_grammar.ARTIFACT_TOOLS. The
+    # plugin is STANDALONE by law (no ``argus`` import at runtime — the
+    # vocabulary is vendored in artifact_vocab.py, same convention as
+    # u7.py), so the two copies are pinned equal HERE, in the tests.
+    from argus.artifacts_grammar import ARTIFACT_TOOLS as SOURCE
+    from collector.hermes.artifact_vocab import ARTIFACT_TOOLS as VENDORED
+    assert VENDORED == SOURCE
+
+
 # ---------------------------------------------------------- session lifecycle
 def test_run_started_carries_the_cached_model(tmp_path):
     # on_session_start no longer emits; the declaring import stamps run_started

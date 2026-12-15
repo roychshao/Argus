@@ -96,17 +96,25 @@ class Collector:
             self._pending.clear()
         if not events:
             return {"posted": 0, "failed": False, "dropped": 0}
+        # Task 6 (live arm): the mapper's buffered artifact declarations
+        # ride the POST body (the ONE additive optional request key).
+        # A declaration rides ONLY the chunk containing its event_id —
+        # the door's strictness law (unknown event_id -> 400 whole
+        # batch) can never be tripped by a 413 split. Re-queued events
+        # lose their declarations (honest best-effort; the transcript
+        # backfill is the retroactive safety net).
+        decls = self.mapper.declarations_drain()
         retry_buf = []
         posted = 0
         for chunk in self._chunks(events):
-            status, _body = self._post(chunk)
+            status, _body = self._post(chunk, decls)
             if status == 200:
                 posted += len(chunk)
                 self._fail_streak = 0
             elif status == 413 and len(chunk) > 1:
                 mid = len(chunk) // 2
                 for sub in (chunk[:mid], chunk[mid:]):
-                    s, _ = self._post(sub)
+                    s, _ = self._post(sub, decls)
                     if s == 200:
                         posted += len(sub)
                     else:
@@ -159,8 +167,18 @@ class Collector:
         return {"pending": len(self._pending), "posted": self._posted,
                 "dropped": self._dropped, "fail_streak": self._fail_streak}
 
-    def _post(self, events):
-        body = json.dumps({"events": events, "origin": "live"}).encode("utf-8")
+    def _post(self, events, decls=()):
+        body_obj = {"events": events, "origin": "live"}
+        # Task 6: the additive optional key — ABSENT when nothing
+        # declares (request-side absence law; the body shape stays
+        # {events, origin}). Only declarations whose event_id is IN this
+        # chunk ride (door strictness: the id must exist in the batch or
+        # already be stored).
+        ids = {e.get("event_id") for e in events if isinstance(e, dict)}
+        ride = [d for d in decls if d.get("event_id") in ids]
+        if ride:
+            body_obj["artifact_declarations"] = ride
+        body = json.dumps(body_obj).encode("utf-8")
         req = urllib.request.Request(
             f"{self.base_url}/ingest", data=body, method="POST",
             headers={"Content-Type": "application/json"})

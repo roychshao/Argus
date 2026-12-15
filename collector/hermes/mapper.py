@@ -1,6 +1,7 @@
 """Hermes observer hooks -> Argus CanonicalEvent mapper (minimal rebuild).
 
-STANDALONE: no ``argus`` import (event-id minter vendored in u7.py), the
+STANDALONE: no ``argus`` import (event-id minter vendored in u7.py;
+artifact vocabulary vendored in artifact_vocab.py), the
 status/end-reason/fail-marker tables INLINED (they came from the deleted
 ``argus.runtimes.hermes`` via runtimes_registry), artifacts/tier/skeleton
 fan-outs CUT. Produces contract-shaped dicts the /ingest door validates.
@@ -13,7 +14,7 @@ Mapping (hook kwargs per docs/developer-guide/observer-hooks):
 | on_session_end                | run_status (status NEVER defaulted done) |
 | on_session_reset              | FK link only, no event                   |
 | post_llm_call                 | message(user) + message(assistant)       |
-| pre_tool_call                 | tool_call {name, args_excerpt(200)}; + profile_bound {profile_id} when the args parse as `argus import-profile <file>` (Task 5, read via tomllib) |
+| pre_tool_call                 | tool_call {name, args_excerpt(200)}; + profile_bound {profile_id} when the args parse as `argus import-profile <file>` (Task 5, read via tomllib); FULL args -> artifact declarations buffered (Task 6) |
 | post_tool_call                | tool_result {name, ok, text_excerpt(400)}|
 | subagent_start                | worker_spawned {goal_excerpt(500)}       |
 | subagent_stop                 | worker_status {status}                   |
@@ -29,6 +30,7 @@ import threading
 import tomllib
 from datetime import datetime, timezone
 
+from .artifact_vocab import artifact_candidates
 from .u7 import new_event_id
 
 # ---- inlined status vocabulary (was argus.runtimes.hermes._mapping) --------
@@ -122,6 +124,8 @@ class CollectorMapper:
         #   on `import-profile`. Child: inherited from the parent's current run
         #   at spawn time (the spawn-time pin). Absent = undeclared -> drop.
         self._start_info: dict = {}  # session -> {title, model} cached at start
+        self._decls: list = []       # Task 6: buffered {event_id, path}
+        #   artifact declarations (drained by the pump onto the wire)
         self._lock = threading.Lock()
 
     def run_id_for(self, session_id: str):
@@ -197,14 +201,17 @@ class CollectorMapper:
         if pid is not None and not self.is_child(sid):
             self._current_run[sid] = new_event_id()
             info = self._start_info.get(sid, {})
+            started = self._event("run_started", "pre_tool_call", sid, kw,
+                                  payload={"title": info.get("title"),
+                                           "model": info.get("model")})
+            tc = self._event("tool_call", "pre_tool_call", sid, kw,
+                             payload={"name": name,
+                                      "args_excerpt": _excerpt(args, _ARGS_EXCERPT_LEN)
+                                      if args else None})
+            self._buffer_decls(name, kw.get("args"), tc)
             return [
-                self._event("run_started", "pre_tool_call", sid, kw,
-                            payload={"title": info.get("title"),
-                                     "model": info.get("model")}),
-                self._event("tool_call", "pre_tool_call", sid, kw,
-                            payload={"name": name,
-                                     "args_excerpt": _excerpt(args, _ARGS_EXCERPT_LEN)
-                                     if args else None}),
+                started,
+                tc,
                 self._event("profile_bound", "pre_tool_call", sid, kw,
                             payload={"profile_id": pid}),
             ]
@@ -215,10 +222,40 @@ class CollectorMapper:
                            payload={"name": name,
                                     "args_excerpt": _excerpt(args, _ARGS_EXCERPT_LEN)
                                     if args else None})]
+        self._buffer_decls(name, kw.get("args"), out[0])
         if pid is not None:
             out.append(self._event("profile_bound", "pre_tool_call", sid, kw,
                                    payload={"profile_id": pid}))
         return out
+
+    def _buffer_decls(self, name, args, tool_call_event):
+        """Task 6 (live arm): buffer the artifact declarations the FULL
+        hook args carry — the collector IS the observation layer (the
+        client agent pays ZERO load: the args are the hook kwargs it
+        already sent; extraction is derivation, not a duty-shift). A
+        declaration rides the MINTED tool_call event_id; when the event
+        DROPPED (no declared run) there is no event_id to attach ->
+        buffer NOTHING (the door's strictness law: a declaration must
+        name an event that exists). Vocabulary: the VENDORED table
+        (artifact_vocab) — read-class/terminal/execute_code declare
+        NOTHING (不抽不猜). Called under map_hook's lock — never
+        re-acquires."""
+        if tool_call_event is None:
+            return
+        event_id = tool_call_event["event_id"]
+        for cand in artifact_candidates(name, args):
+            self._decls.append({"event_id": event_id,
+                                "path": cand["path"]})
+
+    def declarations_drain(self) -> list[dict]:
+        """Pop the buffered declarations {event_id, path} — lock-protected
+        like the seq counters (called from the pump thread; map_hook's
+        lock is NOT held here). Empty list = nothing buffered (honest
+        absence — the source never said)."""
+        with self._lock:
+            out = self._decls
+            self._decls = []
+            return out
 
     def _profile_bound_from_args(self, args) -> str | None:
         """Detect an import-profile invocation in the args string and read
