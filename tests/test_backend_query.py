@@ -436,3 +436,66 @@ def test_worker_bound_but_unresolved_keeps_the_binding_fact(store):
     worker = _worker_of(d, "w")
     assert worker["profile_id"] == "ghost-prof"     # the binding fact
     assert "inner_meta" not in worker                # no declaration
+
+
+#: A declaration WITHOUT the display_name slot — the fallback must
+#: stay silent (absence law: the source never said -> None).
+PROBE_PLAIN = """
+[meta]
+version = 2
+id = "plain-prof"
+stability = "stable"
+
+[workflow]
+version = 2
+
+[[workflow.nodes]]
+id = "work"
+label = "Work"
+"""
+
+
+def _mk_run_no_title(store, run_id, *,
+                     ts="2026-12-13T00:00:00+00:00",
+                     end_ts="2026-12-13T00:00:05+00:00"):
+    """A run whose run_started carries NO title — the hermes one-shot
+    face: the session hook gives no title, the payload stays empty."""
+    _ingest(store, [
+        _ev(run_id, 0, "run_started", {}, ts=ts),
+        _ev(run_id, 1, "run_status", {"status": "done"}, ts=end_ts),
+    ])
+
+
+def test_title_falls_back_to_bound_display_name(store):
+    """Knife fix (Roy 12/15, dashboard-confusion #1 — runs all showed
+    "Untitled"): a run the runtime never titled falls back to its bound
+    profile's DECLARED display_name — the SAME run_profile_bind ->
+    declaration join get_run_project uses. Declared prose is a fact the
+    source said; the fallback fabricates nothing."""
+    _declare(PROBE_A, "aaa.toml")               # display_name = "AAA"
+    _mk_run_no_title(store, "r-tfb")
+    _bind(store, "r-tfb", "aaa-prof")
+    d = run_detail(store, "r-tfb")
+    assert d["title"] == "AAA"
+
+
+def test_event_title_still_wins_over_the_fallback(store):
+    """The runtime's OWN title (when it emits one) keeps priority —
+    the fallback only fills the None face."""
+    _declare(PROBE_A, "aaa.toml")
+    _mk_run(store, "r-tfw", title="runtime said it")
+    _bind(store, "r-tfw", "aaa-prof")
+    d = run_detail(store, "r-tfw")
+    assert d["title"] == "runtime said it"
+
+
+def test_title_fallback_never_fabricates(store):
+    """Absence law: an unbound run, and a bound declaration WITHOUT the
+    display_name slot -> title stays None (the web shows its honest
+    "Untitled"; nothing is invented)."""
+    _mk_run_no_title(store, "r-unbound-nt")     # no binding at all
+    assert run_detail(store, "r-unbound-nt")["title"] is None
+    _declare(PROBE_PLAIN, "plain.toml")         # no display_name slot
+    _mk_run_no_title(store, "r-plain")
+    _bind(store, "r-plain", "plain-prof")
+    assert run_detail(store, "r-plain")["title"] is None

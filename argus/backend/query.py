@@ -177,10 +177,20 @@ def _facts(store: Store, run_id: str) -> dict:
     """The single per-run computation both projections read from — the
     pure-fact face after the 12/12 full-cut: events/title/started/stages/status. The
     interpretation-record face (methodology/recognition/dev_activity) is
-    CUT — no identification rides the wire anymore."""
+    CUT — no identification rides the wire anymore. `title` rides the
+    runtime's own when it emits one, else the bound profile's DECLARED
+    display_name (the _declared_project join discipline — declared
+    prose, never fabricated)."""
     events = _run_events(store, run_id)
     started_ev = next((e for e in events if e["kind"] == "run_started"), None)
     title = started_ev["payload"].get("title") if started_ev else None
+    if title is None:
+        # Roy 12/15 dashboard-confusion knife (#1 "runs all untitled"):
+        # the runtime may emit NO session title (hermes one-shots don't)
+        # -> fall back to the bound profile's DECLARED display_name —
+        # the same run_profile_bind -> declaration join get_run_project
+        # uses. Unbound / undeclared -> stays None (absence law).
+        title = _declared_display_name(store.profile_bound_for(run_id))
     started = started_ev["occurred_at"] if started_ev else (
         events[0]["occurred_at"] if events else None)
     groups = _worker_groups(events)
@@ -278,6 +288,18 @@ def _declared_project(pid: str | None) -> str | None:
         return None
     prof = next((p for p in _declared_profiles() if p.meta.id == pid), None)
     return prof.meta.project if prof is not None else None
+
+
+def _declared_display_name(pid: str | None) -> str | None:
+    """Resolve a bound profile id against the on-disk declarations and
+    return its DECLARED display_name (the optional meta prose slot —
+    the SAME join discipline as _declared_project). None == unbound /
+    no matching declaration / declaration without the slot (the absence
+    law: nothing is fabricated)."""
+    if pid is None:
+        return None
+    prof = next((p for p in _declared_profiles() if p.meta.id == pid), None)
+    return prof.meta.display_name if prof is not None else None
 
 
 def get_run_project(store: Store, run_id: str) -> str | None:
