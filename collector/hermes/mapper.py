@@ -64,6 +64,14 @@ _IMPORT_PROFILE_RE = re.compile(
     r"|argus)"
     r"\s+([^\s\"']+\.toml)")
 
+# ---- Task 1 (progress-markers): the mark-phase convention command ----------
+# The client emits "argus mark-phase <check-id>" at each phase boundary (a
+# convention tool-call; the binary need NOT exist — the collector matches the
+# STRING, exactly like Task 3's _args_hit word-boundary semantics). The check
+# id is NOT validated against the bound profile's checks — the collector stays
+# dumb; the backend drops unknowns.
+_MARK_PHASE_RE = re.compile(r"\bmark-phase\s+([a-z][a-z0-9-]{0,63})\b")
+
 # ---- caps (mirrored from the deleted normalizers/hermes.py) ---------------
 _MESSAGE_TEXT_CAP = 2000
 _TOOL_RESULT_CAP = 400
@@ -352,6 +360,20 @@ class CollectorMapper:
                                      "stage_name": check["id"]})
                         if marker is not None:
                             out.append(marker)
+                # Task 1 (progress-markers): the mark-phase convention command
+                # — "mark-phase <check-id>" anywhere in the args string, with
+                # the host's typed status "ok" — emits the SAME stage_marker
+                # shape (frozen wire: kind gate, name = the check id). The id
+                # is NOT validated against _run_checks (backend drops unknowns);
+                # an undeclared run drops via _event (iron law), as Task 3.
+                m = _MARK_PHASE_RE.search(args)
+                if m is not None:
+                    marker = self._event(
+                        "stage_marker", "post_tool_call", sid, kw,
+                        payload={"stage_kind": "gate",
+                                 "stage_name": m.group(1)})
+                    if marker is not None:
+                        out.append(marker)
         return out
 
     # ------------------------------------------------------ subagent face

@@ -141,3 +141,75 @@ def test_multi_word_phrase_needs_exact_word_order(tmp_path):
     evs = m.map_hook("post_tool_call", session_id="s", tool_name="terminal",
                      status="ok", args="npm test")
     assert [e["payload"]["stage_name"] for e in _markers(evs)] == ["node-pkg"]
+
+
+# ---- Task 1 (progress-markers): the mark-phase convention command ----------
+
+_MARK_PHASE_PROFILE = '''\
+[meta]
+id = "prof-mark-phase"
+name = "P"
+
+[[workflow.checks]]
+id = "suite-green"
+statement = "Full suite green"
+match = ["pytest"]
+'''
+
+
+def _suite_green_declared(tmp_path, sid="s"):
+    """A mapper with a run DECLARED on `sid` whose bound profile carries a
+    `suite-green` check (the mark-phase convention target). Mirrors
+    `_declared`'s fixture shape."""
+    p = tmp_path / "mark_phase.toml"
+    p.write_text(_MARK_PHASE_PROFILE)
+    m = CollectorMapper(CollectorConfig())
+    m.map_hook("on_session_start", session_id=sid, model="gpt")
+    m.map_hook("pre_tool_call", session_id=sid, tool_name="terminal",
+                args=f"argus import-profile {p}")
+    return m
+
+
+def test_mark_phase_ok_emits_gate_marker(tmp_path):
+    # tool-call args command "argus mark-phase suite-green", status "ok"
+    # -> exactly one stage_marker {stage_kind:"gate", stage_name:"suite-green"}
+    m = _suite_green_declared(tmp_path)
+    evs = m.map_hook("post_tool_call", session_id="s", tool_name="terminal",
+                     status="ok", args="argus mark-phase suite-green")
+    marks = _markers(evs)
+    assert len(marks) == 1
+    mark = marks[0]
+    assert mark["payload"] == {"stage_kind": "gate",
+                               "stage_name": "suite-green"}
+    # the wire contract accepts it (same shape Task 3 emits — ruling 4a)
+    CanonicalEvent.from_dict(mark)
+    assert mark["source"]["raw_ref"].startswith("raw://live/")
+
+
+def test_mark_phase_prose_does_not_emit(tmp_path):
+    # args mention the literal "mark-phase" as ordinary prose — NOT followed
+    # by a lowercase check-id word (a colon follows, then the description)
+    # -> no stage_marker.
+    m = _suite_green_declared(tmp_path)
+    evs = m.map_hook("post_tool_call", session_id="s", tool_name="terminal",
+                     status="ok",
+                     args="the handbook documents mark-phase: a phase-boundary "
+                          "convention (see docs) in full")
+    assert _markers(evs) == []
+
+
+def test_mark_phase_non_ok_status_emits_nothing(tmp_path):
+    # command "argus mark-phase suite-green", status "error" -> no marker.
+    m = _suite_green_declared(tmp_path)
+    evs = m.map_hook("post_tool_call", session_id="s", tool_name="terminal",
+                     status="error", args="argus mark-phase suite-green")
+    assert _markers(evs) == []
+
+
+def test_mark_phase_unbound_run_emits_nothing():
+    # command "argus mark-phase suite-green" but run_id_for(sid) is None
+    # -> every event drops (iron law), marker included.
+    m = CollectorMapper(CollectorConfig())
+    evs = m.map_hook("post_tool_call", session_id="s", tool_name="terminal",
+                     status="ok", args="argus mark-phase suite-green")
+    assert evs == []
