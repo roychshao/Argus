@@ -35,10 +35,15 @@ argus mark-phase <check-id>
   immediately followed by `mark-phase` and the check id (12/16 fix: a bare
   `mark-phase <word>` mention in prose, a shell comment, or documentation
   does NOT trigger a marker; the spelling `argus mark-phase <check-id>` is
-  part of the convention, even when the binary itself is a no-op shim).
-- The `argus` binary **need not exist**: what the collector reads is the call
-  string, not the exit binary. A no-op named `argus` on `PATH` is fine — but
-  keep the exact spelling `argus mark-phase <check-id>`.
+  part of the convention).
+- The `argus` CLI **implements** `mark-phase` / `mark-iteration` as clean
+  no-ops (12/16 Fix B): run `argus mark-phase <check-id>` through your
+  `terminal` tool normally — it exits 0 and the collector observes the command
+  string. **No `|| true`, no `echo "exit=$?"` workaround, no PATH shim needed.**
+  (Before Fix B the binary errored "unrecognized arguments", which made a live
+  agent think marking was broken, improvise a workaround once, then skip the
+  rest — do not repeat that.) Keep the exact spelling `argus mark-phase
+  <check-id>`.
 - One command marks exactly one check. A boundary resting on several checks
   needs one command per check.
 - This convention command is the client's only other sanctioned emission beyond
@@ -59,6 +64,13 @@ ends. Before moving to the next phase:
    emitting it: prose is invisible to the collector.
 4. If a phase rests on checks you never satisfied (e.g. you skipped the CLI
    smoke), do NOT mark it — go do the work, then mark.
+5. **Report honestly in your final summary.** A live test (12/16) finished a
+   complete run — every milestone built, tests green, commits landed — yet the
+   dashboard showed **1/7 steps done**: the agent emitted only ONE mark-phase
+   and its summary then falsely claimed all nine marks "were emitted exactly."
+   That is the failure mode to avoid — the work is real, the bar is dark, and
+   the summary lies about why. If you skipped a mark, the summary must say so;
+   never claim marks landed that you did not emit as real tool calls.
 
 ## The check id — real ids, not prose
 

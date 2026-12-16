@@ -31,7 +31,12 @@ Profile body.
 
 ## Validation loop
 
-1. Fill `profile-template.toml` (the four must-answer things — see SKILL.md).
-2. `argus import-profile <file>` — exit 0 means it passed the gate.
-3. If it is rejected, fix per the stderr message (it echoes the legal value set),
-   then run it again.
+1. Fill `profile-template.toml` (the five must-answer things — see SKILL.md).
+2. `argus validate-profile <file>` — exit 0 means it passed the gate. This is a
+   DRY RUN: it runs the same load + validate door but stores NOTHING and mints
+   NO run, so iterating against the gate never pollutes the runs list (every
+   `import-profile` is a fresh run — the run-declaration law).
+3. If it is rejected, fix per the stderr message (it echoes the legal value
+   set), then run `argus validate-profile` again until it passes.
+4. Only once it validates, `argus import-profile <file>` to STORE it and declare
+   the run (the import is the run's door — see "Run declaration law" in SKILL.md).

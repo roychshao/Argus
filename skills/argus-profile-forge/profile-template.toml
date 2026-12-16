@@ -1,9 +1,10 @@
 # argus-profile-forge skeleton template — minimal legal Profile (meta + workflow).
 #
-# Usage: fill in the four must-answer things (name / purpose / phase split / per-phase
-# "what you will see when done"), then verify with the offline import tool (no HTTP
-# endpoint):
-#   argus import-profile <this-file>          # or .venv/bin/python -m argus.backend.profile_files <this-file>
+# Usage: fill in the five must-answer things (name / purpose / phase split / per-phase
+# "what you will see when done" / artifacts), then verify with the offline validator (no
+# HTTP endpoint, mints no run):
+#   argus validate-profile <this-file>     # dry run: validates WITHOUT storing or minting a run
+#   argus import-profile <this-file>       # store + mint the run — only once it validates
 #
 # Value domains: see the value-domain block in SKILL.md (generated, do not hand-edit).
 # Unspecified discipline: cannot determine → omit the whole key; never empty string /

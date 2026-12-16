@@ -31,21 +31,20 @@ asked:
 **Immediately check**: Does the profiles directory exist?
 
 ```bash
-# Check if ARGUS_DATA is set or default location exists
-ls -d ${ARGUS_DATA:-/root/argus-live-clean}/profiles 2>/dev/null || \
-ls -d /root/argus-live-clean/profiles 2>/dev/null || \
-ls -d ./argus-data/profiles 2>/dev/null
+# Argus is enabled when a profiles/ dir exists at the data home the backend
+# resolves: $ARGUS_DATA/profiles, else the default ./argus-data/profiles.
+ls -d "${ARGUS_DATA:-./argus-data}/profiles" 2>/dev/null
 ```
 
-**If ANY of these succeed** → Argus is enabled → **FORGE A PROFILE NOW**:
+**If this succeeds** → Argus is enabled → **FORGE A PROFILE NOW**:
 
-1. **Write a TOML Profile** that answers the four must-answer things below.
+1. **Write a TOML Profile** that answers the five must-answer things below.
 2. **Import it** with `argus import-profile <file.toml>` (see IMPORT.md).
 3. **Then proceed** with the actual development work.
 
 ### When NOT to trigger
 
-- If the profiles directory does NOT exist in any of the locations above → skip
+- If the profiles directory does NOT exist at the location above → skip
   (Argus is not enabled in this environment).
 - If the task is NOT software development (e.g., pure research, documentation) →
   skip.
@@ -53,13 +52,13 @@ ls -d ./argus-data/profiles 2>/dev/null
 ### Examples
 
 **TRIGGER** (software development task):
-- "开发一个 Python calculator 模块" → CHECK PROFILES DIR → if exists, forge profile
-- "实现一个 REST API" → CHECK PROFILES DIR → if exists, forge profile
-- "修复这个 bug" → CHECK PROFILES DIR → if exists, forge profile
+- "develop a Python calculator module" → CHECK PROFILES DIR → if exists, forge profile
+- "implement a REST API" → CHECK PROFILES DIR → if exists, forge profile
+- "fix this bug" → CHECK PROFILES DIR → if exists, forge profile
 
 **SKIP** (not software development):
-- "写一篇关于 TDD 的文章" → skip
-- "解释这个算法" → skip
+- "write an article about TDD" → skip
+- "explain this algorithm" → skip
 
 **Proceed on your own** — there is no approval step and no "prompt once" gate.
 
@@ -172,6 +171,31 @@ it, `argus import-profile` will reject the profile with:
 ```
 missing required field(s) ['carries']
 ```
+
+### Path form — the collector matches VERBATIM, never normalizes
+
+A stored artifact declaration is the RAW path your file tool (`write_file`,
+`patch`, …) passed in its arguments. The collector does NOT normalize it — no
+working-directory prefix stripping, no case folding, no glob. A node lights
+`observed` only when a declared path equals a stored path BYTE-FOR-BYTE.
+
+So declare each artifact path in EXACTLY the form your file tools reference it,
+and keep ONE form across the whole profile:
+
+- **Relative (recommended, portable):** declare `decisions.md` AND write it with
+  the same relative path — the collector stores the raw relative path and it
+  matches. The profile stays machine-independent.
+- **Absolute (matches too, but machine-specific):** declare the absolute path
+  your tools write. Ties the profile to one checkout.
+- **What NEVER works:** declaring relative while your tools write absolute (or
+  vice versa). Byte-for-byte equality fails, every instance count stays 0, and
+  the node stays dark no matter how much real work landed. A live test (12/16)
+  hit exactly this and every artifact node read unobserved.
+
+`done_when` `artifact:<id>` refs resolve through the SAME verbatim path equality
+— an artifact ref whose declared path never matches a stored path is
+unsatisfiable, so prefer `check:<id>` refs (gate markers) for done-when unless
+your path forms are aligned.
 
 ## Example: TDD workflow with artifacts
 
@@ -365,7 +389,7 @@ workflow.version :: integer minimum=1 :: required
 ## Skeleton
 
 `profile-template.toml` is a minimal legal Profile (meta plus two task phases and
-one sequential edge). Fill in the four must-answer things, then verify it with
+one sequential edge). Fill in the five must-answer things, then verify it with
 `argus import-profile`.
 
 ## Importing
