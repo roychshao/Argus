@@ -176,21 +176,92 @@ def import_profile_file(path, *, data_dir=None) -> Path:
 
 # ------------------------------------------------------------------- CLI ----
 
-def main(argv=None) -> int:
-    """``argus import-profile <file.toml>`` — the offline import tool (run as
-    ``python -m argus.backend.profile_files``). Loads the TOML via the
-    loader, validates through the existing door, stores it at
-    ``$ARGUS_DATA/profiles/<id>.toml``. NO HTTP endpoint (§5.3). Returns 0 on
-    success, 1 on a refusal (malformed/invalid/missing) — the message rides
-    stderr, nothing is stored on refusal.
+def _mark_noop(verb: str, rest: list) -> int:
+    """``mark-phase`` / ``mark-iteration`` — the no-op convention emitters
+    (12/16 review Fix B).
 
-    The ``import-profile`` subcommand is optional: the ``argus`` console script
-    accepts both ``argus import-profile <file>`` (the documented form) and the
-    bare ``argus <file>`` / ``python -m argus.backend.profile_files <file>``.
+    The collector observes the COMMAND STRING (the ``argus <verb> <check-id>``
+    form) off the tool-call hook and mints the marker from it; the binary
+    itself has NOTHING to do. This subcommand exists so ``argus mark-phase
+    <id>`` exits 0 cleanly instead of argparse erroring "unrecognized
+    arguments" — that error made a live-test agent believe marking was broken
+    and improvise ``|| true; echo`` workarounds (and then skip the rest).
+
+    No profile is read, no run minted, no event emitted HERE — the
+    observation is entirely the collector's (the client pays zero load).
+    Returns 0 (the clean exit is the point); 1 only when the check-id is
+    missing (a usage error, not a convention failure).
+    """
+    if not rest or not rest[0] or rest[0].startswith("-"):
+        print(f"argus {verb}: a <check-id> is required "
+              f"(e.g. ``argus {verb} suite-green``)", file=sys.stderr)
+        return 1
+    print(f"argus {verb}: '{rest[0]}' — convention command; the collector "
+          f"observes the command string at the tool-call boundary. Nothing to "
+          f"do locally (no run, no event emitted by the binary).")
+    return 0
+
+
+def _validate_profile(rest: list) -> int:
+    """``validate-profile <file>`` — the dry-run validator (12/16 review F2).
+
+    Runs the SAME load + validate door ``import-profile`` uses, but stores
+    NOTHING and mints NO run. A client agent iterating a Profile against the
+    gate must not pay a run per attempt — the run-declaration law makes every
+    ``import-profile`` a fresh run, so validation-as-import was minting a run
+    per edit (a live test produced 7 runs / 6 empty shells for ONE task).
+
+    Exit 0 valid (prints the resolved id), 1 refusal (the door's message rides
+    stderr — single source, same wording as the import refusal).
+    """
+    ap = argparse.ArgumentParser(
+        prog="argus validate-profile",
+        description="Validate a profile TOML through the import gate "
+                    "(load + validate) WITHOUT storing it or minting a run.")
+    ap.add_argument("file", type=Path,
+                    help="profile .toml file to validate")
+    args = ap.parse_args(rest)
+    try:
+        profile = load_profile_file(args.file)
+    except (OSError, tomllib.TOMLDecodeError, ValueError) as exc:
+        print(f"argus validate-profile: {args.file}: {exc}", file=sys.stderr)
+        return 1
+    print(f"argus validate-profile: {args.file}: valid "
+          f"(id={profile.meta.id}) — not stored, no run minted")
+    return 0
+
+
+def main(argv=None) -> int:
+    """The ``argus`` offline CLI (run as ``python -m
+    argus.backend.profile_files``). Three subcommands, NO HTTP endpoint:
+
+    - ``import-profile <file>`` — load + validate + STORE at
+      ``$ARGUS_DATA/profiles/<id>.toml`` (this DECLARES A RUN; §5.3).
+    - ``validate-profile <file>`` — load + validate, store NOTHING, mint NO
+      run (the dry-run for agent-side iteration; review F2).
+    - ``mark-phase <check-id>`` / ``mark-iteration <check-id>`` — no-op
+      convention emitters; the collector observes the command string, the
+      binary exits 0 cleanly (review Fix B).
+
+    Returns 0 on success, 1 on a refusal (malformed/invalid/missing) — the
+    message rides stderr, nothing is stored on refusal.
+
+    The ``import-profile`` subcommand is optional: the console script accepts
+    both ``argus import-profile <file>`` (the documented form) and the bare
+    ``argus <file>`` / ``python -m argus.backend.profile_files <file>``.
     When the first token is ``import-profile`` it is stripped and the rest is
     parsed as before, so the bare-file path (and the K3 pin test, which calls
-    ``main([file, "--data-dir", ...])``) is unchanged."""
+    ``main([file, "--data-dir", ...])``) is unchanged. The mark/validate
+    subcommands dispatch BEFORE that strip, so a bare file path never
+    collides with them."""
     argv = list(sys.argv[1:] if argv is None else argv)
+    # Review Fix B: the convention emitters are no-ops — dispatch them ahead
+    # of the import path so they never reach the file argparse.
+    if argv and argv[0] in ("mark-phase", "mark-iteration"):
+        return _mark_noop(argv[0], argv[1:])
+    # Review F2: the dry-run validator (no store, no run).
+    if argv and argv[0] == "validate-profile":
+        return _validate_profile(argv[1:])
     if argv and argv[0] == "import-profile":
         argv = argv[1:]
     ap = argparse.ArgumentParser(

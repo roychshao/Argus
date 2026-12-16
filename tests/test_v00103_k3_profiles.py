@@ -348,6 +348,64 @@ def test_main_success_and_refusal_codes(tmp_path, capsys):
     assert (data / "profiles" / "k3-probe.toml").is_file()
 
 
+# ============================== 12/16 review Fix B: mark-phase/mark-iteration ==
+# The convention emitters are NO-OPs: the collector observes the command
+# string off the tool-call hook; the binary exists so `argus mark-phase <id>`
+# exits 0 cleanly instead of argparse erroring "unrecognized arguments" (that
+# error made a live-test agent improvise workarounds and then skip marking).
+# Nothing is stored, no run is minted, no event is emitted by the binary.
+
+def test_mark_phase_is_a_clean_noop(capsys):
+    assert PF.main(["mark-phase", "suite-green"]) == 0
+    out = capsys.readouterr().out
+    assert "suite-green" in out
+    assert "convention command" in out
+
+
+def test_mark_iteration_is_a_clean_noop(capsys):
+    assert PF.main(["mark-iteration", "green-suite"]) == 0
+    out = capsys.readouterr().out
+    assert "green-suite" in out
+    assert "convention command" in out
+
+
+def test_mark_phase_without_check_id_is_a_usage_error(capsys):
+    assert PF.main(["mark-phase"]) == 1
+    assert "check-id" in capsys.readouterr().err
+
+
+# ============================== 12/16 review F2: validate-profile dry-run ==
+# The dry-run validator runs the SAME load + validate door import-profile
+# uses, but stores NOTHING and mints NO run. Agent-side iteration against the
+# gate must not pay a run per edit (the run-declaration law makes every
+# import a fresh run — a live test produced 7 runs / 6 empty shells for ONE
+# task because validation-as-import was the only validation path).
+
+def test_validate_profile_accepts_valid_without_storing(tmp_path, capsys):
+    good = _write(tmp_path, VALID_TOML, name="good.toml")
+    data = tmp_path / "data"
+    # no --data-dir needed: validate never touches the store
+    assert PF.main(["validate-profile", str(good)]) == 0
+    out = capsys.readouterr().out
+    assert "valid" in out
+    assert "k3-probe" in out
+    assert "no run minted" in out
+    # NOT stored — the data dir was never created (vs import-profile which
+    # creates it); validation is side-effect free
+    assert not (data / "profiles").exists()
+
+
+def test_validate_profile_refuses_invalid_without_storing(tmp_path, capsys):
+    bad = VALID_TOML.replace('stability = "stable"', 'stability = "beta"')
+    badp = _write(tmp_path, bad, name="bad.toml")
+    data = tmp_path / "data"
+    assert PF.main(["validate-profile", str(badp)]) == 1
+    err = capsys.readouterr().err
+    assert "validate-profile" in err
+    assert "stability" in err
+    assert not (data / "profiles").exists()
+
+
 def test_profiles_dir_honours_argus_data(tmp_path, monkeypatch):
     monkeypatch.setenv("ARGUS_DATA", str(tmp_path / "envdata"))
     assert PF.profiles_dir() == tmp_path / "envdata" / "profiles"
