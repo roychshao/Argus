@@ -1,6 +1,6 @@
 ---
 name: argus-progress-mark
-description: Auto-triggers at each phase boundary of an Argus-bound run — advance the progress bar by emitting the mark-phase convention command for each check the finished node's done_when rests on.
+description: Use at each phase boundary of an Argus-bound development run. Typical triggers include completing a RED phase (tests written and failing), completing a GREEN phase (implementation passing tests), or completing any workflow phase. Emits argus mark-phase commands to advance the progress bar.
 ---
 
 # argus-progress-mark — Advancing the Progress Bar (client-agent side)
@@ -30,17 +30,35 @@ phase names.
 argus mark-phase <check-id>
 ```
 
-- Run it through your `terminal` tool at the boundary. The collector turns a
-  tool call whose command string contains `mark-phase` followed by a check id —
-  and that ended `ok` — into a stage marker, the exact event a satisfied check
-  needs.
-- The `argus` binary **need not exist**: the collector matches the command
-  *string*. A no-op is fine; what the collector reads is the call, not the
-  exit status.
+- Run it through your `terminal` tool at the boundary. The collector matches
+  the **literal command form** — the command string must contain `argus`
+  immediately followed by `mark-phase` and the check id (12/16 fix: a bare
+  `mark-phase <word>` mention in prose, a shell comment, or documentation
+  does NOT trigger a marker; the spelling `argus mark-phase <check-id>` is
+  part of the convention, even when the binary itself is a no-op shim).
+- The `argus` binary **need not exist**: what the collector reads is the call
+  string, not the exit binary. A no-op named `argus` on `PATH` is fine — but
+  keep the exact spelling `argus mark-phase <check-id>`.
 - One command marks exactly one check. A boundary resting on several checks
   needs one command per check.
 - This convention command is the client's only other sanctioned emission beyond
   writing and importing the Profile — never emit other execution events.
+
+## Emission discipline — every phase, no exceptions
+
+The bar only lights up for checks you actually marked. **The first phase
+(e.g. brainstorm/decisions) and the last phase (verify) count exactly as much
+as the middle ones** — runs in the wild have gone dark on their first and last
+node because the agent marked the middle phases and quietly skipped both
+ends. Before moving to the next phase:
+
+1. Name the phase you just finished.
+2. Re-read that node's `done_when` list.
+3. Emit one `argus mark-phase <check-id>` per check — as real tool calls,
+   spelled exactly. Never "mention" the convention in prose instead of
+   emitting it: prose is invisible to the collector.
+4. If a phase rests on checks you never satisfied (e.g. you skipped the CLI
+   smoke), do NOT mark it — go do the work, then mark.
 
 ## The check id — real ids, not prose
 
@@ -75,7 +93,73 @@ Negative — generic prose, or an id invented for the moment:
 - `argus mark-phase phase-2-ok` — a hardcoded phase position, not a check; it
   breaks the node-agnostic contract and names no declared check.
 
-## Never marked, never lit
+## Fix loops — when NOT to mark
+
+A **fix loop** happens when you're stuck trying to reach a phase boundary:
+- You write a test (RED), see it fail, try to implement, but it still fails.
+- You fix the implementation, run tests again, still fails.
+- You fix again, run again, finally passes → **now** you've reached GREEN.
+
+**In a fix loop, do NOT emit `mark-phase` at each iteration.** Only emit it when
+the phase boundary is **truly reached**:
+
+- **RED phase**: mark only after you've written the test AND observed it fail for
+  the **right reason** (feature missing, not a typo or setup error).
+- **GREEN phase**: mark only after the test suite **passes** — not at each failed
+  attempt, not when you "think it should work now", but when you've **witnessed
+  the green run**.
+
+**Example fix loop** (trying to reach GREEN):
+```
+1. Write test → RED (correct failure)
+2. Implement → run tests → FAILS (wrong reason: bug in implementation)
+3. Fix bug → run tests → FAILS (still wrong reason)
+4. Fix again → run tests → PASSES ← NOW mark green-suite-passes
+```
+
+**Do NOT** mark at steps 2 or 3. Only at step 4, when you've actually witnessed
+the phase boundary.
+
+The rule: **mark when you see the evidence, not when you hope the evidence
+exists.**
+
+## Tracking fix loop iterations — `argus mark-iteration`
+
+When you're in a fix loop (steps 2 and 3 above), **emit `argus mark-iteration <check-id>`**
+to track how many attempts you've made:
+
+```text
+argus mark-iteration <check-id>
+```
+
+- Run it through your `terminal` tool **after each failed test run** during a fix loop.
+- The `<check-id>` must be a check id the Profile already references (same rules as `mark-phase`).
+- This creates an `iteration_marker` event that the observer can use to count fix loop iterations.
+
+**Example** (tracking iterations while trying to reach GREEN):
+```
+1. Write test → pytest → FAILS (RED, correct)
+   → argus mark-phase red-tests-failing  ← phase boundary reached
+   
+2. Implement → pytest → FAILS (bug in implementation)
+   → argus mark-iteration green-suite-passes  ← iteration #1
+   
+3. Fix bug → pytest → FAILS (still wrong reason)
+   → argus mark-iteration green-suite-passes  ← iteration #2
+   
+4. Fix again → pytest → PASSES (GREEN!)
+   → argus mark-phase green-suite-passes  ← phase boundary reached
+```
+
+**When to emit `mark-iteration`**:
+- After each **failed** test run during a fix loop.
+- Do NOT emit it after the test finally passes (that's when you emit `mark-phase`).
+- Do NOT emit it on the first run (that's often just the initial RED, not a fix loop).
+
+**When NOT to emit `mark-iteration`**:
+- After the test passes (use `mark-phase` instead).
+- On the initial RED run (that's not a fix loop yet).
+- When you're not in a fix loop (e.g., clean implementation that works first try).
 
 The rule that decides your progress bar: **a node whose `done_when` leans on a
 check you never mark stays dark.** No matter how much real work the run does —

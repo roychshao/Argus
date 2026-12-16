@@ -119,7 +119,7 @@ CONTRACT_SHA256 = (
     # order, required lists, structure all UNTOUCHED (`done` already
     # rode the StepPhase enum). Old pin caaa5f1f... -> new, recorded
     # honestly per the re-pin law.
-    "9341da37375582cc85eb0bf8166058c44eace4b7bb13f2ba0475d6f72e70db5b")
+    "65043cf723a61b5259d6195bae5931e996d18ea2adc1cbe458ed9f045be26454")
 
 #: the CUT component names — they must never come back.
 CUT_COMPONENTS = (
@@ -200,7 +200,8 @@ def test_component_roster_is_pinned():
         "ArtifactPayload", "CanonicalEvent", "ErrorEnvelope", "EventKind",
         "EventPage", "EventSource", "EventStatus", "EventTrace",
         "IngestRequest", "IngestResponse", "InstanceInfo",
-        "MessagePayload", "ProfileBoundPayload", "ProfileMeta", "RawEvent",
+        "IterationMarkerPayload", "MessagePayload", "ProfileBoundPayload",
+        "ProfileMeta", "RawEvent",
         "ProjectList", "RunDetail", "RunListPage", "RunStartedPayload",
         "RunStatusPayload", "RunSummary", "StageMarkerPayload",
         "StatsResponse", "StreamEvent", "TaskContainmentEdge",
@@ -221,7 +222,9 @@ def test_event_protocol_is_sealed():
     v0.0.12 (run-carries-a-profile, ADDITIVE): `profile_bound` appended
     to the append-only enum (10 values) + its mapping entry + the
     ProfileBoundPayload component — required lists and the existing
-    nine-value vocabulary are untouched."""
+    nine-value vocabulary are untouched. 12/16 blade closeout (ADDITIVE):
+    `iteration_marker` appended (11 values) + IterationMarkerPayload —
+    fix-loop tracking; required lists and the prior vocabulary untouched."""
     assert dict(DOC["x-argus-payload-by-kind"]) == {
         "run_started": "RunStartedPayload",
         "run_status": "RunStatusPayload",
@@ -233,6 +236,7 @@ def test_event_protocol_is_sealed():
         "artifact": "ArtifactPayload",
         "message": "MessagePayload",
         "profile_bound": "ProfileBoundPayload",
+        "iteration_marker": "IterationMarkerPayload",
     }
     assert SCHEMAS["CanonicalEvent"]["required"] == [
         "event_id", "occurred_at", "source", "trace", "seq", "kind",
@@ -241,8 +245,10 @@ def test_event_protocol_is_sealed():
         "done", "failed", "running", "interrupted", "timed_out", "unknown"]
     # v0.0.12 additive re-pin: 9 -> 10 (profile_bound appended last,
     # append-only; the nine pre-existing values keep their order)
-    assert len(SCHEMAS["EventKind"]["enum"]) == 10
-    assert SCHEMAS["EventKind"]["enum"][-1] == "profile_bound"
+    # 12/16 blade-closeout re-pin: 10 -> 11 (iteration_marker appended
+    # last, append-only — fix-loop tracking, unreleased blade)
+    assert len(SCHEMAS["EventKind"]["enum"]) == 11
+    assert SCHEMAS["EventKind"]["enum"][-1] == "iteration_marker"
     assert SCHEMAS["IngestRequest"]["required"] == ["events", "origin"]
 
 
@@ -398,3 +404,19 @@ def test_all_required_field_names_snake_case():
             for v in node:
                 walk(v)
     walk(DOC)
+
+
+def test_release_label_trio_consistent():
+    # Roy ruling 12/16 (live-test finding): the runtime label must not drift
+    # from the shipped release. v0.0.11-v0.0.14 shipped without bumping the
+    # trio, so the wire reported 0.0.10.3 while CHANGELOG said v0.0.14. Pin
+    # the FastAPI version literal in app.py to query.RELEASE_VERSION so any
+    # future one-sided bump fails here.
+    from argus.backend.query import RELEASE_VERSION
+    src = (Path(__file__).resolve().parents[1] / "argus" / "backend"
+           / "app.py").read_text(encoding="utf-8")
+    m = re.search(r'FastAPI\(\s*title="Argus backend",\s*version="([^"]+)"', src)
+    assert m, "FastAPI version literal not found in app.py"
+    assert m.group(1) == RELEASE_VERSION, (
+        f"release-label drift: app.py version={m.group(1)} != "
+        f"query.RELEASE_VERSION={RELEASE_VERSION}")

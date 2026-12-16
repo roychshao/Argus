@@ -34,6 +34,8 @@ from typing import Any
 
 # Event kinds — order == components/schemas.EventKind.enum (10 values;
 # v0.0.12 appended "profile_bound" — append-only, the nine untouched).
+# appended "iteration_marker" for fix-loop tracking (unreleased blade;
+# the version label is assigned at release).
 KINDS: tuple = (
     "run_started",
     "run_status",
@@ -45,6 +47,7 @@ KINDS: tuple = (
     "artifact",
     "message",
     "profile_bound",
+    "iteration_marker",
 )
 
 # Closed status vocabulary — order == components/schemas.EventStatus.enum.
@@ -70,6 +73,7 @@ PAYLOAD_BY_KIND: dict = {
     "artifact": "ArtifactPayload",
     "message": "MessagePayload",
     "profile_bound": "ProfileBoundPayload",
+    "iteration_marker": "IterationMarkerPayload",
 }
 
 # Field sets mirrored from the payload components (additionalProperties is
@@ -90,6 +94,7 @@ _PAYLOAD_FIELDS: dict = {
     "artifact": frozenset({"path", "artifact_kind", "summary"}),
     "message": frozenset({"role", "text"}),
     "profile_bound": frozenset({"profile_id"}),
+    "iteration_marker": frozenset({"check_id"}),
 }
 
 # components/schemas.StageMarkerPayload.properties.stage_kind.enum

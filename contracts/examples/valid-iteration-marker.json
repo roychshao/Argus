@@ -1,0 +1,18 @@
+{
+  "event_id": "0194a6b0-0000-7000-8000-0000000000b3",
+  "occurred_at": "2026-12-16T00:00:00.000Z",
+  "source": {
+    "runtime": "hermes",
+    "native_id": "evt-9201",
+    "native_type": "tool_use",
+    "raw_ref": "raw://live/0194a6b0-0000-7000-8000-0000000000b3"
+  },
+  "trace": {
+    "run_id": "run-2026-12-16-0001"
+  },
+  "seq": 0,
+  "kind": "iteration_marker",
+  "payload": {
+    "check_id": "suite-green"
+  }
+}

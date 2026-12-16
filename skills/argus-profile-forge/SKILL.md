@@ -1,6 +1,6 @@
 ---
 name: argus-profile-forge
-description: Auto-triggers during software-development tasks — forge the workflow into an Argus Profile (TOML) and import it on the observer side.
+description: Use when starting ANY software development task. Typical triggers include user requests to develop a new module, implement a feature, or fix a bug. Checks if Argus is enabled (profiles directory exists) and if so, creates and imports a workflow Profile BEFORE writing any code.
 ---
 
 # argus-profile-forge — Profile Forging (client-agent side)
@@ -14,17 +14,54 @@ Progress-marking — emitting the `argus mark-phase` convention command at each
 phase boundary — is covered by the **argus-progress-mark** skill; this skill
 stops at writing and importing the Profile.
 
+## When to invoke
+
+- **User requests new module development.** The user asks to develop a new Python module, class, or component (e.g., "develop a calculator module", "create a REST API client"). Check if profiles directory exists → if yes, forge a Profile first.
+- **User requests feature implementation.** The user asks to implement a specific feature or functionality (e.g., "implement user authentication", "add error handling"). Check if profiles directory exists → if yes, forge a Profile first.
+- **User requests bug fix.** The user asks to fix a bug or resolve an issue (e.g., "fix the division by zero bug", "resolve the import error"). Check if profiles directory exists → if yes, forge a Profile first.
+- **Proactive: before ANY code writing.** Even if the user doesn't explicitly mention Argus, if you're about to write production code for the first time in this session, check if profiles directory exists → if yes, forge a Profile first.
+
 ## When this runs
 
 This skill **auto-triggers** during **software development**. Do not wait to be
 asked:
 
-1. Check whether Argus is enabled (the observer side is running, or the profiles
-   directory exists).
-2. If it is, write a TOML Profile that answers the four must-answer things below.
-3. Import it with `argus import-profile <file.toml>` (see IMPORT.md).
+### Auto-trigger check (do this FIRST, before any code)
 
-Proceed on your own — there is no approval step and no "prompt once" gate.
+**Immediately check**: Does the profiles directory exist?
+
+```bash
+# Check if ARGUS_DATA is set or default location exists
+ls -d ${ARGUS_DATA:-/root/argus-live-clean}/profiles 2>/dev/null || \
+ls -d /root/argus-live-clean/profiles 2>/dev/null || \
+ls -d ./argus-data/profiles 2>/dev/null
+```
+
+**If ANY of these succeed** → Argus is enabled → **FORGE A PROFILE NOW**:
+
+1. **Write a TOML Profile** that answers the four must-answer things below.
+2. **Import it** with `argus import-profile <file.toml>` (see IMPORT.md).
+3. **Then proceed** with the actual development work.
+
+### When NOT to trigger
+
+- If the profiles directory does NOT exist in any of the locations above → skip
+  (Argus is not enabled in this environment).
+- If the task is NOT software development (e.g., pure research, documentation) →
+  skip.
+
+### Examples
+
+**TRIGGER** (software development task):
+- "开发一个 Python calculator 模块" → CHECK PROFILES DIR → if exists, forge profile
+- "实现一个 REST API" → CHECK PROFILES DIR → if exists, forge profile
+- "修复这个 bug" → CHECK PROFILES DIR → if exists, forge profile
+
+**SKIP** (not software development):
+- "写一篇关于 TDD 的文章" → skip
+- "解释这个算法" → skip
+
+**Proceed on your own** — there is no approval step and no "prompt once" gate.
 
 ## Why a Profile — the collector alone is not enough
 
@@ -82,9 +119,9 @@ So: main agent declares runs by importing; workers bind inner profiles by
 importing but never open a run. The run's door is the main session's import —
 and only that.
 
-## The four must-answer things
+## The five must-answer things
 
-Every other field may be absent. You must answer these four:
+Every other field may be absent. You must answer these five:
 
 1. **Name** — `meta.id` (a kebab-case string) and, optionally, `meta.display_name`.
 2. **Purpose** — `meta.purpose`: what this workflow solves.
@@ -93,6 +130,154 @@ Every other field may be absent. You must answer these four:
 4. **The done signal** — for each phase, record *what you will see when* it is
    done in that node's `purpose`. The machine-checked `done_when` is optional: add
    it only when you can point at a real artifact or check, otherwise omit the key.
+5. **Artifacts** — `workflow.artifacts`: declare the concrete files each phase
+   produces. **This is required for the workflow diagram to advance.** Without
+   artifacts, `derive_phases()` returns None and the UI shows no phase progress.
+
+## Why artifacts are required
+
+The workflow diagram uses `derive_phases()` to calculate phase status. This
+function checks for `workflow.artifacts` declarations — if none exist, it returns
+`None` and the UI cannot show progress.
+
+**Without artifacts:**
+- Phase status stays `unobserved` forever
+- Workflow diagram shows no advancement
+- `mark_done()` never runs
+
+**With artifacts:**
+- Each artifact binds to a phase via `node = "<phase-id>"`
+- The `carries` section tells the system what kind of evidence to look for
+- Phase status advances when evidence is found
+
+## Artifact structure (required fields)
+
+Every artifact needs:
+
+```toml
+[[workflow.artifacts]]
+id = "unique-artifact-id"           # kebab-case, unique
+node = "phase-id"                    # which phase produces this
+path = "relative/path/to/file.py"    # the file it produces
+requiredness = "required"            # or "optional", "conditional"
+purpose = "What this artifact is"    # description
+
+[workflow.artifacts.carries]         # REQUIRED — this is what makes it work
+kind = "event"                       # what kind of evidence
+ref = "unique-artifact-id"           # usually same as id
+```
+
+**Critical:** The `[workflow.artifacts.carries]` section is **required**. Without
+it, `argus import-profile` will reject the profile with:
+```
+missing required field(s) ['carries']
+```
+
+## Example: TDD workflow with artifacts
+
+```toml
+[[workflow.checks]]
+id = "red-tests-failing"
+statement = "Tests exist and fail for the right reason"
+
+[[workflow.checks]]
+id = "green-suite-passes"
+statement = "All tests pass"
+
+# Artifacts — REQUIRED for workflow diagram
+[[workflow.artifacts]]
+id = "test-file"
+node = "red"
+path = "tests/test_module.py"
+requiredness = "required"
+purpose = "Test file pinning the requirements"
+[workflow.artifacts.carries]
+kind = "event"
+ref = "test-file"
+
+[[workflow.artifacts]]
+id = "impl-file"
+node = "green"
+path = "module.py"
+requiredness = "required"
+purpose = "Implementation that makes tests pass"
+[workflow.artifacts.carries]
+kind = "event"
+ref = "impl-file"
+
+[[workflow.nodes]]
+id = "red"
+kind = "task"
+label = "RED — write failing tests"
+purpose = "Tests written, run fails"
+done_when = ["check:red-tests-failing"]
+
+[[workflow.nodes]]
+id = "green"
+kind = "task"
+label = "GREEN — implement to pass"
+purpose = "Implementation complete, tests pass"
+done_when = ["check:green-suite-passes"]
+```
+
+## Check anchoring strategy — passive vs explicit
+
+When you add a `workflow.checks` row, decide how it will fire:
+
+### Passive matching (anchorless vs anchored)
+
+- **Unanchored check** (no `match` field): never fires passively. It lights up
+  only if you mark it explicitly with `argus mark-phase <check-id>`. Use this
+  when the phase boundary has no unique command signature.
+
+- **Anchored check** (with `match` field): fires passively when a tool call
+  contains ALL the match tokens (at word boundaries) AND ends with ok status.
+  Use this ONLY when the match tokens are **specific and unique** to the final
+  boundary command.
+
+### Good vs bad match patterns
+
+**Bad — too broad:**
+```toml
+[[workflow.checks]]
+id = "suite-green"
+match = ["pytest"]  # ← FIRES on every pytest run!
+```
+This fires on every pytest invocation (red run, green run, incremental runs).
+The check lights up too early.
+
+**Good — specific and unique:**
+```toml
+[[workflow.checks]]
+id = "full-suite-green"
+match = ["pytest", "tests/", "-v"]  # ← Only the final full-suite run
+```
+This fires ONLY when all three tokens appear together — the final verification
+run, not incremental development runs.
+
+**Better — use explicit marking:**
+```toml
+[[workflow.checks]]
+id = "suite-green"
+# no match field — unanchored
+statement = "The full test suite passes"
+```
+Then mark explicitly at the boundary: `argus mark-phase suite-green`.
+This is the safest approach — no risk of premature firing.
+
+### Decision tree
+
+1. Can you name a command that appears ONLY at this boundary and nowhere else?
+   - Yes → anchor with those specific tokens.
+   - No → leave unanchored and mark explicitly.
+
+2. Is the boundary command generic (e.g., `pytest`, `npm test`)?
+   - Yes → leave unanchored (generic commands fire too often).
+   - No → consider anchoring with unique tokens.
+
+3. When in doubt → **leave unanchored and mark explicitly**. Explicit marking
+   is the client's primary mechanism; passive matching is a convenience, not
+   a requirement.
 
 ## Leaving a field unspecified
 

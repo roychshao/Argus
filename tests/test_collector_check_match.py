@@ -230,3 +230,79 @@ def test_mark_phase_undeclared_check_id_still_emits(tmp_path):
                                "stage_name": "ghost-check"}
     # the wire contract accepts it (same shape as Task 3 — ruling 4a)
     CanonicalEvent.from_dict(mark)
+
+
+def test_mark_iteration_emits_iteration_marker(tmp_path):
+    """Task 1b: mark-iteration emits iteration_marker to track fix loop attempts."""
+    m = _declared(tmp_path)
+    evs = m.map_hook("post_tool_call", session_id="s", tool_name="terminal",
+                     status="ok", args="argus mark-iteration unit-tests")
+    # Should emit iteration_marker, not stage_marker
+    iter_markers = [e for e in evs if e["kind"] == "iteration_marker"]
+    assert len(iter_markers) == 1
+    iter_mark = iter_markers[0]
+    assert iter_mark["payload"] == {"check_id": "unit-tests"}
+    # the wire contract accepts it
+    CanonicalEvent.from_dict(iter_mark)
+    assert iter_mark["source"]["raw_ref"].startswith("raw://live/")
+
+
+def test_mark_iteration_undeclared_check_still_emits(tmp_path):
+    """Task 1b: mark-iteration with undeclared check id still emits (backend drops unknowns)."""
+    m = _declared(tmp_path)
+    evs = m.map_hook("post_tool_call", session_id="s", tool_name="terminal",
+                     status="ok", args="argus mark-iteration ghost-check")
+    iter_markers = [e for e in evs if e["kind"] == "iteration_marker"]
+    assert len(iter_markers) == 1
+    iter_mark = iter_markers[0]
+    assert iter_mark["payload"] == {"check_id": "ghost-check"}
+    CanonicalEvent.from_dict(iter_mark)
+
+
+# ---- 12/16 live-test regression: prose must NOT mint convention markers ----
+# The 2026-12-16 live test showed the loose grammar firing on prose inside
+# command strings: a shell comment and an echoed sentence each produced a
+# garbage stage_marker. The grammar now requires the literal `argus`
+# command token immediately before the convention verb.
+
+def test_mark_phase_shell_comment_prose_emits_nothing(tmp_path):
+    # live garbage case #1: "# no-op argus shim: mark-phase markers are ..."
+    m = _declared(tmp_path)
+    evs = m.map_hook("post_tool_call", session_id="s", tool_name="terminal",
+                     status="ok",
+                     args="printf '#!/bin/sh\\n# no-op argus shim: mark-phase "
+                          "markers are collector-matched command strings\\n"
+                          "exit 0\\n' > /tmp/argus")
+    assert _markers(evs) == []
+
+
+def test_mark_phase_prose_without_command_form_emits_nothing(tmp_path):
+    # live garbage case #2: prose echoing "mark-phase is collector-matched"
+    m = _declared(tmp_path)
+    evs = m.map_hook("post_tool_call", session_id="s", tool_name="terminal",
+                     status="ok",
+                     args="echo argus not on PATH (mark-phase is "
+                          "collector-matched per skill)")
+    assert _markers(evs) == []
+
+
+def test_mark_iteration_prose_emits_nothing(tmp_path):
+    # symmetric fix for the mark-iteration grammar (Task 1b)
+    m = _declared(tmp_path)
+    evs = m.map_hook("post_tool_call", session_id="s", tool_name="terminal",
+                     status="ok",
+                     args="docs: mark-iteration is a convention (see skill)")
+    assert [e for e in evs if e["kind"] == "iteration_marker"] == []
+
+
+def test_mark_phase_full_path_invocation_still_emits(tmp_path):
+    # positive control: a full-path invocation still contains the
+    # `argus mark-phase <id>` token sequence (\b holds after "/")
+    m = _suite_green_declared(tmp_path)
+    evs = m.map_hook("post_tool_call", session_id="s", tool_name="terminal",
+                     status="ok",
+                     args="PATH=/opt/bin:$PATH /opt/bin/argus mark-phase "
+                          "suite-green")
+    marks = _markers(evs)
+    assert len(marks) == 1
+    assert marks[0]["payload"]["stage_name"] == "suite-green"

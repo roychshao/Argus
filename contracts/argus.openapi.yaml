@@ -15,6 +15,8 @@ info:
 # kind -> payload component name (ten-for-one; v0.0.12 appended
 # profile_bound — append-only). OpenAPI cannot express this
 # dependency; tests/test_event_schema.py executes the mapping.
+# iteration_marker appended for fix-loop tracking (unreleased blade; the
+# version label is assigned at release).
 x-argus-payload-by-kind:
   run_started: RunStartedPayload
   run_status: RunStatusPayload
@@ -26,6 +28,7 @@ x-argus-payload-by-kind:
   artifact: ArtifactPayload
   message: MessagePayload
   profile_bound: ProfileBoundPayload
+  iteration_marker: IterationMarkerPayload
 
 paths:
   /ingest:
@@ -402,6 +405,8 @@ components:
         v0.0.12 (run-carries-a-profile): `profile_bound` appended (10
         values) — an append-only extension of the frozen list; the
         original nine values and every required list are untouched.
+        (fix-loop tracking, unreleased blade): `iteration_marker` appended (11
+        values) — an append-only extension for tracking fix loop attempts.
       enum:
         - run_started
         - run_status
@@ -413,6 +418,7 @@ components:
         - artifact
         - message
         - profile_bound
+        - iteration_marker
 
     EventStatus:
       type: string
@@ -607,6 +613,22 @@ components:
         profile_id:
           type: string
           description: The bound Profile's id (its meta.id), verbatim.
+
+    IterationMarkerPayload:
+      type: object
+      additionalProperties: false
+      description: >-
+        (fix-loop tracking, append-only kind): a client agent's
+        explicit iteration attempt during a fix loop. The payload carries
+        the check_id being attempted, allowing the backend to count how
+        many iterations have been tried for each check. This is separate
+        from stage_marker (which marks phase boundaries); iteration_marker
+        tracks the attempts WITHIN a phase that are not yet boundaries.
+      required: [check_id]
+      properties:
+        check_id:
+          type: string
+          description: The check id being attempted in this iteration.
 
     RawEvent:
       type: object

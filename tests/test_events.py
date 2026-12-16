@@ -76,9 +76,10 @@ def test_profile_bound_kind_mirrors_contract():
     assert "profile_bound" in KINDS
     assert PAYLOAD_BY_KIND["profile_bound"] == "ProfileBoundPayload"
     assert events._PAYLOAD_FIELDS["profile_bound"] == frozenset({"profile_id"})
-    # OpenAPI side: enum length 10, kind present, mapping covers it
+    # OpenAPI side: enum length 11 (12/16 blade closeout: iteration_marker
+    # appended last, append-only), kinds present, mapping covers them
     enum = Schemas["EventKind"]["enum"]
-    assert len(enum) == 10
+    assert len(enum) == 11
     assert "profile_bound" in enum
     assert BY_KIND["profile_bound"] == "ProfileBoundPayload"
     # the payload component mirrors the field set field-for-field
@@ -87,6 +88,18 @@ def test_profile_bound_kind_mirrors_contract():
     assert comp["properties"]["profile_id"]["type"] == "string"
     assert comp["required"] == ["profile_id"]
     assert comp["additionalProperties"] is False
+    # 12/16 blade closeout: iteration_marker mirrors on both sides too
+    # (append-only kind, one-field IterationMarkerPayload(check_id))
+    assert "iteration_marker" in KINDS
+    assert PAYLOAD_BY_KIND["iteration_marker"] == "IterationMarkerPayload"
+    assert events._PAYLOAD_FIELDS["iteration_marker"] == frozenset({"check_id"})
+    assert "iteration_marker" in enum
+    assert BY_KIND["iteration_marker"] == "IterationMarkerPayload"
+    comp_iter = Schemas["IterationMarkerPayload"]
+    assert set(comp_iter["properties"]) == {"check_id"}
+    assert comp_iter["properties"]["check_id"]["type"] == "string"
+    assert comp_iter["required"] == ["check_id"]
+    assert comp_iter["additionalProperties"] is False
 
 
 def test_event_id_pattern_is_the_schema_pattern():

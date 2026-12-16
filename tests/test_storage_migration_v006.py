@@ -439,7 +439,7 @@ REDLINE_SENTINELS = {
         # rides `done`; a check ref rides gate-marker events). PROSE-ONLY
         # — enum values, required lists, structure byte-untouched. Re-pin
         # hash = sha256sum of the working file at this commit.
-        "9341da37375582cc85eb0bf8166058c44eace4b7bb13f2ba0475d6f72e70db5b",
+        "65043cf723a61b5259d6195bae5931e996d18ea2adc1cbe458ed9f045be26454",
 }
 
 
