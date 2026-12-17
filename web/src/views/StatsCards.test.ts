@@ -83,7 +83,7 @@ describe("statsViewModel — the fact-only five (12/12 full-cut roster)", () => 
     expect(rows[1].value).toBe("1560");
     expect(rows[2].value).toBe("0.3");
   });
-  it("token/cost triplet absent-value face rides the backend reason verbatim", () => {
+  it("metrics OMITS Token+Cost rows when usage absent (no empty placeholder face)", () => {
     const noUsage: StatsResponse = {
       ...full,
       tokens: { input: null, output: null, cache_read: null, reasoning: null,
@@ -96,8 +96,18 @@ describe("statsViewModel — the fact-only five (12/12 full-cut roster)", () => 
       },
     };
     const rows = byKind(noUsage, "metrics")!.rows!;
-    expect(rows[1].value).toBe(TOKENS_ABSENT_LINE);
-    expect(rows[2].value).toBe(TOKENS_ABSENT_LINE);
+    // v0.0.16 hygiene (Roy R2a): an absent usage fact is NOT rendered as a
+    // placeholder row — the Token/Cost lines are simply omitted (the
+    // "Source provided no token or cost data." face stays on the tokens
+    // CARD + KPI cell below, never as a dead metrics row).
+    expect(rows.map((r) => r.label)).not.toContain("Token");
+    expect(rows.map((r) => r.label)).not.toContain("Cost");
+    // Tool calls is core-shape and still renders.
+    expect(rows.map((r) => r.label)).toContain("Tool calls");
+  });
+  it("metrics KEEPS Token+Cost rows when usage present", () => {
+    const rows = byKind(full, "metrics")!.rows!;
+    expect(rows.map((r) => r.label)).toEqual(["Tool calls", "Token", "Cost"]);
   });
   it("tokens card absent face is the ONE line, never a 0-fill", () => {
     const noUsage: StatsResponse = {
@@ -168,6 +178,34 @@ describe("rateFace / durationFace — the KPI band math", () => {
     expect(k.cells[1].value).toBe("55%");
     expect(k.cells[2].value).toBe("27%");
     expect(k.runs).toBe(11);
+  });
+  it("kpiBandModel OMITS the Tokens cell + redistributes to full width when usage absent", () => {
+    const noUsage: StatsResponse = {
+      ...full,
+      tokens: { input: null, output: null, cache_read: null, reasoning: null,
+                cost_estimated: null, cost_actual: null,
+                n_runs_with_usage: 0, missing_n: 11 },
+    };
+    const k = kpiBandModel(noUsage);
+    // v0.0.16 hygiene (Roy R2a): the tokens cell is dropped, not left as an
+    // em-dash placeholder; the remaining cells' lg col-span must sum to 12
+    // (full-width band, no 2-col hole).
+    expect(k.cells.map((c) => c.id)).not.toContain("tokens");
+    expect(k.cells).toHaveLength(4);
+    const lgSum = k.cells.reduce((acc, c) => {
+      const m = c.colClass.match(/lg:col-span-(\d+)/);
+      return acc + (m ? Number(m[1]) : 0);
+    }, 0);
+    expect(lgSum).toBe(12);
+  });
+  it("kpiBandModel KEEPS the Tokens cell (5 cells, span sums 12) when usage present", () => {
+    const k = kpiBandModel(full);
+    expect(k.cells.map((c) => c.id)).toContain("tokens");
+    const lgSum = k.cells.reduce((acc, c) => {
+      const m = c.colClass.match(/lg:col-span-(\d+)/);
+      return acc + (m ? Number(m[1]) : 0);
+    }, 0);
+    expect(lgSum).toBe(12);
   });
 });
 

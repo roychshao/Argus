@@ -172,13 +172,21 @@ export function statsViewModel(
     value: isNum(data?.tool_calls_total) ? String(data!.tool_calls_total)
                                          : NOT_AVAILABLE,
     hint: tripHint("tool_calls_total") ?? undefined,
+    // v0.0.16 hygiene (Roy R2a): Tool calls is core-shape and always rides;
+    // Token/Cost are usage facts — render them ONLY when the source actually
+    // shipped a value. An absent usage fact is NOT a dead placeholder row;
+    // the honest "no token/cost data" face lives on the tokens card + the KPI
+    // cell, never as a blank metrics line a user has to look past.
     rows: [
       { label: "Tool calls", value: isNum(data?.tool_calls_total)
           ? String(data!.tool_calls_total) : NOT_AVAILABLE,
         hint: tripHint("tool_calls_total") },
-      { label: "Token", value: tripValue("token"),
-        hint: tripHint("token") },
-      { label: "Cost", value: tripValue("cost"), hint: tripHint("cost") },
+      ...(isNum(data?.missing?.token?.value)
+        ? [{ label: "Token", value: tripValue("token"), hint: tripHint("token") }]
+        : []),
+      ...(isNum(data?.missing?.cost?.value)
+        ? [{ label: "Cost", value: tripValue("cost"), hint: tripHint("cost") }]
+        : []),
     ],
   };
 
@@ -296,29 +304,38 @@ export function kpiBandModel(data?: StatsResponse | null): {
   const fail = rateFace(part("failed"), runs);
   const dur = durationFace(data);
   const tokCard = card("tokens");
-  // the tokens cell: absent face == the byte-equal constant line rides the
-  // NOTE, the headline is the em-dash (anchor); present == grand total +
-  // the server's usage triplet; key absent == plain Not available.
-  const tokFace = tokCard.value === TOKENS_ABSENT_LINE
+  // v0.0.16 hygiene (Roy R2a): an absent usage fact gets NO dead cell. When
+  // the tokens card is the byte-equal absent line, the Tokens KPI cell is
+  // OMITTED entirely and the remaining four cells redistribute across the
+  // full 12-col strip — total widens lg:col-span 4->6 so there is no 2-col
+  // hole. With usage, the five cells keep the existing 4/2/2/2/2 layout.
+  const tokAbsent = tokCard.value === TOKENS_ABSENT_LINE;
+  // the tokens cell face (only built/used when present): absent face == the
+  // byte-equal constant line rides the NOTE, the headline is the em-dash
+  // (anchor); present == grand total + the server's usage triplet.
+  const tokFace = tokAbsent
     ? { value: "—", note: `${TOKENS_ABSENT_LINE} · n ${isNum(data?.tokens?.n_runs_with_usage)
         ? data!.tokens!.n_runs_with_usage : 0}/${runs ?? NOT_AVAILABLE}` }
     : { value: tokCard.value, note: tokCard.hint ?? null };
+  const cellSpan = (lg: number) => `col-span-12 md:col-span-6 lg:col-span-${lg}`;
   return {
     statuses,
     runs,
     cells: [
       { id: "total", label: "Total runs", value: card("total").value,
         note: card("total").hint ?? null,
-        colClass: "col-span-12 md:col-span-6 lg:col-span-4" },
+        colClass: cellSpan(tokAbsent ? 6 : 4) },
       { id: "success-rate", label: "Success rate", value: succ.value, note: succ.note,
-        colClass: "col-span-12 md:col-span-6 lg:col-span-2" },
+        colClass: cellSpan(2) },
       { id: "failure-rate", label: "Failure rate", value: fail.value, note: fail.note,
-        colClass: "col-span-12 md:col-span-6 lg:col-span-2" },
+        colClass: cellSpan(2) },
       { id: "duration", label: "P50 duration", value: dur.p50Text,
         note: [dur.avgText, dur.countedText, dur.invalidText].filter(Boolean).join(" · ") || null,
-        colClass: "col-span-12 md:col-span-6 lg:col-span-2" },
-      { id: "tokens", label: "Tokens", value: tokFace.value, note: tokFace.note,
-        colClass: "col-span-12 md:col-span-6 lg:col-span-2" },
+        colClass: cellSpan(2) },
+      ...(tokAbsent ? [] : [{
+        id: "tokens" as const, label: "Tokens", value: tokFace.value, note: tokFace.note,
+        colClass: cellSpan(2),
+      }]),
     ],
   };
 }
