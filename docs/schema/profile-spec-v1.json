@@ -11,10 +11,8 @@
       "labels"
     ],
     "workflow": [
-      "evidence_classes",
       "phase_order",
-      "phases",
-      "skill_steps"
+      "phases"
     ]
   },
   "x-loader-only": [
