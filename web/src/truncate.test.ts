@@ -90,6 +90,7 @@ it(".clamp-2 = two-line line-clamp + overflow hidden", () => {
 // v0.0.6 events-page pre are GONE; the ONE surviving RunDetail content
 // sink is the masked payload pre (redact-before-render, F1 law).
 const CONTENT_ALLOWLIST: Array<{ file: string; re: RegExp; why: string }> = [
+  { file: "views/RunDetail.tsx", re: /min-w-0 break-words/, why: "worker goal excerpt — content wraps (design-system §2)" },
   { file: "views/RunDetail.tsx", re: /rd-payload whitespace-pre-wrap break-all">\{red\.text\}/, why: "event payload pre — masked-only sink (red.text)" },
   { file: "views/Datasources.tsx", re: /text-xs text-error break-all">Connection failed/, why: "connection error message" },
   { file: "views/StatsCards.tsx", re: /className="font-mono break-all">/, why: "synthetic banner dataset list (expanded content)" },

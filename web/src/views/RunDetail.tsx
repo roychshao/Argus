@@ -605,24 +605,28 @@ export default function RunDetail({ datasourceEndpoint, runId, invalidateSignal 
               {s.worker && (
                 <dl className="mt-2 grid gap-1 text-sm">
                   {s.worker.model && (
-                    <div className="flex gap-2">
-                      <dt className="text-ink-soft">Model</dt>
-                      <dd className="font-mono truncate-1">{s.worker.model}</dd>
+                    <div className="flex gap-2 min-w-0">
+                      <dt className="text-ink-soft shrink-0">Model</dt>
+                      <dd className="font-mono min-w-0 truncate-1">{s.worker.model}</dd>
                     </div>
                   )}
                   {s.worker.goal && (
-                    <div className="flex gap-2">
-                      <dt className="text-ink-soft">Goal</dt>
-                      <dd className="truncate-1">{s.worker.goal}</dd>
+                    <div className="flex gap-2 min-w-0">
+                      <dt className="text-ink-soft shrink-0">Goal</dt>
+                      {/* the goal is CONTENT (design-system §2: "wrapping is
+                          content's right") — it WRAPS inside the card, never
+                          bleeds past the edge. min-w-0 lets the grid row
+                          shrink; word-break keeps long tokens inside. */}
+                      <dd className="min-w-0 break-words">{s.worker.goal}</dd>
                     </div>
                   )}
-                  <div className="flex gap-2">
-                    <dt className="text-ink-soft">Tools</dt>
+                  <div className="flex gap-2 min-w-0">
+                    <dt className="text-ink-soft shrink-0">Tools</dt>
                     <dd>({s.worker.tools_total})</dd>
                   </div>
                   {s.worker.summary && (
-                    <div className="flex gap-2">
-                      <dt className="text-ink-soft">Summary</dt>
+                    <div className="flex gap-2 min-w-0">
+                      <dt className="text-ink-soft shrink-0">Summary</dt>
                       <dd className="clamp-2">{s.worker.summary}</dd>
                     </div>
                   )}
