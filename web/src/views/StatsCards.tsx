@@ -310,13 +310,10 @@ export function kpiBandModel(data?: StatsResponse | null): {
   // full 12-col strip — total widens lg:col-span 4->6 so there is no 2-col
   // hole. With usage, the five cells keep the existing 4/2/2/2/2 layout.
   const tokAbsent = tokCard.value === TOKENS_ABSENT_LINE;
-  // the tokens cell face (only built/used when present): absent face == the
-  // byte-equal constant line rides the NOTE, the headline is the em-dash
-  // (anchor); present == grand total + the server's usage triplet.
-  const tokFace = tokAbsent
-    ? { value: "—", note: `${TOKENS_ABSENT_LINE} · n ${isNum(data?.tokens?.n_runs_with_usage)
-        ? data!.tokens!.n_runs_with_usage : 0}/${runs ?? NOT_AVAILABLE}` }
-    : { value: tokCard.value, note: tokCard.hint ?? null };
+  // the tokens cell face — ONLY built when present (the absent case is
+  // omitted at the cell below, so there is no absent face to build):
+  // grand total + the server's usage hint.
+  const tokFace = { value: tokCard.value, note: tokCard.hint ?? null };
   const cellSpan = (lg: number) => `col-span-12 md:col-span-6 lg:col-span-${lg}`;
   return {
     statuses,

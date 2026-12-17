@@ -97,9 +97,10 @@ describe("statsViewModel — the fact-only five (12/12 full-cut roster)", () => 
     };
     const rows = byKind(noUsage, "metrics")!.rows!;
     // v0.0.16 hygiene (Roy R2a): an absent usage fact is NOT rendered as a
-    // placeholder row — the Token/Cost lines are simply omitted (the
-    // "Source provided no token or cost data." face stays on the tokens
-    // CARD + KPI cell below, never as a dead metrics row).
+    // placeholder row — the Token/Cost lines are simply omitted. The absent
+    // line is a MODEL-level honesty fact only (the tokens card value, pinned
+    // below); it is never painted as a dead metrics row, and the KPI band
+    // omits + redistributes its tokens cell too (so no dead cell either).
     expect(rows.map((r) => r.label)).not.toContain("Token");
     expect(rows.map((r) => r.label)).not.toContain("Cost");
     // Tool calls is core-shape and still renders.
