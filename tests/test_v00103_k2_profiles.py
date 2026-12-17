@@ -154,8 +154,8 @@ def test_v1_workflow_slots_still_legal_at_version_one():
 @pytest.mark.parametrize("slot,value", [
     ("phases", {"plan": "p"}),
     ("phase_order", ("plan",)),
-    ("skill_steps", {"s": {}}),
-    ("evidence_classes", ("artifact",)),
+    # NOTE: skill_steps and evidence_classes have been REMOVED entirely (Roy 12/17:
+    # client agent actively reports progress, so observation-related fields are unnecessary).
 ])
 def test_v1_workflow_slots_forbidden_in_v2(slot, value):
     prof = P.Profile(

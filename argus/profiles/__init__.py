@@ -89,9 +89,9 @@ class MetaBlock:
     provenance: dict | None = None
 @dataclass(frozen=True)
 class WorkflowBlock:
-    """The workflow-description block: v1 = phases, phase_order,
-    skill_steps, evidence_classes. Runs without numbered steps stay
-    stage-direct as stated, never fabricated (spec §2).
+    """The workflow-description block: v1 = phases, phase_order.
+    Runs without numbered steps stay stage-direct as stated, never
+    fabricated (spec §2).
 
     K2 (Profile-Spec §3/§6.1) adds the typed workflow graph as OPTIONAL
     slots: ``nodes``/``edges`` (the registered graph, lint laws L1–L10),
@@ -104,8 +104,6 @@ class WorkflowBlock:
     version: int
     phases: dict = field(default_factory=dict)
     phase_order: tuple = ()
-    skill_steps: dict = field(default_factory=dict)
-    evidence_classes: tuple = ()
     # --- K2 v2 declaration slots (all optional, absence-neutral) ---
     nodes: tuple = ()                 # rows: {id, kind?, label?, purpose?,
                                       #        done_when?, check_ref?,

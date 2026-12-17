@@ -254,8 +254,11 @@ FIELD_DOMAINS: dict[str, dict[str, dict[str, MappingProxyType]]] = {
 
 #: v1 legacy slots — forbidden in v2 files (mixed write == red). Present so
 #: the loader can reject them explicitly rather than silently accept.
+#: NOTE: skill_steps and evidence_classes have been REMOVED entirely (Roy 12/17:
+#: client agent actively reports progress, so observation-related fields are unnecessary).
+#: The remaining v1 workflow slots are phases/phase_order.
 V1_LEGACY_WORKFLOW_SLOTS = frozenset(
-    {"phases", "phase_order", "skill_steps", "evidence_classes"})
+    {"phases", "phase_order"})
 
 #: v1 legacy META slots — forbidden in v2 meta files (roster §6.1 line 468:
 #: ``meta.labels`` — forbidden in v2 files, key appearing == red V1.legacy-key; all of its
