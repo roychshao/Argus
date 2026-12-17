@@ -46,5 +46,21 @@ purpose = "When done you will see: an implementation that is complete and self-v
 from = "plan"
 to = "implement"
 kind = "sequential"            # sequential | parallel | branch | retry | rollback
-# on = "pass"                  # optional: only a gate's outgoing edge may carry it
+# on = "pass"                  # ONLY a gate's outgoing edge may carry on= (L6/RC2) — a task edge with on= is rejected
 # max_attempts = 3             # optional: retry/rollback edges (int >=2)
+
+# must-answer 5 artifacts: the concrete files each phase produces. REQUIRED for the
+# workflow diagram to advance (without them derive_phases() returns None).
+# carries.kind MUST be "event" (the open set) — "path"/"line"/"script"/"claim" are
+# CUT families that fail validation (L8). Declare `path` in EXACTLY the form your
+# file tools write it — the collector matches byte-for-byte, never normalizes.
+[[workflow.artifacts]]
+id = "plan-doc"
+node = "plan"
+path = "plan.md"
+requiredness = "required"
+purpose = "The plan produced by the plan phase"
+
+[workflow.artifacts.carries]
+kind = "event"
+ref = "plan-doc"

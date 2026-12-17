@@ -39,8 +39,13 @@ ls -d "${ARGUS_DATA:-./argus-data}/profiles" 2>/dev/null
 **If this succeeds** → Argus is enabled → **FORGE A PROFILE NOW**:
 
 1. **Write a TOML Profile** that answers the five must-answer things below.
-2. **Import it** with `argus import-profile <file.toml>` (see IMPORT.md).
-3. **Then proceed** with the actual development work.
+2. **Validate it** with `argus validate-profile <file>` — a DRY RUN that runs the
+   same load+validate gate but stores nothing and mints NO run. Rejected? Fix per
+   the stderr message + re-validate until it passes; this loop never pollutes the
+   runs list (every `import-profile` is a fresh run).
+3. **Import it** with `argus import-profile <file>` — only once it validates. The
+   import stores the Profile + declares the run (see IMPORT.md).
+4. **Then proceed** with the actual development work.
 
 ### When NOT to trigger
 
@@ -132,6 +137,52 @@ Every other field may be absent. You must answer these five:
 5. **Artifacts** — `workflow.artifacts`: declare the concrete files each phase
    produces. **This is required for the workflow diagram to advance.** Without
    artifacts, `derive_phases()` returns None and the UI shows no phase progress.
+
+## Structure laws — what `validate-profile` rejects
+
+The template is always legal (task phases + sequential edges). These laws only
+bite when you go beyond it — add a gate, a branch, a fork, or a `check:`/
+`artifact:` ref. Each is raised by `argus validate-profile` (and again, at load,
+by `import-profile`):
+
+- **L2 — the forward graph is a DAG.** `sequential`/`branch`/`parallel` edges may
+  never close a cycle; only `retry`/`rollback` edges may point backward.
+- **L6 — a `kind = "gate"` node is strict.** All four must hold, else red:
+  1. carry ≥1 `check_ref` that resolves to an existing `workflow.checks` row (RC3);
+  2. have ≥1 out-edge (an in-but-no-out gate is red);
+  3. every out-edge carries `on = "pass"` or `on = "fail"`, with ≥1 `pass` edge;
+  4. pass edges are `sequential`|`branch`; fail edges are `retry`|`rollback`|`branch`.
+
+  `on =` is legal ONLY on a gate's out-edges — a task node borrowing it is red (RC2).
+- **L7 — one entry, no islands.** Exactly one node has no forward in-edge; every
+  node is reachable from it; every node forward-reaches a terminal (a node with no
+  forward out-edges).
+- **L8 — every ref must resolve.** `check:`/`artifact:`/`quality:`/`node:` refs in
+  `done_when`/`check_ref`/`condition_ref`/`enforced_by`/`completion.requires` must
+  point at an EXISTING id-carrying row. The `path:`/`line:`/`script:`/`claim:`
+  families are CUT — a ref of any of those kinds is always red.
+- **L5 — a fork's branch out-edges each carry `condition_ref`.**
+
+**Safe defaults that never trip these:** `kind = "task"` nodes + `sequential`
+edges (the template shape); artifacts with `carries.kind = "event"` (open set —
+never needs a resolvable ref). Add a gate only when you can satisfy L6 completely.
+
+## Common mistakes — the exact errors a live run hit (12/16)
+
+When `validate-profile`/`import-profile` rejects a profile the message names the
+law. The most frequent forges, and their fixes:
+
+- `gate 'X' must carry >=1 check_ref (RC3, §3 L6)` → the gate has no `check_ref`.
+  Add `check_ref = ["check:<id>"]` AND a matching `[[workflow.checks]]` row with
+  that `id` (L8 must resolve it too).
+- `gate 'X' has no out-edges (in-but-no-out gate = red, §3 L6)` → the gate is a
+  dead end. Give it ≥1 out-edge.
+- `gate 'X' out-edge 'X'->'Y' must carry on=pass|fail (§3 L6)` → a gate out-edge
+  is missing `on =`. Add `on = "pass"` (or `on = "fail"` on a retry/rollback/branch).
+- `artifacts[0] carries 'path':'…' does not point at an existing id-carrying row`
+  → `carries.kind = "path"` is a CUT family. Use `carries.kind = "event"`.
+- `workflow L2: … a cycle was found` → a backward `sequential` edge. Use
+  `retry`/`rollback` for backward edges, or redraw as a DAG.
 
 ## Why artifacts are required
 
@@ -311,16 +362,18 @@ There is exactly one legal way to leave a field unspecified — **key absent**:
 - Never express the unknown as an **empty string**, **null**, or **empty list** —
   an absent key is accepted, an empty value is rejected at load.
 
-## Pointing at grammar rows — never invent them
+## Pointing at grammar rows — only the resolving families
 
-When a field must reference a check, claim, path, line, or script:
+When a field must reference another row (`done_when`, `check_ref`,
+`condition_ref`, `enforced_by`, `completion.requires`):
 
-- Prefer an **existing grammar-row id**: `check:<id>`, `claim:<id>`, `path:<id>`,
-  `line:<id>`, or `script:<id>`.
+- Only these ref families RESOLVE (L8): `check:<id>`, `artifact:<id>`,
+  `quality:<id>`, `node:<id>` — and the id must exist on a matching row.
+- The `path:`/`line:`/`script:`/`claim:` families are CUT — a ref of any of those
+  kinds is rejected at load even if the id "looks right". Never use them.
 - If there is nothing real to reference, leave the field **unspecified** (omit the
-  key) and let it grow from real events later.
-- An invented reference is rejected at load. When you cannot determine one, omit
-  the key — do not fabricate an id.
+  key) and let it grow from real events later. An invented reference is rejected;
+  when you cannot determine one, omit the key — do not fabricate an id.
 
 ## Value domains (machine-generated — do not hand-edit)
 
@@ -389,8 +442,9 @@ workflow.version :: integer minimum=1 :: required
 ## Skeleton
 
 `profile-template.toml` is a minimal legal Profile (meta plus two task phases and
-one sequential edge). Fill in the five must-answer things, then verify it with
-`argus import-profile`.
+one sequential edge). Fill in the five must-answer things, then verify with
+`argus validate-profile` (dry run — mints no run); `argus import-profile` only
+once it passes. The full validate→fix→import loop is in IMPORT.md.
 
 ## Importing
 
