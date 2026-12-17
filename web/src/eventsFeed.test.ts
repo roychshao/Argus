@@ -22,6 +22,22 @@ describe("appendCappedEvents", () => {
     expect(out[out.length - 1].seq).toBe(501);
     expect(out[0].seq).toBe(2); // seq 0,1 dropped — oldest goes first
   });
+
+  it("dedupes a stale-cursor re-append: drops incoming seq <= max prev seq", () => {
+    // end-review hardening: two invalidate ticks can land inside one fetch
+    // window and both carry the same cursor, so the second tick re-lists
+    // events we already hold. Those must NOT re-append (duplicate React keys
+    // + an inflated "N of N" count). Only strictly-newer seq rides.
+    const prev = [ev(1), ev(2), ev(3)];
+    const out = appendCappedEvents(prev, [ev(3), ev(4)], 500);
+    expect(out.map((e) => e.seq)).toEqual([1, 2, 3, 4]); // ev(3) dropped, ev(4) kept
+  });
+
+  it("all-stale incoming is a no-op (returns prev, identity, no re-alloc)", () => {
+    const prev = [ev(1), ev(2), ev(3)];
+    const out = appendCappedEvents(prev, [ev(2), ev(3)], 500);
+    expect(out).toBe(prev); // nothing fresh -> same array reference
+  });
 });
 
 describe("needsResync", () => {
