@@ -102,11 +102,8 @@ export function fmtTime(iso: string | null): string {
   if (!iso) return "—";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  // v0.0.3.1 Task 5 (Roy 12/01 steer): FOLLOW THE USER'S SYSTEM LOCALE —
-  // undefined locale = browser default; fixed dateStyle/timeStyle keep the
-  // shape stable everywhere. Replaces bare toLocaleString()'s implicit
-  // en-US-in-chromium behavior (blade-4 F6) without pinning zh-TW.
-  return new Intl.DateTimeFormat(undefined, {
+  // Roy 12/17: raw events times should be in English regardless of browser locale
+  return new Intl.DateTimeFormat("en-US", {
     dateStyle: "medium",
     timeStyle: "medium",
   }).format(d);
