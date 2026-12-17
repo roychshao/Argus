@@ -22,7 +22,7 @@
 // through to the observation-face default instead of being guessed.
 //
 // UI RENDERING LAW (spec §2:84): declaration-face absence renders the
-// `Unspecified` chip — never a CJK "none"/blank, and NEVER `Not observed` (that
+// `Unspecified` chip — never a CJK "none"/blank, and NEVER `No progress reported` (that
 // word belongs to the OBSERVATION face, stepsModel). The plan carries
 // the slot states (declared value or null + the unspecified list);
 // the carriers render the chips.
@@ -113,7 +113,7 @@ export interface UiPlanNode {
   declared: boolean;
   /** observation face: the joined status when an observed phase name
    *  equals the node id (a data join, never an inference); null == no
-   *  observation — renders `Not observed` (the observation-face word,
+   *  observation — renders `No progress reported` (the observation-face word,
    *  §2:84), NEVER the declaration word. */
   status: StepPhase["status"] | null;
   /** true == a declared emphasize pointer names this node (the L1

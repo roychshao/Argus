@@ -478,7 +478,7 @@ export default function RunDetail({ datasourceEndpoint, runId, invalidateSignal 
   // observedPhases(...) at the RUN level — no coexistence, no
   // double-count. ABSENT steps.phases (the absence law: the binding
   // profile declares no artifact row with a path) projects to [] ->
-  // every declared node renders `Not observed` — never a crash, never
+  // every declared node renders `No progress reported` — never a crash, never
   // a fabricated carrier. The tasks projection still rides the zone
   // through the phase<->worker chip statements (below); the WORKER
   // inner face (phaseExpansion) keeps its OWN tasks-derived projection

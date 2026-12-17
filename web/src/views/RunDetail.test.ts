@@ -345,7 +345,7 @@ describe("Task 8 — Q4: the RUN-level single source (structural)", () => {
 });
 
 describe("Task 8 — the absence law + the observed face (behavioral)", () => {
-  it("ABSENCE: a detail WITHOUT steps.phases -> [] -> Not observed per declared node (never a crash, never a fabricated carrier)", () => {
+  it("ABSENCE: a detail WITHOUT steps.phases -> [] -> No progress reported per declared node (never a crash, never a fabricated carrier)", () => {
     const noSteps = detailWith();
     const stepsNoPhases = detailWith({ steps: { graph: linGraph } });
     // the EXACT run-level expression (Q4 single source):
@@ -357,9 +357,9 @@ describe("Task 8 — the absence law + the observed face (behavioral)", () => {
     // NOTHING — never a stand-in).
     expect(plan.nodes.every((n) => n.status === null)).toBe(true);
     const html = renderToStaticMarkup(createElement(WorkflowRail, { plan }));
-    // two declared nodes -> two `Not observed` words; NO evidence
+    // two declared nodes -> two `No progress reported` words; NO evidence
     // word, NO lit hue (absence is a SHAPE, never a color claim).
-    expect((html.match(/>Not observed</g) ?? []).length).toBe(2);
+    expect((html.match(/>No progress reported</g) ?? []).length).toBe(2);
     expect(html).not.toContain(">Observed<");
     expect(html).not.toContain("ds-dot-success");
   });
@@ -388,7 +388,7 @@ describe("Task 8 — the absence law + the observed face (behavioral)", () => {
     expect(html).toContain("ds-dot-success");
     expect(html).not.toContain(">Completed<");
     // the unobserved sibling still states its display state
-    expect(html).toContain(">Not observed<");
+    expect(html).toContain(">No progress reported<");
   });
 
   it("PROGRESS: observed counts toward the lit nodes (R2 — the pin asserts observed is counted)", () => {

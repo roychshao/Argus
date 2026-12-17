@@ -153,7 +153,7 @@ describe("K5 §4b — nodes: declared graph first, observation joined by data", 
     expect(plan.nodes.map((n) => n.id)).toEqual(["plan", "implement"]);
     expect(plan.nodes[0]).toMatchObject({ declared: true, status: "done" });
     // declared but unobserved -> null status (the observation face's
-    // absence — renders `Not observed`, never the declaration word)
+    // absence — renders `No progress reported`, never the declaration word)
     expect(plan.nodes[1].status).toBeNull();
   });
   it("observed-only phases trail (emphasized false by construction — L1 pins pointers to declared ids)", () => {

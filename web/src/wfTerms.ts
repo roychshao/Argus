@@ -4,7 +4,7 @@
 // constants + pure functions, zero I/O, zero React.
 //
 // Wording law (§2:84): the declaration face renders `Unspecified` when
-// absent — never a CJK "none"/blank, and never borrows `Not observed` (that
+// absent — never a CJK "none"/blank, and never borrows `No progress reported` (that
 // is the observation plane's word; the two words never mix).
 
 /** Reserved describer-group labels — the migration destination for the
@@ -15,7 +15,7 @@ export const BOOTSTRAP_GROUP = "bootstrap";
 export const META_GROUP = "meta";
 
 export const UNSPECIFIED_TEXT = "Unspecified";
-export const PHASE_UNOBSERVED_TEXT = "Not observed";
+export const PHASE_UNOBSERVED_TEXT = "No progress reported";
 export const PHASE_UNKNOWN_TEXT = "Status unconfirmed";
 
 const STEP_STATUS_WORDS: Record<string, string> = {

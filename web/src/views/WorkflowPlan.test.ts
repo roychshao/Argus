@@ -6,7 +6,7 @@
 //    with the exact-pair recovery join, the progress facts;
 //  * the §2:84 two-words law ON THE FACES: the declaration-slot row
 //    carries `Unspecified` for slots the profile did not commit and
-//    NEVER the observation word; the node row carries `Not observed`
+//    NEVER the observation word; the node row carries `No progress reported`
 //    for unobserved nodes and NEVER the declaration word — the faces
 //    never mix;
 //  * STRUCTURAL no-name law on the carrier sources: no methodology/
@@ -94,10 +94,10 @@ describe("K5 §2:84 — the two absence words NEVER mix on the faces", () => {
     expect(decHtml).toContain("wf-plan-hints");
     expect(decHtml).toContain("tone: ok-first");
   });
-  it("an unobserved declared node -> the observation face says Not observed (never Unspecified)", () => {
+  it("an unobserved declared node -> the observation face says No progress reported (never Unspecified)", () => {
     const plan = project({ graph, phases: [phase("plan", "done")] });
     const html = renderToStaticMarkup(createElement(WorkflowDag, { plan }));
-    expect(html).toContain("Not observed");
+    expect(html).toContain("No progress reported");
     expect(html).not.toContain("Unspecified");
   });
 });
@@ -127,7 +127,7 @@ describe("K5 §4b — WorkflowStrip renders the plan compactly", () => {
     });
     const html = renderToStaticMarkup(createElement(WorkflowStrip, { plan }));
     expect(html).toContain("Unspecified");
-    expect(html).not.toContain("Not observed"); // observation face complete
+    expect(html).not.toContain("No progress reported"); // observation face complete
   });
 });
 
@@ -151,7 +151,7 @@ describe("K5 §4b — WorkflowRail renders the plan (the generic observation-fac
     });
     const html = renderToStaticMarkup(createElement(WorkflowRail, { plan }));
     expect(html).toContain("Unspecified");
-    expect(html).not.toContain("Not observed"); // observation face complete
+    expect(html).not.toContain("No progress reported"); // observation face complete
   });
 });
 
@@ -230,7 +230,7 @@ describe("K5 graphics legs — the same dot/bar/tone contract on rail + strip", 
     const html = renderToStaticMarkup(createElement(WorkflowDag, { plan: p }));
     // the SVG graph node carries the unobserved face via wf-node-unobserved
     // (the hollow-ring shape lives in CSS; the word face still states
-    // "Not observed")
+    // "No progress reported")
     expect(html).toContain("wf-node-unobserved");
     expect(html).not.toContain("wf-tone-");     // no tone declared -> no modifier
   });

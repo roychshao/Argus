@@ -32,7 +32,7 @@ const PHASE_STATUS_FOLD: Record<TaskStatus, StepPhase["status"]> = {
 
 /** The observation face: one StepPhase per stage_marker task that
  *  STATED a name, in wire order. An absent/empty tasks face derives []
- *  — the workflow zone then renders every declared node `Not observed`
+ *  — the workflow zone then renders every declared node `No progress reported`
  *  (the observation-face word), never a fabricated status.
  *  The OPTIONAL workerId filter narrows the face to ONE worker's
  *  stated markers (the inner diagram's observation face — the worker's

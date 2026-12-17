@@ -8,7 +8,7 @@
 // Faces:
 //   - node box: status dot (hue channel) + label + status word (text
 //     channel) — dual-coding law; absence is a SHAPE (hollow ring for
-//     `Not observed`), never a color claim.
+//     `No progress reported`), never a color claim.
 //   - current node: the first declared node (projection order) whose
 //     status is not done — a heavier ring shows "how far it has come". Only
 //     rendered when observations exist (never a fabricated current).
