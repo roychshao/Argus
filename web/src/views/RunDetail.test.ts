@@ -12,7 +12,7 @@ const fs = (await import(fsSpec)) as unknown as {
 };
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { eventMatches, eventFamilyClass } from "./RunDetail";
+import { eventMatches } from "./RunDetail";
 import { phaseExpansion, PhaseExpansion } from "./RunDetail";
 import WorkflowRail from "./WorkflowRail";
 import { project } from "../uiProjector";
@@ -474,33 +474,8 @@ describe("live chip faces — phase_workers + inner_phases (2026-12-17 fix)", ()
   });
 });
 
-describe("F2 raw events visual hierarchy — kind-family accent (Task 2)", () => {
-  it("eventFamilyClass maps every KIND into one of the 5 family accent classes", () => {
-    // exercise the real helper (imported) so the grouping is verified by
-    // behaviour, not a source-literal grep — the head builds the class via a
-    // template, so `rd-ev-<fam>` never appears literally in the .tsx.
-    const expected: Record<string, string> = {
-      run_started: "rd-ev-lifecycle", run_status: "rd-ev-lifecycle",
-      tool_call: "rd-ev-tool", tool_result: "rd-ev-tool",
-      worker_spawned: "rd-ev-worker", worker_status: "rd-ev-worker",
-      stage_marker: "rd-ev-marker", iteration_marker: "rd-ev-marker",
-      profile_bound: "rd-ev-marker",
-      message: "rd-ev-content", artifact: "rd-ev-content",
-    };
-    for (const [kind, cls] of Object.entries(expected)) {
-      expect(eventFamilyClass(kind), kind).toBe(cls);
-    }
-    // an unknown kind degrades to a real family class, never `rd-ev-undefined`
-    expect(eventFamilyClass("some_new_kind")).toBe("rd-ev-content");
-  });
-  it("EventRow head applies the family class off ev.kind (not a hard-coded hue)", () => {
-    // the head className interpolates eventFamilyClass(ev.kind); the accent
-    // colour itself lives in theme.css off token vars (census-guarded), never
-    // a raw hue here.
-    expect(src).toMatch(/rd-event-head[^"`]*eventFamilyClass\(/);
-    expect(src).not.toMatch(/rd-event-head[^"`]*#[0-9a-fA-F]{3,6}/);
-  });
-  it("keeps the touch target floor literal (touchLaw pin survives the class add)", () => {
+describe("F2 raw events — no kind-family accent (Roy 12/17: raw events stay raw)", () => {
+  it("keeps the touch target floor literal (touchLaw pin survives)", () => {
     expect(src).toMatch(/rd-event-head min-h-\[40px\]/);
   });
 });

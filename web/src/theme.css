@@ -1460,15 +1460,8 @@ body {
     cursor: pointer;
   }
   .rd-event-head > .font-mono { color: var(--color-ink); }
-  /* v0.0.16+ T2 (Roy 12/17: 換高飽和色) — dedicated high-sat rail tokens so the
-   * kind-family accent pops at normal scale. 3 families kept (lifecycle /
-   * tool-worker-marker / content). Tokens are theme-independent (defined once
-   * in tokens.css); the mid-sat values read on both the dark default + light. */
-  .rd-ev-lifecycle { border-left-color: var(--color-rail-lifecycle); } /* run_started / run_status — vivid teal */
-  .rd-ev-tool      { border-left-color: var(--color-rail-tool); }      /* tool_call / tool_result — vivid amber */
-  .rd-ev-worker    { border-left-color: var(--color-rail-tool); }      /* worker_spawned / worker_status — vivid amber */
-  .rd-ev-marker    { border-left-color: var(--color-rail-tool); }      /* stage_marker / iteration_marker / profile_bound — vivid amber */
-  .rd-ev-content   { border-left-color: var(--color-rail-content); }   /* message / artifact — vivid violet */
+  /* v0.0.16+ T2 (Roy 12/17 final): NO kind-family rails — raw events stay raw,
+   * no visual interpretation layer. Roy: 「不要有色軌好了，raw event就不需要我們多做解讀」 */
 
   /* ---- v0.0.8.1 T2 — SDD EVIDENCE tier chips (APPEND-ONLY) ----------
    * Rail-node chip band + drawer tier chips. The SHAPE (solid anchor /
