@@ -174,13 +174,17 @@ describe("K5 graphics legs — dots, bar, tone, connectors (the visual faces)", 
   });
   const html = renderToStaticMarkup(createElement(WorkflowDag, { plan }));
 
-  it("every node face carries a status dot (dual-coded: dot + word)", () => {
-    // the SVG graph node carries the hue via the status class on the
-    // <g> (wf-node-done/wf-node-running) + the wf-node-dot circle —
-    // the dual-coding law (hue channel + the status WORD text).
-    expect(html).toContain("wf-node-done");     // plan: done
-    expect(html).toContain("wf-node-running");  // implement: running
-    expect(html).toContain("wf-node-dot");      // the dot channel
+  it("every node face carries a status ball + glyph (dual-coded: hue + shape + word)", () => {
+    // the SVG graph node IS a ball (wf-node-ball) carrying the hue via
+    // the status class on the <g> (wf-node-done/wf-node-running) + a
+    // SHAPE glyph (wf-node-glyph-check for done, -ring for running) —
+    // the dual-coding law (hue channel + shape channel + the status
+    // WORD text). Roy 12/16: 節點用圓球+顏色表示，不要用框框.
+    expect(html).toContain("wf-node-done");        // plan: done
+    expect(html).toContain("wf-node-running");     // implement: running
+    expect(html).toContain("wf-node-ball");        // the ball (hue) face
+    expect(html).toContain("wf-node-glyph-check"); // done: ✓ shape channel
+    expect(html).toContain("wf-node-glyph-ring");  // running: ring shape
   });
   it("the progress face renders a bar whose fill is the done ratio", () => {
     expect(html).toContain("wf-bar");

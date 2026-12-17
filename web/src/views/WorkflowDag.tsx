@@ -37,13 +37,26 @@ import {
   UNSPECIFIED_TEXT, progressPct, stepStatusWord, toneClass,
 } from "../wfTerms";
 
-/** Node box geometry (SVG user units) — compact, professional workflow
- *  diagram (Roy: clean, compact rectangular nodes, not oversized dashboard cards). */
+/** Node face geometry (SVG user units) — Roy 12/16: the node IS a
+ *  BALL (circle, status hue fill), NOT a box; the label + status word
+ *  are pulled OUT below the ball and wrap (no frame, no clipping).
+ *  NODE_W stays the column pitch; the ball is centred in it. */
 const NODE_W = 150;
-const NODE_H = 56;
-const GAP_X = 48;
-const GAP_Y = 40;
+/** Ball radius — the node glyph face (the mock's 46px ball). */
+const BALL_R = 22;
+/** Vertical pitch: ball row + the pulled-out text block (label wraps to
+ *  ~2-3 lines at NODE_W, then the status word). Generous so the longest
+ *  declared label never clips; the viewBox hugs this. */
+const NODE_H = 118;
+const GAP_X = 40;
+const GAP_Y = 26;
 const PAD = 20;
+/** Label block (foreignObject) geometry: centred under the ball, wraps. */
+const LABEL_W = 140;
+const LABEL_Y = 2 * BALL_R + 12;   // just below the ball
+const LABEL_H = 52;                // room for ~3 wrapped lines
+/** Status word baseline (SVG text, centred) — below the label block. */
+const STATUS_Y = LABEL_Y + LABEL_H + 14;
 /** The subagent bridge chip (Task 6): a QUIET corner badge — small,
  *  neutral ink, no loud border, no glow (it must not compete with the
  *  stage nodes; status rides the dots + words, the chip is NOT a
@@ -262,11 +275,14 @@ export default function WorkflowDag({ plan, onNodeSelect, expandedId, expansionR
             // rework arcs are unaffected.
             if (expandedId != null) return null;
             const active = byId.get(e.from)?.status === "failed";
+            // the arc rises from each ball's BOTTOM (2*BALL_R) and dips
+            // under the whole node face (text included) — REWORK_DIP below
+            // NODE_H so it never strikes the pulled-out label.
             const sx = s.x + NODE_W / 2;
-            const sy = s.y + NODE_H;
+            const sy = s.y + 2 * BALL_R;
             const tx = t.x + NODE_W / 2;
-            const ty = t.y + NODE_H;
-            const dip = Math.max(sy, ty) + REWORK_DIP;
+            const ty = t.y + 2 * BALL_R;
+            const dip = Math.max(s.y + NODE_H, t.y + NODE_H) + REWORK_DIP;
             const d = `M ${sx} ${sy} C ${sx} ${dip}, ${tx} ${dip}, ${tx} ${ty}`;
             const cls = active
               ? "wf-edge wf-edge-rework wf-edge-rework-active"
@@ -297,10 +313,10 @@ export default function WorkflowDag({ plan, onNodeSelect, expandedId, expansionR
               </g>
             );
           }
-          const sx = s.x + NODE_W;
-          const sy = s.y + NODE_H / 2;
-          const tx = t.x;
-          const ty = t.y + NODE_H / 2;
+          const sx = s.x + NODE_W / 2 + BALL_R;
+          const sy = s.y + BALL_R;
+          const tx = t.x + NODE_W / 2 - BALL_R;
+          const ty = t.y + BALL_R;
           const mx = (sx + tx) / 2;
           const d = `M ${sx} ${sy} C ${mx} ${sy}, ${mx} ${ty}, ${tx} ${ty}`;
           const cls = e.recovery ? "wf-edge wf-edge-recovery"
@@ -326,16 +342,18 @@ export default function WorkflowDag({ plan, onNodeSelect, expandedId, expansionR
           );
         })}
 
-        {/* nodes: compact box + status marker + label + status word
-            (declared only). The marker carries TWO channels — the dot
-            (hue) AND a shape (X for failed, ring for running, hollow for
-            unobserved) — so the five statuses never ride on color alone.
-            The subagent bridge chip (Task 6) rides the node corner ONLY
-            when the phase carries >=1 subagent worker (the projector's
-            workers face): a QUIET neutral pill — "w"/"w×N" — never a
-            status claim, never a glow. The SAME gate drives the
-            interactive face: only chip-bearing nodes are activatable
-            (a main-only phase opens nothing). */}
+        {/* nodes: a BALL (circle, status hue) + a shape glyph + the label
+            and status word PULLED OUT below (wrapping, no frame). Roy
+            12/16: "節點用圓球+顏色表示，不要用框框；把文字單獨拉出來，
+            太寬換行". The ball carries the hue channel; the glyph carries
+            the SHAPE channel (✓ done/observed, ✕ failed, ring running, ?
+            unknown, hollow unobserved) so the five statuses never ride on
+            color alone. The label wraps in a foreignObject (never clips);
+            the status word is SVG text (the distinct evidence face). The
+            subagent bridge chip (Task 6) rides the ball corner ONLY when
+            the phase carries >=1 subagent worker — a QUIET neutral pill,
+            "w"/"w×N", never a status claim, never a glow. The SAME gate
+            drives the interactive face. */}
         {plan.nodes.filter(n => n.declared).map((n) => {
           const p = pos.get(n.id);
           if (!p) return null;
@@ -346,19 +364,17 @@ export default function WorkflowDag({ plan, onNodeSelect, expandedId, expansionR
           const chipLabel = n.workers.length > 1
             ? `w×${n.workers.length}` : "w";
           const chipW = chipWidth(chipLabel);
-          // corner placement: BOTTOM-right — the top-left row is the
-          // label's, the bottom-left is the status word's; the
-          // bottom-right corner is free (even the longest status word
-          // ends far short of it), so the chip never competes with a
-          // face for room or ink.
-          const chipY = NODE_H - CHIP_H - 6;
+          const cx = NODE_W / 2;          // ball centre x (node-local)
+          const cy = BALL_R;              // ball centre y
+          // chip corner: top-right of the BALL (the label/status live
+          // below it now, so the top-right is free — the chip never
+          // competes with a face for room or ink).
+          const chipX = cx + BALL_R - 6;
+          const chipY = cy - BALL_R - 2;
           const cls = `wf-node ${nodeStatusClass(status)}`
             + (isCurrent ? " wf-node-current" : "")
             + (n.emphasized ? " wf-node-emph" : "")
             + (interactive ? " wf-node-chipbtn" : "")
-            // the node whose expansion is OPEN is ring-marked so the
-            // anchored panel reads as unfolding FROM it (the ring is a
-            // quiet stroke, never the current-node glow).
             + (expandedId === n.id ? " wf-node-expanded" : "");
           const subagentWord = `executed by ${n.workers.length} subagent${n.workers.length > 1 ? "s" : ""}`;
           return (
@@ -378,29 +394,44 @@ export default function WorkflowDag({ plan, onNodeSelect, expandedId, expansionR
                aria-label={interactive
                  ? `${n.label ?? n.id} — ${subagentWord}: ${n.workers.join(", ")}; activate to expand`
                  : undefined}>
-              <rect width={NODE_W} height={NODE_H} rx={10} className="wf-node-box" />
-              <circle cx={20} cy={20} r={5} className="wf-node-dot" />
+              {/* the ball: the node IS a circle, filled with the status hue */}
+              <circle cx={cx} cy={cy} r={BALL_R} className="wf-node-ball" />
+              {/* SHAPE channel glyphs (dual-coding law) */}
+              {(status === "done" || status === "observed") && (
+                <path d={`M ${cx - 8} ${cy} L ${cx - 2} ${cy + 6} L ${cx + 9} ${cy - 7}`}
+                      className="wf-node-glyph-check" />
+              )}
               {status === "failed" && (
-                <path d="M 17.6 17.6 L 22.4 22.4 M 22.4 17.6 L 17.6 22.4"
-                      className="wf-node-dot-mark" />
+                <path d={`M ${cx - 7} ${cy - 7} L ${cx + 7} ${cy + 7} M ${cx + 7} ${cy - 7} L ${cx - 7} ${cy + 7}`}
+                      className="wf-node-glyph-cross" />
               )}
               {status === "running" && (
-                <circle cx={20} cy={20} r={8.5} className="wf-node-dot-ring" />
+                <circle cx={cx} cy={cy} r={BALL_R + 5} className="wf-node-glyph-ring" />
               )}
-              <text x={34} y={25} className="wf-node-label">
-                {n.label ?? n.id}
-              </text>
-              <text x={20} y={43} className="wf-node-status">
+              {status === "unknown" && (
+                <text x={cx} y={cy + 5} textAnchor="middle"
+                      className="wf-node-glyph-q">?</text>
+              )}
+              {/* the label: PULLED OUT below the ball, wraps (foreignObject) */}
+              <foreignObject x={cx - LABEL_W / 2} y={LABEL_Y}
+                             width={LABEL_W} height={LABEL_H}>
+                <div className="wf-node-label">
+                  {n.label ?? n.id}
+                </div>
+              </foreignObject>
+              {/* the status word: SVG text (the distinct evidence face) */}
+              <text x={cx} y={STATUS_Y} textAnchor="middle"
+                    className="wf-node-status">
                 {stepStatusWord(status ?? "unobserved")}
               </text>
               {chip && (
                 <g data-testid={`wf-chip-${n.id}`} className="wf-node-chip-g">
                   <title>{`${subagentWord}: ${n.workers.join(", ")}`}</title>
                   <rect className="wf-node-chip"
-                        x={NODE_W - chipW - 8} y={chipY}
+                        x={chipX} y={chipY}
                         width={chipW} height={CHIP_H} rx={CHIP_H / 2} />
                   <text className="wf-node-chip-t"
-                        x={NODE_W - 8 - chipW / 2} y={chipY + 11}
+                        x={chipX + chipW / 2} y={chipY + 11}
                         textAnchor="middle">
                     {chipLabel}
                   </text>
