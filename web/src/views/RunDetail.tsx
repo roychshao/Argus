@@ -25,6 +25,7 @@
 // (container queries on .rd-root + the existing media rules) — the
 // component has zero JS width-branching code.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useVirtualizer } from "@tanstack/react-virtual";
 import {
   getRunDetail as fetchRunDetail,
   listRunEvents,
@@ -536,6 +537,22 @@ export default function RunDetail({ datasourceEndpoint, runId, invalidateSignal 
     && (!workerFilter || e.trace.worker_id === workerFilter)),
     [events, query, kindFilter, workerFilter]);
 
+  // T2 (v0.0.16+): virtualize the raw-events list so a long run (hundreds of
+  // events) does NOT render every row at once — the section is bounded by a
+  // scroll viewport, and only the visible window (+ overscan) is in the DOM.
+  // `estimateSize` matches the closed head's min-h (40px); `measureElement`
+  // re-measures each row so an EXPANDED row (the open payload body, variable
+  // height) keeps the window correct without a fixed-height guess. The count
+  // is gated on eventsOpen so a FOLDED section mounts zero rows (the virtual
+  // scroll element is not in the tree yet).
+  const eventsParentRef = useRef<HTMLDivElement | null>(null);
+  const eventVirtualizer = useVirtualizer({
+    count: eventsOpen ? shown.length : 0,
+    getScrollElement: () => eventsParentRef.current,
+    estimateSize: () => 40,
+    overscan: 6,
+  });
+
   if (!ds) {
     return <div className="p-4 text-ink-soft">{NO_DATASOURCE_TEXT}</div>;
   }
@@ -704,9 +721,27 @@ export default function RunDetail({ datasourceEndpoint, runId, invalidateSignal 
               <p className="text-sm text-ink-soft mb-2" data-testid="events-count">
                 {shown.length} of {events.length} loaded events
               </p>
-              <ul className="flex flex-col gap-1">
-                {shown.map((ev) => <EventRow key={ev.event_id} ev={ev} />)}
-              </ul>
+              <div ref={eventsParentRef} className="rd-events-virtual"
+                   data-testid="events-virtual"
+                   style={{ height: 420, overflowY: "auto" }}>
+                <div className="rd-events-virtual-sizer"
+                     style={{ height: eventVirtualizer.getTotalSize(),
+                              position: "relative", width: "100%" }}>
+                  {eventVirtualizer.getVirtualItems().map((vi) => {
+                    const ev = shown[vi.index];
+                    return (
+                      <div key={ev.event_id} data-index={vi.index}
+                           ref={eventVirtualizer.measureElement}
+                           className="rd-events-virtual-row"
+                           style={{ position: "absolute", top: 0, left: 0,
+                                    width: "100%",
+                                    transform: `translateY(${vi.start}px)` }}>
+                        <EventRow ev={ev} />
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
               {nextAfterSeq !== null && (
                 <Button className="mt-2" onClick={() => void loadEvents(nextAfterSeq)}>
                   Load more
