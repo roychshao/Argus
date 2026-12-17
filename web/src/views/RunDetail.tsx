@@ -107,6 +107,23 @@ export function eventMatches(ev: CanonicalEvent, q: string): boolean {
   return hay.some((h) => h.toLowerCase().includes(needle));
 }
 
+// F2: the kind -> family accent grouping (single source of the decision).
+// 5 families over the 11 KINDS. The accent COLOUR lives in theme.css off
+// token vars (census-guarded) — this only names the family class, never a
+// raw hue, so the head stays a scannable, token-driven row.
+const EV_FAMILY: Record<
+  string, "lifecycle" | "tool" | "worker" | "marker" | "content"
+> = {
+  run_started: "lifecycle", run_status: "lifecycle",
+  tool_call: "tool", tool_result: "tool",
+  worker_spawned: "worker", worker_status: "worker",
+  stage_marker: "marker", iteration_marker: "marker", profile_bound: "marker",
+  message: "content", artifact: "content",
+};
+export function eventFamilyClass(kind: string): string {
+  return `rd-ev-${EV_FAMILY[kind] ?? "content"}`;
+}
+
 function EventRow({ ev }: { ev: CanonicalEvent }) {
   const [open, setOpen] = useState(false);
   const args = typeof ev.payload?.args === "string" ? ev.payload.args as string : null;
@@ -114,7 +131,7 @@ function EventRow({ ev }: { ev: CanonicalEvent }) {
   const red = redactString(JSON.stringify(ev.payload, null, 2));
   return (
     <li className="rd-event" data-testid={`event-row-${ev.seq}`}>
-      <button type="button" className="rd-event-head min-h-[40px]" onClick={() => setOpen(!open)}
+      <button type="button" className={`rd-event-head min-h-[40px] ${eventFamilyClass(ev.kind)}`} onClick={() => setOpen(!open)}
               aria-expanded={open}>
         <span className="font-mono">{ev.seq}</span>
         <span className="font-mono">{ev.kind}</span>
