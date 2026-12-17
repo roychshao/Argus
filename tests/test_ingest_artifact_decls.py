@@ -18,7 +18,7 @@ Mapper (collector/hermes/mapper.py):
 - a write_file hook with content-first FULL args yields the declaration
   with the MINTED tool_call event_id (Review Focus 1: the 200-char
   excerpt never carries the path; only FULL args do);
-- a terminal hook yields none (in-table documented negative, 不抽不猜);
+- a terminal hook yields none (in-table documented negative, never extract, never guess);
 - drain empties; a DROPPED tool_call (no declared run) buffers NOTHING
   (a declaration must name an event that exists — door strictness).
 
@@ -237,7 +237,7 @@ def test_write_file_content_first_full_args_yield_declaration(tmp_path):
 
 def test_terminal_hook_declares_nothing(tmp_path):
     # In-table documented negative: hermes writes via shell — files from
-    # redirect strings are NEVER guessed (不抽不猜).
+    # redirect strings are NEVER guessed (never extract, never guess).
     m = _declared(tmp_path)
     evs = m.map_hook("pre_tool_call", session_id="s", tool_name="terminal",
                      args={"command": "echo hi > /tmp/f"})

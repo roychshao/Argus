@@ -9,7 +9,7 @@ by the live fan-out (``collector/hermes/mapper.py``; the historical
 ``normalizers/hermes.py`` fan-out is CUT), so the artifact multiset is
 arm-identical by construction (design §3.1, Review Focus 5).
 
-Honesty rules baked into the table (design §2 Anti-goals — 不抽不猜):
+Honesty rules baked into the table (design §2 Anti-goals — never extract, never guess):
   * ONLY write-semantic tools declare artifacts. Read-class tools
     (read_file/search_files/...) are NOT in the table — a read is not a
     production fact.

@@ -3,6 +3,29 @@
 All versions ship as annotated tags on the branch history (pushed to
 `roychshao/Argus`); per-blade detail lives in [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
+## v0.0.15 — workflow nodes as status balls + collector session-cwd fix — 2026-12-17
+
+- **workflow nodes as status balls**: the DAG carrier's nodes are now BALLS
+  (circles) filled with the status hue + a shape glyph (check / cross / ring /
+  ? / hollow) for the dual-coding law — the label and status word are pulled
+  OUT below the ball and wrap in a foreignObject (no boxes, never clip). Edges
+  reconnect ball-to-ball; the rework arc dips under the whole node face.
+  Roy 12/16: nodes as balls + color, no boxes; text pulled out, wrap when too wide.
+- **collector relative-import session-cwd fix**: a relative `import-profile`
+  path now resolves against the agent session's cwd (hermes public plugin API
+  `session_cwd`) — never the gateway process's cwd, where the collector runs.
+  Absolute paths pass through untouched. An unresolvable relative path falls
+  back to the raw arg so `open()` fails and the bind drops (the iron law:
+  never fabricate a profile_id).
+- **validate-profile skill laws**: the profile-forge skill now tells the agent
+  to `validate-profile` (a DRY RUN that stores nothing + mints no run) BEFORE
+  `import-profile`; adds the structure laws validate rejects (L2 forward-DAG,
+  L6 strict gate, RC2 `on=` placement) + the must-answer-5 artifacts law
+  (`carries.kind = "event"`, byte-for-byte path form).
+- Verification: backend pytest 525 passed; web vitest 525 passed; `tsc
+  --noEmit` clean; live agent-in-the-loop e2e PASS (62 events, 4/4 phases,
+  profile bound via the session-cwd fix).
+
 ## v0.0.14 — repo-wide Englishization + theme build-fix — 2026-12-14
 
 - **repo-wide de-Sinicization**: every Chinese string/comment translated to

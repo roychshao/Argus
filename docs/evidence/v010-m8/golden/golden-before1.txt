@@ -1,2 +1,0 @@
-golden ok: 44 responses -> /workspace/m8-golden/before1
-GOLDEN-SHA256 1bfc11afc2e2d65e067d052e72642ce277ff639d3d4c2a5d2a96865c31f231d2

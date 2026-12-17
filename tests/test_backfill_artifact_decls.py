@@ -5,7 +5,7 @@ transcript (``<home>/state.db`` ``messages.tool_calls`` — FULL args) is the
 repair source; each item is matched to a canonical tool_call event
 (``metadata.tool_call_id == item["id"]``; fallback (run, tool name, order)
 when the mirror key is absent), extraction rides the Task 3 vocabulary
-(``artifact_candidates`` — write-family ONLY, 不抽不猜), and rows land via
+(``artifact_candidates`` — write-family ONLY, never extract, never guess), and rows land via
 Task 2's ``add_artifact_decl`` (INSERT OR IGNORE — direct storage write,
 the internal repair arm, NOT the /ingest door; demo-seed precedent).
 
@@ -136,7 +136,7 @@ def test_write_file_full_args_with_path_lights_the_decl(tmp_path, store):
                    "declarations": 1, "transcript_missing": False}
 
 
-# --------------------------------------- Step-1 pin 2: 不抽不猜 (no guessing)
+# --------------------------------------- Step-1 pin 2: never extract, never guess (no guessing)
 
 def test_non_write_items_declare_nothing(tmp_path, store):
     items = [

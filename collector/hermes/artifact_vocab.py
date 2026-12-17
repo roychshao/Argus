@@ -7,7 +7,7 @@ guard. The collector installs into ``~/.hermes/plugins/`` where the
 ``argus`` package is NOT importable, so the vocabulary table + extractor
 are vendored here — same convention as u7.py (the event-id minter).
 
-The laws live in the SOURCE module's docstring (pure stdlib, 不抽不猜 —
+The laws live in the SOURCE module's docstring (pure stdlib, never extract, never guess —
 read-class/terminal/execute_code declare NOTHING, verbatim paths, a
 candidate is the source's CLAIM never a success verdict); the code below
 is a verbatim copy.

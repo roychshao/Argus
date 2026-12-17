@@ -344,8 +344,8 @@ export default function WorkflowDag({ plan, onNodeSelect, expandedId, expansionR
 
         {/* nodes: a BALL (circle, status hue) + a shape glyph + the label
             and status word PULLED OUT below (wrapping, no frame). Roy
-            12/16: "節點用圓球+顏色表示，不要用框框；把文字單獨拉出來，
-            太寬換行". The ball carries the hue channel; the glyph carries
+            12/16: "nodes as balls + color, no boxes; pull the text out,
+            wrap when too wide". The ball carries the hue channel; the glyph carries
             the SHAPE channel (✓ done/observed, ✕ failed, ring running, ?
             unknown, hollow unobserved) so the five statuses never ride on
             color alone. The label wraps in a foreignObject (never clips);

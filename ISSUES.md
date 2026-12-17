@@ -2,25 +2,25 @@
 
 ## I-HERMES-GATEWAY-PLUGIN-DISCOVERY (2026-12-16)
 
-**问题**：Hermes gateway 启动时不载 plugin。
+**Problem**: The Hermes gateway does not load plugins on startup.
 
-**现象**：
-- `hermes chat --oneshot` 通过 WebSocket 连到 gateway
-- Gateway 处理 agent execution，但没载 collector plugin
-- 因此 collector hooks 没 fire，DB 是空的
+**Symptoms**:
+- `hermes chat --oneshot` connects to the gateway via WebSocket
+- The gateway processes the agent execution, but does not load the collector plugin
+- Therefore the collector hooks never fire, and the DB stays empty
 
-**根因**：
-- `hermes_cli/main.py:2676` 的注释说「The TUI backend and the gateway (chat turns, plugin commands, pre_command) discover their own.」
-- `hermes_cli/cli_agent_setup_mixin.py:648` 的注释说「No deferred plugin discovery either: the gateway that runs the turn loads the plugins (PLG-7).」
-- 但 `gateway/run_bootstrap.py` 里**完全没有** `discover_plugins()` 的呼叫
-- 所以 gateway 启动时不会 discover plugins
-- **这是 hermes 的 bug**：设计意图是 gateway 載 plugin，但实作漏了
+**Root cause**:
+- `hermes_cli/main.py:2676` comment says "The TUI backend and the gateway (chat turns, plugin commands, pre_command) discover their own."
+- `hermes_cli/cli_agent_setup_mixin.py:648` comment says "No deferred plugin discovery either: the gateway that runs the turn loads the plugins (PLG-7)."
+- But `gateway/run_bootstrap.py` has NO `discover_plugins()` call at all
+- So the gateway does not discover plugins on startup
+- **This is a hermes bug**: the design intent is for the gateway to load plugins, but the implementation missed it
 
-**影响**：
-- `--oneshot` 模式无法使用 collector plugin
-- 需要等 hermes 修复或改用其他方法
+**Impact**:
+- `--oneshot` mode cannot use the collector plugin
+- Need to wait for hermes to fix it, or use another method
 
-**Workaround**：
-- 改用其他方法跑 demo（不用 `--oneshot`）
+**Workaround**:
+- Run the demo with another method (do not use `--oneshot`)
 
-**Status**：待向 hermes 团队报 bug
+**Status**: pending bug report to the hermes team

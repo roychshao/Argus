@@ -315,7 +315,7 @@ class CollectorMapper:
         buffer NOTHING (the door's strictness law: a declaration must
         name an event that exists). Vocabulary: the VENDORED table
         (artifact_vocab) — read-class/terminal/execute_code declare
-        NOTHING (不抽不猜). Called under map_hook's lock — never
+        NOTHING (never extract, never guess). Called under map_hook's lock — never
         re-acquires."""
         if tool_call_event is None:
             return

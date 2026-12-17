@@ -55,7 +55,7 @@ def test_table_equals_signed_interface_verbatim():
 
 
 def test_read_class_tools_are_absent_from_the_table():
-    # 不抽不猜: a read is not a production fact — read-class tools are
+    # never extract, never guess: a read is not a production fact — read-class tools are
     # NOT in the table, so they can never produce candidates.
     assert "read_file" not in ARTIFACT_TOOLS
     assert "search_files" not in ARTIFACT_TOOLS
@@ -113,7 +113,7 @@ def test_file_path_fallback(tool):
 
 def test_terminal_declares_nothing():
     # In-table documented negative: hermes writes via shell — files from
-    # redirect strings ("echo hi > f") are NEVER guessed (不抽不猜).
+    # redirect strings ("echo hi > f") are NEVER guessed (never extract, never guess).
     assert "terminal" in ARTIFACT_TOOLS
     assert artifact_candidates("terminal",
                                {"command": "echo hi > /tmp/f"}) == []

@@ -27,7 +27,7 @@ Matching (verified, not assumed):
     declares NOTHING: no positional salvage for a missing primary hit.
 
 Extraction: the Task 3 vocabulary (``artifact_candidates``) — write-family
-tools ONLY; read-class/terminal/execute_code declare NOTHING (不抽不猜).
+tools ONLY; read-class/terminal/execute_code declare NOTHING (never extract, never guess).
 The args handed to the vocabulary are the transcript's FULL arguments
 string (never a 200-char excerpt — Review Focus 1/2).
 

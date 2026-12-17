@@ -1872,7 +1872,7 @@ body {
 }
 
 /* node BALL: the node IS a circle filled with the STATUS hue (Roy
-   12/16: 圓球+顏色, no box). The hue rides the ball fill; the glyph
+   12/16: ball + color, no box). The hue rides the ball fill; the glyph
    (below) carries the shape channel. unobserved stays a hollow ring —
    absence is a SHAPE, never a color claim. */
 .wf-node-ball {

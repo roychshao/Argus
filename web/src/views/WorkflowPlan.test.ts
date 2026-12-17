@@ -179,7 +179,7 @@ describe("K5 graphics legs — dots, bar, tone, connectors (the visual faces)", 
     // the status class on the <g> (wf-node-done/wf-node-running) + a
     // SHAPE glyph (wf-node-glyph-check for done, -ring for running) —
     // the dual-coding law (hue channel + shape channel + the status
-    // WORD text). Roy 12/16: 節點用圓球+顏色表示，不要用框框.
+    // WORD text). Roy 12/16: nodes as balls + color, no boxes.
     expect(html).toContain("wf-node-done");        // plan: done
     expect(html).toContain("wf-node-running");     // implement: running
     expect(html).toContain("wf-node-ball");        // the ball (hue) face
