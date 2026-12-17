@@ -102,6 +102,12 @@ const SOLE: Record<string, string> = {
   // carried-over slots (documented in tokens.css header, not spec §3):
   warning: "#a07826",
   "muted-purple": "#7f589a",
+  // v0.0.16+ T2 raw-events kind-family rails (Roy 12/17: 換高飽和色) — added
+  // beyond spec §3; theme-independent high-sat rail accents (lifecycle /
+  // tool-worker-marker / content). See tokens.css for the rationale.
+  "rail-lifecycle": "#0d9488",
+  "rail-tool": "#ea8a00",
+  "rail-content": "#9333ea",
 };
 
 describe("SOLE palette table (tokens.css == design spec §3)", () => {

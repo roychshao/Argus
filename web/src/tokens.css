@@ -157,6 +157,19 @@
   --color-muted-purple: #7f589a; /* category anchor — RuntimeChip dot only */
   --color-muted-purple-rgb: 127 88 154;
 
+  /* ---- v0.0.16+ T2 raw-events kind-family rails (Roy 12/17: 換高飽和色) ----
+   * dedicated high-saturation rail tokens so the left accent pops at normal
+   * scale on the dark default theme. The 3px->5px width alone was still
+   * subtle; these raise SATURATION (not just width). Kept as 3 distinct
+   * families (lifecycle / tool-worker-marker / content) so the kind-group
+   * scannability survives. themes.ts mirrors each per theme. */
+  --color-rail-lifecycle: #0d9488;   /* vivid teal — run_started / run_status */
+  --color-rail-lifecycle-rgb: 13 148 136;
+  --color-rail-tool: #ea8a00;        /* vivid amber — tool_call / tool_result / worker / marker */
+  --color-rail-tool-rgb: 234 138 0;
+  --color-rail-content: #9333ea;     /* vivid violet — message / artifact */
+  --color-rail-content-rgb: 147 51 234;
+
   /* ---- typography (measured consumers, v0.0.3.1 codebase) -------------- *
    * text-xs ×50 (labels/chips), text-sm ×23 (body rows), text-lg ×3
    * (brand/nav); font-semibold ×22 / font-bold ×3; font-mono ×19 (run ids). */
