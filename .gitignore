@@ -1,4 +1,3 @@
-.superpowers/
 __pycache__/
 fixtures/real/
 .vite/
@@ -7,4 +6,3 @@ node_modules/
 *.egg-info/
 uv.lock
 .worktrees/
-.superpowers/sdd/
