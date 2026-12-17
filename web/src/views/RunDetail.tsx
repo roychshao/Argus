@@ -32,6 +32,7 @@ import {
   type InnerProfileFace,
   type RunDetail as RunDetailData, type RunStatus, type StepPhase,
 } from "../api";
+import { appendCappedEvents } from "../eventsFeed";
 import { useDatasourceEntries } from "../endpointSync";
 // v0.0.10.3 K5 (§4b/§4c): the pure projector + the data-driven carriers
 // the plan picks. The dispatch on plan.carrier renders rail/dag/strip
@@ -424,7 +425,9 @@ export default function RunDetail({ datasourceEndpoint, runId, invalidateSignal 
     if (!ds) return;
     try {
       const page = await listRunEvents(ds, runId, after);
-      setEvents((prev) => (after === undefined ? page.items : [...prev, ...page.items]));
+      // F1 live feed: APPEND the new events (after=cursor) + cap at the latest
+      // 500 so a long live session never grows unbounded. No reset -> no flicker.
+      setEvents((prev) => (after === undefined ? page.items : appendCappedEvents(prev, page.items, 500)));
       setNextAfterSeq(page.next_after_seq);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -437,14 +440,14 @@ export default function RunDetail({ datasourceEndpoint, runId, invalidateSignal 
     if (ds) void loadEvents();
   }, [ds, runId, loadEvents]);
 
-  // SSE invalidation tick -> refetch detail + first events page (the same
-  // cadence contract the runs list rides; never a fake row insert).
+  // SSE invalidation tick -> refetch the run faces (R1a: they stay live) and
+  // APPEND new events after the cursor (F1: no reset, no flicker). The
+  // offline-gap recovery rides this same append — App bumps the tick on the
+  // ->"live" transition, so missed events come back via after=cursor.
   useEffect(() => {
     if (invalidateSignal) {
       void load();
-      setEvents([]);
-      setNextAfterSeq(null);
-      void loadEvents();
+      void loadEvents(nextAfterSeq ?? undefined);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [invalidateSignal]);

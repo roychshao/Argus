@@ -28,6 +28,7 @@ import RunDetail from "./views/RunDetail";
 import Datasources from "./views/Datasources";
 import ThemeSettings from "./views/ThemeSettings";
 import { connectLive, type LiveStatus } from "./live";
+import { needsResync } from "./eventsFeed";
 import { loadEntries, REGISTRY_EVENT } from "./registry";
 import DatasourceSwitcher from "./DatasourceSwitcher";
 import { getInstanceInfo, type DataSourceEntry } from "./api";
@@ -112,6 +113,10 @@ export default function App() {
   const [liveStatus, setLiveStatus] = useState<LiveStatus>("connecting");
   const [liveTick, setLiveTick] = useState(0);
   const tickRef = useRef(0);
+  // F1 resync: track the previous live status to detect the transition back to
+  // "live" (a fresh EventSource after a fatal close carries no Last-Event-ID, so
+  // the offline gap must be re-fetched — see the onStatus handler in connectLive).
+  const prevLiveStatus = useRef<LiveStatus>("connecting");
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -147,7 +152,17 @@ export default function App() {
       return;
     }
     return connectLive(endpoint, {
-      onStatus: setLiveStatus,
+      onStatus: (s) => {
+        // F1 resync: a fresh EventSource after a fatal close carries no
+        // Last-Event-ID (browsers only resend it on *automatic* reconnects), so
+        // events missed while the stream was down never streamed. The old
+        // global-refetch self-healed them; the append-only events feed does not.
+        // On the transition back to live, bump the tick -> RunDetail refetches
+        // the run faces + appends the missed events via after=cursor.
+        if (needsResync(prevLiveStatus.current, s)) setLiveTick(++tickRef.current);
+        prevLiveStatus.current = s;
+        setLiveStatus(s);
+      },
       onFrame: () => {
         // debounce bursts: one invalidate per frame window
         if (timerRef.current) return;

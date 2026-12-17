@@ -8,9 +8,13 @@
 //     and the backend ring replays strictly-after that id (sse.py R-K);
 //   * a fatal close (readyState CLOSED) is retried by us with exponential
 //     backoff 1s -> 2s -> ... capped at 30s; a fresh EventSource carries no
-//     Last-Event-ID header (browsers only send it on *automatic* reconnects)
-//     so the backlog gap is covered honestly by the onFrame -> invalidate
-//     pattern in RunsList — never by fake row insertion.
+//     Last-Event-ID header (browsers only send it on *automatic* reconnects),
+//     so a fatal-close backlog gap must be recovered another way. The
+//     refetch-based views (RunsList) self-heal via onFrame -> invalidate;
+//     RunDetail's RAW-EVENTS stream is append-only (v0.0.16 F1) and does NOT
+//     self-heal, so App bumps the tick on the onStatus -> "live" transition
+//     (needsResync) to refetch + append the missed events after the cursor.
+//     Never by fake row insertion.
 //   * on any successful open the backoff resets to 1s.
 
 export type LiveStatus = "connecting" | "live" | "offline";
