@@ -328,6 +328,11 @@ export default function RunDetail({ datasourceEndpoint, runId, invalidateSignal 
   const [error, setError] = useState<string | null>(null);
   const [events, setEvents] = useState<CanonicalEvent[]>([]);
   const [nextAfterSeq, setNextAfterSeq] = useState<number | null>(null);
+  // the always-current events cursor (mirrors nextAfterSeq). The invalidate
+  // effect reads THIS (not the state) so a tick landing right after a run
+  // switch can never use the previous run's stale cursor — the ref is reset
+  // to null on every run/ds change and updated on every fetch.
+  const cursorRef = useRef<number | null>(null);
   const [query, setQuery] = useState("");
   const [kindFilter, setKindFilter] = useState("");
   const [workerFilter, setWorkerFilter] = useState("");
@@ -445,16 +450,24 @@ export default function RunDetail({ datasourceEndpoint, runId, invalidateSignal 
       const page = await listRunEvents(ds, runId, after);
       // F1 live feed: APPEND the new events (after=cursor) + cap at the latest
       // 500 so a long live session never grows unbounded. No reset -> no flicker.
+      // The full-fetch arm (after===undefined) REPLACES atomically in the same
+      // setState — we never pre-clear to [] first, so there is no blank frame
+      // between "old events gone" and "new events here" (Roy 12/17: no flicker
+      // / no stale in ANY mode).
       setEvents((prev) => (after === undefined ? page.items : appendCappedEvents(prev, page.items, 500)));
       setNextAfterSeq(page.next_after_seq);
+      cursorRef.current = page.next_after_seq;
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
   }, [ds, runId]);
 
+  // run/ds switch: do NOT pre-clear events to [] (that blank frame is the
+  // flicker). The initial full fetch below REPLACES the list atomically; the
+  // ref cursor is reset so a concurrent invalidate tick can never read the
+  // previous run's cursor. The fetch is the single source of the new face.
   useEffect(() => {
-    setEvents([]);
-    setNextAfterSeq(null);
+    cursorRef.current = null;
     if (ds) void loadEvents();
   }, [ds, runId, loadEvents]);
 
@@ -462,13 +475,16 @@ export default function RunDetail({ datasourceEndpoint, runId, invalidateSignal 
   // APPEND new events after the cursor (F1: no reset, no flicker). The
   // offline-gap recovery rides this same append — App bumps the tick on the
   // ->"live" transition, so missed events come back via after=cursor.
+  // The cursor is read from cursorRef (always current) so a tick that lands
+  // right after a run switch can never use the stale previous-run cursor —
+  // the effect deliberately depends ONLY on invalidateSignal, not on the
+  // cursor state, so it fires exactly once per tick with the live value.
   useEffect(() => {
     if (invalidateSignal) {
       void load();
-      void loadEvents(nextAfterSeq ?? undefined);
+      void loadEvents(cursorRef.current ?? undefined);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [invalidateSignal]);
+  }, [invalidateSignal, load, loadEvents]);
 
   // ---- the PROJECTED workflow face (zone 2) --------------------------
   // The projector input carries NO identity field (structural law):
