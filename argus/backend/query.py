@@ -40,7 +40,7 @@ from datetime import datetime, timedelta, timezone
 from types import MappingProxyType
 
 from .. import tasks as _tasks
-from .observation import derive_phases, mark_done
+from .observation import derive_phases, mark_done, worker_phase_facts
 from .profile_files import load_profile_file, profiles_dir
 from .storage import Store
 
@@ -196,6 +196,7 @@ def _facts(store: Store, run_id: str) -> dict:
         events[0]["occurred_at"] if events else None)
     groups = _worker_groups(events)
     root = events[0]["trace"]["run_id"] if events else run_id
+    run_decls = store.artifact_decls_for_run(run_id)
     stages = []
     for wid, evs in groups:
         is_main = wid == root
@@ -255,6 +256,29 @@ def _facts(store: Store, run_id: str) -> dict:
                 inner.setdefault("steps", {})["reserved_groups"] = wreserved
             if inner:
                 worker["inner_meta"] = inner
+            # The worker's OWN observation face (2026-12-17 live-test
+            # fix): the inner declaration x the WORKER's events x the
+            # WORKER's stored decl rows — the SAME derive_phases +
+            # mark_done engine as the run-level face, scoped to the
+            # worker stream. ABSENT when the inner declaration carries
+            # no artifact path (derive_phases' absence law rides: no
+            # carrier -> no face -> the key stays absent, never an
+            # all-dark stand-in).
+            if (wprof is not None and wprof.workflow is not None
+                    and wprof.workflow.nodes):
+                wwf = wprof.workflow
+                wevents = [e for e in events
+                           if (e.get("trace") or {}).get("worker_id") == wid]
+                wevent_ids = {e["event_id"] for e in wevents}
+                wdecls = [d for d in run_decls
+                          if d.get("event_id") in wevent_ids]
+                iphases = derive_phases(
+                    [row["id"] for row in wwf.nodes],
+                    wwf.artifacts, wdecls, wevents)
+                iphases = mark_done(iphases, wwf.nodes, wwf.artifacts,
+                                    wdecls, wevents)
+                if iphases is not None:
+                    worker["inner_phases"] = iphases
         stages.append({
             "name": "main" if is_main else "",   # R-L known simplification
             "kind": "other",                     # classify stays plugin-side
@@ -706,6 +730,17 @@ def run_detail(store: Store, run_id: str) -> dict:
                                wf.artifacts if wf is not None else (),
                                decls, f["events"])
             detail.setdefault("steps", {})["phases"] = phases
+        # The live chip carrier (2026-12-17 live-test fix): the
+        # phase<->worker facts from WORKER-STATED markers — the same
+        # done_when resolution the overlay uses (a marker naming a node
+        # id directly, or a check id a node's done_when references).
+        # The frontend chip face consumes it; ABSENT when no worker
+        # stated a resolvable phase (the absence law — never an empty
+        # carrier).
+        facts = worker_phase_facts(f["events"],
+                                   wf.nodes if wf is not None else ())
+        if facts is not None:
+            detail["phase_workers"] = facts
     return detail
 
 

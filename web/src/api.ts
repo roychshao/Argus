@@ -95,6 +95,13 @@ export interface RunWorker {
    *  engine). ABSENT == no inner declaration (never null-degraded,
    *  never a stand-in — the absence law). */
   inner_meta?: InnerProfileFace;
+  /** 2026-12-17 live-test fix (ADDITIVE optional): the worker's OWN
+   *  inner-face OBSERVATION — the inner declaration x the worker's
+   *  events x the worker's decl rows, derived query-time by the SAME
+   *  engine as the run-level phases face. ABSENT == no carrier (the
+   *  inner profile declares no artifact path) or the worker is
+   *  unbound — never an all-dark stand-in (the absence law). */
+  inner_phases?: StepPhase[];
 }
 
 /** The worker's inner profile face (Task 5 wire mirror): the run-level
@@ -301,6 +308,13 @@ export interface RunDetail {
   /** v0.0.10.3 K4/K5: the DECLARED faces — steps.graph +
    *  steps.reserved_groups. ABSENT == not declared (dark law). */
   steps?: StepsFace;
+  /** 2026-12-17 live-test fix (ADDITIVE optional): the DERIVED
+   *  phase<->worker facts (the live chip carrier) — worker-stated
+   *  markers resolved against the bound profile (node id, or a check
+   *  id some node's done_when references). ABSENT == no worker stated
+   *  a resolvable phase (the absence law); the tasks-face derivation
+   *  stays the fallback (pickPhaseWorkers). */
+  phase_workers?: { phase: string; worker_id: string }[];
 }
 
 export interface CanonicalEvent {

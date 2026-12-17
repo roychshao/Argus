@@ -42,7 +42,7 @@ The signed laws (Task 4 brief):
   claim.
 """
 
-__all__ = ["derive_phases", "mark_done"]
+__all__ = ["derive_phases", "mark_done", "worker_phase_facts"]
 
 
 def derive_phases(node_ids: list[str], artifact_rows: tuple,
@@ -224,4 +224,79 @@ def mark_done(phases: list[dict] | None, node_rows: tuple,
     #    untouched), every other row passes through by identity.
     return [{**p, "status": "done"} if p.get("phase") in done_ids
             else p for p in phases]
+
+
+def worker_phase_facts(events, node_rows) -> list[dict] | None:
+    """The phase<->worker facts — the LIVE chip carrier (2026-12-17
+    live-test fix).
+
+    A worker (subagent) STATED a phase when a ``stage_marker`` event
+    carries ``trace.worker_id`` AND a ``stage_name`` that resolves to a
+    declared node. Resolution — the SAME name equality the done overlay
+    uses, in both carriers:
+
+    * the name IS the node id (the import/demo carrier: a plan_task
+      marker naming the phase directly);
+    * the name is a check id some node's ``done_when`` references
+      (``check:<id>`` — the live collector's carrier: a worker's
+      ``argus mark-phase`` convention command mints a gate marker).
+
+    Pure: no I/O, no store access (the module's purity laws ride —
+    stdlib-only, zero argus imports). A main-stream marker (no
+    ``worker_id``) states nothing about a worker (root events carry
+    none — the explicit-run-lifecycle collector law). A name that
+    resolves to nothing is NOT a fact (never guessed).
+
+    Returns ``None`` when NO worker-stated marker resolves — the
+    absence law: the caller keeps the wire key ABSENT, never an empty
+    carrier. Else the DISTINCT ``{"phase", "worker_id"}`` facts in
+    first-stated order (seq, then event_id — a total, deterministic
+    order; the tasks.py sorting discipline).
+    """
+    if not events:
+        return None
+    node_ids: set[str] = set()
+    check_to_nodes: dict[str, list[str]] = {}
+    for row in node_rows or ():
+        if not isinstance(row, dict):
+            continue
+        nid = row.get("id")
+        if not (isinstance(nid, str) and nid):
+            continue
+        node_ids.add(nid)
+        refs = row.get("done_when")
+        if isinstance(refs, (list, tuple)):
+            for ref in refs:
+                if not isinstance(ref, str):
+                    continue
+                kind, _, rid = ref.partition(":")
+                if kind == "check" and rid:
+                    check_to_nodes.setdefault(rid, []).append(nid)
+    if not node_ids and not check_to_nodes:
+        return None
+    ordered = sorted(events,
+                     key=lambda e: (e.get("seq", 0),
+                                    str(e.get("event_id", ""))))
+    facts: list[dict] = []
+    seen: set[tuple] = set()
+    for ev in ordered:
+        if not isinstance(ev, dict) or ev.get("kind") != "stage_marker":
+            continue
+        payload = ev.get("payload")
+        if not isinstance(payload, dict):
+            continue
+        name = payload.get("stage_name")
+        if not (isinstance(name, str) and name):
+            continue
+        wid = (ev.get("trace") or {}).get("worker_id")
+        if not (isinstance(wid, str) and wid):
+            continue          # main stream — not a worker statement
+        targets = ([name] if name in node_ids else []) \
+            + list(check_to_nodes.get(name, ()))
+        for node_id in targets:
+            key = (node_id, wid)
+            if key not in seen:
+                seen.add(key)
+                facts.append({"phase": node_id, "worker_id": wid})
+    return facts or None
 

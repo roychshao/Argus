@@ -3,6 +3,46 @@
 All versions ship as annotated tags on the branch history (pushed to
 `roychshao/Argus`); per-blade detail lives in [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
+## Unreleased — live worker-chip faces (the 12/17 live-test fix)
+
+- **the live chip carrier was unreachable**: the subagent bridge chip on a
+  workflow node reads the phase<->worker fact "worker W STATED phase P".
+  The only live carrier is a `stage_marker` with `trace.worker_id` (a
+  worker's `argus mark-phase` command) — but the chip face read ONLY the
+  tasks projection (`plan_task` markers), which live Hermes runs never
+  produce (the demo corpus synthesizes them). In a live run NO node ever
+  carried a chip and the worker's inner workflow DAG was unreachable in
+  the UI, even though the binding facts (`worker_profile_bind` +
+  `inner_meta`) landed perfectly. Found by the 2026-12-17 live test (T3).
+- **backend: `phase_workers` face** (run_detail, ADDITIVE optional): the
+  phase<->worker facts derived query-time from worker-stated markers —
+  the marker's `stage_name` resolves to a declared node either as the
+  node id DIRECTLY, or as a check id some node's `done_when` references
+  (`check:<id>` — the same resolution the done overlay uses). Pure
+  (`observation.worker_phase_facts`, stdlib-only, zero argus imports).
+  No fact -> the key stays ABSENT (the absence law — never an empty
+  carrier). The frozen Event Protocol is untouched (read-plane additive).
+- **backend: `inner_phases` on each worker entry** (ADDITIVE optional):
+  the worker's OWN inner-face observation — the inner declaration x the
+  WORKER's events x the WORKER's stored decl rows, through the SAME
+  `derive_phases` + `mark_done` engine as the run-level face. ABSENT
+  when the inner declaration carries no artifact path (the absence law
+  rides) or the worker is unbound.
+- **frontend**: `pickPhaseWorkers` (phaseModel) consumes the wire face
+  with the tasks-face derivation as the fallback; the worker inner face
+  prefers the wire's `inner_phases` (the tasks projection stays its
+  fallback). Wire types additive-optional (api.ts).
+- **client contract (additive)**: the forge skill's Worker law now tells
+  the worker to mark the PARENT-NAMED check when the delegated work is
+  truly done — that marker (carrying the worker identity) is how the run
+  records that THIS worker executed that phase. The client emits no new
+  signal (the `mark-phase` convention command IS the sanctioned
+  emission); nothing derived is stored; absence is never 0/empty.
+- Verification: backend pytest 621 passed / 5 skipped (12 new chip-face
+  tests, TDD red->green); web vitest 531 passed; `tsc --noEmit` clean;
+  live re-run asserted (ground truth: API + sqlite — never the client's
+  self-report).
+
 ## v0.0.15 — workflow nodes as status balls + collector session-cwd fix — 2026-12-17
 
 - **workflow nodes as status balls**: the DAG carrier's nodes are now BALLS

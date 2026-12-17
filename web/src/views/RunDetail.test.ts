@@ -116,11 +116,13 @@ describe("12/12 full-cut structural law — the source carries no identification
   it("the tasks face rides the workflow zone (chips + worker inner face), never a separate zone", () => {
     // Roy 12/12: the tasks zone is REMOVED — there is no standalone
     // Tasks section. Post-Task-8 (Q4): the RUN-level observation face
-    // is the wire's steps.phases (pinned above); the tasks projection
-    // still rides the zone through the phase<->worker chip statements
-    // (phaseWorkerFacts) and the WORKER inner face (observedPhases —
-    // a different projection, kept as-is).
-    expect(src).toContain("detail?.tasks");
+    // is the wire's steps.phases (pinned above). 2026-12-17 live-test
+    // fix: the chip face consumes the wire's derived phase_workers via
+    // pickPhaseWorkers (tasks-face fallback inside the selector), and
+    // the WORKER inner face prefers the wire's inner_phases with the
+    // tasks derivation as its fallback — the tasks face still rides
+    // the zone, never a separate zone.
+    expect(src).toContain("pickPhaseWorkers(");
     expect(src).toContain("observedPhases");
     expect(src).not.toContain("No task data observed for this run.");
   });
@@ -326,12 +328,19 @@ describe("Task 8 — Q4: the RUN-level single source (structural)", () => {
     // NEVER re-derives phases from the tasks projection.
     expect(runCall).not.toContain("observedPhases");
     // the phase<->worker chip statements (Task 6) are a DIFFERENT
-    // derivation and stay tasks-derived (unchanged by Q4).
-    expect(runCall).toContain("phaseWorkers: phaseWorkerFacts(detail?.tasks)");
+    // derivation: 2026-12-17 live-test fix — the wire's derived
+    // phase_workers face (pickPhaseWorkers, tasks-face fallback
+    // inside the selector). Phases stay wire-only; the selector only
+    // feeds the chip face.
+    expect(runCall).toContain("phaseWorkers: pickPhaseWorkers(detail)");
   });
 
-  it("the WORKER inner face KEEPS its tasks-derived projection (untouched — a different projection)", () => {
-    expect(src).toMatch(/phases: observedPhases\(detail\.tasks, wid\)/);
+  it("the WORKER inner face prefers the wire inner_phases, tasks derivation as fallback", () => {
+    // 2026-12-17 live-test fix: the inner face's statuses ride the
+    // backend's worker-scoped observation (inner_phases — the live
+    // carrier); the tasks-derived projection stays as the fallback
+    // (the import/demo carrier — a different projection).
+    expect(src).toMatch(/inner_phases \?\? observedPhases\(detail\.tasks, wid\)/);
   });
 });
 
@@ -395,5 +404,72 @@ describe("Task 8 — the absence law + the observed face (behavioral)", () => {
       ],
     });
     expect(plan.progress).toEqual({ done: 2, total: 3 });
+  });
+});
+
+// 2026-12-17 live-test fix: the LIVE chip carrier. The backend derives
+// the phase<->worker facts from worker-stated markers (phase_workers on
+// run_detail) and the worker's OWN inner observation face (inner_phases
+// on the worker entry) — both fact-gated, ABSENT when there is no
+// fact. The frontend consumes the wire faces; the tasks-face derivation
+// stays as the fallback (import/demo carrier).
+import { pickPhaseWorkers } from "../phaseModel";
+
+describe("live chip faces — phase_workers + inner_phases (2026-12-17 fix)", () => {
+  it("pickPhaseWorkers: the wire face wins when present", () => {
+    const d = {
+      phase_workers: [{ phase: "design", worker_id: "w1" }],
+      tasks: { items: [markerTask("implement", "w2", 1)], containment_edges: [] },
+    } as unknown as RunDetailData;
+    expect(pickPhaseWorkers(d)).toEqual([{ phase: "design", worker_id: "w1" }]);
+  });
+
+  it("pickPhaseWorkers: the tasks-face fallback when the wire key is ABSENT", () => {
+    const d = detailOf(
+      [stageRow("main", workerRow({ session_id: "r1" }))],
+      { items: [markerTask("design", "w1", 1)], containment_edges: [] },
+    );
+    expect(pickPhaseWorkers(d)).toEqual([{ phase: "design", worker_id: "w1" }]);
+  });
+
+  it("pickPhaseWorkers: [] when neither carries a fact (absence stays absent)", () => {
+    expect(pickPhaseWorkers({} as RunDetailData)).toEqual([]);
+    expect(pickPhaseWorkers(detailOf([], undefined))).toEqual([]);
+  });
+
+  it("phaseExpansion: the worker's inner_phases ride its inner face statuses", () => {
+    const inner = { steps: { graph: linGraph } };
+    const innerPhases = [ph("w-design", "done"), ph("w-implement", "observed")];
+    const d = detailOf(
+      [stageRow("", workerRow({
+        session_id: "w1", inner_meta: inner, inner_phases: innerPhases,
+      }))],
+      { items: [markerTask("design", "w1", 1)], containment_edges: [] },
+    );
+    const p = project({
+      graph: linGraph, phaseWorkers: [{ phase: "design", worker_id: "w1" }],
+    });
+    const facts = phaseExpansion(d, p, "design");
+    expect(facts).not.toBeNull();
+    // the inner face observation comes from the WIRE face — not a
+    // tasks-face re-derivation (the live worker marks its inner checks)
+    expect(facts!.workers[0].phases).toEqual(innerPhases);
+  });
+
+  it("phaseExpansion: without inner_phases the tasks fallback rides (unchanged)", () => {
+    const d = detailOf(
+      [stageRow("", workerRow({ session_id: "w1" }))],
+      { items: [markerTask("design", "w1", 1)], containment_edges: [] },
+    );
+    const p = project({
+      graph: linGraph, phaseWorkers: [{ phase: "design", worker_id: "w1" }],
+    });
+    const facts = phaseExpansion(d, p, "design");
+    expect(facts!.workers[0].phases).toEqual([{ phase: "design", status: "done" }]);
+  });
+
+  it("structural: the plan input consumes pickPhaseWorkers; the inner face prefers inner_phases", () => {
+    expect(src).toContain("pickPhaseWorkers(");
+    expect(src).toContain("inner_phases ?? observedPhases(");
   });
 });

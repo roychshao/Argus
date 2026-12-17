@@ -39,7 +39,7 @@ import { useDatasourceEntries } from "../endpointSync";
 // generic default. No methodology-specific carrier exists (DELETED,
 // zero trace — Roy 12/12).
 import { project, type UiPlan } from "../uiProjector";
-import { observedPhases, phaseWorkerFacts } from "../phaseModel";
+import { observedPhases, pickPhaseWorkers } from "../phaseModel";
 import WorkflowDag from "./WorkflowDag";
 import WorkflowStrip from "./WorkflowStrip";
 import WorkflowRail from "./WorkflowRail";
@@ -211,9 +211,13 @@ export function phaseExpansion(
       status: stage?.status ?? "unknown",
       eventCount: own.reduce((n, t) => n + t.evidence.length, 0),
       // the inner face rides the worker entry (Task 5 wire) — absent
-      // stays absent (never null-degraded, never a stand-in)
+      // stays absent (never null-degraded, never a stand-in). The
+      // inner face's STATUSES prefer the wire's inner_phases (the
+      // backend's worker-scoped observation — the live carrier,
+      // 2026-12-17 fix); the tasks-face derivation is the fallback
+      // (the import/demo carrier).
       inner: stage?.worker?.inner_meta,
-      phases: observedPhases(detail.tasks, wid),
+      phases: stage?.worker?.inner_phases ?? observedPhases(detail.tasks, wid),
     };
   });
   return { phase: node.id, label: node.label, mainStated, workers };
@@ -464,10 +468,12 @@ export default function RunDetail({ datasourceEndpoint, runId, invalidateSignal 
     graph: detail?.steps?.graph ?? null,
     reservedGroups: detail?.steps?.reserved_groups ?? null,
     phases: detail?.steps?.phases ?? [],
-    // the phase<->worker statements (Task 6): the query-time derivation
-    // over the SAME event-derived face — a worker_id on a stated marker
-    // IS the stating event's trace.worker_id (root events carry none).
-    phaseWorkers: phaseWorkerFacts(detail?.tasks),
+    // the phase<->worker statements (Task 6): the wire's derived
+    // phase_workers face when present (the LIVE carrier — worker-
+    // stated markers, 2026-12-17 fix); the tasks-face derivation
+    // (the import/demo carrier) as the fallback. Absence stays
+    // absence — pickPhaseWorkers returns [] and no chip rides.
+    phaseWorkers: pickPhaseWorkers(detail),
   }), [detail]);
 
   // the panel facts for the selected chip node (Task 6) — null ==

@@ -84,3 +84,16 @@ export function phaseWorkerFacts(
   }
   return out;
 }
+
+/** The chip-face input for a run detail (2026-12-17 live-test fix):
+ *  the backend's DERIVED phase<->worker facts (``phase_workers`` on
+ *  run_detail — worker-stated markers, the live carrier) when present;
+ *  the tasks-face derivation (``phaseWorkerFacts`` — the import/demo
+ *  carrier) as the fallback; ``[]`` when neither carries a fact —
+ *  absence stays absence, never an empty stand-in claimed as whole. */
+export function pickPhaseWorkers(detail: {
+  phase_workers?: PhaseWorkerFact[];
+  tasks?: TaskProjection | null;
+} | null | undefined): PhaseWorkerFact[] {
+  return detail?.phase_workers ?? phaseWorkerFacts(detail?.tasks);
+}
