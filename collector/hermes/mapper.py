@@ -25,6 +25,7 @@ Id discipline: event_id minted HERE (UUIDv7 via vendored u7), raw_ref =
 seq = arrival-ordered per-run counter.
 """
 import json
+import os
 import re
 import threading
 import tomllib
@@ -32,6 +33,21 @@ from datetime import datetime, timezone
 
 from .artifact_vocab import artifact_candidates
 from .u7 import new_event_id
+
+#: The agent session's working directory, read at hook time through hermes's
+#: PUBLIC plugin API (``hermes_cli.plugin_session.session_cwd``) — never the
+#: gateway process's own cwd. The collector plugin runs INSIDE the gateway
+#: process while the client agent's files live in the session workspace, so a
+#: RELATIVE ``import-profile`` path must resolve against the session cwd.
+#: Absolute paths are unaffected. Returns "" when no session cwd is recorded
+#: (e.g. pre-session hooks); callers then fall back to the raw arg.
+def _session_cwd() -> str:
+    try:
+        from hermes_cli.plugin_session import session_cwd
+        return (session_cwd() or "").strip()
+    except Exception:
+        return ""
+
 
 # ---- inlined status vocabulary (was argus.runtimes.hermes._mapping) --------
 _STATUS_MAP = {
@@ -318,6 +334,24 @@ class CollectorMapper:
             self._decls = []
             return out
 
+    def _resolve_profile_path(self, raw: str) -> str:
+        """Resolve an import arg's path for reading. The client agent runs
+        ``argus import-profile <path>`` from its session workspace; the
+        collector lives in the gateway process, whose cwd is NOT the agent's.
+        So a RELATIVE ``<path>`` resolves against the agent session's cwd
+        (hermes plugin API ``session_cwd()``) — never the process cwd.
+        Absolute paths pass through untouched. An unresolvable relative path
+        falls back to the raw arg so ``open()`` fails and the iron law drops
+        the bind (never fabricate a profile_id)."""
+        if os.path.isabs(raw):
+            return raw
+        base = _session_cwd()
+        if base:
+            cand = os.path.join(base, raw)
+            if os.path.isfile(cand):
+                return cand
+        return raw
+
     def _profile_bound_from_args(self, args) -> tuple[str | None, tuple]:
         """Detect an import-profile invocation in the args string and read
         the file's ``meta.id`` via tomllib (stdlib). Returns
@@ -334,7 +368,7 @@ class CollectorMapper:
         if m is None:
             return None, ()
         try:
-            with open(m.group(1), "rb") as fh:
+            with open(self._resolve_profile_path(m.group(1)), "rb") as fh:
                 data = tomllib.load(fh)
         except Exception:  # OSError (missing/unreadable), TOMLDecodeError, ...
             return None, ()

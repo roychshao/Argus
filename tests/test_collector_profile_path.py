@@ -1,0 +1,146 @@
+"""Collector profile-path resolution — the session_cwd binding fix.
+
+The argus-collector plugin runs in the GATEWAY process, but the client
+agent's profile files live in the agent's SESSION workspace. A RELATIVE
+``argus import-profile <path>`` arg must therefore resolve against the
+agent session's cwd — hermes' public plugin API
+``hermes_cli.plugin_session.session_cwd()`` ("the calling session's
+recorded working directory ... never the gateway process's own cwd") —
+NOT the gateway process cwd (which is a different directory entirely).
+
+Laws under test:
+  * absolute path  -> passes through untouched (gateway-cwd independent)
+  * relative path  -> resolves against session_cwd(); binds when found
+  * unresolvable relative path -> falls back to the raw arg so open()
+    fails and the iron law DROPS the bind (no run, no profile_bound;
+    a profile_id is never fabricated)
+  * the session_cwd() reader degrades to "" when the hermes API is
+    unavailable (standalone / non-gateway context) — never raises.
+"""
+import builtins
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from collector.hermes import mapper as mapper_mod
+from collector.hermes.config import CollectorConfig
+from collector.hermes.mapper import CollectorMapper
+
+
+_PROFILE = '''\
+[meta]
+id = "relpath-prof"
+name = "P"
+'''
+
+
+def _mk():
+    return CollectorMapper(CollectorConfig())
+
+
+def _start(m, sid="s"):
+    m.map_hook("on_session_start", session_id=sid, model="gpt")
+
+
+def _import(m, args, sid="s"):
+    return m.map_hook("pre_tool_call", session_id=sid,
+                      tool_name="terminal", args=args)
+
+
+def _kinds(evs):
+    return [e["kind"] for e in evs]
+
+
+def _bound_id(evs):
+    for e in evs:
+        if e["kind"] == "profile_bound":
+            return e["payload"].get("profile_id")
+    return None
+
+
+# ---------------------------------------------------------------- absolute
+def test_absolute_path_binds(tmp_path):
+    """An absolute import path binds regardless of any process cwd."""
+    p = tmp_path / "abs.toml"
+    p.write_text(_PROFILE)
+    m = _mk()
+    _start(m)
+    evs = _import(m, f"argus import-profile {p}")
+    assert "profile_bound" in _kinds(evs)
+    assert _bound_id(evs) == "relpath-prof"
+    assert "run_started" in _kinds(evs)
+    assert m.run_id_for("s") is not None
+
+
+# ---------------------------------------------------------------- relative
+def test_relative_path_resolves_against_session_cwd(tmp_path, monkeypatch):
+    """A relative import resolves against session_cwd() (agent workspace)."""
+    (tmp_path / "rel.toml").write_text(_PROFILE)
+    monkeypatch.setattr(mapper_mod, "_session_cwd", lambda: str(tmp_path))
+    m = _mk()
+    _start(m)
+    evs = _import(m, "argus import-profile rel.toml")
+    assert "profile_bound" in _kinds(evs)
+    assert _bound_id(evs) == "relpath-prof"
+    assert m.run_id_for("s") is not None
+
+
+def test_relative_path_wrong_session_cwd_drops_bind(tmp_path, monkeypatch):
+    """Iron law: session_cwd() pointing elsewhere -> no run, no bind.
+
+    The file exists in tmp_path but the session cwd is a DIFFERENT dir,
+    so the relative arg must NOT resolve; the bind is dropped (the
+    gateway-cwd bug this fix repairs)."""
+    (tmp_path / "rel.toml").write_text(_PROFILE)
+    other = tmp_path / "elsewhere"
+    other.mkdir()
+    monkeypatch.setattr(mapper_mod, "_session_cwd", lambda: str(other))
+    m = _mk()
+    _start(m)
+    evs = _import(m, "argus import-profile rel.toml")
+    assert "profile_bound" not in _kinds(evs)
+    assert m.run_id_for("s") is None
+
+
+def test_unresolvable_relative_path_falls_back_to_raw(tmp_path, monkeypatch):
+    """No session cwd at all -> raw arg -> open() fails -> bind dropped."""
+    monkeypatch.setattr(mapper_mod, "_session_cwd", lambda: "")
+    m = _mk()
+    _start(m)
+    evs = _import(m, "argus import-profile ghost.toml")
+    assert "profile_bound" not in _kinds(evs)
+    assert m.run_id_for("s") is None
+
+
+# ---------------------------------------------------------------- helper
+def test_session_cwd_helper_returns_empty_without_gateway(monkeypatch):
+    """_session_cwd() degrades to "" when the hermes API is absent."""
+    real_import = builtins.__import__
+
+    def fake_import(name, *a, **k):
+        if name == "hermes_cli.plugin_session":
+            raise ImportError("no gateway in this process")
+        return real_import(name, *a, **k)
+
+    monkeypatch.setattr(builtins, "__import__", fake_import)
+    assert mapper_mod._session_cwd() == ""
+
+
+def test_resolve_profile_path_unit_matrix(tmp_path, monkeypatch):
+    """Direct unit matrix on _resolve_profile_path (no hook plumbing)."""
+    (tmp_path / "here.toml").write_text(_PROFILE)
+    m = _mk()
+    # absolute passthrough
+    assert m._resolve_profile_path("/etc/hostname") == "/etc/hostname"
+    # relative + session_cwd hit
+    monkeypatch.setattr(mapper_mod, "_session_cwd", lambda: str(tmp_path))
+    assert m._resolve_profile_path("here.toml") == str(tmp_path / "here.toml")
+    # relative + session_cwd miss -> raw fallback
+    monkeypatch.setattr(mapper_mod, "_session_cwd", lambda: "/nope-xyz")
+    assert m._resolve_profile_path("here.toml") == "here.toml"
+    # empty session cwd -> raw fallback
+    monkeypatch.setattr(mapper_mod, "_session_cwd", lambda: "")
+    assert m._resolve_profile_path("here.toml") == "here.toml"
