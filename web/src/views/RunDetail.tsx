@@ -474,6 +474,11 @@ export default function RunDetail({ datasourceEndpoint, runId, invalidateSignal 
     // (the import/demo carrier) as the fallback. Absence stays
     // absence — pickPhaseWorkers returns [] and no chip rides.
     phaseWorkers: pickPhaseWorkers(detail),
+    // the fix-loop face (2026-12-17, Roy's decision): the wire's derived
+    // node_reworks face when present (iteration_marker counts resolved to
+    // the gating node); ABSENT stays absence -> every node's reworkCount
+    // is null and no ↻×N badge rides (the absence law).
+    nodeReworks: detail?.node_reworks ?? null,
   }), [detail]);
 
   // the panel facts for the selected chip node (Task 6) — null ==

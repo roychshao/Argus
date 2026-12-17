@@ -40,7 +40,8 @@ from datetime import datetime, timedelta, timezone
 from types import MappingProxyType
 
 from .. import tasks as _tasks
-from .observation import derive_phases, mark_done, worker_phase_facts
+from .observation import (derive_phases, iteration_facts, mark_done,
+                          worker_phase_facts)
 from .profile_files import load_profile_file, profiles_dir
 from .storage import Store
 
@@ -741,6 +742,17 @@ def run_detail(store: Store, run_id: str) -> dict:
                                    wf.nodes if wf is not None else ())
         if facts is not None:
             detail["phase_workers"] = facts
+        # The fix-loop face (2026-12-17, Roy's decision): per-node rework
+        # counts from the iteration_marker events — a check the client is
+        # iterating toward (mark-iteration <check-id>) resolves to the
+        # node that GATES on it (the earliest declared gate). The frontend
+        # renders "rework xN" on those nodes so a forward-only fix loop is
+        # visible on the DAG; ABSENT when no iteration_marker resolves to a
+        # rework >= 1 (the absence law — never an empty carrier, never 0).
+        reworks = iteration_facts(f["events"],
+                                    wf.nodes if wf is not None else ())
+        if reworks is not None:
+            detail["node_reworks"] = reworks
     return detail
 
 

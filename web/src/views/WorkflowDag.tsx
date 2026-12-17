@@ -371,6 +371,20 @@ export default function WorkflowDag({ plan, onNodeSelect, expandedId, expansionR
           // competes with a face for room or ink).
           const chipX = cx + BALL_R - 6;
           const chipY = cy - BALL_R - 2;
+          // the fix-loop rework badge (2026-12-17, Roy): a quiet corner
+          // pill at the TOP-LEFT (mirroring the worker chip's top-right).
+          // It rides ONLY when the node carries a rework fact
+          // (reworkCount >= 1, the query-time iteration law); it is
+          // NON-interactive — the expansion face is gated on workers,
+          // never on rework (a rework fact opens NOTHING). The rework
+          // mark is a VECTOR circular-arrow (like the ✓/✕ glyphs): the
+          // ↻ font glyph is tofu in the mono face, so the icon is drawn,
+          // never typed.
+          const rework = n.reworkCount != null && n.reworkCount >= 1;
+          const reworkCountText = `×${n.reworkCount ?? 0}`;
+          const REWORK_ICON_W = 9;           // the vector icon's px width
+          const reworkW = chipWidth(reworkCountText) + REWORK_ICON_W + 9;
+          const reworkX = cx - BALL_R + 6 - reworkW;
           const cls = `wf-node ${nodeStatusClass(status)}`
             + (isCurrent ? " wf-node-current" : "")
             + (n.emphasized ? " wf-node-emph" : "")
@@ -434,6 +448,33 @@ export default function WorkflowDag({ plan, onNodeSelect, expandedId, expansionR
                         x={chipX + chipW / 2} y={chipY + 11}
                         textAnchor="middle">
                     {chipLabel}
+                  </text>
+                </g>
+              )}
+              {rework && (
+                <g data-testid={`wf-rework-${n.id}`} className="wf-node-rework-g">
+                  <title>{`rework ×${n.reworkCount ?? 0} — the fix loop iterated this node`}</title>
+                  <rect className="wf-rework-chip"
+                        x={reworkX} y={chipY}
+                        width={reworkW} height={CHIP_H} rx={CHIP_H / 2} />
+                  {/* the rework mark: a VECTOR circular-arrow (a font ↻
+                      glyph is tofu in the mono face, so it is drawn the
+                      same way the ✓/✕ node glyphs are — strokes, no
+                      font). It sits at the pill's left; the count rides
+                      beside it. Geometry: a ~300° clockwise arc + a
+                      chevron arrowhead at the top (pointing the way the
+                      loop turns), in a ~9x9 icon-local box. */}
+                  <g transform={`translate(${reworkX + 2}, ${chipY + 2.5})`}
+                     className="wf-rework-chip-icon">
+                    <path className="wf-rework-icon-arc"
+                          d="M 9.1 5.5 A 3.6 3.6 0 1 1 5.5 1.9" />
+                    <path className="wf-rework-icon-head"
+                          d="M 7.7 1.9 L 5.5 0.7 L 5.5 3.1 Z" />
+                  </g>
+                  <text className="wf-rework-chip-t"
+                        x={reworkX + REWORK_ICON_W + 8 + (reworkW - REWORK_ICON_W - 8) / 2}
+                        y={chipY + 11} textAnchor="middle">
+                    {reworkCountText}
                   </text>
                 </g>
               )}

@@ -315,6 +315,15 @@ export interface RunDetail {
    *  a resolvable phase (the absence law); the tasks-face derivation
    *  stays the fallback (pickPhaseWorkers). */
   phase_workers?: { phase: string; worker_id: string }[];
+  /** 2026-12-17 fix loop on the DAG (Roy's decision, ADDITIVE optional):
+   *  the DERIVED per-node rework counts from `iteration_marker` events —
+   *  a check the client iterates toward (mark-iteration <check-id>)
+   *  resolves to the node that GATES on it (the earliest declared gate).
+   *  The workflow DAG renders a quiet "↻×N" badge on those nodes so a
+   *  forward-only fix loop is visible. ABSENT == no iteration_marker
+   *  resolved to a rework >= 1 (the absence law — never an empty list,
+   *  never a 0). */
+  node_reworks?: { phase: string; rework_count: number }[];
 }
 
 export interface CanonicalEvent {

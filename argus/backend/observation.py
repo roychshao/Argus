@@ -300,3 +300,84 @@ def worker_phase_facts(events, node_rows) -> list[dict] | None:
                 facts.append({"phase": node_id, "worker_id": wid})
     return facts or None
 
+
+def iteration_facts(events, node_rows) -> list[dict] | None:
+    """Per-node REWORK counts from the fix-loop carrier (2026-12-17,
+    Roy's decision) — the workflow-DAG face for a fix loop.
+
+    A fix loop is carried by ``iteration_marker`` events (a client's
+    ``argus mark-iteration <check-id>`` convention command, emitted
+    after each FAILED test run). Each marker names the CHECK it is
+    iterating toward, NOT a phase — so the rework belongs to the node
+    that GATES on that check (``done_when`` references ``check:<id>``).
+    A check referenced by several nodes attributes to the EARLIEST
+    declared one (the first gate is where the iteration happens; a
+    shared check never dresses rework on every gate — that would
+    over-claim nodes that never looped).
+
+    rework_count = marker_count - 1, fired only when >= 1 (a single
+    observation is a real zero — the first attempt — never a claim;
+    absence is never 0 either). A node gated by several iterated checks
+    reports the LARGEST count (the most-iterated gate), never a sum that
+    would inflate the claim.
+
+    Pure: no I/O, no store access (the module's purity laws ride —
+    stdlib-only, zero argus imports). Returns ``None`` when NO
+    iteration_marker resolves to a node with reworks >= 1 — the absence
+    law: the caller keeps the wire key ABSENT, never an empty carrier.
+    """
+    if not events:
+        return None
+    # count the iteration markers per check id (every well-formed marker
+    # counts; a malformed one is skipped, never guessed)
+    counts: dict[str, int] = {}
+    for ev in events:
+        if not isinstance(ev, dict) or ev.get("kind") != "iteration_marker":
+            continue
+        payload = ev.get("payload")
+        if not isinstance(payload, dict):
+            continue
+        cid = payload.get("check_id")
+        if not (isinstance(cid, str) and cid):
+            continue
+        counts[cid] = counts.get(cid, 0) + 1
+    if not counts:
+        return None
+    # check id -> the EARLIEST declared node gating on it (first wins);
+    # node_rows arrive in declared order (wf.nodes), so first == earliest
+    check_to_node: dict[str, str] = {}
+    node_order: list[str] = []
+    for row in node_rows or ():
+        if not isinstance(row, dict):
+            continue
+        nid = row.get("id")
+        if not (isinstance(nid, str) and nid):
+            continue
+        if nid not in node_order:
+            node_order.append(nid)
+        refs = row.get("done_when")
+        if isinstance(refs, (list, tuple)):
+            for ref in refs:
+                if not isinstance(ref, str):
+                    continue
+                kind, _, rid = ref.partition(":")
+                if kind == "check" and rid and rid not in check_to_node:
+                    check_to_node[rid] = nid   # earliest declared wins
+    # per-node rework count = the largest (count-1) among its iterated
+    # checks, fired only when >= 1 (a single observation is a real zero)
+    rework_of: dict[str, int] = {}
+    for cid, n in counts.items():
+        if n < 2:
+            continue
+        nid = check_to_node.get(cid)
+        if nid is None:
+            continue          # an unresolved check states no node
+        rc = n - 1
+        if rc > rework_of.get(nid, 0):
+            rework_of[nid] = rc
+    if not rework_of:
+        return None
+    # deterministic order: the declared node order (the DAG's own order)
+    return [{"phase": nid, "rework_count": rework_of[nid]}
+            for nid in node_order if nid in rework_of]
+

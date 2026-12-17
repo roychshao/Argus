@@ -57,6 +57,18 @@ export interface PhaseWorkerFact {
   worker_id: string;
 }
 
+/** The node-level rework fact (2026-12-17 fix loop on the DAG, Roy's
+ *  decision): the query-time iteration law derived a node's rework count
+ *  from its iteration_marker events (a check the client iterates toward
+ *  resolves to the node that gates on it). The DAG renders a quiet
+ *  "↻×N" badge on nodes carrying one. rework_count >= 1 only (a single
+ *  observation is a real zero, never a claim; the face is ABSENT — not
+ *  zero — when nothing reworked). */
+export interface NodeReworkFact {
+  phase: string;
+  rework_count: number;
+}
+
 export interface ProjectorInput {
   /** The DECLARED workflow graph (wire `steps.graph`, K4) —
    *  undefined/null == not declared. */
@@ -82,6 +94,13 @@ export interface ProjectorInput {
    *  node's workers is [] (no chip, no expansion — the macro DAG
    *  stays clean; absence is a SHAPE, never a fabrication). */
   phaseWorkers?: readonly PhaseWorkerFact[] | null;
+  /** The node-level rework statements (2026-12-17 fix loop on the DAG):
+   *  per-node rework counts derived at query time from the run's
+   *  iteration_marker events (the backend `node_reworks` face). A node
+   *  named here carries reworkCount; every other node's is null (no
+   *  badge). undefined/null == nothing reworked -> no badge anywhere (the
+   *  absence law — absence is a shape, never a fabricated 0). */
+  nodeReworks?: readonly NodeReworkFact[] | null;
 }
 
 export interface UiPlanNode {
@@ -108,6 +127,12 @@ export interface UiPlanNode {
    *  DAG stays clean). Derived at projection time from the
    *  phaseWorkers statements — never stored, never inferred. */
   workers: string[];
+  /** The fix-loop rework count (2026-12-17, Roy's decision): how many
+   *  times this node was reworked, derived at projection time from the
+   *  nodeReworks statements (the query-time iteration law) — never
+   *  stored, never inferred. null == no rework fact (the node renders NO
+   *  badge); >= 1 == the quiet "↻×N" badge rides the node. */
+  reworkCount: number | null;
 }
 
 export interface UiPlanEdge {
@@ -233,6 +258,16 @@ export function project(input: ProjectorInput): UiPlan {
       list.push(f.worker_id);
     }
   }
+  // --- the node-level rework accumulation (2026-12-17 fix loop on the
+  // DAG): the rework count per phase from the query-time iteration law.
+  // The join is the SAME name equality as the status/worker joins — a
+  // rework statement lands on the node whose id equals the stated phase,
+  // on BOTH lanes. A node with no statement stays null (no badge; the
+  // absence law — never a fabricated 0). ---
+  const reworkOf = new Map<string, number>();
+  for (const f of input.nodeReworks ?? []) {
+    if (!reworkOf.has(f.phase)) reworkOf.set(f.phase, f.rework_count);
+  }
   const nodes: UiPlanNode[] = [];
   const seen = new Set<string>();
   for (const n of graph?.nodes ?? []) {
@@ -246,6 +281,7 @@ export function project(input: ProjectorInput): UiPlan {
       status: statusOf.get(n.id) ?? null,
       emphasized: emphasize.includes(n.id),
       workers: workersOf.get(n.id) ?? [],
+      reworkCount: reworkOf.get(n.id) ?? null,
     });
   }
   for (const p of phases) {
@@ -260,6 +296,7 @@ export function project(input: ProjectorInput): UiPlan {
       // construction, not by judgment.
       emphasized: false,
       workers: workersOf.get(p.phase) ?? [],
+      reworkCount: reworkOf.get(p.phase) ?? null,
     });
   }
 

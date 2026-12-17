@@ -2065,6 +2065,37 @@ body {
 .wf-node-chipbtn:focus-visible .wf-node-chip {
   stroke: var(--color-ink-soft);
 }
+/* the fix-loop rework badge (2026-12-17, Roy): the SAME quiet neutral
+   treatment as the worker chip — a rework is a fact, NOT a failure (no
+   warning hue, no glow; the fix loop is a normal part of the work). The
+   ↻ glyph + the top-left corner (mirroring the chip's top-right) carry
+   the distinction; it is NON-interactive (opens nothing). Colors ONLY
+   via tokens.css vars (the hex-zero guard). */
+.wf-rework-chip {
+  fill: var(--color-surface-muted);
+  stroke: var(--color-border);
+  stroke-width: 1;
+}
+.wf-rework-chip-t {
+  fill: var(--color-ink-soft);
+  font-size: 9.5px;
+  font-weight: 600;
+  font-family: var(--font-mono);
+}
+/* the rework icon's two faces: the loop is a STROKE (an open arc), the
+   arrowhead a FILL (a solid triangle) — both in the quiet ink-soft that
+   matches the count text (the pill is a light surface, so a dark ink
+   reads; no hue claim — a rework is a fact, not a failure). */
+.wf-rework-icon-arc {
+  fill: none;
+  stroke: var(--color-ink-soft);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+.wf-rework-icon-head {
+  fill: var(--color-ink-soft);
+  stroke: none;
+}
 
 /* the expansion panel (under the workflow section): a quiet reading
    face — the .card recipe's surface + hairline border, NO status hue
