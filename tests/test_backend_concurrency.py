@@ -22,7 +22,7 @@ on the same database file while this process hammers Store reads/writes.
 """
 import json
 import os
-import select
+import queue
 import subprocess
 import sys
 import threading
@@ -266,14 +266,31 @@ HOLDER_EVENT_JSON = json.dumps({
 
 
 def _start_holder(db_path, hold_ms):
-    """Spawn the contender; block until it confirms the write lock is HELD."""
+    """Spawn the contender; block until it confirms the write lock is HELD.
+
+    Waits for the holder's READY line WITHOUT select.select on the pipe:
+    select(2) only works on sockets under Windows, not on pipes, so a
+    background thread reads the line and hands it back through a queue with
+    a timeout — cross-platform, same wait-then-read semantics as before.
+    """
     proc = subprocess.Popen(
         [sys.executable, "-c", _HOLDER_SCRIPT, str(db_path), str(int(hold_ms)),
          json.loads(HOLDER_EVENT_JSON)["event_id"], HOLDER_EVENT_JSON],
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
         env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
-    ready, _, _ = select.select([proc.stdout], [], [], 15)
-    line = proc.stdout.readline() if ready else ""
+    q = queue.Queue()
+
+    def _read_ready():
+        try:
+            q.put(proc.stdout.readline())
+        except Exception:  # a read error == no READY; never hang the caller
+            q.put("")
+
+    threading.Thread(target=_read_ready, daemon=True).start()
+    try:
+        line = q.get(timeout=15)
+    except queue.Empty:
+        line = ""
     if line.strip() != "READY":
         try:
             rest = proc.communicate(timeout=5)[0] or ""

@@ -12,6 +12,7 @@ merge message as ``<subject>\\n\\n<exact trailer>`` — and these two pins keep
 the script itself honest.
 """
 
+import os
 import stat
 from pathlib import Path
 
@@ -34,7 +35,11 @@ def test_settle_merge_script_ships_executable():
         "P-094 durable fix: scripts/settle_merge.sh must ship — settlement "
         "merges must not rely on remembering the -m trailer incantation"
     )
-    assert SCRIPT.stat().st_mode & stat.S_IXUSR, "settle_merge.sh must be executable"
+    # The exec bit is a POSIX-only filesystem attribute; Windows mode bits
+    # don't carry S_IXUSR. Assert it only where it exists — the exists()
+    # check above still runs on every platform (don't skip the whole test).
+    if os.name == "posix":
+        assert SCRIPT.stat().st_mode & stat.S_IXUSR, "settle_merge.sh must be executable"
 
 
 def test_settle_merge_message_template_carries_author_flag_and_exact_trailer():
