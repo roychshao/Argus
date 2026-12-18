@@ -10,5 +10,4 @@ uv.lock
 argus-data/profiles/
 eval/v00711/
 scripts/_ui_shots*.py
-scripts/backfill_artifact_decls.py
 scripts/settle_merge.sh
