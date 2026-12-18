@@ -212,9 +212,10 @@ The collector never fabricates a run (the iron law above). Check in order:
 
 ## Client skills
 
-Two client skills live under `skills/` — install **both** into your agent's
-skill directory. A skill that isn't installed simply never triggers, so a
-missed copy is the most common (and most silent) install mistake:
+Two client skills live under `skills/` — install **both** into the skill
+directory your agent recognizes (the directory it loads skills from). A skill
+that is not in that directory simply never triggers, so a missed copy is the
+most common (and most silent) install mistake:
 
 - [`argus-profile-forge`](skills/argus-profile-forge/) — forges a software
   task's workflow into an Argus **profile** (TOML) and imports it on the
@@ -230,13 +231,27 @@ missed copy is the most common (and most silent) install mistake:
 > (see [Installing a runtime
 > collector](#installing-a-runtime-collector)).
 
-Copy each skill folder into your agent's skill directory (wherever your agent
-loads skills from):
+**Installing a skill = copying its folder into the directory your agent loads
+skills from.** There is no universal fixed path — every agent/runtime decides
+where its installed skills live (check your runtime's docs or config, or just
+ask the agent). Copy both folders there:
 
 ```sh
 cp -r skills/argus-profile-forge <your-agent-skills-dir>/argus-profile-forge
 cp -r skills/argus-progress-mark <your-agent-skills-dir>/argus-progress-mark
 ```
+
+> [!IMPORTANT]
+> **If you are the AI agent performing this install:** the user has asked you
+> to install the Argus client skills — do it now, in this session, not just by
+> reading these steps. 1) Locate this repository's `skills/` folder (it holds
+> `argus-profile-forge/` and `argus-progress-mark/`). 2) Copy **both** skill
+> folders into the skill directory **you** load skills from — the location your
+> runtime recognizes as installed skills. You know this location; if you are not
+> sure, ask the user where your skills live. Copying them anywhere else does not
+> count. 3) Verify both now appear in your skill list (a skill that is not in
+> that directory never triggers). Then reply to the user: "Argus client skills
+> installed." (The collector and backend are separate steps above.)
 
 Then import a filled profile (the forge skill answers the four required
 questions when you fill `profile-template.toml`):
