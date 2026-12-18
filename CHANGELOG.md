@@ -102,6 +102,42 @@ Responds to the Windows-installer feedback (Python 3.14 / Node 26 /
   enforcement stays in legs (a)+(b). Full suite: 641 passed / 4 skipped.
 
 
+## Unreleased — run-declaration root fix (F1–F7) — 2026-12-18
+
+The "empty dashboard" root cause: a run was minted only when the profile READ
+succeeded, so an import whose path failed to open (MSYS `/c/…` mount form,
+quoted path with spaces, flags before the subcommand, cwd-relative default
+home) minted NO run — every event the session emitted was dropped and the
+dashboard read permanently dead. Fixed at the root, in order:
+
+- **F1 `61565fd`**: mint the run on the import grammar-MATCH (the command
+  ran), not on read success; the bind defers and self-heals on a later tool
+  call once the file is readable. A failed re-read on an already-declared
+  session never re-mints (no orphaned live run).
+- **F2 `1743d3c`**: MSYS candidate-chain path resolution (`/c/…` → `C:/…`) —
+  git-bash mount paths now open.
+- **F3 `8a021af`**: import grammar captures quoted paths (double/single, a
+  path with spaces) and tolerates flags between the binary and the
+  subcommand.
+- **F4 `440cf15`**: a deferred bind logs ONE INFO line per session — the old
+  bare-except silence is gone; the gateway log now says WHY a run is unbound
+  and how to fix it.
+- **F5 `1dbb5c2`**: the CLI's default profile home is `~/.argus` (was
+  cwd-relative `./argus-data`), matching app/demo/store — CLI, backend, and
+  probe agree on one home; the forge skill's auto-trigger check follows.
+- **F6 `f95930a`**: `argus.probe` reports declaration health: minted-but-
+  unbound run count + ids (derived read-only from the store), the
+  `~/.argus/profiles` file count, and the last deferred-bind path. Store
+  resolution mirrors the backend (ARGUS_DB/ARGUS_DATA env, else `~/.argus`);
+  the store opens mode=ro, an absent store is reported absent, never created.
+- **F7**: README "Why is my dashboard empty?" + the IMPORTANT callout updated
+  for the new behavior (probe first, deferred-bind log line, quoted/flag
+  grammar); IMPORT.md gains "What the import declares" + the `~/.argus`
+  default note.
+
+Suite: 662 passed / 5 skipped (the 5 are the known Windows-platform set).
+
+
 ## Unreleased — live worker-chip faces (the 12/17 live-test fix)
 
 - **the live chip carrier was unreachable**: the subagent bridge chip on a

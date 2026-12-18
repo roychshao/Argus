@@ -157,7 +157,11 @@ are new sibling directories under `collector/`.
 > **A run must be declared before events flow.** The collector never fabricates
 > a run: until a session runs `argus import-profile <profile.toml>`, every event
 > that session emits is dropped (by design — the iron law). Enabling the plugin
-> alone makes the dashboard look permanently empty.
+> alone makes the dashboard look permanently empty. The import COMMAND is what
+> declares the run: the collector sees it (grammar match) even when the profile
+> file cannot be read at that moment — the run exists, its events flow, and the
+> profile bind DEFERS, self-healing on a later tool call once the file is
+> readable (no re-import needed).
 
 ### Hermes
 
@@ -196,19 +200,32 @@ hermes plugins doctor   ~/.hermes/plugins/argus-collector   # expects 8 hooks re
 
 ### Why is my dashboard empty?
 
-The collector never fabricates a run (the iron law above). Check in order:
+The collector never fabricates a run (the iron law above). Fastest answer
+first — then check in order:
 
-1. `hermes plugins list` shows `argus-collector` as `enabled` (not `not enabled`).
-2. The backend is running on the collector's `base_url` (default `http://127.0.0.1:8230`).
-3. **The session you expected declared a run**: `argus import-profile <profile.toml>`
+1. **Run the probe**: `python3 -m argus.probe` (from the repo). Its two
+   `declaration:` lines say which Argus store it found, how many runs
+   minted but never bound (the deferred state), the `~/.argus/profiles`
+   file count, and the last deferred-bind path.
+2. `hermes plugins list` shows `argus-collector` as `enabled` (not `not enabled`).
+3. The backend is running on the collector's `base_url` (default `http://127.0.0.1:8230`).
+4. **The session you expected declared a run**: `argus import-profile <profile.toml>`
    ran in it (the `argus-profile-forge` skill forges + imports one). Without this,
-   every event that session emits is dropped.
-4. The command matches the collector grammar — `argus import-profile …`,
+   every event that session emits is dropped. The command ITSELF declares the
+   run — even an unreadable profile path still declares it (the bind defers
+   and self-heals; see the IMPORTANT note above).
+5. The command matches the collector grammar — `argus import-profile …`,
    `python -m argus.backend.profile_files …`, or their Windows `.exe` forms
-   (`argus.exe`, `python.exe`). All are matched.
-5. The gateway log has no `argus-collector: session … has NO declared run` line
+   (`argus.exe`, `python.exe`). All are matched; quoted paths (a path with
+   spaces) and flags between the binary and the subcommand are fine too.
+6. The gateway log has no `argus-collector: session … has NO declared run` line
    for your session — the collector logs that once per session (with the fix
    command) whenever it drops events for an undeclared session.
+7. A run that exists but shows no profile: the gateway log has a
+   ``argus-collector: session … ran `import-profile …` but the profile could not
+   be read`` line — the bind DEFERRED (the path is unreadable/missing). Fix the
+   path or make the file readable; the bind self-heals on the next tool call.
+   The probe's `declaration:` lines report the same facts from the store.
 
 ## Client skills
 

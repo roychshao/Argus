@@ -13,8 +13,9 @@ argus import-profile <profile.toml>
 ```
 
 - **Landing spot**: `$ARGUS_DATA/profiles/<id>.toml`, where `<id>` is that file's
-  `meta.id`. The tool creates the directory if it is missing (an empty directory is
-  a valid empty set).
+  `meta.id`. `ARGUS_DATA` unset falls back to `~/.argus` — the CLI, the backend,
+  and `argus.probe` all agree on one home. The tool creates the directory if it
+  is missing (an empty directory is a valid empty set).
 - **Storage**: the stored bytes are the source file byte-for-byte — no
   re-serialization, so re-importing the same file reproduces the same Profile.
 - **The gate**: import runs the same validation as everything else —
@@ -40,3 +41,14 @@ Profile body.
    set), then run `argus validate-profile` again until it passes.
 4. Only once it validates, `argus import-profile <file>` to STORE it and declare
    the run (the import is the run's door — see "Run declaration law" in SKILL.md).
+
+## What the import declares
+
+`argus import-profile <file>` DECLARES A RUN for the session. The collector
+declares the run when it SEES the command (grammar match), independent of
+whether the file opens at that instant: a missing / unreadable / invalid path
+still declares the run, and its events flow. The profile bind then DEFERS and
+self-heals — a later tool call re-reads the path, and once it succeeds the run
+binds and lights up (no re-import needed). The gateway log names the deferred
+path once per session, and `python3 -m argus.probe` reports the deferred state
+from the store (minted-but-unbound count + the deferred path).

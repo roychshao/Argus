@@ -15,7 +15,7 @@ Auto-trigger on **any software development task** (new module, feature, bug
 fix, or first production code in a session). Check first:
 
 ```bash
-ls -d "${ARGUS_DATA:-./argus-data}/profiles" 2>/dev/null
+ls -d "${ARGUS_DATA:-$HOME/.argus}/profiles" 2>/dev/null
 ```
 
 If it succeeds → Argus is enabled → **forge a Profile before writing code**.
