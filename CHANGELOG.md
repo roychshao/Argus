@@ -1,7 +1,7 @@
 # Changelog
 
 All versions ship as annotated tags on the branch history (pushed to
-`roychshao/Argus`); per-blade detail lives in [`docs/ROADMAP.md`](docs/ROADMAP.md).
+`roychshao/Argus`).
 
 ## v0.0.16 — Live feed + raw events beautification + empty-card suppression + Windows install support + collector config/observability — 2026-12-18
 

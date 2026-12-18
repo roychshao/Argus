@@ -10,9 +10,8 @@ ingest/query/SSE backend plus a datasource-driven dashboard. Argus replays
 single canonical trace model, without binding to one agent runtime or one
 development methodology.
 
-Current release: **v0.0.16** — see [CHANGELOG.md](CHANGELOG.md).
-Product plan and version history: [`docs/ROADMAP.md`](docs/ROADMAP.md), the
-canonical source for scope and sequencing.
+Current release: **v0.0.16** — see [CHANGELOG.md](CHANGELOG.md) for the full
+version history.
 
 ## Versions
 
@@ -99,7 +98,7 @@ REST/SSE and renders the run timeline.
 | `contracts/` | OpenAPI contract, storage policy, integration contract, examples |
 | `tests/` | Backend contract/unit suite (pytest) |
 | `docker/` | Single-service Dockerfile + compose (loopback-only by default) |
-| `docs/` | ROADMAP (canonical), architecture, ADRs, published profile schema |
+| `docs/` | Published profile schema + runtime integration guide |
 | `fixtures/` | Synthetic + real-format corpora used by tests and demos |
 
 ## Run with Docker (backend + dashboard)
@@ -303,8 +302,6 @@ cd web && npm run build  # tsc --noEmit + production build
 
 ## Documentation
 
-- [`docs/ROADMAP.md`](docs/ROADMAP.md) — canonical product roadmap
-- [`docs/architecture.md`](docs/architecture.md) — component map and data flow
-- [`docs/adr/`](docs/adr/) — architecture decision records
 - [`docs/schema/profile-spec-v1.json`](docs/schema/profile-spec-v1.json) — published profile schema (machine-generated)
+- [`docs/runtime-integration-guide.md`](docs/runtime-integration-guide.md) — building a new runtime collector
 - [`CHANGELOG.md`](CHANGELOG.md) — version history
