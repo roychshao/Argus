@@ -12,6 +12,7 @@ no grammar match -> no run; no successful read -> no profile_id -> no bind.
 An unbound (minted but never bound) run stays hidden from the full-mask list,
 so a prose-mentioned import can never fabricate a visible dashboard entry.
 """
+import logging
 import sys
 from pathlib import Path
 
@@ -98,3 +99,26 @@ def test_deferred_bind_self_heals_when_profile_becomes_readable(tmp_path):
     evs3 = m.map_hook("pre_tool_call", session_id="s", tool_name="terminal",
                       args="echo again")
     assert "profile_bound" not in [e["kind"] for e in evs3]
+
+
+def test_deferred_bind_warns_once_per_session(caplog):
+    """F4 observability: when the import grammar matches but the profile is
+    UNREADABLE, the run is still minted (events flow) and the bind deferred —
+    and the gateway log gets exactly ONE INFO line per session saying WHY the
+    run is unbound. The old bare `except` swallowed this silently (RC4). The
+    self-heal re-attempts on later tool_calls must NOT re-warn (zero spam)."""
+    m = CollectorMapper(CollectorConfig())
+    m.map_hook("on_session_start", session_id="s", model="gpt")
+    with caplog.at_level(logging.INFO, logger="argus.collector"):
+        # grammar matches, profile unreadable -> mint + defer + warn ONCE
+        m.map_hook("pre_tool_call", session_id="s", tool_name="terminal",
+                   args="argus import-profile /no/such/ghost.toml")
+        # later tool_calls re-attempt the (still-unreadable) bind -> no re-warn
+        m.map_hook("pre_tool_call", session_id="s", tool_name="terminal",
+                   args="echo hi")
+        m.map_hook("pre_tool_call", session_id="s", tool_name="terminal",
+                   args="echo again")
+    warns = [r.getMessage() for r in caplog.records
+             if "could not be read" in r.getMessage()]
+    assert len(warns) == 1  # once per session, not per self-heal re-attempt
+    assert "/no/such/ghost.toml" in warns[0]  # names the path that failed

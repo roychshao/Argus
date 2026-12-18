@@ -251,6 +251,11 @@ class CollectorMapper:
         # and emit the profile_bound once the file becomes readable. The run
         # flows meanwhile; the bind (and any dashboard visibility) self-heals.
         self._pending_bind: dict = {}  # session -> {"run_id": str, "path": str}
+        # F4 observability: a session whose bind was deferred (grammar matched,
+        # read failed) gets ONE INFO line so the operator can see WHY the run is
+        # unbound — the old bare `except` swallowed this silently. Once per
+        # session (not per self-heal re-attempt) so the gateway log stays clean.
+        self._bind_defer_notified: set = set()
 
     def run_id_for(self, session_id: str):
         """The session's CURRENT run — the UUIDv7 a root import minted, or the
@@ -357,6 +362,19 @@ class CollectorMapper:
                 # Read failed — DEFER the bind: remember it so a later hook can
                 # self-heal it once the file becomes readable. The run flows.
                 self._pending_bind[sid] = {"run_id": run_id, "path": path}
+                # F4: surface the deferred bind ONCE per session. The bare read
+                # failure used to be swallowed silently (RC4) — an operator with
+                # an empty dashboard had no signal. Now the log says WHY the run
+                # is unbound and how to fix it; the bind self-heals when readable.
+                if sid not in self._bind_defer_notified:
+                    self._bind_defer_notified.add(sid)
+                    _logger.info(
+                        "argus-collector: session %s ran `import-profile %s` "
+                        "but the profile could not be read (missing / unreadable "
+                        "/ invalid) — the run is declared and its events flow, "
+                        "but the bind is DEFERRED until the file is readable (it "
+                        "will self-heal). Check the path, or that the profile "
+                        "exists.", sid, path)
             return heal + out
         # Normal path: the observed tool_call (+ profile_bound when a CHILD
         # session imports — that binds the worker, never mints a run). _event
