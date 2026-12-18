@@ -102,7 +102,7 @@ Responds to the Windows-installer feedback (Python 3.14 / Node 26 /
   enforcement stays in legs (a)+(b). Full suite: 641 passed / 4 skipped.
 
 
-## Unreleased — run-declaration root fix (F1–F7) — 2026-12-18
+### run-declaration root fix (F1–F7) + import-grammar hardening A/B (ride v0.0.16) — 2026-12-18
 
 The "empty dashboard" root cause: a run was minted only when the profile READ
 succeeded, so an import whose path failed to open (MSYS `/c/…` mount form,
@@ -135,7 +135,28 @@ dashboard read permanently dead. Fixed at the root, in order:
   grammar); IMPORT.md gains "What the import declares" + the `~/.argus`
   default note.
 
-Suite: 662 passed / 5 skipped (the 5 are the known Windows-platform set).
+Follow-on from the 2026-12-18 snake-game live diagnosis (a run that never
+showed + a ghost run), verified against the real code before fixing:
+
+- **A `c012f48`** (false-negative): the grammar's three alternatives assume a
+  bare binary — a quoted binary (`"C:/…/argus.exe"`, raw `"` or the JSON `\"`
+  form) broke the match, so the run was never minted + every event dropped (the
+  empty dashboard, with no error). Fix: tolerate an optional closing quote after
+  each binary; verified against all 10 diagnosis cases.
+- **B `85cccb1`** (false-positive): `_pre_tool_call` scanned the WHOLE args
+  string, so prose in memory/write_file/patch fields quoting the command minted
+  a ghost run + misattributed the session's early events. Fix: scan ONLY the
+  command-carrying fields (`COMMAND_KEYS`), keyed on field-NAME shape
+  (runtime-agnostic, not a tool_name whitelist). Verified against the actual
+  Hermes tools (terminal → `command`, execute_code/browser_exec → `code`;
+  process_manage/computer_use carry no command field).
+- **Windows test cross-platform `fd8f918`**: `select.select` on pipes (Windows:
+  sockets only) → background thread + `queue.Queue`; the exec-bit assertion →
+  `os.name=="posix"` guard (`exists()` stays cross-platform). Test-side only.
+- **Docs `c72b481`**: README step 5 (quotes around the binary OR the profile
+  path are both fine) + the forge skill's IMPORT.md PATH-fallback note.
+
+Suite: 669 passed / 5 skipped (the 5 are the known environment set).
 
 
 ## Unreleased — live worker-chip faces (the 12/17 live-test fix)
