@@ -94,9 +94,16 @@ _IMPORT_PROFILE_RE = re.compile(
     # profile\b)\S+)*` skips any run of tokens that are not the subcommand.
     # On Windows the console scripts are `argus.exe` / `python.exe`, so the
     # `(?:\.exe)?` makes those match too.
-    r"(?:argus(?:\.exe)?(?:\s+(?!import-profile\b)\S+)*\s+import-profile"
-    r"|python(?:\.exe)?\s+-m\s+argus\.backend\.profile_files"
-    r"|argus(?:\.exe)?)"
+    # Bug A (snake-game live failure, 2026-12-18): the binary may be wrapped
+    # in quotes — a full venv path quoted out of caution, `"C:/.../argus.exe"
+    # import-profile x.toml`. The closing `"` (raw) or `\"` (the JSON-escape
+    # form _json_args delivers) sat right after `argus.exe`, and the token-skip
+    # below requires whitespace before each token, so all three alternatives
+    # missed. `(?:\\?")?` after each binary tolerates the optional closing
+    # quote (one optional backslash, then a quote) — raw `"` and `\"` alike.
+    r"(?:argus(?:\.exe)?(?:\\?\")?(?:\s+(?!import-profile\b)\S+)*\s+import-profile"
+    r"|python(?:\.exe)?(?:\\?\")?\s+-m\s+argus\.backend\.profile_files"
+    r"|argus(?:\.exe)?(?:\\?\")?)"
     # F3: the profile path may be DOUBLE-quoted, SINGLE-quoted (a path with
     # spaces, e.g. `"C:\My Docs\a b.toml"`), or bare. The old bare-only capture
     # `[^\s\"']+` excluded quote chars, so a quoted arg silently missed. The

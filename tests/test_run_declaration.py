@@ -122,3 +122,40 @@ def test_deferred_bind_warns_once_per_session(caplog):
              if "could not be read" in r.getMessage()]
     assert len(warns) == 1  # once per session, not per self-heal re-attempt
     assert "/no/such/ghost.toml" in warns[0]  # names the path that failed
+
+
+# --- Bug A: a quoted BINARY path must still match (false-negative fix) ------
+
+
+def test_quoted_binary_import_mints_run():
+    """Bug A (snake-game live failure, 2026-12-18): the agent ran the import
+    with the BINARY wrapped in quotes (``"C:/.../argus.exe" import-profile
+    x.toml``) — a full venv path it quoted out of caution. The grammar must
+    match it (the session DID run the command) and mint the run; a quoted
+    binary must NOT silently drop the declaration (the false-negative that
+    left the dashboard empty with zero signal). The profile path here is
+    unreadable, so the bind defers (no profile_bound) but the run + event
+    stream exist."""
+    m = CollectorMapper(CollectorConfig())
+    m.map_hook("on_session_start", session_id="s", model="gpt")
+    events = m.map_hook(
+        "pre_tool_call", session_id="s", tool_name="terminal",
+        args='"C:/Users/x/Argus/.venv/Scripts/argus.exe" import-profile snake.toml')
+    assert m.run_id_for("s") is not None, "quoted binary must match + mint"
+    kinds = [e["kind"] for e in events]
+    assert "run_started" in kinds
+    assert "profile_bound" not in kinds  # unreadable path -> bind defers
+
+
+def test_json_escaped_quoted_binary_import_mints_run():
+    """Bug A, JSON-escape form: the hook delivers a dict args stringified by
+    ``_json_args``, so the binary's closing quote arrives as ``\\"``. The
+    grammar must tolerate the backslash-escaped quote too."""
+    import json
+    m = CollectorMapper(CollectorConfig())
+    m.map_hook("on_session_start", session_id="s", model="gpt")
+    args = json.dumps({"command": '"C:/x/argus.exe" import-profile snake.toml'})
+    events = m.map_hook("pre_tool_call", session_id="s",
+                        tool_name="terminal", args=args)
+    assert m.run_id_for("s") is not None, "JSON-escaped quoted binary must match + mint"
+    assert "run_started" in [e["kind"] for e in events]
