@@ -18,6 +18,8 @@ Laws under test:
     unavailable (standalone / non-gateway context) — never raises.
 """
 import builtins
+import logging
+import os
 import sys
 from pathlib import Path
 
@@ -120,6 +122,63 @@ def test_unresolvable_relative_path_still_mints_run_no_bind(tmp_path, monkeypatc
     # F1: the run is minted on the grammar match (events flow), bind deferred.
     assert m.run_id_for("s") is not None
     assert "run_started" in _kinds(evs)
+
+
+# ------------------------------------------- Bug C 5.2: the `cd` target
+def test_cd_target_resolves_relative_import(tmp_path, monkeypatch):
+    """Bug C 5.2: `cd <dir> && argus import-profile <relative.toml>` — the
+    gateway can't see the client shell's cd, so the collector parses the cd
+    target out of the command string + adds it to the candidate chain. The
+    relative path resolves via the cd dir (NOT the session cwd) -> bind."""
+    proj = tmp_path / "proj"
+    proj.mkdir()
+    (proj / "rel.toml").write_text(_PROFILE)
+    home = tmp_path / "home"
+    home.mkdir()
+    # session cwd = home (does NOT hold rel.toml) — only the cd target finds it
+    monkeypatch.setattr(mapper_mod, "_session_cwd", lambda: str(home))
+    m = _mk()
+    _start(m)
+    evs = _import(m, f"cd {proj} && argus import-profile rel.toml")
+    assert "profile_bound" in _kinds(evs), "the cd target must resolve the import"
+    assert _bound_id(evs) == "relpath-prof"
+    assert m.run_id_for("s") is not None
+
+
+def test_cd_target_quoted_dir_resolves(tmp_path, monkeypatch):
+    """A quoted `cd \"<dir>\"` (a Windows path with spaces) is parsed too."""
+    proj = tmp_path / "my proj"
+    proj.mkdir()
+    (proj / "rel.toml").write_text(_PROFILE)
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setattr(mapper_mod, "_session_cwd", lambda: str(home))
+    m = _mk()
+    _start(m)
+    evs = _import(m, f'cd "{proj}" && argus import-profile rel.toml')
+    assert "profile_bound" in _kinds(evs)
+    assert _bound_id(evs) == "relpath-prof"
+
+
+def test_no_cd_still_defers_when_unresolvable(tmp_path, monkeypatch):
+    """Regression guard: WITHOUT a cd, an unresolvable relative path still
+    mints + defers (the cd parsing must not change the no-cd behavior)."""
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setattr(mapper_mod, "_session_cwd", lambda: str(home))
+    m = _mk()
+    _start(m)
+    evs = _import(m, "argus import-profile ghost.toml")
+    assert "profile_bound" not in _kinds(evs)
+    assert m.run_id_for("s") is not None
+
+
+def test_win_path_helper_normalizes_msys():
+    """The MSYS `/c/x` -> `C:/x` normalization used for the cd target."""
+    assert mapper_mod._win_path("/c/Users/roych/proj") == "C:/Users/roych/proj"
+    assert mapper_mod._win_path("/d/x") == "D:/x"
+    assert mapper_mod._win_path("C:/already") == "C:/already"  # unchanged
+    assert mapper_mod._win_path("/no-drive") == "/no-drive"   # unchanged
 
 
 # ---------------------------------------------------------------- helper

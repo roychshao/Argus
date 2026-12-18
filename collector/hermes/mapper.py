@@ -123,6 +123,38 @@ _IMPORT_PROFILE_RE = re.compile(
 # paths like ``/usr/share/x.toml`` never match.
 _MSYS_DRIVE_RE = re.compile(r"^/([A-Za-z])/(.+)")
 
+
+def _win_path(p: str) -> str:
+    """Normalize an MSYS ``/c/x`` path to the native ``C:/x`` form; return ``p``
+    unchanged when it is not an MSYS drive path. Shared by the raw arg and the
+    Bug C 5.2 ``cd`` target so both resolve the same way on Windows."""
+    m = _MSYS_DRIVE_RE.match(p)
+    return "{}:{}".format(m.group(1).upper(), "/" + m.group(2)) if m else p
+
+
+#: Bug C 5.2 — a ``cd <dir>`` token in a command string. The gateway cannot see
+#: the client shell's cwd (a ``cd`` is internal to the client shell), so to
+#: resolve a RELATIVE import path the collector parses the ``cd`` target out of
+#: the command itself. Best-effort by design (the proposal's noted limits): it
+#: catches ``cd <dir> &&`` / ``cd <dir>;`` and quoted dirs, but misses pushd /
+#: subshells / multi-command chains. A miss just means no extra candidate — the
+#: iron law is untouched (a candidate only binds on a real isfile + read).
+_CD_RE = re.compile(r"""\bcd\s+(?:"([^"]+)"|'([^']+)'|([^\s;&|]+))""")
+
+
+def _cd_target_before(command: str, import_pos: int):
+    """The ``cd`` target in effect at the import command — the last ``cd``
+    token that STARTS before ``import_pos`` (the import match position). This
+    is the directory the client shell was actually in when it ran the import.
+    Returns None when there is no preceding ``cd`` (then only the raw +
+    session-cwd candidates apply)."""
+    best = None
+    for m in _CD_RE.finditer(command):
+        if m.start() >= import_pos:
+            break
+        best = next((g for g in m.groups() if g is not None), None)
+    return best
+
 # ---- Task 1 (progress-markers): the mark-phase convention command ----------
 # The client emits "argus mark-phase <check-id>" at each phase boundary (a
 # convention tool-call; the binary need NOT exist — the collector matches the
@@ -360,7 +392,7 @@ class CollectorMapper:
             raise ValueError("pre_tool_call without tool_name (contract-required "
                              "payload 'name' is never fabricated)")
         args = _json_args(kw.get("args"))
-        pid, checks, matched, path = self._profile_bound_from_args(args)
+        pid, checks, matched, path, cd_dir = self._profile_bound_from_args(args)
         # F1 self-heal FIRST: a prior import in this session may have minted a
         # run but deferred its bind (the profile read failed then). Re-attempt
         # that read on every tool_call; once it succeeds, emit the profile_bound
@@ -398,7 +430,8 @@ class CollectorMapper:
             else:
                 # Read failed — DEFER the bind: remember it so a later hook can
                 # self-heal it once the file becomes readable. The run flows.
-                self._pending_bind[sid] = {"run_id": run_id, "path": path}
+                self._pending_bind[sid] = {"run_id": run_id, "path": path,
+                                           "cd_dir": cd_dir}
                 # F4: surface the deferred bind ONCE per session. The bare read
                 # failure used to be swallowed silently (RC4) — an operator with
                 # an empty dashboard had no signal. Now the log says WHY the run
@@ -428,7 +461,7 @@ class CollectorMapper:
 
     def _heal_pending_bind(self, sid, kw, hook):
         """F1 deferred self-heal. A session whose import grammar matched but
-        whose profile read FAILED minted a run and stored {run_id, path} in
+        whose profile read FAILED minted a run and stored {run_id, path, cd_dir} in
         ``_pending_bind``. On a LATER hook, re-attempt the read; if it now
         succeeds, emit the profile_bound (real profile_id) so the backend can
         record the binding and the run becomes visible. Returns [] when there is
@@ -439,7 +472,7 @@ class CollectorMapper:
         pend = self._pending_bind.get(sid)
         if pend is None:
             return []
-        pid, checks = self._read_profile(pend["path"])
+        pid, checks = self._read_profile(pend["path"], cd_dir=pend.get("cd_dir"))
         if pid is None:
             return []  # still unreadable — keep the run flowing, bind waits
         run_id = pend["run_id"]
@@ -477,7 +510,7 @@ class CollectorMapper:
             self._decls = []
             return out
 
-    def _profile_path_candidates(self, raw: str) -> list:
+    def _profile_path_candidates(self, raw: str, cd_dir=None) -> list:
         """Candidate filesystem paths for an import arg, in priority order —
         the first that EXISTS wins (F2). The client agent runs
         ``argus import-profile <path>`` from its session workspace, but the
@@ -489,38 +522,43 @@ class CollectorMapper:
              ``/c/Users/...`` which native ``open()`` mis-resolves against the
              current drive root; map the single-letter drive to ``C:/Users/...``
              so the real file is found;
-          3. for a RELATIVE arg, the session-cwd join (the agent's workspace).
+          3. for a RELATIVE arg, the session-cwd join (the agent's workspace);
+          4. Bug C 5.2: for a RELATIVE arg, the ``cd <dir>`` target parsed from
+             the command string — the gateway can't see the client shell's cd,
+             so ``cd <subdir> && import <rel>`` resolves here (MSYS-mapped like
+             the raw arg). A miss adds no candidate; the iron law is untouched.
         Pure — returns the candidate list; the caller picks the first isfile.
         """
         cands = [raw]
-        m = _MSYS_DRIVE_RE.match(raw)
-        if m:
-            cands.append("{}:{}".format(m.group(1).upper(),
-                                        "/" + m.group(2)))
+        win = _win_path(raw)
+        if win != raw:
+            cands.append(win)
         if not os.path.isabs(raw):
             base = _session_cwd()
             if base:
                 cands.append(os.path.join(base, raw))
+            if cd_dir:
+                cands.append(os.path.join(_win_path(cd_dir), raw))
         return cands
 
-    def _resolve_profile_path(self, raw: str) -> str:
+    def _resolve_profile_path(self, raw: str, cd_dir=None) -> str:
         """Resolve an import arg's path for reading via the candidate chain
         (``_profile_path_candidates``): return the first candidate that exists
         as a file, else fall back to the raw arg so ``open()`` fails and the
         iron law drops the bind (never fabricate a profile_id)."""
-        for cand in self._profile_path_candidates(raw):
+        for cand in self._profile_path_candidates(raw, cd_dir):
             if os.path.isfile(cand):
                 return cand
         return raw
 
-    def _read_profile(self, path: str):
+    def _read_profile(self, path: str, cd_dir=None):
         """Read the profile file at ``path`` (resolved via the candidate chain)
         and return ``(profile_id, checks)`` — the real ``meta.id`` plus the tuple
         of ``workflow.checks`` rows. Degrades to ``(None, ())`` on ANY defect
         (missing/unreadable file, malformed TOML, absent/empty meta.id).
         Never raises. This is the ONLY source of a profile_id (iron law)."""
         try:
-            with open(self._resolve_profile_path(path), "rb") as fh:
+            with open(self._resolve_profile_path(path, cd_dir), "rb") as fh:
                 data = tomllib.load(fh)
         except Exception:  # OSError (missing/unreadable), TOMLDecodeError, ...
             return None, ()
@@ -533,12 +571,14 @@ class CollectorMapper:
 
     def _profile_bound_from_args(self, args):
         """Detect an import-profile invocation in the command-carrying args
-        fields. Returns ``(profile_id, checks, matched, path)``:
+        fields. Returns ``(profile_id, checks, matched, path, cd_dir)``:
           * ``matched`` — the grammar matched, i.e. the session RAN an import
             command. F1: this is INDEPENDENT of whether the read succeeded, so
             a run can be declared on the command alone;
           * ``path`` — the raw profile path the grammar captured (None if no
             match);
+          * ``cd_dir`` — the ``cd <dir>`` target parsed from the command before
+            the import (Bug C 5.2; None if there is no preceding cd);
           * ``profile_id`` / ``checks`` — the REAL read result, ``(None, ())``
             unless a read actually succeeded (iron law: a profile_id only ever
             comes from a successful read).
@@ -557,9 +597,13 @@ class CollectorMapper:
             path = next((g for g in m.groups() if g is not None), None)
             if path is None:
                 continue
-            pid, checks = self._read_profile(path)
-            return pid, checks, True, path
-        return None, (), False, None
+            # Bug C 5.2: the `cd <dir>` target in effect at the import — the
+            # gateway can't see the client shell's cd, so parse it here and
+            # thread it into the read so a relative path resolves against it.
+            cd_dir = _cd_target_before(target, m.start())
+            pid, checks = self._read_profile(path, cd_dir=cd_dir)
+            return pid, checks, True, path, cd_dir
+        return None, (), False, None, None
 
     def _post_tool_call(self, kw):
         sid = self._sid(kw)
