@@ -151,9 +151,17 @@ def load_profile_file(path):
 def profiles_dir(data_dir=None) -> Path:
     """Resolve the profile-file home ``$ARGUS_DATA/profiles`` (the
     import-profile destination, §5.3). A missing dir is an EMPTY SET (§5
-    precedent) — never an error. ``data_dir`` overrides for tests."""
+    precedent) — never an error. ``data_dir`` overrides for tests.
+
+    F5/RC5 default: when ``ARGUS_DATA`` is unset, fall back to ``~/.argus``
+    — the SAME home the served app (``app.build_app``), the demo verifier,
+    and the store all default to. The old ``./argus-data`` default was
+    cwd-relative, so a standalone ``argus import-profile`` (run from the
+    agent's session workspace) wrote profiles to a directory the backend
+    never reads back — the empty-dashboard mismatch. Pinning the default to
+    ``~/.argus`` makes the CLI and the backend agree on one home."""
     base = (data_dir if data_dir is not None
-            else os.environ.get("ARGUS_DATA", "./argus-data"))
+            else os.environ.get("ARGUS_DATA", str(Path.home() / ".argus")))
     return Path(base) / "profiles"
 
 

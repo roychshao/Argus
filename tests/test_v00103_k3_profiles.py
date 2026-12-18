@@ -411,6 +411,16 @@ def test_profiles_dir_honours_argus_data(tmp_path, monkeypatch):
     assert PF.profiles_dir() == tmp_path / "envdata" / "profiles"
 
 
+def test_profiles_dir_defaults_to_home_argus(monkeypatch):
+    """F5/RC5: with no ARGUS_DATA set, profiles_dir() defaults to ~/.argus —
+    the SAME home the served app / demo / store all use — NOT the old
+    cwd-relative ./argus-data that made a standalone `argus import-profile`
+    write profiles somewhere the backend never reads back (the empty-
+    dashboard mismatch). The CLI and the backend now agree on one home."""
+    monkeypatch.delenv("ARGUS_DATA", raising=False)
+    assert PF.profiles_dir() == Path.home() / ".argus" / "profiles"
+
+
 # ============================== 4. leaf placement law (leaf dir untouched) ==
 
 def test_loader_lives_in_backend_not_the_profiles_leaf():
