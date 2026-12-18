@@ -1,5 +1,9 @@
 # Argus
 
+[![Python 3.13+](https://img.shields.io/badge/python-3.13+-blue.svg)](https://www.python.org/downloads/)
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+[![Version](https://img.shields.io/badge/version-0.0.16-green.svg)](CHANGELOG.md)
+
 Local-first, agent-agnostic observability for AI agent runs: a standalone
 ingest/query/SSE backend plus a datasource-driven dashboard. Argus replays
 **how agents did their work** — runs, stages, workers, artifacts — through a
@@ -31,6 +35,44 @@ canonical source for scope and sequencing.
   (`collector/hermes/`); other runtimes land as sibling directories.
 - **Local-first, read-only stance** — the dashboard never writes to agent
   runtimes; Argus keeps its own SQLite store.
+
+## Architecture
+
+```mermaid
+graph TB
+    subgraph "Agent Runtimes"
+        A1[Hermes]
+        A2[Other Runtimes]
+    end
+    
+    subgraph "Collector Layer"
+        C1[Hermes Collector]
+        C2[Future Collectors]
+    end
+    
+    subgraph "Argus Backend"
+        API[FastAPI<br/>/ingest + /api/v1]
+        DB[(SQLite)]
+        MODEL[Canonical Trace<br/>Model]
+    end
+    
+    subgraph "Dashboard"
+        UI[React Dashboard<br/>Vite + Tailwind]
+    end
+    
+    A1 -->|events| C1
+    A2 -->|events| C2
+    C1 -->|POST /ingest| API
+    C2 -->|POST /ingest| API
+    API --> MODEL
+    MODEL --> DB
+    DB -->|query| API
+    API -->|SSE + REST| UI
+```
+
+**Data flow**: Agents emit events → Collectors normalize and POST to `/ingest`
+→ Backend stores raw events + derives canonical trace → Dashboard queries via
+REST/SSE and renders the run timeline.
 
 ## Repository layout
 
