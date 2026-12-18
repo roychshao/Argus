@@ -64,9 +64,11 @@ TOKEN_COST_ABSENT_REASON = "Source provided no token or cost data."
 #: CONTRACT_VERSION names the CONTRACT SERVED (capabilities negotiation
 #: key); InstanceInfo.version is the PRODUCT RELEASE label.
 CONTRACT_VERSION = "0.0.3"
-#: 12/12 full-cut (knife 2+3): old-direction read model CUT, wire narrowed,
-#: openapi+golden RE-PIN — the release label moves.
-RELEASE_VERSION = "0.0.15"
+#: 12/18 release-label bump to v0.0.16 (Roy approved): the runtime wire face
+#: now matches the v0.0.16 tag (the collector config file + K6 leg-c re-pin
+#: ride this label). Prior provenance: 12/12 full-cut (knife 2+3) — the
+#: old-direction read model was CUT and the wire narrowed.
+RELEASE_VERSION = "0.0.16"
 
 #: storage-policy §5 projection table (verbatim rows; off-table values ->
 #: 'unknown' — never 'done', iron law 1).
