@@ -13,6 +13,7 @@ name = "argus"
 version = "0.0.3"
 description = "Local-first, agent-agnostic agent-run observability: standalone ingest/query/SSE backend + dashboard (Hermes plugin remains the compatibility entry)"
 requires-python = ">=3.13"
+license = {text = "Apache-2.0"}
 dependencies = [
   "fastapi>=0.115",
   "uvicorn>=0.30",
