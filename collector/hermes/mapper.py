@@ -89,6 +89,18 @@ _IMPORT_PROFILE_RE = re.compile(
     r"|argus(?:\.exe)?)"
     r"\s+([^\s\"']+\.toml)")
 
+# ---- F2: MSYS/git-bash drive-letter paths ----------------------------------
+# On Windows under git-bash the client agent's shell hands the collector
+# POSIX-style mount paths like ``/c/Users/roych/...``. Native Python
+# ``open()`` mis-resolves those (a leading-slash path is interpreted against
+# the current drive root, yielding ``C:\\c\\Users\\...``), so the read fails
+# and the bind is dropped even though the file exists. This regex recognises a
+# single-letter MSYS drive prefix (``/c/``, ``/d/`` ...) so ``_resolve_profile_
+# path`` can also try the native ``C:/...`` form as a fallback candidate. It is
+# deliberately narrow (one letter, then a slash) so ordinary POSIX absolute
+# paths like ``/usr/share/x.toml`` never match.
+_MSYS_DRIVE_RE = re.compile(r"^/([A-Za-z])/(.+)")
+
 # ---- Task 1 (progress-markers): the mark-phase convention command ----------
 # The client emits "argus mark-phase <check-id>" at each phase boundary (a
 # convention tool-call; the binary need NOT exist — the collector matches the
@@ -395,20 +407,38 @@ class CollectorMapper:
             self._decls = []
             return out
 
+    def _profile_path_candidates(self, raw: str) -> list:
+        """Candidate filesystem paths for an import arg, in priority order —
+        the first that EXISTS wins (F2). The client agent runs
+        ``argus import-profile <path>`` from its session workspace, but the
+        collector lives in the gateway process (a different cwd), so a path can
+        arrive in a form the gateway cannot open directly:
+          1. the raw arg — an absolute native path, or one that already exists
+             as-is;
+          2. an MSYS drive mapping — git-bash on Windows hands the collector
+             ``/c/Users/...`` which native ``open()`` mis-resolves against the
+             current drive root; map the single-letter drive to ``C:/Users/...``
+             so the real file is found;
+          3. for a RELATIVE arg, the session-cwd join (the agent's workspace).
+        Pure — returns the candidate list; the caller picks the first isfile.
+        """
+        cands = [raw]
+        m = _MSYS_DRIVE_RE.match(raw)
+        if m:
+            cands.append("{}:{}".format(m.group(1).upper(),
+                                        "/" + m.group(2)))
+        if not os.path.isabs(raw):
+            base = _session_cwd()
+            if base:
+                cands.append(os.path.join(base, raw))
+        return cands
+
     def _resolve_profile_path(self, raw: str) -> str:
-        """Resolve an import arg's path for reading. The client agent runs
-        ``argus import-profile <path>`` from its session workspace; the
-        collector lives in the gateway process, whose cwd is NOT the agent's.
-        So a RELATIVE ``<path>`` resolves against the agent session's cwd
-        (hermes plugin API ``session_cwd()``) — never the process cwd.
-        Absolute paths pass through untouched. An unresolvable relative path
-        falls back to the raw arg so ``open()`` fails and the iron law drops
-        the bind (never fabricate a profile_id)."""
-        if os.path.isabs(raw):
-            return raw
-        base = _session_cwd()
-        if base:
-            cand = os.path.join(base, raw)
+        """Resolve an import arg's path for reading via the candidate chain
+        (``_profile_path_candidates``): return the first candidate that exists
+        as a file, else fall back to the raw arg so ``open()`` fails and the
+        iron law drops the bind (never fabricate a profile_id)."""
+        for cand in self._profile_path_candidates(raw):
             if os.path.isfile(cand):
                 return cand
         return raw

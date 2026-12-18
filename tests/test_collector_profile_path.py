@@ -151,3 +151,34 @@ def test_resolve_profile_path_unit_matrix(tmp_path, monkeypatch):
     # empty session cwd -> raw fallback
     monkeypatch.setattr(mapper_mod, "_session_cwd", lambda: "")
     assert m._resolve_profile_path("here.toml") == "here.toml"
+
+
+# ---------------------------------------------------------------- MSYS (F2)
+def test_msys_drive_path_maps_to_native_drive_candidate():
+    """F2/RC2: a git-bash MSYS path /c/Users/... must ALSO be tried as the
+    native C:/Users/... form. Native open() mis-resolves the /c/... form on
+    Windows (a leading slash resolves against the current drive root, yielding
+    <cwd-drive>:\\c\\...), so the bind would be dropped even though the file
+    exists. The candidate chain adds the mapped drive so the gateway can find
+    the real file. The mapping is narrow (one letter then a slash) — a plain
+    POSIX absolute path like /usr/... never gets a bogus mapping."""
+    m = _mk()
+    cands = m._profile_path_candidates("/c/Users/roych/projects/p.toml")
+    assert cands[0] == "/c/Users/roych/projects/p.toml"   # raw tried first
+    assert "C:/Users/roych/projects/p.toml" in cands       # MSYS-mapped form
+    # another drive letter maps too
+    assert "D:/x/p.toml" in m._profile_path_candidates("/d/x/p.toml")
+    # a non-drive absolute path must NOT get a mapping
+    assert m._profile_path_candidates("/usr/share/p.toml") == ["/usr/share/p.toml"]
+    # a relative path gets no MSYS mapping (only the session-cwd join)
+    assert m._profile_path_candidates("rel.toml") == ["rel.toml"]
+
+
+def test_resolve_profile_path_picks_first_existing_candidate(monkeypatch):
+    """The chain returns the first candidate that EXISTS — so an MSYS raw that
+    misses but a mapped native that hits resolves to the native path (the read
+    then succeeds instead of dropping the bind). This is the 11:14 repair."""
+    m = _mk()
+    existing = {"C:/x.toml"}  # only the mapped native form "exists"
+    monkeypatch.setattr(mapper_mod.os.path, "isfile", lambda p: p in existing)
+    assert m._resolve_profile_path("/c/x.toml") == "C:/x.toml"
