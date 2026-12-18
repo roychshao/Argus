@@ -153,6 +153,12 @@ POSTs them to `/ingest` — it never imports the `argus` package, so the host
 needs no Argus install. **Hermes** is the only runtime today; future runtimes
 are new sibling directories under `collector/`.
 
+> [!IMPORTANT]
+> **A run must be declared before events flow.** The collector never fabricates
+> a run: until a session runs `argus import-profile <profile.toml>`, every event
+> that session emits is dropped (by design — the iron law). Enabling the plugin
+> alone makes the dashboard look permanently empty.
+
 ### Hermes
 
 ```sh
@@ -175,6 +181,7 @@ cp collector/hermes/config.example.toml ~/.hermes/plugins/argus-collector/config
 hermes plugins enable argus-collector
 
 # 4) restart Hermes — observer hooks now push live events to /ingest
+#    for any session that declared a run (see the IMPORTANT note above)
 ```
 
 **Config precedence**: config file > environment variables (`ARGUS_COLLECTOR_BASE_URL`, `ARGUS_COLLECTOR_PROFILE`) > defaults. The config file — `config.toml` sitting in the plugin directory next to the collector code (resolved via the plugin's own location, so it works the same on Windows `%LOCALAPPDATA%\hermes` and Linux/macOS `~/.hermes`) — is persistent; environment variables are ephemeral (lost on terminal close or Hermes restart). Use the config file for production setups. On Windows, substitute `%LOCALAPPDATA%\hermes\plugins\argus-collector\` for `~/.hermes/plugins/argus-collector/` in the paths above.
@@ -186,6 +193,22 @@ hermes plugins list | grep argus    # must show `enabled`, NOT `not enabled`
 hermes plugins validate ~/.hermes/plugins/argus-collector
 hermes plugins doctor   ~/.hermes/plugins/argus-collector   # expects 8 hooks registered
 ```
+
+### Why is my dashboard empty?
+
+The collector never fabricates a run (the iron law above). Check in order:
+
+1. `hermes plugins list` shows `argus-collector` as `enabled` (not `not enabled`).
+2. The backend is running on the collector's `base_url` (default `http://127.0.0.1:8230`).
+3. **The session you expected declared a run**: `argus import-profile <profile.toml>`
+   ran in it (the `argus-profile-forge` skill forges + imports one). Without this,
+   every event that session emits is dropped.
+4. The command matches the collector grammar — `argus import-profile …`,
+   `python -m argus.backend.profile_files …`, or their Windows `.exe` forms
+   (`argus.exe`, `python.exe`). All are matched.
+5. The gateway log has no `argus-collector: session … has NO declared run` line
+   for your session — the collector logs that once per session (with the fix
+   command) whenever it drops events for an undeclared session.
 
 ## Client skills
 

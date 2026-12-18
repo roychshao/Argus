@@ -25,6 +25,7 @@ Id discipline: event_id minted HERE (UUIDv7 via vendored u7), raw_ref =
 seq = arrival-ordered per-run counter.
 """
 import json
+import logging
 import os
 import re
 import threading
@@ -33,6 +34,10 @@ from datetime import datetime, timezone
 
 from .artifact_vocab import artifact_candidates
 from .u7 import new_event_id
+
+#: shared collector logger (same name config.py uses) so drop warnings and
+#: config warnings correlate in one stream.
+_logger = logging.getLogger("argus.collector")
 
 #: The agent session's working directory, read at hook time through hermes's
 #: PUBLIC plugin API (``hermes_cli.plugin_session.session_cwd``) — never the
@@ -71,13 +76,17 @@ _ARGS_EXCERPT_LEN = 200
 # strips the optional `import-profile` token, so all three are equivalent):
 #   argus import-profile <f>   |   argus <f>   |   python -m
 #   argus.backend.profile_files <f>
+# On Windows the console scripts are `argus.exe` / `python.exe`, so the
+# `(?:\.exe)?` makes those match too — a venv invocation like
+# `.venv\Scripts\argus.exe import-profile x.toml` would otherwise silently
+# miss and never declare the run (the installer's empty-dashboard trap).
 # Heuristic by design: the captured <f> must look like a profile file
 # (.toml); a miss, or any defect reading it, emits NO bind event — the iron
 # law (absence means the source never said; never fabricate a profile_id).
 _IMPORT_PROFILE_RE = re.compile(
-    r"(?:argus\s+import-profile"
-    r"|python\s+-m\s+argus\.backend\.profile_files"
-    r"|argus)"
+    r"(?:argus(?:\.exe)?\s+import-profile"
+    r"|python(?:\.exe)?\s+-m\s+argus\.backend\.profile_files"
+    r"|argus(?:\.exe)?)"
     r"\s+([^\s\"']+\.toml)")
 
 # ---- Task 1 (progress-markers): the mark-phase convention command ----------
@@ -203,6 +212,12 @@ class CollectorMapper:
         self._decls: list = []       # Task 6: buffered {event_id, path}
         #   artifact declarations (drained by the pump onto the wire)
         self._lock = threading.Lock()
+        # observability: events dropped because the session has NO declared
+        # run (the iron law). Counter + once-per-session warn set so an empty
+        # dashboard is diagnosable from the gateway log. Mutated only under
+        # self._lock (in _event), so no separate synchronization needed.
+        self.dropped_no_run = 0
+        self._drop_notified: set = set()
 
     def run_id_for(self, session_id: str):
         """The session's CURRENT run — the UUIDv7 a root import minted, or the
@@ -493,6 +508,18 @@ class CollectorMapper:
         if run_id is None:
             # No declared run for this session (undeclared, or a worker whose
             # parent had no run at spawn) — drop. Iron law: never fabricate.
+            # Observable: count every drop + warn ONCE per session (never per
+            # event — zero spam) so "why is my dashboard empty?" is answerable
+            # from the gateway log without reading source.
+            self.dropped_no_run += 1
+            sid = str(session_id)
+            if sid not in self._drop_notified:
+                self._drop_notified.add(sid)
+                _logger.info(
+                    "argus-collector: session %s has NO declared run — its "
+                    "events are dropped. Declare one by running "
+                    "`argus import-profile <profile.toml>` in that session "
+                    "(the argus-profile-forge skill forges one).", sid)
             return None
         seq = self._seq.get(run_id, 0)
         self._seq[run_id] = seq + 1

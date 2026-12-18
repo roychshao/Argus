@@ -165,7 +165,8 @@ class Collector:
 
     def status(self):
         return {"pending": len(self._pending), "posted": self._posted,
-                "dropped": self._dropped, "fail_streak": self._fail_streak}
+                "dropped": self._dropped, "fail_streak": self._fail_streak,
+                "dropped_no_run": self.mapper.dropped_no_run}
 
     def _post(self, events, decls=()):
         body_obj = {"events": events, "origin": "live"}

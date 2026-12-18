@@ -3,6 +3,30 @@
 All versions ship as annotated tags on the branch history (pushed to
 `roychshao/Argus`); per-blade detail lives in [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
+## Unreleased — collector: declared-run observability + .exe import grammar (12/18)
+
+Second round of Windows-installer feedback (item #9): the "empty dashboard"
+trap — a run must be DECLARED (`argus import-profile`) before a session's
+events are accepted, and that prerequisite was undocumented, drops were
+silent, and the Windows `.exe` invocation form never matched.
+
+- **drops are now observable** (the iron law itself is unchanged — events for
+  an undeclared session still drop): the mapper counts `dropped_no_run`,
+  `status()` exposes it, and the gateway log gets ONE INFO line per session
+  (never per event — zero spam) carrying the fix command. 5 new tests
+  (`tests/test_collector_no_run_observability.py`).
+- **`_IMPORT_PROFILE_RE` tolerates `.exe`**: `argus.exe import-profile …`,
+  `python.exe -m …`, `.venv\Scripts\argus.exe …` now match (a bare-argus-only
+  regex silently missed them → the run was never declared). Bare forms still
+  match. The mark-phase/mark-iteration regexes deliberately stay bare-`argus`
+  (they match convention STRINGS the client emits, not binary invocations).
+- **README**: an IMPORTANT callout (a run must be declared before events flow)
+  + a "Why is my dashboard empty?" troubleshooting section.
+- **not done (owner ruling)**: observer mode (`auto_declare_runs`) — rejected,
+  it tensions with the iron law. The double-escape hardening — skipped: Roy
+  verified (hermes_cli/plugins.py:1328 passes hook args as a dict; Win32 folds
+  consecutive backslashes in drive-letter paths) that `open()` is unaffected.
+
 ## Unreleased — Windows install support + README fixes (12/18)
 
 Responds to the Windows-installer feedback (Python 3.14 / Node 26 /
