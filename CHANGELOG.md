@@ -3,7 +3,43 @@
 All versions ship as annotated tags on the branch history (pushed to
 `roychshao/Argus`); per-blade detail lives in [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
-## Unreleased — collector: declared-run observability + .exe import grammar (12/18)
+## v0.0.16 — Live feed + raw events beautification + empty-card suppression + Windows install support + collector config/observability — 2026-12-18
+
+- **F1: raw events live feed (append-only + cap + resync)**: SSE invalidation
+  effect split — events list uses existing `loadEvents(after)` append branch
+  (no reset), run_detail continues refetching as before (R1a). New
+  `eventsFeed.ts` module with `appendCappedEvents` (cap at latest 500) and
+  `needsResync` (status→"live" triggers full refetch to close offline gap).
+  `live.ts` comment updated (append-only no longer self-heals via invalidate
+  pattern).
+- **F2: raw events visual hierarchy (kind-family accent + head/body
+  layering)**: Added kind-family accent classes in `theme.css` using existing
+  design-system color tokens only (census-guarded). 5 kind families:
+  lifecycle (info hue), tool/worker/marker/content (non-hue tonal). EventRow
+  head applies family class based on `ev.kind` while preserving
+  `rd-event-head min-h-[40px]` touchLaw pin. Head vs body hierarchy
+  separation via spacing/typography/contrast.
+- **UI hygiene: hide empty usage surfaces**: `statsViewModel` metrics rows
+  (Token/Cost) conditionally rendered — no data → rows not in DOM.
+  `kpiBandModel` tokens cell conditionally rendered — no data → cell omitted,
+  other cells' `colClass` spans redistribute to fill 12 cols (full-width, no
+  hole). R2a: brief width-shift during loading accepted (loading is
+  momentary).
+- **Wording fix**: "Not observed" → "No progress reported" — reflects that
+  client agent actively reports progress, not that Argus is passively
+  observing.
+- **Profile simplification**: Removed `WorkflowBlock.skill_steps` and
+  `evidence_classes` (observation-related fields unnecessary when client agent
+  actively reports). Updated `V1_LEGACY_WORKFLOW_SLOTS` and tests
+  accordingly.
+- **Time format**: `fmtTime` uses `en-US` instead of browser locale — raw
+  events times always in English regardless of system locale.
+- **Verification**: web vitest 544 passed; `tsc --noEmit` clean; backend
+  pytest 621 passed / 5 skipped; live-test harness verified (append, resync,
+  cap all working). Design doc + plan doc translated to English.
+
+
+### 12/18 additions (ride this tag — Windows install support + collector config/observability)
 
 Second round of Windows-installer feedback (item #9): the "empty dashboard"
 trap — a run must be DECLARED (`argus import-profile`) before a session's
@@ -27,7 +63,6 @@ silent, and the Windows `.exe` invocation form never matched.
   verified (hermes_cli/plugins.py:1328 passes hook args as a dict; Win32 folds
   consecutive backslashes in drive-letter paths) that `open()` is unaffected.
 
-## Unreleased — Windows install support + README fixes (12/18)
 
 Responds to the Windows-installer feedback (Python 3.14 / Node 26 /
 `core.autocrlf=true`). Windows is a supported Argus target.
@@ -50,7 +85,6 @@ Responds to the Windows-installer feedback (Python 3.14 / Node 26 /
   (`argus-profile-forge`, `argus-progress-mark`) with concrete copy commands
   and a post-install checklist.
 
-## Unreleased — collector config file + K6 leg-c re-pin (12/18)
 
 - **collector: persistent config file** — the Hermes collector reads its
   settings from `~/.hermes/plugins/argus-collector/config.toml` (or
@@ -66,6 +100,7 @@ Responds to the Windows-installer feedback (Python 3.14 / Node 26 /
   whole package and pin the new structure (five must-answer things; the
   value-domains section names the schema as its source). Single-source
   enforcement stays in legs (a)+(b). Full suite: 641 passed / 4 skipped.
+
 
 ## Unreleased — live worker-chip faces (the 12/17 live-test fix)
 
@@ -106,41 +141,6 @@ Responds to the Windows-installer feedback (Python 3.14 / Node 26 /
   tests, TDD red->green); web vitest 531 passed; `tsc --noEmit` clean;
   live re-run asserted (ground truth: API + sqlite — never the client's
   self-report).
-
-## v0.0.16 — Live feed + raw events beautification + empty-card suppression — 2026-12-17
-
-- **F1: raw events live feed (append-only + cap + resync)**: SSE invalidation
-  effect split — events list uses existing `loadEvents(after)` append branch
-  (no reset), run_detail continues refetching as before (R1a). New
-  `eventsFeed.ts` module with `appendCappedEvents` (cap at latest 500) and
-  `needsResync` (status→"live" triggers full refetch to close offline gap).
-  `live.ts` comment updated (append-only no longer self-heals via invalidate
-  pattern).
-- **F2: raw events visual hierarchy (kind-family accent + head/body
-  layering)**: Added kind-family accent classes in `theme.css` using existing
-  design-system color tokens only (census-guarded). 5 kind families:
-  lifecycle (info hue), tool/worker/marker/content (non-hue tonal). EventRow
-  head applies family class based on `ev.kind` while preserving
-  `rd-event-head min-h-[40px]` touchLaw pin. Head vs body hierarchy
-  separation via spacing/typography/contrast.
-- **UI hygiene: hide empty usage surfaces**: `statsViewModel` metrics rows
-  (Token/Cost) conditionally rendered — no data → rows not in DOM.
-  `kpiBandModel` tokens cell conditionally rendered — no data → cell omitted,
-  other cells' `colClass` spans redistribute to fill 12 cols (full-width, no
-  hole). R2a: brief width-shift during loading accepted (loading is
-  momentary).
-- **Wording fix**: "Not observed" → "No progress reported" — reflects that
-  client agent actively reports progress, not that Argus is passively
-  observing.
-- **Profile simplification**: Removed `WorkflowBlock.skill_steps` and
-  `evidence_classes` (observation-related fields unnecessary when client agent
-  actively reports). Updated `V1_LEGACY_WORKFLOW_SLOTS` and tests
-  accordingly.
-- **Time format**: `fmtTime` uses `en-US` instead of browser locale — raw
-  events times always in English regardless of system locale.
-- **Verification**: web vitest 544 passed; `tsc --noEmit` clean; backend
-  pytest 621 passed / 5 skipped; live-test harness verified (append, resync,
-  cap all working). Design doc + plan doc translated to English.
 
 ## v0.0.15 — workflow nodes as status balls + collector session-cwd fix — 2026-12-17
 
