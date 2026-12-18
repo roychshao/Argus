@@ -3,6 +3,29 @@
 All versions ship as annotated tags on the branch history (pushed to
 `roychshao/Argus`); per-blade detail lives in [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
+## Unreleased — Windows install support + README fixes (12/18)
+
+Responds to the Windows-installer feedback (Python 3.14 / Node 26 /
+`core.autocrlf=true`). Windows is a supported Argus target.
+
+- **collector config default is now cross-OS** — `_default_config_path()`
+  anchors to the plugin's own directory (`config.toml` next to `config.py`)
+  instead of a hard-coded `~/.hermes`, so it resolves the same on Windows
+  (`%LOCALAPPDATA%\hermes`) and Linux/macOS (`~/.hermes`). The installer hit
+  this: a home-relative default missed the config on Windows.
+- **`scripts/settle_merge.sh` now ships** — it was gitignored but a contract
+  test asserts it must ship + be executable, so a clean clone failed. Removed
+  the ignore rule and tracked it (mode 100755).
+- **`.gitattributes` added** — `* text=auto eol=lf` so byte-pinned contract
+  files keep identical bytes on checkout; a CRLF checkout on Windows would
+  break their sha256 pins.
+- **README** — Windows `xcopy` install variant for the collector; a `## Versions`
+  section clarifying the three version numbers (release / package / plugin);
+  the native-install section now builds the dashboard (`npm run build`) before
+  the backend serves `web/dist`; the client-skills section names both skills
+  (`argus-profile-forge`, `argus-progress-mark`) with concrete copy commands
+  and a post-install checklist.
+
 ## Unreleased — collector config file + K6 leg-c re-pin (12/18)
 
 - **collector: persistent config file** — the Hermes collector reads its

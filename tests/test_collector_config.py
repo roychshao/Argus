@@ -12,8 +12,9 @@ demoted to an override layer):
     never silent (silence is the breakage class this feature removes);
   * unknown keys are ignored WITH a warning (a misspelled key must not
     silently drop that setting);
-  * the default config location resolves at CALL time (HOME-injectable),
-    so a stray real ``~/.hermes`` config can never leak into a test.
+  * the default config location is anchored to the plugin dir (``config.toml``
+    next to ``config.py``), so it resolves the same on every OS and a stray
+    home config can never leak into a test.
 """
 import logging
 import sys
@@ -112,15 +113,13 @@ def test_explicit_path_via_argus_collector_config_env(tmp_path, monkeypatch):
     assert cfg.profile == "file-prof"
 
 
-def test_default_location_resolved_at_call_time(tmp_path):
-    """~/.hermes/plugins/argus-collector/config.toml under the CURRENT HOME
-    is picked up without any env pointer (the README install location).
-    The autouse fixture already moved HOME to tmp_path/home."""
-    plugin_dir = tmp_path / "home" / ".hermes" / "plugins" / "argus-collector"
-    plugin_dir.mkdir(parents=True)
-    (plugin_dir / "config.toml").write_text('base_url = "http://home-host:7777"\n')
-    cfg = CollectorConfig.load()
-    assert cfg.base_url == "http://home-host:7777"
+def test_default_path_anchors_to_plugin_dir():
+    """The default config location is ``config.toml`` next to the plugin code
+    (``config.py``) — NOT a hard-coded ``~/.hermes`` — so it resolves the same
+    way on Windows (``%LOCALAPPDATA%\\hermes``) and Linux/macOS
+    (``~/.hermes``): the file always sits in the installed plugin dir."""
+    from collector.hermes import config as cfg_mod
+    assert cfg_mod._default_config_path() == Path(cfg_mod.__file__).resolve().parent / "config.toml"
 
 
 # --- honesty: invalid file must not be silent --------------------------------

@@ -32,9 +32,13 @@ _CONFIG_KEYS = ("base_url", "profile")
 
 
 def _default_config_path() -> Path:
-    """The plugin-dir config location documented in the README (resolved
-    at CALL time, not import time, so tests can move HOME)."""
-    return Path.home() / ".hermes" / "plugins" / "argus-collector" / "config.toml"
+    """The plugin-dir config location: ``config.toml`` sitting next to this
+    module — i.e. inside the installed plugin directory. Anchoring to
+    ``__file__`` (not a hard-coded ``~/.hermes``) makes the default resolve
+    the same on every OS: Windows installs the plugin under
+    ``%LOCALAPPDATA%\\hermes``, Linux/macOS under ``~/.hermes``, and the
+    config file lives in the plugin dir either way."""
+    return Path(__file__).resolve().parent / "config.toml"
 
 
 def _read_config_file(path=None, environ=None) -> dict:

@@ -14,6 +14,20 @@ Current release: **v0.0.16** — see [CHANGELOG.md](CHANGELOG.md).
 Product plan and version history: [`docs/ROADMAP.md`](docs/ROADMAP.md), the
 canonical source for scope and sequencing.
 
+## Versions
+
+Three version numbers live in this repo and mean different things:
+
+- **Release** (badge above, `Current release`, [CHANGELOG.md](CHANGELOG.md)) —
+  the product release, e.g. **v0.0.16**.
+- **Python package** (`pyproject.toml` `version`) — the installable package
+  version (currently `0.0.3`); it tracks the package, not the product release.
+- **Collector plugin** (`collector/hermes/plugin.yaml` `version`) — the Hermes
+  collector plugin version (currently `0.0.10.4`), bumped independently.
+
+The product release is the one that matters day-to-day; the other two are
+package/plugin metadata that move on their own cadence.
+
 ## Features
 
 - **Canonical trace model** — Run → Stage → Worker → Event/Activity →
@@ -81,7 +95,7 @@ REST/SSE and renders the run timeline.
 | `argus/` | Python package: canonical model, backend (FastAPI + SQLite), demo |
 | `web/` | Dashboard: React 19 + TypeScript + Vite + Tailwind |
 | `collector/` | Runtime collectors — one standalone plugin per runtime (`collector/hermes/` today) |
-| `skills/` | Client-facing skills (`skills/argus-profile-forge/`: forge + import an Argus profile) |
+| `skills/` | Client-facing skills: `argus-profile-forge` (forge + import a profile) and `argus-progress-mark` (advance the progress bar at phase boundaries) |
 | `contracts/` | OpenAPI contract, storage policy, integration contract, examples |
 | `tests/` | Backend contract/unit suite (pytest) |
 | `docker/` | Single-service Dockerfile + compose (loopback-only by default) |
@@ -112,13 +126,18 @@ Prerequisites: Python ≥ 3.13, Node.js ≥ 20 (dashboard only), SQLite
 (Python stdlib — no external database).
 
 ```sh
-# backend — serves /api and the built dashboard (web/dist) when present
+# backend
 pip install -e .[dev]
+
+# dashboard — build the production bundle so the backend can serve web/dist
+cd web && npm ci && npm run build && cd ..
+
+# run the backend — serves /api and the built dashboard (web/dist)
 uvicorn argus.backend.app:build_app --factory --port 8230
 # store location: $ARGUS_DB (default ~/.argus/argus.db)
 
-# dashboard dev server (proxies /api to :8230)
-cd web && npm ci && npm run dev
+# (optional) dashboard dev server with HMR, proxies /api to :8230:
+#   cd web && npm run dev
 ```
 
 Seed a demo corpus through the same front door the collector uses (one
@@ -138,7 +157,10 @@ are new sibling directories under `collector/`.
 
 ```sh
 # 1) install the hermes collector into your Hermes plugins directory
+#    Linux / macOS:
 cp -r collector/hermes ~/.hermes/plugins/argus-collector
+#    Windows — Hermes home is %LOCALAPPDATA%\hermes, NOT ~\.hermes:
+xcopy /E /I /Y collector\hermes "%LOCALAPPDATA%\hermes\plugins\argus-collector"
 
 # 2) configure the collector (config file; persistent across restarts)
 #    copy the example and edit:
@@ -155,7 +177,7 @@ hermes plugins enable argus-collector
 # 4) restart Hermes — observer hooks now push live events to /ingest
 ```
 
-**Config precedence**: config file > environment variables (`ARGUS_COLLECTOR_BASE_URL`, `ARGUS_COLLECTOR_PROFILE`) > defaults. The config file at `~/.hermes/plugins/argus-collector/config.toml` is persistent; environment variables are ephemeral (lost on terminal close or Hermes restart). Use the config file for production setups.
+**Config precedence**: config file > environment variables (`ARGUS_COLLECTOR_BASE_URL`, `ARGUS_COLLECTOR_PROFILE`) > defaults. The config file — `config.toml` sitting in the plugin directory next to the collector code (resolved via the plugin's own location, so it works the same on Windows `%LOCALAPPDATA%\hermes` and Linux/macOS `~/.hermes`) — is persistent; environment variables are ephemeral (lost on terminal close or Hermes restart). Use the config file for production setups. On Windows, substitute `%LOCALAPPDATA%\hermes\plugins\argus-collector\` for `~/.hermes/plugins/argus-collector/` in the paths above.
 
 Sanity-check the install:
 
@@ -165,7 +187,18 @@ hermes plugins validate ~/.hermes/plugins/argus-collector
 hermes plugins doctor   ~/.hermes/plugins/argus-collector   # expects 8 hooks registered
 ```
 
-## Client skill: forge + import a profile
+## Client skills
+
+Two client skills live under `skills/` — install **both** into your agent's
+skill directory. A skill that isn't installed simply never triggers, so a
+missed copy is the most common (and most silent) install mistake:
+
+- [`argus-profile-forge`](skills/argus-profile-forge/) — forges a software
+  task's workflow into an Argus **profile** (TOML) and imports it on the
+  observer side. Used **once per run**.
+- [`argus-progress-mark`](skills/argus-progress-mark/) — at each phase boundary
+  of an Argus-bound run, emits `argus mark-phase <check-id>` to advance the
+  progress bar. Used **once per phase**.
 
 > [!NOTE]
 > The **profile** here is an Argus *workflow* profile — a TOML file you forge and
@@ -174,14 +207,18 @@ hermes plugins doctor   ~/.hermes/plugins/argus-collector   # expects 8 hooks re
 > (see [Installing a runtime
 > collector](#installing-a-runtime-collector)).
 
-`skills/argus-profile-forge/` is the client-side skill. A client agent uses
-it to forge a software task's workflow into an Argus **profile** (TOML) and
-import it on the observer side. Install the skill into your agent's skill
-directory, then import a filled profile:
+Copy each skill folder into your agent's skill directory (wherever your agent
+loads skills from):
 
 ```sh
-# fill profile-template.toml (the skill answers the four required questions),
-# then import it through the validating CLI:
+cp -r skills/argus-profile-forge <your-agent-skills-dir>/argus-profile-forge
+cp -r skills/argus-progress-mark <your-agent-skills-dir>/argus-progress-mark
+```
+
+Then import a filled profile (the forge skill answers the four required
+questions when you fill `profile-template.toml`):
+
+```sh
 .venv/bin/python -m argus.backend.profile_files <profile.toml>
 # Windows interpreter: .venv\Scripts\python.exe -m argus.backend.profile_files <profile.toml>
 # or, after `pip install -e .` (the argus command now exists):  argus import-profile <profile.toml>
@@ -191,6 +228,15 @@ The profile lands at `$ARGUS_DATA/profiles/<id>.toml` (stored byte-for-byte);
 the existing `validate()` gate rejects out-of-domain values at load time.
 Full details: [`skills/argus-profile-forge/IMPORT.md`](skills/argus-profile-forge/IMPORT.md)
 and [`SKILL.md`](skills/argus-profile-forge/SKILL.md).
+
+### Post-install checklist
+
+- [ ] `argus-profile-forge` **and** `argus-progress-mark` both appear in your
+      agent's skill list — a skill that isn't installed never triggers.
+- [ ] Collector shows `enabled`: `hermes plugins list | grep argus` (must NOT
+      say `not enabled`).
+- [ ] `config.toml` sits in the plugin directory with a reachable `base_url`;
+      sanity-check with `hermes plugins doctor` (expects 8 hooks).
 
 ## Testing
 

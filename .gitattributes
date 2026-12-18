@@ -1,0 +1,16 @@
+# Line-ending policy: store text files with LF in the repo and check them out
+# with LF on every OS. Byte-pinned contract files (contracts/*.yaml,
+# contracts/*.json) must keep identical bytes across platforms — a CRLF
+# checkout on Windows would break their sha256 pins (tests/test_contracts.py).
+* text=auto eol=lf
+
+# Binary assets: never normalize line endings in these.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.eot binary
