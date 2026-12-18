@@ -181,6 +181,30 @@ def test_win_path_helper_normalizes_msys():
     assert mapper_mod._win_path("/no-drive") == "/no-drive"   # unchanged
 
 
+def test_defer_warning_names_session_cwd_and_candidates(tmp_path, monkeypatch,
+                                                        caplog):
+    """Bug C 5.3: the deferred-bind warning names the session cwd + the
+    candidate paths it searched, so an operator with an empty dashboard can
+    see WHY the run is unbound (a relative path resolving against the session
+    cwd, not a `cd` in the command)."""
+    home = tmp_path / "home"
+    home.mkdir()
+
+    # session cwd = home (does NOT hold ghost.toml) -> unresolvable -> defer
+    monkeypatch.setattr(mapper_mod, "_session_cwd", lambda: str(home))
+    m = _mk()
+    _start(m)
+    with caplog.at_level(logging.INFO, logger="argus.collector"):
+        _import(m, "argus import-profile ghost.toml")
+    warns = [r.getMessage() for r in caplog.records
+             if "could not be read" in r.getMessage()]
+    assert len(warns) == 1
+    msg = warns[0]
+    assert str(home) in msg                              # names the session cwd
+    # the searched chain includes the session-cwd join (not just the raw arg)
+    assert os.path.join(str(home), "ghost.toml") in msg
+
+
 # ---------------------------------------------------------------- helper
 def test_session_cwd_helper_returns_empty_without_gateway(monkeypatch):
     """_session_cwd() degrades to "" when the hermes API is absent."""

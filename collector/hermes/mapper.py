@@ -438,13 +438,17 @@ class CollectorMapper:
                 # is unbound and how to fix it; the bind self-heals when readable.
                 if sid not in self._bind_defer_notified:
                     self._bind_defer_notified.add(sid)
+                    cands = self._profile_path_candidates(path, cd_dir)
                     _logger.info(
                         "argus-collector: session %s ran `import-profile %s` "
                         "but the profile could not be read (missing / unreadable "
                         "/ invalid) — the run is declared and its events flow, "
                         "but the bind is DEFERRED until the file is readable (it "
-                        "will self-heal). Check the path, or that the profile "
-                        "exists.", sid, path)
+                        "will self-heal). Looked for it at: %s (session cwd = "
+                        "%r). A RELATIVE path resolves against the session cwd, "
+                        "NOT a `cd` in the command — if the profile lives in "
+                        "another directory, re-import with an ABSOLUTE path.",
+                        sid, path, "; ".join(cands), _session_cwd())
             return heal + out
         # Normal path: the observed tool_call (+ profile_bound when a CHILD
         # session imports — that binds the worker, never mints a run). _event
