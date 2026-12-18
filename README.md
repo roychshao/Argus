@@ -225,7 +225,10 @@ first — then check in order:
    ``argus-collector: session … ran `import-profile …` but the profile could not
    be read`` line — the bind DEFERRED (the path is unreadable/missing). Fix the
    path or make the file readable; the bind self-heals on the next tool call.
-   The probe's `declaration:` lines report the same facts from the store.
+   Exception: a RELATIVE path resolves against the session cwd, not a `cd` in
+   the command — if the Profile sits in another directory the self-heal never
+   finds it; re-import with an ABSOLUTE path. The probe's `declaration:` lines
+   report the same facts from the store.
 
 ## Client skills
 

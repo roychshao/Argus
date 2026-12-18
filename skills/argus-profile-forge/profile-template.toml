@@ -5,6 +5,8 @@
 # HTTP endpoint, mints no run):
 #   argus validate-profile <this-file>     # dry run: validates WITHOUT storing or minting a run
 #   argus import-profile <this-file>       # store + mint the run — only once it validates
+# Use the ABSOLUTE path to this file for both — a relative path + `cd` makes the
+# collector's bind defer forever (it resolves against the session cwd, not the cd).
 #
 # Value domains: see the value-domain block in SKILL.md (generated, do not hand-edit).
 # Unspecified discipline: cannot determine → omit the whole key; never empty string /

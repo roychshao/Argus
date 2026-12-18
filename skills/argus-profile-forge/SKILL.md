@@ -26,8 +26,12 @@ If the profiles dir doesn't exist or the task isn't software dev → skip.
 1. **Write** a TOML Profile answering the five must-answer things below.
 2. **Validate**: `argus validate-profile <file>` — dry run, stores nothing,
    mints no run. Fix per stderr, re-validate until it passes.
-3. **Import**: `argus import-profile <file>` — only once validated. Each import
-   = one new run. Reuse = re-import = new run.
+3. **Import**: `argus import-profile <file>` — only once validated. Pass an
+   **ABSOLUTE path** (the file you wrote in step 1): the collector resolves a
+   relative path against the session cwd, NOT a `cd` inside the command —
+   `cd <subdir> && argus import-profile <relative.toml>` mints the run but the
+   bind defers forever + the run never reaches the dashboard. Each import = one
+   new run. Reuse = re-import = new run.
 4. **Then** proceed with development.
 
 No approval step. No "prompt once" gate.
