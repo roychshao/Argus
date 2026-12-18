@@ -51,6 +51,49 @@ def test_import_regex_tolerates_exe_suffix():
         assert _IMPORT_PROFILE_RE.search(cmd), cmd
 
 
+# --- F3: quoted paths + flag-order grammars ---------------------------------
+
+
+def test_import_regex_captures_quoted_paths():
+    r"""F3/RC3: a profile path wrapped in quotes (double OR single) — possibly
+    containing spaces — must still be captured. The old bare-only capture
+    `[^\s\"']+` excluded quotes, so `argus import-profile "my prof.toml"`
+    silently missed and never declared the run."""
+    cases = (
+        ('argus import-profile "my prof.toml"', "my prof.toml"),
+        ("argus import-profile 'single.toml'", "single.toml"),
+        ('argus import-profile "C:\\Users\\roych\\a b.toml"',
+         "C:\\Users\\roych\\a b.toml"),
+    )
+    for cmd, want in cases:
+        m = _IMPORT_PROFILE_RE.search(cmd)
+        assert m, cmd
+        assert _import_path(m) == want, cmd
+
+
+def test_import_regex_tolerates_flags_before_import_profile():
+    """F3/RC3: flags between the binary and `import-profile` (e.g.
+    `argus --data-dir X import-profile Y.toml`, or a bare `--verbose`) must
+    still match — the command head used to require `import-profile` directly
+    after `argus`."""
+    cmds = (
+        "argus --data-dir /x import-profile prof.toml",
+        "argus --data-dir=/x import-profile prof.toml",
+        "argus --verbose import-profile prof.toml",
+        "argus --no-color --data-dir /x import-profile prof.toml",
+    )
+    for cmd in cmds:
+        m = _IMPORT_PROFILE_RE.search(cmd)
+        assert m, cmd
+        assert _import_path(m) == "prof.toml", cmd
+
+
+def _import_path(m):
+    """The captured profile path from an _IMPORT_PROFILE_RE match — the first
+    non-None alternation group (double-quoted | single-quoted | bare)."""
+    return next((g for g in m.groups() if g is not None), None)
+
+
 def test_exe_form_declares_run(tmp_path):
     """Behavioral: `argus.exe import-profile <valid.toml>` declares the run
     (so subsequent events record instead of dropping) — end to end."""

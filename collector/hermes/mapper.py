@@ -84,10 +84,25 @@ _ARGS_EXCERPT_LEN = 200
 # (.toml); a miss, or any defect reading it, emits NO bind event — the iron
 # law (absence means the source never said; never fabricate a profile_id).
 _IMPORT_PROFILE_RE = re.compile(
-    r"(?:argus(?:\.exe)?\s+import-profile"
+    # Command head. Three forms (argus/backend/profile_files.py main() strips
+    # the optional `import-profile` token, so all are equivalent):
+    #   argus [flags] import-profile <f>  |  argus <f>  |  python -m
+    #   argus.backend.profile_files <f>
+    # F3: the `import-profile` form now tolerates flags AND their values
+    # BETWEEN the binary and the subcommand (`argus --data-dir X import-profile
+    # Y.toml`, `--data-dir=X`, a bare `--verbose`, ...) — `(?:\s+(?!import-
+    # profile\b)\S+)*` skips any run of tokens that are not the subcommand.
+    # On Windows the console scripts are `argus.exe` / `python.exe`, so the
+    # `(?:\.exe)?` makes those match too.
+    r"(?:argus(?:\.exe)?(?:\s+(?!import-profile\b)\S+)*\s+import-profile"
     r"|python(?:\.exe)?\s+-m\s+argus\.backend\.profile_files"
     r"|argus(?:\.exe)?)"
-    r"\s+([^\s\"']+\.toml)")
+    # F3: the profile path may be DOUBLE-quoted, SINGLE-quoted (a path with
+    # spaces, e.g. `"C:\My Docs\a b.toml"`), or bare. The old bare-only capture
+    # `[^\s\"']+` excluded quote chars, so a quoted arg silently missed. The
+    # three alternatives each capture the path; the caller takes the first
+    # non-None group (see _profile_bound_from_args).
+    r"\s+(?:\"([^\"]+?\.toml)\"|'([^']+?\.toml)'|([^\s\"']+\.toml))")
 
 # ---- F2: MSYS/git-bash drive-letter paths ----------------------------------
 # On Windows under git-bash the client agent's shell hands the collector
@@ -478,7 +493,12 @@ class CollectorMapper:
         m = _IMPORT_PROFILE_RE.search(args)
         if m is None:
             return None, (), False, None
-        path = m.group(1)
+        # F3: the path is the first non-None capture group — the regex captures
+        # it as double-quoted | single-quoted | bare, and exactly one of the
+        # three alternatives matches (the others are None).
+        path = next((g for g in m.groups() if g is not None), None)
+        if path is None:
+            return None, (), False, None
         pid, checks = self._read_profile(path)
         return pid, checks, True, path
 
