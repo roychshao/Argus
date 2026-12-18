@@ -187,6 +187,36 @@ def _json_args(args):
     return args if isinstance(args, str) else json.dumps(args, default=str)
 
 
+#: Bug B — the args fields that CARRY a command (the session is running it).
+#: Verified against the current Hermes tools: terminal -> ``command``;
+#: execute_code / browser_exec -> ``code``; process_manage / computer_use
+#: carry NO command field (they drive existing processes / the desktop). The
+#: remaining names are defensive superset — a MISSED command field would
+#: re-introduce the Bug-A false-negative. Prose fields (content / old_text /
+#: new_string / ...) are NEVER scanned, so quoting the command in prose
+#: cannot mint a ghost run.
+COMMAND_KEYS = frozenset({"command", "code", "script", "cmd",
+                          "shell_command", "background_command"})
+
+
+def _scan_targets(args_str):
+    """The strings to apply the import grammar to: the values of the
+    command-carrying fields when ``args_str`` parses to a JSON object, else
+    the whole string (the pre-Bug-B behavior, kept for non-JSON / non-object
+    args so a plain command string still matches). Keyed on field NAME shape,
+    not a tool_name whitelist — runtime-agnostic, so a new/renamed command
+    tool is auto-covered (a whitelist would silently miss it)."""
+    if not args_str:
+        return []
+    try:
+        obj = json.loads(args_str)
+    except (json.JSONDecodeError, ValueError, TypeError):
+        return [args_str]
+    if isinstance(obj, dict):
+        return [obj[k] for k in COMMAND_KEYS if isinstance(obj.get(k), str)]
+    return [args_str]
+
+
 def _str_or_none(value):
     return value if isinstance(value, str) and value else None
 
@@ -502,8 +532,8 @@ class CollectorMapper:
         return pid, _workflow_checks(data)
 
     def _profile_bound_from_args(self, args):
-        """Detect an import-profile invocation in the args string. Returns
-        ``(profile_id, checks, matched, path)``:
+        """Detect an import-profile invocation in the command-carrying args
+        fields. Returns ``(profile_id, checks, matched, path)``:
           * ``matched`` — the grammar matched, i.e. the session RAN an import
             command. F1: this is INDEPENDENT of whether the read succeeded, so
             a run can be declared on the command alone;
@@ -512,20 +542,24 @@ class CollectorMapper:
           * ``profile_id`` / ``checks`` — the REAL read result, ``(None, ())``
             unless a read actually succeeded (iron law: a profile_id only ever
             comes from a successful read).
+        Bug B: the grammar is applied ONLY to the command-carrying fields
+        (``_scan_targets``) — never to prose fields (content / old_text /
+        new_string), so quoting the command in a memory/write_file/patch call
+        cannot mint a ghost run.
         Never raises: the heuristic must never take the tool_call event down."""
-        if not args:
-            return None, (), False, None
-        m = _IMPORT_PROFILE_RE.search(args)
-        if m is None:
-            return None, (), False, None
-        # F3: the path is the first non-None capture group — the regex captures
-        # it as double-quoted | single-quoted | bare, and exactly one of the
-        # three alternatives matches (the others are None).
-        path = next((g for g in m.groups() if g is not None), None)
-        if path is None:
-            return None, (), False, None
-        pid, checks = self._read_profile(path)
-        return pid, checks, True, path
+        for target in _scan_targets(args):
+            m = _IMPORT_PROFILE_RE.search(target)
+            if m is None:
+                continue
+            # F3: the path is the first non-None capture group — the regex
+            # captures it as double-quoted | single-quoted | bare, and exactly
+            # one of the three alternatives matches (the others are None).
+            path = next((g for g in m.groups() if g is not None), None)
+            if path is None:
+                continue
+            pid, checks = self._read_profile(path)
+            return pid, checks, True, path
+        return None, (), False, None
 
     def _post_tool_call(self, kw):
         sid = self._sid(kw)

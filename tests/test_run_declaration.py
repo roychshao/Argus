@@ -159,3 +159,69 @@ def test_json_escaped_quoted_binary_import_mints_run():
                         tool_name="terminal", args=args)
     assert m.run_id_for("s") is not None, "JSON-escaped quoted binary must match + mint"
     assert "run_started" in [e["kind"] for e in events]
+
+
+# --- Bug B: only command-carrying fields declare; prose fields never do -----
+# The live ghost-run (2026-12-18): a `memory` tool call whose `old_text`
+# QUOTED the import command minted a run + deferred its bind, misattributing
+# the session's early events. _pre_tool_call must scan ONLY the fields that
+# carry a command (command/code/...), never prose fields (content/old_text/
+# new_string/...). Field-NAME shape, not a tool_name whitelist: runtime-
+# agnostic, so a new/renamed command tool is auto-covered (a whitelist would
+# silently miss it -> the Bug-A false-negative class).
+
+
+def _declare(m, tool_name, args):
+    return m.map_hook("pre_tool_call", session_id="s",
+                      tool_name=tool_name, args=args)
+
+
+def test_command_field_import_declares_run():
+    """A real import in the terminal `command` field declares the run."""
+    m = CollectorMapper(CollectorConfig())
+    m.map_hook("on_session_start", session_id="s", model="gpt")
+    events = _declare(m, "terminal",
+                      {"command": "argus import-profile /no/such/ghost.toml"})
+    assert m.run_id_for("s") is not None
+    assert "run_started" in [e["kind"] for e in events]
+
+
+def test_code_field_import_declares_run():
+    """A real import inside execute_code's `code` field declares the run."""
+    m = CollectorMapper(CollectorConfig())
+    m.map_hook("on_session_start", session_id="s", model="gpt")
+    events = _declare(m, "execute_code",
+                      {"code": "subprocess.run('argus import-profile "
+                               "/no/such/ghost.toml', shell=True)"})
+    assert m.run_id_for("s") is not None
+    assert "run_started" in [e["kind"] for e in events]
+
+
+def test_memory_patch_prose_does_not_mint_run():
+    """Bug B: a memory tool call whose old_text QUOTES the import command must
+    NOT declare a run — the prose is not the session running the command. The
+    ghost run would misattribute the session's early events (data integrity)."""
+    m = CollectorMapper(CollectorConfig())
+    m.map_hook("on_session_start", session_id="s", model="gpt")
+    _declare(m, "memory", {"target": "memory",
+                           "operations": [{"action": "patch",
+                                          "old_text": "run `argus import-profile <x>.toml`"}]})
+    assert m.run_id_for("s") is None, "memory prose must not mint a ghost run"
+
+
+def test_write_file_content_prose_does_not_mint_run():
+    """Bug B: write_file content quoting the import command must not declare."""
+    m = CollectorMapper(CollectorConfig())
+    m.map_hook("on_session_start", session_id="s", model="gpt")
+    _declare(m, "write_file", {"path": "README.md",
+                               "content": "Run `argus import-profile x.toml`."})
+    assert m.run_id_for("s") is None
+
+
+def test_patch_new_string_prose_does_not_mint_run():
+    """Bug B: patch new_string quoting the import command must not declare."""
+    m = CollectorMapper(CollectorConfig())
+    m.map_hook("on_session_start", session_id="s", model="gpt")
+    _declare(m, "patch", {"path": "a.py", "old_string": "x",
+                          "new_string": "# argus import-profile y.toml"})
+    assert m.run_id_for("s") is None
