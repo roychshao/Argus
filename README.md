@@ -215,8 +215,9 @@ first — then check in order:
    and self-heals; see the IMPORTANT note above).
 5. The command matches the collector grammar — `argus import-profile …`,
    `python -m argus.backend.profile_files …`, or their Windows `.exe` forms
-   (`argus.exe`, `python.exe`). All are matched; quoted paths (a path with
-   spaces) and flags between the binary and the subcommand are fine too.
+   (`argus.exe`, `python.exe`). All are matched; quotes around the binary or
+   the profile path (a Windows venv path, a path with spaces), and flags
+   between the binary and the subcommand, are all fine too.
 6. The gateway log has no `argus-collector: session … has NO declared run` line
    for your session — the collector logs that once per session (with the fix
    command) whenever it drops events for an undeclared session.

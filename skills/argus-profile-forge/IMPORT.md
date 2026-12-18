@@ -12,6 +12,12 @@ the repo, or as the `argus` command after `pip install -e .`:
 argus import-profile <profile.toml>
 ```
 
+If `argus` is not on your `PATH` (a fresh install, common on Windows — `where
+argus` / `which argus` comes up empty), the `python -m` form above needs no PATH
+entry; or call the full `.venv\Scripts\argus.exe` path. The collector matches
+the command either way, and quotes around the binary or the profile path are
+fine.
+
 - **Landing spot**: `$ARGUS_DATA/profiles/<id>.toml`, where `<id>` is that file's
   `meta.id`. `ARGUS_DATA` unset falls back to `~/.argus` — the CLI, the backend,
   and `argus.probe` all agree on one home. The tool creates the directory if it
