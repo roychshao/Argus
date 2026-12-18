@@ -88,12 +88,13 @@ def test_relative_path_resolves_against_session_cwd(tmp_path, monkeypatch):
     assert m.run_id_for("s") is not None
 
 
-def test_relative_path_wrong_session_cwd_drops_bind(tmp_path, monkeypatch):
-    """Iron law: session_cwd() pointing elsewhere -> no run, no bind.
-
-    The file exists in tmp_path but the session cwd is a DIFFERENT dir,
-    so the relative arg must NOT resolve; the bind is dropped (the
-    gateway-cwd bug this fix repairs)."""
+def test_relative_path_wrong_session_cwd_still_mints_run_no_bind(tmp_path, monkeypatch):
+    """F1: session_cwd() pointing elsewhere -> the relative arg does NOT
+    resolve, so the read fails and NO bind is emitted — but the run IS still
+    minted on the grammar match (the session ran the command), so its events
+    flow instead of being silently dropped. This is the 11:14 bug fixed: an
+    unresolvable path no longer blanks the whole session. Iron law preserved:
+    no successful read -> no profile_id -> no profile_bound."""
     (tmp_path / "rel.toml").write_text(_PROFILE)
     other = tmp_path / "elsewhere"
     other.mkdir()
@@ -102,17 +103,23 @@ def test_relative_path_wrong_session_cwd_drops_bind(tmp_path, monkeypatch):
     _start(m)
     evs = _import(m, "argus import-profile rel.toml")
     assert "profile_bound" not in _kinds(evs)
-    assert m.run_id_for("s") is None
+    # F1: the run is minted on the grammar match (events flow), bind deferred.
+    assert m.run_id_for("s") is not None
+    assert "run_started" in _kinds(evs)
 
 
-def test_unresolvable_relative_path_falls_back_to_raw(tmp_path, monkeypatch):
-    """No session cwd at all -> raw arg -> open() fails -> bind dropped."""
+def test_unresolvable_relative_path_still_mints_run_no_bind(tmp_path, monkeypatch):
+    """F1: no session cwd at all -> raw arg -> open() fails -> NO bind, but the
+    run IS still minted on the grammar match (events flow). Iron law preserved:
+    a profile_id is never fabricated (no bind without a real read)."""
     monkeypatch.setattr(mapper_mod, "_session_cwd", lambda: "")
     m = _mk()
     _start(m)
     evs = _import(m, "argus import-profile ghost.toml")
     assert "profile_bound" not in _kinds(evs)
-    assert m.run_id_for("s") is None
+    # F1: the run is minted on the grammar match (events flow), bind deferred.
+    assert m.run_id_for("s") is not None
+    assert "run_started" in _kinds(evs)
 
 
 # ---------------------------------------------------------------- helper

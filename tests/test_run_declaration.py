@@ -1,0 +1,100 @@
+"""Run-declaration root fix — F1: mint decoupled from read (no fabrication).
+
+The 11:14 failure Roy hit: the agent ran ``argus import-profile <path>`` but the
+path was UNREADABLE (an MSYS ``/c/...`` arg on Windows), so the collector minted
+NO run and silently dropped every event — the dashboard stayed empty with zero
+signal, and the agent had no way to know the declaration failed.
+
+F1 ruling: the run is declared on the GRAMMAR MATCH (the session DID run the
+command — that is the only honest evidence a run exists), while ``profile_bound``
+(the bind) is emitted only when a REAL read succeeds. Iron law preserved:
+no grammar match -> no run; no successful read -> no profile_id -> no bind.
+An unbound (minted but never bound) run stays hidden from the full-mask list,
+so a prose-mentioned import can never fabricate a visible dashboard entry.
+"""
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from collector.hermes.config import CollectorConfig
+from collector.hermes.mapper import CollectorMapper
+
+_MIN_PROFILE = '[meta]\nid = "prof-1"\nname = "P"\n'
+
+
+# --- F1 core: grammar match on an unreadable path still declares the run -----
+
+
+def test_grammar_match_unreadable_path_mints_run_without_binding():
+    """Iron-law no-fabrication: the import grammar matches but NO candidate
+    path is readable -> the run is STILL minted (the session ran the command,
+    so its events must flow, not drop) but profile_bound is NEVER emitted
+    (no real read -> no profile_id -> no bind)."""
+    m = CollectorMapper(CollectorConfig())
+    m.map_hook("on_session_start", session_id="s", model="gpt")
+    # An absolute path that matches the grammar but does not exist anywhere.
+    events = m.map_hook(
+        "pre_tool_call", session_id="s", tool_name="terminal",
+        args="argus import-profile /no/such/dir/ghost-profile.toml")
+
+    # The run is minted on the grammar match (even though the read failed).
+    assert m.run_id_for("s") is not None
+    # Events FLOW (the iron law no longer drops a session that ran the import).
+    assert m.dropped_no_run == 0
+    kinds = [e["kind"] for e in events]
+    assert "run_started" in kinds
+    assert "tool_call" in kinds
+    # No bind: the read never succeeded -> no profile_id -> no profile_bound.
+    assert "profile_bound" not in kinds
+
+
+def test_readable_path_still_mints_and_binds():
+    """Regression guard: the happy path is unchanged — a readable profile
+    mints the run AND emits profile_bound with the real meta.id."""
+    prof = Path(__file__).parent / "_tmp_f1_readable.toml"
+    prof.write_text(_MIN_PROFILE, encoding="utf-8")
+    try:
+        m = CollectorMapper(CollectorConfig())
+        m.map_hook("on_session_start", session_id="s", model="gpt")
+        events = m.map_hook("pre_tool_call", session_id="s",
+                            tool_name="terminal",
+                            args=f"argus import-profile {prof}")
+        assert m.run_id_for("s") is not None
+        bound = [e for e in events if e["kind"] == "profile_bound"]
+        assert len(bound) == 1
+        assert bound[0]["payload"]["profile_id"] == "prof-1"
+    finally:
+        prof.unlink(missing_ok=True)
+
+
+def test_deferred_bind_self_heals_when_profile_becomes_readable(tmp_path):
+    """F1 deferred self-heal: the import grammar matched but the profile was
+    UNREADABLE at that moment, so the run was minted with the bind DEFERRED.
+    Once the file becomes readable, a LATER tool_call re-attempts the read and
+    emits the profile_bound (real profile_id) — the run self-heals into a bound,
+    visible run without the agent doing anything. The bind is emitted exactly
+    once (the pending entry is cleared after it fires)."""
+    prof = tmp_path / "late.toml"
+    m = CollectorMapper(CollectorConfig())
+    m.map_hook("on_session_start", session_id="s", model="gpt")
+    # (1) profile does not exist yet -> run minted, bind deferred.
+    evs1 = m.map_hook("pre_tool_call", session_id="s", tool_name="terminal",
+                      args=f"argus import-profile {prof}")
+    assert m.run_id_for("s") is not None
+    assert "profile_bound" not in [e["kind"] for e in evs1]
+    # (2) the file becomes readable.
+    prof.write_text(_MIN_PROFILE, encoding="utf-8")
+    # (3) a later, unrelated tool_call re-attempts the deferred bind.
+    evs2 = m.map_hook("pre_tool_call", session_id="s", tool_name="terminal",
+                      args="echo hello")
+    kinds2 = [e["kind"] for e in evs2]
+    assert "profile_bound" in kinds2
+    bound = next(e for e in evs2 if e["kind"] == "profile_bound")
+    assert bound["payload"]["profile_id"] == "prof-1"
+    # the deferred bind fired once and is cleared (no repeat emission).
+    evs3 = m.map_hook("pre_tool_call", session_id="s", tool_name="terminal",
+                      args="echo again")
+    assert "profile_bound" not in [e["kind"] for e in evs3]

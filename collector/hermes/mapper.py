@@ -218,6 +218,12 @@ class CollectorMapper:
         # self._lock (in _event), so no separate synchronization needed.
         self.dropped_no_run = 0
         self._drop_notified: set = set()
+        # F1 deferred-bind self-heal: a session whose import grammar matched but
+        # whose profile read FAILED still mints a run (the command ran), and we
+        # remember {run_id, path} here so a LATER hook can re-attempt the read
+        # and emit the profile_bound once the file becomes readable. The run
+        # flows meanwhile; the bind (and any dashboard visibility) self-heals.
+        self._pending_bind: dict = {}  # session -> {"run_id": str, "path": str}
 
     def run_id_for(self, session_id: str):
         """The session's CURRENT run — the UUIDv7 a root import minted, or the
@@ -285,13 +291,28 @@ class CollectorMapper:
             raise ValueError("pre_tool_call without tool_name (contract-required "
                              "payload 'name' is never fabricated)")
         args = _json_args(kw.get("args"))
-        pid, checks = self._profile_bound_from_args(args)
-        # An import on a ROOT session DECLARES a new run: mint a UUIDv7 run_id,
-        # emit run_started (from the cached session-start info) + the observed
-        # tool_call + profile_bound. Each import = one task = one run.
-        if pid is not None and not self.is_child(sid):
-            self._current_run[sid] = new_event_id()
-            self._run_checks[self._current_run[sid]] = checks
+        pid, checks, matched, path = self._profile_bound_from_args(args)
+        # F1 self-heal FIRST: a prior import in this session may have minted a
+        # run but deferred its bind (the profile read failed then). Re-attempt
+        # that read on every tool_call; once it succeeds, emit the profile_bound
+        # the backend records. The run has been flowing all along.
+        heal = self._heal_pending_bind(sid, kw, "pre_tool_call")
+        # An import on a ROOT session DECLARES a run. Mint rules (F1):
+        #  * a read that SUCCEEDED always mints a fresh run — "each import = one
+        #    task = one run" (test_second_import_mints_another_run);
+        #  * a read that FAILED mints ONLY when the session has no current run
+        #    yet — the 11:14 case: the command ran, so the run + event stream
+        #    must exist even though the profile is unreadable. An already-
+        #    declared session keeps its run (a failed re-read must not orphan it).
+        # Bind (*** is emitted ONLY on a real read; otherwise deferred to a
+        # later self-heal. Iron law: no grammar match -> no run; no successful
+        # read -> no profile_id.
+        should_mint = matched and not self.is_child(sid) and (
+            pid is not None or self.run_id_for(sid) is None)
+        if should_mint:
+            run_id = new_event_id()
+            self._current_run[sid] = run_id
+            self._run_checks[run_id] = checks
             info = self._start_info.get(sid, {})
             started = self._event("run_started", "pre_tool_call", sid, kw,
                                   payload={"title": info.get("title"),
@@ -301,12 +322,15 @@ class CollectorMapper:
                                       "args_excerpt": _excerpt(args, _ARGS_EXCERPT_LEN)
                                       if args else None})
             self._buffer_decls(name, kw.get("args"), tc)
-            return [
-                started,
-                tc,
-                self._event("profile_bound", "pre_tool_call", sid, kw,
-                            payload={"profile_id": pid}),
-            ]
+            out = [started, tc]
+            if pid is not None:
+                out.append(self._event("profile_bound", "pre_tool_call", sid, kw,
+                                       payload={"profile_id": pid}))
+            else:
+                # Read failed — DEFER the bind: remember it so a later hook can
+                # self-heal it once the file becomes readable. The run flows.
+                self._pending_bind[sid] = {"run_id": run_id, "path": path}
+            return heal + out
         # Normal path: the observed tool_call (+ profile_bound when a CHILD
         # session imports — that binds the worker, never mints a run). _event
         # drops (None) when no run is declared, so map_hook filters it out.
@@ -318,7 +342,29 @@ class CollectorMapper:
         if pid is not None:
             out.append(self._event("profile_bound", "pre_tool_call", sid, kw,
                                    payload={"profile_id": pid}))
-        return out
+        return heal + out
+
+    def _heal_pending_bind(self, sid, kw, hook):
+        """F1 deferred self-heal. A session whose import grammar matched but
+        whose profile read FAILED minted a run and stored {run_id, path} in
+        ``_pending_bind``. On a LATER hook, re-attempt the read; if it now
+        succeeds, emit the profile_bound (real profile_id) so the backend can
+        record the binding and the run becomes visible. Returns [] when there is
+        nothing pending or the read still fails (the run keeps flowing; the bind
+        simply waits). Never fabricates: a profile_id only ever comes from a
+        successful read."""
+        sid = str(sid)
+        pend = self._pending_bind.get(sid)
+        if pend is None:
+            return []
+        pid, checks = self._read_profile(pend["path"])
+        if pid is None:
+            return []  # still unreadable — keep the run flowing, bind waits
+        run_id = pend["run_id"]
+        self._run_checks[run_id] = checks
+        del self._pending_bind[sid]
+        return [self._event("profile_bound", hook, sid, kw,
+                            payload={"profile_id": pid})]
 
     def _buffer_decls(self, name, args, tool_call_event):
         """Task 6 (live arm): buffer the artifact declarations the FULL
@@ -367,23 +413,14 @@ class CollectorMapper:
                 return cand
         return raw
 
-    def _profile_bound_from_args(self, args) -> tuple[str | None, tuple]:
-        """Detect an import-profile invocation in the args string and read
-        the file's ``meta.id`` via tomllib (stdlib). Returns
-        ``(profile_id, checks)``: the profile id, plus the tuple of
-        ``workflow.checks`` rows ``{"id": str, "match": (str, ...)}``
-        (Task 3 — post_tool_call matches hook args against ``match``).
-        Both degrade to None/() on ANY defect — no grammar match,
-        missing/unreadable file, malformed TOML, absent/empty meta.id.
-        Never raises: the heuristic must never take the tool_call event
-        down with it."""
-        if not args:
-            return None, ()
-        m = _IMPORT_PROFILE_RE.search(args)
-        if m is None:
-            return None, ()
+    def _read_profile(self, path: str):
+        """Read the profile file at ``path`` (resolved via the candidate chain)
+        and return ``(profile_id, checks)`` — the real ``meta.id`` plus the tuple
+        of ``workflow.checks`` rows. Degrades to ``(None, ())`` on ANY defect
+        (missing/unreadable file, malformed TOML, absent/empty meta.id).
+        Never raises. This is the ONLY source of a profile_id (iron law)."""
         try:
-            with open(self._resolve_profile_path(m.group(1)), "rb") as fh:
+            with open(self._resolve_profile_path(path), "rb") as fh:
                 data = tomllib.load(fh)
         except Exception:  # OSError (missing/unreadable), TOMLDecodeError, ...
             return None, ()
@@ -393,6 +430,27 @@ class CollectorMapper:
         pid = meta.get("id") if isinstance(meta, dict) else None
         pid = pid if isinstance(pid, str) and pid else None
         return pid, _workflow_checks(data)
+
+    def _profile_bound_from_args(self, args):
+        """Detect an import-profile invocation in the args string. Returns
+        ``(profile_id, checks, matched, path)``:
+          * ``matched`` — the grammar matched, i.e. the session RAN an import
+            command. F1: this is INDEPENDENT of whether the read succeeded, so
+            a run can be declared on the command alone;
+          * ``path`` — the raw profile path the grammar captured (None if no
+            match);
+          * ``profile_id`` / ``checks`` — the REAL read result, ``(None, ())``
+            unless a read actually succeeded (iron law: a profile_id only ever
+            comes from a successful read).
+        Never raises: the heuristic must never take the tool_call event down."""
+        if not args:
+            return None, (), False, None
+        m = _IMPORT_PROFILE_RE.search(args)
+        if m is None:
+            return None, (), False, None
+        path = m.group(1)
+        pid, checks = self._read_profile(path)
+        return pid, checks, True, path
 
     def _post_tool_call(self, kw):
         sid = self._sid(kw)
