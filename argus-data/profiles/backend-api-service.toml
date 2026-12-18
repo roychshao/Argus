@@ -1,9 +1,0 @@
-[meta]
-version = 2
-id = "backend-api-service"
-display_name = "Backend API Service"
-project = "backend-api"
-description = "Handles user authentication and data processing"
-
-[workflow]
-version = 2

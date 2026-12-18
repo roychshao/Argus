@@ -1,9 +1,0 @@
-[meta]
-version = 2
-id = "frontend-dashboard"
-display_name = "Frontend Dashboard"
-project = "frontend-dashboard"
-description = "React-based admin dashboard"
-
-[workflow]
-version = 2

@@ -7,3 +7,6 @@ node_modules/
 *.egg-info/
 uv.lock
 .worktrees/
+argus-data/profiles/
+eval/v00711/
+scripts/
