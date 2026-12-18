@@ -3,6 +3,23 @@
 All versions ship as annotated tags on the branch history (pushed to
 `roychshao/Argus`); per-blade detail lives in [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
+## Unreleased — collector config file + K6 leg-c re-pin (12/18)
+
+- **collector: persistent config file** — the Hermes collector reads its
+  settings from `~/.hermes/plugins/argus-collector/config.toml` (or
+  `$ARGUS_COLLECTOR_CONFIG`), precedence config file > env vars > defaults,
+  resolved per key. A present-but-invalid file or an unknown key logs a warning
+  and falls back — never silent. The install README's `export` env vars were
+  ephemeral (a custom backend vanished on terminal close / gateway restart);
+  the file persists. 12 unit tests (`tests/test_collector_config.py`).
+- **K6 leg (c) re-pinned** (owner ruling, Roy 12/18) — the 22KB→6KB
+  argus-profile-forge simplification (95a9a52) split the prompt across
+  SKILL.md + LAWS.md + RUN-LAWS.md and retired the machine-embedded
+  VALUE-DOMAIN block for a hand-written table. The leg-(c) pins now read the
+  whole package and pin the new structure (five must-answer things; the
+  value-domains section names the schema as its source). Single-source
+  enforcement stays in legs (a)+(b). Full suite: 641 passed / 4 skipped.
+
 ## Unreleased — live worker-chip faces (the 12/17 live-test fix)
 
 - **the live chip carrier was unreachable**: the subagent bridge chip on a

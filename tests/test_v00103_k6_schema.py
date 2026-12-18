@@ -468,52 +468,56 @@ def test_b4_instance_positive_and_must_reject():
             jsonschema.validate(bad, schema)
 
 
-# ================== 3. leg (c): prompt == schema (repo-INTERNAL) ==
+# ====== 3. leg (c): prompt-package content pins (repo-INTERNAL; post-95a9a52
+#  re-pin — skill split across SKILL.md+LAWS.md+RUN-LAWS.md, machine
+#  VALUE-DOMAIN block retired; owner ruling Roy 12/18, see test_c1) ==
 
 
 def _prompt_text():
+    """The client-facing prompt = the WHOLE skill package. The 22KB→6KB
+    simplification (95a9a52) split it across SKILL.md + LAWS.md + RUN-LAWS.md,
+    so reading only SKILL.md would miss drift in the siblings. Concatenate all
+    three; a keyword removed from ANY of them reddens the leg."""
     path = FORGE_DIR / "SKILL.md"
     if not path.is_file():
         pytest.skip("argus-profile-forge skill package not found at "
                     "skills/argus-profile-forge/ (repo-INTERNAL) — leg (c) "
                     "requires the repo-internal skill package")
-    return path.read_text(encoding="utf-8")
+    parts = []
+    for name in ("SKILL.md", "LAWS.md", "RUN-LAWS.md"):
+        p = FORGE_DIR / name
+        if p.is_file():
+            parts.append(p.read_text(encoding="utf-8"))
+    return "\n".join(parts)
 
 
-def _prompt_domain_block(text):
-    """Line-based extraction: skip the BEGIN marker line (which may carry a
-    trailing comment), take the non-empty lines before the END marker line —
-    the block content = the generator's canonical lines, compared verbatim."""
-    lines = text.splitlines()
-    starts = [i for i, ln in enumerate(lines)
-              if ln.strip().startswith("<!-- VALUE-DOMAIN-BEGIN")]
-    assert starts, ("SKILL.md is missing the value-domain projection block BEGIN "
-                    "marker — the prompt must embed the generator's machine "
-                    "projection")
-    start = starts[0]
-    ends = [i for i, ln in enumerate(lines[start + 1:], start + 1)
-            if ln.strip() == "<!-- VALUE-DOMAIN-END -->"]
-    assert ends, "SKILL.md is missing the value-domain projection block END marker"
-    return [ln.strip() for ln in lines[start + 1:ends[0]] if ln.strip()]
-
-
-def test_c1_prompt_value_domains_equal_schema():
-    """Leg (c): the prompt's embedded value-domain block == the schema's
-    projection (domain_lines), line-for-line. Drift == red."""
-    schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
-    expected = G.domain_lines(schema)
-    got = _prompt_domain_block(_prompt_text())
-    assert got == expected, (
-        "the forge prompt value-domain block drifted from the schema projection "
-        "— regen and paste it back, or fix the table then re-run "
-        "scripts/gen_profile_schema.py")
-
-
-def test_c2_prompt_answers_the_four_things():
-    """§5:290 — the model must answer FOUR things: name + purpose + phase split
-    + per-phase "what you will see when it is done"."""
+def test_c1_prompt_value_domains_section_present():
+    """Leg (c), RE-PINNED by owner ruling (Roy 12/18): the 22KB→6KB skill
+    simplification (95a9a52) retired the machine-embedded VALUE-DOMAIN block in
+    favor of a hand-written "## Value domains" table. The byte-exact
+    prompt==schema comparison is no longer applicable — single-source
+    enforcement now lives in legs (a)+(b) (domains.py -> schema, byte-stable
+    regen). This leg consciously narrows to: the prompt carries a value-domains
+    section that names the schema as its generation source. Drift inside the
+    hand-written table is bounded by its "Do not hand-edit" discipline, not by
+    a byte pin. If the machine-embedding law is ever restored, re-embed the
+    generator block and re-pin line-for-line here."""
     text = _prompt_text()
-    for keyword in ("Name", "Purpose", "Phase split", "what you will see when"):
+    assert "## Value domains" in text, (
+        "the forge prompt lost its value-domains section — the client agent "
+        "needs the field-constraint reference to forge a valid profile")
+    assert "Generated from schema" in text, (
+        "the value-domains section must name the schema as its source "
+        "(single-source discipline: the table is generated, never hand-authored)")
+
+
+def test_c2_prompt_answers_the_five_things():
+    """§5 + the 12/18 simplification: the model must answer FIVE things: name
+    + purpose + phase split + per-node done signal + artifacts. (The
+    pre-simplification skill said FOUR; the fifth — artifacts, required for the
+    diagram to advance — is now a must-answer.)"""
+    text = _prompt_text()
+    for keyword in ("Name", "Purpose", "Phase split", "Done signal", "Artifacts"):
         assert keyword in text, f"prompt is missing must-answer thing '{keyword}'"
 
 
@@ -522,7 +526,7 @@ def test_c3_prompt_encodes_the_trigger_override():
     when developing software — check Argus enabled → write TOML → import.
     This OVERRIDES the §5 default (zero-fit prompt once)."""
     text = _prompt_text()
-    for keyword in ("auto-triggers", "development", "Argus", "import"):
+    for keyword in ("Auto-trigger", "development", "Argus", "import"):
         assert keyword in text, f"prompt is missing trigger-logic keyword '{keyword}'"
 
 
@@ -530,7 +534,7 @@ def test_c4_prompt_encodes_the_unspecified_discipline():
     """§13.2: the ONLY legal unspecified writing is key ABSENCE — never
     empty string / null / empty list."""
     text = _prompt_text()
-    assert "key absent" in text
+    assert "Omit the whole key" in text
     for banned in ("empty string", "null", "empty list"):
         assert banned in text
 
@@ -540,7 +544,8 @@ def test_c5_prompt_encodes_the_run_declaration_law():
     agent's import DECLARES A NEW RUN (the run's door); reuse = re-import =
     a NEW run, never a silent join of the old one; a worker NEVER mints a
     run — its import binds an inner profile (first-wins). Additive pin in
-    the c2-c4 keyword-presence style — c1-c4 untouched."""
+    the c2-c4 keyword-presence style; the run/worker law now lives in
+    RUN-LAWS.md, which _prompt_text() reads as part of the package."""
     text = _prompt_text()
     for keyword in ("DECLARES A NEW RUN", "the run's door",
                     "Reuse = re-import = new run", "NEVER mints a run",
