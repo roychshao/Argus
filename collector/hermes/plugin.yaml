@@ -2,8 +2,10 @@
 # Shape: plugin.yaml + __init__ exposing register(ctx) at PACKAGE level.
 # python_dependencies is EMPTY by design — stdlib-only, host-safe, and the
 # event-id minter is vendored (collector/u7.py) so no `argus` import is needed
-# on the host. Config seam: config_schema keys are ALSO read from
-# ARGUS_COLLECTOR_* env (config.from_env) so either delivery path configures.
+# on the host. Config seam: config_schema keys are read from, in precedence
+# order, the persistent config file (config.toml next to the plugin, or
+# $ARGUS_COLLECTOR_CONFIG), the ARGUS_COLLECTOR_* env vars (config.load),
+# and the declared defaults — so any delivery path configures.
 name: argus-collector
 version: "0.0.10.4"
 manifest_version: 2

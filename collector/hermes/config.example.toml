@@ -1,0 +1,14 @@
+# Argus Collector Configuration
+# 
+# Place this file at: ~/.hermes/plugins/argus-collector/config.toml
+# 
+# The collector reads this file on startup. Config file takes precedence
+# over environment variables, which take precedence over defaults.
+# 
+# Alternative location: set $ARGUS_COLLECTOR_CONFIG to override the path.
+
+# Argus backend URL (default: http://127.0.0.1:8230)
+base_url = "http://127.0.0.1:8230"
+
+# Hermes profile name this collector instance tags events with
+profile = "default"

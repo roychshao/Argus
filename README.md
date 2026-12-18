@@ -140,9 +140,12 @@ are new sibling directories under `collector/`.
 # 1) install the hermes collector into your Hermes plugins directory
 cp -r collector/hermes ~/.hermes/plugins/argus-collector
 
-# 2) point it at your Argus backend (env override; default http://127.0.0.1:8230)
-export ARGUS_COLLECTOR_BASE_URL=http://127.0.0.1:8230
-export ARGUS_COLLECTOR_PROFILE=default   # optional: the Hermes profile this collector tags — not the Argus workflow profile (TOML) from the client skill
+# 2) configure the collector (config file; persistent across restarts)
+#    copy the example and edit:
+cp collector/hermes/config.example.toml ~/.hermes/plugins/argus-collector/config.toml
+#    edit ~/.hermes/plugins/argus-collector/config.toml:
+#      base_url = "http://127.0.0.1:8230"  # your Argus backend
+#      profile = "default"                  # Hermes profile name
 
 # 3) enable the plugin — a copied-in plugin defaults to `not enabled`;
 #    without this step it loads nothing and captures nothing, silently.
@@ -151,6 +154,8 @@ hermes plugins enable argus-collector
 
 # 4) restart Hermes — observer hooks now push live events to /ingest
 ```
+
+**Config precedence**: config file > environment variables (`ARGUS_COLLECTOR_BASE_URL`, `ARGUS_COLLECTOR_PROFILE`) > defaults. The config file at `~/.hermes/plugins/argus-collector/config.toml` is persistent; environment variables are ephemeral (lost on terminal close or Hermes restart). Use the config file for production setups.
 
 Sanity-check the install:
 
@@ -164,8 +169,9 @@ hermes plugins doctor   ~/.hermes/plugins/argus-collector   # expects 8 hooks re
 
 > [!NOTE]
 > The **profile** here is an Argus *workflow* profile — a TOML file you forge and
-> import. It is unrelated to the collector's `ARGUS_COLLECTOR_PROFILE` env var,
-> which just names a Hermes profile (see [Installing a runtime
+> import. It is unrelated to the collector's `profile` config key (or the
+> `ARGUS_COLLECTOR_PROFILE` env var), which just names a Hermes profile
+> (see [Installing a runtime
 > collector](#installing-a-runtime-collector)).
 
 `skills/argus-profile-forge/` is the client-side skill. A client agent uses

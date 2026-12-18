@@ -226,7 +226,7 @@ def register(ctx, config=None):
     optional config kwarg is the test/host override seam). Registers exactly
     the consumed hooks (observer-hooks perf rule) + starts the push thread.
     Returns the Collector (inspect/test seam)."""
-    col = Collector(config or CollectorConfig.from_env())
+    col = Collector(config or CollectorConfig.load())
     for hook in HOOK_NAMES:
         ctx.register_hook(hook, _callback_for(col, hook))
     if col.config.background:
