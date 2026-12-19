@@ -87,10 +87,10 @@ def create_app(store: Store, bus: EventBus | None = None) -> FastAPI:
         bus.bind_loop(asyncio.get_running_loop())
         yield
 
-    # 12/18 release-label bump to v0.0.16 (Roy approved) — trio
+    # 12/19 release-label bump to v0.0.17 (Roy approved) — trio
     # (query.RELEASE_VERSION + here + the relational consistency pin in
-    # test_contracts.py). The runtime wire face now matches the v0.0.16 tag.
-    app = FastAPI(title="Argus backend", version="0.0.16", lifespan=lifespan,
+    # test_contracts.py). The marker-reliability blade rides this label.
+    app = FastAPI(title="Argus backend", version="0.0.17", lifespan=lifespan,
                   docs_url=None, redoc_url=None, openapi_url=None)
     # v0.0.6.1 fix — cross-origin datasource reads (ROADMAP principle 5:
     # "Datasource-driven Dashboard: one Dashboard can connect to multiple
