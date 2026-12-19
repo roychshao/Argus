@@ -72,6 +72,16 @@ ends. Before moving to the next phase:
    the summary lies about why. If you skipped a mark, the summary must say so;
    never claim marks landed that you did not emit as real tool calls.
 
+## Phases completed before import — retroactive marks
+
+If a phase finished BEFORE you ran `argus import-profile` (e.g. another
+skill planned first), the run did not exist yet — but the convention still
+applies: right after the import, emit `argus mark-phase <check-id>` for the
+checks each completed phase rests on. A retroactive mark is a sanctioned
+emission; the run honestly shows those phases as done. (The collector may
+also replay recent pre-import evidence automatically — this law is the belt
+for when the replay window misses.)
+
 ## The check id — real ids, not prose
 
 `<check-id>` must be a check id the Profile **already references** as

@@ -10,6 +10,13 @@ import is the run's door. This is the main agent's contract:
   exists only after the import tool call is seen; events before the first
   import are never stored.
 
+- **Pre-import evidence may be replayed.** While a session has no declared
+  run, the collector buffers its recent tool-call evidence IN MEMORY
+  (bounded, per session). When an import DECLARES the run, the collector
+  MAY replay that evidence into the new run (check markers + artifact
+  declarations). Memory-only — the storage law is unchanged: no run,
+  nothing stored.
+
 - **Reuse = re-import = new run.** Reusing a past Profile does not join the old
   run — it re-imports, which declares a NEW run. Each import is one task; a
   session that imports twice has two runs, never one run with two bindings.
