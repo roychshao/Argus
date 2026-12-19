@@ -55,12 +55,12 @@ def test_ingests_only_while_undeclared_and_ok(tmp_path):
     assert e["name"] == "terminal" and e["t"]
     _ok_post(m, "ruff check .", status="error")  # error -> NOT buffered
     assert len(m._prebuf["s"]) == 1
-    # declare a run -> ingest stops (the entry stays until Task 3's
-    # clear-on-declaration; this test pins the INGEST face only)
+    # declare a run -> clear-on-declaration (Task 3): the buffer is popped
+    # at the mint, and ingest stops (the run is declared -> no re-buffer)
     m.map_hook("pre_tool_call", session_id="s", tool_name="terminal",
                args=f"argus import-profile {_write_profile(tmp_path)}")
     _ok_post(m, "pytest -q again")
-    assert len(m._prebuf["s"]) == 1
+    assert "s" not in m._prebuf
 
 
 def test_undeclared_events_still_drop(tmp_path):
@@ -107,3 +107,109 @@ def test_cleanup_on_session_end_and_reset():
     m.map_hook("on_session_reset", session_id="r1", old_session_id="r1",
                new_session_id="r2")
     assert "r1" not in m._prebuf
+
+
+# ---------------------------------------------------------------- Task 3 tests
+def _declared(tmp_path, **cfg):
+    """Session with a declared run (read succeeds) — the mint face."""
+    m = _fresh(**cfg)
+    _start(m)
+    p = _write_profile(tmp_path)
+    out = m.map_hook("pre_tool_call", session_id="s", tool_name="terminal",
+                     args=f"argus import-profile {p}")
+    return m, out, p
+
+
+def test_replays_match_hit_and_string(tmp_path):
+    from argus.events import CanonicalEvent
+    m0 = _fresh()
+    _start(m0)
+    _ok_post(m0, "pytest -q tests/")                      # anchor hit
+    _ok_post(m0, "argus mark-phase suite-green")          # explicit claim
+    buffered_ts = {e["t"] for e in m0._prebuf["s"]}       # observation times
+    out = m0.map_hook("pre_tool_call", session_id="s", tool_name="terminal",
+                      args=f"argus import-profile {_write_profile(tmp_path)}")
+    kinds = [e["kind"] for e in out]
+    assert kinds[:3] == ["run_started", "tool_call", "profile_bound"]
+    marks = [e for e in out if e["kind"] == "stage_marker"]
+    assert len(marks) == 2
+    assert {e["payload"]["stage_name"] for e in marks} == {"suite-green"}
+    for e in marks:
+        CanonicalEvent.from_dict(e)                      # wire contract
+        assert e["source"]["raw_ref"].startswith("raw://live/")
+        # honest timeline: the marker carries the BUFFERED observation time,
+        # never the replay time (a now()-stamped replay would fail this)
+        assert e["occurred_at"] in buffered_ts
+        assert e["seq"] > out[0]["seq"]                  # replay arrives last
+
+
+def test_replay_marks_are_per_entry_not_deduped(tmp_path):
+    # two buffered pytest runs -> two markers (mirror live per-call semantics;
+    # mark_done only needs >=1 — duplicates are honest facts)
+    m2 = _fresh()
+    _start(m2)
+    _ok_post(m2, "pytest one")
+    _ok_post(m2, "pytest two")
+    out2 = m2.map_hook("pre_tool_call", session_id="s", tool_name="terminal",
+                       args=f"argus import-profile {_write_profile(tmp_path)}")
+    assert len([e for e in out2 if e["kind"] == "stage_marker"]) == 2
+
+
+def test_no_replay_into_second_run(tmp_path):
+    m, out1, p = _declared(tmp_path)
+    assert [e["kind"] for e in out1].count("run_started") == 1
+    _ok_post(m, "pytest -q")          # live marker under run 1 (declared)
+    out2 = m.map_hook("pre_tool_call", session_id="s", tool_name="terminal",
+                      args=f"argus import-profile {p}")
+    assert [e["kind"] for e in out2] == ["run_started", "tool_call",
+                                         "profile_bound"]  # no replay markers
+
+
+def test_prose_quote_is_not_replayed(tmp_path):
+    # Bug B law: write_file content is a PROSE field — the buffer never
+    # scans it, so a quoted mark-phase command cannot mint a marker.
+    m = _fresh()
+    _start(m)
+    _ok_post(m, '{"path": "notes.md", "content": "run argus mark-phase suite-green here"}',
+             name="write_file")
+    out = m.map_hook("pre_tool_call", session_id="s", tool_name="terminal",
+                     args=f"argus import-profile {_write_profile(tmp_path)}")
+    assert [e for e in out if e["kind"] == "stage_marker"] == []
+
+
+def test_deferred_bind_replays_strings_only(tmp_path):
+    m = _fresh()
+    _start(m)
+    _ok_post(m, "pytest -q")                        # anchor evidence
+    _ok_post(m, "argus mark-phase suite-green")     # string evidence
+    missing = str(tmp_path / "no-such-profile.toml")
+    out = m.map_hook("pre_tool_call", session_id="s", tool_name="terminal",
+                     args=f"argus import-profile {missing}")
+    kinds = [e["kind"] for e in out]
+    assert "run_started" in kinds and "profile_bound" not in kinds  # deferred
+    marks = [e["payload"]["stage_name"] for e in out
+             if e["kind"] == "stage_marker"]
+    assert marks == ["suite-green"]  # string leg only; the anchor leg needs
+                                     # checks — unknown on a failed read
+    # heal: make the file readable, later hook binds — NO replay on heal.
+    # (heal + the probe's own tool_call event = the full return; the point
+    # is: no stage_marker among them.)
+    (tmp_path / "no-such-profile.toml").write_text(_PROFILE)
+    healed = m.map_hook("pre_tool_call", session_id="s", tool_name="terminal",
+                        args="echo heal-probe")
+    assert [e["kind"] for e in healed] == ["profile_bound", "tool_call"]
+
+
+def test_replay_fail_open(monkeypatch, tmp_path):
+    # a replay defect must never take down the declaration events
+    from collector.hermes import mapper as mp
+    m = _fresh()
+    _start(m)
+    _ok_post(m, "pytest -q")
+    def _boom(*a, **k):
+        raise RuntimeError("boom")
+    monkeypatch.setattr(mp, "_args_hit", _boom)
+    out = m.map_hook("pre_tool_call", session_id="s", tool_name="terminal",
+                     args=f"argus import-profile {_write_profile(tmp_path)}")
+    assert [e["kind"] for e in out[:3]] == ["run_started", "tool_call",
+                                            "profile_bound"]

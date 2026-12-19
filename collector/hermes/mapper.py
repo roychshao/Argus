@@ -293,6 +293,27 @@ def _workflow_checks(data) -> tuple:
     return tuple(out)
 
 
+def _workflow_artifact_paths(data) -> tuple:
+    """``workflow.artifacts`` paths as a verbatim ``tuple[str, ...]`` —
+    lenient like ``_workflow_checks``: a row is kept only with a non-empty
+    string ``path``. VERBATIM (no normalization): the declaration replay
+    (Task 4) joins on byte equality, so "./decisions.md" never matches
+    "decisions.md" — the join has no safety net (design honest-limits).
+    """
+    wf = data.get("workflow")
+    rows = wf.get("artifacts") if isinstance(wf, dict) else None
+    if not isinstance(rows, list):
+        return ()
+    out = []
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        path = row.get("path")
+        if isinstance(path, str) and path:
+            out.append(path)
+    return tuple(out)
+
+
 def _safe(hook: str) -> str:
     return "".join(c if c.isalnum() or c == "_" else "_" for c in str(hook))
 
@@ -407,7 +428,8 @@ class CollectorMapper:
             raise ValueError("pre_tool_call without tool_name (contract-required "
                              "payload 'name' is never fabricated)")
         args = _json_args(kw.get("args"))
-        pid, checks, matched, path, cd_dir = self._profile_bound_from_args(args)
+        pid, checks, artifact_paths, matched, path, cd_dir = \
+            self._profile_bound_from_args(args)
         # F1 self-heal FIRST: a prior import in this session may have minted a
         # run but deferred its bind (the profile read failed then). Re-attempt
         # that read on every tool_call; once it succeeds, emit the profile_bound
@@ -464,6 +486,18 @@ class CollectorMapper:
                         "NOT a `cd` in the command — if the profile lives in "
                         "another directory, re-import with an ABSOLUTE path.",
                         sid, path, "; ".join(cands), _session_cwd())
+            # Pre-import replay: the buffer was popped BEFORE the try so a
+            # replay defect can never resurrect entries or take down the
+            # declaration events (fail-open, design doc honest-limits).
+            buf = self._prebuf.pop(sid, None)
+            if buf:
+                try:
+                    out.extend(self._replay_preimport(buf, sid, checks,
+                                                      artifact_paths))
+                except Exception:
+                    _logger.warning(
+                        "argus-collector: pre-import replay failed (fail-open)"
+                        " — the declaration events stand", exc_info=True)
             return heal + out
         # Normal path: the observed tool_call (+ profile_bound when a CHILD
         # session imports — that binds the worker, never mints a run). _event
@@ -491,7 +525,10 @@ class CollectorMapper:
         pend = self._pending_bind.get(sid)
         if pend is None:
             return []
-        pid, checks = self._read_profile(pend["path"], cd_dir=pend.get("cd_dir"))
+        # NOTE: the pre-import buffer was popped at the original declaration
+        # — heal NEVER replays (design doc's deferred-bind limit).
+        pid, checks, _ = self._read_profile(pend["path"],
+                                            cd_dir=pend.get("cd_dir"))
         if pid is None:
             return []  # still unreadable — keep the run flowing, bind waits
         run_id = pend["run_id"]
@@ -572,25 +609,28 @@ class CollectorMapper:
 
     def _read_profile(self, path: str, cd_dir=None):
         """Read the profile file at ``path`` (resolved via the candidate chain)
-        and return ``(profile_id, checks)`` — the real ``meta.id`` plus the tuple
-        of ``workflow.checks`` rows. Degrades to ``(None, ())`` on ANY defect
-        (missing/unreadable file, malformed TOML, absent/empty meta.id).
+        and return ``(profile_id, checks, artifact_paths)`` — the real
+        ``meta.id``, the ``workflow.checks`` tuple, and the verbatim
+        ``workflow.artifacts`` path tuple (Task 4 leg-3 join). Degrades to
+        ``(None, (), ())`` on ANY defect (missing/unreadable file, malformed
+        TOML, absent/empty meta.id).
         Never raises. This is the ONLY source of a profile_id (iron law)."""
         try:
             with open(self._resolve_profile_path(path, cd_dir), "rb") as fh:
                 data = tomllib.load(fh)
         except Exception:  # OSError (missing/unreadable), TOMLDecodeError, ...
-            return None, ()
+            return None, (), ()
         if not isinstance(data, dict):
-            return None, ()
+            return None, (), ()
         meta = data.get("meta")
         pid = meta.get("id") if isinstance(meta, dict) else None
         pid = pid if isinstance(pid, str) and pid else None
-        return pid, _workflow_checks(data)
+        return pid, _workflow_checks(data), _workflow_artifact_paths(data)
 
     def _profile_bound_from_args(self, args):
         """Detect an import-profile invocation in the command-carrying args
-        fields. Returns ``(profile_id, checks, matched, path, cd_dir)``:
+        fields. Returns ``(profile_id, checks, artifact_paths, matched,
+        path, cd_dir)`` — ``artifact_paths`` feeds the Task 4 replay:
           * ``matched`` — the grammar matched, i.e. the session RAN an import
             command. F1: this is INDEPENDENT of whether the read succeeded, so
             a run can be declared on the command alone;
@@ -620,9 +660,10 @@ class CollectorMapper:
             # gateway can't see the client shell's cd, so parse it here and
             # thread it into the read so a relative path resolves against it.
             cd_dir = _cd_target_before(target, m.start())
-            pid, checks = self._read_profile(path, cd_dir=cd_dir)
-            return pid, checks, True, path, cd_dir
-        return None, (), False, None, None
+            pid, checks, artifact_paths = self._read_profile(
+                path, cd_dir=cd_dir)
+            return pid, checks, artifact_paths, True, path, cd_dir
+        return None, (), (), False, None, None
 
     def _buffer_preentry(self, sid, kw):
         """Buffer one pre-import tool-call evidence entry (MEMORY-only).
@@ -660,6 +701,39 @@ class CollectorMapper:
             _logger.debug("argus-collector: pre-import buffer session cap "
                           "reached — evicted the oldest session's buffer")
         self._prebuf.setdefault(sid, deque(maxlen=buf_max)).append(entry)
+
+    def _replay_preimport(self, entries, sid, checks, artifact_paths):
+        """Replay buffered pre-import evidence under the JUST-declared run.
+
+        Mirrors the live post_tool_call semantics per entry (one marker per
+        leg, no validation — the backend drops unknown check ids):
+          leg 1: ok-status entry whose command string hits a bound check's
+                 match tokens -> stage_marker{gate, check id} (break after
+                 the first hit, like live);
+          leg 2: `argus mark-phase <id>` command form -> stage_marker.
+        ``artifact_paths`` is reserved for Task 4 (leg 3). Emitted events
+        carry occurred_at = the buffered observation time (honest timeline);
+        seq is assigned here (arrival order). Called under map_hook's lock —
+        never re-acquires. The CALLER pops the buffer and owns fail-open.
+        """
+        out = []
+        for e in entries:
+            if checks and e["cmd"]:
+                for check in checks:
+                    if _args_hit(e["cmd"], check["match"]):
+                        out.append(self._event(
+                            "stage_marker", "post_tool_call", sid, e["mirror"],
+                            payload={"stage_kind": "gate",
+                                     "stage_name": check["id"]},
+                            occurred_at=e["t"]))
+                        break
+            m = _MARK_PHASE_RE.search(e["cmd"] or "")
+            if m is not None:
+                out.append(self._event(
+                    "stage_marker", "post_tool_call", sid, e["mirror"],
+                    payload={"stage_kind": "gate", "stage_name": m.group(1)},
+                    occurred_at=e["t"]))
+        return out
 
     def _post_tool_call(self, kw):
         sid = self._sid(kw)
@@ -776,7 +850,7 @@ class CollectorMapper:
         return "unknown"  # never a defaulted done
 
     def _event(self, kind, hook, session_id, kw, payload,
-               worker=None, parent_worker=None):
+               worker=None, parent_worker=None, occurred_at=None):
         run_id = self.run_id_for(session_id)
         if run_id is None:
             # No declared run for this session (undeclared, or a worker whose
@@ -816,7 +890,7 @@ class CollectorMapper:
             trace["parent_worker_id"] = parent_worker
         return {
             "event_id": event_id,
-            "occurred_at": _now_iso(),
+            "occurred_at": occurred_at or _now_iso(),
             "source": {"runtime": "hermes", "native_id": str(session_id),
                        "native_type": hook, "raw_ref": f"raw://live/{event_id}"},
             "trace": trace,
