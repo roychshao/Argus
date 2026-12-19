@@ -275,3 +275,24 @@ def test_no_declaration_replay_when_read_failed(tmp_path):
     assert not [e for e in out if e["kind"] == "tool_call"
                 and e["payload"].get("name") == "write_file"]
     assert m.declarations_drain() == []
+
+
+# ------------------------------------------- fix-loop replay (Roy 12/19)
+def test_replays_iteration_marker(tmp_path):
+    # Roy ruling 12/19: pre-import fix-loop evidence (the mark-iteration
+    # convention command) MUST be replayed — it mirrors the live
+    # iteration_marker leg (payload {check_id}), so a fix loop that ran
+    # before the profile import is not silently dropped.
+    from argus.events import CanonicalEvent
+    m = _fresh()
+    _start(m)
+    _ok_post(m, "argus mark-iteration suite-green")   # fix-loop claim
+    buffered_ts = {e["t"] for e in m._prebuf["s"]}
+    out = m.map_hook("pre_tool_call", session_id="s", tool_name="terminal",
+                     args=f"argus import-profile {_write_profile(tmp_path)}")
+    iters = [e for e in out if e["kind"] == "iteration_marker"]
+    assert len(iters) == 1
+    assert iters[0]["payload"]["check_id"] == "suite-green"
+    CanonicalEvent.from_dict(iters[0])                # wire contract
+    assert iters[0]["source"]["raw_ref"].startswith("raw://live/")
+    assert iters[0]["occurred_at"] in buffered_ts     # honest timeline

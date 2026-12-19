@@ -705,16 +705,17 @@ class CollectorMapper:
     def _replay_preimport(self, entries, sid, checks, artifact_paths):
         """Replay buffered pre-import evidence under the JUST-declared run.
 
-        Replays the two marker legs that mirror live post_tool_call
-        (check-hit + mark-phase); the live iteration_marker leg is NOT
-        replayed — out of this blade's approved 3-leg scope (a follow-up
-        ruling, not a defect). No validation — the backend drops unknown
-        check ids:
+        Replays the marker legs that mirror live post_tool_call
+        (check-hit + mark-phase + mark-iteration) plus the declaration
+        leg. No validation — the backend drops unknown check ids:
           leg 1: ok-status entry whose command string hits a bound check's
                  match tokens -> stage_marker{gate, check id} (break after
                  the first hit, like live);
           leg 2: `argus mark-phase <id>` command form -> stage_marker.
-        ``artifact_paths`` drives leg 3 (below). Emitted events
+          leg 3: `argus mark-iteration <id>` command form ->
+                 iteration_marker{check_id} (fix-loop replay — Roy ruling
+                 12/19: pre-import fix-loop evidence must NOT be dropped).
+        ``artifact_paths`` drives leg 4 (below). Emitted events
         carry occurred_at = the buffered observation time (honest timeline);
         seq is assigned here (arrival order). Called under map_hook's lock —
         never re-acquires. The CALLER pops the buffer and owns fail-open.
@@ -736,7 +737,19 @@ class CollectorMapper:
                     "stage_marker", "post_tool_call", sid, e["mirror"],
                     payload={"stage_kind": "gate", "stage_name": m.group(1)},
                     occurred_at=e["t"]))
-            # Leg 3 (Task 4): artifact declarations. A buffered write/patch
+            # Leg 3 (fix-loop replay, Roy ruling 12/19): the mark-iteration
+            # convention command — mirrors the live iteration_marker leg so
+            # pre-import fix-loop evidence is replayed, not silently dropped.
+            # Same payload shape as live ({check_id}); a string leg (needs no
+            # checks), so it replays even on a deferred bind, like leg 2. The
+            # buffer only ingests ok-status entries — no ok re-check here.
+            m_iter = _MARK_ITERATION_RE.search(e["cmd"] or "")
+            if m_iter is not None:
+                out.append(self._event(
+                    "iteration_marker", "post_tool_call", sid, e["mirror"],
+                    payload={"check_id": m_iter.group(1)},
+                    occurred_at=e["t"]))
+            # Leg 4: artifact declarations. A buffered write/patch
             # whose path VERBATIM-matches a declared workflow artifact ->
             # replay the tool_call (occurred_at = observation time) and
             # attach the declaration to its event_id (the door's
