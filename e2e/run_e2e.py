@@ -86,7 +86,7 @@ def sync_skills() -> None:
     pm = open(os.path.join(DEMO_HOME, "skills", "argus-progress-mark", "SKILL.md")).read()
     pf = open(os.path.join(DEMO_HOME, "skills", "argus-profile-forge", "SKILL.md")).read()
     assert "Report honestly" in pm, "progress-mark fix NOT in demo-home (stale sync)"
-    assert "Path form" in pf or "VERBATIM" in pf, "profile-forge path-form fix NOT in demo-home"
+    assert "ABSOLUTE path" in pf, "profile-forge path-form fix NOT in demo-home"
     log("honesty guard: fixed-skill markers present in demo-home")
 
 # ------------------------------------------------------------------ step 2
