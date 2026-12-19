@@ -112,6 +112,9 @@ class CollectorConfig:
     retry_base_s: float = 1.0               # exponential backoff base
     retry_cap_s: float = 60.0               # exponential backoff cap
     retry_full_jitter: bool = True          # full jitter (reliability-spec MUST)
+    preimport_buf_max: int = 200            # pre-import replay buffer entries
+                                            # per session; 0 = off. Dataclass
+                                            # only — no env/file wiring (YAGNI).
 
     def __post_init__(self):
         self.base_url = str(self.base_url).rstrip("/")

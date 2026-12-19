@@ -30,6 +30,7 @@ import os
 import re
 import threading
 import tomllib
+from collections import deque
 from datetime import datetime, timezone
 
 from .artifact_vocab import artifact_candidates
@@ -193,6 +194,11 @@ _MIRROR_KEYS = (
     "completed", "interrupted", "reason", "is_first_turn",
 )
 
+#: Pre-import replay buffer: bounded session count (oldest evicted) so a
+#: long-running gateway cannot accumulate an unbounded number of per-session
+#: deques (Review Focus #1). Module-level so tests can monkeypatch it.
+_PREBUF_SESSIONS_MAX = 64
+
 
 def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
@@ -325,6 +331,12 @@ class CollectorMapper:
         # unbound — the old bare `except` swallowed this silently. Once per
         # session (not per self-heal re-attempt) so the gateway log stays clean.
         self._bind_defer_notified: set = set()
+        # Pre-import replay buffer (marker-reliability blade, 2026-12-19):
+        # session -> deque of tool-call evidence entries. MEMORY-only:
+        # ingest while the session has NO declared run (Task 2); replayed
+        # into the new run at declaration and cleared (Task 3). NEVER
+        # stored — the storage law is unchanged (no run, nothing stored).
+        self._prebuf: dict = {}
 
     def run_id_for(self, session_id: str):
         """The session's CURRENT run — the UUIDv7 a root import minted, or the
@@ -357,6 +369,7 @@ class CollectorMapper:
 
     def _on_session_end(self, kw):
         sid = self._sid(kw)
+        self._prebuf.pop(sid, None)  # buffer cleanup (bounded memory)
         if self.is_child(sid):
             return []  # worker_status is the subagent_stop fact
         if self.run_id_for(sid) is None:
@@ -370,6 +383,8 @@ class CollectorMapper:
         old, new = kw.get("old_session_id"), kw.get("new_session_id")
         if old and new:
             self._parents.setdefault(str(new), str(old))
+        if old:
+            self._prebuf.pop(str(old), None)  # buffer cleanup
         return []
 
     # ---------------------------------------------------------- turn face
@@ -609,6 +624,43 @@ class CollectorMapper:
             return pid, checks, True, path, cd_dir
         return None, (), False, None, None
 
+    def _buffer_preentry(self, sid, kw):
+        """Buffer one pre-import tool-call evidence entry (MEMORY-only).
+
+        Ingest face of the replay buffer: called from _post_tool_call ONLY
+        while the session has no declared run and the typed status is "ok"
+        (error/blocked calls are not phase evidence; declared sessions are
+        handled by the live path). The entry keeps what the replay needs
+        and nothing more: the command-carrying fields (Bug B law — prose
+        fields are NEVER scanned), the artifact path candidates (vocab-
+        gated), the observer mirror keys (a replayed event carries the
+        same metadata face), and the observed time. NEVER stored as events
+        — the storage law is unchanged: no run, nothing stored. Bounded per
+        session (deque maxlen) and in session count (_PREBUF_SESSIONS_MAX,
+        oldest evicted).
+        """
+        buf_max = getattr(self.config, "preimport_buf_max", 200)
+        if buf_max <= 0:
+            return
+        args_str = _json_args(kw.get("args"))
+        entry = {
+            "t": _now_iso(),
+            "name": _str_or_none(kw.get("tool_name")),
+            "cmd": " ".join(_scan_targets(args_str)),
+            "paths": tuple(c["path"] for c in
+                           artifact_candidates(kw.get("tool_name"),
+                                               kw.get("args"))),
+            "ok": True,
+            "mirror": {k: kw[k] for k in _MIRROR_KEYS
+                       if kw.get(k) is not None},
+        }
+        if (sid not in self._prebuf
+                and len(self._prebuf) >= _PREBUF_SESSIONS_MAX):
+            self._prebuf.pop(next(iter(self._prebuf)))  # oldest session
+            _logger.debug("argus-collector: pre-import buffer session cap "
+                          "reached — evicted the oldest session's buffer")
+        self._prebuf.setdefault(sid, deque(maxlen=buf_max)).append(entry)
+
     def _post_tool_call(self, kw):
         sid = self._sid(kw)
         status = _str_or_none(kw.get("status"))
@@ -618,6 +670,12 @@ class CollectorMapper:
         # tri-state ok: True ONLY for "ok"; False ONLY for explicit "error";
         # blocked/cancelled/unknown/silent => key ABSENT (dropped below).
         ok = {"ok": True, "error": False}.get((status or "").lower())
+        # Pre-import replay buffer (ingest face): while the session has NO
+        # declared run, keep ok-status evidence in MEMORY for the
+        # declaration-time replay (Task 3). Wire behavior is unchanged —
+        # events still drop via _event (iron law).
+        if ok and self.run_id_for(sid) is None:
+            self._buffer_preentry(sid, kw)
         out = [self._event("tool_result", "post_tool_call", sid, kw,
                            payload={"name": _str_or_none(kw.get("tool_name")),
                                     "ok": ok,
