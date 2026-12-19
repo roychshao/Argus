@@ -1,0 +1,22 @@
+# Argus convention helper — Hermes-only client plugin (2026-12-19).
+# Opt-in: copy this package into the CLIENT's $HERMES_HOME/plugins/
+# argus-convention/. Registers ONE cache-safe system prompt section via
+# the public register(ctx) API — no hooks, no host patch, collector
+# untouched. Static text by contract design: the host renders a section
+# once per new session, freezes it on compression, and does not re-read
+# plugin state on resume — a dynamic callback could not react to a
+# mid-session import anyway.
+name: argus-convention
+version: "0.0.1"
+manifest_version: 2
+api_version: 1
+description: >-
+  Argus client-helper (Hermes-only): registers the always-on marking
+  convention as a cache-safe system prompt section so the mark-phase /
+  mark-iteration convention is present EVERY session — not only when a
+  skill happens to trigger. Stdlib-only; opt-in; no hooks.
+license: MIT
+homepage: https://github.com/roychshao/Argus
+tags: [client-helper, argus, system-prompt]
+python_dependencies: []
+provides_hooks: []
