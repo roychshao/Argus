@@ -213,3 +213,65 @@ def test_replay_fail_open(monkeypatch, tmp_path):
                      args=f"argus import-profile {_write_profile(tmp_path)}")
     assert [e["kind"] for e in out[:3]] == ["run_started", "tool_call",
                                             "profile_bound"]
+
+
+# ---------------------------------------------------------------- Task 4 tests
+_PROFILE_ART = '''\
+[meta]
+id = "prof-replay-art"
+name = "P"
+
+[[workflow.checks]]
+id = "suite-green"
+statement = "The full test suite passes"
+match = ["pytest"]
+
+[[workflow.artifacts]]
+id = "plan-doc"
+node = "plan"
+path = "decisions.md"
+requiredness = "required"
+'''
+
+
+def test_replays_artifact_declaration(tmp_path):
+    from argus.events import CanonicalEvent
+    m = _fresh()
+    _start(m)
+    _ok_post(m, '{"path": "decisions.md", "content": "the plan..."}',
+             name="write_file")
+    p = tmp_path / "art.toml"
+    p.write_text(_PROFILE_ART)
+    out = m.map_hook("pre_tool_call", session_id="s", tool_name="terminal",
+                     args=f"argus import-profile {p}")
+    tcs = [e for e in out if e["kind"] == "tool_call"
+           and e["payload"].get("name") == "write_file"]
+    assert len(tcs) == 1
+    CanonicalEvent.from_dict(tcs[0])
+    decls = m.declarations_drain()
+    assert decls == [{"event_id": tcs[0]["event_id"], "path": "decisions.md"}]
+
+
+def test_declaration_replay_is_verbatim(tmp_path):
+    # byte-equality law: "./decisions.md" != "decisions.md" -> no replay
+    m = _fresh()
+    _start(m)
+    _ok_post(m, '{"path": "./decisions.md", "content": "x"}', name="write_file")
+    p = tmp_path / "art.toml"
+    p.write_text(_PROFILE_ART)
+    out = m.map_hook("pre_tool_call", session_id="s", tool_name="terminal",
+                     args=f"argus import-profile {p}")
+    assert not [e for e in out if e["kind"] == "tool_call"
+                and e["payload"].get("name") == "write_file"]
+    assert m.declarations_drain() == []
+
+
+def test_no_declaration_replay_when_read_failed(tmp_path):
+    m = _fresh()
+    _start(m)
+    _ok_post(m, '{"path": "decisions.md", "content": "x"}', name="write_file")
+    out = m.map_hook("pre_tool_call", session_id="s", tool_name="terminal",
+                     args=f"argus import-profile {tmp_path / 'gone.toml'}")
+    assert not [e for e in out if e["kind"] == "tool_call"
+                and e["payload"].get("name") == "write_file"]
+    assert m.declarations_drain() == []

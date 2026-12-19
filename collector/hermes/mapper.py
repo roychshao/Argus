@@ -733,6 +733,27 @@ class CollectorMapper:
                     "stage_marker", "post_tool_call", sid, e["mirror"],
                     payload={"stage_kind": "gate", "stage_name": m.group(1)},
                     occurred_at=e["t"]))
+            # Leg 3 (Task 4): artifact declarations. A buffered write/patch
+            # whose path VERBATIM-matches a declared workflow artifact ->
+            # replay the tool_call (occurred_at = observation time) and
+            # attach the declaration to its event_id (the door's
+            # strictness law: a declaration must name an event that
+            # exists). _decls append is lock-safe: under map_hook's lock,
+            # same law as _buffer_decls.
+            if artifact_paths and e["paths"]:
+                for p in e["paths"]:
+                    if p in artifact_paths:  # verbatim membership — no normalize
+                        tc = self._event(
+                            "tool_call", "post_tool_call", sid, e["mirror"],
+                            payload={"name": e["name"],
+                                     "args_excerpt": _excerpt(
+                                         e["cmd"] or "; ".join(e["paths"]),
+                                         _ARGS_EXCERPT_LEN)},
+                            occurred_at=e["t"])
+                        if tc is not None:
+                            out.append(tc)
+                            self._decls.append({"event_id": tc["event_id"],
+                                                "path": p})
         return out
 
     def _post_tool_call(self, kw):
