@@ -705,13 +705,16 @@ class CollectorMapper:
     def _replay_preimport(self, entries, sid, checks, artifact_paths):
         """Replay buffered pre-import evidence under the JUST-declared run.
 
-        Mirrors the live post_tool_call semantics per entry (one marker per
-        leg, no validation — the backend drops unknown check ids):
+        Replays the two marker legs that mirror live post_tool_call
+        (check-hit + mark-phase); the live iteration_marker leg is NOT
+        replayed — out of this blade's approved 3-leg scope (a follow-up
+        ruling, not a defect). No validation — the backend drops unknown
+        check ids:
           leg 1: ok-status entry whose command string hits a bound check's
                  match tokens -> stage_marker{gate, check id} (break after
                  the first hit, like live);
           leg 2: `argus mark-phase <id>` command form -> stage_marker.
-        ``artifact_paths`` is reserved for Task 4 (leg 3). Emitted events
+        ``artifact_paths`` drives leg 3 (below). Emitted events
         carry occurred_at = the buffered observation time (honest timeline);
         seq is assigned here (arrival order). Called under map_hook's lock —
         never re-acquires. The CALLER pops the buffer and owns fail-open.
