@@ -32,3 +32,18 @@ def test_skill_carries_the_retroactive_law():
     skill = SKILL.read_text()
     assert "Phases completed before import" in skill
     assert "retroactive" in skill.lower()
+
+
+def test_inner_profile_trigger_is_shape_based_not_desire_based():
+    """The main-agent forge trigger and the worker-law trigger must be the
+    SAME shape-based criterion (sub-flow workers only) -- one trigger, not
+    two. Desire-based wording ("only when the client wants") must not
+    survive: a worker with a single action gets no inner profile."""
+    plugin = _section_text()
+    run_laws = (ROOT / "skills" / "argus-profile-forge" / "RUN-LAWS.md").read_text()
+    # shape-based criterion present on BOTH surfaces (whitespace-normalized:
+    # both surfaces line-wrap the phrase, so collapse runs of whitespace)
+    for surface in (plugin, run_laws):
+        assert "sequence of ordered steps" in " ".join(surface.split()), surface[:80]
+    # desire-based trigger gone from the worker law
+    assert "only when the client wants" not in " ".join(run_laws.split()).lower()

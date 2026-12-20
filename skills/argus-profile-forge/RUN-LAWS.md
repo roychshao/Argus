@@ -29,9 +29,16 @@ import is the run's door. This is the main agent's contract:
 A worker (subagent) NEVER mints a run. Its import binds an inner profile to the
 worker — that is the whole of it:
 
-- **Inner profile is optional.** Import an inner profile ONLY when the client
-  wants that worker's own workflow recorded and visualized. Without it, the
-  worker gets a plain summary, never a fake workflow.
+- **Inner profile is optional — forge it for genuine sub-flows.** The main
+  agent forges an inner profile (a standard Profile TOML, same schema) for a
+  worker ONLY when that worker's task is a sequence of ordered steps (≥2
+  stages — a genuine sub-flow). Single-action workers get none. The main
+  agent writes it into `${ARGUS_DATA:-$HOME/.argus}/profiles/` (where
+  `_declared_profiles()` resolves it), validates it with
+  `argus validate-profile <f>`, and names its ABSOLUTE path in the worker's
+  dispatch context; the worker runs `argus import-profile <absolute-path>`
+  at work start. Without it, the worker gets a plain summary, never a fake
+  workflow.
 
 - **First-wins binding.** A worker binds at most one inner profile. The first
   import stands; a second import by the same worker does not replace it (the
