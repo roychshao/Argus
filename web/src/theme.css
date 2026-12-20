@@ -1461,7 +1461,8 @@ body {
   }
   .rd-event-head > .font-mono { color: var(--color-ink); }
   /* v0.0.16+ T2 (Roy 12/17 final): NO kind-family rails — raw events stay raw,
-   * no visual interpretation layer. Roy: 「不要有色軌好了，raw event就不需要我們多做解讀」 */
+   * no visual interpretation layer. Roy: drop the color rails — raw events need
+   * no extra interpretation from us. */
 
   /* ---- v0.0.8.1 T2 — SDD EVIDENCE tier chips (APPEND-ONLY) ----------
    * Rail-node chip band + drawer tier chips. The SHAPE (solid anchor /

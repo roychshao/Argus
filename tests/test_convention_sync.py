@@ -1,4 +1,4 @@
-"""A↔C drift pin (Roy ruling: 組件 C refactors together with 組件 A).
+"""A↔C drift pin (Roy ruling: component C refactors together with component A).
 
 Lexical pin only: the command spellings the convention depends on must
 exist on BOTH sides — the plugin's system-prompt section and the
