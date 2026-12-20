@@ -3,6 +3,32 @@
 All versions ship as annotated tags on the branch history (pushed to
 `roychshao/Argus`).
 
+## v0.0.17 — Marker reliability: pre-import evidence replay + retroactive mark law — 2026-12-19
+
+- **Pre-import replay buffer (collector)**: while a session has no declared
+  run, the collector buffers tool-call evidence in MEMORY (per-session,
+  bounded) and replays it at the moment `argus import-profile` declares the
+  run. Three marker legs mirror live `post_tool_call`: check-hit (command
+  string hits a bound check's match tokens -> `stage_marker`),
+  `argus mark-phase <id>` -> `stage_marker`, and `argus mark-iteration <id>`
+  -> `iteration_marker` (fix-loop replay — Roy ruling 12/19). Plus artifact
+  declaration replay (a buffered write/patch whose path verbatim-matches a
+  declared workflow artifact -> `tool_call` + declaration). Honest timeline:
+  replayed events carry `occurred_at` = the buffered observation time.
+  Fail-open: a replay defect never takes down the declaration events. The
+  buffer is memory-only — the iron law (no run, nothing stored) is untouched.
+- **Retroactive-mark law (progress-mark skill)**: new "Phases completed before
+  import" section — when a phase finished before the import, the agent emits
+  `argus mark-phase <check-id>` for each check that phase depended on right
+  after importing; retroactive marks are sanctioned emissions.
+- **A<->C drift pin**: a drift test pins the progress-mark skill's command
+  grammar to the collector's regex so the two faces cannot silently diverge.
+- **e2e honesty fix**: the honesty guard now checks the real path-form marker
+  (the emitted command form, not a prose mention).
+- **Verification**: collector suite 89 passed; backend contract/unit suite
+  green; live e2e verified (an agent that declared its run before writing any
+  code — 4/4 markers flowed, zero drops, zero errors).
+
 ## v0.0.16 — Live feed + raw events beautification + empty-card suppression + Windows install support + collector config/observability — 2026-12-18
 
 - **F1: raw events live feed (append-only + cap + resync)**: SSE invalidation
