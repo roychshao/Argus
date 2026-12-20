@@ -184,7 +184,7 @@ def assert_ground_truth(run: dict) -> dict:
 
     # A4 (CORE — agent correctness): EVERY phase DONE. A phase is "done" iff
     # its declared done_when is satisfied by the run's OWN evidence (the agent's
-    # mark-phase gate markers). This is the exact 1/7 assertion: under-marking
+    # mark-gate gate markers). This is the exact 1/7 assertion: under-marking
     # => fewer than total done => FAIL.
     steps = detail.get("steps") or {}
     phases = steps.get("phases") or []

@@ -239,7 +239,7 @@ def worker_phase_facts(events, node_rows) -> list[dict] | None:
       marker naming the phase directly);
     * the name is a check id some node's ``done_when`` references
       (``check:<id>`` — the live collector's carrier: a worker's
-      ``argus mark-phase`` convention command mints a gate marker).
+      ``argus mark-gate`` convention command mints a gate marker).
 
     Pure: no I/O, no store access (the module's purity laws ride —
     stdlib-only, zero argus imports). A main-stream marker (no

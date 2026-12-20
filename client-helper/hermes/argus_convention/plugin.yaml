@@ -12,7 +12,7 @@ manifest_version: 2
 api_version: 1
 description: >-
   Argus client-helper (Hermes-only): registers the always-on marking
-  convention as a cache-safe system prompt section so the mark-phase /
+  convention as a cache-safe system prompt section so the mark-gate /
   mark-iteration convention is present EVERY session — not only when a
   skill happens to trigger. Stdlib-only; opt-in; no hooks.
 license: MIT

@@ -185,12 +185,12 @@ def import_profile_file(path, *, data_dir=None) -> Path:
 # ------------------------------------------------------------------- CLI ----
 
 def _mark_noop(verb: str, rest: list) -> int:
-    """``mark-phase`` / ``mark-iteration`` — the no-op convention emitters
+    """``mark-gate`` / ``mark-iteration`` — the no-op convention emitters
     (12/16 review Fix B).
 
     The collector observes the COMMAND STRING (the ``argus <verb> <check-id>``
     form) off the tool-call hook and mints the marker from it; the binary
-    itself has NOTHING to do. This subcommand exists so ``argus mark-phase
+    itself has NOTHING to do. This subcommand exists so ``argus mark-gate
     <id>`` exits 0 cleanly instead of argparse erroring "unrecognized
     arguments" — that error made a live-test agent believe marking was broken
     and improvise ``|| true; echo`` workarounds (and then skip the rest).
@@ -247,9 +247,10 @@ def main(argv=None) -> int:
       ``$ARGUS_DATA/profiles/<id>.toml`` (this DECLARES A RUN; §5.3).
     - ``validate-profile <file>`` — load + validate, store NOTHING, mint NO
       run (the dry-run for agent-side iteration; review F2).
-    - ``mark-phase <check-id>`` / ``mark-iteration <check-id>`` — no-op
-      convention emitters; the collector observes the command string, the
-      binary exits 0 cleanly (review Fix B).
+    - ``mark-gate <check-id>`` / ``mark-stage <node-id>`` /
+      ``mark-iteration <check-id>`` — no-op convention emitters; the
+      collector observes the command string, the binary exits 0 cleanly
+      (review Fix B).
 
     Returns 0 on success, 1 on a refusal (malformed/invalid/missing) — the
     message rides stderr, nothing is stored on refusal.
@@ -265,7 +266,7 @@ def main(argv=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     # Review Fix B: the convention emitters are no-ops — dispatch them ahead
     # of the import path so they never reach the file argparse.
-    if argv and argv[0] in ("mark-phase", "mark-iteration"):
+    if argv and argv[0] in ("mark-gate", "mark-stage", "mark-iteration"):
         return _mark_noop(argv[0], argv[1:])
     # Review F2: the dry-run validator (no store, no run).
     if argv and argv[0] == "validate-profile":

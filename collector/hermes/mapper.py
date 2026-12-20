@@ -156,27 +156,46 @@ def _cd_target_before(command: str, import_pos: int):
         best = next((g for g in m.groups() if g is not None), None)
     return best
 
-# ---- Task 1 (progress-markers): the mark-phase convention command ----------
-# The client emits "argus mark-phase <check-id>" at each phase boundary (a
-# convention tool-call; the binary need NOT exist — the collector matches the
-# STRING, exactly like Task 3's _args_hit word-boundary semantics). The check
-# id is NOT validated against the bound profile's checks — the collector stays
-# dumb; the backend drops unknowns.
+# ---- the mark-gate convention command (check-completion evidence) ----------
+# The client emits "argus mark-gate <check-id>" when a gate/check has PASSED
+# (a convention tool-call; the binary need NOT exist — the collector matches
+# the STRING, exactly like Task 3's _args_hit word-boundary semantics). The
+# check id is NOT validated against the bound profile's checks — the collector
+# stays dumb; the backend drops unknowns.
 # 12/16 live-test fix (Roy ruling): the grammar requires the literal
-# `argus mark-phase <id>` COMMAND form — a bare "mark-phase <word>" is NOT
+# `argus mark-gate <id>` COMMAND form — a bare "mark-gate <word>" is NOT
 # enough. The loose form fired on prose inside command strings (a shell
-# comment "# no-op argus shim: mark-phase markers are ..." and an echo of
-# "mark-phase is collector-matched" each minted garbage stage_markers).
+# comment "# no-op argus shim: mark-gate markers are ..." and an echo of
+# "mark-gate is collector-matched" each minted garbage stage_markers).
 # Residual limit, accepted: prose that quotes the full command form is
 # indistinguishable from an invocation without full shell parsing — the
 # prefix narrows the false-positive space to that case only.
-_MARK_PHASE_RE = re.compile(r"\bargus\s+mark-phase\s+([a-z][a-z0-9-]{0,63})\b")
+# 12/20 rename (Roy ruling; see CHANGELOG). This verb emits stage_kind=
+# "gate" evidence resolving to a CHECK id (done_when overlay), so the honest
+# name is mark-gate; "phase" belonged to the stage-declaration semantic that
+# now lives in mark-stage below. Clean cut — no deprecated alias.
+_MARK_GATE_RE = re.compile(r"\bargus\s+mark-gate\s+([a-z][a-z0-9-]{0,63})\b")
+
+# ---- the mark-stage convention command (stage declaration) -----------------
+# The client emits "argus mark-stage <node-id>" when a worker STARTS work on a
+# declared workflow node. Emits a stage_marker with stage_kind="plan_task" —
+# the ONE stage_kind tasks.py treats as a stated task — so the node lights up
+# as a stated phase on the tasks face, and when the emitter is a subagent (a
+# child session; _event then stamps trace.worker_id) a worker chip lands on
+# the declared node. The node id is NOT validated here — the projection drops
+# unknowns (iron law).
+# 12/20 (Roy ruling): stage declaration (plan_task) is a distinct semantic from
+# check completion (gate, mark-gate) and from fix-loop attempts (iteration,
+# mark-iteration); the three no longer share one verb. Subagents emit this at
+# work start; the main agent names the node id in the dispatch context.
+# Same literal `argus mark-stage <id>` COMMAND-form requirement as mark-gate.
+_MARK_STAGE_RE = re.compile(r"\bargus\s+mark-stage\s+([a-z][a-z0-9-]{0,63})\b")
 
 # ---- Task 1b (fix-loop tracking): the mark-iteration convention command ----
 # The client emits "argus mark-iteration <check-id>" after each FAILED test run
 # during a fix loop, to track how many iterations have been attempted. The
 # backend can use these to count fix loop attempts per check.
-# 12/16 live-test fix: same `argus` command-form requirement as mark-phase.
+# 12/16 live-test fix: same `argus` command-form requirement as mark-gate.
 _MARK_ITERATION_RE = re.compile(r"\bargus\s+mark-iteration\s+([a-z][a-z0-9-]{0,63})\b")
 
 # ---- caps (mirrored from the deleted normalizers/hermes.py) ---------------
@@ -706,12 +725,12 @@ class CollectorMapper:
         """Replay buffered pre-import evidence under the JUST-declared run.
 
         Replays the marker legs that mirror live post_tool_call
-        (check-hit + mark-phase + mark-iteration) plus the declaration
+        (check-hit + mark-gate + mark-iteration) plus the declaration
         leg. No validation — the backend drops unknown check ids:
           leg 1: ok-status entry whose command string hits a bound check's
                  match tokens -> stage_marker{gate, check id} (break after
                  the first hit, like live);
-          leg 2: `argus mark-phase <id>` command form -> stage_marker.
+          leg 2: `argus mark-gate <id>` command form -> stage_marker.
           leg 3: `argus mark-iteration <id>` command form ->
                  iteration_marker{check_id} (fix-loop replay — Roy ruling
                  12/19: pre-import fix-loop evidence must NOT be dropped).
@@ -731,7 +750,7 @@ class CollectorMapper:
                                      "stage_name": check["id"]},
                             occurred_at=e["t"]))
                         break
-            m = _MARK_PHASE_RE.search(e["cmd"] or "")
+            m = _MARK_GATE_RE.search(e["cmd"] or "")
             if m is not None:
                 out.append(self._event(
                     "stage_marker", "post_tool_call", sid, e["mirror"],
@@ -809,15 +828,15 @@ class CollectorMapper:
                         if marker is not None:
                             out.append(marker)
                         break  # Only one marker per tool call
-                # Task 1 (progress-markers): the mark-phase convention command
-                # — the `argus mark-phase <check-id>` command form inside the
-                # args string (12/16 fix: prose/comment mentions without the
-                # command form no longer match), with the host's typed status
-                # "ok" — emits the SAME stage_marker
-                # shape (frozen wire: kind gate, name = the check id). The id
-                # is NOT validated against _run_checks (backend drops unknowns);
-                # an undeclared run drops via _event (iron law), as Task 3.
-                m = _MARK_PHASE_RE.search(args)
+                # the mark-gate convention command — the `argus mark-gate
+                # <check-id>` command form inside the args string (12/16 fix:
+                # prose/comment mentions without the command form no longer
+                # match), with the host's typed status "ok" — emits the SAME
+                # stage_marker shape (frozen wire: kind gate, name = the check
+                # id). The id is NOT validated against _run_checks (backend
+                # drops unknowns); an undeclared run drops via _event (iron
+                # law), as Task 3.
+                m = _MARK_GATE_RE.search(args)
                 if m is not None:
                     marker = self._event(
                         "stage_marker", "post_tool_call", sid, kw,
@@ -836,6 +855,22 @@ class CollectorMapper:
                         payload={"check_id": m_iter.group(1)})
                     if iter_marker is not None:
                         out.append(iter_marker)
+                # the mark-stage convention command (stage declaration) — the
+                # `argus mark-stage <node-id>` command form. Emits a plan_task
+                # stage_marker (the tasks-projection lane, tasks.py) so the
+                # declared node lights up as a stated phase; when the emitter
+                # is a subagent the child-session stamp makes _event carry
+                # worker_id, so a worker chip lands on the node. 12/20 (Roy
+                # ruling): distinct semantic from mark-gate (check completion)
+                # — subagents emit this at work start.
+                m_stage = _MARK_STAGE_RE.search(args)
+                if m_stage is not None:
+                    stage_marker = self._event(
+                        "stage_marker", "post_tool_call", sid, kw,
+                        payload={"stage_kind": "plan_task",
+                                 "stage_name": m_stage.group(1)})
+                    if stage_marker is not None:
+                        out.append(stage_marker)
         return out
 
     # ------------------------------------------------------ subagent face

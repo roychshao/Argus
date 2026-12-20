@@ -241,7 +241,7 @@ most common (and most silent) install mistake:
   task's workflow into an Argus **profile** (TOML) and imports it on the
   observer side. Used **once per run**.
 - [`argus-progress-mark`](skills/argus-progress-mark/) — at each phase boundary
-  of an Argus-bound run, emits `argus mark-phase <check-id>` to advance the
+  of an Argus-bound run, emits `argus mark-gate <check-id>` to advance the
   progress bar. Used **once per phase**.
 
 > [!NOTE]

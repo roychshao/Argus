@@ -125,7 +125,7 @@ def test_replays_match_hit_and_string(tmp_path):
     m0 = _fresh()
     _start(m0)
     _ok_post(m0, "pytest -q tests/")                      # anchor hit
-    _ok_post(m0, "argus mark-phase suite-green")          # explicit claim
+    _ok_post(m0, "argus mark-gate suite-green")          # explicit claim
     buffered_ts = {e["t"] for e in m0._prebuf["s"]}       # observation times
     out = m0.map_hook("pre_tool_call", session_id="s", tool_name="terminal",
                       args=f"argus import-profile {_write_profile(tmp_path)}")
@@ -167,10 +167,10 @@ def test_no_replay_into_second_run(tmp_path):
 
 def test_prose_quote_is_not_replayed(tmp_path):
     # Bug B law: write_file content is a PROSE field — the buffer never
-    # scans it, so a quoted mark-phase command cannot mint a marker.
+    # scans it, so a quoted mark-gate command cannot mint a marker.
     m = _fresh()
     _start(m)
-    _ok_post(m, '{"path": "notes.md", "content": "run argus mark-phase suite-green here"}',
+    _ok_post(m, '{"path": "notes.md", "content": "run argus mark-gate suite-green here"}',
              name="write_file")
     out = m.map_hook("pre_tool_call", session_id="s", tool_name="terminal",
                      args=f"argus import-profile {_write_profile(tmp_path)}")
@@ -181,7 +181,7 @@ def test_deferred_bind_replays_strings_only(tmp_path):
     m = _fresh()
     _start(m)
     _ok_post(m, "pytest -q")                        # anchor evidence
-    _ok_post(m, "argus mark-phase suite-green")     # string evidence
+    _ok_post(m, "argus mark-gate suite-green")     # string evidence
     missing = str(tmp_path / "no-such-profile.toml")
     out = m.map_hook("pre_tool_call", session_id="s", tool_name="terminal",
                      args=f"argus import-profile {missing}")

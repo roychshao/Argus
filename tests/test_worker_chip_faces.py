@@ -3,7 +3,7 @@
 THE GAP (found by the 12/17 live test): the subagent bridge chip on a
 workflow node needs the fact "worker W STATED phase P". The only live
 carrier the collector emits is a stage_marker (stage_kind "gate") with
-trace.worker_id — a worker's `argus mark-phase` convention command. The
+trace.worker_id — a worker's `argus mark-gate` convention command. The
 chip face used to read ONLY the tasks projection (plan_task markers),
 which live Hermes runs never produce (the demo corpus synthesizes them)
 — so in a live run NO node ever carried a chip and the worker's inner
@@ -24,7 +24,7 @@ THE FIX (additive, fact-gated, query-time pure):
     worker's gate markers). Absent when the inner profile declares no
     artifact path (the absence law rides) or the worker is unbound.
 
-Laws held: the client emits NO new signal (the mark-phase convention
+Laws held: the client emits NO new signal (the mark-gate convention
 command IS the client's sanctioned emission — this only reads it);
 nothing derived is stored; absence is never 0/empty; no wire kind
 changes (the frozen Event Protocol is untouched).

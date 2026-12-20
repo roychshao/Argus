@@ -63,7 +63,7 @@ When you add a `workflow.checks` row, decide how it will fire:
 ### Passive matching (anchorless vs anchored)
 
 - **Unanchored check** (no `match` field): never fires passively. Lights up only
-  if marked explicitly with `argus mark-phase <check-id>`. Use when the phase
+  if marked explicitly with `argus mark-gate <check-id>`. Use when the phase
   boundary has no unique command signature.
 
 - **Anchored check** (with `match` field): fires passively when a tool call
@@ -94,7 +94,7 @@ id = "suite-green"
 # no match field — unanchored
 statement = "The full test suite passes"
 ```
-Then mark explicitly: `argus mark-phase suite-green`.
+Then mark explicitly: `argus mark-gate suite-green`.
 
 ### Decision tree
 

@@ -22,7 +22,7 @@ def _section_text():
 def test_section_and_skill_share_command_spelling():
     t = _section_text()
     skill = SKILL.read_text()
-    for needle in ("argus mark-phase <check-id>",
+    for needle in ("argus mark-gate <check-id>",
                    "argus mark-iteration <check-id>"):
         assert needle in t, f"section missing {needle!r}"
         assert needle in skill, f"skill missing {needle!r} (drift!)"

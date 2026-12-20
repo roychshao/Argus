@@ -43,7 +43,7 @@ worker — that is the whole of it:
 
 - **Mark the parent's named check on completion.** When the parent's delegate
   prompt names one of the parent's own checks for the delegated work (e.g.
-  "when feature B is complete, run `argus mark-phase <parent-check>`"), the
+  "when feature B is complete, run `argus mark-gate <parent-check>`"), the
   worker marks that check when — and only when — the work is truly done. That
   marker carries the worker's identity, and it is how the run records that
   THIS worker executed that phase (the chip on the parent's workflow node).

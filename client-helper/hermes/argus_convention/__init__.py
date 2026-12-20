@@ -19,13 +19,17 @@ Argus convention (this client runs Argus):
 1. START: before writing code, forge a TOML profile, then run
    `argus validate-profile <f>` and `argus import-profile <absolute-path>`
    (skill: argus-profile-forge).
-2. BOUNDARY: at each phase boundary, for every check the finished node's
-   done_when rests on, run `argus mark-phase <check-id>` as a real terminal
+2. STAGE: work happens on declared nodes. When you (or a subagent you
+   dispatch) start work on a node, run `argus mark-stage <node-id>` — exact
+   spelling. Main agent: name each dispatched subagent's node id in its
+   dispatch context. This lights the node + lands a worker chip on the DAG.
+3. BOUNDARY: at each phase boundary, for every check the finished node's
+   done_when rests on, run `argus mark-gate <check-id>` as a real terminal
    tool call — exact spelling, one per check (skill: argus-progress-mark).
-3. ENDS: the FIRST and LAST nodes count as much as the middle ones — at
-   workflow end, mark the last node's checks. In a fix loop never mark-phase
+4. ENDS: the FIRST and LAST nodes count as much as the middle ones — at
+   workflow end, mark the last node's checks. In a fix loop never mark-gate
    per failed iteration: use `argus mark-iteration <check-id>` after each
-   failed run; mark-phase only when you witness the boundary.
+   failed run; mark-gate only when you witness the boundary.
 Details & check-id syntax: the argus-progress-mark / argus-profile-forge skills.
 """
 

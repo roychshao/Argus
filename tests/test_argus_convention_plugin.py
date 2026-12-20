@@ -47,7 +47,7 @@ def test_register_calls_contract_api():
 
 def test_convention_text_carries_action_rules():
     t = _load().CONVENTION_TEXT
-    for needle in ("argus mark-phase <check-id>",
+    for needle in ("argus mark-gate <check-id>",
                    "argus mark-iteration <check-id>",
                    "argus validate-profile", "argus import-profile",
                    "FIRST and LAST",

@@ -348,15 +348,15 @@ def test_main_success_and_refusal_codes(tmp_path, capsys):
     assert (data / "profiles" / "k3-probe.toml").is_file()
 
 
-# ============================== 12/16 review Fix B: mark-phase/mark-iteration ==
+# ============================== 12/16 review Fix B: mark-gate/mark-iteration ==
 # The convention emitters are NO-OPs: the collector observes the command
-# string off the tool-call hook; the binary exists so `argus mark-phase <id>`
+# string off the tool-call hook; the binary exists so `argus mark-gate <id>`
 # exits 0 cleanly instead of argparse erroring "unrecognized arguments" (that
 # error made a live-test agent improvise workarounds and then skip marking).
 # Nothing is stored, no run is minted, no event is emitted by the binary.
 
-def test_mark_phase_is_a_clean_noop(capsys):
-    assert PF.main(["mark-phase", "suite-green"]) == 0
+def test_mark_gate_is_a_clean_noop(capsys):
+    assert PF.main(["mark-gate", "suite-green"]) == 0
     out = capsys.readouterr().out
     assert "suite-green" in out
     assert "convention command" in out
@@ -369,8 +369,8 @@ def test_mark_iteration_is_a_clean_noop(capsys):
     assert "convention command" in out
 
 
-def test_mark_phase_without_check_id_is_a_usage_error(capsys):
-    assert PF.main(["mark-phase"]) == 1
+def test_mark_gate_without_check_id_is_a_usage_error(capsys):
+    assert PF.main(["mark-gate"]) == 1
     assert "check-id" in capsys.readouterr().err
 
 
