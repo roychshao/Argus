@@ -22,7 +22,11 @@ Argus convention (this client runs Argus):
 2. STAGE: work happens on declared nodes. When you (or a subagent you
    dispatch) start work on a node, run `argus mark-stage <node-id>` — exact
    spelling. Main agent: name each dispatched subagent's node id in its
-   dispatch context. This lights the node + lands a worker chip on the DAG.
+   dispatch context. If a dispatched subagent's task is itself a sequence of
+   ordered steps, forge an inner profile (standard TOML) into the profiles
+   dir, validate it, and name its absolute path in that dispatch context —
+   the worker imports it at start. Single-action workers: skip. This lights
+   the node + lands a worker chip on the DAG.
 3. BOUNDARY: at each phase boundary, for every check the finished node's
    done_when rests on, run `argus mark-gate <check-id>` as a real terminal
    tool call — exact spelling, one per check (skill: argus-progress-mark).

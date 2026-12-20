@@ -51,9 +51,11 @@ def test_convention_text_carries_action_rules():
                    "argus mark-iteration <check-id>",
                    "argus validate-profile", "argus import-profile",
                    "FIRST and LAST",
-                   "argus-progress-mark", "argus-profile-forge"):
+                   "argus-progress-mark", "argus-profile-forge",
+                   "inner profile"):                      # inner-profile clause marker
         assert needle in t, needle
     assert len(t) <= 4000  # host section cap
+    assert len(t) <= _load().MAX_CHARS  # self-cap: the clause must fit the section budget
 
 
 def test_manifest_shape():
