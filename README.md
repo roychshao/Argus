@@ -4,6 +4,10 @@
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Version](https://img.shields.io/badge/version-0.0.18-green.svg)](CHANGELOG.md)
 
+![Argus run detail — a superpowers SDD delivery workflow captured mid-run: the Build phase is running with a worker's nested inner workflow DAG (Scaffold → Tests → Implement → Polish) expanded inline; Verify and Review have not started](assets/inner-workflow-dag.png)
+
+*Sample run, still in progress — Spec and Plan are complete and the Build phase is **running** a worker through its own inner SDD workflow (Argus expands the nested DAG inline). Note the Running header chip, the rework ×2 badge on Build, and the partway progress bars.*
+
 Local-first, agent-agnostic observability for AI agent runs: a standalone
 ingest/query/SSE backend plus a datasource-driven dashboard. Argus replays
 **how agents did their work** — runs, stages, workers, artifacts — through a
