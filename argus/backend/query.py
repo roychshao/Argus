@@ -64,12 +64,14 @@ TOKEN_COST_ABSENT_REASON = "Source provided no token or cost data."
 #: CONTRACT_VERSION names the CONTRACT SERVED (capabilities negotiation
 #: key); InstanceInfo.version is the PRODUCT RELEASE label.
 CONTRACT_VERSION = "0.0.3"
-#: 12/19 release-label bump to v0.0.17 (Roy approved): the marker-reliability
-#: blade (pre-import evidence replay buffer + fix-loop iteration replay +
-#: retroactive-mark law) rides this label. Prior provenance: 12/18 v0.0.16 —
-#: runtime wire face matched the v0.0.16 tag; 12/12 full-cut (knife 2+3) —
-#: the old-direction read model was CUT and the wire narrowed.
-RELEASE_VERSION = "0.0.17"
+#: 12/20 release-label bump to v0.0.18 (Roy approved): the mark-stage blade
+#: (stage-declaration verb + clean three-verb marking taxonomy: mark-stage /
+#: mark-gate / mark-iteration) and the inner-profile client-wiring blade (a
+#: sub-flow worker forges an inner profile -> nested DAG) ride this label.
+#: Prior provenance: 12/19 v0.0.17 — marker-reliability blade (pre-import
+#: evidence replay + retroactive-mark law); 12/18 v0.0.16 — runtime wire face
+#: matched the v0.0.16 tag.
+RELEASE_VERSION = "0.0.18"
 
 #: storage-policy §5 projection table (verbatim rows; off-table values ->
 #: 'unknown' — never 'done', iron law 1).
