@@ -3,6 +3,39 @@
 All versions ship as annotated tags on the branch history (pushed to
 `roychshao/Argus`).
 
+## v0.0.18 — Marking taxonomy + inner-profile client-wiring — 2026-12-20
+
+- **Marking taxonomy: mark-stage / mark-gate / mark-iteration (clean cut)**:
+  the progress vocabulary is now three distinct verbs (Roy ruling 12/20, 乙).
+  `mark-stage <node-id>` — a worker STARTS a declared node (the worker chip +
+  `plan_task` marker); the new stage-declaration verb. `mark-gate <check-id>`
+  — a check PASSED at a boundary (renamed from `mark-phase`; clean cut, no
+  deprecated alias). `mark-iteration <id>` — a fix-loop attempt (unchanged).
+  The collector emits `mark-stage` from child sessions (`trace.worker_id`
+  stamped); the convention STAGE step + `argus-progress-mark` skill teach it;
+  the backend `_mark_noop` accepts all three. Backend tasks projection,
+  frontend, wire contract: zero changes.
+- **Inner-profile client-wiring (nested sub-workflow DAG)**: a main agent that
+  dispatches a worker whose task is a SEQUENCE of ordered steps (≥2 stages)
+  forges an inner profile (standard TOML) for that worker, validates it, and
+  names its absolute path in the dispatch context; the worker imports it at
+  start (binds, never mints a new run). Single-action workers get none. The
+  run-detail dashboard renders a bound worker's inner profile as a nested face
+  (DAG / strip / rail — the same projector as the run-level workflow) inside its
+  phase expansion; an unbound worker shows a plain summary (absence law — never
+  a fabricated workflow). Client-side only: a convention clause + RUN-LAWS
+  shape-based trigger; the backend chain (profile_bound + worker_id → inner_meta)
+  already shipped.
+- **Collector plugin 0.0.13.0**: the mark-stage blade changed the collector's
+  marking grammar (`mapper.py`) — `plugin.yaml` bumped minor, and the demo-home
+  collector was re-synced (diff-verified identical) so the e2e exercises the
+  shipping code, not a stale pre-mark-stage build.
+- **Chore**: explanatory CJK removed from comments across the tree (zero-CJK
+  rule for tracked code/docs); test bodies and fixture data keep their CJK.
+- **Verification**: backend suite 703 passed, 4 skipped (incl. the relational
+  release-label trio pin); frontend vitest 544 passed / `tsc --noEmit` clean /
+  production build green; demo-home collector diff-identical to the repo.
+
 ## v0.0.17 — Marker reliability: pre-import evidence replay + retroactive mark law — 2026-12-19
 
 - **Pre-import replay buffer (collector)**: while a session has no declared
