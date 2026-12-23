@@ -48,6 +48,14 @@ _RETRY_STATUSES = frozenset({0, 408, 429})
 #: are dropped and counted (status().dropped), so the loss is observable.
 _QUEUE_MAX = 10_000
 
+#: v0.0.19 Task 2 — the observations HOLD queue caps: 500 entries OR
+#: ~64 MB summed content bytes, WHICHEVER HITS FIRST. Overflow drops the
+#: OLDEST (one log line + the _dropped_obs counter — fail-open).
+#: Module-level so tests can monkeypatch them (same convention as the
+#: mapper's _PREBUF_SESSIONS_MAX).
+_OBS_MAX_ENTRIES = 500
+_OBS_MAX_BYTES = 64 * 1024 * 1024
+
 
 class Collector:
     """In-memory queue + fail-open handle + background push pump."""
@@ -63,6 +71,14 @@ class Collector:
         self._fail_streak = 0
         self._dropped = 0
         self._posted = 0
+        # v0.0.19 Task 2: the observations hold queue — bounded (caps
+        # above), HOLD-UNTIL-CONFIRMED: an observation leaves it ONLY on
+        # a 2xx confirmation (a transport failure re-queues it with its
+        # event). Mutated only on the pump thread (absorb/retire); the
+        # lock guards the cross-thread readers (status).
+        self._observations = deque()
+        self._obs_bytes = 0     # summed content bytes (byte-cap currency)
+        self._dropped_obs = 0   # overflow drops (observable loss counter)
 
     # ------------------------------------------------------ host surface
     def handle(self, hook, **kwargs):
@@ -90,10 +106,23 @@ class Collector:
         200 -> events leave the buffer. 413 on a multi-event chunk -> split
         and retry the halves. Retryable (0/408/429/5xx) -> re-queue (front,
         order-preserving) + arm the backoff. Other 4xx -> drop + warn (a
-        non-retryable schema/policy refusal is not re-sent)."""
+        non-retryable schema/policy refusal is not re-sent).
+
+        v0.0.19 Task 2: the capture observations ride the POST body under
+        the additive ``artifact_observations`` key — ONLY entries whose
+        event_id rides the chunk (the decls rule; door strictness).
+        HOLD-UNTIL-CONFIRMED: observations leave the bounded queue ONLY
+        on a 2xx confirmation; a transport failure re-queues them with
+        their event (Roy rejected best-effort loss — the transcript net
+        is impossible for captured content). Unlike the declarations
+        (drained fresh per pump, lost on re-queue), the held observations
+        survive the retry."""
         with self._lock:
             events = list(self._pending)
             self._pending.clear()
+        # Task 2: the mapper's buffered observations move into the bounded
+        # hold queue FIRST (overflow -> drop-oldest + ONE log line).
+        self._absorb_observations()
         if not events:
             return {"posted": 0, "failed": False, "dropped": 0}
         # Task 6 (live arm): the mapper's buffered artifact declarations
@@ -107,16 +136,21 @@ class Collector:
         retry_buf = []
         posted = 0
         for chunk in self._chunks(events):
-            status, _body = self._post(chunk, decls)
+            ride = self._ride_observations(chunk)
+            status, _body = self._post(chunk, decls, ride)
             if status == 200:
                 posted += len(chunk)
                 self._fail_streak = 0
+                # CONFIRMED -> the riding observations leave the queue
+                self._retire_observations(ride)
             elif status == 413 and len(chunk) > 1:
                 mid = len(chunk) // 2
                 for sub in (chunk[:mid], chunk[mid:]):
-                    s, _ = self._post(sub, decls)
+                    sub_ride = self._ride_observations(sub)
+                    s, _ = self._post(sub, decls, sub_ride)
                     if s == 200:
                         posted += len(sub)
+                        self._retire_observations(sub_ride)
                     else:
                         retry_buf.extend(sub)
             elif status in _RETRY_STATUSES or status >= 500:
@@ -140,6 +174,92 @@ class Collector:
                     self._dropped += (before + len(retry_buf)) - after
         self._posted += posted
         return {"posted": posted, "failed": bool(retry_buf), "dropped": self._dropped}
+
+    # ------------------------------------------------- observations queue
+    def _absorb_observations(self):
+        """Move the mapper's buffered observations into the bounded
+        hold-queue (overflow -> drop-oldest + ONE log line + counter).
+        Guarded fail-open: an ADDITIVE-channel defect must never take the
+        shipped events channel down (the pump's whole point)."""
+        try:
+            drained = self.mapper.observations_drain()
+        except Exception as exc:
+            try:
+                _logger.warning(
+                    "argus-collector: observations drain failed fail-open "
+                    "(%s)", type(exc).__name__)
+            except Exception:
+                pass
+            return
+        for obs in drained:
+            self._add_observation(obs)
+
+    def _add_observation(self, obs):
+        """Bounded append into the hold queue. Cap: _OBS_MAX_ENTRIES
+        entries OR _OBS_MAX_BYTES summed content bytes, WHICHEVER HITS
+        FIRST. Overflow -> drop the OLDEST + ONE log line + the
+        _dropped_obs counter (fail-open — the host sees nothing)."""
+        if not isinstance(obs, dict):
+            return  # honest: a non-dict observation is not appendable
+        with self._lock:
+            self._obs_bytes += self._obs_content_bytes(obs)
+            # A single entry can never exceed the byte cap alone (the
+            # capture model caps each content side at 256 KB), but the
+            # `self._observations` guard keeps the loop terminating for
+            # ANY future shape.
+            while self._observations and (
+                    len(self._observations) >= _OBS_MAX_ENTRIES
+                    or self._obs_bytes > _OBS_MAX_BYTES):
+                old = self._observations.popleft()
+                self._obs_bytes -= self._obs_content_bytes(old)
+                self._dropped_obs += 1
+                try:
+                    _logger.warning(
+                        "argus-collector: observations hold-queue overflow "
+                        "(cap %d entries / %d content bytes) — dropped the "
+                        "oldest observation (%d dropped so far)",
+                        _OBS_MAX_ENTRIES, _OBS_MAX_BYTES, self._dropped_obs)
+                except Exception:
+                    pass
+            self._observations.append(obs)
+
+    def _ride_observations(self, chunk):
+        """The held observations whose event_id rides THIS chunk — the
+        decls rule (door strictness: an observation must name an event
+        in the batch, or the WHOLE batch 400s)."""
+        ids = {e.get("event_id") for e in chunk if isinstance(e, dict)}
+        if not ids:
+            return []
+        with self._lock:
+            return [o for o in self._observations
+                    if isinstance(o, dict) and o.get("event_id") in ids]
+
+    def _retire_observations(self, obs_list):
+        """Retire 2xx-CONFIRMED observations from the hold queue — they
+        leave it ONLY on confirmation (hold-until-confirmed; a transport
+        failure re-queues them with their event). Identity-based: two
+        equal-but-distinct observations are distinct entries."""
+        if not obs_list:
+            return
+        gone = {id(o) for o in obs_list}
+        with self._lock:
+            kept = [o for o in self._observations if id(o) not in gone]
+            # recompute the byte counter from the kept set (self-
+            # correcting — no drift)
+            self._obs_bytes = sum(self._obs_content_bytes(o) for o in kept)
+            self._observations = deque(kept)
+
+    @staticmethod
+    def _obs_content_bytes(obs) -> int:
+        """The observation's summed CONTENT bytes (original + final) —
+        the byte-cap currency. surrogateescape round-trips what the
+        capture model produced (lone surrogates included)."""
+        total = 0
+        for key in ("original", "final"):
+            val = obs.get(key)
+            if isinstance(val, str):
+                total += len(val.encode("utf-8", errors="surrogateescape"))
+        return total
 
     def _chunks(self, batch):
         """Split at <=batch_max_events and <=batch_max_bytes (door caps)."""
@@ -166,9 +286,10 @@ class Collector:
     def status(self):
         return {"pending": len(self._pending), "posted": self._posted,
                 "dropped": self._dropped, "fail_streak": self._fail_streak,
-                "dropped_no_run": self.mapper.dropped_no_run}
+                "dropped_no_run": self.mapper.dropped_no_run,
+                "dropped_obs": self._dropped_obs}
 
-    def _post(self, events, decls=()):
+    def _post(self, events, decls=(), obs=()):
         body_obj = {"events": events, "origin": "live"}
         # Task 6: the additive optional key — ABSENT when nothing
         # declares (request-side absence law; the body shape stays
@@ -179,6 +300,14 @@ class Collector:
         ride = [d for d in decls if d.get("event_id") in ids]
         if ride:
             body_obj["artifact_declarations"] = ride
+        # v0.0.19 Task 2: the ADDITIVE observations key — ABSENT when
+        # nothing rides (request-side absence law; the body shape stays
+        # {events, origin}). Only observations whose event_id is IN this
+        # chunk ride (door strictness — same rule as the declarations).
+        ride_obs = [o for o in obs
+                    if isinstance(o, dict) and o.get("event_id") in ids]
+        if ride_obs:
+            body_obj["artifact_observations"] = ride_obs
         body = json.dumps(body_obj).encode("utf-8")
         req = urllib.request.Request(
             f"{self.base_url}/ingest", data=body, method="POST",

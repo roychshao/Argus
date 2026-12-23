@@ -33,6 +33,7 @@ import tomllib
 from collections import deque
 from datetime import datetime, timezone
 
+from .artifact_capture import ArtifactCapture
 from .artifact_vocab import artifact_candidates
 from .u7 import new_event_id
 
@@ -353,6 +354,16 @@ class CollectorMapper:
         self._start_info: dict = {}  # session -> {title, model} cached at start
         self._decls: list = []       # Task 6: buffered {event_id, path}
         #   artifact declarations (drained by the pump onto the wire)
+        # v0.0.19 Task 2: the capture model (disk-read) + its ADDITIVE
+        # observations buffer — SEPARATE from _decls (the declarations
+        # pipeline is UNCHANGED, byte-identical items; observations ride
+        # their own wire key). _last_tc remembers the MINTED tool_call
+        # event per session: the observation's attach anchor (design §8 —
+        # an observation names the SAME tool_call event the declaration
+        # names; a dropped event leaves no anchor -> nothing buffered).
+        self._capture = ArtifactCapture(resolver=self._artifact_resolver)
+        self._observations: list = []
+        self._last_tc: dict = {}
         self._lock = threading.Lock()
         # observability: events dropped because the session has NO declared
         # run (the iron law). Counter + once-per-session warn set so an empty
@@ -410,6 +421,7 @@ class CollectorMapper:
     def _on_session_end(self, kw):
         sid = self._sid(kw)
         self._prebuf.pop(sid, None)  # buffer cleanup (bounded memory)
+        self._last_tc.pop(sid, None)  # capture anchor cleanup (same law)
         if self.is_child(sid):
             return []  # worker_status is the subagent_stop fact
         if self.run_id_for(sid) is None:
@@ -425,6 +437,7 @@ class CollectorMapper:
             self._parents.setdefault(str(new), str(old))
         if old:
             self._prebuf.pop(str(old), None)  # buffer cleanup
+            self._last_tc.pop(str(old), None)  # capture anchor cleanup
         return []
 
     # ---------------------------------------------------------- turn face
@@ -449,6 +462,14 @@ class CollectorMapper:
         args = _json_args(kw.get("args"))
         pid, checks, artifact_paths, matched, path, cd_dir = \
             self._profile_bound_from_args(args)
+        # v0.0.19 Task 2: the capture model's PRE face — record the
+        # pre-state (disk-read, capped) for every path this vocab tool
+        # declares (design §7; the resolver is the candidate chain).
+        # Called for EVERY tool call, declared or not: the pending map is
+        # the model's state; the WIRE gate (an observation must name a
+        # MINTED event) lives on the post face. Called under map_hook's
+        # lock — never re-acquires (same law as _buffer_decls).
+        self._capture.pre_tool_call(name, kw.get("args"), cd_dir)
         # F1 self-heal FIRST: a prior import in this session may have minted a
         # run but deferred its bind (the profile read failed then). Re-attempt
         # that read on every tool_call; once it succeeds, emit the profile_bound
@@ -479,6 +500,7 @@ class CollectorMapper:
                                       "args_excerpt": _excerpt(args, _ARGS_EXCERPT_LEN)
                                       if args else None})
             self._buffer_decls(name, kw.get("args"), tc)
+            self._remember_tc(sid, tc)
             out = [started, tc]
             if pid is not None:
                 out.append(self._event("profile_bound", "pre_tool_call", sid, kw,
@@ -526,6 +548,7 @@ class CollectorMapper:
                                     "args_excerpt": _excerpt(args, _ARGS_EXCERPT_LEN)
                                     if args else None})]
         self._buffer_decls(name, kw.get("args"), out[0])
+        self._remember_tc(sid, out[0])
         if pid is not None:
             out.append(self._event("profile_bound", "pre_tool_call", sid, kw,
                                    payload={"profile_id": pid}))
@@ -575,6 +598,19 @@ class CollectorMapper:
             self._decls.append({"event_id": event_id,
                                 "path": cand["path"]})
 
+    def _remember_tc(self, sid, tool_call_event):
+        """Remember the MINTED tool_call event as this session's attach
+        anchor for the capture observations (design §8: an observation's
+        event_id = the SAME minted tool_call event the declaration names —
+        the join is clean). A DROPPED event (no declared run) leaves NO
+        anchor: the post face then buffers NOTHING (door strictness — an
+        observation must name an event that exists, or the whole batch
+        400s). Same law as _buffer_decls' dropped-event gate."""
+        if tool_call_event is None:
+            self._last_tc.pop(sid, None)
+        else:
+            self._last_tc[sid] = tool_call_event["event_id"]
+
     def declarations_drain(self) -> list[dict]:
         """Pop the buffered declarations {event_id, path} — lock-protected
         like the seq counters (called from the pump thread; map_hook's
@@ -583,6 +619,18 @@ class CollectorMapper:
         with self._lock:
             out = self._decls
             self._decls = []
+            return out
+
+    def observations_drain(self) -> list[dict]:
+        """Pop the buffered capture observations — lock-protected like
+        the seq counters / declarations_drain (called from the pump
+        thread; map_hook's lock is NOT held here). Empty list = nothing
+        buffered (honest absence). The buffer is SEPARATE from ``_decls``:
+        the declarations pipeline is UNCHANGED (byte-identical items —
+        the scope law); observations ride their own additive wire key."""
+        with self._lock:
+            out = self._observations
+            self._observations = []
             return out
 
     def _profile_path_candidates(self, raw: str, cd_dir=None) -> list:
@@ -625,6 +673,31 @@ class CollectorMapper:
             if os.path.isfile(cand):
                 return cand
         return raw
+
+    def _artifact_resolver(self, raw: str, cd_dir=None):
+        """The ArtifactCapture resolver (design §7: reuse the candidate
+        chain ``_profile_path_candidates`` for all disk reads). The FIRST
+        EXISTING candidate wins. When nothing exists yet (the ADDED case —
+        the common write flow) the answer is the candidate the tool WILL
+        write: the first ABSOLUTE candidate (the raw arg itself when
+        absolute; the session-cwd join for a relative path — the agent's
+        workspace, where its tools write). A relative path with NO absolute
+        candidate anywhere is UNRESOLVABLE from the gateway (its cwd is
+        unrelated to the session) -> None, and the capture model skips the
+        path (honest absence — never a fabricated pre-state). This is the
+        ``str | None`` resolver contract the finalized Task 1 module
+        documents ("built on _profile_path_candidates: the first existing
+        candidate wins, None when unresolvable") — ``_profile_path_candidates``
+        itself returns a candidate LIST, so the injection is this wrapper,
+        not the raw chain method."""
+        cands = self._profile_path_candidates(raw, cd_dir)
+        for cand in cands:
+            if os.path.isfile(cand):
+                return cand
+        for cand in cands:
+            if os.path.isabs(cand):
+                return cand
+        return None
 
     def _read_profile(self, path: str, cd_dir=None):
         """Read the profile file at ``path`` (resolved via the candidate chain)
@@ -789,6 +862,17 @@ class CollectorMapper:
                             out.append(tc)
                             self._decls.append({"event_id": tc["event_id"],
                                                 "path": p})
+                            # v0.0.19 Task 2 (leg-4 capture): the replayed
+                            # write's content at REPLAY time, typed Added —
+                            # the pre-state was never observed (the work
+                            # happened before the run existed; design §7:
+                            # best effort, never a fabricated pre-state).
+                            # Same event_id as the declaration (the clean
+                            # join). The ADDITIVE buffer — the declaration
+                            # item itself is UNCHANGED.
+                            self._observations.append(
+                                self._capture.replay_added(p,
+                                                           tc["event_id"]))
         return out
 
     def _post_tool_call(self, kw):
@@ -871,6 +955,24 @@ class CollectorMapper:
                                  "stage_name": m_stage.group(1)})
                     if stage_marker is not None:
                         out.append(stage_marker)
+        # v0.0.19 Task 2: the capture model's POST face + the deletion
+        # scan. post_tool_call reads the FINAL disk state and emits ONLY
+        # on a real change (the no-change gate); post_scan runs after ANY
+        # tool call (deletion detection = disk-existence checks, never
+        # shell grammar — owner ruling (a)). Both are gated on the attach
+        # anchor: the observation's event_id must be a MINTED tool_call
+        # event (design §8 — the declaration join). With no run declared
+        # the pre-side event dropped — there is no event to name, so the
+        # buffer stays EMPTY (door strictness: an unknown event_id 400s
+        # the whole batch). Under map_hook's lock — never re-acquires.
+        anchor = self._last_tc.get(sid)
+        if anchor is not None:
+            obs = self._capture.post_tool_call(kw.get("tool_name"),
+                                               kw.get("args"), anchor, None)
+            if obs is not None:
+                self._observations.append(obs)
+            for scan_obs in self._capture.post_scan(anchor, None):
+                self._observations.append(scan_obs)
         return out
 
     # ------------------------------------------------------ subagent face
