@@ -56,11 +56,12 @@ body {
   .sidebar-item:hover {
     background-color: var(--color-sidebar-surface);
   }
+  /* v0.0.19 T8 (mockup treatment): sidebar-text on sidebar-surface ≈ 11:1 —
+     the accent bar carries the active semantics, dual-coded with
+     aria-current. */
   .sidebar-item-active {
-    background-color: var(--color-accent);
-    /* surface (#fbf7f0) on accent = 4.6:1 (sidebar-text would be 4.33 —
-       fails 4.5; use surface). */
-    color: var(--color-surface);
+    background-color: var(--color-sidebar-surface);
+    box-shadow: inset var(--rail-select) 0 0 var(--color-accent);
   }
 
   /* Selected-row utility (spec §4 Runs table): accent-soft band + left

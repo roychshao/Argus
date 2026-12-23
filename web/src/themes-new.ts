@@ -370,8 +370,6 @@ function applyThemeToCSS(theme: ThemeConfig): void {
   root.style.setProperty('--color-sidebar-text-rgb', theme.sidebarTextRgb);
   root.style.setProperty('--color-sidebar-item-hover', theme.sidebarItemHover);
   root.style.setProperty('--color-sidebar-item-hover-rgb', theme.sidebarItemHoverRgb);
-  root.style.setProperty('--color-sidebar-item-active', theme.sidebarItemActive);
-  root.style.setProperty('--color-sidebar-item-active-rgb', theme.sidebarItemActiveRgb);
   
   // Accent
   root.style.setProperty('--color-accent', theme.accent);
