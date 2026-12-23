@@ -4,7 +4,9 @@
 Routes == the pinned openapi roster (tests/test_contracts.py): POST /ingest,
 GET /api/v1/instance, GET /api/v1/runs, GET /api/v1/projects (v0.0.13 Run
 Project Grouping, Task 2 — additive), GET /api/v1/runs/{run_id}, GET
-/api/v1/runs/{run_id}/events, GET /api/v1/stream, GET /api/v1/stats (v0.0.4 T3 additive
+/api/v1/runs/{run_id}/events, GET /api/v1/runs/{run_id}/artifacts + GET
+/api/v1/runs/{run_id}/workers/{worker_id}/artifacts (v0.0.19 worker/run
+artifacts, Task 5 — additive), GET /api/v1/stream, GET /api/v1/stats (v0.0.4 T3 additive
 contract amendment, OWNER approved 12/01) — nothing else is added (12/12
 full-cut: the /interpretation route is CUT with the interpretation module; the
 Datasource Registry is Dashboard-side state, integration-contract §3, hence
@@ -43,6 +45,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from .artifacts import derive_artifacts
 from .ingest import MAX_BODY_BYTES, ingest_events
 from .query import (decode_cursor, instance_info,
                     list_projects, list_runs_page, run_detail,
@@ -284,6 +287,33 @@ def create_app(store: Store, bus: EventBus | None = None) -> FastAPI:
             return JSONResponse(_envelope("run-not-found", run_id),
                                     status_code=404)
         return run_events_page(store, run_id, after_seq=after_seq, limit=limit)
+
+    @app.get("/api/v1/runs/{run_id}/workers/{worker_id}/artifacts")
+    def get_worker_artifacts(run_id: str, worker_id: str):
+        # v0.0.19 (worker/run artifacts, Task 5, additive): the WORKER's
+        # artifact face — query-time derivation (argus/backend/
+        # artifacts.py) over Task 4's side tables, filtered to the
+        # events WITH trace.worker_id == worker_id (the EVIDENCE LAW:
+        # attribution is the explicit trace fact, never an inference).
+        # Unknown run -> 404 run-not-found (the standing run-route
+        # discipline); a known run whose worker stated nothing answers
+        # an honest empty files list (the absence law — the UI never
+        # links there because the entry count is absent).
+        if not run_exists(store, run_id):
+            return JSONResponse(_envelope("run-not-found", run_id),
+                                    status_code=404)
+        return derive_artifacts(store, run_id, worker_id)
+
+    @app.get("/api/v1/runs/{run_id}/artifacts")
+    def get_run_artifacts(run_id: str):
+        # v0.0.19 (Task 5, additive): the MAIN agent's artifact face —
+        # the canonical events WITHOUT trace.worker_id (a fact the
+        # source stated; a worker's files never surface here). Same
+        # 404 discipline + absence law as the worker route.
+        if not run_exists(store, run_id):
+            return JSONResponse(_envelope("run-not-found", run_id),
+                                    status_code=404)
+        return derive_artifacts(store, run_id, None)
 
     @app.get("/api/v1/stats")
     def get_stats(request: Request):

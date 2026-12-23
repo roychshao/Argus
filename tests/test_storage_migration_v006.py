@@ -452,7 +452,17 @@ REDLINE_SENTINELS = {
         # Pure-additive proof: git diff vs HEAD~ carries ZERO '-'
         # content lines. Re-pin hash = sha256sum of the working file at
         # this commit.
-        "987fe16ef3f0b56f909e8f39c93e9fccbd12d1d98540fefc1a0f0e44efd16e0a",
+        # RE-PIN v0.0.19 Task 5 (worker/run artifacts, this blade): the
+        # legitimate openapi edits are PURE-ADDITIVE — TWO new GET
+        # routes (the derivation faces) + the FOUR new components
+        # (ArtifactFileList/ArtifactFile/ArtifactHunk/ArtifactHunkRow)
+        # + RunDetail's additive OPTIONAL keys (`artifact_count`
+        # PRESENT IFF > 0 + the `phase_workers` declaration with its
+        # per-row OPTIONAL `artifact_count`). additionalProperties:
+        # false STAYS; every required list UNTOUCHED. Pure-additive
+        # proof: git diff vs HEAD~ carries ZERO '-' content lines.
+        # Re-pin hash = sha256sum of the working file at this commit.
+        "6ceb877f2d6c458b5567566c43dfd8da13955f0903580c26cf35a5f242a7991d",
 }
 
 

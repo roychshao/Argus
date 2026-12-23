@@ -40,6 +40,7 @@ from datetime import datetime, timedelta, timezone
 from types import MappingProxyType
 
 from .. import tasks as _tasks
+from .artifacts import derive_artifacts
 from .observation import (derive_phases, iteration_facts, mark_done,
                           worker_phase_facts)
 from .profile_files import load_profile_file, profiles_dir
@@ -677,6 +678,17 @@ def run_detail(store: Store, run_id: str) -> dict:
     tasks_view = _tasks.derive_tasks(f["events"])
     if tasks_view is not None:
         detail["tasks"] = tasks_view
+    # v0.0.19 (worker/run artifacts, Task 5, additive OPTIONAL key —
+    # the absence law): the MAIN agent's derived artifact count — the
+    # canonical events WITHOUT trace.worker_id (the evidence law: a
+    # worker's files never count toward the run-level entry). PRESENT
+    # IFF > 0 — never 0, never null (the run-level "Artifacts"
+    # affordance renders ONLY on a present count). NOT profile-gated:
+    # the face is observation-based (Task 4's side tables are the
+    # fact), the bound profile is irrelevant.
+    main_files = derive_artifacts(store, run_id, None)["files"]
+    if main_files:
+        detail["artifact_count"] = len(main_files)
     # The DECLARED faces — the run's OWN bound profile (v0.0.12
     # run-carries-a-profile, Task 4): the binding is a per-run fact
     # (the run_profile_bind row the ingest door recorded); the bound id
@@ -746,6 +758,18 @@ def run_detail(store: Store, run_id: str) -> dict:
         facts = worker_phase_facts(f["events"],
                                    wf.nodes if wf is not None else ())
         if facts is not None:
+            # v0.0.19 (worker/run artifacts, Task 5, additive OPTIONAL
+            # per-row key — the absence law): each chip row carries the
+            # worker's derived artifact count, PRESENT IFF > 0 (never
+            # 0, never null — the frontend renders the "Artifacts ->"
+            # affordance ONLY on a present count; the entry never
+            # dead-links). The count is the SAME query-time derivation
+            # the worker route serves (one law, one face).
+            for row in facts:
+                n = len(derive_artifacts(store, run_id,
+                                         row["worker_id"])["files"])
+                if n:
+                    row["artifact_count"] = n
             detail["phase_workers"] = facts
         # The fix-loop face (2026-12-17, Roy's decision): per-node rework
         # counts from the iteration_marker events — a check the client is

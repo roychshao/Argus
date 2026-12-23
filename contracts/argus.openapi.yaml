@@ -237,6 +237,92 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
+  /api/v1/runs/{run_id}/workers/{worker_id}/artifacts:
+    get:
+      operationId: getWorkerArtifacts
+      summary: One worker's observed file changes — query-time derivation (v0.0.19 additive).
+      description: >-
+        The worker's artifact face: the capture observations (Task 4's
+        artifact_obs/artifact_content side tables) joined to the run's
+        canonical events via event_id, filtered to the events whose
+        trace.worker_id EQUALS this worker_id — the EVIDENCE LAW:
+        attribution ONLY from the explicit trace.worker_id the source
+        stated (never inferred from goal prose, spawn order, temporal
+        proximity, or a shared run id). Per path the LAST observation
+        wins (the net-state model); a written-then-deleted path
+        (pre_existed false + exists false — the retraction row) is
+        NET-ABSENT and stays HIDDEN from the face (the raw events
+        remain the fact stream). Files ride ordered by
+        first-observation seq. Unknown run -> 404 run-not-found (the
+        standing run-route discipline); a run with no observations for
+        this worker answers an honest empty files list (the absence
+        law — the UI renders the affordance ONLY on a present,
+        positive artifact_count, so a dead entry never exists).
+      parameters:
+        - name: run_id
+          in: path
+          required: true
+          description: Run identifier as carried in CanonicalEvent.trace.run_id.
+          schema:
+            type: string
+        - name: worker_id
+          in: path
+          required: true
+          description: The worker's session id (CanonicalEvent.trace.worker_id).
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The worker's derived artifact files.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ArtifactFileList'
+        '404':
+          description: Unknown run_id; error.code "run-not-found".
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /api/v1/runs/{run_id}/artifacts:
+    get:
+      operationId: getRunArtifacts
+      summary: The run's MAIN-agent observed file changes — query-time derivation (v0.0.19 additive).
+      description: >-
+        The run-level artifact face: the capture observations (Task 4's
+        artifact_obs/artifact_content side tables) joined to the run's
+        canonical events via event_id, filtered to the events WITHOUT
+        trace.worker_id (the root-session events — a fact the source
+        stated, the EVIDENCE LAW; a worker's files never surface here
+        and attribution is never inferred from goal prose, spawn order,
+        temporal proximity, or a shared run id). Per path the LAST
+        observation wins (the net-state model); the retraction row
+        (written-then-deleted) is NET-ABSENT and stays HIDDEN. Files
+        ride ordered by first-observation seq. Unknown run -> 404
+        run-not-found (the standing run-route discipline); an honest
+        empty files list when the run observed nothing (the absence
+        law). The run-level entry count rides RunDetail's additive
+        OPTIONAL `artifact_count` (PRESENT IFF > 0).
+      parameters:
+        - name: run_id
+          in: path
+          required: true
+          description: Run identifier as carried in CanonicalEvent.trace.run_id.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The run's MAIN-agent derived artifact files.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ArtifactFileList'
+        '404':
+          description: Unknown run_id; error.code "run-not-found".
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
   /api/v1/stream:
     get:
       operationId: streamEvents
@@ -1051,6 +1137,12 @@ components:
         bindings × the run's stored declarations × the run's canonical
         events), an OPTIONAL property per the absence law; every
         required list is UNTOUCHED.
+        AMENDMENT v0.0.19 (worker/run artifacts, Task 5, additive):
+        the run-level `artifact_count` (the MAIN agent's derived
+        artifact file count, PRESENT IFF > 0 — the absence law) + the
+        `phase_workers` declaration (the live chip carrier's face,
+        12/17 — each row's OPTIONAL `artifact_count` present IFF > 0).
+        Every required list is UNTOUCHED.
       required: [run_id, title, started, stages]
       properties:
         run_id:
@@ -1301,6 +1393,49 @@ components:
                     type: array
                     items:
                       type: string
+        artifact_count:
+          type: integer
+          minimum: 1
+          description: >-
+            v0.0.19 (worker/run artifacts, Task 5, ADDITIVE optional
+            key — the absence law): the count of the MAIN agent's own
+            derived artifact files (GET /api/v1/runs/{run_id}/
+            artifacts — the canonical events WITHOUT trace.worker_id;
+            the evidence law: a worker's files never count here).
+            PRESENT IFF > 0 — never 0, never null (the run-level
+            "Artifacts" affordance renders ONLY on a present count).
+            NOT profile-gated (the face is observation-based — Task
+            4's side tables are the fact). required list UNCHANGED.
+        phase_workers:
+          type: array
+          description: >-
+            The phase<->worker facts (the live chip carrier, 12/17):
+            worker-stated stage markers resolved to declared nodes —
+            ABSENT when no worker stated a resolvable phase (the
+            absence law — never an empty carrier). v0.0.19 Task 5
+            ADDITIVE: each row carries an OPTIONAL `artifact_count`
+            (present IFF > 0 — the absence law; the frontend renders
+            the "Artifacts ->" affordance ONLY on a present count).
+          items:
+            type: object
+            additionalProperties: false
+            required: [phase, worker_id]
+            properties:
+              phase:
+                type: string
+              worker_id:
+                type: string
+              artifact_count:
+                type: integer
+                minimum: 1
+                description: >-
+                  v0.0.19 Task 5 ADDITIVE (present IFF > 0 — the
+                  absence law): the worker's derived artifact file
+                  count (GET /api/v1/runs/{run_id}/workers/
+                  {worker_id}/artifacts). ABSENT == the worker stated
+                  no files (never 0, never null — the entry never
+                  dead-links). required list UNCHANGED ([phase,
+                  worker_id]).
         profile_meta:
           $ref: '#/components/schemas/ProfileMeta'
         profile_id:
@@ -2125,3 +2260,114 @@ components:
             missing_n:
               type: integer
               minimum: 0
+    ArtifactFileList:
+      type: object
+      additionalProperties: false
+      description: >-
+        v0.0.19 (worker/run artifacts, Task 5, additive): the response
+        face of BOTH artifact routes — the derived files, ordered by
+        first-observation seq. The honest empty face ({"files": []})
+        for a run/worker with no observations (the absence law —
+        never an error, never a placeholder).
+      required: [files]
+      properties:
+        files:
+          type: array
+          items:
+            $ref: '#/components/schemas/ArtifactFile'
+    ArtifactFile:
+      type: object
+      additionalProperties: false
+      description: >-
+        One path's net-state file face — DERIVED AT QUERY TIME over
+        Task 4's side tables (nothing diff-shaped is stored; the
+        derivation law). The change_type comes from the design §9
+        matrix on the NET (last) observation: added (!pre_existed &&
+        exists), modified (pre_existed && exists), deleted
+        (pre_existed && !exists); the !pre_existed && !exists row
+        (written-then-deleted — the retraction) is NET-ABSENT and
+        never appears. is_text/truncated are the capture's honest
+        flags (coerced to bools at the derivation layer — the stored
+        form is 0/1 ints). content/diff ride ONLY when honestly
+        derivable: content present iff is_text AND NOT truncated
+        (final for added/modified; the PRE-DELETION version for
+        deleted); the diff is absent for binary/truncated captures.
+        added/removed are derived from the diff rows (the int floor 0
+        when no diff rides — the flags carry the honesty).
+      required: [path, change_type, added, removed, is_text, truncated]
+      properties:
+        path:
+          type: string
+        change_type:
+          type: string
+          enum: [added, modified, deleted]
+        added:
+          type: integer
+          minimum: 0
+        removed:
+          type: integer
+          minimum: 0
+        is_text:
+          type: boolean
+        truncated:
+          type: boolean
+        diff:
+          type: array
+          description: >-
+            The CUMULATIVE unified diff (the GitHub-PR style):
+            first-seen original -> last final for added/modified;
+            content -> empty for deleted. difflib at query time.
+            ABSENT for binary/truncated captures (honest).
+          items:
+            $ref: '#/components/schemas/ArtifactHunk'
+        content:
+          type: string
+          description: >-
+            The whole file as last observed (final for added/
+            modified) or the pre-deletion version (deleted). PRESENT
+            IFF is_text AND NOT truncated (the absence law — never a
+            placeholder for content that was never captured).
+    ArtifactHunk:
+      type: object
+      additionalProperties: false
+      description: >-
+        One hunk of the cumulative unified diff — difflib at query
+        time (nothing diff-shaped is stored). The row line numbers
+        are per-side (old_ln null on adds, new_ln null on dels); the
+        ---/+++ file headers ride nothing.
+      required: [old_start, old_lines, new_start, new_lines, rows]
+      properties:
+        old_start:
+          type: integer
+          minimum: 0
+        old_lines:
+          type: integer
+          minimum: 0
+        new_start:
+          type: integer
+          minimum: 0
+        new_lines:
+          type: integer
+          minimum: 0
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/ArtifactHunkRow'
+    ArtifactHunkRow:
+      type: object
+      additionalProperties: false
+      description: >-
+        One diff row: kind ctx|add|del + the per-side line numbers
+        (null when the side has no line here) + the text (no trailing
+        newline).
+      required: [kind, old_ln, new_ln, text]
+      properties:
+        kind:
+          type: string
+          enum: [ctx, add, del]
+        old_ln:
+          type: ["integer", "null"]
+        new_ln:
+          type: ["integer", "null"]
+        text:
+          type: string

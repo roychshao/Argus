@@ -133,7 +133,20 @@ CONTRACT_SHA256 = (
     # (request-side only). Pure-additive proof: the contract diff
     # carries ZERO '-' content lines. Old pin 65043cf7... -> new,
     # recorded honestly per the re-pin law.
-    "987fe16ef3f0b56f909e8f39c93e9fccbd12d1d98540fefc1a0f0e44efd16e0a")
+    # RE-PIN v0.0.19 Task 5 (worker/run artifacts, this blade): the
+    # legitimate openapi edits are PURE-ADDITIVE — TWO new GET routes
+    # (/api/v1/runs/{run_id}/artifacts + /api/v1/runs/{run_id}/workers/
+    # {worker_id}/artifacts — the derivation faces) + the FOUR new
+    # components (ArtifactFileList/ArtifactFile/ArtifactHunk/
+    # ArtifactHunkRow — the derived file/hunk/row shapes) + RunDetail's
+    # additive OPTIONAL keys (`artifact_count` PRESENT IFF > 0 + the
+    # `phase_workers` declaration with its per-row OPTIONAL
+    # `artifact_count`, PRESENT IFF > 0). additionalProperties:false
+    # STAYS; every required list UNTOUCHED; the event protocol SEALED.
+    # Pure-additive proof: git diff vs HEAD~ carries ZERO '-' content
+    # lines. Old pin 987fe16e... -> new, recorded honestly per the
+    # re-pin law.
+    "6ceb877f2d6c458b5567566c43dfd8da13955f0903580c26cf35a5f242a7991d")
 
 #: the CUT component names — they must never come back.
 CUT_COMPONENTS = (
@@ -173,6 +186,10 @@ def test_path_roster_is_pinned():
         "/api/v1/projects",          # v0.0.13 additive (Task 2)
         "/api/v1/runs/{run_id}",
         "/api/v1/runs/{run_id}/events",
+        # v0.0.19 additive (Task 5, worker/run artifacts): the two
+        # derivation faces — the worker face + the MAIN run face
+        "/api/v1/runs/{run_id}/workers/{worker_id}/artifacts",
+        "/api/v1/runs/{run_id}/artifacts",
         "/api/v1/stream",
         "/api/v1/stats",
     ])
@@ -198,6 +215,55 @@ def test_projects_endpoint_is_additive():
     assert pl["properties"]["projects"]["items"]["type"] == "string"
 
 
+def test_artifacts_faces_are_additive():
+    """v0.0.19 (worker/run artifacts, Task 5) additive re-pin: the two
+    derivation routes answer 200 with the ArtifactFileList component
+    and 404 with the ErrorEnvelope (run-not-found — the standing
+    run-route discipline); RunDetail's `artifact_count` + the
+    `phase_workers` rows' `artifact_count` are OPTIONAL integer keys
+    with minimum 1 (PRESENT IFF > 0 — the absence law: never 0, never
+    null); every required list is UNTOUCHED."""
+    for path in ("/api/v1/runs/{run_id}/artifacts",
+                 "/api/v1/runs/{run_id}/workers/{worker_id}/artifacts"):
+        op = DOC["paths"][path]["get"]
+        assert op["responses"]["200"]["content"]["application/json"][
+            "schema"]["$ref"] == "#/components/schemas/ArtifactFileList"
+        assert op["responses"]["404"]["content"]["application/json"][
+            "schema"]["$ref"] == "#/components/schemas/ErrorEnvelope"
+    rd = SCHEMAS["RunDetail"]
+    # required list UNTOUCHED (the additive law)
+    assert rd["required"] == ["run_id", "title", "started", "stages"]
+    ac = rd["properties"]["artifact_count"]
+    assert ac["type"] == "integer"
+    assert ac["minimum"] == 1
+    pw = rd["properties"]["phase_workers"]
+    assert pw["type"] == "array"
+    row = pw["items"]
+    assert row["required"] == ["phase", "worker_id"]
+    assert row["properties"]["artifact_count"]["type"] == "integer"
+    assert row["properties"]["artifact_count"]["minimum"] == 1
+    # the derived face shapes, pinned value-by-value
+    afl = SCHEMAS["ArtifactFileList"]
+    assert afl["required"] == ["files"]
+    assert afl["properties"]["files"]["items"][
+        "$ref"] == "#/components/schemas/ArtifactFile"
+    af = SCHEMAS["ArtifactFile"]
+    assert af["required"] == ["path", "change_type", "added", "removed",
+                              "is_text", "truncated"]
+    assert af["properties"]["change_type"]["enum"] == [
+        "added", "modified", "deleted"]
+    assert af["properties"]["is_text"]["type"] == "boolean"
+    assert af["properties"]["truncated"]["type"] == "boolean"
+    ah = SCHEMAS["ArtifactHunk"]
+    assert ah["required"] == ["old_start", "old_lines", "new_start",
+                              "new_lines", "rows"]
+    ar = SCHEMAS["ArtifactHunkRow"]
+    assert ar["required"] == ["kind", "old_ln", "new_ln", "text"]
+    assert ar["properties"]["kind"]["enum"] == ["ctx", "add", "del"]
+    assert ar["properties"]["old_ln"]["type"] == ["integer", "null"]
+    assert ar["properties"]["new_ln"]["type"] == ["integer", "null"]
+
+
 def test_runs_query_params_pinned():
     params = [p["name"] for p in DOC["paths"]["/api/v1/runs"]["get"]
               ["parameters"]]
@@ -211,6 +277,8 @@ def test_runs_query_params_pinned():
 def test_component_roster_is_pinned():
     """The exact surviving schema set — the CUT components never return."""
     assert sorted(SCHEMAS) == sorted([
+        "ArtifactFile", "ArtifactFileList", "ArtifactHunk",
+        "ArtifactHunkRow",            # v0.0.19 additive (Task 5)
         "ArtifactPayload", "CanonicalEvent", "ErrorEnvelope", "EventKind",
         "EventPage", "EventSource", "EventStatus", "EventTrace",
         "IngestRequest", "IngestResponse", "InstanceInfo",
