@@ -161,6 +161,33 @@ _DDL = (
     """,
     "CREATE INDEX IF NOT EXISTS artifact_decl_run "
     "ON artifact_decl (run_id)",
+    # v0.0.19 Task 4 side tables (the capture-observation facts). The
+    # `exists` column name is a SQLite keyword, so the DDL and every
+    # statement quote it as "exists" — the column NAME stays `exists`
+    # per the brief schema; only the identifier quoting is forced.
+    """
+    CREATE TABLE IF NOT EXISTS artifact_obs (
+        event_id    TEXT NOT NULL,
+        run_id      TEXT NOT NULL,
+        path        TEXT NOT NULL,
+        pre_existed INTEGER NOT NULL,
+        "exists"    INTEGER NOT NULL,
+        is_text     INTEGER NOT NULL,
+        truncated   INTEGER NOT NULL,
+        PRIMARY KEY (event_id, path)
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS artifact_obs_run "
+    "ON artifact_obs (run_id)",
+    """
+    CREATE TABLE IF NOT EXISTS artifact_content (
+        event_id TEXT NOT NULL,
+        path     TEXT NOT NULL,
+        side     TEXT NOT NULL,
+        content  TEXT NOT NULL,
+        PRIMARY KEY (event_id, path, side)
+    )
+    """,
 )
 
 
@@ -557,6 +584,81 @@ class Store:
             "WHERE run_id = ?", (run_id,))
         return [{"event_id": r[0], "run_id": r[1], "path": r[2]}
                 for r in rows]
+
+    # --------------------------- artifact obs + content (v0.0.19 T4)
+
+    def add_artifact_obs(self, obs: dict) -> None:
+        """Record ONE capture observation (v0.0.19 Task 4): the disk-read
+        fact row the Task 1/2 capture model emitted, in the wire-door
+        (Task 3) shape {event_id, run_id, path, pre_existed, exists,
+        is_text, truncated}.
+
+        INSERT OR IGNORE is the whole mechanism: PRIMARY KEY
+        (event_id, path) makes a re-run land ZERO duplicate rows and the
+        FIRST arrival stays even when the re-add carries different
+        values (append-only law — no rewrite path exists). Re-runnable
+        by construction, so the busy-retry premise holds. Same shape as
+        add_artifact_decl; the store's no-UPDATE/no-DELETE red line
+        holds."""
+        def op():
+            with self._lock:
+                self._con.execute(
+                    "INSERT OR IGNORE INTO artifact_obs "
+                    "(event_id, run_id, path, pre_existed, \"exists\", "
+                    "is_text, truncated) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    (obs["event_id"], obs["run_id"], obs["path"],
+                     obs["pre_existed"], obs["exists"], obs["is_text"],
+                     obs["truncated"]),
+                )
+                self._con.commit()
+        self._retry_on_busy(op)
+
+    def artifact_obs_for_run(self, run_id: str) -> list[dict]:
+        """One run's capture observations as rows {event_id, run_id,
+        path, pre_existed, exists, is_text, truncated} — scoped exactly
+        to run_id (rows of other runs never leak). The four flag columns
+        are INTEGER NOT NULL and read back as 0/1 ints — the honest
+        stored form. Absence law: a run that observed nothing reads [] —
+        the honest absence, never a fabricated row, never an error."""
+        rows = self._read(
+            "SELECT event_id, run_id, path, pre_existed, \"exists\", "
+            "is_text, truncated FROM artifact_obs WHERE run_id = ?",
+            (run_id,))
+        return [{"event_id": r[0], "run_id": r[1], "path": r[2],
+                 "pre_existed": r[3], "exists": r[4], "is_text": r[5],
+                 "truncated": r[6]} for r in rows]
+
+    def add_artifact_content(self, event_id: str, path: str, side: str,
+                             content: str) -> None:
+        """Record ONE captured text side (v0.0.19 Task 4): ``side`` is
+        ``original`` (pre-state) or ``final`` (post-state) — the content
+        the capture model stored (never a placeholder; absent content
+        simply gets no row).
+
+        INSERT OR IGNORE, PRIMARY KEY (event_id, path, side): a re-add
+        lands ZERO duplicate rows and the FIRST content stays. Same
+        shape as add_artifact_decl; the append-only red line holds."""
+        def op():
+            with self._lock:
+                self._con.execute(
+                    "INSERT OR IGNORE INTO artifact_content "
+                    "(event_id, path, side, content) "
+                    "VALUES (?, ?, ?, ?)",
+                    (event_id, path, side, content),
+                )
+                self._con.commit()
+        self._retry_on_busy(op)
+
+    def artifact_content_for(self, event_id: str, path: str) -> dict[str, str]:
+        """The captured sides of ONE (event_id, path) as {side: content}
+        (side in original|final) — scoped exactly to the pair (content
+        of other events or paths never leaks). Absence law: a pair with
+        no captured content reads {} — the honest absence, never a
+        fabricated side, never an error."""
+        rows = self._read(
+            "SELECT side, content FROM artifact_content "
+            "WHERE event_id = ? AND path = ?", (event_id, path))
+        return {r[0]: r[1] for r in rows}
 
     # -------------------------------------------------------------- plumbing
 
