@@ -103,7 +103,11 @@ class ArtifactCapture:
          "last_known": str | None, # last-known content, refreshed by
                                    # post_tool_call (R6: retained so a
                                    # deletion observation can carry it)
-         "truncated": bool}        # the last read's over-cap flag
+         "truncated": bool,        # the last read's over-cap flag
+         "emitted": str | None}    # emission state (None, "added",
+                                   # "modified", "deleted") — set at each
+                                   # emission site for R7 dedup and R8
+                                   # retraction derivation
 
     Every method is a pure disk read — nothing is cached about what a
     command SAID; only what the disk IS.
@@ -135,6 +139,7 @@ class ArtifactCapture:
                 "original": text if storable else None,
                 "last_known": text if storable else None,
                 "truncated": truncated,
+                "emitted": None,
             }
 
     # ----------------------------------------------------------- post face
@@ -177,7 +182,8 @@ class ArtifactCapture:
                     if not storable and entry["original"] is None:
                         return None
                 # ADDED (pre_existed False) or MODIFIED (the disk state
-                # differs from the pre-state)
+                # differs from the pre-state) — mark as emitted (R8)
+                entry["emitted"] = "modified" if entry["pre_existed"] else "added"
                 return self._observation(
                     tool_call_event_id, raw, entry["pre_existed"], True,
                     storable, truncated,
@@ -188,10 +194,13 @@ class ArtifactCapture:
                 # DELETED: the last-known content serves as the
                 # pre-deletion content
                 last = entry["last_known"]
-                return self._observation(
+                obs = self._observation(
                     tool_call_event_id, raw, entry["pre_existed"], False,
                     is_text(last) if last is not None else False,
                     entry["truncated"], original=last)
+                # R7: remove entry after deletion emission (resolved-deleted)
+                del self._pending[raw]
+                return obs
             return None  # pre absent + final absent -> net nothing
         return None
 
@@ -214,13 +223,24 @@ class ArtifactCapture:
                 continue
             if os.path.exists(resolved):
                 continue  # still there -> not a deletion
-            if not entry["pre_existed"]:
-                continue  # net absent: pre absent + now absent -> nothing
-            last = entry["last_known"]
-            out.append(self._observation(
-                event_id, raw, True, False,
-                is_text(last) if last is not None else False,
-                entry["truncated"], original=last))
+            # file is GONE on disk
+            if entry["pre_existed"]:
+                # DELETED (R7): emit and resolve (remove entry)
+                last = entry["last_known"]
+                out.append(self._observation(
+                    event_id, raw, True, False,
+                    is_text(last) if last is not None else False,
+                    entry["truncated"], original=last))
+                del self._pending[raw]  # R7: resolved-deleted
+            elif entry["emitted"] in ("added", "modified"):
+                # RETRACTION (R8): previously emitted, now GONE —
+                # the net-absent fact (pre_existed=False, exists=False)
+                # makes design §9 matrix row reachable for Task 5
+                out.append(self._observation(
+                    event_id, raw, False, False, False, False))
+                del self._pending[raw]  # R7/R8: resolved-deleted
+            # else: pre_existed=False AND emitted is None -> skip
+            # (nothing happened — the existing no-change gate is UNCHANGED)
         return out
 
     # --------------------------------------------------------- replay face
