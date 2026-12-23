@@ -12,6 +12,12 @@
 // declarations. The Sdd* M-4 wire-mirror types are cut with the
 // evidence grammar (Roy authorized).
 
+// v0.0.19 (worker/run artifacts, Task 7): the artifact faces' wire
+// shape is the Task 6 PURE MODEL's ArtifactFace — imported, NOT
+// re-derived (the model mirrors the openapi ArtifactFileList /
+// ArtifactFile schemas; one source, no drift).
+import type { ArtifactFace } from "./artifactsModel";
+
 export interface DataSourceEntry {
   name: string;
   endpoint: string; // "" == same origin (dev proxy / backend serves dist)
@@ -314,7 +320,15 @@ export interface RunDetail {
    *  id some node's done_when references). ABSENT == no worker stated
    *  a resolvable phase (the absence law); the tasks-face derivation
    *  stays the fallback (pickPhaseWorkers). */
-  phase_workers?: { phase: string; worker_id: string }[];
+  phase_workers?: {
+    phase: string;
+    worker_id: string;
+    /** v0.0.19 (worker/run artifacts, Task 5, ADDITIVE optional): the
+     *  worker's derived artifact file count — PRESENT IFF > 0 (the
+     *  absence law). ABSENT == the worker observed no artifacts: the
+     *  per-worker "Artifacts" entry hides (never a dead/zero button). */
+    artifact_count?: number;
+  }[];
   /** 2026-12-17 fix loop on the DAG (Roy's decision, ADDITIVE optional):
    *  the DERIVED per-node rework counts from `iteration_marker` events —
    *  a check the client iterates toward (mark-iteration <check-id>)
@@ -324,6 +338,11 @@ export interface RunDetail {
    *  resolved to a rework >= 1 (the absence law — never an empty list,
    *  never a 0). */
   node_reworks?: { phase: string; rework_count: number }[];
+  /** v0.0.19 (worker/run artifacts, Task 5, ADDITIVE optional): the MAIN
+   *  agent's derived artifact file count — PRESENT IFF > 0 (the absence
+   *  law). ABSENT == the run observed no main-agent artifacts: the
+   *  run-level "Artifacts" entry hides (never a dead/zero button). */
+  artifact_count?: number;
 }
 
 export interface CanonicalEvent {
@@ -523,3 +542,22 @@ export const listRunEvents = (d: DataSourceEntry, runId: string, afterSeq?: numb
 
 export const getStats = (d: DataSourceEntry): Promise<StatsResponse> =>
   request(d, "/api/v1/stats");
+
+// v0.0.19 (worker/run artifacts, Task 7): the two artifact faces. The
+// wire shape is the Task 6 PURE MODEL's ArtifactFace ({files: ...}) —
+// one source, no drift (see the import at the top of this file).
+
+/** The worker's artifact face (GET .../workers/{worker_id}/artifacts):
+ *  the net-state files the worker touched, ordered by first-observation
+ *  seq. 404 -> run-not-found (the ErrorEnvelope the request() throws). */
+export const getWorkerArtifacts = (
+  d: DataSourceEntry, runId: string, workerId: string,
+): Promise<ArtifactFace> =>
+  request(d, `/api/v1/runs/${encodeURIComponent(runId)}/workers/${encodeURIComponent(workerId)}/artifacts`);
+
+/** The run-level (main agent) artifact face (GET .../artifacts): the
+ *  main stream's own net-state files. Same 404 shape. */
+export const getRunArtifacts = (
+  d: DataSourceEntry, runId: string,
+): Promise<ArtifactFace> =>
+  request(d, `/api/v1/runs/${encodeURIComponent(runId)}/artifacts`);

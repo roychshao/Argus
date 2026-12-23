@@ -25,6 +25,7 @@ import { useEffect, useRef, useState } from "react";
 import RunsList from "./views/RunsList";
 import Dashboard from "./views/Dashboard";
 import RunDetail from "./views/RunDetail";
+import Artifacts from "./views/Artifacts";
 import Datasources from "./views/Datasources";
 import ThemeSettings from "./views/ThemeSettings";
 import { connectLive, type LiveStatus } from "./live";
@@ -34,9 +35,31 @@ import DatasourceSwitcher from "./DatasourceSwitcher";
 import { getInstanceInfo, type DataSourceEntry } from "./api";
 import { useViewportWidth } from "./views/shared";
 
-export function parseRoute(hash: string): { view: string; param?: string } {
+export function parseRoute(hash: string): { view: string; param?: string; param2?: string } {
   const path = hash.replace(/^#/, "") || "/";
-  if (path.startsWith("/run/")) return { view: "run", param: decodeURIComponent(path.slice("/run/".length)) };
+  if (path.startsWith("/run/")) {
+    const rest = path.slice("/run/".length);
+    // v0.0.19 (worker/run artifacts, Task 7): the worker artifacts route
+    // (:id/worker/:wid/artifacts) — checked FIRST, because its path also
+    // starts with /run/. Both ids decode (the standing scheme).
+    const wm = rest.match(/^([^/]+)\/worker\/([^/]+)\/artifacts$/);
+    if (wm) {
+      return {
+        view: "workerArtifacts",
+        param: decodeURIComponent(wm[1]),
+        param2: decodeURIComponent(wm[2]),
+      };
+    }
+    // the run-level artifacts route (:id/artifacts) — before the generic
+    // run route. An empty id falls through (never a runArtifacts of "").
+    if (rest.endsWith("/artifacts")) {
+      const id = rest.slice(0, -"/artifacts".length);
+      if (id !== "") {
+        return { view: "runArtifacts", param: decodeURIComponent(id) };
+      }
+    }
+    return { view: "run", param: decodeURIComponent(rest) };
+  }
   if (path === "/runs") return { view: "runs" };
   if (path === "/datasources") return { view: "datasources" };
   if (path === "/themes") return { view: "themes" };
@@ -222,6 +245,8 @@ export default function App() {
       {route.view === "dashboard" && <Dashboard invalidateSignal={liveTick} datasourceEndpoint={datasourceEndpoint} />}
       {route.view === "runs" && <RunsList invalidateSignal={liveTick} datasourceEndpoint={datasourceEndpoint} />}
       {route.view === "run" && <RunDetail key={route.param!} runId={route.param!} invalidateSignal={liveTick} datasourceEndpoint={datasourceEndpoint} />}
+      {route.view === "workerArtifacts" && <Artifacts key={`wa-${route.param}-${route.param2}`} runId={route.param!} workerId={route.param2} invalidateSignal={liveTick} datasourceEndpoint={datasourceEndpoint} />}
+      {route.view === "runArtifacts" && <Artifacts key={`ra-${route.param}`} runId={route.param!} invalidateSignal={liveTick} datasourceEndpoint={datasourceEndpoint} />}
       {route.view === "datasources" && <Datasources />}
       {route.view === "themes" && <ThemeSettings />}
     </>

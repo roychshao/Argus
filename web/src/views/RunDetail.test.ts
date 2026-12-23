@@ -13,7 +13,7 @@ const fs = (await import(fsSpec)) as unknown as {
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { eventMatches } from "./RunDetail";
-import { phaseExpansion, PhaseExpansion } from "./RunDetail";
+import { phaseExpansion, PhaseExpansion, RunArtifactsEntry } from "./RunDetail";
 import WorkflowRail from "./WorkflowRail";
 import { project } from "../uiProjector";
 import type {
@@ -477,5 +477,80 @@ describe("live chip faces — phase_workers + inner_phases (2026-12-17 fix)", ()
 describe("F2 raw events — no kind-family accent (Roy 12/17: raw events stay raw)", () => {
   it("keeps the touch target floor literal (touchLaw pin survives)", () => {
     expect(src).toMatch(/rd-event-head min-h-\[40px\]/);
+  });
+});
+
+// v0.0.19 (worker/run artifacts, Task 7): the GATED artifacts entries.
+// The absence law — the entry rides ONLY when the count is present AND
+// > 0; an absent/0 count means the entry is NOT in the DOM (never a
+// dead/zero button). The worker row is a whole-row link (the mockup's
+// role=link treatment); the run-level entry is a solo button.
+describe("v0.0.19 Task 7 — the gated artifacts entries (absence law)", () => {
+  it("worker row WITH a positive count: whole-row link + Artifacts → in the DOM", () => {
+    const html = renderToStaticMarkup(createElement(PhaseExpansion, {
+      runId: "r1",
+      facts: {
+        phase: "design", label: "Design", mainStated: false,
+        workers: [{
+          workerId: "w1", status: "done", eventCount: 3,
+          inner: undefined, phases: [], artifactCount: 2,
+        }],
+      },
+    }));
+    expect(html).toContain("Artifacts →");
+    expect(html).toContain("#/run/r1/worker/w1/artifacts");
+    // the whole row is the link (the mockup's role=link treatment)
+    expect(html).toMatch(/<a href="[^"]*\/worker\/w1\/artifacts"/);
+  });
+
+  it("worker row WITHOUT the count key: the entry is NOT in the DOM", () => {
+    const html = renderToStaticMarkup(createElement(PhaseExpansion, {
+      runId: "r1",
+      facts: {
+        phase: "design", label: "Design", mainStated: false,
+        workers: [{
+          workerId: "w1", status: "done", eventCount: 3,
+          inner: undefined, phases: [],
+        }],
+      },
+    }));
+    expect(html).not.toContain("Artifacts");
+    expect(html).not.toContain("/artifacts");
+  });
+
+  it("worker row with count 0: hidden (the gate is present && > 0)", () => {
+    const html = renderToStaticMarkup(createElement(PhaseExpansion, {
+      runId: "r1",
+      facts: {
+        phase: "design", label: "Design", mainStated: false,
+        workers: [{
+          workerId: "w1", status: "done", eventCount: 3,
+          inner: undefined, phases: [], artifactCount: 0,
+        }],
+      },
+    }));
+    expect(html).not.toContain("Artifacts");
+  });
+
+  it("RunArtifactsEntry WITH a positive count: the run-level link rides", () => {
+    const html = renderToStaticMarkup(
+      createElement(RunArtifactsEntry, { runId: "r1", count: 3 }),
+    );
+    expect(html).toContain("Artifacts →");
+    expect(html).toContain("#/run/r1/artifacts");
+  });
+
+  it("RunArtifactsEntry with the count ABSENT: nothing renders (no dead button)", () => {
+    const html = renderToStaticMarkup(
+      createElement(RunArtifactsEntry, { runId: "r1" }),
+    );
+    expect(html).toBe("");
+  });
+
+  it("RunArtifactsEntry with count 0: nothing renders", () => {
+    const html = renderToStaticMarkup(
+      createElement(RunArtifactsEntry, { runId: "r1", count: 0 }),
+    );
+    expect(html).toBe("");
   });
 });

@@ -1,0 +1,349 @@
+// Artifacts.tsx — the worker/run artifacts page (v0.0.19 Task 7).
+//
+// ONE parameterized page component (Artifacts): a worker face when
+// `workerId` is present, the run-level (main agent) face when it is
+// absent. It CONSUMES the Task 6 PURE MODEL (artifactsModel) — the
+// summary grouping, the status words, the stats text, the notes, the
+// toggle shape are all imported, never re-derived. The view adds only
+// the mount + the fact-gates + the token colors (the mockup direction:
+// pagehead, summary chips, file list, the Diff | Full pane, the
+// binary/truncated notes, the honest empty state).
+//
+// The laws carried (binding):
+// - ABSENCE LAW: the gated entries (RunDetail) hide when the count is
+//   absent/0; an empty face renders the honest empty note, never a
+//   placeholder. statsText gates on the diff's PRESENCE (F2 carry) — an
+//   absent diff means "unknown", never a misleading "+0 -0".
+// - TEXT-ONLY LAW: a binary (or truncated) file shows its note WITHOUT
+//   the Diff | Full tabs and WITHOUT a diff table — contents are never
+//   rendered.
+// - COPY law: every string is an English word; no CJK; no " (...)"
+//   explanatory suffixes.
+// - No clock reads — the face is a pure function of the wire; colors
+//   are tokens (no hex in TSX).
+import { useCallback, useEffect, useState } from "react";
+import {
+  getRunArtifacts, getWorkerArtifacts,
+} from "../api";
+import { useDatasourceEntries } from "../endpointSync";
+import {
+  binaryNote, changeLabel, fullNote, groupSummary, statsText,
+  toggleState, truncatedNote,
+  type ArtifactFile, type ArtifactFace,
+} from "../artifactsModel";
+import { ErrorPanel, NO_DATASOURCE_TEXT } from "./shared";
+
+/** The chip tint per display kind (the mockup's chip-add/mod/del/bin).
+ *  Colors are tokens (semantic) — no hex here (the hex-zero law). */
+const CHIP_CLASS: Record<string, string> = {
+  Added: "ap-chip-add",
+  Modified: "ap-chip-mod",
+  Deleted: "ap-chip-del",
+  Binary: "ap-chip-bin",
+};
+
+/** The stats text, split so the plus / minus sides carry their token
+ *  colors (the mockup's .plus / .minus). The COUNTS come from the
+ *  model's statsText; this only wraps each sign-token in a colored
+ *  span (presentation, not re-derivation). */
+function StatsSpan({ text }: { text: string }) {
+  return (
+    <span className="ap-fstats">
+      {text.split(" ").map((part, i) => (
+        <span key={i} className={part.startsWith("+") ? "ap-plus" : "ap-minus"}>
+          {part}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** The summary chips (the Task 6 grouping): only the NON-ZERO groups
+ *  ride — groupSummary OMITS zero keys (the absence law: a count-0
+ *  group is an absent key, never a rendered "0"). An empty face renders
+ *  NOTHING (honest absence). */
+export function ArtifactSummary({ files }: { files: ArtifactFile[] }) {
+  const summary = groupSummary(files);
+  const chips: Array<{ key: string; text: string; cls: string }> = [];
+  if (summary.added !== undefined) {
+    chips.push({ key: "added", text: `${summary.added} added`, cls: "ap-chip-add" });
+  }
+  if (summary.modified !== undefined) {
+    chips.push({ key: "modified", text: `${summary.modified} modified`, cls: "ap-chip-mod" });
+  }
+  if (summary.deleted !== undefined) {
+    chips.push({ key: "deleted", text: `${summary.deleted} deleted`, cls: "ap-chip-del" });
+  }
+  if (summary.binary !== undefined) {
+    chips.push({ key: "binary", text: `${summary.binary} binary`, cls: "ap-chip-bin" });
+  }
+  if (chips.length === 0) return null;
+  return (
+    <div className="ap-summary">
+      {chips.map((c) => (
+        <span key={c.key} className={`ap-chip ${c.cls}`}>{c.text}</span>
+      ))}
+    </div>
+  );
+}
+
+/** The file list: the status chip + path + stats per file. The stats
+ *  ride ONLY when statsText is defined (F2: an absent diff shows no
+ *  stats — unknown, never "+0 -0"). The selected file carries the
+ *  selected state (the accent rail + aria-current). */
+export function ArtifactFileList({ files, selected, onSelect }: {
+  files: ArtifactFile[];
+  selected: number;
+  onSelect: (index: number) => void;
+}) {
+  return (
+    <div className="card ap-filelist">
+      <div className="ap-filelist-head">Files · {files.length}</div>
+      {files.map((f, i) => {
+        const stats = statsText(f);
+        const label = changeLabel(f);
+        return (
+          <button key={f.path} type="button"
+                  className={`ap-fileitem${i === selected ? " ap-fileitem-sel" : ""}`}
+                  onClick={() => onSelect(i)}
+                  aria-current={i === selected ? "true" : undefined}
+                  title={f.path}>
+            <span className={`ap-chip ${CHIP_CLASS[label]}`}>{label}</span>
+            <span className="ap-fpath">{f.path}</span>
+            {stats !== undefined && <StatsSpan text={stats} />}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** One diff row: the dual line numbers + the gutter glyph + the text.
+ *  add rides the new side only, del the old side only, ctx both. The
+ *  row tint + the glyph color are tokens (dual-coded: color + glyph). */
+function DiffRow({ kind, oldLn, newLn, text }: {
+  kind: "ctx" | "add" | "del";
+  oldLn: number | null;
+  newLn: number | null;
+  text: string;
+}) {
+  const cls = kind === "add" ? "ap-diff-add" : kind === "del" ? "ap-diff-del" : "";
+  const glyph = kind === "add" ? "+" : kind === "del" ? "\u2212" : "";
+  return (
+    <tr className={cls}>
+      <td className="ap-ln">{oldLn ?? ""}</td>
+      <td className="ap-ln">{newLn ?? ""}</td>
+      <td className="ap-g">{glyph}</td>
+      <td className="ap-c">{text}</td>
+    </tr>
+  );
+}
+
+/** The cumulative diff table: one tbody per hunk (the @@ header row +
+ *  the rows). An empty / absent diff renders an honest note (never a
+ *  fabricated table). */
+function DiffTable({ file }: { file: ArtifactFile }) {
+  const hunks = file.diff ?? [];
+  if (hunks.length === 0) {
+    return (
+      <div className="ap-notab" data-testid="ap-diff-empty">
+        No diff rows to show.
+      </div>
+    );
+  }
+  return (
+    <table className="ap-diff">
+      {hunks.map((h, hi) => (
+        <tbody key={hi}>
+          <tr className="ap-hunk">
+            <td colSpan={4}>{`@@ -${h.old_start},${h.old_lines} +${h.new_start},${h.new_lines} @@`}</td>
+          </tr>
+          {h.rows.map((r, ri) => (
+            <DiffRow key={ri} kind={r.kind} oldLn={r.old_ln} newLn={r.new_ln} text={r.text} />
+          ))}
+        </tbody>
+      ))}
+    </table>
+  );
+}
+
+/** The full-file view: the note bar (the model's fullNote — pre-deletion
+ *  vs final) + the line-numbered listing from `content`. An absent
+ *  content renders an honest note (never a fabricated listing). */
+function FullView({ file }: { file: ArtifactFile }) {
+  const content = file.content;
+  if (content === undefined) {
+    return (
+      <div className="ap-notab" data-testid="ap-full-empty">
+        No content captured for this file.
+      </div>
+    );
+  }
+  const lines = content.split("\n");
+  return (
+    <div className="ap-fullview">
+      <div className="ap-fullnote">{fullNote(file)}</div>
+      <table>
+        <tbody>
+          {lines.map((t, i) => (
+            <tr key={i}>
+              <td className="ap-ln">{i + 1}</td>
+              <td className="ap-c">{t}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** The diff pane: the head (path + chip + stats) + the body. A binary
+ *  (or truncated) file shows its note WITHOUT the tabs / table (the
+ *  text-only law); a text file shows the Diff | Full tabs + the pane
+ *  (the view is CONTROLLED — the parent holds the toggle state). */
+export function ArtifactDiffPane({ file, view, onView }: {
+  file: ArtifactFile;
+  view: "diff" | "full";
+  onView: (view: "diff" | "full") => void;
+}) {
+  const label = changeLabel(file);
+  const stats = statsText(file);
+  const head = (
+    <div className="ap-diffhead">
+      <span className="ap-diffpath" title={file.path}>{file.path}</span>
+      <span className={`ap-chip ${CHIP_CLASS[label]}`}>{label}</span>
+      {stats !== undefined && <StatsSpan text={stats} />}
+    </div>
+  );
+
+  // BINARY: the note, NO tabs, NO table (contents never rendered).
+  if (!file.is_text) {
+    return (
+      <div className="card ap-diffpane">
+        {head}
+        <div className="ap-note">
+          <div className="ap-notebox">{binaryNote}</div>
+        </div>
+      </div>
+    );
+  }
+  // TRUNCATED: the capture-cap honesty, NO tabs, NO table.
+  if (file.truncated) {
+    return (
+      <div className="card ap-diffpane">
+        {head}
+        <div className="ap-note">
+          <div className="ap-notebox">{truncatedNote}</div>
+        </div>
+      </div>
+    );
+  }
+  // TEXT: the Diff | Full tabs + the controlled pane.
+  return (
+    <div className="card ap-diffpane">
+      {head}
+      <div className="ap-vtabs" role="tablist" aria-label="File content view">
+        <button type="button" role="tab" aria-selected={view === "diff"}
+                className={`ap-vtab${view === "diff" ? " ap-vtab-active" : ""}`}
+                onClick={() => onView("diff")}>Diff</button>
+        <button type="button" role="tab" aria-selected={view === "full"}
+                className={`ap-vtab${view === "full" ? " ap-vtab-active" : ""}`}
+                onClick={() => onView("full")}>Full file</button>
+      </div>
+      {view === "diff" ? <DiffTable file={file} /> : <FullView file={file} />}
+    </div>
+  );
+}
+
+/** The honest empty state: a face with no files states the absence in
+ *  plain words (never a placeholder, never a fabricated 0). */
+export function ArtifactEmpty({ workerFace }: { workerFace: boolean }) {
+  return (
+    <div className="ap-empty" data-testid="ap-empty">
+      {workerFace
+        ? "No artifact observations for this worker."
+        : "No artifact observations for this run."}
+    </div>
+  );
+}
+
+/** The page (ONE parameterized component): a worker face when
+ *  `workerId` is present, the run-level face when it is absent. It
+ *  fetches the face, holds the selected-file + Diff|Full state, and
+ *  composes the pure units above. The fetch / state wiring is the thin
+ *  mount; the rendering is the units (the house pattern). */
+export default function Artifacts({ datasourceEndpoint, runId, workerId, invalidateSignal }: {
+  datasourceEndpoint?: string;
+  runId: string;
+  workerId?: string;
+  invalidateSignal?: number;
+}) {
+  const datasources = useDatasourceEntries(datasourceEndpoint);
+  const ds = datasources[0];
+  const [face, setFace] = useState<ArtifactFace | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [selected, setSelected] = useState(0);
+  const [view, setView] = useState<"diff" | "full">(toggleState().view);
+
+  const load = useCallback(async () => {
+    if (!ds) return;
+    try {
+      const next = workerId
+        ? await getWorkerArtifacts(ds, runId, workerId)
+        : await getRunArtifacts(ds, runId);
+      setFace(next);
+      setError(null);
+      setSelected(0);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  }, [ds, runId, workerId]);
+
+  // fetch on mount + refetch when the face's inputs change (ds/runId/
+  // workerId via `load`) or the SSE tick bumps `invalidateSignal` (the
+  // house live-refetch pattern; the artifacts face is a point-in-time
+  // read, so a changed signal simply re-reads it).
+  useEffect(() => { void load(); }, [load, invalidateSignal]);
+
+  if (!ds) {
+    return <div className="p-4 text-ink-soft">{NO_DATASOURCE_TEXT}</div>;
+  }
+  if (error) {
+    return <div className="p-4"><ErrorPanel message={error} onRetry={() => void load()} /></div>;
+  }
+  if (!face) {
+    return <div className="p-4 text-ink-soft" data-testid="ap-loading">Loading…</div>;
+  }
+
+  const files = face.files;
+  const workerFace = workerId !== undefined;
+  const sel = files.length > 0 ? files[Math.min(selected, files.length - 1)] : undefined;
+
+  return (
+    <div className="ap-page p-4" data-testid="artifacts-page">
+      <a href={`#/run/${encodeURIComponent(runId)}`} className="ap-backlink">
+        ← Run detail
+      </a>
+      <div className="ap-pagehead">
+        <h1>{workerFace ? "Worker artifacts" : "Run artifacts"}</h1>
+        <span className="ap-chip ap-chip-id">
+          <span className="font-mono">{workerFace ? workerId : runId}</span>
+        </span>
+        <div className="ap-sub">
+          {workerFace ? `Run ${runId}` : "Main agent"}
+        </div>
+      </div>
+      <ArtifactSummary files={files} />
+      {files.length === 0 ? (
+        <ArtifactEmpty workerFace={workerFace} />
+      ) : (
+        <div className="ap-layout">
+          <ArtifactFileList files={files} selected={selected} onSelect={setSelected} />
+          {sel && (
+            <ArtifactDiffPane file={sel} view={view} onView={setView} />
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

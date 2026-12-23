@@ -72,6 +72,32 @@ describe("parseRoute (R3 route split)", () => {
   }
 });
 
+// v0.0.19 (worker/run artifacts, Task 7): the two artifact routes —
+// the worker face (#/run/:id/worker/:wid/artifacts) and the run-level
+// face (#/run/:id/artifacts). The worker route is checked FIRST (its
+// path also starts with /run/); the run-level route is checked before
+// the generic run route. Both decode their ids (the standing scheme).
+describe("parseRoute (v0.0.19 artifacts routes)", () => {
+  it("#/run/r-1/artifacts -> runArtifacts (the run-level face)", () => {
+    expect(parseRoute("#/run/r-1/artifacts"))
+      .toEqual({ view: "runArtifacts", param: "r-1" });
+  });
+  it("#/run/r-1/worker/w-1/artifacts -> workerArtifacts (both ids)", () => {
+    expect(parseRoute("#/run/r-1/worker/w-1/artifacts"))
+      .toEqual({ view: "workerArtifacts", param: "r-1", param2: "w-1" });
+  });
+  it("encoded ids decode on both new kinds", () => {
+    expect(parseRoute("#/run/r%2F1/artifacts"))
+      .toEqual({ view: "runArtifacts", param: "r/1" });
+    expect(parseRoute("#/run/r-1/worker/w%2F1/artifacts"))
+      .toEqual({ view: "workerArtifacts", param: "r-1", param2: "w/1" });
+  });
+  it("a worker path WITHOUT /artifacts is NOT a workerArtifacts route", () => {
+    // the kinds stay distinct — the generic run route keeps the path
+    expect(parseRoute("#/run/r-1/worker/w-1").view).toBe("run");
+  });
+});
+
 describe("route ownership (source greps — the Dashboard must not host runs)", () => {
   const dash = fs.readFileSync(new URL("./views/Dashboard.tsx", import.meta.url), "utf8");
   const app = fs.readFileSync(new URL("./App.tsx", import.meta.url), "utf8");

@@ -173,6 +173,11 @@ export interface PhaseWorkerRow {
   /** the worker's stated phases — its events' observation face for
    *  the inner diagram (the phaseModel worker-filtered join). */
   phases: StepPhase[];
+  /** v0.0.19 (worker/run artifacts, Task 5, ADDITIVE optional): the
+   *  worker's derived artifact file count — PRESENT IFF > 0 (the
+   *  absence law). ABSENT == the worker observed no artifacts: the
+   *  row's "Artifacts" entry hides (never a dead/zero button). */
+  artifactCount?: number;
 }
 
 export interface PhaseExpansionFacts {
@@ -220,6 +225,13 @@ export function phaseExpansion(
       // (the import/demo carrier).
       inner: stage?.worker?.inner_meta,
       phases: stage?.worker?.inner_phases ?? observedPhases(detail.tasks, wid),
+      // the artifact count for this worker — the SAME name-equality
+      // join the projector uses (phase_workers rows carry the resolved
+      // node id). undefined when the row or the count is absent (the
+      // absence law: the entry hides, never a dead/zero button).
+      artifactCount: detail.phase_workers?.find(
+        (pw) => pw.phase === node.id && pw.worker_id === wid,
+      )?.artifact_count,
     };
   });
   return { phase: node.id, label: node.label, mainStated, workers };
@@ -252,12 +264,22 @@ function InnerWorkerFace({ inner, phases }: {
 /** The expansion panel (under the workflow section): who executed the
  *  phase + the per-worker faces. An unbound worker renders the plain
  *  summary (status + event count) — the diagram branch exists ONLY
- *  for a DECLARED inner face (the absence law, pinned structurally). */
-export function PhaseExpansion({ facts, onClose }: {
+ *  for a DECLARED inner face (the absence law, pinned structurally).
+ *  v0.0.19 (Task 7): when `runId` is present AND a worker row carries
+ *  a positive artifact_count, the row becomes a whole-row link to the
+ *  worker's artifacts face (the mockup's role=link treatment) with an
+ *  "Artifacts →" affordance; the absence law hides the entry when the
+ *  count is absent/0. */
+export function PhaseExpansion({ facts, onClose, runId }: {
   facts: PhaseExpansionFacts;
   /** the close control (the chip re-click also toggles); absent ==
    *  no close button (the face stays a plain reading panel). */
   onClose?: () => void;
+  /** v0.0.19 (worker/run artifacts, Task 7): the run id — when present
+   *  AND a worker row carries a positive artifact_count, the row
+   *  becomes a whole-row link to the worker's artifacts face. Absent
+   *  == no link (the rows stay plain reading panels). */
+  runId?: string;
 }) {
   return (
     <div className="wf-expansion" data-testid="wf-expansion">
@@ -281,24 +303,64 @@ export function PhaseExpansion({ facts, onClose }: {
         </p>
       )}
       <ul className="wf-expansion-workers">
-        {facts.workers.map((w) => (
-          <li key={w.workerId} className="wf-expansion-worker"
-              data-testid={`wf-expansion-worker-${w.workerId}`}>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-mono">{w.workerId}</span>
-              <StatusChip status={w.status} />
-            </div>
-            {w.inner ? (
-              <InnerWorkerFace inner={w.inner} phases={w.phases} />
-            ) : (
-              <p className="wf-expansion-summary text-sm text-ink-soft">
-                {w.eventCount} events · no inner workflow declared
-              </p>
-            )}
-          </li>
-        ))}
+        {facts.workers.map((w) => {
+          // the gate (the absence law): the entry rides ONLY when the
+          // count is present AND > 0 AND the run id is known. An
+          // absent/0 count means the row stays a plain reading panel
+          // (never a dead/zero button).
+          const gated = w.artifactCount !== undefined && w.artifactCount > 0
+            && runId !== undefined;
+          const body = (
+            <>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-mono">{w.workerId}</span>
+                <StatusChip status={w.status} />
+                {gated && (
+                  <span className="artifacts-btn artifacts-btn-row">Artifacts →</span>
+                )}
+              </div>
+              {w.inner ? (
+                <InnerWorkerFace inner={w.inner} phases={w.phases} />
+              ) : (
+                <p className="wf-expansion-summary text-sm text-ink-soft">
+                  {w.eventCount} events · no inner workflow declared
+                </p>
+              )}
+            </>
+          );
+          return (
+            <li key={w.workerId} className="wf-expansion-worker"
+                data-testid={`wf-expansion-worker-${w.workerId}`}>
+              {gated ? (
+                <a href={`#/run/${encodeURIComponent(runId)}/worker/${encodeURIComponent(w.workerId)}/artifacts`}
+                   className="wf-expansion-worker-link">
+                  {body}
+                </a>
+              ) : (
+                body
+              )}
+            </li>
+          );
+        })}
       </ul>
     </div>
+  );
+}
+
+/** The run-level "Artifacts →" entry (the pagehead). The absence law:
+ *  the entry rides ONLY when the count is present AND > 0; an absent/0
+ *  count renders NOTHING (never a dead/zero button — a run with no
+ *  main-agent artifacts offers no entry). */
+export function RunArtifactsEntry({ runId, count }: {
+  runId: string;
+  /** the run's main-agent artifact file count — PRESENT IFF > 0 (the
+   *  absence law). ABSENT/0 == no entry (never a dead button). */
+  count?: number;
+}) {
+  if (count === undefined || count <= 0) return null;
+  return (
+    <a href={`#/run/${encodeURIComponent(runId)}/artifacts`}
+       className="artifacts-btn">Artifacts →</a>
   );
 }
 
@@ -580,6 +642,7 @@ export default function RunDetail({ datasourceEndpoint, runId, invalidateSignal 
         </h1>
         <div className="flex flex-wrap items-center gap-2 mt-2">
           <StatusChip status={foldStatus(detail)} />
+          <RunArtifactsEntry runId={runId} count={detail.artifact_count} />
           {detail.profile_meta && (
             <span className="chip" title={`profile: ${detail.profile_meta.id}`}>
               <span className="font-mono truncate-1">
@@ -622,7 +685,7 @@ export default function RunDetail({ datasourceEndpoint, runId, invalidateSignal 
                 <span className="wf-expansion-caret" aria-hidden="true"
                       style={{ left: anchor.caretLeft }} />
               )}
-              <PhaseExpansion facts={expansion}
+              <PhaseExpansion facts={expansion} runId={runId}
                               onClose={() => setExpandedPhase(null)} />
             </div>
           )}

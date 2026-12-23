@@ -2270,3 +2270,294 @@ body {
     display: none;
   }
 }
+
+/* ---- v0.0.19 Task 7 — the artifacts page + gated entries --------------
+ * The Artifacts.tsx face (pagehead, summary chips, file list, the
+ * Diff | Full pane, the binary/truncated notes, the honest empty state)
+ * + the gated "Artifacts →" entries (the run-level button + the
+ * worker-row whole-row link). Colors are TOKENS (semantic); the diff
+ * tints ride the -rgb triplets (alpha); every interactive control
+ * clears the --touch-min floor. No raw hex; no clock reads. */
+
+/* the gated entry — the run-level "Artifacts →" button. The absence
+   law hides it when the count is absent/0 (RunArtifactsEntry returns
+   null); when it rides, it is a real 40px-pill control. */
+.artifacts-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--touch-min);
+  padding: 0 var(--space-3);
+  border: var(--border-1) solid var(--color-accent);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-accent-soft);
+  color: var(--color-ink);
+  font-size: var(--text-label);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.artifacts-btn:hover { border-color: var(--color-accent); }
+
+/* the worker-row affordance (a span inside the whole-row link): a
+   small right-aligned pill; the ROW is the touch target, not the span. */
+.artifacts-btn-row {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-accent-soft);
+  color: var(--color-ink);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* the whole-row link (the worker expansion row navigates to its
+   artifacts face): a quiet reading link — no underline, ink color, a
+   hover wash; the row keeps its content flow (the mockup's role=link). */
+.wf-expansion-worker-link {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+  border-radius: var(--radius-md);
+  transition: background-color var(--motion-fast) ease;
+}
+.wf-expansion-worker-link:hover {
+  background-color: var(--color-surface-muted);
+}
+
+/* ---- the artifacts page ---- */
+.ap-page { max-width: 1100px; }
+.ap-backlink {
+  display: inline-block;
+  margin-bottom: var(--space-3);
+  color: var(--color-ink-soft);
+  font-size: var(--text-body);
+  text-decoration: none;
+}
+.ap-backlink:hover { color: var(--color-ink); }
+.ap-pagehead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-pagehead-mb);
+}
+.ap-pagehead h1 {
+  font-size: var(--text-pagehead);
+  font-weight: 600;
+  margin: 0;
+}
+.ap-sub {
+  width: 100%;
+  color: var(--color-ink-soft);
+  font-size: var(--text-sub);
+}
+/* the summary chips (the Task 6 grouping): tinted pills, INK text —
+   the WORD is the primary channel, the tint the secondary (dual-coded).
+   Only the NON-ZERO groups render (the model omits zero keys). */
+.ap-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+.ap-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-pill);
+  border: var(--border-1) solid var(--color-border);
+  font-size: var(--text-label);
+  font-weight: 600;
+  color: var(--color-ink);
+  background-color: var(--color-surface-muted);
+  white-space: nowrap;
+}
+.ap-chip-add { background-color: var(--color-success-soft); }
+.ap-chip-mod { background-color: rgb(var(--color-info-rgb) / 0.14); }
+.ap-chip-del { background-color: var(--color-error-soft); }
+.ap-chip-bin { background-color: var(--color-surface-muted); }
+.ap-chip-id { background-color: var(--color-surface-muted); font-family: var(--font-mono); }
+
+/* the two-pane layout: the file list + the diff pane */
+.ap-layout {
+  display: grid;
+  grid-template-columns: 340px 1fr;
+  gap: var(--space-4);
+  align-items: start;
+}
+@media (max-width: 767px) {
+  .ap-layout { grid-template-columns: 1fr; }
+}
+/* the file list */
+.ap-filelist { padding: 0; overflow: hidden; }
+.ap-filelist-head {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: var(--border-1) solid var(--color-border);
+  font-size: var(--text-caption);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--color-ink-soft);
+}
+.ap-fileitem {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--touch-min);
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-bottom: var(--border-1) solid var(--color-border);
+  background: none;
+  color: var(--color-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ap-fileitem:last-child { border-bottom: 0; }
+.ap-fileitem:hover { background-color: var(--color-surface-muted); }
+.ap-fileitem-sel {
+  background-color: var(--color-accent-soft);
+  box-shadow: inset var(--rail-select) 0 0 var(--color-accent);
+}
+.ap-fpath {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+}
+/* the stats: the model's statsText split so each sign rides its token
+   color (plus = success, minus = error). The COUNTS are the model's. */
+.ap-fstats {
+  display: inline-flex;
+  gap: var(--space-1);
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  white-space: nowrap;
+}
+.ap-plus { color: rgb(var(--color-success-rgb)); }
+.ap-minus { color: rgb(var(--color-error-rgb)); }
+
+/* the diff pane */
+.ap-diffpane { padding: 0; overflow: hidden; }
+.ap-diffhead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: var(--border-1) solid var(--color-border);
+}
+.ap-diffpath {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+}
+/* the Diff | Full tabs: real 40px controls */
+.ap-vtabs {
+  display: flex;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3) 0;
+}
+.ap-vtab {
+  min-height: var(--touch-min);
+  padding: 0 var(--space-3);
+  border: var(--border-1) solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-ink-soft);
+  font-size: var(--text-label);
+  cursor: pointer;
+}
+.ap-vtab:hover { color: var(--color-ink); }
+.ap-vtab-active {
+  border-color: var(--color-accent);
+  background-color: var(--color-accent-soft);
+  color: var(--color-ink);
+  font-weight: 600;
+}
+/* the diff table: the hunk header + the rows (dual line numbers + the
+   gutter glyph + the text). The tints ride the -rgb triplets (alpha);
+   the glyph colors are tokens (dual-coded: color + glyph). */
+.ap-diff {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+}
+.ap-diff td {
+  padding: 2px var(--space-2);
+  vertical-align: top;
+}
+.ap-hunk td {
+  background-color: rgb(var(--color-info-rgb) / 0.10);
+  color: var(--color-ink-soft);
+  padding: var(--space-1) var(--space-2);
+}
+.ap-diff-add td { background-color: rgb(var(--color-success-rgb) / 0.12); }
+.ap-diff-del td { background-color: rgb(var(--color-error-rgb) / 0.10); }
+.ap-diff-add .ap-g { color: rgb(var(--color-success-rgb)); }
+.ap-diff-del .ap-g { color: rgb(var(--color-error-rgb)); }
+.ap-ln {
+  width: 1%;
+  white-space: nowrap;
+  text-align: right;
+  color: var(--color-ink-soft);
+  user-select: none;
+}
+.ap-g {
+  width: 1%;
+  white-space: nowrap;
+  text-align: center;
+  user-select: none;
+}
+.ap-c {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+/* the binary / truncated notes: the honest absence, NO tabs / table */
+.ap-note { padding: var(--space-3); }
+.ap-notebox {
+  padding: var(--space-3);
+  border: var(--border-1) solid var(--color-border);
+  border-left: var(--border-rail) solid var(--color-ink-soft);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface-muted);
+  color: var(--color-ink);
+  font-size: var(--text-body);
+}
+/* the full-file view: the note bar + the line-numbered listing */
+.ap-fullview { padding: var(--space-2) 0; }
+.ap-fullnote {
+  padding: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-2);
+  border-left: var(--border-rail) solid var(--color-accent);
+  background-color: var(--color-accent-soft);
+  color: var(--color-ink);
+  font-size: var(--text-sub);
+}
+/* the honest empty state + the no-content notes */
+.ap-empty {
+  padding: var(--space-6);
+  border: var(--border-1) dashed var(--color-border);
+  border-radius: var(--radius-panel);
+  color: var(--color-ink-soft);
+  font-size: var(--text-body);
+  text-align: center;
+}
+.ap-notab {
+  padding: var(--space-3);
+  color: var(--color-ink-soft);
+  font-size: var(--text-body);
+}
