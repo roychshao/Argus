@@ -177,6 +177,7 @@ def test_worker_face_w2_binary_has_no_content_and_retraction_is_hidden(seeded):
     blob = next(f for f in face["files"] if f["path"] == "w2/blob.bin")
     assert blob["change_type"] == "added"
     assert "content" not in blob           # binary -> content key ABSENT (the absence law)
+    assert "diff" not in blob              # binary -> no diff either (the absence law gates both)
 
 
 # ============================================== content / diff (the added case)
