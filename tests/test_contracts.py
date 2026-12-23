@@ -119,7 +119,21 @@ CONTRACT_SHA256 = (
     # order, required lists, structure all UNTOUCHED (`done` already
     # rode the StepPhase enum). Old pin caaa5f1f... -> new, recorded
     # honestly per the re-pin law.
-    "65043cf723a61b5259d6195bae5931e996d18ea2adc1cbe458ed9f045be26454")
+    # RE-PIN v0.0.19 Task 3 (wire door, this blade): the ONLY legitimate
+    # openapi edit is the /ingest REQUEST face — IngestRequest += ONE
+    # additive OPTIONAL `artifact_observations` property (array of
+    # {event_id, path, pre_existed, exists, is_text, truncated} objects
+    # + OPTIONAL original/final string sides — the capture layer's
+    # disk-read facts; request-side only) + the layered AMENDMENT note
+    # in the IngestRequest description. additionalProperties:false
+    # STAYS (the key is now DECLARED, so the app.py route gate allows
+    # exactly it); required [events, origin] UNTOUCHED; NO new
+    # component (inline shape — the roster pin is untouched); the
+    # RESPONSE face UNTOUCHED — the wire-golden digest does NOT move
+    # (request-side only). Pure-additive proof: the contract diff
+    # carries ZERO '-' content lines. Old pin 65043cf7... -> new,
+    # recorded honestly per the re-pin law.
+    "987fe16ef3f0b56f909e8f39c93e9fccbd12d1d98540fefc1a0f0e44efd16e0a")
 
 #: the CUT component names — they must never come back.
 CUT_COMPONENTS = (

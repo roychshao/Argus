@@ -674,6 +674,14 @@ components:
         from FULL hook args; request-side only, canonical events stay
         byte-identical). additionalProperties stays false; the required list
         [events, origin] is UNTOUCHED; the RESPONSE face is untouched.
+        v0.0.19 Task 3 amendment (wire door): the request gains a SECOND
+        additive OPTIONAL key — `artifact_observations` (the capture
+        layer's disk-read facts: {event_id, path, pre_existed, exists,
+        is_text, truncated} + the OPTIONAL original/final captured
+        content sides; collector-emitted, request-side only, canonical
+        events stay byte-identical). additionalProperties stays false;
+        the required list [events, origin] is UNTOUCHED; the RESPONSE
+        face is untouched.
       required: [events, origin]
       properties:
         events:
@@ -714,6 +722,72 @@ components:
                 description: >-
                   The artifact path, VERBATIM as the source carried it
                   (no normalization, no case folding).
+        artifact_observations:
+          type: array
+          description: >-
+            v0.0.19 Task 3 (wire door): the capture observations —
+            disk-read fact rows the collector's capture model emitted
+            (the pre/post/deleted facts of the artifact paths), each
+            {event_id, path, pre_existed, exists, is_text, truncated}
+            plus the OPTIONAL original/final captured-content sides (a
+            side is present ONLY when a storable string was captured —
+            absence law, never a placeholder). Door strictness (SAME
+            law as artifact_declarations): every event_id must exist in
+            the batch or already be stored, else the WHOLE batch is
+            refused 400 invalid-request (zero writes); run_id is
+            resolved FROM the event (batch or storage), never the wire.
+            OPTIONAL — absence and an empty array are honest no-ops.
+          items:
+            type: object
+            additionalProperties: false
+            required: [event_id, path, pre_existed, exists, is_text, truncated]
+            properties:
+              event_id:
+                type: string
+                minLength: 1
+                description: >-
+                  The observed event's id — the MINTED tool_call anchor
+                  the capture model attached to (it must exist in this
+                  batch or already be stored — door strictness).
+              path:
+                type: string
+                minLength: 1
+                description: >-
+                  The artifact path, VERBATIM as the source carried it
+                  (no normalization, no case folding — the declaration
+                  join is byte-equality).
+              pre_existed:
+                type: boolean
+                description: >-
+                  Whether the path existed on disk at pre_tool_call
+                  time — the honest pre-state fact, never fabricated.
+              exists:
+                type: boolean
+                description: >-
+                  Whether the path exists on disk at observation time
+                  (the post-state / deletion-scan fact).
+              is_text:
+                type: boolean
+                description: >-
+                  Whether the captured content passed the text probe
+                  (binary content is never stored).
+              truncated:
+                type: boolean
+                description: >-
+                  Whether the last read hit the content cap (over-cap
+                  content is never stored).
+              original:
+                type: string
+                description: >-
+                  OPTIONAL captured PRE-state content — present ONLY
+                  when a storable string was captured (absence law:
+                  never a placeholder, never a fabricated None).
+              final:
+                type: string
+                description: >-
+                  OPTIONAL captured POST-state content — present ONLY
+                  when a storable string was captured (same absence
+                  law).
 
     IngestResponse:
       type: object

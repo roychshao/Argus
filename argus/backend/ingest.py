@@ -226,6 +226,85 @@ def ingest_events(store: Store, batch: dict, *,
                 "artifact_declarations invalid; nothing was stored",
                 {"errors": dprobs[:10], "count": len(dprobs)})
 
+    # ------------------------------------------------- artifact observations
+    # v0.0.19 Task 3 (wire door): the SECOND additive optional request
+    # key — the capture layer's disk-read facts {event_id, path,
+    # pre_existed, exists, is_text, truncated} + the OPTIONAL
+    # original/final content sides. FAIL-CLOSED, the SAME discipline
+    # as the declarations above: a bad item (non-list, non-dict,
+    # missing/invalid event_id or path, non-boolean flag, non-string
+    # content side, or an event_id that exists neither in this batch
+    # nor in storage) refuses the WHOLE batch — 400 invalid-request,
+    # zero writes. run_id comes FROM the event (batch or storage),
+    # never the wire; the path is VERBATIM. The four flags pass to
+    # the store AS-IS (the 0/1 int read-back is the honest stored
+    # form — no coercion, reviewer M3). Content sides ride ONLY when
+    # present (absence law — never a placeholder, never a None).
+    obs_raw = batch.get("artifact_observations")
+    obs_items: list[dict] = []  # resolved items (run_id attached)
+    if obs_raw is not None:
+        if not isinstance(obs_raw, list):
+            return 400, _envelope("invalid-request",
+                                  "artifact_observations must be an array "
+                                  "of observation objects")
+        obs_batch_ids = {ev["event_id"] for _, ev in prepared}
+        oprobs: list[str] = []
+        for i, o in enumerate(obs_raw):
+            if not isinstance(o, dict):
+                oprobs.append(f"artifact_observations[{i}]: must be an "
+                              "object")
+                continue
+            eid, path = o.get("event_id"), o.get("path")
+            if not isinstance(eid, str) or not eid:
+                oprobs.append(f"artifact_observations[{i}]: event_id must "
+                              "be a non-empty string")
+                continue
+            if not isinstance(path, str) or not path:
+                oprobs.append(f"artifact_observations[{i}]: path must be a "
+                              "non-empty string (verbatim — no "
+                              "normalization)")
+                continue
+            bad = False
+            for f in ("pre_existed", "exists", "is_text", "truncated"):
+                if not isinstance(o.get(f), bool):
+                    oprobs.append(f"artifact_observations[{i}]: {f} must "
+                                  "be a boolean (openapi IngestRequest)")
+                    bad = True
+            for side in ("original", "final"):
+                if side in o and not isinstance(o[side], str):
+                    oprobs.append(f"artifact_observations[{i}]: {side} "
+                                  "must be a string when present "
+                                  "(absence law — no placeholder)")
+                    bad = True
+            if bad:
+                continue
+            if eid in obs_batch_ids:
+                run_id = next(ev["trace"]["run_id"]
+                              for _, ev in prepared
+                              if ev["event_id"] == eid)
+            else:
+                stored = store.get_canonical(eid)
+                if stored is None:
+                    oprobs.append(
+                        f"artifact_observations[{i}]: event_id {eid!r} "
+                        "exists neither in this batch nor in storage "
+                        "(door strictness — the observation must name "
+                        "a real event)")
+                    continue
+                run_id = stored["trace"]["run_id"]
+            item = {"event_id": eid, "run_id": run_id, "path": path}
+            for f in ("pre_existed", "exists", "is_text", "truncated"):
+                item[f] = o[f]
+            for side in ("original", "final"):
+                if side in o:
+                    item[side] = o[side]
+            obs_items.append(item)
+        if oprobs:
+            return 400, _envelope(
+                "invalid-request",
+                "artifact_observations invalid; nothing was stored",
+                {"errors": oprobs[:10], "count": len(oprobs)})
+
     # ---------------------------------------------------------------- write
     results: list[dict] = []
     referenced: set[str] = set()
@@ -278,6 +357,20 @@ def ingest_events(store: Store, batch: dict, *,
     # without the key.
     for eid, run_id, path in decls:
         store.add_artifact_decl(eid, run_id, path)
+    # v0.0.19 Task 3 (wire door): the capture observations — stored
+    # AFTER the canonical events (the observation names an event that
+    # now exists), through Task 4's INSERT OR IGNORE helpers
+    # (idempotent by construction). The four flags pass AS-IS (the 0/1
+    # int read-back is the honest stored form — no coercion); the
+    # content sides ride ONLY when captured (absence law). The
+    # canonical events above are untouched: byte-identical with or
+    # without the key.
+    for item in obs_items:
+        store.add_artifact_obs(item)
+        for side in ("original", "final"):
+            if side in item:
+                store.add_artifact_content(item["event_id"], item["path"],
+                                           side, item[side])
     for ref in sorted(set(twins_by_ref) - referenced):   # zero-event receipts
         store.write_raw(twins_by_ref[ref])               # (system rows etc.)
     return 200, {"results": results}

@@ -439,7 +439,20 @@ REDLINE_SENTINELS = {
         # rides `done`; a check ref rides gate-marker events). PROSE-ONLY
         # — enum values, required lists, structure byte-untouched. Re-pin
         # hash = sha256sum of the working file at this commit.
-        "65043cf723a61b5259d6195bae5931e996d18ea2adc1cbe458ed9f045be26454",
+        # RE-PIN v0.0.19 Task 3 (wire door, this blade): the ONLY
+        # legitimate openapi edit is the /ingest REQUEST face —
+        # IngestRequest += ONE additive OPTIONAL `artifact_observations`
+        # property (array of {event_id, path, pre_existed, exists,
+        # is_text, truncated} objects + OPTIONAL original/final string
+        # sides — the capture layer's disk-read facts; request-side
+        # only) + the layered AMENDMENT note in the IngestRequest
+        # description. additionalProperties:false STAYS; required
+        # [events, origin] UNTOUCHED; NO new component (inline shape —
+        # the roster is untouched); the RESPONSE face UNTOUCHED.
+        # Pure-additive proof: git diff vs HEAD~ carries ZERO '-'
+        # content lines. Re-pin hash = sha256sum of the working file at
+        # this commit.
+        "987fe16ef3f0b56f909e8f39c93e9fccbd12d1d98540fefc1a0f0e44efd16e0a",
 }
 
 
