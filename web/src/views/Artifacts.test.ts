@@ -113,6 +113,18 @@ describe("ArtifactFileList — the file list (chips + stats, F2 carry)", () => {
     expect(selCount).toBe(1);
     expect(html).toContain("aria-current=\"true\"");
   });
+
+  it("groups a nested path under a directory tree (folder rows + basename row)", () => {
+    const html = renderToStaticMarkup(createElement(ArtifactFileList, {
+      files: [modified], selected: 0, onSelect: () => {},
+    }));
+    // a folder row renders for the nested path (the tree, not a flat list)
+    expect(html).toContain("ap-treedir");
+    // the file row carries the BASENAME; the full path rides only the title
+    expect(html).toContain(">ledger.py<");
+    expect(html).toContain("title=\"src/engine/ledger.py\"");
+    expect(html).not.toContain(">src/engine/ledger.py<");
+  });
 });
 
 describe("ArtifactSummary — the summary chips (Task 6 grouping)", () => {

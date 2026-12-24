@@ -169,3 +169,68 @@ export function toggleState(
 ): { view: "diff" | "full" } {
   return { view: initial === "full" ? "full" : "diff" };
 }
+
+/* ── the file tree (Roy 2026-12-24: group the files under their REAL
+ *    directory structure instead of one flat list). A pure builder —
+ *    directories first, then files, each alphabetically (case-insensitive);
+ *    every file node carries its flat index so selection and the diff
+ *    viewer keep addressing `files[selected]` unchanged. The row shows the
+ *    BASENAME (the directory context rides the tree, not the row). ── */
+
+export interface FileTreeDir {
+  kind: "dir";
+  /** This path segment ("docs", "src"). */
+  name: string;
+  /** Full directory path ("web/src") — the collapse key. */
+  path: string;
+  children: FileTreeNode[];
+}
+export interface FileTreeFile {
+  kind: "file";
+  /** The basename — the directory is the tree's context. */
+  name: string;
+  /** Full path (the hover title + selection identity). */
+  path: string;
+  /** Index into the flat files array (selection + diff addressing). */
+  index: number;
+  file: ArtifactFile;
+}
+export type FileTreeNode = FileTreeDir | FileTreeFile;
+
+export function buildFileTree(files: ArtifactFile[]): FileTreeNode[] {
+  const root: FileTreeNode[] = [];
+  const dirs = new Map<string, FileTreeDir>();
+  const dirFor = (path: string, name: string): FileTreeDir => {
+    let d = dirs.get(path);
+    if (!d) {
+      d = { kind: "dir", name, path, children: [] };
+      dirs.set(path, d);
+    }
+    return d;
+  };
+  files.forEach((file, index) => {
+    const parts = file.path.split("/");
+    const name = parts.pop() as string;
+    let level = root;
+    let walk = "";
+    for (const seg of parts) {
+      walk = walk ? `${walk}/${seg}` : seg;
+      const d = dirFor(walk, seg);
+      if (!level.includes(d)) level.push(d);
+      level = d.children;
+    }
+    level.push({ kind: "file", name, path: file.path, index, file });
+  });
+  const sortLevel = (nodes: FileTreeNode[]): void => {
+    nodes.sort((a, b) =>
+      a.kind === b.kind
+        ? a.name.localeCompare(b.name, undefined, { sensitivity: "base" })
+        : a.kind === "dir"
+          ? -1
+          : 1,
+    );
+    for (const n of nodes) if (n.kind === "dir") sortLevel(n.children);
+  };
+  sortLevel(root);
+  return root;
+}

@@ -21,15 +21,16 @@
 //   explanatory suffixes.
 // - No clock reads — the face is a pure function of the wire; colors
 //   are tokens (no hex in TSX).
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import type { ReactNode } from "react";
 import {
   getRunArtifacts, getWorkerArtifacts,
 } from "../api";
 import { useDatasourceEntries } from "../endpointSync";
 import {
-  binaryNote, changeLabel, fullNote, groupSummary, statsText,
+  binaryNote, buildFileTree, changeLabel, fullNote, groupSummary, statsText,
   toggleState, truncatedNote,
-  type ArtifactFile, type ArtifactFace,
+  type ArtifactFile, type ArtifactFace, type FileTreeNode,
 } from "../artifactsModel";
 import { ErrorPanel, NO_DATASOURCE_TEXT } from "./shared";
 
@@ -87,33 +88,80 @@ export function ArtifactSummary({ files }: { files: ArtifactFile[] }) {
   );
 }
 
-/** The file list: the status chip + path + stats per file. The stats
- *  ride ONLY when statsText is defined (F2: an absent diff shows no
- *  stats — unknown, never "+0 -0"). The selected file carries the
- *  selected state (the accent rail + aria-current). */
+/** The file list: a DIRECTORY TREE (Roy 2026-12-24) — files grouped under
+ *  their real folders instead of one flat path list. Directories are
+ *  collapsible (default expanded, the VS Code shape); a file row shows the
+ *  BASENAME (the folder context rides the tree), the full path on hover.
+ *  The stats ride ONLY when statsText is defined (F2: an absent diff shows
+ *  no stats — unknown, never "+0 -0"). The selected file carries the
+ *  selected state (the accent rail + aria-current); selection still
+ *  addresses the flat `files` array via the node's index. */
 export function ArtifactFileList({ files, selected, onSelect }: {
   files: ArtifactFile[];
   selected: number;
   onSelect: (index: number) => void;
 }) {
+  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
+  const tree = useMemo(() => buildFileTree(files), [files]);
+
+  const toggleDir = (path: string) =>
+    setCollapsed((prev) => {
+      const next = new Set(prev);
+      if (next.has(path)) next.delete(path);
+      else next.add(path);
+      return next;
+    });
+
+  const renderNodes = (nodes: FileTreeNode[], depth: number): ReactNode[] =>
+    nodes.map((node) => {
+      const indent = {
+        paddingInlineStart: `calc(var(--space-3) + ${depth} * var(--space-4))`,
+      };
+      if (node.kind === "dir") {
+        const isClosed = collapsed.has(node.path);
+        return (
+          <Fragment key={node.path}>
+            <button
+              type="button"
+              className="ap-treedir"
+              style={indent}
+              aria-expanded={!isClosed}
+              onClick={() => toggleDir(node.path)}
+            >
+              <span className="ap-chevron" aria-hidden="true">
+                {isClosed ? "▸" : "▾"}
+              </span>
+              <span className="ap-treedir-name">{node.name}/</span>
+            </button>
+            {isClosed ? null : renderNodes(node.children, depth + 1)}
+          </Fragment>
+        );
+      }
+      const f = node.file;
+      const stats = statsText(f);
+      const label = changeLabel(f);
+      const isSel = selected === node.index;
+      return (
+        <button
+          key={node.path}
+          type="button"
+          className={`ap-fileitem${isSel ? " ap-fileitem-sel" : ""}`}
+          style={indent}
+          onClick={() => onSelect(node.index)}
+          aria-current={isSel ? "true" : undefined}
+          title={node.path}
+        >
+          <span className={`ap-chip ${CHIP_CLASS[label]}`}>{label}</span>
+          <span className="ap-fpath">{node.name}</span>
+          {stats !== undefined && <StatsSpan text={stats} />}
+        </button>
+      );
+    });
+
   return (
     <div className="card ap-filelist">
       <div className="ap-filelist-head">Files · {files.length}</div>
-      {files.map((f, i) => {
-        const stats = statsText(f);
-        const label = changeLabel(f);
-        return (
-          <button key={f.path} type="button"
-                  className={`ap-fileitem${i === selected ? " ap-fileitem-sel" : ""}`}
-                  onClick={() => onSelect(i)}
-                  aria-current={i === selected ? "true" : undefined}
-                  title={f.path}>
-            <span className={`ap-chip ${CHIP_CLASS[label]}`}>{label}</span>
-            <span className="ap-fpath">{f.path}</span>
-            {stats !== undefined && <StatsSpan text={stats} />}
-          </button>
-        );
-      })}
+      {renderNodes(tree, 0)}
     </div>
   );
 }

@@ -2446,6 +2446,39 @@ body {
 .ap-plus { color: rgb(var(--color-success-rgb)); }
 .ap-minus { color: rgb(var(--color-error-rgb)); }
 
+/* the directory tree (Roy 2026-12-24): a collapsible folder row groups the
+   files under their real directories. The chevron + trailing "/" mark a
+   directory; only files are selectable. The row is not a chip — it is the
+   folder context the basename hangs under. */
+.ap-treedir {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--touch-min);
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-bottom: var(--border-1) solid var(--color-border);
+  background: none;
+  color: var(--color-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ap-treedir:hover { background-color: var(--color-surface-muted); }
+.ap-treedir-name {
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  color: var(--color-ink);
+}
+.ap-chevron {
+  flex: none;
+  width: 1em;
+  color: var(--color-ink-soft);
+  font-size: var(--text-caption);
+  text-align: center;
+}
+
 /* the diff pane */
 .ap-diffpane { padding: 0; overflow: hidden; }
 .ap-diffhead {

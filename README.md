@@ -8,9 +8,9 @@
 
 *Sample run (completed) — every declared phase is done (4/4 steps): Design → Implement → Verify → Complete, joined by forward PASS edges. The sidebar's active item carries the surface-fill + inset-accent treatment.*
 
-![Argus file-viewing — the Worker artifacts page: a rich directory of changed files with a code file (web/src/App.tsx) selected, showing its unified diff](assets/file-viewing.png)
+![Argus file-viewing — the Worker artifacts page: changed files grouped under their real directory tree (collapsible folders), a code file (App.tsx) selected showing its unified diff](assets/file-viewing.png)
 
-*File-viewing — the Worker artifacts page lists per-file change records (added / modified / deleted / binary). Selecting a code file renders its unified diff; binary files show a placeholder. Retractions stay hidden (the absence law).*
+*File-viewing — the Worker artifacts page groups changed files under their real directory tree (collapsible folders); each file carries its change record (added / modified / deleted / binary). Selecting a code file renders its unified diff; binary files show a placeholder. Retractions stay hidden (the absence law).*
 
 Local-first, agent-agnostic observability for AI agent runs: a standalone
 ingest/query/SSE backend plus a datasource-driven dashboard. Argus replays
