@@ -4,9 +4,9 @@
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Version](https://img.shields.io/badge/version-0.0.18-green.svg)](CHANGELOG.md)
 
-![Argus workflow DAG — a completed run with all four phases done (Design → Implement → Verify → Complete, 4/4 steps) and PASS/FAIL edges](assets/workflow-dag.png)
+![Argus workflow DAG — a completed run with all four phases done (Design → Implement → Verify → Complete, 4/4 steps) joined by forward PASS edges](assets/workflow-dag.png)
 
-*Sample run (completed) — every declared phase is done (4/4 steps): Design → Implement → Verify → Complete, joined by forward PASS edges and a dashed FAIL rework loop. The sidebar's active item carries the surface-fill + inset-accent treatment.*
+*Sample run (completed) — every declared phase is done (4/4 steps): Design → Implement → Verify → Complete, joined by forward PASS edges. The sidebar's active item carries the surface-fill + inset-accent treatment.*
 
 ![Argus file-viewing — the Worker artifacts page: a rich directory of changed files with a code file (web/src/App.tsx) selected, showing its unified diff](assets/file-viewing.png)
 
