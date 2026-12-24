@@ -3,6 +3,39 @@
 All versions ship as annotated tags on the branch history (pushed to
 `roychshao/Argus`).
 
+## v0.0.19 — Review-hardening wave — 2026-12-24
+
+External review found security holes + repo cruft; this wave closed them and
+added CI. All work is comments-only-or-bugfix; the canonical trace model,
+product boundaries and the OpenAPI contract are untouched.
+
+- **Backend CORS allowlist (option C)**: the wildcard `allow_origins=["*"]` is
+  replaced by a configured allowlist (`ARGUS_CORS_ORIGINS`) plus a localhost
+  `allow_origin_regex`. The cross-origin datasource-read feature survives via
+  explicitly-configured origins. `/ingest` gained Content-Type (415) and Host
+  (400 `invalid-host`) guards, scoped to the write door only — read faces keep
+  their CORS-gated behavior.
+- **Secret capture exclusion**: `.env` family, key/cert suffixes (`.pem`,
+  `.key`, …), SSH keys and credential files (`.netrc`, `.pgpass`, …) are never
+  captured — the denylist is checked before any disk read at all three capture
+  faces (pre / post / replay). Exact-shape matching, so ordinary files that
+  merely contain "env"/"secret" are not over-blocked.
+- **Collector no-silent-loss**: `handle()` queue overflow is now counted; a 200
+  `/ingest` body's per-event `rejected` dispositions are not counted as posted;
+  a 413 split drops non-retryable 4xx instead of re-queueing them. `status()`
+  surfaces the dropped count so loss is visible.
+- **Dead-code cleanup + version alignment**: the unreferenced `web/src/themes/`
+  system, `themes-new.ts`, `theme-system-doc.ts` and orphan `THEME_*.md`
+  removed; the live theme system (`themes.ts`) untouched.
+- **CI**: `.github/workflows/ci.yml` — backend `uv run --extra dev pytest`
+  (Python 3.13) + web `npm ci` / vitest / tsc / vite build (Node 20), on push
+  to main and all pull requests.
+- **Comment hygiene**: production comments across `argus/`, `collector/`,
+  `web/src/` and `theme.css` keep the substantive "why" and strip the
+  who/when/ruling archaeology. Comments-only — verified by an identical
+  pure-code AST for every changed Python file and a byte-identical
+  strip-comments diff for the CSS.
+
 ## v0.0.18 — Marking taxonomy + inner-profile client-wiring — 2026-12-20
 
 - **Marking taxonomy: mark-stage / mark-gate / mark-iteration (clean cut)**:

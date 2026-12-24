@@ -2,7 +2,7 @@
 
 [![Python 3.13+](https://img.shields.io/badge/python-3.13+-blue.svg)](https://www.python.org/downloads/)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-0.0.18-green.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.0.19-green.svg)](CHANGELOG.md)
 
 ![Argus workflow DAG — a completed run with all four phases done (Design → Implement → Verify → Complete, 4/4 steps) joined by forward PASS edges](assets/workflow-dag.png)
 
@@ -18,7 +18,7 @@ ingest/query/SSE backend plus a datasource-driven dashboard. Argus replays
 single canonical trace model, without binding to one agent runtime or one
 development methodology.
 
-Current release: **v0.0.18** — see [CHANGELOG.md](CHANGELOG.md) for the full
+Current release: **v0.0.19** — see [CHANGELOG.md](CHANGELOG.md) for the full
 version history.
 
 ## Versions
@@ -26,9 +26,9 @@ version history.
 Three version numbers live in this repo and mean different things:
 
 - **Release** (badge above, `Current release`, [CHANGELOG.md](CHANGELOG.md)) —
-  the product release, e.g. **v0.0.18**.
+  the product release, e.g. **v0.0.19**.
 - **Python package** (`pyproject.toml` `version`) — the installable package
-  version (currently `0.0.18`); it is kept aligned to the product release.
+  version (currently `0.0.19`); it is kept aligned to the product release.
 - **Collector plugin** (`collector/hermes/plugin.yaml` `version`) — the Hermes
   collector plugin version (currently `0.0.13.0`), bumped independently.
 
