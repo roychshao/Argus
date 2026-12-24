@@ -57,6 +57,31 @@ __all__ = ["create_app", "build_app", "web_dist"]
 
 _logger = logging.getLogger("argus.backend.app")
 
+# CORS allowlist (review point 1, option C). The old allow_origins=["*"] let
+# any open web page read /api/v1/*; it is replaced by a configured list plus a
+# localhost regex so the local-first Dashboard needs zero config.
+_LOCALHOST_ORIGIN_RE = r"^http://(localhost|127\.0\.0\.1)(:\d+)?$"
+# Hosts the /ingest write door answers (DNS-rebind defense). localhost binds +
+# httpx TestClient's "testserver" (test-only, never a real DNS name); remote
+# writers are added via ARGUS_ALLOWED_HOSTS.
+_DEFAULT_ALLOWED_HOSTS = frozenset({"localhost", "127.0.0.1", "::1", "testserver"})
+
+
+def _cors_origins() -> list[str]:
+    """Configured CORS origins (ARGUS_CORS_ORIGINS, comma-separated). Keeps
+    the cross-origin datasource-read feature alive by naming each Dashboard
+    origin per instance; localhost rides the regex, so the default is empty."""
+    raw = os.environ.get("ARGUS_CORS_ORIGINS", "")
+    return [o.strip() for o in raw.split(",") if o.strip()]
+
+
+def _allowed_hosts() -> frozenset[str]:
+    """Hosts /ingest answers; ARGUS_ALLOWED_HOSTS adds remote writers."""
+    hosts = set(_DEFAULT_ALLOWED_HOSTS)
+    hosts.update(h.strip() for h in
+                 os.environ.get("ARGUS_ALLOWED_HOSTS", "").split(",") if h.strip())
+    return frozenset(hosts)
+
 
 def _envelope(code: str, message: str) -> dict:
     return {"error": {"code": code, "message": message}}
@@ -95,31 +120,19 @@ def create_app(store: Store, bus: EventBus | None = None) -> FastAPI:
     # test_contracts.py). The mark-stage + inner-profile blades ride this label.
     app = FastAPI(title="Argus backend", version="0.0.18", lifespan=lifespan,
                   docs_url=None, redoc_url=None, openapi_url=None)
-    # v0.0.6.1 fix — cross-origin datasource reads (ROADMAP principle 5:
-    # "Datasource-driven Dashboard: one Dashboard can connect to multiple
-    # Argus Instances (local/LAN/remote)"). When the Dashboard switches to a
-    # datasource on another origin, the browser only lets its GETs through
-    # if THIS backend sends CORS headers — without them the quick-switch
-    # feature works only same-origin and fails in production cross-origin
-    # setups. Deliberately narrow: GET/HEAD(/OPTIONS-preflight) only, no
-    # custom request headers (simple requests only), NO credentials.
-    # Security note (v0.0.6.1 review R2 ruling, precise): the ingest WRITE
-    # door is unchanged — server-side receipt was never authenticated (curl
-    # and plain forms could always POST /ingest from anywhere). CORS gates
-    # browser RESPONSES, not receipt: the preflight path denies non-simple
-    # cross-origin POSTs — a JSON body asks for POST and the method list
-    # above refuses it (pinned in tests/test_cors_datasource_reads.py) —
-    # BUT a simple request (e.g. text/plain body) needs no preflight,
-    # reaches /ingest from any origin, and starlette decorates its response
-    # with Access-Control-Allow-Origin: *, so the ack/400 body is readable.
-    # That read delta (and the cross-origin GET surface, which IS the
-    # feature per ROADMAP principle 5) is pre-existing exposure for the
-    # v1.0.0 authentication-boundary line, not new in this change. Same
-    # local-first trust model as the deployment trust boundary note in
-    # README.
+    # CORS allowlist (review point 1, option C) — replaces the former
+    # allow_origins=["*"]. Cross-origin datasource reads (ROADMAP principle 5:
+    # one Dashboard connecting to multiple Argus instances) stay possible, but
+    # each instance must name the Dashboard origin in ARGUS_CORS_ORIGINS;
+    # localhost on any port is always allowed (allow_origin_regex) so the
+    # local-first Dashboard + vite dev server need no config. Any other origin
+    # gets no ACAO header -> the browser blocks the read. POST stays out of
+    # allow_methods (a cross-origin JSON preflight to /ingest is denied); the
+    # /ingest write door adds its own Content-Type + Host guards below.
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["*"],
+        allow_origins=_cors_origins(),
+        allow_origin_regex=_LOCALHOST_ORIGIN_RE,
         allow_methods=["GET", "HEAD", "OPTIONS"],
         allow_headers=[],          # simple requests only — no custom headers
         allow_credentials=False,
@@ -176,6 +189,23 @@ def create_app(store: Store, bus: EventBus | None = None) -> FastAPI:
 
     @app.post("/ingest")
     async def ingest(request: Request):
+        # Write-door guards (review point 1): a cross-site text/plain POST is a
+        # simple request (no preflight) that used to reach here and get a
+        # readable ack. Require a JSON content-type + a known-good Host so the
+        # door answers only the local collector — not a browser form, not a
+        # DNS-rebind. Scoped to /ingest; the GET read faces keep their
+        # CORS-gated behavior.
+        if (request.headers.get("content-type", "")
+                .split(";")[0].strip().lower() != "application/json"):
+            return JSONResponse(
+                _envelope("invalid-request",
+                          "Content-Type must be application/json"),
+                status_code=415)
+        if (request.url.hostname or "") not in _allowed_hosts():
+            return JSONResponse(
+                _envelope("invalid-host",
+                          "Host is not an allowed ingest host"),
+                status_code=400)
         body_bytes = await request.body()
         if len(body_bytes) > MAX_BODY_BYTES:  # wire-body cap, zero reads
             # R-DUAL-4MB face 1 (audit C): guards the PARSE layer against

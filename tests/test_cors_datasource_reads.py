@@ -1,20 +1,22 @@
-"""v0.0.6.1 fix — product CORS for cross-origin datasource READS only.
+"""v0.0.19 security blade — CORS allowlist replaces the wildcard.
 
-ROADMAP principle 5 (Datasource-driven Dashboard): one Dashboard connects
-multiple Argus instances, so the browser cross-origin GET is THE read path
-when the quick-switcher selects a second datasource. These pins hold the
-window open for reads and shut for everything else:
+The review's point 1: ``allow_origins=["*"]`` lets ANY open web page read
+/api/v1/* (and the artifacts behind it). Option C (owner ruling): the
+wildcard is replaced by a configured allowlist —
 
-* GET preflight from any origin -> granted, but ONLY within GET/HEAD
-  (OPTIONS is the preflight mechanism itself, never a data verb);
-* POST preflight for /ingest -> DENIED (JSON bodies are not simple
-  requests, so a cross-origin POST always preflights and asks for POST);
-* no Access-Control-Allow-Credentials on any face (auth stays the v1.0.0
-  item — nothing here pretends to be a credential channel).
+* ``allow_origins`` comes from ARGUS_CORS_ORIGINS (comma-separated), the
+  explicit per-instance list that keeps the cross-origin datasource-read
+  feature (ROADMAP principle 5) alive — a Dashboard on origin A must be
+  named on instance B for B's GETs to be readable;
+* ``allow_origin_regex`` admits localhost on any port, so the local-first
+  single-machine Dashboard and the vite dev server keep working with zero
+  config;
+* everything else gets NO Access-Control-Allow-Origin, so a browser blocks
+  the script from reading the response — the wildcard read surface is gone.
 
-If app.py's CORSMiddleware config drifts wider than "GET/HEAD read-only"
-(e.g. someone adds POST), the ingest-preflight pin below goes RED —
-mutation-proven in the fix round's report.
+POST stays out of allow_methods, so a cross-origin JSON POST to /ingest
+still preflights and is denied (unchanged). The /ingest write door gains
+its own Content-Type + Host guards in test_security_posture.py.
 """
 from contextlib import contextmanager
 
@@ -23,16 +25,24 @@ from fastapi.testclient import TestClient
 from argus.backend.app import create_app
 from argus.backend.storage import Store
 
-ORIGIN = "http://other.example"
+DASHBOARD = "http://dashboard.example"
+LOCALHOST = "http://localhost:5173"
+EVIL = "http://evil.example"
 
 
 @contextmanager
-def _client(tmp_path):
+def _client(tmp_path, monkeypatch, cors_origins=None):
+    if cors_origins is not None:
+        monkeypatch.setenv("ARGUS_CORS_ORIGINS", ",".join(cors_origins))
     store = Store(tmp_path / "cors.db")
     try:
-        yield create_app(store)
+        yield TestClient(create_app(store))
     finally:
         store.close()
+
+
+def _acao(resp):
+    return resp.headers.get("access-control-allow-origin")
 
 
 def _methods(resp):
@@ -41,55 +51,52 @@ def _methods(resp):
                                        "").split(",") if m.strip()}
 
 
-def test_get_preflight_granted_read_only_methods(tmp_path):
-    """(i) OPTIONS /api/v1/runs from another origin: 200 + allowed methods
-    stay inside {GET, HEAD} (OPTIONS rides along only as the preflight
-    verb itself — never POST/PUT/DELETE)."""
-    with _client(tmp_path) as app:
-        client = TestClient(app)
-        resp = client.options("/api/v1/runs", headers={
-            "Origin": ORIGIN, "Access-Control-Request-Method": "GET"})
-        assert resp.status_code == 200, resp.text
-        assert resp.headers.get("access-control-allow-origin") == "*"
-        allowed = _methods(resp)
-        assert allowed, "preflight must name the allowed methods"
-        assert allowed - {"OPTIONS"} <= {"GET", "HEAD"}, allowed
-        assert "POST" not in allowed
+def test_configured_origin_get_is_readable(tmp_path, monkeypatch):
+    """(i) the datasource-read feature survives: a Dashboard origin named in
+    ARGUS_CORS_ORIGINS gets its own origin echoed back (not a wildcard), so
+    the browser lets the cross-origin GET through."""
+    with _client(tmp_path, monkeypatch, [DASHBOARD]) as client:
+        resp = client.get("/api/v1/runs", headers={"Origin": DASHBOARD})
+        assert resp.status_code == 200
+        assert _acao(resp) == DASHBOARD
 
 
-def test_ingest_post_preflight_denied(tmp_path):
-    """(ii) the cross-origin POST /ingest door stays shut: the JSON
-    preflight asks for POST and gets a denial (400 'Disallowed CORS
-    method'), and even the (echoed) allow-methods list never names POST."""
-    with _client(tmp_path) as app:
-        client = TestClient(app)
+def test_localhost_origin_is_readable_with_zero_config(tmp_path, monkeypatch):
+    """(ii) the local-first default: localhost on any port is admitted by the
+    allow_origin_regex even when ARGUS_CORS_ORIGINS is unset — the single-
+    machine Dashboard and dev server need no configuration."""
+    with _client(tmp_path, monkeypatch) as client:
+        resp = client.get("/api/v1/runs", headers={"Origin": LOCALHOST})
+        assert resp.status_code == 200
+        assert _acao(resp) == LOCALHOST
+
+
+def test_unconfigured_origin_gets_no_acao(tmp_path, monkeypatch):
+    """(iii) the fix: an origin that is neither configured nor localhost gets
+    NO Access-Control-Allow-Origin, so the browser blocks the read — the
+    wildcard surface the review flagged is gone."""
+    with _client(tmp_path, monkeypatch, [DASHBOARD]) as client:
+        resp = client.get("/api/v1/runs", headers={"Origin": EVIL})
+        assert _acao(resp) is None, (
+            f"unconfigured origin must not be granted CORS, got {_acao(resp)}")
+
+
+def test_ingest_post_preflight_still_denied(tmp_path, monkeypatch):
+    """POST never enters allow_methods, so the cross-origin JSON preflight to
+    /ingest is still refused (the read-only window is unchanged)."""
+    with _client(tmp_path, monkeypatch, [DASHBOARD]) as client:
         resp = client.options("/ingest", headers={
-            "Origin": ORIGIN,
+            "Origin": DASHBOARD,
             "Access-Control-Request-Method": "POST",
             "Access-Control-Request-Headers": "content-type"})
         assert "POST" not in _methods(resp), resp.headers
-        assert resp.status_code == 400, (
-            f"POST /ingest preflight must be denied, got {resp.status_code}")
+        assert resp.status_code == 400, resp.text
 
 
-def test_simple_cross_origin_get_carries_acao(tmp_path):
-    """The read path the Dashboard actually uses (simple GET, no custom
-    headers): the browser needs Access-Control-Allow-Origin on the
-    response itself, plus credentials stay off."""
-    with _client(tmp_path) as app:
-        client = TestClient(app)
-        resp = client.get("/api/v1/runs", headers={"Origin": ORIGIN})
-        assert resp.status_code == 200
-        assert resp.headers.get("access-control-allow-origin") == "*"
-        assert "access-control-allow-credentials" not in resp.headers
-
-
-def test_same_origin_responses_unchanged(tmp_path):
-    """Zero-degradation pin: requests without an Origin header (every
-    existing test, and same-origin deploys) see no CORS headers at all —
-    the middleware is purely additive for cross-origin callers."""
-    with _client(tmp_path) as app:
-        client = TestClient(app)
+def test_same_origin_responses_unchanged(tmp_path, monkeypatch):
+    """Zero-degradation pin: a request with no Origin header (same-origin
+    deploys, every existing test) sees no CORS headers at all."""
+    with _client(tmp_path, monkeypatch) as client:
         resp = client.get("/api/v1/runs")
         assert resp.status_code == 200
         assert not any(k.lower().startswith("access-control")
