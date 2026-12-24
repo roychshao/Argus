@@ -4,13 +4,13 @@
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Version](https://img.shields.io/badge/version-0.0.18-green.svg)](CHANGELOG.md)
 
-![Argus workflow DAG — a run's phase progression (Design → Implement → Verify → Complete) with PASS/FAIL edges; the run is mid-flight](assets/workflow-dag.png)
+![Argus workflow DAG — a completed run with all four phases done (Design → Implement → Verify → Complete, 4/4 steps) and PASS/FAIL edges](assets/workflow-dag.png)
 
-*Sample run — the workflow DAG shows the phase structure (Design → Implement → Verify → Complete) with forward PASS edges and dashed FAIL rework loops. The sidebar shows the active-state treatment (surface fill + inset accent bar).*
+*Sample run (completed) — every declared phase is done (4/4 steps): Design → Implement → Verify → Complete, joined by forward PASS edges and a dashed FAIL rework loop. The sidebar's active item carries the surface-fill + inset-accent treatment.*
 
-![Argus file-viewing — the Worker artifacts page for worker w2, showing the binary file notice ("Binary file — not displayed. Argus shows text diffs only; the file itself was observed but its contents are not rendered.") and the file list with change-type badges](assets/file-viewing.png)
+![Argus file-viewing — the Worker artifacts page: a rich directory of changed files with a code file (web/src/App.tsx) selected, showing its unified diff](assets/file-viewing.png)
 
-*File-viewing — the Worker artifacts page surfaces per-file change records (added / modified / deleted / binary). Binary files show a placeholder notice; text files show unified diffs. Retractions are hidden (the absence law).*
+*File-viewing — the Worker artifacts page lists per-file change records (added / modified / deleted / binary). Selecting a code file renders its unified diff; binary files show a placeholder. Retractions stay hidden (the absence law).*
 
 Local-first, agent-agnostic observability for AI agent runs: a standalone
 ingest/query/SSE backend plus a datasource-driven dashboard. Argus replays
