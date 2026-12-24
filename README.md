@@ -28,7 +28,7 @@ Three version numbers live in this repo and mean different things:
 - **Release** (badge above, `Current release`, [CHANGELOG.md](CHANGELOG.md)) —
   the product release, e.g. **v0.0.18**.
 - **Python package** (`pyproject.toml` `version`) — the installable package
-  version (currently `0.0.3`); it tracks the package, not the product release.
+  version (currently `0.0.18`); it is kept aligned to the product release.
 - **Collector plugin** (`collector/hermes/plugin.yaml` `version`) — the Hermes
   collector plugin version (currently `0.0.13.0`), bumped independently.
 

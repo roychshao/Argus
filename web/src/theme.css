@@ -4,9 +4,9 @@
 @tailwind components;
 @tailwind utilities;
 
-/* v0.0.3.2 T2 — Warm Gruvbox base. Body is the canvas field with ink text.
-   T5 retired the transitional alias block: every page now consumes the
-   token names from tokens.css (directly or via the utilities below). */
+/* Warm Gruvbox base. Body is the canvas field with ink text; every page
+   consumes the token names from tokens.css (directly or via the utilities
+   below) — no transitional aliases. */
 body {
   margin: 0;
   background-color: var(--color-canvas);
@@ -16,16 +16,16 @@ body {
 }
 
 /* Global Constraints: keyboard focus must always be visible — 2px ring on
-   every interactive element. v0.0.3.2: the ring is ACCENT (spec §3: accent
-   owns active/selected/focus); accent-on-canvas is 4.45:1 (>3:1 non-text). */
+   every interactive element. The ring is ACCENT (accent owns
+   active/selected/focus); accent-on-canvas is 4.45:1 (>3:1 non-text). */
 :focus-visible {
   outline: var(--focus-ring);
   outline-offset: var(--focus-offset);
 }
 
-/* Global Constraints: prefers-reduced-motion is honored everywhere (T2
-   binding 4). Zeroes transitions/animations (incl. tailwind animate-pulse
-   on running/LIVE dots) globally so no component has to opt in. */
+/* Global Constraints: prefers-reduced-motion is honored everywhere. Zeroes
+   transitions/animations (incl. tailwind animate-pulse on running/LIVE
+   dots) globally so no component has to opt in. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -38,9 +38,8 @@ body {
 }
 
 @layer components {
-  /* Sidebar utilities — consumed by the T4 shell (dark nav is T4; these
-     tokens/utilities exist from T2 so T4 writes zero hex). Text is
-     sidebar-text (13.4:1); hover swaps to the sidebar-surface band. */
+  /* Sidebar utilities. Text is sidebar-text (13.4:1); hover swaps to the
+     sidebar-surface band. */
   .sidebar-shell {
     background-color: var(--color-sidebar);
     color: var(--color-sidebar-text);
@@ -49,23 +48,22 @@ body {
     color: var(--color-sidebar-text);
     border-radius: var(--radius-md);
     transition: background-color var(--motion-fast) var(--ease-standard);
-    /* V3 (M-B3 carry): every sidebar item is a link/select — the touch
-       floor rides the token, not per-case padding. */
+    /* Every sidebar item is a link/select — the touch floor rides the token,
+       not per-case padding. */
     min-height: var(--touch-min);
   }
   .sidebar-item:hover {
     background-color: var(--color-sidebar-surface);
   }
-  /* v0.0.19 T8 (mockup treatment): sidebar-text on sidebar-surface ≈ 11:1 —
-     the accent bar carries the active semantics, dual-coded with
-     aria-current. */
+  /* sidebar-text on sidebar-surface ≈ 11:1 — the accent bar carries the
+     active semantics, dual-coded with aria-current. */
   .sidebar-item-active {
     background-color: var(--color-sidebar-surface);
     box-shadow: inset var(--rail-select) 0 0 var(--color-accent);
   }
 
-  /* Selected-row utility (spec §4 Runs table): accent-soft band + left
-     accent rail, ink text — explicitly NOT a saturated full-row highlight. */
+  /* Selected-row utility: accent-soft band + left accent rail, ink text —
+     explicitly NOT a saturated full-row highlight. */
   .row-selected {
     background-color: var(--color-accent-soft);
     color: var(--color-ink);
@@ -73,7 +71,7 @@ body {
   }
 
   /* Status chip shell (dual-coding host): soft/neutral tint background that
-     carries INK text; the hue lives in the dot. T4/T5 consume. */
+     carries INK text; the hue lives in the dot. */
   .chip {
     display: inline-flex;
     align-items: center;
@@ -84,14 +82,14 @@ body {
     color: var(--color-ink);
     font-size: var(--text-label);
     padding: 2px var(--space-2);
-    /* T4: labels stay on one line (narrow table columns stacked them
-       one-glyph-per-line in the 1440 vision pass). v0.0.4.1 T1: the chip
-       also CLIPS — long values are single-line .truncate-1 spans inside
-       (ellipsis + full value on Badge title), never break-* wraps. */
+    /* Labels stay on one line (narrow table columns stacked them
+       one-glyph-per-line). The chip also CLIPS — long values are
+       single-line .truncate-1 spans inside (ellipsis + full value on
+       Badge title), never break-* wraps. */
     white-space: nowrap;
     overflow: hidden;
   }
-  /* V3: a chip that IS a control (the Runs-toolbar filter-chip dropdowns)
+  /* A chip that IS a control (the Runs-toolbar filter-chip dropdowns)
      rides the touch floor; static Badge spans keep their 24px table
      rhythm — the 40px law covers interactive elements only. */
   button.chip {
@@ -100,33 +98,32 @@ body {
     padding-bottom: 0;
   }
 
-  /* ---- T4 (v0.0.3.2) additions ------------------------------------------- *
-   * Justification (brief Step 1/3): shared components need token-only states
-   * and the runs table needs sticky-head/row geometry; tailwind.config.ts has
-   * no `running`/`accent`/`surface` color names and is not a T4 file, so the
-   * new states live here as utilities consuming tokens.css directly — zero
-   * hex, zero transitional-alias class usage in T4-owned files. */
+  /* Shared components need token-only states and the runs table needs
+   * sticky-head/row geometry; tailwind.config.ts has no
+   * `running`/`accent`/`surface` color names, so the new states live here
+   * as utilities consuming tokens.css directly — zero hex, zero
+   * transitional-alias class usage. */
 
-  /* C-T4.3 (task-2 review F-3): running #d18b32 as a dot is 2.64:1 on
-     surface / 2.56:1 on canvas — below the WCAG 1.4.11 3:1 NON-TEXT floor.
-     Fix: a 1px darkened ring (ink at 60% alpha) carries the boundary at
-     4.0:1 (surface) / 3.96:1 (surface-muted). On the dark sidebar the ring
-     is inert but the hue itself measures 5.4:1 there, so the floor holds
-     everywhere. No new token: --color-running keeps its SOLE value and the
-     existing ink triplet does the ring. */
+  /* Running #d18b32 as a dot is 2.64:1 on surface / 2.56:1 on canvas —
+     below the WCAG 1.4.11 3:1 NON-TEXT floor. Fix: a 1px darkened ring
+     (ink at 60% alpha) carries the boundary at 4.0:1 (surface) /
+     3.96:1 (surface-muted). On the dark sidebar the ring is inert but
+     the hue itself measures 5.4:1 there, so the floor holds everywhere.
+     No new token: --color-running keeps its SOLE value and the existing
+     ink triplet does the ring. */
   .dot-running {
     background-color: var(--color-running);
     box-shadow: 0 0 0 var(--border-1) rgb(var(--color-ink-rgb) / 0.6);
   }
 
-  /* Card/band surfaces (the token-backed fields T4/T5 pages consume). */
+  /* Card/band surfaces (the token-backed fields pages consume). */
   .card {
     background-color: var(--color-surface);
     border: var(--border-1) solid var(--color-border);
     border-radius: var(--radius-md);
   }
   .card-raised {
-    box-shadow: var(--shadow-card); /* design-system.md §3: the ONE reserved elevation, for T4's master-detail panel */
+    box-shadow: var(--shadow-card); /* the ONE reserved elevation, for the master-detail panel */
   }
   .band-muted {
     background-color: var(--color-surface-muted);
@@ -139,8 +136,8 @@ body {
     color: rgb(var(--color-sidebar-text-rgb) / 0.75);
   }
 
-  /* Button states (spec §4 shared components: default/hover/focus-visible/
-     active/disabled; touch floor --touch-min; motion from tokens). */
+  /* Button states: default/hover/focus-visible/active/disabled; touch
+     floor --touch-min; motion from tokens. */
   .btn {
     display: inline-flex;
     align-items: center;
@@ -159,7 +156,7 @@ body {
       color var(--motion-fast) var(--ease-standard);
   }
   .btn-primary {
-    background-color: var(--color-accent);  /* surface text on accent = 4.6:1 (F2) */
+    background-color: var(--color-accent);  /* surface text on accent = 4.6:1 */
     color: var(--color-surface);
     border-color: var(--color-accent);
   }
@@ -229,8 +226,7 @@ body {
   }
 
   /* Tabs (datasource switcher): inactive = secondary, active = the selected
-     treatment (accent-soft band + accent edge — accent as active state per
-     design-system.md §1.2). */
+     treatment (accent-soft band + accent edge — accent as active state). */
   .tab-active {
     background-color: var(--color-accent-soft);
     border-color: var(--color-accent);
@@ -238,16 +234,16 @@ body {
     font-weight: 600;
   }
 
-  /* Runs table (spec §4): sticky head shares --z-sticky with the topnav;
-     selected row rides .row-selected (above). border-separate keeps
+  /* Runs table: sticky head shares --z-sticky with the topnav; selected
+     row rides .row-selected (above). border-separate keeps
      position:sticky working (collapse breaks it). */
   .runs-table {
     width: 100%;
     border-collapse: separate;
     border-spacing: 0;
-    /* T4 vision pass: with nowrap chips the auto layout grew past the
-       viewport at 900px — fixed layout + per-col widths + break rules keep
-       zero horizontal overflow at every breakpoint. */
+    /* With nowrap chips the auto layout grew past the viewport at 900px —
+       fixed layout + per-col widths + break rules keep zero horizontal
+       overflow at every breakpoint. */
     table-layout: fixed;
   }
   .runs-table th {
@@ -266,8 +262,8 @@ body {
     padding: var(--space-3);
     vertical-align: top;
     border-bottom: var(--border-1) solid var(--color-border);
-    /* v0.0.4.1 T1 (Roy typography ruling): cells clip their own content so
-       a .truncate-1 child never bleeds into the next column. */
+    /* Cells clip their own content so a .truncate-1 child never bleeds into
+       the next column. */
     overflow: hidden;
   }
   .runs-row {
@@ -292,8 +288,9 @@ body {
   }
 
   /* <768px runs-table collapse: rows become labelled blocks — every column
-     keeps its name via the data-label prefix, so nothing is hidden (spec §4
-     "narrow-screen degradation hides no function" law). thead is visually hidden, not removed. */
+     keeps its name via the data-label prefix, so nothing is hidden
+     ("narrow-screen degradation hides no function" law). thead is
+     visually hidden, not removed. */
   @media (max-width: 767px) {
     .runs-table,
     .runs-table thead,
@@ -331,12 +328,10 @@ body {
     }
   }
 
-  /* ---- v0.0.6 T4f2 — COCKPIT RAIL face (design §5.5 R6; owner-
-     approved mock .superpowers/sdd-v006/mock-sp-v2.html + corrections
-     C1–C5). C1: whitespace + hairline partitions, no nested rounded
+  /* COCKPIT RAIL face: whitespace + hairline partitions, no nested rounded
      cards — the rail band rides border-block hairlines only, the drawer
      is the ONE floated bordered surface (border + shadow + 4px accent
-     rail). Colors are var(--color-*) exclusively (hex-zero guard). ---- */
+     rail). Colors are var(--color-*) exclusively (hex-zero guard). */
   .sp-hero {
     background-color: var(--color-surface);
     border-block: var(--border-1) solid var(--color-border);
@@ -374,9 +369,9 @@ body {
     pointer-events: none;
     z-index: 1;
   }
-  /* C2: rework arc = DOTTED stroke (round caps) + arrowhead landing on
-     the node center — a line grammar distinct from the dashed
-     "no-claim" connectors, riding the reserved band above the rail. */
+  /* Rework arc = DOTTED stroke (round caps) + arrowhead landing on the
+     node center — a line grammar distinct from the dashed "no-claim"
+     connectors, riding the reserved band above the rail. */
   .sp-arc {
     stroke: var(--color-ink-soft);
     stroke-width: 1.4;
@@ -423,7 +418,7 @@ body {
   .sp-node-pre:hover { background: none; }
   .sp-glyphbox { position: relative; display: inline-flex; }
   .sp-glyph { width: 30px; height: 30px; display: block; }
-  /* C4: running rides a PULSE RING (shape+motion code), never hue alone */
+  /* Running rides a PULSE RING (shape+motion code), never hue alone */
   .sp-glyph-running .sp-pulse { animation: ringpulse 1.6s var(--ease-standard) infinite; }
   .sp-badges {
     position: absolute;
@@ -481,11 +476,11 @@ body {
   .sp-node-wrap:hover .sp-skills,
   .sp-node:focus-visible .sp-skills,
   .sp-node[aria-current="true"] .sp-skills { opacity: 1; }
-  /* T5 e2e FINDING (F-T5-R1): the 210px chip popover centred under an
-     EDGE node spills past the viewport (last node: body.scrollWidth
-     1298 > 1280 at every desktop width — an opacity-0 element still
-     extends the scroll box). Clamp the rail's two ends to their own
-     node edges — pure CSS, zero JS width-branching. */
+  /* The 210px chip popover centred under an EDGE node spills past the
+     viewport (last node: body.scrollWidth 1298 > 1280 at every desktop
+     width — an opacity-0 element still extends the scroll box). Clamp
+     the rail's two ends to their own node edges — pure CSS, zero JS
+     width-branching. */
   .sp-node-wrap:first-child .sp-skills {
     left: 0;
     transform: none;
@@ -507,7 +502,7 @@ body {
     margin-top: var(--space-1);
     flex-wrap: wrap;
   }
-  /* legend row under the rail: the four C4 glyphs + connector/arc grammar */
+  /* Legend row under the rail: the four glyphs + connector/arc grammar */
   .sp-legend {
     font-size: 10.5px;
     color: var(--color-ink-soft);
@@ -520,7 +515,7 @@ body {
   .sp-legend .sp-glyph { width: 13px; height: 13px; }
   .sp-legend-line { flex: 0 0 22px; margin-top: 0; }
   .sp-metafoot { font-size: 10.5px; color: var(--color-ink-soft); }
-  /* C1: the ONE floated surface — border + the single reserved elevation
+  /* The ONE floated surface — border + the single reserved elevation
      + a 4px accent rail; opens with the only motion on the view
      (--motion-base; global reduced-motion rule zeroes it). */
   .sp-drawer {
@@ -555,8 +550,8 @@ body {
     font-weight: 600;
     margin: var(--space-4) 0 var(--space-2);
   }
-  /* C3: fixed-width mono timestamp column (nowrap discipline — the full
-     value rides the title attr); rows separated by hairlines only. */
+  /* Fixed-width mono timestamp column (nowrap discipline — the full value
+     rides the title attr); rows separated by hairlines only. */
   .sp-irow {
     display: grid;
     grid-template-columns: 92px minmax(0, 1fr);
@@ -677,12 +672,12 @@ body {
     }
   }
 
-  /* ---- v0.0.7 T3 artifact lane (.al-* — same cockpit grammar) ----
-   * row = path label column + track column; the track's INNER box is
-   * inset by the dot half-width so a dot at 0%/100% can never spill
-   * horizontally (five-viewport geometry gate). Same-path dots ride ONE
-   * thin serial line (the "relationship" visual). Touch floor: the dot button is
-   * a --touch-min square hit area, the glyph sits centred inside it. */
+  /* Artifact lane (.al-* — same cockpit grammar). Row = path label column
+   * + track column; the track's INNER box is inset by the dot half-width
+   * so a dot at 0%/100% can never spill horizontally (five-viewport
+   * geometry gate). Same-path dots ride ONE thin serial line (the
+   * "relationship" visual). Touch floor: the dot button is a --touch-min
+   * square hit area, the glyph sits centred inside it. */
   .al-row {
     display: grid;
     grid-template-columns: minmax(0, 220px) minmax(0, 1fr);
@@ -739,10 +734,10 @@ body {
   }
   .al-occurl:hover { background-color: var(--color-surface-muted); }
   .al-occurl[aria-current="true"] { box-shadow: inset 0 0 0 var(--border-1) var(--color-accent); }
-  /* F-T3-R1 (ledger): the DRAWER header path — head…tail already cut by
-   * pathDisplay; a second CSS clip here made the FILENAME unreadable.
-   * This class WRAPS the label instead (full value still rides title +
-   * CopyButton; the lane ROW keeps .truncate-1 — one layer per surface). */
+  /* The DRAWER header path — head…tail already cut by pathDisplay; a
+   * second CSS clip here made the FILENAME unreadable. This class WRAPS
+   * the label instead (full value still rides title + CopyButton; the
+   * lane ROW keeps .truncate-1 — one layer per surface). */
   .al-dpath { white-space: normal; overflow-wrap: break-word; }
   @media (max-width: 639px) {
     .al-row { grid-template-columns: minmax(0, 1fr); gap: var(--space-1); }
@@ -755,15 +750,14 @@ body {
 }
 
 
-/* ---- v0.0.4.1 T1: wrap→truncate utilities (Roy typography ruling) ------- *
- * Identifier tokens (runtime id / methodology / session id / endpoint / chip
- * values) never break mid-word: single line + ellipsis; the full value is
- * obtained via the title attr (run_id also has a CopyButton). The status
- * dot is a sibling OUTSIDE the truncated span, and never shrinks.
- * word-break / break-* are disabled on identifier containers; multi-line
- * CONTENT (payload/args/goal excerpt/error message) still wraps per the
- * v0.0.4 rules. min-width:0 is built in — drop into a flex/grid chain and
- * it shrinks. See docs/design-system.md §2 for usage. */
+/* Wrap→truncate utilities. Identifier tokens (runtime id / methodology /
+ * session id / endpoint / chip values) never break mid-word: single line
+ * + ellipsis; the full value is obtained via the title attr (run_id also
+ * has a CopyButton). The status dot is a sibling OUTSIDE the truncated
+ * span, and never shrinks. word-break / break-* are disabled on
+ * identifier containers; multi-line CONTENT (payload/args/goal excerpt/
+ * error message) still wraps. min-width:0 is built in — drop into a
+ * flex/grid chain and it shrinks. */
 @layer utilities {
   .truncate-1 {
     overflow: hidden;
@@ -785,10 +779,10 @@ body {
   }
 }
 
-/* ---- v0.0.6 T4f2 keyframes (top level so component-purge can never drop
-   them): C4 running pulse ring + the drawer-open transition (the ONLY
-   motion on the view; the global prefers-reduced-motion rule above zeroes
-   both automatically). ---- */
+/* Keyframes (top level so component-purge can never drop them): running
+   pulse ring + the drawer-open transition (the ONLY motion on the view;
+   the global prefers-reduced-motion rule above zeroes both
+   automatically). */
 @keyframes ringpulse {
   0%, 100% { stroke-opacity: 1; }
   50% { stroke-opacity: 0.3; }
@@ -798,9 +792,9 @@ body {
   to { opacity: 1; transform: none; }
 }
 
-/* ---- v0.0.7.1 T4: four-badge zone-1 strip + VerificationPanel rows +
-   step-layer list. Colors ONLY via tokens (the zero-hex guard in
-   tokens.test.ts scans this file); radii <=6px per design-system. ---- */
+/* Four-badge zone-1 strip + VerificationPanel rows + step-layer list.
+   Colors ONLY via tokens (the zero-hex guard in tokens.test.ts scans
+   this file); radii <=6px. */
 .ov-badges {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -831,15 +825,13 @@ body {
 .vp-internal { border: var(--border-1) dashed var(--color-neutral); color: var(--color-ink-soft); }
 .vp-steps { display: flex; flex-direction: column; gap: 2px; }
 
-/* ---- v0.0.8 R1 — design-system primitives (.ds-*) -----------------------
- * Anchor-derived surfaces/states for the shared components (web/src/
- * components/*). Views are NOT migrated in R1 (that is R2-R4), so these
- * classes are consumed only by Section/StatusChip/Tooltip and the pins in
- * components.test.ts. Geometry cites docs/evidence/v008-redesign/mock-*.html
- * (identical CSS block; line refs = mock-dashboard.html). Colors: token
- * references ONLY — zero hex (tokens.test.ts scans this file). */
+/* Design-system primitives (.ds-*): anchor-derived surfaces/states for
+ * the shared components (web/src/components/*), consumed only by
+ * Section/StatusChip/Tooltip and the pins in components.test.ts.
+ * Colors: token references ONLY — zero hex (tokens.test.ts scans this
+ * file). */
 @layer components {
-  /* pagehead (L19-L21): baseline row, 19px/700 title, 12px ink-soft sub. */
+  /* Pagehead: baseline row, 19px/700 title, 12px ink-soft sub. */
   .ds-pagehead {
     display: flex;
     align-items: baseline;
@@ -853,7 +845,7 @@ body {
   }
   .ds-sub { color: var(--color-ink-soft); font-size: var(--text-sub); }
 
-  /* panel + flat fields (L25-L26) and the 12-col grid (L22). */
+  /* Panel + flat fields and the 12-col grid. */
   .ds-panel {
     background-color: var(--color-surface);
     border: var(--border-1) solid var(--color-border);
@@ -867,8 +859,8 @@ body {
     gap: var(--space-grid);
   }
 
-  /* section label (L23-L24): 11px caps .8 tracking ink-soft 700 riding a
-     1px hairline that flex-fills the row — consumed by components/Section. */
+  /* Section label: 11px caps .8 tracking ink-soft 700 riding a 1px
+     hairline that flex-fills the row — consumed by components/Section. */
   .ds-sect {
     font-size: var(--text-caps);
     font-weight: 700;
@@ -879,17 +871,17 @@ body {
     display: flex;
     align-items: center;
     gap: var(--space-sect-mb);
-    /* v0.0.10 M5: the anchor chips scroll these headings into view — the
-       <1024px top-nav is `position: sticky` OVER the content, so the jump
-       target keeps a scroll margin below the bar (measured: topnav closed
-       = one ~56px row; +32px breathing room). In sidebar mode the sticky
-       block is a horizontal neighbour, never an overlay — the margin is
-       then just visual air, harmless. */
+    /* The anchor chips scroll these headings into view — the <1024px top-nav
+       is `position: sticky` OVER the content, so the jump target keeps a
+       scroll margin below the bar (measured: topnav closed = one ~56px
+       row; +32px breathing room). In sidebar mode the sticky block is a
+       horizontal neighbour, never an overlay — the margin is then just
+       visual air, harmless. */
     scroll-margin-top: 88px;
   }
-  /* M5: under the topnav breakpoint the sticky bar is a content-row
-     OVERLAY and it WRAPS — measured 128px tall @390 (brand/switcher/menu
-     rows). The anchor landing must clear it: 128 + 20px breathing. */
+  /* Under the topnav breakpoint the sticky bar is a content-row OVERLAY
+     and it WRAPS — measured 128px tall @390 (brand/switcher/menu rows).
+     The anchor landing must clear it: 128 + 20px breathing. */
   @media (max-width: 1023.98px) {
     .ds-sect { scroll-margin-top: 148px; }
   }
@@ -900,7 +892,7 @@ body {
     background-color: var(--color-border);
   }
 
-  /* KPI type (L27-L29). */
+  /* KPI type. */
   .ds-kpi-num {
     font-size: var(--text-kpi);
     font-weight: 700;
@@ -918,8 +910,8 @@ body {
   .ds-small { font-size: var(--text-caption); color: var(--color-ink-soft); }
   .ds-mono { font-family: var(--font-mono); font-size: var(--text-caption); }
 
-  /* table rhythm (L30-L32): 12.5px body, 10.5px caps head with the 1.5px
-     emphasis rule, 7px/9px cell padding. */
+  /* Table rhythm: 12.5px body, 10.5px caps head with the 1.5px emphasis
+     rule, 7px/9px cell padding. */
   .ds-table { width: 100%; border-collapse: collapse; font-size: var(--text-table); }
   .ds-table th {
     font-size: var(--text-th);
@@ -938,16 +930,15 @@ body {
   }
   .ds-table tbody tr:hover td { background-color: var(--color-surface-muted); }
 
-  /* bars (L37 + inline track heights). */
+  /* Bars (inline track heights). */
   .ds-bar { height: var(--bar-thin); border-radius: var(--radius-bar); background-color: var(--color-surface-muted); }
   .ds-bar-comp { height: var(--bar-comp); border-radius: var(--radius-bar-lg); overflow: hidden; display: flex; }
   .ds-bar-track { height: var(--bar-track); border-radius: var(--radius-bar-lg); overflow: hidden; background-color: var(--color-surface-muted); }
   .ds-bar-run { height: var(--bar-run); border-radius: var(--radius-bar-lg); overflow: hidden; background-color: var(--color-surface-muted); }
 
-  /* status chip (L35): pill, dot + TEXT (dual-coding unchanged — the hue
-     lives in the dot, INK carries the label; .chip C-T4.1 recipe, anchor
-     geometry). Sizes: md = the anchor 11px; sm extrapolates the next scale
-     step (10.5px, the th size). Consumed by components/StatusChip. */
+  /* Status chip: pill, dot + TEXT (dual-coding — the hue lives in the
+     dot, INK carries the label). Sizes: md = 11px; sm = 10.5px (the th
+     size). Consumed by components/StatusChip. */
   .ds-chip {
     display: inline-flex;
     align-items: center;
@@ -972,8 +963,8 @@ body {
   }
   .ds-dot-success { background-color: var(--color-success); }
   .ds-dot-error { background-color: var(--color-error); }
-  /* C-T4.3 carries over: the running dot keeps the 1px ink ring so the
-     3:1 non-text floor holds on light fields. */
+  /* The running dot keeps the 1px ink ring so the 3:1 non-text floor holds
+     on light fields. */
   .ds-dot-running {
     background-color: var(--color-running);
     box-shadow: 0 0 0 var(--border-1) rgb(var(--color-ink-rgb) / 0.6);
@@ -982,8 +973,8 @@ body {
   .ds-dot-neutral { background-color: var(--color-neutral); }
   .ds-dot-warning { background-color: var(--color-warning); }
 
-  /* selected treatments: row = accent-soft band + inset 3px accent rule
-     (mock-rundetail inline); element = the anchor .sel outline (L40). */
+  /* Selected treatments: row = accent-soft band + inset 3px accent rule;
+     element = .sel outline. */
   .ds-row-selected {
     background-color: var(--color-accent-soft);
     color: var(--color-ink);
@@ -995,11 +986,11 @@ body {
     border-radius: var(--radius-md);
   }
 
-  /* state classes (R1 brief item 2): hover/active/focus/disabled.
-     Focus ring = the accent token (spec §3: accent owns focus).
-     Disabled = NEUTRAL treatment, no accent: same recipe as .btn:disabled
-     (surface-muted field, ink-soft text 4.88:1 — readable, never accent),
-     and any status dot desaturates to the neutral hue. */
+  /* State classes: hover/active/focus/disabled. Focus ring = the accent
+     token (accent owns focus). Disabled = NEUTRAL treatment, no accent:
+     same recipe as .btn:disabled (surface-muted field, ink-soft text
+     4.88:1 — readable, never accent), and any status dot desaturates to
+     the neutral hue. */
   .ds-hover:hover {
     background-color: var(--color-surface-muted);
     transition: background-color var(--motion-fast) var(--ease-standard);
@@ -1021,16 +1012,14 @@ body {
   .ds-disabled .ds-dot { background-color: var(--color-neutral); }
 }
 
-/* ---- v0.0.8 R2 — dashboard additions (APPEND-ONLY, recorded in
- * .superpowers/sdd-v008/r2-report.md). Two utilities, both anchor-derived:
- * the KPI-band single strip + the chart-point hover face. Colors: var()
- * token references only (tokens.test.ts census). */
+/* Dashboard additions: two utilities, both anchor-derived — the KPI-band
+ * single strip + the chart-point hover face. Colors: var() token
+ * references only (tokens.test.ts census). */
 @layer components {
-  /* KPI band (mock-dashboard kpi-zone): ONE bordered strip whose 1px grid
-     gap lets the BORDER color show through as the cell hairline dividers,
-     so dividers hold correctly in every responsive wrap state. Cells keep
-     the .panel field + the .flat inner rhythm via --space-panel padding
-     (anchor inline 16/18 -> token 14/16, noted in the report). */
+  /* KPI band: ONE bordered strip whose 1px grid gap lets the BORDER color
+     show through as the cell hairline dividers, so dividers hold
+     correctly in every responsive wrap state. Cells keep the .panel
+     field + the .flat inner rhythm via --space-panel padding. */
   .ds-strip {
     display: grid;
     grid-template-columns: repeat(12, minmax(0, 1fr));
@@ -1044,8 +1033,8 @@ body {
     padding: var(--space-panel-y) var(--space-panel-x);
     min-width: 0;
   }
-  /* R2 §6: chart points grow on hover (design-§6 hover-highlight). The
-     global prefers-reduced-motion rule zeroes the transition — invariant. */
+  /* Chart points grow on hover (hover-highlight). The global
+     prefers-reduced-motion rule zeroes the transition — invariant. */
   .ds-chart-dot {
     cursor: default;
     transition: r var(--motion-fast) var(--ease-standard);
@@ -1053,15 +1042,14 @@ body {
   .ds-chart-dot:hover { r: 4.5px; }
 }
 
-/* ---- v0.0.8 R2b — table containment (F-R2-1, APPEND-ONLY) ---------------
- * The tool table's min-content (415px at 1440, driven by the uppercase
- * "UNANSWERED" th) pushed past the 396px .ds-panel with no overflow rule —
- * the adjacent worker panel then PAINTED OVER the P50 column (review V1).
- * Fixed layout + the views' 100% column-width budget make the panel the
- * hard edge: min-content can never widen the table. Clipped cell/header
- * text gets the ellipsis face (the truncate law: full value stays on the
- * title attribute — pinned in StatsCards.test.ts). No colors: geometry
- * only, so the tokens.test.ts census is untouched. */
+/* Table containment: the tool table's min-content (415px at 1440, driven
+ * by the uppercase "UNANSWERED" th) pushed past the 396px .ds-panel with
+ * no overflow rule — the adjacent worker panel then PAINTED OVER the P50
+ * column. Fixed layout + the views' 100% column-width budget make the
+ * panel the hard edge: min-content can never widen the table. Clipped
+ * cell/header text gets the ellipsis face (the truncate law: full value
+ * stays on the title attribute — pinned in StatsCards.test.ts). No
+ * colors: geometry only, so the tokens.test.ts census is untouched. */
 @layer components {
   .ds-panel .ds-table { table-layout: fixed; }
   .ds-panel .ds-table th,
@@ -1072,26 +1060,24 @@ body {
   }
 }
 
-/* ---- v0.0.8 R3 — Runs Explorer pieces (APPEND-ONLY) ---------------------
- * The standalone #/runs page: the anchor's filter chips (mock-runs.html
- * pagehead + .chip L35) ride the shared .chip recipe; an ACTIVE filter (a
- * value was picked — not merely the disclosure open) gets the accent
- * BORDER. Text
- * stays ink: C-T4.1 reserves hue-as-text for the success/error/info trio,
- * and the brown-border is the "important interaction" face (color doctrine
+/* Runs Explorer pieces: the standalone #/runs page — the filter chips
+ * ride the shared .chip recipe; an ACTIVE filter (a value was picked —
+ * not merely the disclosure open) gets the accent BORDER. Text stays
+ * ink: hue-as-text is reserved for the success/error/info trio, and the
+ * brown-border is the "important interaction" face (color doctrine
  * untouched). Geometry + border-color only — the tokens census is safe. */
 @layer components {
   .chip-active { border-color: var(--color-accent); }
 }
 
-/* ---- v0.0.8 R3 — hidden-header cells at the block-collapse band ---------
- * The <768 rule hides the runs-table head via an absolute 1px clipped
- * thead, but the TH boxes stayed `display: table-cell`: the six R3 columns
- * laid out an anonymous header row to 485px right-edge — the page-level
- * 390 overflow offender R2 carried (review V4 family). Geometry-only fix:
- * inside the already-clipped head the cells become zero-layout blocks.
- * (Append-only; no colors, no content removed — the <768 columns keep
- * their names through the data-label ::before, spec §4.) */
+/* Hidden-header cells at the block-collapse band: the <768 rule hides
+ * the runs-table head via an absolute 1px clipped thead, but the TH
+ * boxes stayed `display: table-cell`: the columns laid out an anonymous
+ * header row to 485px right-edge — the page-level 390 overflow offender.
+ * Geometry-only fix: inside the already-clipped head the cells become
+ * zero-layout blocks. (No colors, no content removed — the <768 columns
+ * keep their names through the data-label ::before, "narrow-screen
+ * degradation hides no function" law.) */
 @media (max-width: 767px) {
   .runs-table thead th {
     display: block;
@@ -1102,18 +1088,17 @@ body {
   }
 }
 
-/* ---- v0.0.8 R4 — Run Detail six-zone geometry (APPEND-ONLY) ------------
- * The six-zone page adapts to ITS OWN width (master-detail panes 379/461px
- * vs the full ~1240px span-8 route) through a size container on .rd-root:
- * pure CSS, zero JS width branching in the views (doctrine carried from
- * v0.0.6/v0.0.8 R1-R3). Colors: var() token references only. */
+/* Run Detail six-zone geometry: the six-zone page adapts to ITS OWN
+ * width (master-detail panes 379/461px vs the full ~1240px span-8
+ * route) through a size container on .rd-root: pure CSS, zero JS width
+ * branching in the views. Colors: var() token references only. */
 @layer components {
   .rd-root {
     container-type: inline-size;
     container-name: rundetail;
   }
-  /* zones 3-6: flow column + methodology rail; single column below the
-     container breakpoint (the R3 8/4 ratio survives at width). */
+  /* Zones 3-6: flow column + methodology rail; single column below the
+     container breakpoint (the 8/4 ratio survives at width). */
   .rd-cols {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -1131,7 +1116,7 @@ body {
     font-variant-numeric: tabular-nums;
   }
 
-  /* zone 1: the four-badge strip as ONE compact row of labelled cells
+  /* Zone 1: the four-badge strip as ONE compact row of labelled cells
      (semantics untouched — same model-driven cells, face only). */
   .rd-badges .ov-badges {
     display: flex;
@@ -1150,11 +1135,11 @@ body {
   .rd-badges .ov-note { flex: 1 1 100%; }
   .wt-dur { font-size: var(--text-pagehead); }
 
-  /* zone 2: the two-track proportional bar (anchor mock-rundetail: run
-     track 10px, stage track 22px, canvas border-right = boundaries,
-     9-10.5px labels UNDER the track, full values on title). Label boxes
-     are clipped to the segment width — collision-free by construction at
-     every container width (the MUST-fix <=400px pane law). */
+  /* Zone 2: the two-track proportional bar (run track 10px, stage track
+     22px, canvas border-right = boundaries, 9-10.5px labels UNDER the
+     track, full values on title). Label boxes are clipped to the
+     segment width — collision-free by construction at every container
+     width (the MUST-fix <=400px pane law). */
   .wt-wrap { position: relative; margin-top: var(--space-3); }
   .wt-run {
     height: var(--bar-run);
@@ -1168,7 +1153,7 @@ body {
     border-radius: var(--radius-bar-lg);
     background-color: var(--color-surface-muted);
     margin-top: var(--space-2);
-    /* V3: NO overflow clip — Chromium zeroes overflow-clip-margin next to
+    /* NO overflow clip — Chromium zeroes overflow-clip-margin next to
        border-radius, and segments can never spill horizontally anyway
        (left+width are 0-100% by construction). Without a clip ancestor
        the segments' 40px hit columns below stay alive. */
@@ -1185,8 +1170,8 @@ body {
     cursor: pointer;
   }
   .wt-seg:hover { opacity: 1; }
-  /* V3 touch law: the bar's height is DATA (--bar-track); a 40px-tall
-     bar would falsify the two-track proportion law. The segment's VISUAL
+  /* Touch law: the bar's height is DATA (--bar-track); a 40px-tall bar
+     would falsify the two-track proportion law. The segment's VISUAL
      box stays the track; its HIT AREA becomes a --touch-min-tall column
      centred on the bar (transparent ::after — nothing painted,
      everything clickable). */
@@ -1204,7 +1189,7 @@ body {
   .wt-tone-failed { background-color: var(--color-error); }
   .wt-tone-running { background-color: var(--color-running); }
   .wt-tone-unknown { background-color: var(--color-neutral); }
-  /* V3: the label layer is decorative (children already pointer-events:
+  /* The label layer is decorative (children already pointer-events:
      none) — the layer itself must not shadow the segments' hit columns. */
   .wt-labels { position: relative; height: 16px; pointer-events: none; }
   .wt-lab {
@@ -1219,7 +1204,7 @@ body {
   }
   .wt-rail-companion { margin-top: var(--space-6); display: flex; flex-direction: column; gap: var(--space-2); }
 
-  /* zone 3/4: the events stream rows — density faces + the inline
+  /* Zones 3/4: the events stream rows — density faces + the inline
      inspector panel (never a modal). */
   .ev-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
   .ev-row { border-bottom: var(--border-1) solid var(--color-border); min-width: 0; }
@@ -1237,8 +1222,8 @@ body {
     min-width: 0;
   }
   .ev-btn:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
-  /* V3: dense event rows ride the touch floor (the M-B3 sweep) — the
-     30px magic is retired; row density comes from padding, not height. */
+  /* Dense event rows ride the touch floor — the 30px magic is retired;
+     row density comes from padding, not height. */
   .ev-btn-dense { min-height: var(--touch-min); padding: 2px var(--space-2); }
   .ev-btn-full { min-height: 44px; padding: var(--space-2); flex-wrap: wrap; }
   .ev-inspect {
@@ -1250,10 +1235,10 @@ body {
   }
 }
 
-/* R4 narrow-pane face: inside a <720px RunDetail container (the master-
+/* Narrow-pane face: inside a <720px RunDetail container (the master-
  * detail right pane) the methodology companion rail folds into the SAME
  * vertical spine the <640px media query ships for phones — same glyphs,
- * same connector grammar, CSS-only (the v0.0.6 spine law extended to
+ * same connector grammar, CSS-only (the spine law extended to
  * containers; the media rule below stays untouched and the stepsModel
  * spine pin keeps its literal home). */
 @container rundetail (max-width: 719px) {
@@ -1316,25 +1301,25 @@ body {
   }
 }
 
-/* ---- v0.0.8 R4 — closed-details geometry (APPEND-ONLY, geometry only) ---
- * Chromium hides closed <details> content through content-visibility, which
- * keeps LAST-SIZE layout boxes alive: a collision probe (and any
- * getBoundingClientRect consumer) measures invisible rows. One explicit
- * display:none face restores the law 'what is collapsed has no geometry'
- * across engines; it paints nothing new and removes nothing visible. */
+/* Closed-details geometry (geometry only): Chromium hides closed
+ * <details> content through content-visibility, which keeps LAST-SIZE
+ * layout boxes alive: a collision probe (and any getBoundingClientRect
+ * consumer) measures invisible rows. One explicit display:none face
+ * restores the law 'what is collapsed has no geometry' across engines;
+ * it paints nothing new and removes nothing visible. */
 @layer components {
   details:not([open]) > :not(summary) {
     display: none;
   }
 }
 
-/* ---- v0.0.8 R4 — skill popover geometry hygiene (APPEND-ONLY) -----------
- * .sp-skills rides opacity:0 until hover/focus/selection — invisible but
- * STILL LAYOUT-CARRYING, which reads as a collision to every geometry
- * probe (and to any future elementFromPoint hit logic). visibility flips
- * WITH the existing opacity disclosure (transition-safe: visibility is
- * discrete, the fade stays) and the two spine faces show it inline, so
- * they must opt back in explicitly. Disclosure selectors unchanged. */
+/* Skill popover geometry hygiene: .sp-skills rides opacity:0 until
+ * hover/focus/selection — invisible but STILL LAYOUT-CARRYING, which
+ * reads as a collision to every geometry probe (and to any future
+ * elementFromPoint hit logic). visibility flips WITH the existing
+ * opacity disclosure (transition-safe: visibility is discrete, the fade
+ * stays) and the two spine faces show it inline, so they must opt back
+ * in explicitly. Disclosure selectors unchanged. */
 @layer components {
   .sp-skills { display: none; }
   .sp-node-wrap:hover .sp-skills,
@@ -1350,16 +1335,16 @@ body {
   .sp-skills { display: flex; }
 }
 
-/* ---- v0.0.8 R5 — zero-span tick face (F-R4-R1 fix, APPEND-ONLY) ---------
- * A stage whose recorded end does not clear its start (zero span at
- * second resolution, or a skewed end BEFORE the start) is a MEASURED span
- * of zero: runModel.timelineTrack now keeps widthPct 0 at the TRUE left
- * (open-ended means ended NULL only). The view's sliver floor makes that
- * fact paintable; this face marks it as a TICK — canvas hairlines on both
- * edges separate it from any neighbouring sliver, full opacity and the
- * smaller bar radius give it a distinct honest silhouette vs the wide
- * running-to-window-end face it must never impersonate. The two timestamps
- * ride the segment title verbatim (segTitle zeroSpan branch). */
+/* Zero-span tick face: A stage whose recorded end does not clear its
+ * start (zero span at second resolution, or a skewed end BEFORE the
+ * start) is a MEASURED span of zero: runModel.timelineTrack now keeps
+ * widthPct 0 at the TRUE left (open-ended means ended NULL only). The
+ * view's sliver floor makes that fact paintable; this face marks it as
+ * a TICK — canvas hairlines on both edges separate it from any
+ * neighbouring sliver, full opacity and the smaller bar radius give it
+ * a distinct honest silhouette vs the wide running-to-window-end face
+ * it must never impersonate. The two timestamps ride the segment title
+ * verbatim (segTitle zeroSpan branch). */
 @layer components {
   .wt-seg-tick {
     opacity: 1;
@@ -1368,16 +1353,17 @@ body {
   }
 }
 
-/* ---- v0.0.8 V2 — six-zone IA faces (APPEND-ONLY, typography/geometry) ---
- * The page became a single reading column of caps-labelled zones (design
- * §7.2). These faces carry the two NEW hierarchy laws of the review note:
- *  (1) zone-1 fact cells ride the type steps (caps-label over value), the
- *  value tier is the PRIMARY ink — task identity reads first, the badges
- *  strip and run_id sit below it;
- *  (2) the zone-6 inline inspector is the page's SECONDARY tier: it moves
- *  down the type ladder (--text-caption vs --text-ui body) and to soft
- *  ink, with an accent rule marking it subordinate detail — weight and
- *  typography, never spacing alone. Colors: var() token references only. */
+/* Six-zone IA faces (typography/geometry): The page became a single
+ * reading column of caps-labelled zones. These faces carry the two
+ * hierarchy laws:
+ *  (1) zone-1 fact cells ride the type steps (caps-label over value),
+ *  the value tier is the PRIMARY ink — task identity reads first, the
+ *  badges strip and run_id sit below it;
+ *  (2) the zone-6 inline inspector is the page's SECONDARY tier: it
+ *  moves down the type ladder (--text-caption vs --text-ui body) and to
+ *  soft ink, with an accent rule marking it subordinate detail — weight
+ *  and typography, never spacing alone. Colors: var() token references
+ *  only. */
 @layer components {
   .rd-kv {
     display: flex;
@@ -1404,9 +1390,8 @@ body {
     color: var(--color-ink);
   }
   .rd-kv-text { font-size: var(--text-ui); color: var(--color-ink); }
-  /* zone 6: the search + selects row — primary controls (field face, the
-     shared primitive; the 40px touch law rides the .field token floor —
-     the V2 interim 36px override is retired by V3/M-B3). */
+  /* Zone 6: the search + selects row — primary controls (field face, the
+     shared primitive; the 40px touch law rides the .field token floor). */
   .rd-filters {
     display: flex;
     flex-wrap: wrap;
@@ -1424,30 +1409,19 @@ body {
     padding-left: var(--space-3);
   }
 
-  /* ---- v0.0.16 F2 — Raw Events visual hierarchy (APPEND-ONLY) --------
-   * The event head was a raw <button> with inline spans: seq/kind/time ran
-   * together with no column separation (the "jammed" look). Lay the head out
-   * as a real scannable row — flex, baseline-aligned, spaced — then carry a
-   * KIND-FAMILY accent rail on its left edge so a long stream is skimmable by
-   * event family at a glance. Colours ride EXISTING tokens only (the census
-   * guard in tokens.test.ts forbids a new hue here): `info` is the single
-   * declared-free hue and anchors `lifecycle`; the other four families use
-   * neutral tonal rails (ink / ink-soft / neutral / border) so they read as
-   * hierarchy, not as competing status hues. The body (.rd-secondary) stays
-   * the softer detail tier beneath — head(accent) -> body(detail) layering.
-   * The 40px touch floor stays on the JSX literal (touchLaw pins it).
-   *
-   * RULING (2026-12-17, flagged for Roy): the app renders a DARK gruvbox
-   * theme by default, and a WCAG contrast sweep showed `border`/`neutral`
-   * rails collapse to 1.3–2.4:1 on that surface — invisible. No set of five
-   * *distinct* family hues exists in the token table that stays legible on
+  /* Raw Events visual hierarchy: the event head is laid out as a real
+   * scannable row (grid, baseline-aligned, spaced) so a long stream is
+   * skimmable at a glance. Colours ride EXISTING tokens only (the census
+   * guard in tokens.test.ts forbids a new hue here). The app renders a
+   * DARK gruvbox theme by default, and a WCAG contrast sweep showed
+   * `border`/`neutral` rails collapse to 1.3–2.4:1 on that surface —
+   * invisible; and no set of five *distinct* family hues stays legible on
    * BOTH the light and dark themes without borrowing semantic hues
    * (error/success/warning — misleading on a debug stream) or new hex
-   * (census-forbidden). So: lifecycle keeps `info` (the declared-free hue,
-   * legible both themes) as the one standout; the other four families share
-   * the legible neutral `ink-soft` rail. Family scannability is carried by
-   * the KIND LABEL + this grid's aligned columns, not by five competing
-   * colors. Reversible: re-split the four rails if Roy wants the hue call. */
+   * (census-forbidden). So the head carries one legible neutral ink-soft
+   * base rail, and family scannability is carried by the KIND LABEL +
+   * this grid's aligned columns, not by five competing colors. The 40px
+   * touch floor stays on the JSX literal (touchLaw pins it). */
   .rd-event-head {
     display: grid;
     grid-template-columns: 2.75rem 10.5rem 1fr auto;
@@ -1456,22 +1430,20 @@ body {
     width: 100%;
     text-align: left;
     padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
-    border-left: 5px solid var(--color-ink-soft); /* base rail; legible both themes. 5px (was 3px) — Roy 12/17: a 3px rail is near-invisible at normal scale on the dark theme. */
+    border-left: 5px solid var(--color-ink-soft); /* base rail; legible both themes. 5px — a 3px rail is near-invisible at normal scale on the dark theme. */
     background: transparent;
     cursor: pointer;
   }
   .rd-event-head > .font-mono { color: var(--color-ink); }
-  /* v0.0.16+ T2 (Roy 12/17 final): NO kind-family rails — raw events stay raw,
-   * no visual interpretation layer. Roy: drop the color rails — raw events need
-   * no extra interpretation from us. */
+  /* Raw events stay raw — no kind-family color rails, no visual
+   * interpretation layer. */
 
-  /* ---- v0.0.8.1 T2 — SDD EVIDENCE tier chips (APPEND-ONLY) ----------
-   * Rail-node chip band + drawer tier chips. The SHAPE (solid anchor /
-   * hollow anchor / warning-outline triangle, drawn in TierGlyph) is the
-   * primary code and the WORD beside it the second channel — never
-   * color-only; hues ride token vars only. Evidence chips live in their
-   * OWN carriers (.sp-ev under the node, .sdd-tier in the drawer): no
-   * rule here touches .sp-glyph/.chip status faces (four-badge
+  /* SDD EVIDENCE tier chips: rail-node chip band + drawer tier chips. The
+   * SHAPE (solid anchor / hollow anchor / warning-outline triangle, drawn
+   * in TierGlyph) is the primary code and the WORD beside it the second
+   * channel — never color-only; hues ride token vars only. Evidence chips
+   * live in their OWN carriers (.sp-ev under the node, .sdd-tier in the
+   * drawer): no rule here touches .sp-glyph/.chip status faces (four-badge
    * independence). Non-interactive spans — the touch law governs the
    * drawer's drill buttons, which ride the existing .ev-btn-dense face. */
   .sp-ev {
@@ -1499,7 +1471,7 @@ body {
 }
 
 @layer components {
-  /* ---- v0.0.9 W1 §4.2: Workflow lanes — stage lanes over sequence ---- */
+  /* Workflow lanes — stage lanes over sequence. */
   .wf-lanes { min-width: 0; }
   .wf-cap { font-size: var(--text-label); color: var(--color-ink-soft); margin: var(--space-1) 0; min-width: 0; overflow-wrap: anywhere; }
   .wf-sub { font-size: var(--text-label); font-weight: 700; color: var(--color-ink); margin: var(--space-3) 0 var(--space-1); }
@@ -1521,15 +1493,15 @@ body {
   .wf-lane-name { font-size: var(--text-ui); font-weight: 600; color: var(--color-ink); min-width: 0; }
   .wf-lane-word { font-size: var(--text-label); color: var(--color-ink-soft); }
   .wf-lane-track { position: relative; min-height: var(--touch-min); min-width: 0; }
-  /* U1 fix round (P3-2): the fan height rides a CLASS + a per-lane
-     custom property, never an inline min-height — an inline style would
-     beat the stacked-mobile override below and strand 92-184px of
-     whitespace in the list fallback. Same law, cascade-respecting. */
+  /* The fan height rides a CLASS + a per-lane custom property, never an
+     inline min-height — an inline style would beat the stacked-mobile
+     override below and strand 92-184px of whitespace in the list
+     fallback. Same law, cascade-respecting. */
   .wf-lane-track-fan { min-height: calc(var(--wf-fan-rows, 2) * 46px); }
-  /* sequence connector: a plain thin rule behind the nodes — ORDER, and
+  /* Sequence connector: a plain thin rule behind the nodes — ORDER, and
      visually distinct from the wire's only explicit-relation grammar (the
      containment rail glyph in the hierarchy face). No dependency line
-     exists anywhere: the data records none (instruction §4.1/§4.2). */
+     exists anywhere: the data records none. */
   .wf-seq-line {
     position: absolute; left: 0; right: 0; top: 50%;
     border-top: var(--border-1) solid var(--color-border);
@@ -1587,28 +1559,28 @@ body {
     font-size: var(--text-label); color: var(--color-ink-soft);
     border-bottom: 1px dotted var(--color-ink-soft);
   }
-  /* narrow panes: the lane grid collapses to a stacked readable row — the
-     list fallback (§4.2), CSS-only, zero JS width branching, no miniature
-     graph attempted. */
+  /* Narrow panes: the lane grid collapses to a stacked readable row — the
+     list fallback, CSS-only, zero JS width branching, no miniature graph
+     attempted. */
   @container rundetail (max-width: 719px) {
     .wf-lane { grid-template-columns: minmax(0, 1fr); }
     .wf-lane-track { min-height: var(--touch-min); }
-    .wf-lane-track-fan { min-height: var(--touch-min); } /* U1 fix P3-2: stacked face wins */
+    .wf-lane-track-fan { min-height: var(--touch-min); } /* stacked face wins */
     .wf-node-slot { position: static; transform: none; display: inline-block; max-width: 100%; margin: 2px; }
     .wf-seq-line { display: none; }
     .wf-wo-lane { grid-template-columns: minmax(0, 1fr); }
   }
   @media (max-width: 639px) {
     .wf-lane { grid-template-columns: minmax(0, 1fr); }
-    .wf-lane-track-fan { min-height: var(--touch-min); } /* U1 fix P3-2, same law */
+    .wf-lane-track-fan { min-height: var(--touch-min); } /* same law */
     .wf-node-slot { position: static; transform: none; display: inline-block; max-width: 100%; margin: 2px; }
     .wf-seq-line { display: none; }
     .wf-wo-lane { grid-template-columns: minmax(0, 1fr); }
   }
-  /* The dense/narrow fallback list (§4.2): a second rendering of the
-     SAME view.rows — hidden while the lane band reads, shown stacked
-     once the band collapses. Zero JS width branching; the graph is
-     never attempted as a miniature. */
+  /* The dense/narrow fallback list: a second rendering of the SAME
+     view.rows — hidden while the lane band reads, shown stacked once the
+     band collapses. Zero JS width branching; the graph is never
+     attempted as a miniature. */
   .wf-list { display: none; min-width: 0; }
   .wf-list-row {
     display: grid; grid-template-columns: auto minmax(0, 1fr);
@@ -1640,7 +1612,7 @@ body {
     .wf-list { display: flex; flex-direction: column; gap: 2px; }
   }
 
-  /* ---- v0.0.9 W1 §3.3: run-level Rework face ---- */
+  /* Run-level Rework face. */
   .rw-list { min-width: 0; }
   .rw-inst { min-width: 0; }
   .rw-btn { gap: var(--space-2); min-height: var(--touch-min); }
@@ -1669,18 +1641,16 @@ body {
   }
 }
 
-/* ---- v0.0.9 H2 — Task Hierarchy face (APPEND-ONLY) ----------------------
- * The fact-gated tree section (audit amendment F-1: mounts on the `tasks`
- * key, every methodology). Geometry + token vars only — colors ride the
- * existing tailwind hue classes on the row faces (Badge dots), so the
- * tokens census is untouched.
- * v0.0.10 M4 (owner ruling 2026-12-07): the Tree|List toggle affordance is
+/* Task Hierarchy face: the fact-gated tree section (mounts on the
+ * `tasks` key, every methodology). Geometry + token vars only — colors
+ * ride the existing tailwind hue classes on the row faces (Badge dots),
+ * so the tokens census is untouched. The Tree|List toggle affordance is
  * removed; the visible face is chosen by the container bands below, never
  * by state — the nested containment tree is THE wide face, and the flat
  * list table is permanently rendered as the narrow companion (lanes-face
  * pattern: both faces in the DOM always, zero JS width/state branching).
- * §5.3 degradation law holds: dense hierarchy becomes flat labelled rows
- * on narrow, never a miniature graph. */
+ * Degradation law holds: dense hierarchy becomes flat labelled rows on
+ * narrow, never a miniature graph. */
 @layer components {
   .th-list { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
   .th-node { min-width: 0; }
@@ -1699,8 +1669,8 @@ body {
   .th-btn { min-height: var(--touch-min); }
   .th-toggle { padding: 0 var(--space-1); }
   .th-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
-  /* containment connector — its OWN glyph/word channel, never borrowed by
-     the dependency line (separate-concepts law, instruction §2.3) */
+  /* Containment connector — its OWN glyph/word channel, never borrowed by
+     the dependency line (separate-concepts law). */
   .th-rail { color: var(--color-info); font-family: var(--font-mono); flex: 0 0 auto; }
   .th-title { font-size: var(--text-ui); color: var(--color-ink); min-width: 0; }
   .th-flag {
@@ -1719,14 +1689,14 @@ body {
     background-color: var(--color-surface);
     padding: var(--space-2) var(--space-3);
   }
-  /* M4 (owner ruling 2026-12-07): one visible face per band — the flat
-     companion rides the DOM ALWAYS but stays hidden until the narrow
-     container band flips it visible (below; lanes-face pattern). */
+  /* One visible face per band — the flat companion rides the DOM ALWAYS
+     but stays hidden until the narrow container band flips it visible
+     (below; lanes-face pattern). */
   .th-list-face { display: none; }
-  /* the compact list alternative: the ds-panel fixed-layout face would
-     truncate EVERY column at narrow widths (390px render review) — this
-     table sizes columns to content and lets the prose values wrap, with a
-     two-line clamp for density; full values always ride the title. */
+  /* The compact list alternative: the ds-panel fixed-layout face would
+     truncate EVERY column at narrow widths — this table sizes columns to
+     content and lets the prose values wrap, with a two-line clamp for
+     density; full values always ride the title. */
   .ds-panel table.th-table { table-layout: auto; width: 100%; }
   .ds-panel table.th-table th,
   .ds-panel table.th-table td {
@@ -1736,11 +1706,9 @@ body {
     vertical-align: top;
   }
   @container rundetail (max-width: 719px) {
-    /* M4 (owner ruling 2026-12-07): the band flip — the nested tree yields
-       the narrow face to the flat companion (same recorded facts, no
-       affordance needed). The former narrow indent-shrink rule
-       (.th-line { --th-indent: 10px; --th-indent-max: 30px }) is retired
-       with this note: the tree face no longer paints under 719px. */
+    /* The band flip — the nested tree yields the narrow face to the flat
+       companion (same recorded facts, no affordance needed). The tree
+       face no longer paints under 719px. */
     .th-tree-face { display: none; }
     .th-list-face { display: block; }
     /* narrow panes: the list table stacks into labelled blocks — the same
@@ -1781,16 +1749,14 @@ body {
 }
 
 @layer components {
-  /* v0.0.10 M5 (owner 12/07: "want it") — section anchor chips: the single-row
-     strip directly under Run Overview. WRAPS to multiple lines on narrow
-     panes (flex-wrap, never a horizontal scroll — overflow-0 law @390/360);
-     buttons ride the --touch-min floor like every other control; chips
-     stay one line each (truncate-1 never needed — labels are short EN
-     zone names). Static class literals — Tailwind content-scan purge-safe
-     (V2 lesson). */
-  /* the Raw Events fold toggle (Roy 12/12: "fold up the prediction") — a compact
-     control in the section header; the fact stream is the SECONDARY
-     tier, folded by default. */
+  /* Section anchor chips: the single-row strip directly under Run
+     Overview. WRAPS to multiple lines on narrow panes (flex-wrap, never a
+     horizontal scroll — overflow-0 law @390/360); buttons ride the
+     --touch-min floor like every other control; chips stay one line each
+     (truncate-1 never needed — labels are short EN zone names). Static
+     class literals — Tailwind content-scan purge-safe. */
+  /* The Raw Events fold toggle — a compact control in the section header;
+     the fact stream is the SECONDARY tier, folded by default. */
   .rd-fold-btn {
     display: inline-flex;
     align-items: center;
@@ -1814,13 +1780,11 @@ body {
   }
 }
 
-/* ---- v0.0.11 K5 (§4b/§4c): the data-driven carrier faces ------------- *
-   ADDITIVE block (the .sp-* -> .wf-* rename is a RECORDED gap — six
-   .wf-* names already carry different rules; naming adjudication belongs
-   to the design owner). These rules style the projector-generated faces
-   only: the hint chips (declaration face — Unspecified law), the layered
-   levels, the gray-solid untraversed edges vs the recovery join, and the
-   rail/strip rows. Component classNames/data-testids are untouched. */
+/* The data-driven carrier faces: these rules style the projector-generated
+   faces only — the hint chips (declaration face — Unspecified law), the
+   layered levels, the gray-solid untraversed edges vs the recovery join,
+   and the rail/strip rows. Component classNames/data-testids are
+   untouched. */
 .wf-plan { display: flex; flex-direction: column; gap: var(--space-2, 8px); }
 .wf-plan-hints { display: flex; flex-wrap: wrap; gap: 6px; }
 .wf-plan-unspecified { opacity: 0.75; font-style: italic; }
@@ -1840,14 +1804,13 @@ body {
 .wf-plan-rail .wf-rail-nodes { display: flex; flex-direction: column; gap: 6px;
                  margin: 0; padding-left: 20px; }
 
-/* ---- v0.0.12 graphics legs: the visual faces (dots/bar/conn/tone/
-   stage rails). Colors ONLY through tokens.css vars (hex-zero guard);
-   the status dots REUSE the established ds-dot family primitive (the
-   same composition StatusChip rides — no parallel dot vocabulary). */
+/* Graphics legs: the visual faces (dots/bar/conn/tone/stage rails). Colors
+   ONLY through tokens.css vars (hex-zero guard); the status dots REUSE the
+   established ds-dot family primitive (the same composition StatusChip
+   rides — no parallel dot vocabulary). */
 
-/* the hollow ring for an UNOBSERVED node: absence is a SHAPE (a ring,
-   no hue), never a color claim — the word face still states
-   "Not observed" (the §2:84 observation-face word). */
+/* The hollow ring for an UNOBSERVED node: absence is a SHAPE (a ring, no
+   hue), never a color claim — the word face still states "Not observed". */
 .wf-dot-unobserved {
   background-color: transparent;
   box-shadow: inset 0 0 0 var(--border-1) var(--color-ink-soft);
@@ -1901,10 +1864,9 @@ body {
   border-left: 2px solid var(--color-border);
 }
 
-/* ---- v0.0.13 graph face: the DAG carrier as a real GRAPH (Roy
-   12/12: "make it a graph"). Nodes = boxes positioned by longest-path
-   level; edges = SVG arrows (the dependency structure SEEN). Colors
-   ONLY through tokens.css vars (hex-zero guard). */
+/* Graph face: the DAG carrier as a real GRAPH. Nodes = boxes positioned by
+   longest-path level; edges = SVG arrows (the dependency structure SEEN).
+   Colors ONLY through tokens.css vars (hex-zero guard). */
 
 .wf-graph {
   width: 100%;
@@ -1913,10 +1875,10 @@ body {
   overflow: visible;
 }
 
-/* node BALL: the node IS a circle filled with the STATUS hue (Roy
-   12/16: ball + color, no box). The hue rides the ball fill; the glyph
-   (below) carries the shape channel. unobserved stays a hollow ring —
-   absence is a SHAPE, never a color claim. */
+/* Node BALL: the node IS a circle filled with the STATUS hue (ball +
+   color, no box). The hue rides the ball fill; the glyph (below) carries
+   the shape channel. unobserved stays a hollow ring — absence is a
+   SHAPE, never a color claim. */
 .wf-node-ball {
   fill: var(--color-neutral);
   stroke: none;
@@ -1969,7 +1931,7 @@ body {
   font-family: var(--font-sans);
 }
 
-/* PASS / FAIL edge labels (Roy: PASS/FAIL should be labeled near the corresponding edge).
+/* PASS / FAIL edge labels — labeled near the corresponding edge.
    Subdued success / warning hues — they annotate the edge, never shout. */
 .wf-edge-label {
   font-size: 10px;
@@ -1982,7 +1944,7 @@ body {
   stroke-linejoin: round;
 }
 .wf-edge-label-pass { fill: var(--color-success); }
-.wf-edge-label-fail { fill: var(--color-error); }  /* Roy 12/14: Fail must use red */
+.wf-edge-label-fail { fill: var(--color-error); }  /* Fail must use red */
 
 /* node text: the LABEL is a foreignObject HTML div (pulled out below the
    ball, wraps — never clips); the STATUS word is SVG text (the distinct
@@ -2034,13 +1996,12 @@ body {
 .stage-rail-running { box-shadow: inset var(--border-rail) 0 0 var(--color-running); }
 .stage-rail-unknown { box-shadow: inset var(--border-rail) 0 0 var(--color-neutral); }
 
-/* ---- v0.0.14 rework face (Roy ruling: restore the check family so
-   gates are declarable; wire the rework edge end-to-end). The backward
-   (retry/rollback) edge renders as a DISTINCT arrow dipping under the
-   node row: subdued = dashed ink-soft; ACTIVE (the SOURCE node's
-   observed status is failed) = solid warning stroke + a 'rework' text
-   marker + the warning arrowhead. Colors ONLY via tokens.css vars (the
-   hex-zero guard in tokens.test.ts scans this file). ---- */
+/* Rework face: the backward (retry/rollback) edge renders as a DISTINCT
+   arrow dipping under the node row: subdued = dashed ink-soft; ACTIVE
+   (the SOURCE node's observed status is failed) = solid warning stroke +
+   a 'rework' text marker + the warning arrowhead. Colors ONLY via
+   tokens.css vars (the hex-zero guard in tokens.test.ts scans this
+   file). */
 .wf-edge-rework {
   stroke: var(--color-warning);
   stroke-opacity: 0.55;
@@ -2081,12 +2042,11 @@ body {
   stroke-linejoin: round;
 }
 
-/* ---- v0.0.12 Task 6 (explicit-run-lifecycle): the subagent bridge
-   chip + the chip-node expansion panel (Roy 12/13 UI bar). The chip is
-   QUIET metadata on a chip-bearing node: neutral, small, no loud
-   border, no glow — it must not compete with the stage nodes (the
-   just-landed visual law: status rides dots + words; the chip is NOT
-   a status). Colors ONLY via tokens.css vars (the hex-zero guard). ---- */
+/* The subagent bridge chip + the chip-node expansion panel. The chip is
+   QUIET metadata on a chip-bearing node: neutral, small, no loud border,
+   no glow — it must not compete with the stage nodes (status rides dots
+   + words; the chip is NOT a status). Colors ONLY via tokens.css vars
+   (the hex-zero guard). */
 .wf-node-chip {
   fill: var(--color-surface-muted);
   stroke: var(--color-border);
@@ -2107,12 +2067,12 @@ body {
 .wf-node-chipbtn:focus-visible .wf-node-chip {
   stroke: var(--color-ink-soft);
 }
-/* the fix-loop rework badge (2026-12-17, Roy): the SAME quiet neutral
-   treatment as the worker chip — a rework is a fact, NOT a failure (no
-   warning hue, no glow; the fix loop is a normal part of the work). The
-   ↻ glyph + the top-left corner (mirroring the chip's top-right) carry
-   the distinction; it is NON-interactive (opens nothing). Colors ONLY
-   via tokens.css vars (the hex-zero guard). */
+/* The fix-loop rework badge: the SAME quiet neutral treatment as the
+   worker chip — a rework is a fact, NOT a failure (no warning hue, no
+   glow; the fix loop is a normal part of the work). The ↻ glyph + the
+   top-left corner (mirroring the chip's top-right) carry the
+   distinction; it is NON-interactive (opens nothing). Colors ONLY via
+   tokens.css vars (the hex-zero guard). */
 .wf-rework-chip {
   fill: var(--color-surface-muted);
   stroke: var(--color-border);
@@ -2139,12 +2099,11 @@ body {
   stroke: none;
 }
 
-/* the expansion panel (under the workflow section): a quiet reading
-   face — the .card recipe's surface + hairline border, NO status hue
-   (the panel answers "who did it", it is not a status claim). The inner
-   diagram caps at a compact width (design §5: compact) — the SAME
-   carrier CSS renders it; the cap keeps it from stretching past the
-   run-level face on wide panes. */
+/* The expansion panel (under the workflow section): a quiet reading face
+   — the .card recipe's surface + hairline border, NO status hue (the
+   panel answers "who did it", it is not a status claim). The inner
+   diagram caps at a compact width — the SAME carrier CSS renders it; the
+   cap keeps it from stretching past the run-level face on wide panes. */
 .wf-expansion {
   display: flex;
   flex-direction: column;
@@ -2189,8 +2148,7 @@ body {
   max-width: 560px;
 }
 
-/* ---- Task 6 anchor fix (Roy 12/13: "after clicking the w above, it should expand from that node").
-   The chip-node expansion must unfold FROM the node it was opened from,
+/* The chip-node expansion must unfold FROM the node it was opened from,
    not drop as a detached full-width card below the whole graph. The
    workflow face is wrapped in a position:relative scope; the panel is
    absolutely positioned BENEATH the clicked node, a caret points up to
@@ -2211,7 +2169,7 @@ body {
         (WorkflowDag) — the opaque panel seated in that region would
         otherwise cut the dashed arc and leave stray stubs beside the
         non-expanded nodes.
-   Colors token-only (hex-zero guard). ---- */
+   Colors token-only (hex-zero guard). */
 .wf-scope { position: relative; }
 /* default: the anchor wrapper is in normal flow (the panel sits below
    the graph) — this is the no-measure / narrow-pane fallback. The
@@ -2272,13 +2230,13 @@ body {
   }
 }
 
-/* ---- v0.0.19 Task 7 — the artifacts page + gated entries --------------
- * The Artifacts.tsx face (pagehead, summary chips, file list, the
- * Diff | Full pane, the binary/truncated notes, the honest empty state)
- * + the gated "Artifacts →" entries (the run-level button + the
- * worker-row whole-row link). Colors are TOKENS (semantic); the diff
- * tints ride the -rgb triplets (alpha); every interactive control
- * clears the --touch-min floor. No raw hex; no clock reads. */
+/* The artifacts page + gated entries: the Artifacts.tsx face (pagehead,
+ * summary chips, file list, the Diff | Full pane, the binary/truncated
+ * notes, the honest empty state) + the gated "Artifacts →" entries (the
+ * run-level button + the worker-row whole-row link). Colors are TOKENS
+ * (semantic); the diff tints ride the -rgb triplets (alpha); every
+ * interactive control clears the --touch-min floor. No raw hex; no
+ * clock reads. */
 
 /* the gated entry — the run-level "Artifacts →" button. The absence
    law hides it when the count is absent/0 (RunArtifactsEntry returns
@@ -2357,9 +2315,9 @@ body {
   color: var(--color-ink-soft);
   font-size: var(--text-sub);
 }
-/* the summary chips (the Task 6 grouping): tinted pills, INK text —
-   the WORD is the primary channel, the tint the secondary (dual-coded).
-   Only the NON-ZERO groups render (the model omits zero keys). */
+/* The summary chips: tinted pills, INK text — the WORD is the primary
+   channel, the tint the secondary (dual-coded). Only the NON-ZERO groups
+   render (the model omits zero keys). */
 .ap-summary {
   display: flex;
   flex-wrap: wrap;
@@ -2446,10 +2404,10 @@ body {
 .ap-plus { color: rgb(var(--color-success-rgb)); }
 .ap-minus { color: rgb(var(--color-error-rgb)); }
 
-/* the directory tree (Roy 2026-12-24): a collapsible folder row groups the
-   files under their real directories. The chevron + trailing "/" mark a
-   directory; only files are selectable. The row is not a chip — it is the
-   folder context the basename hangs under. */
+/* The directory tree: a collapsible folder row groups the files under
+   their real directories. The chevron + trailing "/" mark a directory;
+   only files are selectable. The row is not a chip — it is the folder
+   context the basename hangs under. */
 .ap-treedir {
   display: flex;
   align-items: center;
@@ -2498,9 +2456,8 @@ body {
   font-family: var(--font-mono);
   font-size: var(--text-caption);
 }
-/* the Diff | Full tabs: surface-muted row + accent underline on active
-   (mockup treatment, brief binding — restyled from boxed-border per T9
-   vision-gate F1; 40px touch floor kept, app touch law > mockup 36px) */
+/* The Diff | Full tabs: surface-muted row + accent underline on active;
+   40px touch floor kept (app touch law > mockup 36px). */
 .ap-vtabs {
   display: flex;
   gap: var(--space-1);
