@@ -1,4 +1,4 @@
-// WorkflowDag — the DAG carrier: a real GRAPH face (Roy 12/12:
+// WorkflowDag — the DAG carrier: a real GRAPH face (the directive:
 // "make it into a graph, not a list laid out one by one"). Nodes are boxes positioned
 // by longest-path level over the DECLARED edges; edges are drawn as
 // ARROWS — the dependency structure is SEEN, not listed. The plan is
@@ -27,17 +27,17 @@
 //   - progress: done COUNT ratio bar + "X/Y steps done" + current
 //     step name (count law: never a clock derivation).
 //   - hint chips: rendered ONLY when at least one slot is declared
-//     (today's wire carries none -> the face stays clean; the §2:84
+//     (today's wire carries none -> the face stays clean; the
 //     Unspecified law still binds the carriers that render them).
 //
-// Wording law (§2:84): a node with no observation renders `Not
+// Wording law: a node with no observation renders `Not
 // observed`; the two vocabularies never mix.
 import type { UiPlan } from "../uiProjector";
 import {
   UNSPECIFIED_TEXT, progressPct, stepStatusWord, toneClass,
 } from "../wfTerms";
 
-/** Node face geometry (SVG user units) — Roy 12/16: the node IS a
+/** Node face geometry (SVG user units) — the node IS a
  *  BALL (circle, status hue fill), NOT a box; the label + status word
  *  are pulled OUT below the ball and wrap (no frame, no clipping).
  *  NODE_W stays the column pitch; the ball is centred in it. */
@@ -57,7 +57,7 @@ const LABEL_Y = 2 * BALL_R + 12;   // just below the ball
 const LABEL_H = 52;                // room for ~3 wrapped lines
 /** Status word baseline (SVG text, centred) — below the label block. */
 const STATUS_Y = LABEL_Y + LABEL_H + 14;
-/** The subagent bridge chip (Task 6): a QUIET corner badge — small,
+/** The subagent bridge chip: a QUIET corner badge — small,
  *  neutral ink, no loud border, no glow (it must not compete with the
  *  stage nodes; status rides the dots + words, the chip is NOT a
  *  status). CHIP_W grows with the label ("w"/"w×N"); the height is
@@ -66,7 +66,7 @@ const CHIP_H = 15;
 const chipWidth = (label: string): number =>
   Math.max(16, label.length * 6 + 10);
 /** The backward (retry/rollback) edge kinds — the ONLY legal backward
- *  edges (spec §3 L2/L4). They NEVER drive the positioning graph: a
+ *  edges (the graph laws). They NEVER drive the positioning graph: a
  *  backward edge would close a cycle, so the longest-path levels ride
  *  the FORWARD edges only (sequential/parallel/branch). The rework
  *  face draws them as a distinct arc under the node row. */
@@ -75,7 +75,7 @@ const BACKWARD_EDGE_KINDS = new Set(["retry", "rollback"]);
  *  node row — the viewBox grows so the arc never clips. */
 const REWORK_DIP = 44;
 
-/** Longest-path layering over the declared edges (forward DAG by L2 —
+/** Longest-path layering over the declared edges (forward DAG only —
  *  a cycle is impossible at the register door; the fallback append
  *  keeps the render honest if one ever arrives). BACKWARD edges
  *  (retry/rollback) are EXCLUDED from the positioning graph — they
@@ -151,7 +151,7 @@ function nodeStatusClass(status: string | null): string {
   if (status === "failed") return "wf-node-failed";
   if (status === "running") return "wf-node-running";
   if (status === "unknown") return "wf-node-unknown";
-  // observed -> LIT done class (R2: LIT = done OR observed — the
+  // observed -> LIT done class (LIT = done OR observed — the
   // Rail/Strip dots + progress count already follow this); the word
   // channel still reads "Observed", so only the node hue unifies.
   if (status === "observed") return "wf-node-done";
@@ -184,14 +184,14 @@ function slotValue(plan: UiPlan, slot: string): string {
 
 export default function WorkflowDag({ plan, onNodeSelect, expandedId, expansionReserve }: {
   plan: UiPlan;
-  /** The chip-node expansion wiring (Task 6): called with the node id
+  /** The chip-node expansion wiring: called with the node id
    *  when a CHIP-BEARING node is activated (click / Enter / Space).
    *  Nodes WITHOUT subagents never carry the handler — the gate
    *  `n.workers.length > 0` drives BOTH the chip face and the
    *  interactive face (one gate, no drift): a main-only phase opens
-   *  nothing (design §5). */
+   *  nothing (the interaction law). */
   onNodeSelect?: (id: string) => void;
-  /** The id of the node whose expansion panel is OPEN (Task 6 anchor
+  /** The id of the node whose expansion panel is OPEN (the anchor
    *  fix): that node is ring-marked so the anchored panel reads as
    *  unfolding FROM it. Pure presentation — the panel itself is
    *  rendered by the parent; this only marks the source node. While
@@ -268,8 +268,8 @@ export default function WorkflowDag({ plan, onNodeSelect, expandedId, expansionR
             // YIELD: the anchored panel is seated in exactly this
             // region (beneath the node row), and the opaque panel
             // cutting the dashed arc would leave stray dashed stubs
-            // poking out beside the NON-expanded nodes (the defect
-            // Roy flagged). The arc — marker + label included —
+            // poking out beside the NON-expanded nodes). The arc — marker
+            // + label included —
             // returns in full when the panel closes. The inner face
             // inside the panel carries no expandedId, so its own
             // rework arcs are unaffected.
@@ -343,14 +343,14 @@ export default function WorkflowDag({ plan, onNodeSelect, expandedId, expansionR
         })}
 
         {/* nodes: a BALL (circle, status hue) + a shape glyph + the label
-            and status word PULLED OUT below (wrapping, no frame). Roy
-            12/16: "nodes as balls + color, no boxes; pull the text out,
+            and status word PULLED OUT below (wrapping, no frame) —
+            "nodes as balls + color, no boxes; pull the text out,
             wrap when too wide". The ball carries the hue channel; the glyph carries
             the SHAPE channel (✓ done/observed, ✕ failed, ring running, ?
             unknown, hollow unobserved) so the five statuses never ride on
             color alone. The label wraps in a foreignObject (never clips);
             the status word is SVG text (the distinct evidence face). The
-            subagent bridge chip (Task 6) rides the ball corner ONLY when
+            subagent bridge chip rides the ball corner ONLY when
             the phase carries >=1 subagent worker — a QUIET neutral pill,
             "w"/"w×N", never a status claim, never a glow. The SAME gate
             drives the interactive face. */}
@@ -371,7 +371,7 @@ export default function WorkflowDag({ plan, onNodeSelect, expandedId, expansionR
           // competes with a face for room or ink).
           const chipX = cx + BALL_R - 6;
           const chipY = cy - BALL_R - 2;
-          // the fix-loop rework badge (2026-12-17, Roy): a quiet corner
+          // the fix-loop rework badge: a quiet corner
           // pill at the TOP-LEFT (mirroring the worker chip's top-right).
           // It rides ONLY when the node carries a rework fact
           // (reworkCount >= 1, the query-time iteration law); it is

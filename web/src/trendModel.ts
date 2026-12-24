@@ -1,20 +1,19 @@
-// trendModel.ts — v0.0.8 T5 PURE data transform behind views/TrendChart.tsx
-// (repo pattern: stepsModel/outcomeModel — the view stays thin, every number
+// trendModel.ts — the PURE data transform behind views/TrendChart.tsx
+// (repo pattern: pure model + thin view — the view stays thin, every number
 // and coordinate is computed HERE and pinned by trendModel.test.ts).
 //
-// Input: the T2 `trends` face (GET /stats). Output: everything the SVG needs
+// Input: the `trends` face (GET /stats). Output: everything the SVG needs
 // — axis scales, tick labels and per-series point/segment geometry. Zero
 // chart libraries: the chart is original inline SVG, coordinates computed in
 // code (vector-illustration convention).
 //
-// Honesty law — v0.0.8 V-T amendment (design §7.5a OWNER ruling, RETIRES
-// the T5 count-column gap law; per-pin reasons in trendModel.test.ts):
+// Honesty law (per-pin reasons in trendModel.test.ts):
 //   * a 0 bucket value == observed zero — a filled point ON the baseline
 //     (the backend now ships TRUE zeros for every bucket of the count
 //     series — an empty window bucket genuinely started nothing).
 //   * a null bucket value == NO observation of that quantity in the
 //     bucket (legacy count payloads + the token series, whose history
-//     before v0.0.8 is honestly all-null). The line stays VISUALLY
+//     before the zero-fill amendment is honestly all-null). The line stays VISUALLY
 //     CONTINUOUS: adjacent real points ride a DASHED BRIDGE segment —
 //     visual continuity, NEVER data continuity. A null is never drawn
 //     as a point and never zero-filled; the hollow gap-ring is
@@ -30,14 +29,14 @@ import type { TrendBucket, TrendsFace } from "./api";
 
 export interface TrendPoint {
   x: number;
-  /** null == NO observation in this bucket (V-T §7.5a: never drawn as a
+  /** null == NO observation in this bucket (never drawn as a
    *  point; a bridge may span it). A 0 is a real observed zero. */
   y: number | null;
   /** raw bucket value (null | number) — the view's title text source. */
   v: number | null;
 }
 
-/** V-T §7.5a: one dashed BRIDGE across an unobserved stretch — from the
+/** One dashed BRIDGE across an unobserved stretch — from the
  *  LAST real point before the gap to the FIRST real point after it.
  *  fromIndex/toIndex are BUCKET indices: the view renders the hover
  *  title from their labels (the interpolated range — visual only).
@@ -57,18 +56,18 @@ export interface TrendSeriesModel {
   label: string;
   /** tokens.css variable the stroke/fill rides (never a hex literal). */
   colorVar: string;
-  /** R2 (anchor legend law): the runs series is the ONE area-filled line;
+  /** (anchor legend law): the runs series is the ONE area-filled line;
    *  a null dash = solid stroke, a non-null dash = the dashed second
    *  series treatment. Style metadata only — never a value source. */
   showArea: boolean;
   dash: string | null;
   points: TrendPoint[];
   /** maximal runs of consecutive non-null points — the SOLID line pieces.
-   *  V-T: a null no longer BREAKS the visible line (the bridges below
+   *  a null no longer BREAKS the visible line (the bridges below
    *  carry the connection); segments stay the observed-only runs so the
    *  view never paints a solid claim across an unobserved bucket. */
   segments: { x: number; y: number }[][];
-  /** V-T §7.5a: the dashed bridges straddling null runs (see above). */
+  /** The dashed bridges straddling null runs (see above). */
   bridges: TrendBridge[];
   /** all buckets null -> the series draws nothing and says why. */
   hasData: boolean;
@@ -96,15 +95,15 @@ export interface TrendChartModel {
   empty: boolean;
   /** baseline y (value 0) — where observed zeros sit. */
   baselineY: number;
-  /** V4b (VT-I-1): the V-T I-3 cohort ledger. unbucketedRuns is the
+  /** The cohort ledger. unbucketedRuns is the
    *  server's optional key (present iff > 0); null == not asserted
    *  (older server OR no unbucketable starts) -> the view says nothing. */
   unbucketedRuns: number | null;
   /** sum of the NUMERIC runs_n buckets. null when any bucket carries a
-   *  null count (legacy pre-V-T payload) — the ledger half would be a
+   *  null count (legacy pre-zero-fill payload) — the ledger half would be a
    *  lie then, so the view renders only the server's own number. */
   runsInBuckets: number | null;
-  /** v0.0.8 V4a symmetric ledger (V4b carry, V4a-N-2): the FAILED half.
+  /** The symmetric ledger: the FAILED half.
    *  unbucketedFailedRuns rides trends.unbucketed_failed_n (present iff
    *  > 0, subset of unbucketedRuns); failedInBuckets sums the numeric
    *  failed_n buckets, null under the same legacy-null guard. */
@@ -116,9 +115,9 @@ export const CHART_W = 760;
 export const CHART_H = 240;
 const PAD = { left: 48, right: 16, top: 16, bottom: 36 };
 
-// Series roster (declaration order == legend order). The three count
-// series always render when data exists; the token series ride the T1
-// usage facts — pre-v0.0.8 history is honestly all-null (absent != 0).
+// Series list (declaration order == legend order). The three count
+// series always render when data exists; the token series ride the
+// usage facts — pre-amendment history is honestly all-null (absent != 0).
 const SERIES: Array<{ key: keyof TrendBucket; label: string; colorVar: string;
                       showArea?: boolean; dash?: string }> = [
   { key: "runs_n", label: "Runs started", colorVar: "var(--color-accent)", showArea: true },
@@ -165,7 +164,7 @@ export function trendChartModel(trends?: TrendsFace | null): TrendChartModel {
   const plotH = CHART_H - PAD.top - PAD.bottom;
   const baselineY = PAD.top + plotH;
 
-  // x: buckets are CONTIGUOUS equal-width intervals (the T2 law ships every
+  // x: buckets are CONTIGUOUS equal-width intervals (the law ships every
   // bucket in range), so index spacing IS time-linear. A single bucket
   // centers (never divides by n-1 == 0).
   const xAt = (i: number): number =>
@@ -200,7 +199,7 @@ export function trendChartModel(trends?: TrendsFace | null): TrendChartModel {
       }
     }
     if (run.length) segments.push(run);
-    // V-T §7.5a bridges: connect each null run's REAL neighbours. Only
+    // bridges: connect each null run's REAL neighbours. Only
     // interior gaps bridge (an edge gap has no neighbour on one side —
     // inventing a bridge into nowhere would draw an unseen claim).
     const bridges: TrendBridge[] = [];
@@ -240,9 +239,9 @@ export function trendChartModel(trends?: TrendsFace | null): TrendChartModel {
     ? [0, yMax / 2, yMax].map((v) => ({ y: yAt(v), label: tickLabel(v) }))
     : [];
 
-  // V4b (VT-I-1): the runs-cohort ledger halves, computed HERE so the
+  // the runs-cohort ledger halves, computed HERE so the
   // view stays thin. runsInBuckets only sums when EVERY bucket is a
-  // number (true-zero law, V-T); a legacy null count makes the sum an
+  // number (true-zero law); a legacy null count makes the sum an
   // under-claim, so it goes null and the view renders the bare ledger.
   const unbucketed = trends?.unbucketed_runs;
   const unbucketedRuns = isNum(unbucketed) ? unbucketed : null;

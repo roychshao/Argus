@@ -1,7 +1,7 @@
-// v0.0.6.1 decision 2: the datasource quick-switcher — ONE component,
+// The datasource quick-switcher — ONE component,
 // mounted by both shell modes (sidebar under the brand, topnav at the bar
 // right). Native <select>: keyboard-usable by construction, no href-hash
-// jump (v0.0.6 lesson), no custom focus management to get wrong.
+// jump, no custom focus management to get wrong.
 // Choosing an option = saveEntries(setActive(...)) — the REGISTRY_EVENT
 // fired inside saveEntries re-syncs App's endpoint state (App.tsx:119),
 // which threads the views' invalidation (endpointSync.ts).

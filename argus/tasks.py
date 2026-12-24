@@ -1,31 +1,31 @@
-"""Read-time Task-hierarchy projection (v0.0.9 H1, instruction 2026-12-06 §2).
+"""Read-time Task-hierarchy projection.
 
 Pure derivation over ONE run's canonical event list — stdlib-only, zero I/O,
-zero store access, replay-deterministic (the steps.py derive_* discipline,
-builder-check #6 family). NOTHING here is stored; the canonical event store
-is never rewritten (§2.2: "do not write derived hierarchy back").
+zero store access, replay-deterministic (the derive_tasks discipline).
+NOTHING here is stored; the canonical event store
+is never rewritten ("do not write derived hierarchy back").
 
-THE EVIDENCE LAW (§2.1, the whole point of this module):
+THE EVIDENCE LAW (the whole point of this module):
   * A containment (parent-child) edge is created ONLY from the explicit
-    session-FK carrier `trace.parent_worker_id` (design 2026-12-06 §0: the
+    session-FK carrier `trace.parent_worker_id` (the
     ONE deterministic containment source — the normalizer's session-FK
     walk, hermes.py:_owner_ctx). No other edge source exists in this
     projection.
   * Dependency edges: the event model carries NO explicit dependency
     record (no kind, no payload field), so this projection NEVER emits a
     dependency edge and the wire ships NO dependency field — absence of
-    the key == dependency not observed (§2.1 "do not invent"). The
+    the key == dependency not observed ("do not invent"). The
     smallest additive instrumentation proposal (`depends_on[]` on a
     task-bearing payload) is recorded in the delivery report as a v-next
     candidate, deliberately NOT implemented here (an unfilled fake field
     would violate the no-invention law).
   * NEVER inferred from: similar task names, temporal proximity, worker
-    spawn order, shared run ids, agent prose, file/branch names (§2.1
+    spawn order, shared run ids, agent prose, file/branch names (the
     forbidden list). Task title is a DISPLAY field only — it never takes
     part in any edge decision (pinned behaviourally by
     tests/test_v009_h1_tasks.py).
 
-TASK IDENTITY (§2.2: identity separate from display title):
+TASK IDENTITY (identity separate from display title):
   * "worker:<session_id>" — a delegated worker: the spawn fact is the
     explicit `worker_spawned` event (goal_excerpt = claim of the task's
     goal, never its identity).
@@ -33,11 +33,11 @@ TASK IDENTITY (§2.2: identity separate from display title):
     `stage_marker` with payload.stage_kind == "plan_task" (the only
     stage_kind that denotes a task; review/gate/other markers are stage
     boundaries, not tasks).
-  * The run's ROOT worker is NEVER a task node — no root task is invented
-    (§2.1); a worker whose only parent reference points at the run root
+  * The run's ROOT worker is NEVER a task node — no root task is invented;
+    a worker whose only parent reference points at the run root
     rides an edge with parent_target_kind == "run_root" (fact-preserving).
 
-STATUS LAW (§2.2: aligned with the existing projection rules): the task's
+STATUS LAW (aligned with the existing projection rules): the task's
 status is the LAST status event ON THE TASK'S OWN WORKER STREAM
 (`worker_status`), carried in the CLOSED canonical EventStatus vocabulary
 verbatim — done/failed/running/interrupted/timed_out — and `unknown` when
@@ -46,7 +46,7 @@ defaulted to done). A run_status is a RUN fact, never a task status, and
 is never folded in. `interrupted` stays `interrupted` — it is not
 completed and not silently merged into any other state.
 
-MALFORMED-INPUT LAW (§2.2: "do not crash or silently repair"): duplicate
+MALFORMED-INPUT LAW ("do not crash or silently repair"): duplicate
 identifiers, cyclic containment, and conflicting parent references are
 surfaced in `anomalies` with their task ids and evidence references while
 the underlying facts stay listed unchanged; a missing parent target rides
@@ -83,7 +83,7 @@ TASK_CONTAINMENT_BASIS = (
 TASK_STATUSES = frozenset({"done", "failed", "running", "interrupted",
                             "timed_out", "unknown"})
 
-#: Anomaly vocabulary (data-quality surfacing, §2.2 malformed handling).
+#: Anomaly vocabulary (data-quality surfacing, malformed handling).
 ANOMALY_DUPLICATE_ID = "duplicate_task_identifier"
 ANOMALY_CYCLE = "cyclic_containment"
 ANOMALY_CONFLICTING_PARENT = "conflicting_parent_reference"
@@ -105,8 +105,8 @@ def _worker_of(ev: dict):
 
 
 def _evidence_entry(ev: dict) -> dict:
-    """Provenance piece set (§2.2): source event, run, worker, seq, ts —
-    None-valued fields omitted (iron law 2, events._drop_absent)."""
+    """Provenance piece set: source event, run, worker, seq, ts —
+    None-valued fields omitted (the events._drop_absent discipline)."""
     entry = {"event_id": str(ev["event_id"]),
              "run_id": str(_tr(ev).get("run_id", "")),
              "seq": ev["seq"],
@@ -162,7 +162,7 @@ def derive_tasks(events: list[dict]) -> dict | None:
             node["_evidence"].append(_evidence_entry(ev))
             goal = _payload(ev).get("goal_excerpt")
             # first carrier in seq order wins the DISPLAY title (identity is
-            # the composite key, never the text — §2.2); later carriers
+            # the composite key, never the text); later carriers
             # stay in evidence (the duplicate anomaly), never merged in.
             if goal is not None and "title" not in node:
                 node["title"] = goal
@@ -204,7 +204,7 @@ def derive_tasks(events: list[dict]) -> dict | None:
     for tid, node in nodes.items():
         if node["source_kind"] != "worker_spawned" or "worker_id" not in node:
             # A marker task has NO task-level parent carrier in the event
-            # model (design §0: task-level parent = Not observed); a spawn
+            # model (task-level parent = Not observed); a spawn
             # without its own worker id carries no stream to walk — in
             # both cases: zero edges, never an invented one.
             continue
@@ -215,7 +215,7 @@ def derive_tasks(events: list[dict]) -> dict | None:
             if pref not in distinct:
                 distinct[pref] = (seq, ev)
         if len(distinct) > 1:
-            # §2.2 conflicting relationships: surfaced, facts preserved —
+            # conflicting relationships: surfaced, facts preserved —
             # one edge per DISTINCT recorded value (both are facts).
             anomalies[(ANOMALY_CONFLICTING_PARENT, tid)] = {
                 "type": ANOMALY_CONFLICTING_PARENT,
@@ -309,7 +309,7 @@ def derive_tasks(events: list[dict]) -> dict | None:
 
 
 def count_reworks(events: list[dict], rollback_edges) -> int | None:
-    """THE REWORK-COUNT LAW (Roy's rule, observation layer ONLY).
+    """THE REWORK-COUNT LAW (observation layer ONLY).
 
     count = (the number of ``verify``-family stage_marker plan_task
     events in the run) - 1. The rework condition is the DECLARED
@@ -338,8 +338,8 @@ def count_reworks(events: list[dict], rollback_edges) -> int | None:
       * ``None`` — no rollback edge is declared, OR the stream never
         stated a plan_task marker at any rollback source: the rework
         condition was never observed, so NO count exists. Absence is
-        never 0 (the absent != 0 iron law).
-      * ``n - 1`` for ``n >= 1`` — Roy's rule verbatim: one observation
+        never 0 (absent != 0 — a never-observed condition has no count).
+      * ``n - 1`` for ``n >= 1`` — one observation
         yields 0 (the gate fired once, zero reworks — a REAL count),
         two yield 1, three yield 2, and so on.
     """

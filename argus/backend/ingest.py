@@ -1,33 +1,28 @@
-"""The one ingestion door — POST /ingest semantics made callable
-(v0.0.3 blade 4/8, Task 5).
+"""The one ingestion door — POST /ingest semantics made callable.
 
-Ruling R-G (no bypass): the HTTP route (argus/backend/app.py) is THE door —
-``ingest_events`` carries every write. (12/12 full-cut: the historical importer
-is CUT — no second door exists.) Idempotency dispositions for the same
-canonical events are byte-identical via the one door. The per-event write
-sequence is: raw twin first (receipt is permanent, storage-policy §1/§4),
-canonical put (§3 honest idempotency), then the R-K post-write hook — SSE
-publish of the StreamEvent per ACCEPTED canonical event after its write
-(bus-gated). The R-J hooks (activity_index assignment + the interpretation
-scan_run) are CUT with the registry/interpretation modules — no
-identification and no activity vocabulary ride the ingest door anymore.
+The HTTP route (argus/backend/app.py) is THE door — ``ingest_events``
+carries every write; no second door exists. Idempotency dispositions for the
+same canonical events are byte-identical via the one door. The per-event write
+sequence is: raw twin first (receipt is permanent), canonical put (honest
+idempotency), then the post-write hook — SSE publish of the StreamEvent per
+ACCEPTED canonical event after its write (bus-gated). No identification or
+activity vocabulary rides the ingest door.
 
-Ruling R-H — dataset identity: ``dataset_id`` is read from each event's
-``source.raw_ref`` grammar (``raw://<dataset_id>/<event_id>``), never from a
-wire field. ``origin=live`` forces/validates dataset ``live``; a batch whose
-events name MORE than one dataset is a 400 invalid-request — whole batch,
-zero writes (one batch = one dataset, storage-policy §2).
+Dataset identity: ``dataset_id`` is read from each event's ``source.raw_ref``
+grammar (``raw://<dataset_id>/<event_id>``), never from a wire field.
+``origin=live`` forces/validates dataset ``live``; a batch whose events name
+MORE than one dataset is a 400 invalid-request — whole batch, zero writes
+(one batch = one dataset).
 
-Ruling R-I — refusals are transport-level, never per-event: more than 500
-events OR a wire body serializing over 4 MB is 413 batch-too-large (zero
-writes); schema-invalid content (``CanonicalEvent.from_dict`` iron laws +
-the UUIDv7 event_id pattern + the origin enum) is 400 invalid-request (zero
-writes). event_id absent on the wire is the documented leniency
-(integration-contract §1 / reliability-spec §ID): the id is taken from the
-raw_ref's last segment when that is a valid UUIDv7 (keeping the §1 pairing),
-else freshly minted — either way results[].event_id reports it. Per-event
-accepted/duplicate/rejected outcomes live inside the 200 IngestResponse
-(kickoff knife-2 pin).
+Refusals are transport-level, never per-event: more than 500 events OR a wire
+body serializing over 4 MB is 413 batch-too-large (zero writes);
+schema-invalid content (``CanonicalEvent.from_dict`` validation + the
+UUIDv7 event_id pattern + the origin enum) is 400 invalid-request (zero
+writes). event_id absent on the wire is the documented leniency: the id is
+taken from the raw_ref's last segment when that is a valid UUIDv7 (keeping
+the raw_ref pairing), else freshly minted — either way results[].event_id
+reports it. Per-event accepted/duplicate/rejected outcomes live inside the
+200 IngestResponse.
 
 HTTP vs door extensions: a batch dict may carry the PRIVATE key
 ``_raw_twins`` (list of ``{"ref": raw_id, "raw": RawEvent-dict}`` — the
@@ -42,8 +37,8 @@ Out-of-order backfill: a re-import under a DIFFERENT dataset_id whose
 events replay onto occupied ``(run_id, seq)`` slots is refused honestly,
 event by event, as ``rejected`` / ``seq-conflict`` (same-id different-
 content stays ``id-conflict``) — first arrival is the fact and stored
-rows are never mutated (storage-policy §3). A re-import under the SAME
-dataset_id replays through the import_manifest ids and lands all-
+rows are never mutated. A re-import under the SAME
+dataset_id replays with the original ids and lands all-
 duplicate with zero rewrite.
 
 """
@@ -95,7 +90,7 @@ def ingest_events(store: Store, batch: dict, *,
     origin = batch.get("origin")
 
     # ---------------------------------------------------------- transport
-    # R-DUAL-4MB face 2 (audit C): the CANONICAL-SERIALIZATION cap — every
+    # The CANONICAL-SERIALIZATION cap — every
     # door (importer paths included, which never see a wire body) is
     # governed here. The wire face is app.py's len(body_bytes) check before
     # JSON parse (parse-layer DoS guard); the two are distinct duties, not
@@ -131,10 +126,10 @@ def ingest_events(store: Store, batch: dict, *,
         ev = dict(ev)  # never mutate the caller's batch
         eid = ev.get("event_id")
         if eid is None:
-            # Leniency FIRST (integration-contract §1): from_dict requires
+            # Leniency FIRST: from_dict requires
             # event_id, so the id is resolved before schema validation —
             # from the raw_ref twin uuid when it is a valid UUIDv7 (keeping
-            # the §1 pairing), else freshly minted.
+            # the raw_ref pairing), else freshly minted.
             src = ev.get("source")
             ref0 = src.get("raw_ref") if isinstance(src, dict) else None
             last0 = (ref0[len("raw://"):].rsplit("/", 1)[-1]
@@ -146,7 +141,7 @@ def ingest_events(store: Store, batch: dict, *,
             problems.append(f"events[{i}]: event_id {eid!r} is not a UUIDv7")
             continue
         try:
-            CanonicalEvent.from_dict(ev)  # iron laws incl. raw_ref '^raw://'
+            CanonicalEvent.from_dict(ev)  # validation incl. raw_ref '^raw://'
         except ValueError as exc:
             problems.append(f"events[{i}]: {exc}")
             continue
@@ -173,7 +168,7 @@ def ingest_events(store: Store, batch: dict, *,
                               "'live' dataset (storage-policy §2, ruling R-H)")
 
     # ------------------------------------------------- artifact declarations
-    # Task 6 (live arm): the ONE additive optional request key — the
+    # The ONE additive optional request key — the
     # observation layer's claims {event_id, path}, extracted collector-
     # side from FULL hook args (the client agent pays zero load; the
     # canonical events are untouched — the key rides request-side only,
@@ -227,7 +222,7 @@ def ingest_events(store: Store, batch: dict, *,
                 {"errors": dprobs[:10], "count": len(dprobs)})
 
     # ------------------------------------------------- artifact observations
-    # v0.0.19 Task 3 (wire door): the SECOND additive optional request
+    # The SECOND additive optional request
     # key — the capture layer's disk-read facts {event_id, path,
     # pre_existed, exists, is_text, truncated} + the OPTIONAL
     # original/final content sides. FAIL-CLOSED, the SAME discipline
@@ -238,7 +233,7 @@ def ingest_events(store: Store, batch: dict, *,
     # zero writes. run_id comes FROM the event (batch or storage),
     # never the wire; the path is VERBATIM. The four flags pass to
     # the store AS-IS (the 0/1 int read-back is the honest stored
-    # form — no coercion, reviewer M3). Content sides ride ONLY when
+    # form — no coercion). Content sides ride ONLY when
     # present (absence law — never a placeholder, never a None).
     obs_raw = batch.get("artifact_observations")
     obs_items: list[dict] = []  # resolved items (run_id attached)
@@ -319,7 +314,7 @@ def ingest_events(store: Store, batch: dict, *,
                    "runtime": ev["source"]["runtime"],
                    "native_id": ev["source"]["native_id"],
                    "payload": ev}
-        store.write_raw(raw)                   # canonical pairs by same uuid (§1)
+        store.write_raw(raw)                   # canonical pairs by same uuid
         disposition, reason = store.put_canonical(ev)
         res: dict = {"index": i, "event_id": ev["event_id"],
                      "disposition": disposition}
@@ -327,21 +322,21 @@ def ingest_events(store: Store, batch: dict, *,
             res["reason"] = reason
         results.append(res)
         if disposition == "accepted":
-            if bus is not None:                # R-K: publish AFTER the write
+            if bus is not None:                # publish AFTER the write
                 bus.publish({"event_id": ev["event_id"],
                              "run_id": ev["trace"]["run_id"],
                              "seq": ev["seq"], "kind": ev["kind"]})
-            # T3 (run-carries-a-profile): the binding is recorded ONLY for
+            # The binding is recorded ONLY for
             # an ACCEPTED profile_bound — the accepted branch guarantees the
-            # run has a canonical event (Task 2's caller-side invariant);
+            # run has a canonical event (caller-side invariant);
             # rejected/duplicate events never write a binding row. A payload
             # MISSING profile_id (contract-violating; the door's from_dict
-            # leniency admits it) records NOTHING — presence guard, iron
-            # law: absence means the source never said, never fabricate.
+            # leniency admits it) records NOTHING — presence guard:
+            # absence means the source never said, never fabricate.
             if ev["kind"] == "profile_bound":
                 pid = ev["payload"].get("profile_id")
                 if pid is not None:
-                    # Task 4 (route by worker presence): a profile_bound
+                    # A profile_bound
                     # carrying trace.worker_id binds that WORKER to an inner
                     # profile; WITHOUT it, it binds the run (the demo corpus
                     # path is unchanged — root events carry no worker_id).
@@ -350,16 +345,16 @@ def ingest_events(store: Store, batch: dict, *,
                         store.record_worker_binding(wid, pid)
                     else:
                         store.record_profile_binding(ev["trace"]["run_id"], pid)
-    # Task 6: the observation-layer declarations — stored AFTER the
+    # The observation-layer declarations — stored AFTER the
     # canonical events (the claim references an event that now exists),
-    # via Task 2's INSERT OR IGNORE helper (idempotent by construction).
+    # through an INSERT OR IGNORE helper (idempotent by construction).
     # The canonical events above are untouched: byte-identical with or
     # without the key.
     for eid, run_id, path in decls:
         store.add_artifact_decl(eid, run_id, path)
-    # v0.0.19 Task 3 (wire door): the capture observations — stored
+    # The capture observations — stored
     # AFTER the canonical events (the observation names an event that
-    # now exists), through Task 4's INSERT OR IGNORE helpers
+    # now exists), through INSERT OR IGNORE helpers
     # (idempotent by construction). The four flags pass AS-IS (the 0/1
     # int read-back is the honest stored form — no coercion); the
     # content sides ride ONLY when captured (absence law). The

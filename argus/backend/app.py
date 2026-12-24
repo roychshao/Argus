@@ -1,19 +1,16 @@
-"""create_app — the v0.0.4 standalone HTTP surface (born in v0.0.3 blade
-4/8, Task 5; v0.0.4 adds the GET /api/v1/stats route — see query.stats_view).
+"""create_app — the standalone HTTP surface.
 
 Routes == the pinned openapi roster (tests/test_contracts.py): POST /ingest,
-GET /api/v1/instance, GET /api/v1/runs, GET /api/v1/projects (v0.0.13 Run
-Project Grouping, Task 2 — additive), GET /api/v1/runs/{run_id}, GET
-/api/v1/runs/{run_id}/events, GET /api/v1/runs/{run_id}/artifacts + GET
-/api/v1/runs/{run_id}/workers/{worker_id}/artifacts (v0.0.19 worker/run
-artifacts, Task 5 — additive), GET /api/v1/stream, GET /api/v1/stats (v0.0.4 T3 additive
-contract amendment, OWNER approved 12/01) — nothing else is added (12/12
-full-cut: the /interpretation route is CUT with the interpretation module; the
-Datasource Registry is Dashboard-side state, integration-contract §3, hence
-no /import endpoint: home imports stay CLI-side and enter through the same
-ingest door, ruling R-G).
+GET /api/v1/instance, GET /api/v1/runs, GET /api/v1/projects, GET
+/api/v1/runs/{run_id}, GET /api/v1/runs/{run_id}/events, GET
+/api/v1/runs/{run_id}/artifacts + GET
+/api/v1/runs/{run_id}/workers/{worker_id}/artifacts, GET /api/v1/stream,
+GET /api/v1/stats — nothing else is added: the
+Datasource Registry is Dashboard-side state, per the integration contract,
+hence no /import endpoint: home imports stay CLI-side and enter through
+the same ingest door.
 
-Error discipline: 4xx/5xx is always an ErrorEnvelope (kickoff knife-2 pin) —
+Error discipline: 4xx/5xx is always an ErrorEnvelope —
 FastAPI's default 422 is re-mapped to 400 invalid-request, query params are
 validated by hand for the same reason, and any unexpected exception answers
 500 internal-error, never a bare traceback. Run lookups 404 with
@@ -22,7 +19,7 @@ error.code "run-not-found".
 Lifespan binds the asyncio loop into the EventBus so threadpool route
 handlers can publish from their worker threads (sse.py).
 
-v0.0.3 blade 8 (CT1): ``build_app()`` is the zero-arg uvicorn factory —
+``build_app()`` is the zero-arg uvicorn factory —
 ``uvicorn argus.backend.app:build_app --factory``. It reads ARGUS_DB
 (default ``~/.argus/argus.db``, parents created) and ARGUS_DATA (the dir
 holding the declared profile TOMLs; consumed at read time by
@@ -57,7 +54,7 @@ __all__ = ["create_app", "build_app", "web_dist"]
 
 _logger = logging.getLogger("argus.backend.app")
 
-# CORS allowlist (review point 1, option C). The old allow_origins=["*"] let
+# CORS allowlist. A wildcard allow_origins=["*"] would let
 # any open web page read /api/v1/*; it is replaced by a configured list plus a
 # localhost regex so the local-first Dashboard needs zero config.
 _LOCALHOST_ORIGIN_RE = r"^http://(localhost|127\.0\.0\.1)(:\d+)?$"
@@ -115,14 +112,13 @@ def create_app(store: Store, bus: EventBus | None = None) -> FastAPI:
         bus.bind_loop(asyncio.get_running_loop())
         yield
 
-    # 12/20 release-label bump to v0.0.18 (Roy approved) — trio
-    # (query.RELEASE_VERSION + here + the relational consistency pin in
-    # test_contracts.py). The mark-stage + inner-profile blades ride this label.
+    # Keep this literal in sync with query.RELEASE_VERSION —
+    # test_contracts.py pins the pair so a one-sided bump fails there.
     app = FastAPI(title="Argus backend", version="0.0.18", lifespan=lifespan,
                   docs_url=None, redoc_url=None, openapi_url=None)
-    # CORS allowlist (review point 1, option C) — replaces the former
-    # allow_origins=["*"]. Cross-origin datasource reads (ROADMAP principle 5:
-    # one Dashboard connecting to multiple Argus instances) stay possible, but
+    # CORS allowlist — replaces the former
+    # allow_origins=["*"]. Cross-origin datasource reads (one
+    # Dashboard connecting to multiple Argus instances) stay possible, but
     # each instance must name the Dashboard origin in ARGUS_CORS_ORIGINS;
     # localhost on any port is always allowed (allow_origin_regex) so the
     # local-first Dashboard + vite dev server need no config. Any other origin
@@ -142,7 +138,7 @@ def create_app(store: Store, bus: EventBus | None = None) -> FastAPI:
 
     @app.exception_handler(RequestValidationError)
     async def _validation(request, exc):     # contract has no 422: 400
-        # S1: fixed text + field NAMES only — FastAPI's str(exc) embeds
+        # fixed text + field NAMES only — FastAPI's str(exc) embeds
         # input fragments (payload content); that goes to the debug log.
         fields = sorted({"".join(f".{p}" for p in err.get("loc", ())[1:])
                          for err in exc.errors() if err.get("loc")})
@@ -154,7 +150,7 @@ def create_app(store: Store, bus: EventBus | None = None) -> FastAPI:
 
     @app.exception_handler(StarletteHTTPException)
     async def _http(request, exc):
-        # B: honest status -> error.code mapping (ErrorEnvelope.code is an
+        # honest status -> error.code mapping (ErrorEnvelope.code is an
         # open string — zero contract change). Messages are fixed text; the
         # 405 message may name method/path, never the request body.
         code = {404: "not-found", 405: "method-not-allowed"}.get(
@@ -176,7 +172,7 @@ def create_app(store: Store, bus: EventBus | None = None) -> FastAPI:
 
     @app.exception_handler(Exception)
     async def _crash(request, exc):          # transport-level, retriable
-        # S1: the exception text (may quote input) is server-side debug
+        # the exception text (may quote input) is server-side debug
         # only — the wire body carries fixed text.
         _logger.debug("unhandled error on %s %s", request.method,
                       request.url.path, exc_info=exc)
@@ -189,7 +185,7 @@ def create_app(store: Store, bus: EventBus | None = None) -> FastAPI:
 
     @app.post("/ingest")
     async def ingest(request: Request):
-        # Write-door guards (review point 1): a cross-site text/plain POST is a
+        # Write-door guards: a cross-site text/plain POST is a
         # simple request (no preflight) that used to reach here and get a
         # readable ack. Require a JSON content-type + a known-good Host so the
         # door answers only the local collector — not a browser form, not a
@@ -208,7 +204,7 @@ def create_app(store: Store, bus: EventBus | None = None) -> FastAPI:
                 status_code=400)
         body_bytes = await request.body()
         if len(body_bytes) > MAX_BODY_BYTES:  # wire-body cap, zero reads
-            # R-DUAL-4MB face 1 (audit C): guards the PARSE layer against
+            # guards the PARSE layer against
             # oversized wire bytes. The door re-checks the canonical
             # serialization (ingest_events, ingest.py). 'exceeds' semantics:
             # an EXACTLY-at-cap body passes on both faces.
@@ -227,14 +223,12 @@ def create_app(store: Store, bus: EventBus | None = None) -> FastAPI:
                 "events", "origin", "artifact_declarations",
                 "artifact_observations"}:
             # IngestRequest additionalProperties:false — the door's private
-            # key (_raw_twins) is NOT a wire field (R-G). R10 (Task 6):
-            # `artifact_declarations` IS a DECLARED wire field now (the
-            # owner-signed additive optional key — openapi IngestRequest);
-            # v0.0.19 Task 3 (wire door): `artifact_observations` joins
-            # the DECLARED set (the capture layer's additive optional
-            # key — openapi IngestRequest). The gate keeps its
+            # key (_raw_twins) is NOT a wire field. `artifact_declarations`
+            # and `artifact_observations` are DECLARED wire fields (openapi
+            # IngestRequest — the capture layer's additive optional keys).
+            # The gate keeps its
             # strictness for truly unknown keys.
-            # S1: the offending key NAMES are input — withheld from the
+            # the offending key NAMES are input — withheld from the
             # wire body, logged server-side only.
             _logger.debug("unknown top-level key(s): %s",
                           sorted(set(batch) - {
@@ -279,18 +273,18 @@ def create_app(store: Store, bus: EventBus | None = None) -> FastAPI:
             store,
             runtime=qp.get("runtime"),
             status=qp.get("status"),
-            # v0.0.13 (Run Project Grouping, Task 2, additive): filter by
+            # filter by
             # the run's DERIVED project (run_profile_bind → the bound
             # declaration's meta.project). Hand-validated like every
             # other face: a plain string passes (a value no run carries
-            # answers an empty page — the plan Review Focus, never an
+            # answers an empty page, never an
             # error); no hand-rolled rejection rules to drift.
             project=qp.get("project"),
             limit=limit, cursor=cur)
 
     @app.get("/api/v1/projects")
     def get_projects():
-        # v0.0.13 (Run Project Grouping, Task 2, additive): the distinct
+        # the distinct
         # sorted project names of the BOUND runs (the UI dropdown's data
         # source). No query parameters — unknown params would be ignored
         # here exactly like /api/v1/instance (the roster pin governs).
@@ -320,9 +314,9 @@ def create_app(store: Store, bus: EventBus | None = None) -> FastAPI:
 
     @app.get("/api/v1/runs/{run_id}/workers/{worker_id}/artifacts")
     def get_worker_artifacts(run_id: str, worker_id: str):
-        # v0.0.19 (worker/run artifacts, Task 5, additive): the WORKER's
+        # the WORKER's
         # artifact face — query-time derivation (argus/backend/
-        # artifacts.py) over Task 4's side tables, filtered to the
+        # artifacts.py) over the stored side tables, filtered to the
         # events WITH trace.worker_id == worker_id (the EVIDENCE LAW:
         # attribution is the explicit trace fact, never an inference).
         # Unknown run -> 404 run-not-found (the standing run-route
@@ -336,7 +330,7 @@ def create_app(store: Store, bus: EventBus | None = None) -> FastAPI:
 
     @app.get("/api/v1/runs/{run_id}/artifacts")
     def get_run_artifacts(run_id: str):
-        # v0.0.19 (Task 5, additive): the MAIN agent's artifact face —
+        # the MAIN agent's artifact face —
         # the canonical events WITHOUT trace.worker_id (a fact the
         # source stated; a worker's files never surface here). Same
         # 404 discipline + absence law as the worker route.
@@ -347,11 +341,10 @@ def create_app(store: Store, bus: EventBus | None = None) -> FastAPI:
 
     @app.get("/api/v1/stats")
     def get_stats(request: Request):
-        # v0.0.4 T3 contract amendment (OWNER approved 12/01, additive-only).
-        # The endpoint accepts NO query parameters this version (design §3:
-        # window filters are future) — hand-validated like every other face,
+        # The endpoint accepts NO query parameters this version
+        # (window filters are future) — hand-validated like every other face,
         # unknown params answer 400 invalid-request (names only on the wire,
-        # S1 discipline).
+        # the fixed-text discipline).
         extra = sorted(set(request.query_params))
         if extra:
             return JSONResponse(
@@ -369,12 +362,12 @@ def create_app(store: Store, bus: EventBus | None = None) -> FastAPI:
 
         async def frames():
             if (last_event_id is not None and not bus.contains(last_event_id)):
-                # R-K fallback: ignorable SSE comment, no schema invented —
+                # ignorable SSE comment, no schema invented —
                 # the client refetches the backlog via /events (see sse.py).
                 yield ": reconnect-too-old\n\n"
             async for ev in bus.subscribe(last_event_id):
                 if ev is RECONNECT_TOO_OLD:
-                    # F1: this subscriber's bounded queue overflowed while it
+                    # this subscriber's bounded queue overflowed while it
                     # stalled — same honest signal as the resume fallback:
                     # ignorable comment, client refetches via /events.
                     yield ": reconnect-too-old\n\n"
@@ -388,7 +381,7 @@ def create_app(store: Store, bus: EventBus | None = None) -> FastAPI:
     return app
 
 
-# ------------------------------------------------- deployment factory (CT1)
+# ------------------------------------------------- deployment factory
 
 #: Repo-layout default for the built dashboard; tests monkeypatch this seam
 #: (build_app calls web_dist() at request time through the closure below).
@@ -413,7 +406,7 @@ def build_app() -> FastAPI:
     ARGUS_DATA (dir holding the declared profile TOMLs under profiles/ —
     read at query time by query._declared_profiles; defaulted to ~/.argus
     here). Assembles the
-    SAME routes as create_app (one assembly function, ruling R-G spirit) and
+    SAME routes as create_app (one assembly function) and
     additionally serves web/dist from the same origin.
     """
     db_path = Path(os.environ.get("ARGUS_DB")
@@ -437,8 +430,7 @@ def build_app() -> FastAPI:
 
 
 def _mount_web(app: FastAPI) -> None:
-    """Serve the built dashboard from the API's own origin (blade 8: the
-    blade-7 /tmp dist proxy dies with CT1). Registered AFTER every API route,
+    """Serve the built dashboard from the API's own origin. Registered AFTER every API route,
     so /api/v1/* and /ingest keep matching their own handlers first; the only
     API-surface overlap left is a GET on the POST-only /ingest, which is
     re-raised as 405 through the standard handler (zero behaviour change vs

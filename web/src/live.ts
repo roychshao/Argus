@@ -1,4 +1,4 @@
-// SSE live client (Task 7 / v0.0.3 blade 7).
+// SSE live client.
 //
 // Connects an EventSource to `<endpoint>/api/v1/stream` (endpoint '' == same
 // origin). Frames carry `id:` = canonical event_id and data = StreamEvent
@@ -11,7 +11,7 @@
 //     Last-Event-ID header (browsers only send it on *automatic* reconnects),
 //     so a fatal-close backlog gap must be recovered another way. The
 //     refetch-based views (RunsList) self-heal via onFrame -> invalidate;
-//     RunDetail's RAW-EVENTS stream is append-only (v0.0.16 F1) and does NOT
+//     RunDetail's RAW-EVENTS stream is append-only and does NOT
 //     self-heal, so App bumps the tick on the onStatus -> "live" transition
 //     (needsResync) to refetch + append the missed events after the cursor.
 //     Never by fake row insertion.

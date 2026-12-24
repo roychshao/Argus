@@ -1,5 +1,5 @@
-"""Query-time artifact derivation — v0.0.19 Task 5 (the derivation
-faces): the worker + run-level artifact faces over Task 4's side
+"""Query-time artifact derivation (the derivation
+faces): the worker + run-level artifact faces over the capture side
 tables (artifact_obs + artifact_content).
 
 THE DERIVATION LAW: nothing interpretive is stored — no diff, no
@@ -7,18 +7,17 @@ change-type, no net-state is persisted; the faces are derived AT QUERY
 TIME over the capture observations (the raw planes stay raw; the
 collector's facts are the only stored truth).
 
-The laws carried (binding, verbatim from the brief):
-- M1: ``artifact_obs_for_run`` has NO ORDER BY — the files ride
-  ordered by first-observation seq, sorted EXPLICITLY here (never by
+The laws carried (binding):
+- the files ride ordered by first-observation seq, sorted EXPLICITLY here (never by
   row order; the seq is UNIQUE per run, so (seq, path) is a total
   order and within a path (seq, event_id) orders the observations).
-- M3: the flag columns (pre_existed/exists/is_text/truncated) read
+- the flag columns (pre_existed/exists/is_text/truncated) read
   back as 0/1 ints from storage — ``ArtifactFile.is_text`` /
   ``.truncated`` are JSON bools, COERCED 0/1 -> bool at this layer.
-- R8 (net-absent): per path the LAST observation wins. A retraction
+- net-absent: per path the LAST observation wins. A retraction
   row {pre_existed: false, exists: false} (written-then-deleted, the
-  Task 1 retraction carrier) is NET-ABSENT -> the path NEVER appears
-  in the face (design §9 matrix, §10.6). The raw events remain the
+  retraction carrier) is NET-ABSENT -> the path NEVER appears
+  in the face. The raw events remain the
   fact stream — the face is not.
 - EVIDENCE LAW: main-agent attribution = canonical events WITHOUT
   trace.worker_id (a fact the source stated); a worker face filters to
@@ -32,7 +31,7 @@ The laws carried (binding, verbatim from the brief):
   net-absent paths never appear. Never a placeholder, never a
   fabricated 0 or null.
 
-The net-state matrix (design §9) on the NET (last) observation:
+The net-state matrix on the NET (last) observation:
   !pre_existed && exists      -> "added"    (diff: empty -> content)
   pre_existed && exists       -> "modified" (diff: first-seen original
                                   -> last final — CUMULATIVE, the
@@ -55,7 +54,7 @@ _HUNK_HEADER_RE = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
 def derive_artifacts(store, run_id: str, worker_id: str | None) -> dict:
     """GET face for one run's (worker_id None == the MAIN agent) or
     one worker's derived artifact files — {"files": [ArtifactFile,
-    ...]} ordered by first-observation seq (M1: explicit sort).
+    ...]} ordered by first-observation seq (explicit sort).
 
     ``worker_id`` None selects the RUN face: the observations whose
     canonical event carries NO trace.worker_id (the evidence law). A
@@ -71,8 +70,8 @@ def derive_artifacts(store, run_id: str, worker_id: str | None) -> dict:
     obs_rows = store.artifact_obs_for_run(run_id)
     if not obs_rows:
         return {"files": []}
-    # The join that supplies BOTH the ordering key (the event seq —
-    # M1) and the attribution fact (trace.worker_id — the evidence
+    # The join that supplies BOTH the ordering key (the event seq)
+    # and the attribution fact (trace.worker_id — the evidence
     # law). Point reads per DISTINCT event: bounded by the run's own
     # observation rows, no whole-run sweep.
     events: dict[str, tuple[int, str | None]] = {}
@@ -99,7 +98,7 @@ def derive_artifacts(store, run_id: str, worker_id: str | None) -> dict:
             continue
         kept.append((seq, row["event_id"], row))
     # Group by path; order the observations EXPLICITLY by (seq,
-    # event_id) — M1: never rely on the (unordered) row order.
+    # event_id) — never rely on the (unordered) row order.
     by_path: dict[str, list] = {}
     for seq, eid, row in kept:
         by_path.setdefault(row["path"], []).append((seq, eid, row))
@@ -107,7 +106,7 @@ def derive_artifacts(store, run_id: str, worker_id: str | None) -> dict:
     for path, obs in by_path.items():
         obs.sort(key=lambda t: (t[0], t[1]))
         ordered.append((obs[0][0], path, obs))
-    # The face order: by first-observation seq (M1), tie-broken by
+    # The face order: by first-observation seq, tie-broken by
     # path (the seq is UNIQUE per run — same seq == same event; two
     # paths can share it, so the tie-break makes the order total).
     ordered.sort(key=lambda t: (t[0], t[1]))
@@ -120,20 +119,20 @@ def derive_artifacts(store, run_id: str, worker_id: str | None) -> dict:
 
 def _derive_file(store, path: str, obs: list) -> dict | None:
     """One path's net-state file face — or None when NET-ABSENT (the
-    retraction row: written-then-deleted stays hidden, R8).
+    retraction row: written-then-deleted stays hidden).
 
     ``obs`` is the path's attributed observations, ordered by (seq,
-    event_id) ascending; the LAST one wins the net state (R8) and the
+    event_id) ascending; the LAST one wins the net state and the
     FIRST one seeds the cumulative diff's old side."""
     first_row = obs[0][2]
     last_row = obs[-1][2]
     pre_existed = bool(last_row["pre_existed"])
     exists = bool(last_row["exists"])
-    # M3: the stored 0/1 ints coerce to real bools at THIS layer —
+    # The stored 0/1 ints coerce to real bools at THIS layer —
     # the wire carries JSON bools, never 1/0.
     is_text = bool(last_row["is_text"])
     truncated = bool(last_row["truncated"])
-    # The design §9 matrix on the NET (last) observation.
+    # The net-state matrix on the NET (last) observation.
     if not pre_existed and not exists:
         return None  # net-absent — hidden (the raw events stay raw)
     if pre_existed and exists:

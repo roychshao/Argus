@@ -1,5 +1,4 @@
-"""Argus v0.0.10.3 — demo corpus generator (PURE profile-driven, 12/12
-full-cut architecture).
+"""Argus demo corpus generator (PURE profile-driven).
 
 ``python -m argus.demo seed [DIR] [--store PATH] [--count N] [--seed S]``
 synthesizes a deterministic FACTS-ONLY corpus and imports it through the
@@ -8,15 +7,15 @@ semantics made callable — the historical importer is CUT; there is no
 second door). Every canonical event rides the door's private
 ``_raw_twins`` key — the caller's verbatim source rows — so every
 event's provenance (``source.raw_ref`` → raw row) unfolds to a verbatim
-row of the generated corpus file on disk. That is the honesty chain the
-brief demands: a demo run looks exactly like an ingested one, AND is
+row of the generated corpus file on disk. That is the honesty chain: a
+demo run looks exactly like an ingested one, AND is
 provably synthetic (dataset id ``demo:<seed>``, banner driven by /stats
 ``synthetic_datasets``; the probe grammar is anchored ^demo:, never a
 substring).
 
-The corpus is PURE PROFILE-DRIVEN (Roy 12/11 §23-A3: "no longer care
-which methodology it is — just render the workflow per the profile
-definition"):
+The corpus is PURE PROFILE-DRIVEN (the renderer does not care
+which methodology a profile declares — it renders the workflow per the
+profile definition):
 
   * ``seed`` ALSO installs the demo declaration (``DEMO_PROFILE_TOML`` —
     a v2 meta+workflow profile: the workflow graph + view_hints rows)
@@ -30,14 +29,14 @@ definition"):
     OBSERVATION CONDITIONS — run_status facts the source stated, and the
     honest absence of one (unknown is never defaulted to done) — never
     via identification buckets (those faces are CUT).
-  * Task 6 (demo-fix, Roy 12/13): the demo is a LEGITIMATE showcase —
+  * the demo is a LEGITIMATE showcase —
     every run's stream DECLARES one ``profile_bound`` event
     (payload.profile_id = the declaration's meta.id, ``DEMO_PROFILE_ID``).
     ``seed`` installs the declaration through the E1 carrier door BEFORE
     the corpus rides the ONE door, and every run renders from it — so
     the binding is STATED BY THE SOURCE, never fabricated store-side
-    (iron law points the other way: a profile-less run never gets a
-    bind). The seeded run list stays ALIVE under full-mask.
+    (the absence law points the other way: a profile-less run never gets
+    a bind). The seeded run list stays ALIVE.
 
 Corpus shapes (templates cycle over `count` runs; SIX templates — the
 default count=10 hits the first four twice and unknown/rework once
@@ -56,8 +55,8 @@ each, so all four buckets are reachable):
   * running    — an open run: run_status running (NOT terminal — the
                  duration denominator excludes it, never estimated).
   * unknown    — the transcript-pruned shape: run_started + a leftover
-                 message, NO run_status fact → status unknown (iron law
-                 1: never defaulted; also excluded from duration).
+                 message, NO run_status fact → status unknown (the absence
+                 law: never defaulted; also excluded from duration).
   * rework     — the rework loop: the verify gate is observed THREE
                  times (verify → failed → implement re-run → verify →
                  failed → implement re-run → verify passes → run done),
@@ -72,16 +71,15 @@ at the fixed demo epoch (_ANCHOR_START), and event ids are
 deterministically minted UUIDv7s — so two ``seed`` runs with the same
 arguments produce BYTE-IDENTICAL events: a re-import under the same
 dataset ids lands all-duplicate with the stats unchanged (no manifest
-machinery needed; the importer's ledger left with the cut).
+machinery needed).
 
 Store resolution mirrors the backend factory (``build_app``): $ARGUS_DB
 (default ~/.argus/argus.db) for the db, $ARGUS_DATA (default ~/.argus)
 for the declared-profile dir — the seeded store IS the served store.
 
-NO AUTO-SEED (AMENDMENT, Roy 12/02, binding): nothing in app/ or boot
+NO AUTO-SEED (binding): nothing in app/ or boot
 imports this module; the product never seeds itself. Seeding is a manual
-operator command — screenshots shown to Roy are taken on a demo-seeded
-store, and the empty-db state keeps its own honest control shot.
+operator command.
 """
 import argparse
 import json
@@ -110,7 +108,7 @@ DEFAULT_SEED = 42
 #: rework once each)
 DEFAULT_COUNT = 10
 
-#: 30-day spread window (design §4: timestamps spread over 30 days), fixed anchor so the
+#: 30-day spread window (timestamps spread over 30 days), fixed anchor so the
 #: corpus is deterministic across invocations (see module docstring).
 _ANCHOR_START = datetime(2026, 11, 1, tzinfo=timezone.utc)
 _SPAN = timedelta(days=30)
@@ -122,18 +120,16 @@ MODELS = ("claude-opus-4-1", "qwen3.8-flash-next", "gpt-5.2-cod")
 #: hermes-shaped sources the backend was built against).
 RUNTIME = "hermes"
 
-#: the demo declaration's profile id (kebab-string, ADR-0003 domain).
+#: the demo declaration's profile id (kebab-string id grammar).
 DEMO_PROFILE_ID = "demo-delivery"
 
 #: the demo declaration — a legal v2 profile (meta + workflow ONLY):
 #: the workflow graph (nodes/edges, lint laws L1–L10) + the activated
-#: view_hints rows (§4a closed vocabulary). verify IS a gate (check_ref
-#: resolves to the workflow.checks rows — check family minimally
-#: restored, Roy ruling); the on=fail rollback edge = rework structure
+#: view_hints rows (closed vocabulary). verify IS a gate (check_ref
+#: resolves to the workflow.checks rows); the on=fail rollback edge = rework structure
 #: (L4: only a gate holds rollback authority). Seeded through the
-#: E1 carrier door so the read model projects it onto every run. Roy
-#: 12/11 §23-A3: "no longer care which methodology it is — just render
-#: the workflow per the profile definition".
+#: E1 carrier door so the read model projects it onto every run — the
+#: renderer renders the workflow per the profile definition.
 DEMO_PROFILE_TOML = """\
 # Demo delivery Profile — the demo corpus's declared workflow
 # (Profile-Spec v2: meta + workflow ONLY). Seeded by
@@ -352,8 +348,8 @@ def _tpl_running(rng, t0, run_id, child_id):
 
 def _tpl_unknown(rng, t0, run_id, child_id):
     """The transcript-pruned shape: the run started and a message
-    survived, but NO run_status fact exists -> status unknown (iron law
-    1: never defaulted to done; no terminal end -> duration-excluded)."""
+    survived, but NO run_status fact exists -> status unknown (the absence
+    law: never defaulted to done; no terminal end -> duration-excluded)."""
     dur = rng.uniform(3 * 60, 25 * 60)
     return {"t0": t0, "run_id": run_id, "child_id": child_id, "dur": dur,
             "events": [
@@ -470,7 +466,7 @@ def build_corpus(path: Path, dataset_id: str,
         run_id = f"demo-{seed_value}-r{i + 1:02d}"
         tpl = TEMPLATES[i % len(TEMPLATES)]
         runs.append(tpl(rng, t0, run_id, f"{run_id}-c1"))
-    # Task 6 (demo-fix, Roy 12/13): the binding is DECLARED BY THE SOURCE.
+    # The binding is DECLARED BY THE SOURCE.
     # seed() installs the declaration through the E1 carrier door BEFORE
     # the corpus rides the ONE door, and EVERY run renders from it — so
     # each run's stream declares EXACTLY ONE ``profile_bound`` event
@@ -500,7 +496,7 @@ def build_corpus(path: Path, dataset_id: str,
             sid = r["child_id"] if child else r["run_id"]
             trace = {"run_id": r["run_id"]}
             if child:
-                # the ONE deterministic containment source (tasks.py §0):
+                # the ONE deterministic containment source (tasks.py):
                 # the session-FK carrier rides trace.parent_worker_id.
                 trace = {"run_id": r["run_id"],
                          "worker_id": r["child_id"],
@@ -588,10 +584,10 @@ def seed(store_arg: str | Path | None = None, *,
          data_dir=None) -> dict:
     """Generate + import the demo corpus through the ONE door, and
     install the declared profile through the E1 carrier door. The
-    corpus DECLARES one ``profile_bound`` event per run (Task 6,
-    demo-fix: the declaration is installed BEFORE the corpus rides the
-    door, and every run renders from it), so the seeded runs are BOUND
-    — the full-mask read plane shows a live showcase. Returns an
+    corpus DECLARES one ``profile_bound`` event per run (the declaration
+    is installed BEFORE the corpus rides the
+    door, and every run renders from it), so the seeded runs are BOUND.
+    Returns an
     honest summary (dataset id, door dispositions, generated paths)."""
     db_path = resolve_store(store_arg)
     db_path.parent.mkdir(parents=True, exist_ok=True)

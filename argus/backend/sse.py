@@ -1,14 +1,14 @@
-"""EventBus — in-process fan-out for GET /api/v1/stream (v0.0.3 blade 4/8, Task 5).
+"""EventBus — in-process fan-out for GET /api/v1/stream.
 
-Ruling R-K: an asyncio queue set plus a ring buffer of the last 1000 published
+The bus is an asyncio queue set plus a ring buffer of the last 1000 published
 StreamEvents. Every publish carries a monotonically increasing ordinal; a
 reconnect with ``Last-Event-ID`` resumes by replaying the ring entries whose
 ordinal is strictly greater than the one recorded for that event_id — frames
 already delivered are NEVER re-sent (openapi /api/v1/stream: at-least-once
 over the event_id idempotency key, contracts/reliability-spec.md
-§Idempotency).
+(idempotency)).
 
-Resume fallback (R-K, no invented contract): when the Last-Event-ID is unknown
+Resume fallback (no invented contract): when the Last-Event-ID is unknown
 to the ring — evicted or never seen — the stream emits the SSE *comment* line
 ``: reconnect-too-old`` (comments carry no schema; the StreamEvent contract is
 untouched) and then continues with live frames. The client's documented move
@@ -36,7 +36,7 @@ RECONNECT_TOO_OLD = object()
 
 
 class _SubscriberQueue(asyncio.Queue):
-    """Bounded per-subscriber queue + honest gap marker (final-review F1):
+    """Bounded per-subscriber queue + honest gap marker:
     ``dropped`` is set on the loop thread when a publish found the queue
     full and skipped this subscriber's frame."""
 
@@ -74,7 +74,7 @@ class EventBus:
     def publish(self, ev: dict) -> bool:
         """Fan out one StreamEvent {event_id, run_id, seq, kind}. Returns
         False (and stores nothing) when the event_id was already published —
-        the SSE double-publish suppression (Review Focus 6): a re-ingested
+        the SSE double-publish suppression: a re-ingested
         duplicate never ghosts through the stream."""
         eid = ev["event_id"]
         with self._lock:
@@ -99,7 +99,7 @@ class EventBus:
         return True
 
     def _offer(self, q: _SubscriberQueue, item) -> None:
-        """Runs on the subscriber's loop (F1): bounded hand-off. A full
+        """Runs on the subscriber's loop: bounded hand-off. A full
         queue means that subscriber stalled — drop THIS frame (memory stays
         bounded, ring+idempotency keep no-write honesty) and mark the gap so
         the next read surfaces reconnect-too-old instead of silent loss."""
@@ -124,10 +124,10 @@ class EventBus:
         return [it for it in items if it[0] > start], False
 
     async def subscribe(self, last_event_id: str | None = None):
-        """Async iterator of StreamEvent dicts — the consumed face Task 5's
+        """Async iterator of StreamEvent dicts — the consumed face the
         SSE route frames as 'id:'/'data:' lines. A stalled subscriber whose
         bounded queue overflows additionally yields the RECONNECT_TOO_OLD
-        sentinel once (F1) so the skipped frame signals a /events refetch
+        sentinel once so the skipped frame signals a /events refetch
         instead of vanishing silently."""
         try:
             self.bind_loop(asyncio.get_running_loop())
@@ -145,7 +145,7 @@ class EventBus:
                     yield ev
             while True:
                 if queue.dropped and queue.empty():
-                    # F1 honesty: a frame was skipped while this subscriber
+                    # Honesty: a frame was skipped while this subscriber
                     # stalled — signal before the next await so the gap can
                     # never be delivered as if it had never existed.
                     queue.dropped = False

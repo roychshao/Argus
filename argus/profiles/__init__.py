@@ -1,43 +1,40 @@
 """Declarative Profile leaf — MetaBlock + WorkflowBlock + Profile + validate().
 
-The new-direction core after the 12/12 Roy ruling "full-cut, zero backward
-compatibility" (knives 2+3 merged): the methodology identification face
-(identity/grammar/conformance/gating blocks, register/freeze machinery,
-fingerprint matching) is removed entirely; the profile keeps ONLY the two
+The profile keeps ONLY the two
 "declaration data" blocks — meta (identity and presentation) + workflow
-(workflow description, incl. the K2 v2 graph declaration slots). The
+(workflow description, incl. the v2 graph declaration slots). The
 declaration file is TOML (loaded by ``argus.backend.profile_files`` + CLI
 import); the value domains live single-source in ``domains.py``
 (FIELD_DOMAINS — this leaf does NOT stand up a second value-domain table).
 
 validate() is the ONE declaration door: the meta structure laws
 (version/id/stability, stability's value domain read from the domains
-single source) + the v2 declaration-slot table laws (§6.1) + the L9
-declaration-binary law + the graph laws L1–L10 (§3). RECORDED: L8's check:
-family is minimally RESTORED (Roy ruling, after the full-cut) — the
+single source) + the v2 declaration-slot table laws + the declaration-
+binary law + the graph laws L1–L10. RECORDED: the check:
+family is minimally RESTORED — the
 workflow.checks rows are id carriers, so a gate's check_ref resolves (the
-gate is thereby declarable); the claim/path/line/script families stay CUT
-(12/12 full-cut), and refs of those kinds are RED at L8.
+gate is thereby declarable); the claim/path/line/script families stay CUT,
+and refs of those kinds are RED at L8.
 
-Contract anchor: ``contracts/semantic-pipeline.md`` §23 (FROZEN — only the
-implementation moves, not the contract text); §23-A3 Roy 12/11 ruling: "no
-longer caring which methodology it is — just render the workflow per the
-profile definition".
+Contract anchor: ``contracts/semantic-pipeline.md`` (FROZEN — only the
+implementation moves, not the contract text): the renderer does not care
+which methodology a profile declares — it renders the workflow per the
+profile definition.
 """
 import re
 from dataclasses import dataclass, field
 from types import MappingProxyType
 
-# K2 (Profile-Spec §6.1 single-source law): the v2 declaration slots are
+# the single-source law: the v2 declaration slots are
 # validated against FIELD_DOMAINS in the sibling leaf ``domains.py`` — there
 # is NO second value-domain table in this module. domains.py is stdlib-only
 # (re/types/__future__), zero I/O; the scoped relative import is pinned in
-# tests/test_v0081_evidence.py (the M7 in-package-exception precedent).
+# tests/test_v0081_evidence.py (the in-package-exception precedent).
 from .domains import (ALIAS_PATTERNS, FIELD_DOMAINS, ID,
                       V1_LEGACY_META_SLOTS, V1_LEGACY_WORKFLOW_SLOTS)
 
 __all__ = ["MetaBlock", "WorkflowBlock", "Profile", "validate"]
-#: kebab-string id grammar (spec §2: ``id: <kebab-string>`` = the ADR-0003
+#: kebab-string id grammar (``id: <kebab-string>`` = the
 #: open value-domain's registration anchor).
 _KEBAB_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 
@@ -45,23 +42,22 @@ _KEBAB_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 @dataclass(frozen=True)
 class MetaBlock:
     """The identity-and-presentation block: id, stability, labels, view
-    hints. Absent == the whole profile has no id and must NOT be registered
-    (spec §2).
+    hints. Absent == the whole profile has no id and must NOT be registered.
 
-    K2 (Profile-Spec §6.1) adds the v2 declaration slots as OPTIONAL fields
+    The v2 declaration slots are OPTIONAL fields
     with absence-neutral defaults: ``description``/``purpose`` (prose),
     ``applicability``/``groups`` (lists), ``provenance`` (inline table). An
     absent v2 slot (``None``/``()``) means "not declared" — it is NEVER
-    rendered as empty/none (the absence law, spec §2 no-empty/EMPTY-OK). The v1
+    rendered as empty/none (the absence law, no-empty/EMPTY-OK). The v1
     slots (``labels``/``view_hints``) are untouched; ``labels`` is forbidden
     in a v2 meta file (version >= 2) and refused at the door.
 
-    K5 (Profile-Spec §4a/§4c) ACTIVATES ``view_hints`` as a CLOSED
-    vocabulary (roster :469): rows are tables with closed keys
+    ``view_hints`` is a CLOSED
+    vocabulary: rows are tables with closed keys
     (lane_by/layout/tone/emphasize), value domains from
     domains.FIELD_DOMAINS — the single source, never re-typed downstream;
     a loose scalar row is the retired v1 placeholder form -> red.
-    ``reserved_groups`` is the §4c migration destination for the frontend
+    ``reserved_groups`` is the migration destination for the frontend
     literal groups (the wire carries it, additive+dark)."""
     version: int
     id: str
@@ -69,20 +65,19 @@ class MetaBlock:
     display_name: str | None = None
     labels: dict = field(default_factory=dict)
     view_hints: tuple = ()
-    # --- K2 v2 declaration slots (all optional, absence-neutral) ---
+    # --- v2 declaration slots (all optional, absence-neutral) ---
     description: str | None = None
     purpose: str | None = None
     applicability: tuple = ()
     groups: tuple = ()
-    # K5 (§4c migration row): reserved descriptor group labels — the
+    # reserved descriptor group labels — the
     # frontend literal groups moved to the profile side; the wire carries
     # only this declaration list, additive+dark: absent == not declared ==
-    # key does not exist (absence law, after the 12/12 full-cut there is no
-    # runtime mirror).
+    # key does not exist (absence law — there is no runtime mirror).
     reserved_groups: tuple = ()
-    # v0.0.13 (Run Project Grouping Task 1): run grouping label — optional
-    # prose (<=120, no pattern; names like "my-project_v2" are legal; plan
-    # Review Focus). Absent == ungrouped == None (absence law); the loader
+    # run grouping label — optional
+    # prose (<=120, no pattern; names like "my-project_v2" are legal).
+    # Absent == ungrouped == None (absence law); the loader
     # rides the generic _V2_META_SCALARS mapping, and the query layer
     # derives it via run_profile_bind (first-wins).
     project: str | None = None
@@ -91,20 +86,20 @@ class MetaBlock:
 class WorkflowBlock:
     """The workflow-description block: v1 = phases, phase_order.
     Runs without numbered steps stay stage-direct as stated, never
-    fabricated (spec §2).
+    fabricated.
 
-    K2 (Profile-Spec §3/§6.1) adds the typed workflow graph as OPTIONAL
+    The typed workflow graph is OPTIONAL
     slots: ``nodes``/``edges`` (the registered graph, lint laws L1–L10),
     ``artifacts``/``quality``/``checks``/``roles`` (declaration rows —
-    ``checks`` is the minimally RESTORED check family, Roy ruling) and
+    ``checks`` is the minimally RESTORED check family) and
     ``completion`` (inline table). Absent (``()``/``None``) == not
     declared — the absence law. The v1 slots stay; in a v2 workflow file
     (version >= 2) the four v1 legacy slots are FORBIDDEN (mixed write
-    == red, roster §6.1:534)."""
+    == red)."""
     version: int
     phases: dict = field(default_factory=dict)
     phase_order: tuple = ()
-    # --- K2 v2 declaration slots (all optional, absence-neutral) ---
+    # --- v2 declaration slots (all optional, absence-neutral) ---
     nodes: tuple = ()                 # rows: {id, kind?, label?, purpose?,
                                       #        done_when?, check_ref?,
                                       #        requiredness?, condition_ref?}
@@ -119,8 +114,8 @@ class WorkflowBlock:
     completion: dict | None = None    # {requires: (ref…), note?}
 @dataclass(frozen=True)
 class Profile:
-    """The declaration unit — the meta + workflow blocks (the new direction
-    after the 12/12 full-cut: only declaration data remains). Pure data: no
+    """The declaration unit — the meta + workflow blocks
+    (only declaration data remains). Pure data: no
     methods beyond object machinery, no I/O, no judgment. The carrier is a
     TOML declaration file (loaded by backend/profile_files.py)."""
     meta: MetaBlock | None = None
@@ -139,25 +134,24 @@ def _require_int_version(block_name: str, version) -> None:
             f"profile block {block_name!r}: version must be >= 1, "
             f"got {version!r}")
 # ===========================================================================
-# K2 — the v2 declaration door (Profile-Spec §3 graph laws + §6.1 single source)
+# the v2 declaration door (graph laws + single source)
 # ===========================================================================
 # ``validate()`` grows a v2 face WITHOUT touching the v1 law above: the v2
-# slots are optional, absence-neutral (spec §2 no-empty/EMPTY-OK — an absent slot
+# slots are optional, absence-neutral (no-empty/EMPTY-OK — an absent slot
 # is "not declared", never rendered empty/none), and every value domain is
-# READ from ``domains.FIELD_DOMAINS`` (no second table — §6.1:381-389). The
-# registered-graph laws L1–L10 (§3:177-218) run as named functions at the
-# same door; register() inherits them through validate() (VALIDATE→FREEZE→
-# STORE). T1–T3 (§3:232-240) are observation-side termination laws — they
-# carry NO register-time lint face (recorded: T1's loop exclusion is already
-# structural via L2+L4; T2/T3 are render/observe semantics).
+# READ from ``domains.FIELD_DOMAINS`` (no second table). The
+# registered-graph laws L1–L10 run as named functions at the
+# same door. The observation-side termination laws carry
+# NO lint face (recorded: the loop exclusion is already
+# structural via L2+L4; the rest are render/observe semantics).
 
 #: backward edge kinds — the ONLY edges excluded from the forward graph
-#: (§3 L2:180-181: "retry/rollback are the only legal backward edges").
+#: ("retry/rollback are the only legal backward edges").
 _BACKWARD_EDGE_KINDS = frozenset({"retry", "rollback"})
 
-#: structural (traversal) edge kinds. L10's four out-edge forms (§3:209-216)
+#: structural (traversal) edge kinds. L10's out-edge forms
 #: enumerate ONLY sequential/branch; ``parallel`` is a same-layer MARKER
-#: governed by L3 (§3:158, §3 L3:185). RECORDED interpretation: a parallel
+#: governed by L3. RECORDED interpretation: a parallel
 #: marker on a branch node inside a fork group must NOT trip L10 — L3 owns
 #: its placement — so L10 counts structural edges only.
 _STRUCTURAL_EDGE_KINDS = frozenset({"sequential", "branch"})
@@ -182,7 +176,7 @@ def _v2_id_domain():
 
 def _check_v2_ref(pid: str, path: str, value, targets) -> None:
     """A ``ref`` value: ``<kind>:<id>`` where kind ∈ targets and id is an
-    ID-format lexeme (§3.0 matrix + §6.1 REF(kind…) alias). The ``node:``
+    ID-format lexeme (reference matrix + REF(kind…) alias). The ``node:``
     prefix is legal ONLY inside the condition algebra (targets incl. "node");
     edge endpoints use the node-name primitive and never reach here."""
     if not isinstance(value, str):
@@ -204,7 +198,7 @@ def _check_v2_ref(pid: str, path: str, value, targets) -> None:
 def _v2_item_spec(spec):
     """Build the per-item spec for a ``list<T>`` field: the item type plus
     the carrier constraints that apply to each entry (format / targets /
-    max_len). ``item_max_len`` (roster: each applicability entry ≤120) maps
+    max_len). ``item_max_len`` (each applicability entry ≤120) maps
     to the item's ``max_len``."""
     item = {"type": spec["items"], "presence": "required"}
     for key in ("format", "targets", "max_len"):
@@ -217,7 +211,7 @@ def _v2_item_spec(spec):
 
 def _check_v2_value(pid: str, path: str, value, spec) -> None:
     """Value-domain check for ONE declared v2 field, driven ENTIRELY by the
-    FIELD_DOMAINS spec (single source — §6.1). Raises ValueError on the first
+    FIELD_DOMAINS spec (single source). Raises ValueError on the first
     defect. Presence is orthogonal (checked by the caller)."""
     t = spec["type"]
     if t == "str":
@@ -280,7 +274,7 @@ def _check_v2_value(pid: str, path: str, value, spec) -> None:
                 f"{type(value).__name__}")
         fmt = spec.get("format")
         # NAME64 lexeme excludes ':' — a ``node:``-prefixed value can never
-        # match, enforcing §3.0:129-134 (pointers never enter the ref space).
+        # match, enforcing the reference law (pointers never enter the ref space).
         if fmt is not None and not re.compile(fmt).match(value):
             raise ValueError(
                 f"profile {pid!r} {path}: {value!r} is not a bare node-name "
@@ -346,7 +340,7 @@ def _check_v2_row_table(pid: str, block: str, slot: str, value,
     for idx, row in items:
         where = f"{block}.{slot}" + (f"[{idx}]" if idx is not None else "")
         if not isinstance(row, (dict, MappingProxyType)):
-            # M2 freeze-law tolerance: re-validating a registered profile sees
+            # freeze-law tolerance: re-validating a registered profile sees
             # the frozen read-only views — same values, same law.
             raise ValueError(
                 f"profile {pid!r} {where}: row must be a dict, got "
@@ -360,16 +354,16 @@ def _check_v2_row_table(pid: str, block: str, slot: str, value,
                 f"{sorted(field_specs)}")
         unknown = [k for k in row if k not in field_specs]
         if unknown:
-            # L9 declaration-binary face: the roster is closed, so a weight/
-            # probability/confidence key can never land (spec §3 L9:207-208).
+            # L9 declaration-binary face: the declaration surface is closed, so a weight/
+            # probability/confidence key can never land.
             raise ValueError(
                 f"profile {pid!r} {where}: unknown slot name(s) "
                 f"{sorted(unknown)} — L9 declaration binary: edges and slots "
                 f"carry only declared/undeclared states (no weights, no "
                 f"probabilities, no confidence); legal roster is "
                 f"{sorted(field_specs)}")
-        # conditional-on presence (row-local only, §6.1:408-414) + RC4-style
-        # bidirectionality: pred holds <=> the conditional field is present.
+        # conditional-on presence (row-local only) + bidirectionality:
+        # pred holds <=> the conditional field is present.
         for fname, fspec in field_specs.items():
             pres = fspec["presence"]
             if not pres.startswith("conditional-on:"):
@@ -388,7 +382,7 @@ def _check_v2_row_table(pid: str, block: str, slot: str, value,
                     f"{pred_field}={pred_val!r} does not hold — the "
                     f"conditional column and its predicate are bidirectional "
                     f"(RC4)")
-        # id uniqueness within the slot (§6.1:507/520/526/529 slot-unique)
+        # id uniqueness within the slot (slot-unique)
         if "id" in row and not row_slot:
             pass  # inline tables have no id-uniqueness law
         for fname, fspec in field_specs.items():
@@ -413,7 +407,7 @@ def _check_v2_id_uniqueness(pid: str, block: str, slot: str, rows) -> None:
 
 
 def _lint_l9(profile: Profile, pid: str) -> None:
-    """L9 declaration-binary law (§3:207-208): edges and slots carry only
+    """L9 declaration-binary law: edges and slots carry only
     the two states declared/undeclared — NO weights, NO probabilities, NO
     confidence. The declaration surface admits discrete values only
     (str/int/bool); any continuous (float) quantity is a smuggled weight/
@@ -459,8 +453,8 @@ def _wf_node_kinds(wf) -> dict:
     return {row["id"]: row.get("kind", "task") for row in wf.nodes
             if isinstance(row, (dict, MappingProxyType)) and "id" in row}
 def _law_l1_endpoints(profile: Profile, pid: str) -> None:
-    """L1 (§3:179 + §3.0 matrix:127): edge endpoints AND every node-pointer
-    (artifact.node, AND — K5 §4a activation —
+    """L1: edge endpoints AND every node-pointer
+    (artifact.node, AND —
     meta.view_hints[].emphasize) must be a declared node id. A pointer to
     a non-existent node = red. The v1 loose rows are retired at the door
     (_lint_v2_declarations reds them for v2); only declared table rows
@@ -481,7 +475,7 @@ def _law_l1_endpoints(profile: Profile, pid: str) -> None:
             raise ValueError(
                 f"profile {pid!r} workflow L1: artifacts[{i}].node {node!r} "
                 f"is not a declared node id")
-    # K5 (§4a): emphasize entries are node pointers — L1.name law: the
+    # emphasize entries are node pointers — L1.name law: the
     # target must be a declared node. Only declared table rows carry
     # emphasize; the law runs under the has_graph gate like every other
     # endpoint check (the node-id space exists then).
@@ -497,11 +491,11 @@ def _law_l1_endpoints(profile: Profile, pid: str) -> None:
                         f".emphasize[{j}] {name!r} is not a declared node "
                         f"id (node ids: {sorted(ids)})")
 def _law_l2_forward_dag(wf, pid: str) -> None:
-    """L2 (§3:180-181): the FORWARD graph (every edge except retry/rollback)
+    """L2: the FORWARD graph (every edge except retry/rollback)
     must be a DAG. retry/rollback are the only legal backward edges and are
     excluded from cycle detection. RECORDED: a pure cycle also trips L7
     (entry/terminal); L2 is ordered BEFORE L7 so the cycle names L2, not L7
-    (anti-interception, §8:554)."""
+    (anti-interception)."""
     forward = [e for e in wf.edges if _is_forward(e)]
     adj = {}
     for e in forward:
@@ -540,7 +534,7 @@ def _law_l2_forward_dag(wf, pid: str) -> None:
 
 
 def _law_l3_fork_join(wf, pid: str) -> None:
-    """L3 (§3:182-185): fork/join pairing. A kind=fork node has >=2 forward
+    """L3: fork/join pairing. A kind=fork node has >=2 forward
     out-edges; its branches must converge to the SAME kind=join node (in-edges
     >=2); no cross-edges/merges between branches; one fork one join (no second
     join converging early on a branch). parallel marker edges may exist ONLY
@@ -641,7 +635,7 @@ def _law_l3_fork_join(wf, pid: str) -> None:
 
 
 def _law_l4_backward_edges(wf, pid: str) -> None:
-    """L4 (§3:186-192): a backward edge (retry/rollback) — source MUST be
+    """L4: a backward edge (retry/rollback) — source MUST be
     kind=gate; target MUST have a forward path to the source; target end MUST
     NOT be a gate. retry vs rollback differ only in semantic claim (T1), not
     topology, so both are linted identically here."""
@@ -681,7 +675,7 @@ def _law_l4_backward_edges(wf, pid: str) -> None:
 
 
 def _law_l5_branch_conditions(wf, pid: str) -> None:
-    """L5 (§3:193-194): every branch out-edge carries condition_ref (the
+    """L5: every branch out-edge carries condition_ref (the
     presence rule also enforces this row-locally); AT MOST ONE ``default =
     true`` per branch group (the out-edges of one source node); a group with
     no default at all is legal (T3 silence). RECORDED: ``default`` on a
@@ -705,7 +699,7 @@ def _law_l5_branch_conditions(wf, pid: str) -> None:
 
 
 def _law_l6_gates(profile: Profile, wf, pid: str) -> None:
-    """L6 (§3:195-201) + RC2/RC3: a gate node needs >=1 check_ref; every
+    """L6 + RC2/RC3: a gate node needs >=1 check_ref; every
     gate out-edge carries on=pass|fail (pass set >=1, fail set >=0); fail
     edges kind ∈ {retry,rollback,branch}, pass edges kind ∈ {sequential,
     branch}; on= appears ONLY on gate out-edges (a non-gate must not borrow
@@ -762,7 +756,7 @@ def _law_l6_gates(profile: Profile, wf, pid: str) -> None:
 
 
 def _law_l7_reachability(wf, pid: str) -> None:
-    """L7 (§3:202-204): exactly one entry (node with no forward in-edges);
+    """L7: exactly one entry (node with no forward in-edges);
     every node reachable from the entry; every node reaches some terminal (no
     forward out-edges; backward edges not counted). An island = red. RECORDED:
     a single isolated node with no edges is a legal one-node graph (it is its
@@ -816,16 +810,15 @@ def _law_l7_reachability(wf, pid: str) -> None:
                 f"profile {pid!r} workflow L7: node {n!r} cannot reach any "
                 f"terminal (no forward out-edges) (§3 L7)")
 def _law_l8_ref_integrity(profile: Profile, pid: str) -> None:
-    """L8 (§3:205-206, =G5 expanded): every ref in the v2 declaration must
-    point at an EXISTING, id-carrying row (§3.0 matrix). RECORDED: the verbatim
-    names completion/quality/artifact, but "=G5 expanded" + the §3.0 matrix give
-    every ref slot an existence law — so L8 resolves ALL ref-carrying slots
+    """L8 (=G5 expanded): every ref in the v2 declaration must
+    point at an EXISTING, id-carrying row (reference matrix). RECORDED: the
+    matrix gives every ref slot an existence law — so L8 resolves ALL ref-carrying slots
     (node.check_ref/done_when/condition_ref, edge.condition_ref,
     artifact.condition_ref/carries, quality.enforced_by, completion.requires).
     carries kind=event → ArtifactKind name (ID format, OPEN set): format-only,
-    no existence check (observation-side confirmation, §3.0:108-114).
-    RECORDED: the check family is RESTORED minimally (Roy ruling, after
-    the 12/12 full-cut): check: refs resolve against the workflow.checks
+    no existence check (observation-side confirmation).
+    RECORDED: the check family is RESTORED minimally: check: refs resolve
+    against the workflow.checks
     id-carrying rows — L6's gate check_ref thereby has a resolution
     target. The remaining grammar observation families
     (claim/path/line/script) stay CUT — no id-carrying rows remain for
@@ -846,11 +839,11 @@ def _law_l8_ref_integrity(profile: Profile, pid: str) -> None:
             return rid in artifact_ids
         if kind == "quality":
             return rid in quality_ids
-        # The check family is minimally RESTORED (Roy ruling): check:
+        # The check family is minimally RESTORED: check:
         # resolves to the workflow.checks rows.
         if kind == "check":
             return rid in check_ids
-        # the remaining grammar families are CUT (12/12 full-cut): claim:/
+        # the remaining grammar families are CUT: claim:/
         # path:/line:/script: refs have no id-carrying rows left ->
         # unresolvable.
         return False
@@ -902,7 +895,7 @@ def _law_l8_ref_integrity(profile: Profile, pid: str) -> None:
         for ref in completion.get("requires", ()) or ():
             check_ref(ref, "completion.requires")
 def _law_l10_out_shapes(wf, pid: str) -> None:
-    """L10 (§3:209-218): a non-gate/fork node's FORWARD out-edges (structural
+    """L10: a non-gate/fork node's FORWARD out-edges (structural
     = sequential|branch; parallel markers are L3's, recorded) must match one
     of four forms: (a) exactly one sequential; (b) >=1 all branch; (c) the
     skip diamond D(u,m,t) — exactly two sequential outs u→m and u→t where m
@@ -977,8 +970,8 @@ def _law_l10_out_shapes(wf, pid: str) -> None:
 def _lint_v2_graph(profile: Profile, pid: str) -> None:
     """Driver: run the registered-graph laws at the register door. The shape
     laws (L1–L7, L10) need a DECLARED graph (nodes or edges); L8 needs any
-    declared ref surface. Absent slots are the absence law's, never a law's
-    (spec §2). Law order is numeric with L2 before L7 (cycle names L2)."""
+    declared ref surface. Absent slots are the absence law's, never a law's.
+    Law order is numeric with L2 before L7 (cycle names L2)."""
     wf = profile.workflow
     if wf is None:
         return
@@ -1050,11 +1043,11 @@ def _lint_v2_declarations(profile: Profile, pid: str) -> None:
         if meta.provenance is not None:
             _check_v2_row_table(pid, "meta", "provenance",
                                 meta.provenance, row_slot=False)
-        # K5 (§4a): view_hints rows — the DECLARED form is a table with
+        # view_hints rows — the DECLARED form is a table with
         # CLOSED keys (FIELD_DOMAINS meta.view_hints, single source).
         # Table rows are validated field-by-field; a loose scalar row is
         # the RETIRED v1 placeholder form: tolerated in v1 files (the
-        # pure-extension law — the M1 fixture shape), RED in v2 files
+        # pure-extension law), RED in v2 files
         # (version >= 2 must declare the activated table form).
         if meta.view_hints:
             loose = [r for r in meta.view_hints
@@ -1083,7 +1076,7 @@ def _lint_v2_declarations(profile: Profile, pid: str) -> None:
         if wf.completion is not None:
             _check_v2_row_table(pid, "workflow", "completion",
                                 wf.completion, row_slot=False)
-            # completion.requires is required AND >=1 (roster §6.1:532)
+            # completion.requires is required AND >=1
             req = wf.completion.get("requires")
             if isinstance(req, (list, tuple)) and len(req) == 0:
                 raise ValueError(
@@ -1093,8 +1086,8 @@ def _lint_v2_declarations(profile: Profile, pid: str) -> None:
     # --- registered-graph laws L1–L10 ---
     _lint_v2_graph(profile, pid)
 def validate(profile: Profile) -> None:
-    """The declaration-door lint (spec §4 rule 2, narrowed after the 12/12
-    full-cut): the meta structure laws + the v2 declaration-slot table laws
+    """The declaration-door lint: the meta structure laws + the v2
+    declaration-slot table laws
     + the graph laws L1–L10. Raises ValueError on the first defect;
     returns None when the profile is legal. The identity/grammar/conformance/
     gating blocks are CUT — the Profile carries only meta + workflow."""
@@ -1129,6 +1122,6 @@ def validate(profile: Profile) -> None:
                 f"profile {meta.id!r} workflow.phase_order must be a "
                 f"tuple of phase names (bootstrap/meta are reserved "
                 f"groups), got {blk.phase_order!r}")
-    # K2 (Profile-Spec §9 K2): the v2 declaration face — workflow/meta v2
+    # the v2 declaration face — workflow/meta v2
     # slots + the registered-graph laws L1–L10.
     _lint_v2_declarations(profile, meta.id)

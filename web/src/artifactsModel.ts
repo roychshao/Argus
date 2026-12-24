@@ -1,5 +1,5 @@
 // artifactsModel — the PURE display model for the worker/run artifact
-// faces (v0.0.19 Task 6). It MIRRORS the backend's query-time wire face
+// faces. It MIRRORS the backend's query-time wire face
 // (argus/backend/artifacts.py + the openapi ArtifactFile / ArtifactHunk /
 // ArtifactHunkRow schemas) and derives ONLY display facts from the wire
 // objects: the summary grouping, the status words, the stats text, and
@@ -9,7 +9,7 @@
 // The laws carried (binding):
 // - ABSENCE: no files -> an EMPTY summary ({}); groupSummary OMITS zero
 //   groups (a count-0 group is an absent key, never a rendered "0").
-// - F2 CARRY (T5 review): the backend floors added/removed at 0/0 for
+// - CARRY: the backend floors added/removed at 0/0 for
 //   binary / truncated / unknown-pre-state files and the `diff` key is
 //   ABSENT (honesty rides the flags). So statsText gates on the diff's
 //   PRESENCE — an absent diff means "unknown", never a misleading
@@ -170,8 +170,8 @@ export function toggleState(
   return { view: initial === "full" ? "full" : "diff" };
 }
 
-/* ── the file tree (Roy 2026-12-24: group the files under their REAL
- *    directory structure instead of one flat list). A pure builder —
+/* ── the file tree: group the files under their REAL
+ *    directory structure instead of one flat list. A pure builder —
  *    directories first, then files, each alphabetically (case-insensitive);
  *    every file node carries its flat index so selection and the diff
  *    viewer keep addressing `files[selected]` unchanged. The row shows the

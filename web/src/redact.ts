@@ -1,4 +1,4 @@
-// Display-layer redaction (audit S3, v0.0.3.1 blade 2).
+// Display-layer redaction.
 // Pure function: masks COMMON CREDENTIAL FORMATS ONLY before text is shown.
 // The caller keeps the original string (raw/copy paths opt back in), so this
 // is display masking, not data mutation. Scope discipline: nothing outside
@@ -35,7 +35,7 @@ const RULES: readonly Rule[] = [
   },
   {
     // JSON-ish "password": "value" — key stays visible, value masked.
-    // v0.0.3.2 T3: the value class accepts \" escape pairs (a bare [^"]*
+    // the value class accepts \" escape pairs (a bare [^"]*
     // stopped at an escaped quote and rendered the value tail raw — pinned
     // by the escaped-quote RED test in redact.test.ts).
     name: "json-password",
@@ -56,8 +56,8 @@ const RULES: readonly Rule[] = [
   {
     // AWS access key id: AKIA + exactly 16 upper/digits, not longer runs.
     // (The trailing guard lists only RUN-CONTINUATION chars: quoting it out
-    // of JSON — a `"` after the key — must NOT disable masking; final-fix
-    // blade removed `"` here and below, found by the cut-mid-secret test:
+    // of JSON — a `"` after the key — must NOT disable masking; the `"`
+    // was removed here and below, found by the cut-mid-secret test:
     // every token embedded in JSON args ends with a quote.)
     name: "aws-access-key",
     re: /\bAKIA[0-9A-Z]{16}(?![A-Z0-9])/g,
@@ -65,7 +65,7 @@ const RULES: readonly Rule[] = [
   },
   {
     // GitHub classic PAT: ghp_ + exactly 36 alphanumerics.
-    // CF-T5.2 KNOWN LIMITATION (pinned, NOT fixed — contract rules): a glued
+    // KNOWN LIMITATION (pinned, NOT fixed — contract rules): a glued
     // prefix eats the \b and the token renders raw — see the pin test
     // "glued-prefix ghp_" in redact.test.ts.
     name: "github-pat",
@@ -88,7 +88,7 @@ export function redactString(s: string): Redaction {
   return { text, masked: text !== s };
 }
 
-// Redact-BEFORE-slice excerpt (final review F1). Masking MUST run on the
+// Redact-BEFORE-slice excerpt. Masking MUST run on the
 // FULL string first, then cut: slice-then-mask lets an excerpt boundary
 // land inside a credential, and the truncated remnant (`ghp_` + a few body
 // chars) can never match the whole-token regexes — it would render raw.

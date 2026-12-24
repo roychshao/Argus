@@ -1,5 +1,5 @@
-// TrendChart.tsx — v0.0.8 T5 original inline-SVG trend chart, UPGRADED in
-// R2 to the anchor's axis-complete face (mock-dashboard Trends panel):
+// TrendChart.tsx — original inline-SVG trend chart,
+// axis-complete face (mock-dashboard Trends panel):
 //   * y ticks on DASHED gridlines + solid axis lines (baseline + y axis);
 //   * x date labels under the baseline (trendModel ticks — <=8, always
 //     including the last bucket);
@@ -14,8 +14,7 @@
 // the pure trendModel.ts transform (vitest-pinned); this file only maps
 // the model to SVG elements. Zero chart libraries (brief directive 9).
 //
-// Null-vs-zero rendering — v0.0.8 V-T amendment (§7.5a owner ruling,
-// RETIRES the T5 gap-ring face; per-pin reasons in TrendChart.test.ts):
+// Null-vs-zero rendering — (per-pin reasons in TrendChart.test.ts):
 //   * null bucket -> NO point is drawn and the line stays visually
 //     CONTINUOUS via a DASHED BRIDGE between the adjacent real points;
 //     hovering the bridge states the interpolated range — visual
@@ -35,7 +34,7 @@ export const TREND_GRANULARITY_WORD: Record<"hour" | "day", string> = {
   day: "by day",
 };
 
-/** V4b (VT-I-1 + V4a carry V4a-N-2): the cohort ledger LINE — pure text
+/** the cohort ledger LINE — pure text
  *  over the model's four halves, in the established "n | missing m"
  *  triplet shape, one " · " segment per cohort. A legacy null count
  *  drops that segment's bucket-side sum (an under-claim would lie); a
@@ -62,7 +61,7 @@ export function TrendChart({ trends }: { trends?: TrendsFace | null }) {
   const buckets = Array.isArray(trends?.buckets) ? trends!.buckets : [];
   // The anchor's combined per-day tooltip face: ts + the two run counts.
   // All values arrive VERBATIM from the buckets (null == not observed is
-  // said out loud — never folded into a zero; V-T keeps this half of the
+  // said out loud — never folded into a zero; the chart keeps this half of the
   // honesty law even though the backend now ships true-zero counts).
   const bucketTip = (i: number): string => {
     const b = buckets[i];
@@ -138,7 +137,7 @@ export function TrendChart({ trends }: { trends?: TrendsFace | null }) {
                 {...(s.dash ? { strokeDasharray: s.dash } : {})}
               />
             ))}
-            {/* V-T §7.5a: the dashed BRIDGE — visual continuity across an
+            {/* the dashed BRIDGE — visual continuity across an
                 unobserved stretch. It is a claim about the LINE, never
                 about the DATA: the hover states the interpolated range
                 and the fact that nothing was observed inside it. */}
@@ -153,7 +152,7 @@ export function TrendChart({ trends }: { trends?: TrendsFace | null }) {
             ))}
             {s.points.map((p, i) => p.y === null ? null : (
               // real value (zero included — it sits ON the baseline):
-              // a filled dot; V-T retires the null-bucket ring marker,
+              // a filled dot; the null-bucket ring marker is retired,
               // the gap face is the bridge itself.
               <circle key={i} className="ds-chart-dot" cx={p.x} cy={p.y} r={2.4}
                       fill={s.colorVar} stroke={s.colorVar} strokeWidth={1.2}>
@@ -164,7 +163,7 @@ export function TrendChart({ trends }: { trends?: TrendsFace | null }) {
           </g>
         ))}
       </svg>
-      {/* V4b (VT-I-1): the runs cohort is a CLOSED ledger — the server's
+      {/* the runs cohort is a CLOSED ledger — the server's
           optional unbucketed_runs (present iff > 0) rides the established
           n | missing triplet shape, so runs whose start cannot be
           bucketed never vanish silently from the trend's cohort. */}

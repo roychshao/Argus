@@ -60,8 +60,7 @@ export function observedPhases(
   return out;
 }
 
-/** The phase<->worker statements (Task 6, the query-time law, design
- *  §3): ONE fact per stage_marker task that STATED a phase name AND
+/** The phase<->worker statements (the query-time law): ONE fact per stage_marker task that STATED a phase name AND
  *  carries a worker_id — the task's worker_id IS the stating event's
  *  trace.worker_id (tasks.py copies it verbatim), so a worker_id on a
  *  stated marker IS a subagent statement by construction (root events
@@ -85,7 +84,7 @@ export function phaseWorkerFacts(
   return out;
 }
 
-/** The chip-face input for a run detail (2026-12-17 live-test fix):
+/** The chip-face input for a run detail:
  *  the backend's DERIVED phase<->worker facts (``phase_workers`` on
  *  run_detail — worker-stated markers, the live carrier) when present;
  *  the tasks-face derivation (``phaseWorkerFacts`` — the import/demo

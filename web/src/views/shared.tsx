@@ -1,17 +1,17 @@
-// Shared presentational + control bits for the run views (v0.0.3.2 T4).
-// Contrast rules (Global Constraints, Roy-revised):
+// Shared presentational + control bits for the run views.
+// Contrast rules:
 //  * body text = ink, secondary = ink-soft (both >=4.5:1, tokens.css);
-//  * C-T4.1 chip recipe (docs/design-system.md §2): background = soft
+//  * the chip recipe (docs/design-system.md): background = soft
 //    (surface-muted via .chip), text = INK, the hue lives in the 8px dot.
 //    A hue may carry TEXT only for the exempted success/error/info trio on
 //    canvas/surface — running/warning are dot/rail hues, never text;
-//  * C-T4.2: Running / SSE-Connecting use the RUNNING hue (.dot-running), no
-//    longer the old warning slot; C-T4.3: the running dot carries a 1px
+//  * Running / SSE-Connecting use the RUNNING hue (.dot-running), not
+//    the old warning slot; the running dot carries a 1px
 //    darkened ring so the 3:1 non-text floor holds (see theme.css);
 //  * every state is color + text dual-coded; radii <=6px; colors ONLY via
 //    tokens.css, referenced through theme.css utilities or real-token
-//    tailwind classes (the v0.0.3.1 transitional alias block was retired in
-//    T5 — an alias-class name here would render nothing).
+//    tailwind classes (the transitional alias block was retired —
+//    an alias-class name here would render nothing).
 import {
   useEffect, useRef, useState,
   type ButtonHTMLAttributes, type InputHTMLAttributes,
@@ -35,7 +35,7 @@ export function useViewportWidth(): number {
 export type BadgeTone =
   | "success" | "error" | "running" | "neutral" | "info" | "warning" | "muted-purple";
 
-// running -> .dot-running (hue + contrast ring, C-T4.2/C-T4.3); every other
+// running -> .dot-running (hue + contrast ring); every other
 // tone is a real-token tailwind class (never an alias).
 const TONE_DOT: Record<BadgeTone, string> = {
   success: "bg-success",
@@ -53,9 +53,9 @@ export function Badge({
   tone: BadgeTone; pulse?: boolean; title?: string; className?: string; children: ReactNode;
 }) {
   return (
-    // max-w-full (CF-6.1, task-5 review): .chip is inline-flex with
+    // max-w-full: .chip is inline-flex with
     // white-space:nowrap — unconstrained it grew past narrow table columns.
-    // v0.0.4.1 T1 (Roy typography ruling): long identifier VALUES no longer
+    // Long identifier VALUES no longer
     // opt into wrapping — their span carries .truncate-1 (nowrap + ellipsis,
     // min-width:0), the dot stays OUTSIDE the truncating span and never
     // shrinks, and Badge.title carries the full value.
@@ -69,11 +69,11 @@ export function Badge({
   );
 }
 
-// Status is never color-only: dot + label (v0.0.3.1 doctrine, unchanged).
+// Status is never color-only: dot + label (unchanged).
 const STATUS_STYLE: Record<RunStatus, { tone: BadgeTone; label: string; pulse?: boolean }> = {
   done: { tone: "success", label: "Completed" },
   failed: { tone: "error", label: "Failed" },
-  running: { tone: "running", label: "Running", pulse: true }, // C-T4.2: running hue replaces warning
+  running: { tone: "running", label: "Running", pulse: true }, // running hue, not warning
   unknown: { tone: "neutral", label: "Unknown" },
 };
 
@@ -86,7 +86,7 @@ export function StatusChip({ status }: { status: RunStatus }) {
   );
 }
 
-// RunSummary.runtime chip (contract amendment 2026-12-01): renders the
+// RunSummary.runtime chip: renders the
 // verbatim id list — category hue (muted-purple) as a dot only, ids in ink
 // monospace. Empty list never reaches here: runRowModel maps absent/null/
 // empty to null -> no chip at all.
@@ -102,7 +102,7 @@ export function fmtTime(iso: string | null): string {
   if (!iso) return "—";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  // Roy 12/17: raw events times should be in English regardless of browser locale
+  // Raw events times should be in English regardless of browser locale
   return new Intl.DateTimeFormat("en-US", {
     dateStyle: "medium",
     timeStyle: "medium",
@@ -147,7 +147,7 @@ export function Tabs({
           onClick={() => onChange(i)}
           className={`btn btn-secondary max-w-full${i === active ? " tab-active" : ""}`}
         >
-          {/* v0.0.4.1 T1: datasource names are identifiers — one line,
+          {/* Datasource names are identifiers — one line,
               ellipsis, full value on title (above). */}
           <span className="truncate-1">{name}</span>
         </button>
@@ -223,7 +223,7 @@ export function CopyButton({ text }: { text: string }) {
       variant="secondary"
       aria-label={`Copy run ID ${text}`}
       onClick={copy}
-      // shrink-0 (v0.0.4.1 T1): beside a .truncate-1 run_id the button must
+      // shrink-0: beside a .truncate-1 run_id the button must
       // never squeeze — it is the 40px touch target, not the flex victim.
       className="min-w-[40px] shrink-0 px-2 text-xs whitespace-nowrap"
     >

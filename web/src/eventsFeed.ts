@@ -1,7 +1,7 @@
-// eventsFeed.ts — F1 live feed: the pure events-list helpers (no React, no
+// eventsFeed.ts — live feed: the pure events-list helpers (no React, no
 // DOM). Extracted from RunDetail so the append/cap + resync logic is
 // unit-testable: RunDetail's effects do not run under renderToStaticMarkup,
-// so the testable core lives here and the component wires it (see plan T1).
+// so the testable core lives here and the component wires it.
 import type { CanonicalEvent } from "./api";
 import type { LiveStatus } from "./live";
 
@@ -9,7 +9,7 @@ import type { LiveStatus } from "./live";
  *  `cap` events. Bounds a long live session — an agent run can emit
  *  thousands of events, and the old reset-and-refetch capped implicitly.
  *
- *  v0.0.16 end-review hardening: drop any incoming event whose seq is not
+ *  hardening: drop any incoming event whose seq is not
  *  strictly greater than the highest seq already in `prev`. Two invalidate
  *  ticks can land inside one fetch window (a slow backend response vs the
  *  300ms debounce) and both carry the same stale cursor — without this

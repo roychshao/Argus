@@ -1,26 +1,26 @@
-// RunDetail — 12/12 full-cut REWRITE (Roy 12/12 ruling: full-cut, zero backward-compat).
+// RunDetail — the fact-only reading order.
 // The six-zone V2 reading order is REPLACED by the fact-only zone set:
 //   1. Run Overview  — title (single line, full value on title), status
 //      chip (dual-coded), started, the declared profile chip
-//      (profile_meta — id + display prose ONLY, K4/K5), copy run_id.
+//      (profile_meta — id + display prose ONLY), copy run_id.
 //      NO methodology/recognition chip: identification rides nothing.
 //   2. Workflow      — the PROJECTED face: the pure projector
 //      (uiProjector) picks the carrier from the run's DECLARED profile
 //      data (steps.graph + steps.reserved_groups). A declared graph
 //      WITH edges renders the DAG carrier as a real GRAPH (nodes +
-//      dependency arrows, Roy 12/12: "make it into a graph"); every carrier
+//      dependency arrows — "make it into a graph"); every carrier
 //      renders the plan ONLY — NO face is keyed on a run's identity.
 //      Absent declaration -> the honest empty sentence (dark law).
 //   3. Stages        — the run's worker-group facts verbatim (name /
 //      status / started / ended / model / goal / Tools (N) / summary).
-//   4. Raw Events    — LAST + FOLDED by default (Roy 12/12: too ugly +
-//      predictions folded up): the paged fact stream is the SECONDARY tier, shown
+//   4. Raw Events    — LAST + FOLDED by default (predictions folded
+//      up): the paged fact stream is the SECONDARY tier, shown
 //      on demand. The tasks projection no longer has its own zone — it
 //      rides the WORKFLOW graph as the observation face (phaseModel).
 // Honesty laws carried UNCHANGED: null/absent fields render the stated
 // fallback; absent != 0; unobserved is never a failure claim; the
-// no-href-hash law (F-T4-R1) binds every face; duration is NEVER
-// derived client-side (ruling A: the server's faces only).
+// no-href-hash law binds every face; duration is NEVER
+// derived client-side (the server's faces only).
 // Narrow master-detail panes: EVERY responsive face here is CSS
 // (container queries on .rd-root + the existing media rules) — the
 // component has zero JS width-branching code.
@@ -35,11 +35,11 @@ import {
 } from "../api";
 import { appendCappedEvents } from "../eventsFeed";
 import { useDatasourceEntries } from "../endpointSync";
-// v0.0.10.3 K5 (§4b/§4c): the pure projector + the data-driven carriers
+// The pure projector + the data-driven carriers
 // the plan picks. The dispatch on plan.carrier renders rail/dag/strip
 // purely from the run's declared profile data — the rail arm is the
-// generic default. No methodology-specific carrier exists (DELETED,
-// zero trace — Roy 12/12).
+// generic default. No methodology-specific carrier exists (deleted,
+// zero trace).
 import { project, type UiPlan } from "../uiProjector";
 import { observedPhases, pickPhaseWorkers } from "../phaseModel";
 import WorkflowDag from "./WorkflowDag";
@@ -138,7 +138,7 @@ function EventRow({ ev }: { ev: CanonicalEvent }) {
   );
 }
 
-// ---- Task 6 (explicit-run-lifecycle): the chip-node expansion --------
+// ---- the chip-node expansion -------------------------------------------
 // Clicking a CHIP-bearing node opens the panel under the workflow
 // section: who executed the phase (main + the worker list with wire
 // statuses). Per worker WITH an inner profile -> the inner workflow
@@ -152,28 +152,28 @@ function EventRow({ ev }: { ev: CanonicalEvent }) {
 // (tasks + stages) — complete + synchronous. The paged raw-event
 // stream is NEVER the source (a partial page would claim a partial
 // count as whole); the phase<->worker mapping is the query-time
-// derivation (design §3): a stage_marker task's worker_id IS the
+// derivation: a stage_marker task's worker_id IS the
 // stating event's trace.worker_id — nothing stored, nothing
 // backend-side.
 
 export interface PhaseWorkerRow {
   workerId: string;
   /** the wire status from the stages face (unknown == no row — never
-   *  defaulted to done; the iron law 1). */
+   *  defaulted to done). */
   status: RunStatus;
   /** the worker's event count over the TASKS face: the evidence rows
    *  across its task nodes — each row IS a canonical event occurrence
    *  (event_id + seq + occurred_at). The complete synchronous face;
    *  the paged raw stream never feeds it. */
   eventCount: number;
-  /** the worker's inner profile face (Task 5 wire) — ABSENT
+  /** the worker's inner profile face (wire) — ABSENT
    *  (undefined) == the source never declared it: render the plain
-   *  summary, NEVER a diagram (the iron law). */
+   *  summary, NEVER a diagram (the absence law). */
   inner?: InnerProfileFace;
   /** the worker's stated phases — its events' observation face for
    *  the inner diagram (the phaseModel worker-filtered join). */
   phases: StepPhase[];
-  /** v0.0.19 (worker/run artifacts, Task 5, ADDITIVE optional): the
+  /** ADDITIVE optional: the
    *  worker's derived artifact file count — PRESENT IFF > 0 (the
    *  absence law). ABSENT == the worker observed no artifacts: the
    *  row's "Artifacts" entry hides (never a dead/zero button). */
@@ -204,7 +204,7 @@ export function phaseExpansion(
 ): PhaseExpansionFacts | null {
   if (!selectedId) return null;
   const node = plan.nodes.find((n) => n.id === selectedId);
-  // IRON LAW: the panel opens ONLY on chip-bearing nodes (>=1 subagent
+  // The panel opens ONLY on chip-bearing nodes (>=1 subagent
   // worker). A main-only phase has no chip — clicking opens NOTHING.
   if (!node || node.workers.length === 0) return null;
   const items = detail.tasks?.items ?? [];
@@ -217,11 +217,11 @@ export function phaseExpansion(
       workerId: wid,
       status: stage?.status ?? "unknown",
       eventCount: own.reduce((n, t) => n + t.evidence.length, 0),
-      // the inner face rides the worker entry (Task 5 wire) — absent
+      // the inner face rides the worker entry (wire) — absent
       // stays absent (never null-degraded, never a stand-in). The
       // inner face's STATUSES prefer the wire's inner_phases (the
-      // backend's worker-scoped observation — the live carrier,
-      // 2026-12-17 fix); the tasks-face derivation is the fallback
+      // backend's worker-scoped observation — the live carrier);
+      // the tasks-face derivation is the fallback
       // (the import/demo carrier).
       inner: stage?.worker?.inner_meta,
       phases: stage?.worker?.inner_phases ?? observedPhases(detail.tasks, wid),
@@ -265,7 +265,7 @@ function InnerWorkerFace({ inner, phases }: {
  *  phase + the per-worker faces. An unbound worker renders the plain
  *  summary (status + event count) — the diagram branch exists ONLY
  *  for a DECLARED inner face (the absence law, pinned structurally).
- *  v0.0.19 (Task 7): when `runId` is present AND a worker row carries
+ *  When `runId` is present AND a worker row carries
  *  a positive artifact_count, the row becomes a whole-row link to the
  *  worker's artifacts face (the mockup's role=link treatment) with an
  *  "Artifacts →" affordance; the absence law hides the entry when the
@@ -275,7 +275,7 @@ export function PhaseExpansion({ facts, onClose, runId }: {
   /** the close control (the chip re-click also toggles); absent ==
    *  no close button (the face stays a plain reading panel). */
   onClose?: () => void;
-  /** v0.0.19 (worker/run artifacts, Task 7): the run id — when present
+  /** The run id — when present
    *  AND a worker row carries a positive artifact_count, the row
    *  becomes a whole-row link to the worker's artifacts face. Absent
    *  == no link (the rows stay plain reading panels). */
@@ -381,14 +381,14 @@ export default function RunDetail({ datasourceEndpoint, runId, invalidateSignal 
   const [query, setQuery] = useState("");
   const [kindFilter, setKindFilter] = useState("");
   const [workerFilter, setWorkerFilter] = useState("");
-  // Raw Events folds by default (Roy 12/12: predictions folded up) — the fact
+  // Raw Events folds by default (predictions folded up) — the fact
   // stream is the SECONDARY tier; the graph face carries the reading.
   const [eventsOpen, setEventsOpen] = useState(false);
-  // Task 6: the chip-node selection — the expansion panel opens on a
+  // The chip-node selection — the expansion panel opens on a
   // CHIP-bearing node only (the handler rides WorkflowDag's gate; a
   // re-click toggles it closed). A main-only phase never selects.
   const [expandedPhase, setExpandedPhase] = useState<string | null>(null);
-  // Task 6 anchor fix: the panel is ANCHORED to the node it was opened
+  // The panel is ANCHORED to the node it was opened
   // from, not dropped below the whole graph. The position is a MEASURED
   // fact (getBoundingClientRect of the clicked node against a
   // position:relative scope) — it holds at every node count / width with
@@ -493,11 +493,11 @@ export default function RunDetail({ datasourceEndpoint, runId, invalidateSignal 
     if (!ds) return;
     try {
       const page = await listRunEvents(ds, runId, after);
-      // F1 live feed: APPEND the new events (after=cursor) + cap at the latest
+      // Live feed: APPEND the new events (after=cursor) + cap at the latest
       // 500 so a long live session never grows unbounded. No reset -> no flicker.
       // The full-fetch arm (after===undefined) REPLACES atomically in the same
       // setState — we never pre-clear to [] first, so there is no blank frame
-      // between "old events gone" and "new events here" (Roy 12/17: no flicker
+      // between "old events gone" and "new events here" (no flicker
       // / no stale in ANY mode).
       setEvents((prev) => (after === undefined ? page.items : appendCappedEvents(prev, page.items, 500)));
       setNextAfterSeq(page.next_after_seq);
@@ -516,8 +516,8 @@ export default function RunDetail({ datasourceEndpoint, runId, invalidateSignal 
     if (ds) void loadEvents();
   }, [ds, runId, loadEvents]);
 
-  // SSE invalidation tick -> refetch the run faces (R1a: they stay live) and
-  // APPEND new events after the cursor (F1: no reset, no flicker). The
+  // SSE invalidation tick -> refetch the run faces (they stay live) and
+  // APPEND new events after the cursor (no reset, no flicker). The
   // offline-gap recovery rides this same append — App bumps the tick on the
   // ->"live" transition, so missed events come back via after=cursor.
   // The cursor is read from cursorRef (always current) so a tick that lands
@@ -535,8 +535,8 @@ export default function RunDetail({ datasourceEndpoint, runId, invalidateSignal 
   // The projector input carries NO identity field (structural law):
   // declared graph + reserved groups in, plan out; the carrier pick is
   // the declared layout verbatim with the rail default. The OBSERVATION
-  // face (Task 8, Q4 SINGLE SOURCE) IS the wire's `steps.phases` face
-  // (Task 5): `detail?.steps?.phases ?? []` REPLACES the tasks-derived
+  // face IS the wire's `steps.phases` face
+  // (SINGLE SOURCE): `detail?.steps?.phases ?? []` REPLACES the tasks-derived
   // observedPhases(...) at the RUN level — no coexistence, no
   // double-count. ABSENT steps.phases (the absence law: the binding
   // profile declares no artifact row with a path) projects to [] ->
@@ -545,25 +545,25 @@ export default function RunDetail({ datasourceEndpoint, runId, invalidateSignal 
   // through the phase<->worker chip statements (below); the WORKER
   // inner face (phaseExpansion) keeps its OWN tasks-derived projection
   // (observedPhases(detail.tasks, wid) — a different projection,
-  // untouched by the Q4 swap).
+  // untouched by the single-source swap).
   const plan = useMemo(() => project({
     graph: detail?.steps?.graph ?? null,
     reservedGroups: detail?.steps?.reserved_groups ?? null,
     phases: detail?.steps?.phases ?? [],
-    // the phase<->worker statements (Task 6): the wire's derived
+    // the phase<->worker statements: the wire's derived
     // phase_workers face when present (the LIVE carrier — worker-
-    // stated markers, 2026-12-17 fix); the tasks-face derivation
+    // stated markers); the tasks-face derivation
     // (the import/demo carrier) as the fallback. Absence stays
     // absence — pickPhaseWorkers returns [] and no chip rides.
     phaseWorkers: pickPhaseWorkers(detail),
-    // the fix-loop face (2026-12-17, Roy's decision): the wire's derived
+    // the fix-loop face: the wire's derived
     // node_reworks face when present (iteration_marker counts resolved to
     // the gating node); ABSENT stays absence -> every node's reworkCount
     // is null and no ↻×N badge rides (the absence law).
     nodeReworks: detail?.node_reworks ?? null,
   }), [detail]);
 
-  // the panel facts for the selected chip node (Task 6) — null ==
+  // the panel facts for the selected chip node — null ==
   // nothing opens: no selection, a main-only phase, or a stale
   // selection after a refetch (the node no longer carries the chip).
   const expansion = useMemo(
@@ -598,7 +598,7 @@ export default function RunDetail({ datasourceEndpoint, runId, invalidateSignal 
     && (!workerFilter || e.trace.worker_id === workerFilter)),
     [events, query, kindFilter, workerFilter]);
 
-  // T2 (v0.0.16+): virtualize the raw-events list so a long run (hundreds of
+  // Virtualize the raw-events list so a long run (hundreds of
   // events) does NOT render every row at once — the section is bounded by a
   // scroll viewport, and only the visible window (+ overscan) is in the DOM.
   // `estimateSize` matches the closed head's min-h (40px); `measureElement`
@@ -658,7 +658,7 @@ export default function RunDetail({ datasourceEndpoint, runId, invalidateSignal 
       {/* zone 2 — Workflow: the PROJECTED face (declared data only).
           The carrier pick (uiProjector) renders the dag graph when the
           declared profile has edges — the dependency structure SEEN.
-          Task 6: the dag nodes carry the QUIET subagent bridge chip;
+          The dag nodes carry the QUIET subagent bridge chip;
           activating a CHIP-bearing node opens the expansion panel
           ANCHORED to that node (a measured position beneath it + a
           caret + a ring on the node) so it reads as unfolding FROM the
@@ -717,7 +717,7 @@ export default function RunDetail({ datasourceEndpoint, runId, invalidateSignal 
                   {s.worker.goal && (
                     <div className="flex gap-2 min-w-0">
                       <dt className="text-ink-soft shrink-0">Goal</dt>
-                      {/* the goal is CONTENT (design-system §2: "wrapping is
+                      {/* the goal is CONTENT (design-system: "wrapping is
                           content's right") — it WRAPS inside the card, never
                           bleeds past the edge. min-w-0 lets the grid row
                           shrink; word-break keeps long tokens inside. */}
@@ -745,7 +745,7 @@ export default function RunDetail({ datasourceEndpoint, runId, invalidateSignal 
       </Section>
 
       {/* zone 4 — Raw Events: the paged fact stream, FOLDED by default
-          (Roy 12/12: too ugly + predictions folded up) — the secondary tier. */}
+          (predictions folded up) — the secondary tier. */}
       {ds && (
         <section className="ds-section" aria-labelledby="raw-events-heading">
           <div className="flex items-center justify-between gap-2">

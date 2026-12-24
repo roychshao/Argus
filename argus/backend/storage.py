@@ -1,19 +1,15 @@
-"""SQLite persistence for the v0.0.3 standalone backend (blade 2).
+"""SQLite persistence for the standalone backend.
 
-Append-friendly event stores in one WAL database (design spec §Architecture):
+Append-friendly event stores in one WAL database:
 
-    raw            RawEvent Store — permanent, append-only (storage-policy §1, §4)
-    canonical      Canonical Store — derived, rebuildable from raw (§3)
+    raw            RawEvent Store — permanent, append-only
+    canonical      Canonical Store — derived, rebuildable from raw
 
-Task 9 (storage hygiene) DROPPED the three DEAD faces activity_index /
-interpretation / import_manifest — their R-J write hooks + the historical
-importer were CUT, no live caller wrote them, and they sat at 0 rows. New
-DBs no longer create them; the fact-stream tables (raw/canonical) stay
-untouched (append-only / no-DELETE iron law). The two first-wins binding
-stores (run_profile_bind / worker_profile_bind, T2) are append-shaped
-INSERT OR IGNORE writes and are unaffected.
+The fact-stream tables stay append-only / no-DELETE by construction. The
+two first-wins binding stores (run_profile_bind / worker_profile_bind) are
+append-shaped INSERT OR IGNORE writes and are unaffected.
 
-Idempotency is honest and identical on both event stores (storage-policy §3):
+Idempotency is honest and identical on both event stores:
 same id + same content -> ("duplicate", None); same id + different content
 -> ("rejected", "id-conflict") and the stored row is NEVER touched — first
 arrival is the fact. Duplicate comparison canonicalizes JSON with
@@ -27,7 +23,7 @@ never dropped.
 On the raw plane, "content" is the payload JSON ONLY (contract phrase:
 same id, same content — content = payload). received_at is an ingestion-side stamp,
 not event content, so it is excluded from the duplicate/id-conflict
-comparison (Task 3 review fix, controller ruling): a re-submit of an
+comparison: a re-submit of an
 identical payload under a different received_at is a duplicate, and the
 stored row keeps its FIRST-arrival received_at verbatim (first-arrival-is-fact).
 dataset_id is already carried in the raw_id key itself; runtime/native_id
@@ -37,17 +33,17 @@ This store never issues a mutate or a row-removal statement (append-only
 by construction — grep-verified by tests: the no-UPDATE/no-DELETE pin).
 
 Reads are replay-friendly: iter_raw is fully deterministic (raw_id order)
-and v0.0.4 T2-paged — a keyset walk of raw_id pages, each page one short
+and keyset-paged — a keyset walk of raw_id pages, each page one short
 lock hold, so no read can strand another store user behind a whole-corpus
 snapshot; canonical_by_run orders by seq, run_ids orders by
 MIN(occurred_at) with a run_id tiebreak.
 
-Concurrency (v0.0.3.2 T1, design §1): ONE connection serves every thread
+Concurrency: ONE connection serves every thread
 (check_same_thread=False), so EVERY statement on it — reads included, not
 just writes — runs under ``self._lock``; WAL alone does not make concurrent
 use of a single connection safe. A second defense covers OTHER processes:
 PRAGMA busy_timeout=2000 at connect, plus a bounded retry (3 x 50ms, with
-a transaction ROLLBACK between busy attempts — fix round 1, F-1; worst-case
+a transaction ROLLBACK between busy attempts — worst-case
 write stall is 4 x 2.0s + 0.15s = 8.15s, see the connect-site math) on the
 transient OperationalError "locked/busy" — a still-failing operation raises
 unchanged and the app's error boundary keeps sanitizing it to 500
@@ -55,7 +51,7 @@ internal-error; nothing is ever swallowed into a 200 or an empty list.
 
 Store is a DUMB, HONEST persistence layer: stdlib sqlite3 only, no FastAPI,
 no validation of event dicts — CanonicalEvent law enforcement is the
-caller's job (argus.events, Tasks 3/5).
+caller's job (argus.events).
 """
 import base64
 import json
@@ -72,12 +68,12 @@ _DUMP = dict(sort_keys=True, separators=(",", ":"))
 
 #: Self-describing, lossless encoding for bytes/bytearray values that meet
 #: json.dumps — real state.db rows carry BLOB columns (e.g. messages
-#: .display_identity) and sqlite hands them to us as `bytes` (fix round 1,
-#: blade-6 smoke: importing a real home crashed with
+#: .display_identity) and sqlite hands them to us as `bytes` (importing a
+#: real home crashed with
 #: "TypeError: Object of type bytes is not JSON serializable"). A BLOB is
 #: mapped to {"__bytes_b64__": <base64 text>} — never str()-coerced (the
 #: repr "b'\\x00..'" would rewrite bytes into lies) and never dropped
-#: (storage-policy §1: the raw plane is verbatim). base64 is injective and
+#: (the raw plane is verbatim). base64 is injective and
 #: the marker key names the type, so the value is decodable back to the
 #: exact original bytes (pinned per-row in
 #: tests/test_backend_import.py::test_real_state_db_imports_verbatim).
@@ -85,10 +81,10 @@ _DUMP = dict(sort_keys=True, separators=(",", ":"))
 #: wired as default= into every backend json.dumps site): in-memory dicts
 #: keep real bytes; only stored TEXT and wire serializations carry the
 #: marker form. Honesty tradeoff, stated: downstream full-text scans
-#: (interpretation fingerprint sweep) see the base64 marker, not raw bytes
+#: see the base64 marker, not raw bytes
 #: — binary payloads were never greppable text, and the lossless
 #: round-trip through source.raw_ref remains the cure
-#: (contracts/semantic-pipeline.md §Full-Text). Values no json.dumps can
+#: (contracts/semantic-pipeline.md). Values no json.dumps can
 #: take (sets, custom objects...) still raise TypeError — honest, loud.
 BYTES_KEY = "__bytes_b64__"
 
@@ -161,10 +157,10 @@ _DDL = (
     """,
     "CREATE INDEX IF NOT EXISTS artifact_decl_run "
     "ON artifact_decl (run_id)",
-    # v0.0.19 Task 4 side tables (the capture-observation facts). The
+    # side tables (the capture-observation facts). The
     # `exists` column name is a SQLite keyword, so the DDL and every
-    # statement quote it as "exists" — the column NAME stays `exists`
-    # per the brief schema; only the identifier quoting is forced.
+    # statement quote it as "exists" — the column NAME stays `exists`;
+    # only the identifier quoting is forced.
     """
     CREATE TABLE IF NOT EXISTS artifact_obs (
         event_id    TEXT NOT NULL,
@@ -196,7 +192,7 @@ _BUSY_TIMEOUT_MS = 2000  # PRAGMA busy_timeout at connect — see math below
 _BUSY_RETRIES = 3        # bounded: the 4th transient failure re-raises
 _BUSY_BACKOFF_S = 0.05   # linear 50ms steps, slept OUTSIDE the store lock
 
-#: v0.0.4 T2 (design §2): iter_raw keyset page size — the store lock is
+#: iter_raw keyset page size — the store lock is
 #: taken and released once per page, so an import-scale raw scan can never
 #: hold it longer than one page fetch (the bound test in
 #: tests/test_backend_storage.py measures both sides of that promise).
@@ -219,7 +215,7 @@ class Store:
         self._con = sqlite3.connect(str(self.path), check_same_thread=False)
         self._con.execute("PRAGMA journal_mode=WAL")
         self._con.execute("PRAGMA foreign_keys=ON")
-        # v0.0.3.2 T1 (design §1.2, fix round 1 / review F-2): explicit
+        # explicit
         # busy_timeout against OTHER processes touching the file;
         # same-process safety is the lock's job. 2000ms, NOT the old 5000:
         # every retry attempt can burn the FULL internal timeout waiting,
@@ -238,7 +234,7 @@ class Store:
                 self._con.execute(stmt)
             self._con.commit()
 
-    # ------------------------------------------- locking primitives (T1)
+    # ------------------------------------------- locking primitives
 
     def _retry_on_busy(self, operation):
         """Run ``operation`` with a bounded retry on transient lock pain.
@@ -251,7 +247,7 @@ class Store:
         zero error swallowing). Every operation passed here must be
         re-runnable: it re-checks state under the lock on each attempt.
 
-        Fix round 1 (review F-1): a busy failure under CROSS-PROCESS
+        A busy failure under CROSS-PROCESS
         contention can leave this connection inside a half-aborted
         transaction — its WAL read snapshot pinned, so retries fail
         INSTANTLY (SQLite never runs the busy handler for a read->write
@@ -275,7 +271,7 @@ class Store:
                 time.sleep(_BUSY_BACKOFF_S)
 
     def _read(self, sql, params=()):
-        """The one read face (v0.0.3.2 T1): SELECT under the store lock,
+        """The one read face: SELECT under the store lock,
         rows materialized before the lock is released, bounded busy retry.
 
         Materializing (fetchall) instead of returning a live cursor is what
@@ -293,14 +289,13 @@ class Store:
         """Idempotent append of a RawEvent (openapi components RawEvent).
 
         The indexed event_id column is the last segment of raw_id
-        ('raw://<dataset_id>/<event_id>' — storage-policy §1: raw and
+        ('raw://<dataset_id>/<event_id>' — raw and
         canonical share one UUID, that pairing is the audit trail).
 
         Duplicate comparison is the payload JSON ONLY (canonicalized via
         _canonical_json). received_at is an ingestion-side stamp, not
-        event content — it is excluded so that Task 5's live /ingest can
-        never turn an identical-payload re-submit into an id-conflict
-        (Task 3 review fix, controller ruling). The stored row is never
+        event content — it is excluded so that the live /ingest can
+        never turn an identical-payload re-submit into an id-conflict. The stored row is never
         rewritten: first arrival's received_at is the fact.
         """
         key = raw["raw_id"]
@@ -346,7 +341,7 @@ class Store:
         deterministic, never insertion order; callers may safely call back
         into the store while iterating.
 
-        v0.0.4 T2 (design §2): the scan is KEYSET-PAGED — every page is one
+        the scan is KEYSET-PAGED — every page is one
         short ``_read`` hold (SELECT ... WHERE raw_id > cursor ORDER BY
         raw_id LIMIT chunk), then the lock is released and the page is
         processed out of the critical section. The page key is the replay
@@ -407,7 +402,7 @@ class Store:
         write_raw; run_id/seq/occurred_at/kind are derived query columns
         that mirror the stored event JSON — the JSON is the fact).
 
-        Collision path, documented per the Task 2 review: the UNIQUE index
+        Collision path: the UNIQUE index
         canonical_run_seq (run_id, seq) can refuse an insert even when the
         event_id is fresh — a NEW event claiming a slot another event
         already occupies (e.g. the same home imported under a second
@@ -483,12 +478,12 @@ class Store:
         """run_id -> MIN(occurred_at) over that run's canonical events.
         Read-only SQL face of the run_ids() ordering key: the stable ordering
         key (first_occurred_at, run_id) is the keyset cursor basis (query.py
-        list_runs_page, v0.0.3.1 audit A)."""
+        list_runs_page)."""
         rows = self._read(
             "SELECT run_id, MIN(occurred_at) FROM canonical GROUP BY run_id")
         return {row[0]: row[1] for row in rows}
 
-    # --------------------------------------------- profile binding (T2)
+    # --------------------------------------------- profile binding
 
     def record_profile_binding(self, run_id: str, profile_id: str) -> None:
         """First-wins: a run binds at most one Profile (binding law).
@@ -522,7 +517,7 @@ class Store:
 
     def profile_bound_for(self, run_id: str) -> str | None:
         """The Profile id this run bound, or None — absence means the
-        source never said (iron law); no value is ever fabricated."""
+        source never said; no value is ever fabricated."""
         rows = self._read(
             "SELECT profile_id FROM run_profile_bind WHERE run_id = ?",
             (run_id,))
@@ -545,7 +540,7 @@ class Store:
 
     def inner_profile_for(self, worker_id: str) -> str | None:
         """The inner Profile id this worker bound, or None — absence means
-        the source never said (iron law); no value is ever fabricated."""
+        the source never said; no value is ever fabricated."""
         rows = self._read(
             "SELECT profile_id FROM worker_profile_bind WHERE worker_id = ?",
             (worker_id,))
@@ -555,13 +550,13 @@ class Store:
 
     def add_artifact_decl(self, event_id: str, run_id: str,
                           path: str) -> None:
-        """Observation layer (Task 2): record ONE artifact declaration —
-        the source's CLAIM, extracted from full hook args (Task 6) or from
-        a transcript backfill (Task 7).
+        """Observation layer: record ONE artifact declaration —
+        the source's CLAIM, extracted from full hook args or from
+        a transcript backfill.
 
         INSERT OR IGNORE is the whole mechanism: PRIMARY KEY
         (event_id, path) makes a re-run land ZERO duplicate rows
-        (Review Focus 5 — idempotent backfill). Re-runnable by
+        (idempotent backfill). Re-runnable by
         construction, so the busy-retry premise holds. Append-shaped
         write; the store's no-UPDATE/no-DELETE red line holds."""
         def op():
@@ -585,12 +580,12 @@ class Store:
         return [{"event_id": r[0], "run_id": r[1], "path": r[2]}
                 for r in rows]
 
-    # --------------------------- artifact obs + content (v0.0.19 T4)
+    # --------------------------- artifact obs + content
 
     def add_artifact_obs(self, obs: dict) -> None:
-        """Record ONE capture observation (v0.0.19 Task 4): the disk-read
-        fact row the Task 1/2 capture model emitted, in the wire-door
-        (Task 3) shape {event_id, run_id, path, pre_existed, exists,
+        """Record ONE capture observation: the disk-read
+        fact row the capture model emitted, in the wire-door
+        shape {event_id, run_id, path, pre_existed, exists,
         is_text, truncated}.
 
         INSERT OR IGNORE is the whole mechanism: PRIMARY KEY
@@ -630,7 +625,7 @@ class Store:
 
     def add_artifact_content(self, event_id: str, path: str, side: str,
                              content: str) -> None:
-        """Record ONE captured text side (v0.0.19 Task 4): ``side`` is
+        """Record ONE captured text side: ``side`` is
         ``original`` (pre-state) or ``final`` (post-state) — the content
         the capture model stored (never a placeholder; absent content
         simply gets no row).
@@ -671,12 +666,12 @@ class Store:
 
 
 def stored_event_seqs(store: Store, run_id: str) -> dict[str, int]:
-    """v0.0.7 T1 (replay tail-append, design §Goal-2): {event_id: seq} for
+    """Replay tail-append: {event_id: seq} for
     one run's STORED canonical rows — a READ-ONLY query, zero DDL, zero
     mutation. importer._assign_seq consults it so a re-import under a grown
     normalizer never renumbers what is already stored (first arrival is
     the fact; new facts land after max(stored)). The seq column is the
-    stored event JSON's mirror (storage-policy §3 — the JSON is the fact).
+    stored event JSON's mirror (the JSON is the fact).
     """
     return {row[0]: row[1] for row in store._read(
         "SELECT event_id, seq FROM canonical WHERE run_id = ?", (run_id,))}

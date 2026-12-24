@@ -1,12 +1,12 @@
-// Datasource Registry page (v0.0.3.1 Task 5): add/remove/ping entries and
-// render each through the PURE datasourceView model (plan Step 1) — every
+// Datasource Registry page: add/remove/ping entries and
+// render each through the PURE datasourceView model — every
 // status is dot + text dual-coded, missing values say so honestly, and
 // non-http registry entries stay VISIBLE (audit E: the registry already
 // pins them offline with a reason; this page consumes that, never re-parses
 // storage). dataset ids ride the entry cached by the last successful ping.
-// v0.0.3.2 T5: restyle onto the token utilities (.card/.chip/.band-muted,
+// The page is styled onto the token utilities (.card/.chip/.band-muted,
 // shared Button/Input/Badge — full default/hover/focus/active/disabled
-// states), and make the FOUR connection states explicit per entry:
+// states), and the FOUR connection states are explicit per entry:
 // registered (the registry entry exists — fact) / checked (tested or not +
 // last_checked time) / connection result (statusLabel Online|Offline|Not
 // tested, dot+text) / data received (the dataset ids cached by a successful
@@ -28,7 +28,7 @@ export default function Datasources() {
 
   const update = (next: DataSourceEntry[]) => { setEntries(next); saveEntries(next); };
 
-  // v0.0.6.1: the shell quick-switcher changes the registry from OUTSIDE
+  // The shell quick-switcher changes the registry from OUTSIDE
   // this page's own handlers — ride the same events App syncs on so the
   // "Current" mark can never point at a stale row.
   useEffect(() => {
@@ -86,13 +86,13 @@ export default function Datasources() {
                     <span className="truncate-1" title={v.kindLabel}>{v.kindLabel}</span>
                   </span>
                 )}
-                {/* endpoint = identifier: one line + ellipsis, full URL on title (T1) */}
+                {/* endpoint = identifier: one line + ellipsis, full URL on title */}
                 <span className="text-xs text-ink-soft font-mono truncate-1" title={v.endpointLabel}>{v.endpointLabel}</span>
                 <span className="ml-auto flex gap-1">
                   <Button variant="secondary" onClick={() => void onPing(v.name)} disabled={busy === v.name}>
                     {busy === v.name ? "Testing…" : "Test connection"}
                   </Button>
-                  {/* v0.0.6.1 quick switch from the page itself: the active
+                  {/* quick switch from the page itself: the active
                       row says Current and its button is disabled (no churn). */}
                   <Button variant="secondary"
                     onClick={() => update(setActive(entries, v.name))}
@@ -122,7 +122,7 @@ export default function Datasources() {
               <p className="text-xs text-ink-soft">Last received: {v.lastReceivedText}</p>
               {v.lastError && (
                 /* content-wrap: error messages are CONTENT (multi-line ok),
-                   never identifiers — break rules stay (v0.0.4.1 T1 rule). */
+                   never identifiers — break rules stay. */
                 <p className="text-xs text-error break-all">Connection failed: {v.lastError}</p>
               )}
             </li>

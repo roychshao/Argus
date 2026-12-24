@@ -1,18 +1,18 @@
-// uiProjector — v0.0.10.3 K5 (§4b): the PURE, DETERMINISTIC, MODEL-FREE
+// uiProjector — the PURE, DETERMINISTIC, MODEL-FREE
 // UI projection.
 //
 //   ui_plan = project(profile.workflow + view_hints, steps observation)
 //
 // The flowchart/DAG/progress faces are ALL generated from data: the
-// declared graph (wire `steps.graph`, K4), the declared view-hint rows
-// (§4a activation), and the observation face (descriptor phases +
+// declared graph (wire `steps.graph`), the declared view-hint rows,
+// and the observation face (descriptor phases +
 // order notes). NO face is keyed on a run's identity — the input type
-// carries NO identity field AT ALL (the structural enforcement of the
-// 12/11-12 ruling: render from the profile's declared data only; a
+// carries NO identity field AT ALL (the structural enforcement: render
+// from the profile's declared data only; a
 // name-keyed branch cannot even be expressed at the type level).
 //
 // SINGLE SOURCE: the view_hints closed vocabulary (lane_by / layout /
-// tone / emphasize, roster :469) lives in argus/profiles/domains.py —
+// tone / emphasize) lives in argus/profiles/domains.py —
 // the register door enforces it (validate()/FIELD_DOMAINS). This
 // module RE-TYPES NO vocabulary: declared values pass through
 // opaquely; the carrier pick compares the declared layout against the
@@ -21,9 +21,9 @@
 // which the door reds, so it can never ride the wire — would fall
 // through to the observation-face default instead of being guessed.
 //
-// UI RENDERING LAW (spec §2:84): declaration-face absence renders the
+// UI RENDERING LAW: declaration-face absence renders the
 // `Unspecified` chip — never a CJK "none"/blank, and NEVER `No progress reported` (that
-// word belongs to the OBSERVATION face, stepsModel). The plan carries
+// word belongs to the OBSERVATION face, phaseModel). The plan carries
 // the slot states (declared value or null + the unspecified list);
 // the carriers render the chips.
 //
@@ -34,10 +34,10 @@
 import type { StepPhase, WorkflowGraph } from "./api";
 import { BOOTSTRAP_GROUP, META_GROUP } from "./wfTerms";
 
-/** A declared view-hint row (the §4a closed vocabulary — values are
+/** A declared view-hint row (the closed vocabulary — values are
  *  OPEN strings here: the door (validate()/FIELD_DOMAINS) owns the
  *  domains; this module re-types nothing). The wire carry of these
- *  rows is a recorded gap (later knife) — the pure input is the
+ *  rows is a recorded gap — the pure input is the
  *  projector's contract today. */
 export interface ViewHintRow {
   lane_by?: string;
@@ -46,7 +46,7 @@ export interface ViewHintRow {
   emphasize?: string[];
 }
 
-/** A phase<->worker statement (Task 6, the query-time law, design §3):
+/** A phase<->worker statement (the query-time law):
  *  the phase a worker's event landed on + the worker that stated it —
  *  derived at query time from the event-derived faces (a stage_marker
  *  task's worker_id IS the stating event's trace.worker_id). NOTHING
@@ -57,8 +57,8 @@ export interface PhaseWorkerFact {
   worker_id: string;
 }
 
-/** The node-level rework fact (2026-12-17 fix loop on the DAG, Roy's
- *  decision): the query-time iteration law derived a node's rework count
+/** The node-level rework fact (fix loop on the DAG):
+ *  the query-time iteration law derived a node's rework count
  *  from its iteration_marker events (a check the client iterates toward
  *  resolves to the node that gates on it). The DAG renders a quiet
  *  "↻×N" badge on nodes carrying one. rework_count >= 1 only (a single
@@ -70,11 +70,11 @@ export interface NodeReworkFact {
 }
 
 export interface ProjectorInput {
-  /** The DECLARED workflow graph (wire `steps.graph`, K4) —
+  /** The DECLARED workflow graph (wire `steps.graph`) —
    *  undefined/null == not declared. */
   graph?: WorkflowGraph | null;
   /** The DECLARED view-hint rows — undefined == nothing declared ->
-   *  every hint slot renders Unspecified (the §2:84 law). */
+   *  every hint slot renders Unspecified (the rendering law). */
   viewHints?: readonly ViewHintRow[] | null;
   /** The OBSERVATION face: descriptor phases in rail order (wire
    *  `steps.phases`). undefined == nothing observed. */
@@ -83,18 +83,18 @@ export interface ProjectorInput {
    *  recovery join source (an edge is "walked" ONLY on an exact
    *  (from,to) pair match; traversal is never inferred). */
   orderNotes?: readonly { from_phase: string; to_phase: string }[] | null;
-  /** The DECLARED reserved group labels (wire `steps.reserved_groups`,
-   *  K5 §4c). undefined == not declared -> the steps.py runtime mirror
-   *  (stepsModel BOOTSTRAP/META) is the fallback, never the source. */
+  /** The DECLARED reserved group labels (wire `steps.reserved_groups`).
+   *  undefined == not declared -> the wfTerms runtime mirror
+   *  (BOOTSTRAP/META) is the fallback, never the source. */
   reservedGroups?: readonly string[] | null;
-  /** The phase<->worker statements (Task 6, the query-time law): the
+  /** The phase<->worker statements (the query-time law): the
    *  workers whose events landed on each phase, derived from the
    *  event-derived faces at projection time (phaseModel's
    *  phaseWorkerFacts). undefined/null == nothing stated -> every
    *  node's workers is [] (no chip, no expansion — the macro DAG
    *  stays clean; absence is a SHAPE, never a fabrication). */
   phaseWorkers?: readonly PhaseWorkerFact[] | null;
-  /** The node-level rework statements (2026-12-17 fix loop on the DAG):
+  /** The node-level rework statements (fix loop on the DAG):
    *  per-node rework counts derived at query time from the run's
    *  iteration_marker events (the backend `node_reworks` face). A node
    *  named here carries reworkCount; every other node's is null (no
@@ -113,21 +113,21 @@ export interface UiPlanNode {
   declared: boolean;
   /** observation face: the joined status when an observed phase name
    *  equals the node id (a data join, never an inference); null == no
-   *  observation — renders `No progress reported` (the observation-face word,
-   *  §2:84), NEVER the declaration word. */
+   *  observation — renders `No progress reported` (the observation-face word),
+   *  NEVER the declaration word. */
   status: StepPhase["status"] | null;
-  /** true == a declared emphasize pointer names this node (the L1
-   *  law pins pointers to declared ids, so an observed-only node can
-   *  never be emphasized). */
+  /** true == a declared emphasize pointer names this node (the
+   *  pointer law pins pointers to declared ids, so an observed-only
+   *  node can never be emphasized). */
   emphasized: boolean;
-  /** The subagent workers whose events landed on this phase (Task 6):
+  /** The subagent workers whose events landed on this phase:
    *  distinct worker ids, first-stated order (deterministic). EMPTY ==
    *  no subagent event landed here — the carriers render NO chip and
    *  offer NO expansion (a main-only phase opens nothing; the macro
    *  DAG stays clean). Derived at projection time from the
    *  phaseWorkers statements — never stored, never inferred. */
   workers: string[];
-  /** The fix-loop rework count (2026-12-17, Roy's decision): how many
+  /** The fix-loop rework count: how many
    *  times this node was reworked, derived at projection time from the
    *  nodeReworks statements (the query-time iteration law) — never
    *  stored, never inferred. null == no rework fact (the node renders NO
@@ -141,12 +141,12 @@ export interface UiPlanEdge {
   kind: string;
   on?: string;
   /** true == the EXACT (from,to) pair matches an order note (the
-   *  recovery-arc mechanism renders it per §4d); false == an
+   *  recovery-arc mechanism renders it per the recovery law); false == an
    *  untraversed declared edge — gray solid, never dressed as walked
    *  (no dependency carrier ships on the wire; traversal is never
    *  inferred). */
   recovery: boolean;
-  /** The REWORK COUNT for this edge (the observation law, Roy): for a
+  /** The REWORK COUNT for this edge (the observation law): for a
    *  declared ROLLBACK edge, (the number of observed plan_task markers
    *  at the edge's SOURCE stage) - 1 — the rework condition's firing
    *  count, derived purely from the observation face (the phaseModel
@@ -165,7 +165,7 @@ export interface UiPlanEdge {
 export interface UiPlan {
   /** The carrier this plan picks: the declared layout slot verbatim
    *  when present, else the observation-face default "rail" (the
-   *  built-in example IS rail — §4c). The dispatch compares against
+   *  built-in example IS rail). The dispatch compares against
    *  the literals the renderers handle and falls through to "rail" —
    *  a rendering contract, never a validation table. */
   carrier: string;
@@ -173,27 +173,26 @@ export interface UiPlan {
    *  not commit the slot (Unspecified chip face). */
   layout: string | null;
   /** last-declared-wins merge over the rows (deterministic; the
-   *  roster's rows are a list — order is the declaration order). */
+   *  rows are a list — order is the declaration order). */
   laneBy: string | null;
   tone: string | null;
   /** declared emphasize node names — declaration order, deduped. */
   emphasize: string[];
   /** the declaration slots the profile did NOT commit — the carriers
-   *  render these as Unspecified chips (§2:84: never a CJK "none"/blank, never
+   *  render these as Unspecified chips (never a CJK "none"/blank, never
    *  the observation word). Slot NAMES are the plan's shape, not a
    *  re-typed value vocabulary. */
   unspecified: string[];
   nodes: UiPlanNode[];
   edges: UiPlanEdge[];
   /** the EFFECTIVE reserved group labels: the wire-declared list when
-   *  present, else the steps.py runtime mirror (documented fallback). */
+   *  present, else the wfTerms runtime mirror (documented fallback). */
   reservedGroups: string[];
   /** progress facts over the OBSERVATION face: LIT/total across the
    *  observed phases — the `done` count is the LIT-node count (status
-   *  `done` OR `observed`, Task 8/R2: the wire face's evidence word
-   *  lights the node; `done` never appears at the run level); null ==
-   *  nothing observed (never 0/0 — the absent face renders no progress
-   *  claim). */
+   *  `done` OR `observed`: the wire face's evidence word lights the
+   *  node; `done` never appears at the run level); null == nothing
+   *  observed (never 0/0 — the absent face renders no progress claim). */
   progress: { done: number; total: number } | null;
 }
 
@@ -224,7 +223,7 @@ export function project(input: ProjectorInput): UiPlan {
       }
     }
   }
-  // --- the §2:84 law face: slots the profile did not commit ---
+  // --- the rendering-law face: slots the profile did not commit ---
   const unspecified = HINT_SLOTS.filter((s) => !declaredSlots.has(s));
 
   // --- carrier pick: declared layout verbatim ?? the natural carrier.
@@ -244,7 +243,7 @@ export function project(input: ProjectorInput): UiPlan {
   for (const p of phases) {
     if (!statusOf.has(p.phase)) statusOf.set(p.phase, p.status);
   }
-  // --- the phase<->worker accumulation (Task 6, the query-time law):
+  // --- the phase<->worker accumulation (the query-time law):
   // distinct worker ids per phase, first-stated order (deterministic).
   // The join is the SAME name equality as the status join — a worker
   // statement lands on the node whose id equals the stated phase, on
@@ -258,8 +257,7 @@ export function project(input: ProjectorInput): UiPlan {
       list.push(f.worker_id);
     }
   }
-  // --- the node-level rework accumulation (2026-12-17 fix loop on the
-  // DAG): the rework count per phase from the query-time iteration law.
+  // --- the node-level rework accumulation (fix loop on the DAG):
   // The join is the SAME name equality as the status/worker joins — a
   // rework statement lands on the node whose id equals the stated phase,
   // on BOTH lanes. A node with no statement stays null (no badge; the
@@ -292,7 +290,7 @@ export function project(input: ProjectorInput): UiPlan {
       declared: false,
       status: p.status,
       // an observed-only node can never carry a declared emphasize
-      // pointer (L1 pins pointers to declared ids) — false by
+      // pointer (the pointer law pins pointers to declared ids) — false by
       // construction, not by judgment.
       emphasized: false,
       workers: workersOf.get(p.phase) ?? [],
@@ -301,13 +299,13 @@ export function project(input: ProjectorInput): UiPlan {
   }
 
   // --- edges: declared verbatim; the recovery flag is an EXACT
-  // (from,to) pair join against the order notes (§4d — an edge never
+  // (from,to) pair join against the order notes (an edge never
   // claims traversal it did not observe) ---
   const notePairs = new Set<string>();
   for (const n of input.orderNotes ?? []) {
     notePairs.add(`${n.from_phase}->${n.to_phase}`);
   }
-  // --- the rework count (observation law, Roy): the rework condition
+  // --- the rework count (observation law): the rework condition
   // is a declared ROLLBACK out-edge; its firing count = (the number of
   // observed plan_task markers at the edge's SOURCE stage) - 1. The
   // observation face carries one StepPhase per stage_marker task (the
@@ -336,8 +334,8 @@ export function project(input: ProjectorInput): UiPlan {
   // --- progress facts: over the DECLARED workflow when a graph is
   // declared (the workflow's actual steps — "how far it has come" reads
   // X-of-Y declared steps done), else over the observation face.
-  // LIT = `done` OR `observed` (Task 8, R2): the run-level wire face
-  // (steps.phases, Q4 single source) emits the {observed, unobserved}
+  // LIT = `done` OR `observed`: the run-level wire face
+  // (steps.phases, single source) emits the {observed, unobserved}
   // base PLUS `done` from the done_when overlay (a node whose every
   // declared ref is satisfied) — either word lights the count.
   // Counting both keeps the ONE progress math honest on BOTH faces:
@@ -360,7 +358,7 @@ export function project(input: ProjectorInput): UiPlan {
         }
       : null;
 
-  // --- effective reserved groups: wire-declared list ?? the steps.py
+  // --- effective reserved groups: wire-declared list ?? the wfTerms
   // runtime mirror (documented fallback — never the source) ---
   const declaredReserved = input.reservedGroups;
   const reservedGroups = declaredReserved && declaredReserved.length > 0

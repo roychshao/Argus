@@ -1,8 +1,8 @@
-// Artifacts.tsx — the worker/run artifacts page (v0.0.19 Task 7).
+// Artifacts.tsx — the worker/run artifacts page.
 //
 // ONE parameterized page component (Artifacts): a worker face when
 // `workerId` is present, the run-level (main agent) face when it is
-// absent. It CONSUMES the Task 6 PURE MODEL (artifactsModel) — the
+// absent. It CONSUMES the PURE MODEL (artifactsModel) — the
 // summary grouping, the status words, the stats text, the notes, the
 // toggle shape are all imported, never re-derived. The view adds only
 // the mount + the fact-gates + the token colors (the mockup direction:
@@ -59,7 +59,7 @@ function StatsSpan({ text }: { text: string }) {
   );
 }
 
-/** The summary chips (the Task 6 grouping): only the NON-ZERO groups
+/** The summary chips (the grouping): only the NON-ZERO groups
  *  ride — groupSummary OMITS zero keys (the absence law: a count-0
  *  group is an absent key, never a rendered "0"). An empty face renders
  *  NOTHING (honest absence). */
@@ -88,7 +88,7 @@ export function ArtifactSummary({ files }: { files: ArtifactFile[] }) {
   );
 }
 
-/** The file list: a DIRECTORY TREE (Roy 2026-12-24) — files grouped under
+/** The file list: a DIRECTORY TREE — files grouped under
  *  their real folders instead of one flat path list. Directories are
  *  collapsible (default expanded, the VS Code shape); a file row shows the
  *  BASENAME (the folder context rides the tree), the full path on hover.

@@ -1,4 +1,4 @@
-"""Collector-side capture model — v0.0.19 worker/run artifacts (Task 1).
+"""Collector-side capture model — worker/run artifacts.
 
 STANDALONE + stdlib-only (repo law): this module imports NOTHING from the
 ``argus`` package. The ONE non-stdlib import is the vendored sibling
@@ -11,7 +11,7 @@ The model reads files from disk at write time: the PRE-state is captured
 BEFORE the tool call (``pre_tool_call``), the final state is read from
 disk AFTER it (``post_tool_call``), and a NO-CHANGE GATE suppresses
 observations whose disk state never differed from the pre-state. It NEVER
-parses command strings (owner ruling: deletion detection = disk-existence
+parses command strings (deletion detection = disk-existence
 checks, not shell grammar) — ``terminal``/``execute_code`` calls declare
 no path in the vocabulary and are therefore never captured.
 
@@ -265,9 +265,8 @@ class ArtifactCapture:
                     entry["truncated"], original=last))
                 del self._pending[raw]  # R7: resolved-deleted
             elif entry["emitted"] in ("added", "modified"):
-                # RETRACTION (R8): previously emitted, now GONE —
+                # RETRACTION: previously emitted, now GONE —
                 # the net-absent fact (pre_existed=False, exists=False)
-                # makes design §9 matrix row reachable for Task 5
                 out.append(self._observation(
                     event_id, raw, False, False, False, False))
                 del self._pending[raw]  # R7/R8: resolved-deleted

@@ -24,10 +24,10 @@ from pathlib import Path
 MAX_LINES = 200_000  # per-file streaming cap (plan constraint)
 _DELEGATE_MARKER = "delegate_task"
 
-# ---- F6: deferred-bind path extraction --------------------------------------
+# ---- deferred-bind path extraction ------------------------------------------
 # The collector's deferred-bind state (_pending_bind) is IN-MEMORY; the only
 # on-disk trace of a deferred import is the minting tool_call's args_excerpt
-# in the store. These patterns mirror the collector's F3 capture forms
+# in the store. These patterns mirror the collector's capture forms
 # (double-quoted / single-quoted / bare .toml). HEURISTIC by design: probe is
 # a survey tool — the collector's _IMPORT_PROFILE_RE stays the enforcement
 # door; a wrong extraction here mislabels a diagnostic line, never a run.
@@ -59,7 +59,7 @@ def probe_home(path) -> dict:
     """
     home = Path(path).expanduser()
     errors: list[str] = []
-    # F6: declaration health is env-resolved (ARGUS_DB/ARGUS_DATA, else
+    # declaration health is env-resolved (ARGUS_DB/ARGUS_DATA, else
     # ~/.argus) and independent of the hermes home -- it rides EVERY path.
     health = _probe_declaration_health(errors)
 
@@ -82,7 +82,7 @@ def probe_home(path) -> dict:
 
 def _declaration_paths() -> tuple[Path, Path]:
     """Resolve the Argus store + profiles dir EXACTLY like the backend:
-    ARGUS_DB / ARGUS_DATA env, else ~/.argus (the F5/RC5 defaults). A probe
+    ARGUS_DB / ARGUS_DATA env, else ~/.argus (the standard defaults). A probe
     that resolved differently would survey a different home than the one the
     backend serves -- the split-store trap."""
     store = Path(os.environ.get("ARGUS_DB")
@@ -93,13 +93,13 @@ def _declaration_paths() -> tuple[Path, Path]:
 
 
 def _probe_declaration_health(errors: list[str]) -> dict:
-    """F6: Argus declaration health, derived read-only from the on-disk store.
+    """Argus declaration health, derived read-only from the on-disk store.
 
     The collector's deferred-bind state is in-memory, so the same facts are
     DERIVED here: a run that minted (canonical events exist) but never bound
-    (no run_profile_bind row) IS the F1 deferred state -- the run's events
+    (no run_profile_bind row) IS the deferred state -- the run's events
     flow, the dashboard cannot show it. The minting tool_call's args_excerpt
-    is the only on-disk trace of the deferred import path (F4's signal).
+    is the only on-disk trace of the deferred import path.
     Hard rules inherited: mode=ro open; an absent store is reported as
     absent, never created.
     """
@@ -151,7 +151,7 @@ def _deferred_bind_path(con, run_id: str, errors: list[str]):
     """The deferred import path of ONE unbound run, derived from its minting
     tool_call's args_excerpt (the collector stores the parsed args' string
     form there). None when no excerpt / no .toml path is stored -- never
-    fabricated (the iron law's survey-side mirror)."""
+    fabricated (the absence law's survey-side mirror)."""
     try:
         row = con.execute(
             "SELECT event FROM canonical WHERE run_id = ? "

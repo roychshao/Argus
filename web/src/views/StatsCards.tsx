@@ -1,8 +1,7 @@
-// v0.0.4 T4 — Runs page stats cards — REBUILT v0.0.8 R2 into the four-zone 12-col
+// Runs page stats cards — the four-zone 12-col
 // observability dashboard (binding anchor:
-// docs/evidence/v008-redesign/mock-dashboard.html + design §6), then
-// CUT to the fact-only faces by the 12/12 full-cut ruling (zero backward
-// compat — the identification cards left with them):
+// docs/evidence/v008-redesign/mock-dashboard.html), built from
+// fact-only faces (the identification cards left with them):
 //
 //   Zone 1  KPI BAND   — ONE continuous bordered strip (ds-strip), five
 //            unequal cells span 4/2/2/2/2: Total runs (26px numeral +
@@ -24,7 +23,7 @@
 //
 // Honesty surfaces the model MUST keep (all still rendered):
 //   * by_status is the FOUR-bucket projection (done/failed/running/
-//     unknown — R-T3-1); every bucket carries a WORD next to its tone —
+//     unknown); every bucket carries a WORD next to its tone —
 //     never color-only (counts line + chips dual-code the bar).
 //   * the duration cell keeps its denominator ("N runs counted") —
 //     unterminated runs are excluded by the server, never estimated.
@@ -44,7 +43,7 @@ import { Tooltip } from "../components/Tooltip";
 
 export const NOT_AVAILABLE = "Not available";
 
-// v0.0.8 T5 (brief directive 10): the tokens card's absent face is the ONE
+// The tokens card's absent face is the ONE
 // line, BYTE-EQUAL to query.py's TOKEN_COST_ABSENT_REASON constant —
 // StatsCards.test.ts pins the equality against the backend source file.
 // An absent token fact is never rendered as a 0 (honest absence).
@@ -60,9 +59,9 @@ export interface StatusCell {
   tone: BadgeTone;
 }
 
-/** v0.0.7.1 T5 — one metric line of the base-metrics card; every value
+/** One metric line of the base-metrics card; every value
  *  arrives from the payload, the hint is the server-declared triplet
- *  (sample n | missing_n) — per-card sample count + missing rate on the UI (plan §5.1). */
+ *  (sample n | missing_n) — per-card sample count + missing rate on the UI. */
 export interface MetricRow {
   label: string;
   value: string;
@@ -70,7 +69,7 @@ export interface MetricRow {
 }
 
 export interface StatsCardModel {
-  // 12/12 full-cut: the methodology + verification card kinds are CUT with
+  // the methodology + verification card kinds are cut with
   // the identification faces — the model carries the fact-only five.
   kind: "total" | "status" | "duration" | "metrics" | "tokens";
   label: string;
@@ -91,7 +90,7 @@ const STATUS_BUCKETS: Array<{ status: RunStatus; label: string; tone: BadgeTone 
   { status: "done", label: "Completed", tone: "success" },
   { status: "failed", label: "Failed", tone: "error" },
   { status: "running", label: "Running", tone: "running" },
-  // R-T3-1: the 4th bucket is real — neutral tone, never an alarm.
+  // the 4th bucket is real — neutral tone, never an alarm.
   { status: "unknown", label: "Unknown", tone: "neutral" },
 ];
 
@@ -142,7 +141,7 @@ export function statsViewModel(
     label: "Average Duration",
     value: isNum(dur?.avg_ms) ? fmtDuration(dur!.avg_ms) : NOT_AVAILABLE,
     // denominator footnote ONLY when the server asserted a count (missing
-    // object -> no fabricated number next to "runs counted"). V4b (VT-I-1):
+    // object -> no fabricated number next to "runs counted").
     // the server's optional invalid_n extends the same ledger line —
     // broken-endpoint runs say their count, never a silent vanish.
     hint: isNum(dur?.count)
@@ -153,8 +152,8 @@ export function statsViewModel(
   // ---- Base Metrics card. Every number rides the payload; absent key ==
   // NOT_AVAILABLE (0-fill forbidden — absent-data-must-not-count-as-0 law; a present 0
   // renders a true "0"). The triplet hints (sample n | missing m) come from
-  // data.missing ONLY — never recomputed here. 12/12 full-cut: the rework +
-  // avg-step rows are CUT with the removed faces.
+  // data.missing ONLY — never recomputed here. The rework +
+  // avg-step rows are cut with the removed faces.
   const tripHint = (k: string): string | null => {
     const t = data?.missing?.[k];
     return t && isNum(t.n) && isNum(t.missing_n)
@@ -172,7 +171,7 @@ export function statsViewModel(
     value: isNum(data?.tool_calls_total) ? String(data!.tool_calls_total)
                                          : NOT_AVAILABLE,
     hint: tripHint("tool_calls_total") ?? undefined,
-    // v0.0.16 hygiene (Roy R2a): Tool calls is core-shape and always rides;
+    // Tool calls is core-shape and always rides;
     // Token/Cost are usage facts — render them ONLY when the source actually
     // shipped a value. An absent usage fact is NOT a dead placeholder row;
     // the honest "no token/cost data" face lives on the tokens card + the KPI
@@ -190,7 +189,7 @@ export function statsViewModel(
     ],
   };
 
-  // ---- v0.0.8 T5: tokens card (T2 face + the T1/T2 twin-law totals).
+  // ---- the tokens card (face + the twin-law totals).
   // Key absent == an older server -> one honest Not available line. Present
   // with zero usage runs == the single absent line, BYTE-EQUAL to the
   // backend constant — never a 0-fill. Present with usage == the server's
@@ -242,7 +241,7 @@ export function statsViewModel(
   };
 }
 
-// ---------------------------------------------------------------- R2 band
+// ---------------------------------------------------------------- the KPI band
 // The KPI-band faces are DERIVED from the pinned card models above (no
 // second source of truth); the two new pure helpers below carry the only
 // NEW math (rate %, p50/avg split) and are pinned anti-constant.
@@ -271,8 +270,8 @@ export function durationFace(data?: StatsResponse | null): {
     avgText: isNum(dur?.avg_ms) ? `avg ${fmtDuration(dur!.avg_ms)}` : null,
     // the denominator footnote law carries over verbatim from the card:
     countedText: isNum(dur?.count) ? `${dur!.count} runs counted` : null,
-    // V4b (VT-I-1): the §7.1 invalid ledger, same face language as the
-    // card hint; key absent (older server OR zero such runs) -> no line.
+    // the invalid ledger, same face language as the card hint;
+    // key absent (older server OR zero such runs) -> no line.
     invalidText: isNum(dur?.invalid_n) ? `invalid ${dur!.invalid_n}` : null,
   };
 }
@@ -304,7 +303,7 @@ export function kpiBandModel(data?: StatsResponse | null): {
   const fail = rateFace(part("failed"), runs);
   const dur = durationFace(data);
   const tokCard = card("tokens");
-  // v0.0.16 hygiene (Roy R2a): an absent usage fact gets NO dead cell. When
+  // an absent usage fact gets NO dead cell. When
   // the tokens card is the byte-equal absent line, the Tokens KPI cell is
   // OMITTED entirely and the remaining four cells redistribute across the
   // full 12-col strip — total widens lg:col-span 4->6 so there is no 2-col
@@ -337,7 +336,7 @@ export function kpiBandModel(data?: StatsResponse | null): {
   };
 }
 
-// ---- v0.0.8 T5: the analytics extension model (by_tool table, worker
+// ---- the analytics extension model (by_tool table, worker
 // perf cards). PURE: every number derives from the payload; a key absent
 // == an older server that ships no such face -> null -> NO section at all
 // (honest absence — an empty section would claim an observed nothing).
@@ -439,7 +438,7 @@ function SyntheticBanner({ datasets }: { datasets: string[] }) {
   );
 }
 
-// ----------------------------------------------- R2 shared zone pieces
+// ----------------------------------------------- the shared zone pieces
 
 /** BadgeTone -> the StatusChip tone space (muted-purple has no chip dot —
  *  the neutral hue stands in; runtime never routes it here anyway). */
@@ -484,7 +483,7 @@ function countsLine(cells: Array<{ label: string; count: number | null }>): stri
   return cells.map((c) => `${c.count === null ? NOT_AVAILABLE : c.count} ${c.label}`).join(" · ");
 }
 
-// ------------------------------------------------- v0.0.8 T5 analytics faces
+// ------------------------------------------------- the analytics faces
 
 function ToolPerfTable({ rows }: { rows: ToolPerfCell[] }) {
   const maxCalls = rows.reduce((m, r) => Math.max(m, r.calls), 0);
@@ -499,7 +498,7 @@ function ToolPerfTable({ rows }: { rows: ToolPerfCell[] }) {
       {rows.length > 0 && (
         <table className="ds-table mt-2 w-full min-w-0 max-sm:[&_th]:px-1 max-sm:[&_td]:px-1">
           <thead>
-            {/* F-R2-1: the column budget rides table-layout:fixed (theme.css
+            {/* the column budget rides table-layout:fixed (theme.css
                 .ds-panel .ds-table) — sums to 100% so the table can never
                 exceed the panel; every header carries its full value on
                 title for the ellipsis face at narrow widths. */}
@@ -620,7 +619,7 @@ export default function StatsCards({
 
       {/* ---- Zone 1 — the KPI band: ONE continuous strip, five unequal
           cells (anchor .kpi-strip). The strip chrome + hairline dividers
-          are theme.css .ds-strip (R2, append-only). ---- */}
+          are theme.css .ds-strip (append-only). ---- */}
       <div className="ds-strip" data-testid="kpi-band">
         {k.cells.map((c) => (
           <div key={c.id} className={`${c.colClass} min-w-0`} data-testid={`kpi-cell-${c.id}`}
@@ -643,7 +642,7 @@ export default function StatsCards({
       </div>
 
       {/* ---- Zone 2 — Trends: chart span 8 + run-status panel span 4
-          (12/12 full-cut: the methodology composition panel is CUT with the
+          (the methodology composition panel is cut with the
           identification face — the run-status bar carries the zone). ---- */}
       <Section label="Trends" id="sect-trends">
         <div className="ds-grid">

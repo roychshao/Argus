@@ -16,7 +16,7 @@ import json
 
 __all__ = ["ARTIFACT_TOOLS", "ARTIFACT_KIND_FILE", "artifact_candidates"]
 
-#: the one generic kind (ADR-0001: event fields carry zero methodology words)
+#: the one generic kind (event fields carry zero methodology words)
 ARTIFACT_KIND_FILE = "file"
 
 #: tool -> argument keys scanned for path declarations, in table order.
@@ -61,9 +61,9 @@ def artifact_candidates(tool_name, args) -> list[dict]:
 
     ``tool_name``: exact source tool name (any type — non-strings miss).
     ``args``: the COMPLETE arguments object — dict, JSON string, or bytes
-    (the caller hands it BEFORE any 200-char excerpting, Review Focus 2).
+    (the caller hands it BEFORE any 200-char excerpting).
     Returns 0..n dicts ``{"path": str, "artifact_kind": "file"}``; a path
-    is collected only when it is a non-empty string (iron law 2: nothing
+    is collected only when it is a non-empty string (nothing
     is defaulted or coerced), verbatim, deduped within the call in table
     order (the same path under two keys is one declared artifact).
     """

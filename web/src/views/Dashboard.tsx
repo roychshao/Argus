@@ -1,16 +1,15 @@
-// v0.0.8 R3 — the Dashboard ROUTE (#/). Design §6 (binding anchor:
+// The Dashboard ROUTE (#/). Binding anchor:
 // docs/evidence/v008-redesign/mock-dashboard.html): the four-zone
 // observability page is a page of its own and renders at 100% content
 // width — no runs table, no master-detail column. The runs list moved to
-// the standalone Runs Explorer (#/runs) in the same blade (review V4).
+// the standalone Runs Explorer (#/runs).
 //
 // The view is deliberately thin: every zone, number and honesty face
 // lives in the pinned StatsCards models (views/StatsCards.tsx — unchanged
 // semantics, zero-loss). This file owns only (a) the /stats fetch cadence
 // and (b) the anchor pagehead.
 //
-// /stats client contract (openapi staleness rule, unchanged since v0.0.4
-// T4): the endpoint is not event-driven — refetch on mount, on the
+// /stats client contract (openapi staleness rule): the endpoint is not event-driven — refetch on mount, on the
 // datasource switch and on the SSE invalidation tick, never more often.
 import { useCallback, useEffect, useState } from "react";
 import { getStats, type StatsResponse } from "../api";

@@ -1,8 +1,8 @@
-// WorkflowRail — v0.0.10.3 K5 (§4b/§4c): the RAIL carrier — the GENERIC
+// WorkflowRail — the RAIL carrier — the GENERIC
 // projected face. Renders the ui_plan's nodes in projection order (the
 // descriptor's declaration order; observed-only phases trail) as an
 // ordered rail with their joined status words, the declaration-slot
-// chips (§2:84 Unspecified law), and the progress facts. NO face is
+// chips (Unspecified law), and the progress facts. NO face is
 // keyed on a run's identity — the component reads the plan ONLY (the
 // projector's structural enforcement: there is no name to branch on).
 // The rail is the observation-face default: a run whose profile
@@ -39,7 +39,7 @@ export default function WorkflowRail({ plan }: { plan: UiPlan }) {
     <div className={`wf-plan wf-plan-rail${tone ? ` ${tone}` : ""}`}
          data-testid="wf-rail">
       {/* declaration-face chips: the plan's unspecified list drives the
-          Unspecified face (§2:84 — never a CJK "none"/blank, never the
+          Unspecified face (never a CJK "none"/blank, never the
           observation word) */}
       <div className="wf-plan-hints" data-testid="wf-rail-hints">
         {SLOT_ORDER.map((slot) => {

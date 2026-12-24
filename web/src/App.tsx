@@ -1,11 +1,11 @@
-// Tiny dependency-free hash router (task-6 pin: no react-router).
-// Routes (v0.0.8 R3 IA surgery — design §6, anchors mock-dashboard/mock-runs):
+// Tiny dependency-free hash router (no react-router).
+// Routes (anchors mock-dashboard/mock-runs):
 //   #/             -> Dashboard (full-width four zones, NO runs table)
 //   #/runs         -> Runs Explorer (table primary + master-detail >=1280)
 //   #/run/:id      -> RunDetail deep link — scheme UNCHANGED (ArtifactLane
 //                     pins runRouteLink; e2e rebuilds ride it)
 //   #/datasources  -> registry
-// The pre-R3 root "#/" showed the list; the blade splits the IA, so the
+// The root "#/" showed the list first; the shell splits the IA, so the
 // root becomes the Dashboard and the list lives at #/runs — no fragment
 // migration is needed (no shipped artifact deep-links the old root list;
 // the only in-app list pointer, RunDetail's back link, moved to #/runs).
@@ -13,11 +13,11 @@
 // switch; each frame bumps `liveTick`, which the views turn into a refetch
 // (invalidate), never a fake row insert.
 //
-// v0.0.3.2 T4 shell (design spec §4, binding): a dark 240px SIDEBAR band at
+// The shell: a dark 240px SIDEBAR band at
 // >=1024px (logo + version, Runs/Datasources nav with the accent active state,
 // the SSE status dot+word at the band foot); below 1024px it collapses
 // to a single top nav ROW with an aria-expanded disclosure — no drawer, no
-// lost actions (768-1023 flip added in T6 per CF-T6.1, see shellMode).
+// lost actions (the 768-1023 flip rides shellMode).
 // Content is fluid (no max-w cap) so RunsList can do its own
 // >=1280px master-detail split; route pages below that are unchanged.
 
@@ -39,7 +39,7 @@ export function parseRoute(hash: string): { view: string; param?: string; param2
   const path = hash.replace(/^#/, "") || "/";
   if (path.startsWith("/run/")) {
     const rest = path.slice("/run/".length);
-    // v0.0.19 (worker/run artifacts, Task 7): the worker artifacts route
+    // the worker artifacts route
     // (:id/worker/:wid/artifacts) — checked FIRST, because its path also
     // starts with /run/. Both ids decode (the standing scheme).
     const wm = rest.match(/^([^/]+)\/worker\/([^/]+)\/artifacts$/);
@@ -68,8 +68,7 @@ export function parseRoute(hash: string): { view: string; param?: string; param2
 
 // --- shell topology pure maps (App.test.ts pins the boundaries) -----------
 /** >=1024px keeps the dark sidebar band (240px, full document height).
- *  768-1023px is the collapsed single-row top nav — CF-T6.1 (task-4 review
- *  F-1): at 768px the
+ *  768-1023px is the collapsed single-row top nav — at 768px the
  *  240px rail left a 496px content column (< the 640px floor the runs table
  *  needs); narrowing the rail cannot reach 640 in this band, so the band
  *  flips to topnav (content = viewport - 32px padding = 736px @768). */
@@ -80,7 +79,7 @@ export function shellMode(width: number): "sidebar" | "topnav" {
 export function shellCollapseButton(width: number): boolean {
   return shellMode(width) === "topnav";
 }
-/** Fixed sidebar column width (spec §4: 240px). */
+/** Fixed sidebar column width (240px). */
 export const SIDEBAR_WIDTH_PX = 240;
 
 // The build serves web/dist from the SAME origin as the API (app.py
@@ -92,10 +91,10 @@ const SAME_ORIGIN: DataSourceEntry = {
 };
 
 function LiveDot({ status }: { status: LiveStatus }) {
-  // Task 5 cleanup: semantic hues (legacy accent/warn aliases removed) —
-  // the dot is paired with a WORD label, so state is dual-coded (m2 rule).
-  // T4 C-T4.2: the connecting dot rides the RUNNING hue (.dot-running,
-  // contrast ring per C-T4.3), no longer the anomaly-warning slot. Text
+  // Semantic hues (legacy accent/warn aliases removed) —
+  // the dot is paired with a WORD label, so state is dual-coded.
+  // The connecting dot rides the RUNNING hue (.dot-running,
+  // contrast ring per the design system), not the anomaly-warning slot. Text
   // inherits from the dark shell (.sidebar-shell) — 13.4:1, never ink.
   const [label, dot] = status === "live"
     ? ["Live", "bg-success"]
@@ -119,7 +118,7 @@ function LiveDot({ status }: { status: LiveStatus }) {
 
 function NavLink({ href, active, children }: { href: string; active: boolean; children: string }) {
   // keyboard-navigable by construction: plain anchors, focus ring is global
-  // (theme.css :focus-visible). Active = accent band (design-system §1.2).
+  // (theme.css :focus-visible). Active = accent band (design-system).
   return (
     <a
       href={href}
@@ -136,7 +135,7 @@ export default function App() {
   const [liveStatus, setLiveStatus] = useState<LiveStatus>("connecting");
   const [liveTick, setLiveTick] = useState(0);
   const tickRef = useRef(0);
-  // F1 resync: track the previous live status to detect the transition back to
+  // Resync: track the previous live status to detect the transition back to
   // "live" (a fresh EventSource after a fatal close carries no Last-Event-ID, so
   // the offline gap must be re-fetched — see the onStatus handler in connectLive).
   const prevLiveStatus = useRef<LiveStatus>("connecting");
@@ -148,7 +147,7 @@ export default function App() {
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
 
-  // CT3 (blade-7 review w2): the live connection follows the ACTIVE
+  // the live connection follows the ACTIVE
   // datasource endpoint. Registry lives in localStorage: cross-tab edits
   // ride the 'storage' event, same-tab edits ride REGISTRY_EVENT (fired by
   // saveEntries), and navigating back from #/datasources rides hashchange.
@@ -176,7 +175,7 @@ export default function App() {
     }
     return connectLive(endpoint, {
       onStatus: (s) => {
-        // F1 resync: a fresh EventSource after a fatal close carries no
+        // Resync: a fresh EventSource after a fatal close carries no
         // Last-Event-ID (browsers only resend it on *automatic* reconnects), so
         // events missed while the stream was down never streamed. The old
         // global-refetch self-healed them; the append-only events feed does not.
@@ -201,7 +200,7 @@ export default function App() {
     if (timerRef.current) clearTimeout(timerRef.current);
   }, []);
 
-  // Shell-only state (T4): viewport mode + collapsed-nav disclosure + the
+  // Shell-only state: viewport mode + collapsed-nav disclosure + the
   // real instance version for the sidebar brand line (hidden until known —
   // never a guessed constant).
   const width = useViewportWidth();
@@ -236,7 +235,7 @@ export default function App() {
       <NavLink href="#/themes" active={route.view === "themes"}>Themes</NavLink>
     </>
   );
-  // v0.0.6.1: the views ALSO get the active endpoint string. Any change
+  // The views ALSO get the active endpoint string. Any change
   // (quick-switcher or "Set current") flows through the REGISTRY_EVENT sync
   // above into this prop, and endpointSync.ts invalidates their data.
   const datasourceEndpoint = endpoint ?? undefined;
@@ -272,7 +271,7 @@ export default function App() {
               {brand}
               {brandVersion}
             </div>
-            {/* v0.0.6.1 quick-switch: persistent, directly under the brand */}
+            {/* quick-switch: persistent, directly under the brand */}
             <div className="mt-2"><DatasourceSwitcher /></div>
             <nav aria-label="Main navigation" className="mt-4 flex flex-col gap-1 px-2">
               {navLinks}
@@ -290,7 +289,7 @@ export default function App() {
     );
   }
 
-  // <1024px (CF-T6.1): single-row dark top nav. Disclosure never hides a
+  // <1024px: single-row dark top nav. Disclosure never hides a
   // function: brand, SSE status and the toggle stay on the bar; links drop
   // to a second row only when opened (no drawer mechanism).
   return (
@@ -302,7 +301,7 @@ export default function App() {
         {brand}
         {brandVersion}
         <LiveDot status={liveStatus} />
-        {/* v0.0.6.1 quick-switch: same component, bar-right in topnav mode */}
+        {/* quick-switch: same component, bar-right in topnav mode */}
         <div className="ml-auto min-w-0 max-w-[55%]"><DatasourceSwitcher /></div>
         <button
           type="button"

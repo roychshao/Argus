@@ -1,4 +1,4 @@
-"""Canonical event materialization (v0.0.2 slice 1b): dataclasses mirroring
+"""Canonical event materialization: dataclasses mirroring
 `contracts/argus.openapi.yaml` field-for-field.
 
 Single source of truth is the OpenAPI contract; `tests/test_events.py`
@@ -8,7 +8,7 @@ renamed on either side, the consistency test fails.
 
 Stdlib-only (product-code constraint — no yaml/jsonschema imports here).
 
-Iron laws encoded in `CanonicalEvent.from_dict` (kickoff 2026-11-30):
+Iron laws encoded in `CanonicalEvent.from_dict`:
 1. Closed status vocabulary: a status outside STATUSES raises; a MISSING
    status stays missing — never silently filled with `done` (the
    sources.py discipline made code).
@@ -32,10 +32,9 @@ import uuid
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
-# Event kinds — order == components/schemas.EventKind.enum (10 values;
-# v0.0.12 appended "profile_bound" — append-only, the nine untouched).
-# appended "iteration_marker" for fix-loop tracking (unreleased blade;
-# the version label is assigned at release).
+# Event kinds — order == components/schemas.EventKind.enum. The enum is
+# append-only: new kinds are appended, existing entries untouched. A run
+# with no binding evidence never emits `profile_bound`.
 KINDS: tuple = (
     "run_started",
     "run_status",
@@ -77,12 +76,10 @@ PAYLOAD_BY_KIND: dict = {
 }
 
 # Field sets mirrored from the payload components (additionalProperties is
-# false everywhere: an unlisted field is a violation, not a hint).
-# v0.0.8 T1 (owner ruling 1B, additive): run_status gains the OPTIONAL
-# `usage` key — vocabulary (9 kinds) and every required list untouched.
-# v0.0.12 (run-carries-a-profile, additive): the `profile_bound` kind +
-# its one-field ProfileBoundPayload — existing vocabulary and required
-# lists untouched; a run with no binding evidence never emits the kind.
+# false everywhere: an unlisted field is a violation, not a hint). The
+# `usage` key on run_status and the `profile_bound` kind + its
+# one-field ProfileBoundPayload are additive: existing vocabulary and
+# required lists untouched.
 _PAYLOAD_FIELDS: dict = {
     "run_started": frozenset({"title", "model", "runtime_version"}),
     "run_status": frozenset({"status", "end_reason", "usage"}),
@@ -100,8 +97,8 @@ _PAYLOAD_FIELDS: dict = {
 # components/schemas.StageMarkerPayload.properties.stage_kind.enum
 _STAGE_KINDS = frozenset({"plan_task", "review", "gate", "other"})
 
-# components/schemas.RunStatusPayload.properties.usage (v0.0.8 T1, owner
-# ruling 1B): OPTIONAL per-run token/cost rollup. Closed sub-field set
+# components/schemas.RunStatusPayload.properties.usage: OPTIONAL per-run
+# token/cost rollup. Closed sub-field set
 # (additionalProperties false), every sub-field optional, numeric floors
 # at 0 — the honesty law is that ABSENCE means the source never said,
 # so a producer that saw nothing omits the KEY, never an empty object.
@@ -310,7 +307,7 @@ def _trace_from_dict(value: Any, strict: bool) -> EventTrace:
 
 
 def _usage_from_dict(value: Any, strict: bool) -> dict:
-    """Validate the optional run_status `usage` object (v0.0.8 T1). Type
+    """Validate the optional run_status `usage` object. Type
     errors and negative counts raise in EVERY mode — a corrupt fact is a
     violation, not an unknown field; only an unlisted KEY relaxes under
     strict=False, mirroring the module's documented strictness rule."""
@@ -366,6 +363,6 @@ def _payload_from_dict(kind: str, value: Any, strict: bool) -> dict:
             raise ValueError(
                 f"payload.stage_kind {value['stage_kind']!r} not in {sorted(_STAGE_KINDS)}")
     if kind == "run_status" and "usage" in value:
-        # v0.0.8 T1 additive OPTIONAL token rollup (owner ruling 1B).
+        # the additive OPTIONAL token rollup.
         value = {**value, "usage": _usage_from_dict(value["usage"], strict)}
     return dict(value)

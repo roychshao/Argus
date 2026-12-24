@@ -1,5 +1,5 @@
-// datasourceView — the PURE display model behind the Datasources page
-// (v0.0.3.1 Task 5, plan Step 1). The view renders exactly what this
+// datasourceView — the PURE display model behind the Datasources page.
+// The view renders exactly what this
 // returns, so the honesty semantics are testable without a DOM.
 //
 // Honesty rules baked in (Global Constraints / audit E):
@@ -11,7 +11,7 @@
 //    empty list -> a DIFFERENT honest message (a fact, not a missing value).
 //  * last-received time is ALWAYS "Not available — the API exposes no
 //    last-received field" — no endpoint exposes a per-datasource
-//    last-received timestamp (Review Focus 5).
+//    last-received timestamp.
 //  * Non-http entries stay observable: the registry (audit E) already
 //    keeps them pinned offline with a reason; this view CONSUMES
 //    connection_type verbatim instead of re-parsing storage.

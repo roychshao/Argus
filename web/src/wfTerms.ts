@@ -1,15 +1,14 @@
-// wfTerms — the 12/12 full-cut relay station: the pure-rendering vocabulary
-// the K5 three carriers and uiProjector need (the former resident
-// stepsModel.ts was full-cut along with the old rendering logic). Pure
+// wfTerms — the pure-rendering vocabulary
+// the carriers and uiProjector need. Pure
 // constants + pure functions, zero I/O, zero React.
 //
-// Wording law (§2:84): the declaration face renders `Unspecified` when
+// Wording law: the declaration face renders `Unspecified` when
 // absent — never a CJK "none"/blank, and never borrows `No progress reported` (that
 // is the observation plane's word; the two words never mix).
 
 /** Reserved describer-group labels — the migration destination for the
  *  frontend literal groups is the profile declaration edge (wire
- *  `steps.reserved_groups`, K5 §4c); here it is only the projector's
+ *  `steps.reserved_groups`); here it is only the projector's
  *  documented fallback (when the wire declares none), never a source. */
 export const BOOTSTRAP_GROUP = "bootstrap";
 export const META_GROUP = "meta";
@@ -20,9 +19,9 @@ export const PHASE_UNKNOWN_TEXT = "Status unconfirmed";
 
 const STEP_STATUS_WORDS: Record<string, string> = {
   done: "Completed", failed: "Failed", running: "Running",
-  // Task 8 (Q2 resolution): the EVIDENCE word — observed means
+  // the EVIDENCE word — observed means
   // evidence-present, NEVER "Completed" (reusing the done word would
-  // re-create the #3 overclaim confusion: a node-level observation is
+  // re-create the overclaim confusion: a node-level observation is
   // not workflow completion).
   observed: "Observed",
 };
@@ -47,7 +46,7 @@ export function stepStatusWord(status: string | null): string {
 
 /** status -> dot classes (the six-vocab face; off-vocabulary degrades
  *  to the neutral dot — honest, never a guess). `observed` rides the
- *  LIT done hue (Task 8, Q2): the dot is the visual evidence-present
+ *  LIT done hue: the dot is the visual evidence-present
  *  channel — REUSING the done primitive, NO new CSS claim (the word
  *  above stays the distinct evidence channel). */
 const PHASE_DOT_CLASSES: Record<string, string> = {

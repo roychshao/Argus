@@ -1,23 +1,21 @@
-"""argus/backend/observation.py — the query-time phases matcher
-(observation-face Task 4).
+"""argus/backend/observation.py — the query-time phases matcher.
 
-PURE module: no I/O, no persistence, no network — the caller (Task 5's
+PURE module: no I/O, no persistence, no network — the caller (the
 query assembly) feeds the three row families and the run's events; this
 module turns DECLARED artifacts x STORED declarations x OBSERVED events
 into the ``steps.phases`` face.  Zero imports (nothing beyond the
 language is needed), zero argus imports — the purity pin in
 tests/test_observation_derivation.py scans the source.
 
-The signed laws (Task 4 brief):
+The signed laws:
 
-* ABSENCE LAW (Review Focus 4 + pre-flight ruling R1): ``None`` when NO
-  artifact row carries a non-empty ``path`` — the face stays ABSENT on
-  the wire, never an all-unobserved carrier.  ``path=""`` is door-legal
-  (R1: the non-empty law is prose-only) and a non-string path is not a
+* ABSENCE LAW: ``None`` when NO artifact row carries a non-empty
+  ``path`` — the face stays ABSENT on the wire, never an all-unobserved carrier.  ``path=""`` is door-legal
+  (the non-empty law is prose-only) and a non-string path is not a
   binding at all: the derivation IGNORES both when counting.
 * One phase per declared node IN DECLARATION ORDER (the caller's
   ``node_ids``): ``{"phase", "status", "span", "instances"}``.
-* VERBATIM EQUALITY (Review Focus 3): a declaration lights a node only
+* VERBATIM EQUALITY: a declaration lights a node only
   when its path equals a declared path BYTE-FOR-BYTE — no
   normalization, no case folding, no glob, no prose matching.
   ``Plan.MD`` declared vs ``plan.md`` observed never matches.
@@ -29,7 +27,7 @@ The signed laws (Task 4 brief):
   artifacts stay out of per-node observation.  A declaration row whose
   event is NOT among ``tool_events`` (orphan — the event never landed
   or was pruned) is IGNORED, never guessed.
-* ORDER: declaration rows arrive with NO order guarantee (Task 2 — no
+* ORDER: declaration rows arrive with NO order guarantee (no
   ORDER BY at the storage edge), so input order NEVER leaks: instances
   carry seq order, ties broken by event_id then path (a total,
   deterministic order — the tasks.py sorting discipline).
@@ -53,7 +51,7 @@ def derive_phases(node_ids: list[str], artifact_rows: tuple,
     ``path`` (absence law — no carrier); else one phase dict per
     declared node, in declaration order."""
     # -- absence law: None iff NO row carries a non-empty path.
-    #    R1: path="" is door-legal -> ignored; non-str is not a binding.
+    #    path="" is door-legal -> ignored; non-str is not a binding.
     if not any(isinstance(r.get("path"), str) and r.get("path")
                for r in artifact_rows):
         return None
@@ -86,7 +84,7 @@ def derive_phases(node_ids: list[str], artifact_rows: tuple,
                 if ev is None:
                     continue  # orphan: the event never landed — ignored
                 # instance fields, signed order; None-valued keys are
-                # omitted (iron law 2 — the source never said): worker_id
+                # omitted (the source never said): worker_id
                 # rides ONLY when the event's trace carries one; ts is
                 # the event's occurred_at (None when the event carried no
                 # clock — excluded from the span, never invented).
@@ -127,23 +125,23 @@ def mark_done(phases: list[dict] | None, node_rows: tuple,
 
     * ``artifact:<id>`` — the declared artifacts row carrying that id
       binds a NON-EMPTY string ``path`` AND a stored declaration row
-      carries the SAME path BYTE-FOR-BYTE (verbatim equality — R6:
-      path IS the binding, carries.ref plays no role). A row binding
-      no such path (absent/""/non-str — R1: "" is door-legal but NOT
+      carries the SAME path BYTE-FOR-BYTE (verbatim equality — path IS
+      the binding, carries.ref plays no role). A row binding
+      no such path (absent/""/non-str — "" is door-legal but NOT
       a binding) leaves the ref UNSATISFIED: never guessed, never
       fabricated. The id resolves BY ID — the row's ``node`` field is
       derive_phases' instance-lighting join, not this resolution key.
     * ``check:<id>`` — the run's canonical events carry a
       ``stage_marker`` whose payload reads ``stage_kind == "gate"``
-      AND ``stage_name == <id>`` (the collector's gate evidence,
-      check-evidence-progress Task 3). The kind pair is the whole
+      AND ``stage_name == <id>`` (the collector's gate evidence).
+      The kind pair is the whole
       signal: a plan_task marker naming the same id NEVER counts.
     * any other/malformed ref (unknown kind, bare lexeme, empty id,
       non-str) -> UNSATISFIED. The vocabulary is closed; guessing is
       fabrication.
 
     EMPTY/absent ``done_when`` -> the node is NOT done: nothing
-    declared, nothing satisfied (the iron law — a node with no
+    declared, nothing satisfied (the absence law — a node with no
     done_when carrier is never fabricated done). ``None`` in,
     ``None`` out — the absence law rides above this overlay (no
     carrier -> no face -> nothing to overlay).
@@ -178,7 +176,7 @@ def mark_done(phases: list[dict] | None, node_rows: tuple,
             gate_ids.add(name)
 
     # -- the declared artifact bindings: id -> non-empty string path
-    #    (R1/R6: "" and non-str paths bind nothing, so their ids stay
+    #    ("" and non-str paths bind nothing, so their ids stay
     #    OUT of this map — an unsatisfiable ref, never a fabricated
     #    one).
     art_paths: dict[str, str] = {}
@@ -227,8 +225,7 @@ def mark_done(phases: list[dict] | None, node_rows: tuple,
 
 
 def worker_phase_facts(events, node_rows) -> list[dict] | None:
-    """The phase<->worker facts — the LIVE chip carrier (2026-12-17
-    live-test fix).
+    """The phase<->worker facts — the LIVE chip carrier.
 
     A worker (subagent) STATED a phase when a ``stage_marker`` event
     carries ``trace.worker_id`` AND a ``stage_name`` that resolves to a
@@ -302,8 +299,8 @@ def worker_phase_facts(events, node_rows) -> list[dict] | None:
 
 
 def iteration_facts(events, node_rows) -> list[dict] | None:
-    """Per-node REWORK counts from the fix-loop carrier (2026-12-17,
-    Roy's decision) — the workflow-DAG face for a fix loop.
+    """Per-node REWORK counts from the fix-loop carrier — the
+    workflow-DAG face for a fix loop.
 
     A fix loop is carried by ``iteration_marker`` events (a client's
     ``argus mark-iteration <check-id>`` convention command, emitted

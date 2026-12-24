@@ -1,37 +1,34 @@
-"""The query face — the new-direction read model (knives 2+3 after the
-12/12 Roy ruling "full-cut, zero backward compatibility").
+"""The query face — the read model.
 
-The old-direction read model (steps/rework derivation, artifacts grammar,
-runtimes registry, interpretation records, recognition) is CUT. What
-remains:
+What remains:
 
   * the execution-fact face — events/title/started/stages/status, pure over the
     canonical store (zero identification);
   * the declaration face — the DECLARED profile faces (profile_meta + steps.graph +
     steps.reserved_groups) projected from the on-disk TOML declarations
     (``argus.backend.profile_files`` carrier, $ARGUS_DATA/profiles/) —
-    Roy 12/11 §23-A3: "no longer caring which methodology it is — just render
-    the workflow per the profile definition". v0.0.12 (run-carries-a-profile, Task 4): the
+    render the workflow per the profile definition, never by any
+    methodology-specific branch. The
     binding is PER-RUN — each run carries the profile id it bound
     (``Store.profile_bound_for``, first-wins through the ingest door),
-    resolved against the declarations; the run list is full-mask-filtered to
-    bound runs (Roy 12/13 "full-mask"); an UNBOUND run shows facts only —
+    resolved against the declarations; the run list shows ONLY
+    bound runs; an UNBOUND run shows facts only —
     the declared faces stay absent (a direct URL renders a sane empty
     state, never a fake profile). An empty/missing dir is the EMPTY
     SET — the declared faces stay absent (missing-dir = empty-set);
-    v0.0.13 (Run Project Grouping, Task 2): a run's project is DERIVED
+    a run's project is DERIVED
     at query time — the run_profile_bind → bound-declaration
     meta.project join (get_run_project, the ONE law; nothing stored per
     run); the list row carries it as an OPTIONAL key (the absence law),
     ``?project=`` filters the window, and GET /api/v1/projects lists
     the distinct sorted project names of the bound runs;
-  * the tasks face — argus/tasks.py pure-fact projection (fact-gated, NOT cut);
+  * the tasks face — argus/tasks.py pure-fact projection (fact-gated);
   * the stats pure-event-derived face — totals/duration/window/synthetic_datasets/
     tool_calls_total/by_tool/worker_perf/trends/tokens/missing.
 
 The KEEP-four (query.py single-source law): _json_native / _declared_graph /
 _profile_meta / _reserved_groups — verbatim. Contract anchor:
-contracts/semantic-pipeline.md §23 (FROZEN — only the implementation moves).
+contracts/semantic-pipeline.md (FROZEN — only the implementation moves).
 """
 import base64
 import bisect
@@ -50,7 +47,7 @@ __all__ = ["instance_info", "list_runs_page", "list_projects", "run_detail",
            "run_events_page", "stats_view", "get_run_project",
            "RUN_EXISTS_SQL", "SYNTHETIC_DATASET_PREFIX"]
 
-#: v0.0.4 T3 (design §4): a dataset id with this prefix is SYNTHETIC
+#: a dataset id with this prefix is SYNTHETIC
 #: (demo-generator output, imported through the real door). Detection is a
 #: dataset-id probe — the id shape alone, no table, no flags. The probe
 #: grammar is ANCHORED — ^demo: on the dataset id, NEVER a substring test.
@@ -61,21 +58,14 @@ _SYNTHETIC_ID_RE = re.compile("^" + re.escape(SYNTHETIC_DATASET_PREFIX))
 #: openapi + tests reference this constant by name, never a copy).
 TOKEN_COST_ABSENT_REASON = "Source provided no token or cost data."
 
-#: R-M / ADR-0004: what GET /api/v1/instance honestly reports.
+#: what GET /api/v1/instance honestly reports.
 #: CONTRACT_VERSION names the CONTRACT SERVED (capabilities negotiation
 #: key); InstanceInfo.version is the PRODUCT RELEASE label.
 CONTRACT_VERSION = "0.0.3"
-#: 12/20 release-label bump to v0.0.18 (Roy approved): the mark-stage blade
-#: (stage-declaration verb + clean three-verb marking taxonomy: mark-stage /
-#: mark-gate / mark-iteration) and the inner-profile client-wiring blade (a
-#: sub-flow worker forges an inner profile -> nested DAG) ride this label.
-#: Prior provenance: 12/19 v0.0.17 — marker-reliability blade (pre-import
-#: evidence replay + retroactive-mark law); 12/18 v0.0.16 — runtime wire face
-#: matched the v0.0.16 tag.
 RELEASE_VERSION = "0.0.18"
 
-#: storage-policy §5 projection table (verbatim rows; off-table values ->
-#: 'unknown' — never 'done', iron law 1).
+#: storage-policy projection table (verbatim rows; off-table values ->
+#: 'unknown' — never 'done').
 STATUS_MAP = {"done": "done", "failed": "failed", "interrupted": "failed",
               "timed_out": "failed", "running": "running", "unknown": "unknown"}
 
@@ -83,8 +73,8 @@ RUN_EXISTS_SQL = "SELECT 1 FROM canonical WHERE run_id = ? LIMIT 1"
 
 
 def run_exists(store: Store, run_id: str) -> bool:
-    # v0.0.3.2 T1: this bypassing read was the last unlocked connection use
-    # outside storage.py — same shared conn, same rule: take the store lock.
+    # this read touches the shared store connection outside storage.py —
+    # same shared conn, same rule: take the store lock.
     with store._lock:
         row = store._con.execute(RUN_EXISTS_SQL, (run_id,)).fetchone()
     return row is not None
@@ -94,9 +84,8 @@ def run_exists(store: Store, run_id: str) -> bool:
 
 def instance_info(store: Store) -> dict:
     """GET /api/v1/instance — registry 'test connection' answer (InstanceInfo).
-    dataset_ids come from the Raw Store; the full scan is the known v0.0.3
-    simplification (a DISTINCT query belongs to a storage.py blade later —
-    this task adds no store methods)."""
+    dataset_ids come from the Raw Store; the full scan is a known
+    simplification (a DISTINCT query belongs in storage.py)."""
     datasets = sorted({raw["dataset_id"] for raw in store.iter_raw()})
     return {
         "name": "Argus",
@@ -126,7 +115,7 @@ def _run_events(store: Store, run_id: str) -> list[dict]:
 
 def _worker_groups(events: list[dict]) -> list[tuple[str, list[dict]]]:
     """Group by trace.worker_id; the root group (worker_id absent, or equal
-    to the run's own id) leads, workers follow by first event seq (R-L)."""
+    to the run's own id) leads, workers follow by first event seq."""
     groups: dict[str, list[dict]] = {}
     for ev in events:
         wid = ev["trace"].get("worker_id") or events[0]["trace"]["run_id"]
@@ -138,7 +127,7 @@ def _worker_groups(events: list[dict]) -> list[tuple[str, list[dict]]]:
 
 
 def _project_status(payload_status) -> str:
-    """Last-resort mapping (F4 pin): CanonicalEvent.from_dict enforces the
+    """Last-resort mapping: CanonicalEvent.from_dict enforces the
     closed vocabulary upstream, so off-table values only arrive via bypassing
     callers — they map to 'unknown', never 'done'."""
     return STATUS_MAP.get(payload_status, "unknown")
@@ -183,9 +172,8 @@ def _tool_rows(evs: list[dict]) -> tuple[list[dict], int]:
 
 def _facts(store: Store, run_id: str) -> dict:
     """The single per-run computation both projections read from — the
-    pure-fact face after the 12/12 full-cut: events/title/started/stages/status. The
-    interpretation-record face (methodology/recognition/dev_activity) is
-    CUT — no identification rides the wire anymore. `title` rides the
+    pure-fact face: events/title/started/stages/status; no
+    identification rides the wire. `title` rides the
     runtime's own when it emits one, else the bound profile's DECLARED
     display_name (the _declared_project join discipline — declared
     prose, never fabricated)."""
@@ -193,7 +181,6 @@ def _facts(store: Store, run_id: str) -> dict:
     started_ev = next((e for e in events if e["kind"] == "run_started"), None)
     title = started_ev["payload"].get("title") if started_ev else None
     if title is None:
-        # Roy 12/15 dashboard-confusion knife (#1 "runs all untitled"):
         # the runtime may emit NO session title (hermes one-shots don't)
         # -> fall back to the bound profile's DECLARED display_name —
         # the same run_profile_bind -> declaration join get_run_project
@@ -232,8 +219,7 @@ def _facts(store: Store, run_id: str) -> dict:
             "status": status,
             "tools_total": tools_total,
         }
-        # v0.0.12 explicit-run-lifecycle (Task 5, additive OPTIONAL
-        # keys): the worker's OWN inner-profile face — the MIRROR of the
+        # the worker's OWN inner-profile face — a MIRROR of the
         # run-level profile face in run_detail (same keys, same gating,
         # same absence law): pid = the worker's bound inner profile
         # (store.inner_profile_for — the worker_profile_bind fact,
@@ -243,7 +229,7 @@ def _facts(store: Store, run_id: str) -> dict:
         # unresolved; inner_meta rides only the DECLARED structure
         # (profile_meta + steps — the run-level face's SAME shape, so
         # the frontend projector renders it unchanged). UNBOUND -> both
-        # keys stay absent (None==NOT-DECLARED — the iron law: the
+        # keys stay absent (None==NOT-DECLARED — the
         # source never said, never fabricate). The phase<->worker
         # mapping is NOT derived here (query-time law: the frontend
         # projector derives it from events; nothing stored, nothing
@@ -263,8 +249,8 @@ def _facts(store: Store, run_id: str) -> dict:
                 inner.setdefault("steps", {})["reserved_groups"] = wreserved
             if inner:
                 worker["inner_meta"] = inner
-            # The worker's OWN observation face (2026-12-17 live-test
-            # fix): the inner declaration x the WORKER's events x the
+            # The worker's OWN observation face: the inner
+            # declaration x the WORKER's events x the
             # WORKER's stored decl rows — the SAME derive_phases +
             # mark_done engine as the run-level face, scoped to the
             # worker stream. ABSENT when the inner declaration carries
@@ -287,7 +273,7 @@ def _facts(store: Store, run_id: str) -> dict:
                 if iphases is not None:
                     worker["inner_phases"] = iphases
         stages.append({
-            "name": "main" if is_main else "",   # R-L known simplification
+            "name": "main" if is_main else "",   # known simplification
             "kind": "other",                     # classify stays plugin-side
             "status": status,
             "started": evs[0]["occurred_at"],
@@ -310,11 +296,11 @@ def _facts(store: Store, run_id: str) -> dict:
 
 def _declared_project(pid: str | None) -> str | None:
     """Resolve a bound profile id against the on-disk declarations and
-    return its DECLARED project (the meta slot — the source of truth,
-    v0.0.13 Run Project Grouping Task 1). None == unbound / no matching
+    return its DECLARED project (the meta slot — the source of truth).
+    None == unbound / no matching
     declaration / declaration without the project slot (the absence law:
     nothing is fabricated). "" is unreachable here: the profile door
-    refuses empty prose (Task 1 review note) — stored declarations only
+    refuses empty prose — stored declarations only
     ever carry a non-empty project or none at all."""
     if pid is None:
         return None
@@ -336,8 +322,7 @@ def _declared_display_name(pid: str | None) -> str | None:
 
 def get_run_project(store: Store, run_id: str) -> str | None:
     """Derive a run's project: ``run_profile_bind`` → the bound
-    profile's declared ``meta.project`` (v0.0.13 Run Project Grouping,
-    Task 2). The project lives in the profile meta (the declaration
+    profile's declared ``meta.project``. The project lives in the profile meta (the declaration
     door is the single source of truth); a run DERIVES its project by
     joining its binding to the on-disk declaration — nothing is stored
     per run, nothing is copied at ingest. Unbound run, binding with no
@@ -350,9 +335,8 @@ def get_run_project(store: Store, run_id: str) -> str | None:
 
 
 def _summary_row(store: Store, run_id: str, f: dict | None = None) -> dict:
-    """List-row projection — the fact face after the full-cut (no methodology, no
-    dev_activity: the interpretation-record face is CUT). runtime field
-    per contract amendment 2026-12-01 (Roy): the run's source runtime
+    """List-row projection — the fact face (no identification faces
+    ride it). runtime field: the run's source runtime
     id(s) from _runtime_of(f) — a single id when every event shares one
     runtime, else the DETERMINISTIC ORDER ','.join(sorted(ids)) (set
     iteration order is never exposed), else None (defensive: zero-event
@@ -377,7 +361,6 @@ def _summary_row(store: Store, run_id: str, f: dict | None = None) -> dict:
     dur = _run_duration_ms(f)
     if dur is not None:
         row["duration_ms"] = dur
-    # v0.0.12 (run-carries-a-profile, Task 4, additive OPTIONAL key):
     # the run's OWN bound profile id (store.profile_bound_for — the
     # run_profile_bind fact). The list spine is bound_run_ids() — every
     # listed run carries a binding, so the key rides; the None guard is
@@ -386,7 +369,6 @@ def _summary_row(store: Store, run_id: str, f: dict | None = None) -> dict:
     pid = store.profile_bound_for(run_id)
     if pid is not None:
         row["profile_id"] = pid
-        # v0.0.13 (Run Project Grouping, Task 2, additive OPTIONAL key):
         # the run's DERIVED project — the bound declaration's
         # meta.project (get_run_project is the ONE derivation; resolved
         # here from the SAME binding read, so profile_id and project on
@@ -407,7 +389,7 @@ def _runtime_of(f: dict) -> set[str]:
 def _run_duration_validity(f: dict) -> tuple[str, int | None]:
     """(state, ms) of THE run-duration law for one facts dict — the
     classification face the stats duration facet reads for invalid
-    accounting (v0.0.8 V1, design §7.1). Same endpoints as
+    accounting. Same endpoints as
     _run_duration_ms: run start -> the MAIN stage's terminal
     run_status ts. THIS is the single home of the main-stage name check
     (pin: tests/test_v008_r3b_duration.py::test_one_law_single_call_site
@@ -418,9 +400,7 @@ def _run_duration_validity(f: dict) -> tuple[str, int | None]:
 
 
 def _run_duration_ms(f: dict) -> int | None:
-    """THE ONE RUN-DURATION LAW (v0.0.8 R3b, owner ruling B, ledger 12/05;
-    validity classification folded in by V1, design §7.1, 12/05 owner
-    review §1): run start -> the MAIN stage's terminal run_status ts, in
+    """THE ONE RUN-DURATION LAW: run start -> the MAIN stage's terminal run_status ts, in
     whole ms. started == _facts["started"] (run_started ts, else first
     event); ended == the main group's last TERMINAL run_status event ts —
     the same value the detail face projects as stages[main].ended
@@ -441,10 +421,9 @@ def list_runs_page(store: Store, *, runtime: str | None = None,
                    status: str | None = None,
                    project: str | None = None,
                    limit: int = 25, cursor: dict | None = None) -> dict:
-    """GET /api/v1/runs — deterministic keyset pagination (v0.0.3.1 audit A;
-    the spine order is MIN(occurred_at), run_id tiebreak).
+    """GET /api/v1/runs — deterministic keyset pagination
+    (the spine order is MIN(occurred_at), run_id tiebreak).
 
-    v0.0.12 (run-carries-a-profile, Task 4) full-mask (Roy 12/13 "full-mask"):
     the spine is ``store.bound_run_ids()`` — the list shows ONLY bound
     runs; an unbound run is fully hidden (its events stay in storage —
     a direct run-detail URL renders a sane empty state, never a fake
@@ -452,21 +431,18 @@ def list_runs_page(store: Store, *, runtime: str | None = None,
     order as run_ids() (the canonical inner-join supplies the key), so
     every downstream law below is unchanged.
 
-    v0.0.13 (Run Project Grouping, Task 2, additive OPTIONAL filter):
     ``project`` filters the window by the run's DERIVED project (the
     run_profile_bind → declared meta.project join — ``get_run_project``
     is the ONE derivation; a value no run in the window carries answers
     an empty page, never an error, never a fallthrough). The filter runs
-    WITHIN the window exactly like runtime/status (R-CURSOR-1 shape).
+    WITHIN the window exactly like runtime/status.
 
-    R-CURSOR-1: the window is taken over the FULL ordered keyed run list
+    the window is taken over the FULL ordered keyed run list
     FIRST — key = (run_first_ts, run_id), the bound-spine order — then
     the filters run WITHIN the window, and next_cursor is the LAST KEYED
-    entry of the window (not the last returned item). 12/12 full-cut: the
-    methodology filter is CUT (the interpretation-record face is gone —
-    no identification rides the wire).
+    entry of the window (not the last returned item).
     cursor: None (first page) or a decode_cursor() dict — 'keyset' mode
-    windows by key > cursor; 'offset' mode is the DEPRECATED v0.0.3 wire
+    windows by key > cursor; 'offset' mode is the DEPRECATED legacy wire
     form and windows from an offset into the keyed list (compat kept).
     """
     keys = store.bound_run_ids()
@@ -497,7 +473,7 @@ def list_runs_page(store: Store, *, runtime: str | None = None,
 
 def list_projects(store: Store) -> dict:
     """GET /api/v1/projects — the distinct project names of the BOUND
-    runs (v0.0.13 Run Project Grouping, Task 2; the UI dropdown's data
+    runs (the UI dropdown's data
     source). One derivation law: every bound run's project comes through
     ``get_run_project`` (run_profile_bind → declared meta.project) —
     None contributes nothing (a no-project profile and a ghost binding
@@ -513,7 +489,7 @@ def list_projects(store: Store) -> dict:
 
 
 def encode_cursor(first_occurred_at: str, run_id: str) -> str:
-    """Keyset cursor (v0.0.3.1 audit A): b64 of 'k:<iso>!<run_id>' — the
+    """Keyset cursor: b64 of 'k:<iso>!<run_id>' — the
     run's ordering key itself, so concurrent inserts can never shift the
     frontier the way an offset could. Opaque on the wire (contract: cursor
     strings are opaque, so this format change is contract-free)."""
@@ -529,7 +505,7 @@ def decode_cursor(cursor: str) -> dict:
     'k:<iso>!<run_id>' -> {"mode": "keyset", "first_occurred_at": ...,
                            "run_id": ...}          (current format)
     'o:<int>'          -> {"mode": "offset", "offset": <int>}
-        DEPRECATED: the v0.0.3 offset form, accepted for in-flight clients
+        DEPRECATED: the legacy offset form, accepted for in-flight clients
         and mapped onto the same keyed spine.
     """
     if not isinstance(cursor, str) or not cursor.startswith("b64:"):
@@ -547,7 +523,7 @@ def decode_cursor(cursor: str) -> dict:
 
 
 # ------------------------------------------------- declared profile carrier --
-#: 12/12 full-cut: the registry is CUT — the DECLARED profiles live as TOML
+#: the DECLARED profiles live as TOML
 #: files under $ARGUS_DATA/profiles (the profile_files carrier). The read
 #: face loads the valid ones per request; an invalid file is skipped
 #: honestly (a broken declaration never 500s the read face); a missing/
@@ -573,9 +549,9 @@ def _declared_profiles() -> list:
 
 def _declared_profile():
     """The FIRST valid declared profile by id — the deterministic
-    declaration-order projection (Roy 12/11 §23-A3 order law).
+    declaration-order projection.
 
-    v0.0.12 (run-carries-a-profile, Task 4): NO LONGER the wire binding —
+    NOT the wire binding —
     ``run_detail`` resolves the run's OWN bound profile
     (``Store.profile_bound_for``) against ``_declared_profiles()``. This
     projection remains as the declared-order helper (the structural-law
@@ -586,7 +562,7 @@ def _declared_profile():
 
 
 def _json_native(value):
-    """§12 tuple law (the wire is JSON/list, never Python tuples):
+    """Tuple law (the wire is JSON/list, never Python tuples):
     freeze()d profile rows are tuples of MappingProxyType — projected to
     plain lists/dicts at THIS single conversion site (recursively;
     unfrozen rows are handled defensively so the face is JSON-native
@@ -599,13 +575,13 @@ def _json_native(value):
 
 
 def _declared_graph(prof) -> dict | None:
-    """E3 `steps.graph`: project the DECLARED workflow graph onto the
+    """`steps.graph`: project the DECLARED workflow graph onto the
     observation face — the nodes/edges rows verbatim, JSON-native.
-    None == NOT DECLARED (no profile, no workflow block, or empty slots
-    — the built-in v1 pair) -> the key stays ABSENT (dark law).
+    None == NOT DECLARED (no profile, no workflow block, or empty slots)
+    -> the key stays ABSENT (dark law).
     Slot-level absence law: a slot that is not declared stays a key
-    ABSENT from the graph (never rendered empty); edges imply nodes (L1
-    at the register door), so a declared graph always carries `nodes` —
+    ABSENT from the graph (never rendered empty); edges imply nodes at
+    the register door, so a declared graph always carries `nodes` —
     the schema's required face."""
     wf = prof.workflow if prof is not None else None
     if wf is None or not (wf.nodes or wf.edges):
@@ -619,12 +595,11 @@ def _declared_graph(prof) -> dict | None:
 
 
 def _profile_meta(prof) -> dict:
-    """E3 `profile_meta`: the MINIMAL UI-projection set (K5) — the
-    profile id + the declared display prose ONLY (display_name: the v1
-    slot; description: the v2 slot). Absent slots stay ABSENT (never
+    """`profile_meta`: the MINIMAL UI-projection set — the
+    profile id + the declared display prose ONLY. Absent slots stay ABSENT (never
     rendered empty/none — the absence law). NO stability / fingerprint /
-    recognition / promotion data ever rides this face (Roy 12/12: the
-    identity plane is phased out — K1 cut; the wire gates on nothing)."""
+    recognition / promotion data ever rides this face — the wire gates
+    on nothing."""
     meta = prof.meta
     out = {"id": meta.id}
     if meta.display_name is not None:
@@ -635,11 +610,11 @@ def _profile_meta(prof) -> dict:
 
 
 def _reserved_groups(prof) -> list | None:
-    """K5 §4c `steps.reserved_groups`: the profile's DECLARED reserved
+    """`steps.reserved_groups`: the profile's DECLARED reserved
     descriptor group labels — the frontend literal groups moved to the
     profile side; the wire adds the group-name list field. None == NOT
     DECLARED (no profile / no meta / empty slot) -> the key stays ABSENT
-    (the absence law — after the 12/12 full-cut there is no runtime mirror)."""
+    (the absence law — there is no runtime mirror)."""
     meta = prof.meta if prof is not None else None
     if meta is None or not meta.reserved_groups:
         return None
@@ -647,23 +622,21 @@ def _reserved_groups(prof) -> list | None:
 
 
 def run_detail(store: Store, run_id: str) -> dict:
-    """GET /api/v1/runs/{run_id} — RunDetail == openapi shape (R-L);
+    """GET /api/v1/runs/{run_id} — RunDetail == openapi shape;
     stages expose the public fields only (the internal _runtime tag is
-    filtered). The new-direction wire after the 12/12 full-cut: run facts (title/started/
+    filtered). The wire: run facts (title/started/
     stages/status) + the tasks projection (argus/tasks.py, fact-gated) +
     the DECLARED profile faces (profile_meta + steps.graph +
-    steps.reserved_groups + steps.phases — the observation-face blade,
-    Task 5: the query-time matcher's face, riding ONLY when the bound
+    steps.reserved_groups + steps.phases — the query-time matcher's
+    face, riding ONLY when the bound
     profile declares artifacts rows with a path; else ABSENT — the
-    absence law) of the run's OWN BOUND profile — v0.0.12
-    (run-carries-a-profile, Task 4): the binding is per-run
+    absence law) of the run's OWN BOUND profile: the binding is per-run
     (store.profile_bound_for), the bound id resolved against the
-    on-disk TOML declarations; NO global fallback. The
-    methodology/recognition/verification/sdd_evidence/artifacts/
-    relations/rework faces are CUT — absent keys, never null/empty
+    on-disk TOML declarations; NO global fallback. Faces that are not
+    declared stay absent keys, never null/empty
     degradation (the absence law). An UNBOUND run: pid None -> the
     declared faces AND profile_id stay absent (a sane empty state for
-    a direct URL — never a crash, never a fake profile; iron law)."""
+    a direct URL — never a crash, never a fake profile)."""
     f = _facts(store, run_id)
     detail = {
         "run_id": run_id,
@@ -672,32 +645,30 @@ def run_detail(store: Store, run_id: str) -> dict:
         "stages": [{k: v for k, v in s.items() if not k.startswith("_")}
                    for s in f["stages"]],
     }
-    # v0.0.9 H1 family: the read-time TASK projection — pure over the
-    # SAME f["events"] list; gated by FACTS, not methodology (tasks.py
-    # survived the full-cut: it is a pure fact derivation).
+    # the read-time TASK projection — pure over the
+    # SAME f["events"] list; gated by FACTS (tasks.py
+    # is a pure fact derivation).
     tasks_view = _tasks.derive_tasks(f["events"])
     if tasks_view is not None:
         detail["tasks"] = tasks_view
-    # v0.0.19 (worker/run artifacts, Task 5, additive OPTIONAL key —
+    # additive OPTIONAL key —
     # the absence law): the MAIN agent's derived artifact count — the
     # canonical events WITHOUT trace.worker_id (the evidence law: a
     # worker's files never count toward the run-level entry). PRESENT
     # IFF > 0 — never 0, never null (the run-level "Artifacts"
     # affordance renders ONLY on a present count). NOT profile-gated:
-    # the face is observation-based (Task 4's side tables are the
-    # fact), the bound profile is irrelevant.
+    # the face is observation-based, the bound profile is irrelevant.
     main_files = derive_artifacts(store, run_id, None)["files"]
     if main_files:
         detail["artifact_count"] = len(main_files)
-    # The DECLARED faces — the run's OWN bound profile (v0.0.12
-    # run-carries-a-profile, Task 4): the binding is a per-run fact
+    # The DECLARED faces — the run's OWN bound profile: the binding is a per-run fact
     # (the run_profile_bind row the ingest door recorded); the bound id
     # resolves against the on-disk declarations. Each key still gates on
     # its own declaration (the absence law): UNBOUND (pid None) -> every
     # declared face stays absent (None==NOT-DECLARED — the sane empty
     # state); bound but UNRESOLVED (no matching declaration) -> the
     # binding fact rides as profile_id, the faces stay absent (nothing
-    # is fabricated — the iron law).
+    # is fabricated).
     pid = store.profile_bound_for(run_id)
     prof = None
     if pid is not None:
@@ -711,13 +682,13 @@ def run_detail(store: Store, run_id: str) -> dict:
     reserved = _reserved_groups(prof)
     if reserved is not None:
         detail.setdefault("steps", {})["reserved_groups"] = reserved
-    # observation-face blade (Task 5, owner-signed): the `steps.phases`
+    # the `steps.phases`
     # face — the query-time matcher (derive_phases) over the bound
     # declaration's artifacts rows (the verbatim `path` bindings) x the
     # run's STORED artifact declarations (artifact_decls_for_run — no
     # ORDER BY; the matcher sorts by seq) x the run's canonical events.
     # The matcher OWNS the absence law (None iff NO artifact row carries
-    # a non-empty path — Review Focus 4): the key rides ONLY when the
+    # a non-empty path): the key rides ONLY when the
     # bound profile DECLARES artifacts with a path, else it stays
     # ABSENT (never an all-unobserved carrier). Zero stored decl rows
     # is NOT absence: the face rides with every node `unobserved` (the
@@ -733,7 +704,7 @@ def run_detail(store: Store, run_id: str) -> dict:
             decls,
             f["events"])
         if phases is not None:
-            # The done_when overlay (check-evidence-progress Task 4):
+            # The done_when overlay:
             # a node rides status "done" iff EVERY ref of its
             # DECLARED done_when is satisfied by the run's OWN
             # evidence — stored decl rows (artifact legs, verbatim
@@ -748,7 +719,7 @@ def run_detail(store: Store, run_id: str) -> dict:
                                wf.artifacts if wf is not None else (),
                                decls, f["events"])
             detail.setdefault("steps", {})["phases"] = phases
-        # The live chip carrier (2026-12-17 live-test fix): the
+        # The live chip carrier: the
         # phase<->worker facts from WORKER-STATED markers — the same
         # done_when resolution the overlay uses (a marker naming a node
         # id directly, or a check id a node's done_when references).
@@ -758,7 +729,7 @@ def run_detail(store: Store, run_id: str) -> dict:
         facts = worker_phase_facts(f["events"],
                                    wf.nodes if wf is not None else ())
         if facts is not None:
-            # v0.0.19 (worker/run artifacts, Task 5, additive OPTIONAL
+            # additive OPTIONAL
             # per-row key — the absence law): each chip row carries the
             # worker's derived artifact count, PRESENT IFF > 0 (never
             # 0, never null — the frontend renders the "Artifacts ->"
@@ -771,7 +742,7 @@ def run_detail(store: Store, run_id: str) -> dict:
                 if n:
                     row["artifact_count"] = n
             detail["phase_workers"] = facts
-        # The fix-loop face (2026-12-17, Roy's decision): per-node rework
+        # The fix-loop face: per-node rework
         # counts from the iteration_marker events — a check the client is
         # iterating toward (mark-iteration <check-id>) resolves to the
         # node that GATES on it (the earliest declared gate). The frontend
@@ -798,16 +769,16 @@ def _parse_ts(value: str) -> datetime:
     """ISO-8601 occurred_at -> aware datetime for ORDERED comparison.
     Lexicographic string order is NOT timestamp order across offsets.
 
-    DURATION/TIME VALIDITY LAW (v0.0.8 V1, design §7.1 — the law's ONE
+    DURATION/TIME VALIDITY LAW (the law's ONE
     documented home; every time consumer in this module reads through
     HERE):
       * a NAIVE stamp is UTC at read time (tzinfo absent == +00:00).
-        This dissolves the F-T2-R12 observation: naive/aware mixes and
+        Naive/aware mixes and
         mixed offsets never raise on ORDERED comparison — the returned
         datetimes are always aware, so every ordering (min/max, bucket
         membership, until-walk) uses the SAME normalization.
       * the law is READ-TIME ONLY: stored raw/canonical events are never
-        rewritten (ADR-0001); the fix lives in the derivation path, so
+        rewritten; the fix lives in the derivation path, so
         every face of one corpus agrees without touching the planes.
       * duration validity classification (valid ⇔ both endpoints parse
         AND delta_ms >= 0; delta < 0 == INVALID clock skew; missing /
@@ -829,10 +800,7 @@ DURATION_VALID, DURATION_INVALID, DURATION_UNMEASURED = (
 
 
 def _duration_state(start, end) -> tuple[str, int | None]:
-    """THE DURATION-VALIDITY CLASSIFICATION (v0.0.8 V1, design §7.1;
-    owner review 12/05 §1 unblocks the negative-span guard registered
-    by the R3b review as a v-next candidate — fixing it now is
-    authorized by instruction, not drift).
+    """THE DURATION-VALIDITY CLASSIFICATION.
 
     (state, ms) for the span start -> end, endpoints as stored:
       * VALID        — both endpoints present AND parse AND delta_ms >= 0
@@ -862,17 +830,17 @@ def _duration_state(start, end) -> tuple[str, int | None]:
 
 
 
-# ------------------------------------------------- v0.0.8 T2 deep-aggregates
+# ------------------------------------------------- deep-aggregates
 #
-# All SIX new faces are PURE read-time derivations over the SAME per-run
-# facts the v0.0.7.1 stats loop already walks (R-B iron law: zero storage
-# writes, zero new get_raw — the v0071 spy test pins the one-sweep shape).
-# Cross-runtime comparison is deliberately NOT done (plan T2 Interfaces).
+# All faces are PURE read-time derivations over the SAME per-run
+# facts the stats loop already walks (zero storage
+# writes, zero new get_raw — a single sweep).
+# Cross-runtime comparison is deliberately NOT done.
 
 def _p50_nearest_rank(durations: list[int]) -> int | None:
-    """The pinned p50 of v0.0.4 duration: NEAREST-RANK over the SORTED
+    """The pinned p50: NEAREST-RANK over the SORTED
     values, 1-based rank ceil(0.5*n) -> index (n-1)//2 — the lower middle
-    on even n, never interpolated (Review Focus 4: one law, every face)."""
+    on even n, never interpolated (one law, every face)."""
     if not durations:
         return None
     return sorted(durations)[(len(durations) - 1) // 2]
@@ -905,7 +873,7 @@ def _tool_perf_rows(events: list[dict]) -> list[dict]:
                     row = open_rows[0]
                     row["_answered"] = True
                     row["ok"] = bool(ev["payload"].get("ok", False))
-                    # v0.0.8 V1 (design §7.1): the SHARED classification —
+                    # the SHARED classification —
                     # an unparseable clock OR a negative span (result
                     # stamped BEFORE the call — clock skew) leaves dur_ms
                     # None: no measurement, never a negative number and
@@ -921,8 +889,7 @@ def _tool_perf_rows(events: list[dict]) -> list[dict]:
 
 
 def _usage_fact(events: list[dict]) -> tuple[str, dict] | None:
-    """THE TWIN SELECTION LAW (v0.0.8 T1 landed interface + F-T1-R2 carry,
-    binding for stats): a run can carry TWO run_status facts — the live
+    """THE TWIN SELECTION LAW (binding for stats): a run can carry TWO run_status facts — the live
     arm pushes NO usage, the import/reconcile arm backfills it, and first-
     arrival-wins can land either one first (probe C: seq 2 with usage +
     seq 500 without; probe A: import-first keeps a stale present value).
@@ -937,8 +904,7 @@ def _usage_fact(events: list[dict]) -> tuple[str, dict] | None:
         erases an earlier usage-bearing fact, and no run ever contributes
         usage twice (n_runs_with_usage counts RUNS, not facts).
       * absent != stale: an import-first stale present value counts as
-        PRESENT (the honesty duty is the v0.0.8 CHANGELOG declaration —
-        T6 carries it; stats never re-litigates it).
+        PRESENT — stats never re-litigates the declared value.
     Returns (occurred_at, usage) for that fact, or None == no usage
     anywhere in the run (tokens stay missing, never 0)."""
     best: tuple[str, dict] | None = None
@@ -981,13 +947,9 @@ def _sum_in(entries: list[tuple[datetime, int]], lo: datetime,
 
 
 # --------------------------------------------------------------------- stats
-#: the pure-event-derived face after the 12/12 full-cut: the identification & derivation faces
-#: (by_methodology, verification, rework_count, avg_step_duration_ms,
-#: failure_facets, bottleneck) are CUT — their sources (interpretation
-#: records, steps derivation, rework, verifications) no longer exist.
-#: Cost: one pass of per-run facts + the raw dataset probe (same scan
-#: /instance makes). PURE READ PROJECTION riding the locked Store faces
-#: only — no new tables, no storage.py edit.
+#: the pure-event-derived face: one pass of per-run facts + the raw dataset
+#: probe (the same scan /instance makes). PURE READ PROJECTION riding the
+#: locked Store faces only — no new tables, no storage.py edit.
 
 def stats_view(store: Store) -> dict:
     """The whole-corpus snapshot behind GET /api/v1/stats — one pass of
@@ -1020,7 +982,7 @@ def stats_view(store: Store) -> dict:
         if dur is not None:
             durations_ms.append(dur)
         elif _run_duration_validity(f)[0] == DURATION_INVALID:
-            duration_invalid_n += 1           # present-but-broken (V1 law)
+            duration_invalid_n += 1           # present-but-broken
         # trends cohorts (runs bucket by START; the ledgers keep the
         # identity sum(runs_n) + unbucketed_runs == totals.runs verifiable)
         if f["started"]:
@@ -1115,8 +1077,8 @@ def stats_view(store: Store) -> dict:
     durations_ms.sort()
     n = len(durations_ms)
     runs = len(store.run_ids())
-    # ---- v0.0.8 T2 face assembly (every derived sequence EXPLICITLY
-    # sorted — Review Focus: two PYTHONHASHSEED runs produce byte-equal
+    # ---- face assembly (every derived sequence EXPLICITLY
+    # sorted — two PYTHONHASHSEED runs produce byte-equal
     # JSON; no set-iteration order is ever exposed).
     by_tool = [{"name": name, "calls": acc["calls"], "ok_n": acc["ok_n"],
                 "fail_n": acc["fail_n"],
@@ -1128,10 +1090,10 @@ def stats_view(store: Store) -> dict:
                     if acc["durs"] else None}
                    for fold, acc in sorted(worker_agg.items())]
     # trends: read-time bucketing of the window the `window` face
-    # already states (<= 7 days = hour, > 7 days = day; plan Task 2 —
+    # already states (<= 7 days = hour, > 7 days = day —
     # the span law, never the wall-clock now).
     trends = {"granularity": "hour", "buckets": []}
-    # F-T2-R1 (v0.0.8 T2 fix round): the trends RANGE seeds from the
+    # the trends RANGE seeds from the
     # PARSED extremes of the event clock — min/max over event_times —
     # NEVER from _parse_ts(since): the `window` face's `since` is the
     # lexicographic MIN of the raw SQL strings, and with contract-legal
@@ -1162,15 +1124,14 @@ def stats_view(store: Store) -> dict:
         while cursor <= last:
             nxt = cursor + step
             bucket = {"ts": cursor.isoformat()}
-            # v0.0.8 V-T (design §7.5a, OWNER RULING — "how can it be a
-            # Trend if it's not connected"): the carrier-less gate RETIRES for the COUNT
+            # the carrier-less gate RETIRES for the COUNT
             # columns. The window is the WHOLE-corpus cohort and the
             # identity sum(runs_n) == totals.runs already holds, so an
             # event-less bucket is a TRUE ZERO — this corpus genuinely
             # started nothing in this window, not an invented number.
             # (Datasource-scope honesty rides the header's datasource
             # identity, not the buckets.) The TOKEN columns keep the
-            # T1 law verbatim: NO usage fact == null (truly not observed) — the
+            # usage law verbatim: NO usage fact == null (truly not observed) — the
             # absent != 0 doctrine is carried by the frontend's dashed bridge
             # (visual continuity, NOT data continuity).
             bucket.update({
@@ -1184,19 +1145,19 @@ def stats_view(store: Store) -> dict:
             cursor = nxt
         trends = {"granularity": granularity, "buckets": buckets}
     if unbucketed_runs:
-        # I-3 ledger (ABSENT == NOT ASSERTED, the R3b/V1 wire
-        # discipline): present only when >0 so the identity
+        # ABSENT == NOT ASSERTED wire
+        # discipline: present only when >0 so the identity
         # sum(runs_n) + unbucketed_runs == totals.runs closes on
         # store-door corpora; every normal corpus ships no key at all.
         trends["unbucketed_runs"] = unbucketed_runs
     if unbucketed_failed_n:
-        # V4a VT-N-2 ledger — the symmetric FAILED half (same absent ==
+        # the symmetric FAILED half (same absent ==
         # not-asserted discipline): the identity
         # sum(failed_n) + unbucketed_failed_n == totals.by_status.failed
         # closes on corpora carrying a failed run with an unplaceable
         # START; a healthy corpus ships no key at all.
         trends["unbucketed_failed_n"] = unbucketed_failed_n
-    # tokens: the T1 usage facts via the twin selection law (_usage_fact
+    # tokens: the usage facts via the twin selection law (_usage_fact
     # — one contribution per run, double-counted twins impossible).
     token_totals = [usage_sums[k] for k in ("input", "output", "cache_read",
                                             "cache_write", "reasoning")
@@ -1213,7 +1174,7 @@ def stats_view(store: Store) -> dict:
               "cost_actual": usage_sums.get("cost_actual"),
               "n_runs_with_usage": n_runs_with_usage,
               "missing_n": runs - n_runs_with_usage}
-    # v0.0.8 V1 (design §7.1): the duration facet — avg/p50/count keep
+    # the duration facet — avg/p50/count keep
     # their EXACT meaning (count == VALID measurements only). invalid_n
     # is the single additive OPTIONAL key: present iff > 0 runs carried
     # EXISTING-but-BROKEN endpoints (negative span / unparseable stamp —
@@ -1221,7 +1182,7 @@ def stats_view(store: Store) -> dict:
     # runs - count, unchanged): a broken measurement is missing from the
     # aggregate AND separately honest about WHY it is missing. Absent
     # key == zero observed invalid runs (absence == not asserted, the
-    # R3b duration_ms wire discipline).
+    # duration_ms wire discipline).
     duration_facet = {"avg_ms": (sum(durations_ms) / n) if n else None,
                       "p50_ms": durations_ms[(n - 1) // 2] if n else None,
                       "count": n}
@@ -1231,7 +1192,7 @@ def stats_view(store: Store) -> dict:
         "totals": {"runs": runs, "by_status": by_status},
         "duration": duration_facet,
         "window": {"since": since, "until": until},
-        # honest synthetic probe (design §4): dataset ids in the raw store
+        # honest synthetic probe: dataset ids in the raw store
         # carrying the `demo:` prefix — listed iff present, never faked.
         "synthetic_datasets": sorted(
             {str(raw["dataset_id"]) for raw in store.iter_raw()

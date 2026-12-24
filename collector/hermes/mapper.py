@@ -14,14 +14,14 @@ Mapping (hook kwargs per docs/developer-guide/observer-hooks):
 | on_session_end                | run_status (status NEVER defaulted done) |
 | on_session_reset              | FK link only, no event                   |
 | post_llm_call                 | message(user) + message(assistant)       |
-| pre_tool_call                 | tool_call {name, args_excerpt(200)}; + profile_bound {profile_id} when the args parse as `argus import-profile <file>` (Task 5, read via tomllib); FULL args -> artifact declarations buffered (Task 6) |
-| post_tool_call                | tool_result {name, ok, text_excerpt(400)}; + stage_marker{gate, <check id>} when args hit a bound check's match tokens and status=="ok" (Task 3) |
+| pre_tool_call                 | tool_call {name, args_excerpt(200)}; + profile_bound {profile_id} when the args parse as `argus import-profile <file>` (read via tomllib); FULL args -> artifact declarations buffered |
+| post_tool_call                | tool_result {name, ok, text_excerpt(400)}; + stage_marker{gate, <check id>} when args hit a bound check's match tokens and status=="ok" |
 | subagent_start                | worker_spawned {goal_excerpt(500)}       |
 | subagent_stop                 | worker_status {status}                   |
 
 run_id = ROOT session id (parent-FK walk to the top, cycle-guarded).
 Id discipline: event_id minted HERE (UUIDv7 via vendored u7), raw_ref =
-``raw://live/<same-uuid>`` (the /ingest R-H dataset rule for origin=live),
+``raw://live/<same-uuid>`` (the /ingest dataset rule for origin=live),
 seq = arrival-ordered per-run counter.
 """
 import json
@@ -72,7 +72,7 @@ _FAIL_MARKERS = ("interrupted", "timed_out", "timed out", "failed",
                  "crashed", "error")
 _ARGS_EXCERPT_LEN = 200
 
-# ---- Task 5 (Route A): import-profile detection grammars -------------------
+# ---- import-profile detection grammars -------------------------------------
 # The collector parses the pre_tool_call args itself (the client agent pays
 # zero load). Any documented form (argus/backend/profile_files.py main()
 # strips the optional `import-profile` token, so all three are equivalent):
@@ -83,20 +83,21 @@ _ARGS_EXCERPT_LEN = 200
 # `.venv\Scripts\argus.exe import-profile x.toml` would otherwise silently
 # miss and never declare the run (the installer's empty-dashboard trap).
 # Heuristic by design: the captured <f> must look like a profile file
-# (.toml); a miss, or any defect reading it, emits NO bind event — the iron
-# law (absence means the source never said; never fabricate a profile_id).
+# (.toml); a miss, or any defect reading it, emits NO bind event — the
+# absence law (absence means the source never said; never fabricate a
+# profile_id).
 _IMPORT_PROFILE_RE = re.compile(
     # Command head. Three forms (argus/backend/profile_files.py main() strips
     # the optional `import-profile` token, so all are equivalent):
     #   argus [flags] import-profile <f>  |  argus <f>  |  python -m
     #   argus.backend.profile_files <f>
-    # F3: the `import-profile` form now tolerates flags AND their values
+    # The `import-profile` form tolerates flags AND their values
     # BETWEEN the binary and the subcommand (`argus --data-dir X import-profile
     # Y.toml`, `--data-dir=X`, a bare `--verbose`, ...) — `(?:\s+(?!import-
     # profile\b)\S+)*` skips any run of tokens that are not the subcommand.
     # On Windows the console scripts are `argus.exe` / `python.exe`, so the
     # `(?:\.exe)?` makes those match too.
-    # Bug A (snake-game live failure, 2026-12-18): the binary may be wrapped
+    # The binary may be wrapped
     # in quotes — a full venv path quoted out of caution, `"C:/.../argus.exe"
     # import-profile x.toml`. The closing `"` (raw) or `\"` (the JSON-escape
     # form _json_args delivers) sat right after `argus.exe`, and the token-skip
@@ -106,14 +107,14 @@ _IMPORT_PROFILE_RE = re.compile(
     r"(?:argus(?:\.exe)?(?:\\?\")?(?:\s+(?!import-profile\b)\S+)*\s+import-profile"
     r"|python(?:\.exe)?(?:\\?\")?\s+-m\s+argus\.backend\.profile_files"
     r"|argus(?:\.exe)?(?:\\?\")?)"
-    # F3: the profile path may be DOUBLE-quoted, SINGLE-quoted (a path with
-    # spaces, e.g. `"C:\My Docs\a b.toml"`), or bare. The old bare-only capture
+    # The profile path may be DOUBLE-quoted, SINGLE-quoted (a path with
+    # spaces, e.g. `"C:\My Docs\a b.toml"`), or bare. The bare-only capture
     # `[^\s\"']+` excluded quote chars, so a quoted arg silently missed. The
     # three alternatives each capture the path; the caller takes the first
     # non-None group (see _profile_bound_from_args).
     r"\s+(?:\"([^\"]+?\.toml)\"|'([^']+?\.toml)'|([^\s\"']+\.toml))")
 
-# ---- F2: MSYS/git-bash drive-letter paths ----------------------------------
+# ---- MSYS/git-bash drive-letter paths --------------------------------------
 # On Windows under git-bash the client agent's shell hands the collector
 # POSIX-style mount paths like ``/c/Users/roych/...``. Native Python
 # ``open()`` mis-resolves those (a leading-slash path is interpreted against
@@ -129,18 +130,18 @@ _MSYS_DRIVE_RE = re.compile(r"^/([A-Za-z])/(.+)")
 def _win_path(p: str) -> str:
     """Normalize an MSYS ``/c/x`` path to the native ``C:/x`` form; return ``p``
     unchanged when it is not an MSYS drive path. Shared by the raw arg and the
-    Bug C 5.2 ``cd`` target so both resolve the same way on Windows."""
+    ``cd`` target so both resolve the same way on Windows."""
     m = _MSYS_DRIVE_RE.match(p)
     return "{}:{}".format(m.group(1).upper(), "/" + m.group(2)) if m else p
 
 
-#: Bug C 5.2 — a ``cd <dir>`` token in a command string. The gateway cannot see
+#: A ``cd <dir>`` token in a command string. The gateway cannot see
 #: the client shell's cwd (a ``cd`` is internal to the client shell), so to
 #: resolve a RELATIVE import path the collector parses the ``cd`` target out of
-#: the command itself. Best-effort by design (the proposal's noted limits): it
+#: the command itself. Best-effort by design: it
 #: catches ``cd <dir> &&`` / ``cd <dir>;`` and quoted dirs, but misses pushd /
 #: subshells / multi-command chains. A miss just means no extra candidate — the
-#: iron law is untouched (a candidate only binds on a real isfile + read).
+#: absence law is untouched (a candidate only binds on a real isfile + read).
 _CD_RE = re.compile(r"""\bcd\s+(?:"([^"]+)"|'([^']+)'|([^\s;&|]+))""")
 
 
@@ -160,10 +161,10 @@ def _cd_target_before(command: str, import_pos: int):
 # ---- the mark-gate convention command (check-completion evidence) ----------
 # The client emits "argus mark-gate <check-id>" when a gate/check has PASSED
 # (a convention tool-call; the binary need NOT exist — the collector matches
-# the STRING, exactly like Task 3's _args_hit word-boundary semantics). The
+# the STRING, word-boundary semantics). The
 # check id is NOT validated against the bound profile's checks — the collector
 # stays dumb; the backend drops unknowns.
-# 12/16 live-test fix (Roy ruling): the grammar requires the literal
+# The grammar requires the literal
 # `argus mark-gate <id>` COMMAND form — a bare "mark-gate <word>" is NOT
 # enough. The loose form fired on prose inside command strings (a shell
 # comment "# no-op argus shim: mark-gate markers are ..." and an echo of
@@ -171,10 +172,6 @@ def _cd_target_before(command: str, import_pos: int):
 # Residual limit, accepted: prose that quotes the full command form is
 # indistinguishable from an invocation without full shell parsing — the
 # prefix narrows the false-positive space to that case only.
-# 12/20 rename (Roy ruling; see CHANGELOG). This verb emits stage_kind=
-# "gate" evidence resolving to a CHECK id (done_when overlay), so the honest
-# name is mark-gate; "phase" belonged to the stage-declaration semantic that
-# now lives in mark-stage below. Clean cut — no deprecated alias.
 _MARK_GATE_RE = re.compile(r"\bargus\s+mark-gate\s+([a-z][a-z0-9-]{0,63})\b")
 
 # ---- the mark-stage convention command (stage declaration) -----------------
@@ -184,19 +181,19 @@ _MARK_GATE_RE = re.compile(r"\bargus\s+mark-gate\s+([a-z][a-z0-9-]{0,63})\b")
 # as a stated phase on the tasks face, and when the emitter is a subagent (a
 # child session; _event then stamps trace.worker_id) a worker chip lands on
 # the declared node. The node id is NOT validated here — the projection drops
-# unknowns (iron law).
-# 12/20 (Roy ruling): stage declaration (plan_task) is a distinct semantic from
+# unknowns (absence law).
+# Stage declaration (plan_task) is a distinct semantic from
 # check completion (gate, mark-gate) and from fix-loop attempts (iteration,
 # mark-iteration); the three no longer share one verb. Subagents emit this at
 # work start; the main agent names the node id in the dispatch context.
 # Same literal `argus mark-stage <id>` COMMAND-form requirement as mark-gate.
 _MARK_STAGE_RE = re.compile(r"\bargus\s+mark-stage\s+([a-z][a-z0-9-]{0,63})\b")
 
-# ---- Task 1b (fix-loop tracking): the mark-iteration convention command ----
+# ---- the mark-iteration convention command (fix-loop tracking) -------------
 # The client emits "argus mark-iteration <check-id>" after each FAILED test run
 # during a fix loop, to track how many iterations have been attempted. The
 # backend can use these to count fix loop attempts per check.
-# 12/16 live-test fix: same `argus` command-form requirement as mark-gate.
+# Same `argus` command-form requirement as mark-gate.
 _MARK_ITERATION_RE = re.compile(r"\bargus\s+mark-iteration\s+([a-z][a-z0-9-]{0,63})\b")
 
 # ---- caps (mirrored from the deleted normalizers/hermes.py) ---------------
@@ -216,7 +213,7 @@ _MIRROR_KEYS = (
 
 #: Pre-import replay buffer: bounded session count (oldest evicted) so a
 #: long-running gateway cannot accumulate an unbounded number of per-session
-#: deques (Review Focus #1). Module-level so tests can monkeypatch it.
+#: deques. Module-level so tests can monkeypatch it.
 _PREBUF_SESSIONS_MAX = 64
 
 
@@ -245,12 +242,12 @@ def _json_args(args):
     return args if isinstance(args, str) else json.dumps(args, default=str)
 
 
-#: Bug B — the args fields that CARRY a command (the session is running it).
+#: The args fields that CARRY a command (the session is running it).
 #: Verified against the current Hermes tools: terminal -> ``command``;
 #: execute_code / browser_exec -> ``code``; process_manage / computer_use
 #: carry NO command field (they drive existing processes / the desktop). The
 #: remaining names are defensive superset — a MISSED command field would
-#: re-introduce the Bug-A false-negative. Prose fields (content / old_text /
+#: re-introduce the false-negative. Prose fields (content / old_text /
 #: new_string / ...) are NEVER scanned, so quoting the command in prose
 #: cannot mint a ghost run.
 COMMAND_KEYS = frozenset({"command", "code", "script", "cmd",
@@ -284,7 +281,7 @@ def _args_hit(args: str, tokens) -> bool:
     SAME semantics as argus/check_tokens.py's ``token_hits`` regex
     (case-sensitive; multi-word phrases need exact word order). The
     flat token list comes from the bound profile's ``workflow.checks``
-    ``match`` field (Task 2) — the collector matches it directly, so
+    ``match`` field — the collector matches it directly, so
     there is no vendored table to drift (standalone law)."""
     return any(re.search(rf"\b{re.escape(token)}\b", args)
                for token in tokens)
@@ -317,8 +314,8 @@ def _workflow_artifact_paths(data) -> tuple:
     """``workflow.artifacts`` paths as a verbatim ``tuple[str, ...]`` —
     lenient like ``_workflow_checks``: a row is kept only with a non-empty
     string ``path``. VERBATIM (no normalization): the declaration replay
-    (Task 4) joins on byte equality, so "./decisions.md" never matches
-    "decisions.md" — the join has no safety net (design honest-limits).
+    joins on byte equality, so "./decisions.md" never matches
+    "decisions.md" — the join has no safety net (honest-limits design).
     """
     wf = data.get("workflow")
     rows = wf.get("artifacts") if isinstance(wf, dict) else None
@@ -349,16 +346,16 @@ class CollectorMapper:
         #   on `import-profile`. Child: inherited from the parent's current run
         #   at spawn time (the spawn-time pin). Absent = undeclared -> drop.
         self._run_checks: dict = {}   # run_id -> () of {id, match} rows from
-        #   the bound profile's workflow.checks (Task 3: post_tool_call
+        #   the bound profile's workflow.checks (post_tool_call
         #   matches hook args against these when the typed status is "ok").
         self._start_info: dict = {}  # session -> {title, model} cached at start
-        self._decls: list = []       # Task 6: buffered {event_id, path}
+        self._decls: list = []       # buffered {event_id, path}
         #   artifact declarations (drained by the pump onto the wire)
-        # v0.0.19 Task 2: the capture model (disk-read) + its ADDITIVE
+        # The capture model (disk-read) + its ADDITIVE
         # observations buffer — SEPARATE from _decls (the declarations
         # pipeline is UNCHANGED, byte-identical items; observations ride
         # their own wire key). _last_tc remembers the MINTED tool_call
-        # event per session: the observation's attach anchor (design §8 —
+        # event per session: the observation's attach anchor —
         # an observation names the SAME tool_call event the declaration
         # names; a dropped event leaves no anchor -> nothing buffered).
         self._capture = ArtifactCapture(resolver=self._artifact_resolver)
@@ -366,26 +363,26 @@ class CollectorMapper:
         self._last_tc: dict = {}
         self._lock = threading.Lock()
         # observability: events dropped because the session has NO declared
-        # run (the iron law). Counter + once-per-session warn set so an empty
+        # run (the absence law). Counter + once-per-session warn set so an empty
         # dashboard is diagnosable from the gateway log. Mutated only under
         # self._lock (in _event), so no separate synchronization needed.
         self.dropped_no_run = 0
         self._drop_notified: set = set()
-        # F1 deferred-bind self-heal: a session whose import grammar matched but
+        # deferred-bind self-heal: a session whose import grammar matched but
         # whose profile read FAILED still mints a run (the command ran), and we
         # remember {run_id, path} here so a LATER hook can re-attempt the read
         # and emit the profile_bound once the file becomes readable. The run
         # flows meanwhile; the bind (and any dashboard visibility) self-heals.
         self._pending_bind: dict = {}  # session -> {"run_id": str, "path": str}
-        # F4 observability: a session whose bind was deferred (grammar matched,
+        # observability: a session whose bind was deferred (grammar matched,
         # read failed) gets ONE INFO line so the operator can see WHY the run is
         # unbound — the old bare `except` swallowed this silently. Once per
         # session (not per self-heal re-attempt) so the gateway log stays clean.
         self._bind_defer_notified: set = set()
-        # Pre-import replay buffer (marker-reliability blade, 2026-12-19):
+        # Pre-import replay buffer (marker reliability):
         # session -> deque of tool-call evidence entries. MEMORY-only:
-        # ingest while the session has NO declared run (Task 2); replayed
-        # into the new run at declaration and cleared (Task 3). NEVER
+        # ingest while the session has NO declared run; replayed
+        # into the new run at declaration and cleared. NEVER
         # stored — the storage law is unchanged (no run, nothing stored).
         self._prebuf: dict = {}
 
@@ -400,7 +397,7 @@ class CollectorMapper:
     def map_hook(self, hook, **kwargs):
         """Pure-in/pure-out; raises ValueError on un-rootable payloads.
         Unknown hooks -> [] (forward compat, docs: fields are additive).
-        An event with no declared run drops (None) — the iron law."""
+        An event with no declared run drops (None) — the absence law."""
         with self._lock:
             handler = getattr(self, f"_{_safe(hook)}", None)
             if handler is None:
@@ -462,28 +459,28 @@ class CollectorMapper:
         args = _json_args(kw.get("args"))
         pid, checks, artifact_paths, matched, path, cd_dir = \
             self._profile_bound_from_args(args)
-        # v0.0.19 Task 2: the capture model's PRE face — record the
+        # The capture model's PRE face — record the
         # pre-state (disk-read, capped) for every path this vocab tool
-        # declares (design §7; the resolver is the candidate chain).
+        # declares (the resolver is the candidate chain).
         # Called for EVERY tool call, declared or not: the pending map is
         # the model's state; the WIRE gate (an observation must name a
         # MINTED event) lives on the post face. Called under map_hook's
         # lock — never re-acquires (same law as _buffer_decls).
         self._capture.pre_tool_call(name, kw.get("args"), cd_dir)
-        # F1 self-heal FIRST: a prior import in this session may have minted a
+        # Self-heal FIRST: a prior import in this session may have minted a
         # run but deferred its bind (the profile read failed then). Re-attempt
         # that read on every tool_call; once it succeeds, emit the profile_bound
         # the backend records. The run has been flowing all along.
         heal = self._heal_pending_bind(sid, kw, "pre_tool_call")
-        # An import on a ROOT session DECLARES a run. Mint rules (F1):
+        # An import on a ROOT session DECLARES a run. Mint rules:
         #  * a read that SUCCEEDED always mints a fresh run — "each import = one
         #    task = one run" (test_second_import_mints_another_run);
         #  * a read that FAILED mints ONLY when the session has no current run
-        #    yet — the 11:14 case: the command ran, so the run + event stream
+        #    yet — the command ran, so the run + event stream
         #    must exist even though the profile is unreadable. An already-
         #    declared session keeps its run (a failed re-read must not orphan it).
         # Bind (*** is emitted ONLY on a real read; otherwise deferred to a
-        # later self-heal. Iron law: no grammar match -> no run; no successful
+        # later self-heal. Absence law: no grammar match -> no run; no successful
         # read -> no profile_id.
         should_mint = matched and not self.is_child(sid) and (
             pid is not None or self.run_id_for(sid) is None)
@@ -510,8 +507,8 @@ class CollectorMapper:
                 # self-heal it once the file becomes readable. The run flows.
                 self._pending_bind[sid] = {"run_id": run_id, "path": path,
                                            "cd_dir": cd_dir}
-                # F4: surface the deferred bind ONCE per session. The bare read
-                # failure used to be swallowed silently (RC4) — an operator with
+                # Surface the deferred bind ONCE per session. A bare read
+                # failure would be swallowed silently — an operator with
                 # an empty dashboard had no signal. Now the log says WHY the run
                 # is unbound and how to fix it; the bind self-heals when readable.
                 if sid not in self._bind_defer_notified:
@@ -555,7 +552,7 @@ class CollectorMapper:
         return heal + out
 
     def _heal_pending_bind(self, sid, kw, hook):
-        """F1 deferred self-heal. A session whose import grammar matched but
+        """Deferred self-heal. A session whose import grammar matched but
         whose profile read FAILED minted a run and stored {run_id, path, cd_dir} in
         ``_pending_bind``. On a LATER hook, re-attempt the read; if it now
         succeeds, emit the profile_bound (real profile_id) so the backend can
@@ -580,7 +577,7 @@ class CollectorMapper:
                             payload={"profile_id": pid})]
 
     def _buffer_decls(self, name, args, tool_call_event):
-        """Task 6 (live arm): buffer the artifact declarations the FULL
+        """Buffer the artifact declarations the FULL
         hook args carry — the collector IS the observation layer (the
         client agent pays ZERO load: the args are the hook kwargs it
         already sent; extraction is derivation, not a duty-shift). A
@@ -600,7 +597,7 @@ class CollectorMapper:
 
     def _remember_tc(self, sid, tool_call_event):
         """Remember the MINTED tool_call event as this session's attach
-        anchor for the capture observations (design §8: an observation's
+        anchor for the capture observations — an observation's
         event_id = the SAME minted tool_call event the declaration names —
         the join is clean). A DROPPED event (no declared run) leaves NO
         anchor: the post face then buffers NOTHING (door strictness — an
@@ -635,7 +632,7 @@ class CollectorMapper:
 
     def _profile_path_candidates(self, raw: str, cd_dir=None) -> list:
         """Candidate filesystem paths for an import arg, in priority order —
-        the first that EXISTS wins (F2). The client agent runs
+        the first that EXISTS wins. The client agent runs
         ``argus import-profile <path>`` from its session workspace, but the
         collector lives in the gateway process (a different cwd), so a path can
         arrive in a form the gateway cannot open directly:
@@ -646,10 +643,10 @@ class CollectorMapper:
              current drive root; map the single-letter drive to ``C:/Users/...``
              so the real file is found;
           3. for a RELATIVE arg, the session-cwd join (the agent's workspace);
-          4. Bug C 5.2: for a RELATIVE arg, the ``cd <dir>`` target parsed from
+          4. for a RELATIVE arg, the ``cd <dir>`` target parsed from
              the command string — the gateway can't see the client shell's cd,
              so ``cd <subdir> && import <rel>`` resolves here (MSYS-mapped like
-             the raw arg). A miss adds no candidate; the iron law is untouched.
+             the raw arg). A miss adds no candidate; the absence law is untouched.
         Pure — returns the candidate list; the caller picks the first isfile.
         """
         cands = [raw]
@@ -668,14 +665,14 @@ class CollectorMapper:
         """Resolve an import arg's path for reading via the candidate chain
         (``_profile_path_candidates``): return the first candidate that exists
         as a file, else fall back to the raw arg so ``open()`` fails and the
-        iron law drops the bind (never fabricate a profile_id)."""
+        absence law drops the bind (never fabricate a profile_id)."""
         for cand in self._profile_path_candidates(raw, cd_dir):
             if os.path.isfile(cand):
                 return cand
         return raw
 
     def _artifact_resolver(self, raw: str, cd_dir=None):
-        """The ArtifactCapture resolver (design §7: reuse the candidate
+        """The ArtifactCapture resolver (reuse the candidate
         chain ``_profile_path_candidates`` for all disk reads). The FIRST
         EXISTING candidate wins. When nothing exists yet (the ADDED case —
         the common write flow) the answer is the candidate the tool WILL
@@ -685,7 +682,7 @@ class CollectorMapper:
         candidate anywhere is UNRESOLVABLE from the gateway (its cwd is
         unrelated to the session) -> None, and the capture model skips the
         path (honest absence — never a fabricated pre-state). This is the
-        ``str | None`` resolver contract the finalized Task 1 module
+        ``str | None`` resolver contract the capture module
         documents ("built on _profile_path_candidates: the first existing
         candidate wins, None when unresolvable") — ``_profile_path_candidates``
         itself returns a candidate LIST, so the injection is this wrapper,
@@ -703,10 +700,10 @@ class CollectorMapper:
         """Read the profile file at ``path`` (resolved via the candidate chain)
         and return ``(profile_id, checks, artifact_paths)`` — the real
         ``meta.id``, the ``workflow.checks`` tuple, and the verbatim
-        ``workflow.artifacts`` path tuple (Task 4 leg-3 join). Degrades to
+        ``workflow.artifacts`` path tuple (leg-3 join). Degrades to
         ``(None, (), ())`` on ANY defect (missing/unreadable file, malformed
         TOML, absent/empty meta.id).
-        Never raises. This is the ONLY source of a profile_id (iron law)."""
+        Never raises. This is the ONLY source of a profile_id (absence law)."""
         try:
             with open(self._resolve_profile_path(path, cd_dir), "rb") as fh:
                 data = tomllib.load(fh)
@@ -722,18 +719,18 @@ class CollectorMapper:
     def _profile_bound_from_args(self, args):
         """Detect an import-profile invocation in the command-carrying args
         fields. Returns ``(profile_id, checks, artifact_paths, matched,
-        path, cd_dir)`` — ``artifact_paths`` feeds the Task 4 replay:
+        path, cd_dir)`` — ``artifact_paths`` feeds the declaration replay:
           * ``matched`` — the grammar matched, i.e. the session RAN an import
-            command. F1: this is INDEPENDENT of whether the read succeeded, so
+            command. This is INDEPENDENT of whether the read succeeded, so
             a run can be declared on the command alone;
           * ``path`` — the raw profile path the grammar captured (None if no
             match);
           * ``cd_dir`` — the ``cd <dir>`` target parsed from the command before
-            the import (Bug C 5.2; None if there is no preceding cd);
+            the import (None if there is no preceding cd);
           * ``profile_id`` / ``checks`` — the REAL read result, ``(None, ())``
-            unless a read actually succeeded (iron law: a profile_id only ever
+            unless a read actually succeeded (absence law: a profile_id only ever
             comes from a successful read).
-        Bug B: the grammar is applied ONLY to the command-carrying fields
+        The grammar is applied ONLY to the command-carrying fields
         (``_scan_targets``) — never to prose fields (content / old_text /
         new_string), so quoting the command in a memory/write_file/patch call
         cannot mint a ghost run.
@@ -742,13 +739,13 @@ class CollectorMapper:
             m = _IMPORT_PROFILE_RE.search(target)
             if m is None:
                 continue
-            # F3: the path is the first non-None capture group — the regex
+            # The path is the first non-None capture group — the regex
             # captures it as double-quoted | single-quoted | bare, and exactly
             # one of the three alternatives matches (the others are None).
             path = next((g for g in m.groups() if g is not None), None)
             if path is None:
                 continue
-            # Bug C 5.2: the `cd <dir>` target in effect at the import — the
+            # The `cd <dir>` target in effect at the import — the
             # gateway can't see the client shell's cd, so parse it here and
             # thread it into the read so a relative path resolves against it.
             cd_dir = _cd_target_before(target, m.start())
@@ -764,7 +761,7 @@ class CollectorMapper:
         while the session has no declared run and the typed status is "ok"
         (error/blocked calls are not phase evidence; declared sessions are
         handled by the live path). The entry keeps what the replay needs
-        and nothing more: the command-carrying fields (Bug B law — prose
+        and nothing more: the command-carrying fields (prose
         fields are NEVER scanned), the artifact path candidates (vocab-
         gated), the observer mirror keys (a replayed event carries the
         same metadata face), and the observed time. NEVER stored as events
@@ -805,8 +802,8 @@ class CollectorMapper:
                  the first hit, like live);
           leg 2: `argus mark-gate <id>` command form -> stage_marker.
           leg 3: `argus mark-iteration <id>` command form ->
-                 iteration_marker{check_id} (fix-loop replay — Roy ruling
-                 12/19: pre-import fix-loop evidence must NOT be dropped).
+                 iteration_marker{check_id} (fix-loop replay — pre-import
+                 fix-loop evidence must NOT be dropped).
         ``artifact_paths`` drives leg 4 (below). Emitted events
         carry occurred_at = the buffered observation time (honest timeline);
         seq is assigned here (arrival order). Called under map_hook's lock —
@@ -829,7 +826,7 @@ class CollectorMapper:
                     "stage_marker", "post_tool_call", sid, e["mirror"],
                     payload={"stage_kind": "gate", "stage_name": m.group(1)},
                     occurred_at=e["t"]))
-            # Leg 3 (fix-loop replay, Roy ruling 12/19): the mark-iteration
+            # Leg 3 (fix-loop replay): the mark-iteration
             # convention command — mirrors the live iteration_marker leg so
             # pre-import fix-loop evidence is replayed, not silently dropped.
             # Same payload shape as live ({check_id}); a string leg (needs no
@@ -862,10 +859,10 @@ class CollectorMapper:
                             out.append(tc)
                             self._decls.append({"event_id": tc["event_id"],
                                                 "path": p})
-                            # v0.0.19 Task 2 (leg-4 capture): the replayed
+                            # (leg-4 capture): the replayed
                             # write's content at REPLAY time, typed Added —
                             # the pre-state was never observed (the work
-                            # happened before the run existed; design §7:
+                            # happened before the run existed:
                             # best effort, never a fabricated pre-state).
                             # Same event_id as the declaration (the clean
                             # join). The ADDITIVE buffer — the declaration
@@ -887,8 +884,8 @@ class CollectorMapper:
         ok = {"ok": True, "error": False}.get((status or "").lower())
         # Pre-import replay buffer (ingest face): while the session has NO
         # declared run, keep ok-status evidence in MEMORY for the
-        # declaration-time replay (Task 3). Wire behavior is unchanged —
-        # events still drop via _event (iron law).
+        # declaration-time replay. Wire behavior is unchanged —
+        # events still drop via _event (absence law).
         if ok and self.run_id_for(sid) is None:
             self._buffer_preentry(sid, kw)
         out = [self._event("tool_result", "post_tool_call", sid, kw,
@@ -896,10 +893,10 @@ class CollectorMapper:
                                     "ok": ok,
                                     "text_excerpt": _excerpt(result, _TOOL_RESULT_CAP)
                                     if result else None})]
-        # Task 3 (ruling 4a): observe a check PASS — the host's typed status
+        # Observe a check PASS — the host's typed status
         # "ok" + the hook args hitting a bound check's flat match token list.
         # Reuses the EXISTING stage_marker kind (no new wire kind, no openapi
-        # change); a marker for an undeclared run drops via _event (iron law).
+        # change); a marker for an undeclared run drops via _event (absence law).
         run_id = self.run_id_for(sid)
         if run_id is not None and (status or "").lower() == "ok":
             args = _json_args(kw.get("args"))
@@ -914,13 +911,13 @@ class CollectorMapper:
                             out.append(marker)
                         break  # Only one marker per tool call
                 # the mark-gate convention command — the `argus mark-gate
-                # <check-id>` command form inside the args string (12/16 fix:
-                # prose/comment mentions without the command form no longer
+                # <check-id>` command form inside the args string (prose/comment
+                # mentions without the command form no longer
                 # match), with the host's typed status "ok" — emits the SAME
                 # stage_marker shape (frozen wire: kind gate, name = the check
                 # id). The id is NOT validated against _run_checks (backend
-                # drops unknowns); an undeclared run drops via _event (iron
-                # law), as Task 3.
+                # drops unknowns); an undeclared run drops via _event (absence
+                # law), as above.
                 m = _MARK_GATE_RE.search(args)
                 if m is not None:
                     marker = self._event(
@@ -929,7 +926,7 @@ class CollectorMapper:
                                  "stage_name": m.group(1)})
                     if marker is not None:
                         out.append(marker)
-                # Task 1b (fix-loop tracking): the mark-iteration convention
+                # (fix-loop tracking): the mark-iteration convention
                 # command — "mark-iteration <check-id>" after each FAILED test
                 # run during a fix loop. Emits iteration_marker events to track
                 # how many iterations have been attempted for each check.
@@ -945,8 +942,8 @@ class CollectorMapper:
                 # stage_marker (the tasks-projection lane, tasks.py) so the
                 # declared node lights up as a stated phase; when the emitter
                 # is a subagent the child-session stamp makes _event carry
-                # worker_id, so a worker chip lands on the node. 12/20 (Roy
-                # ruling): distinct semantic from mark-gate (check completion)
+                # worker_id, so a worker chip lands on the node. Distinct
+                # semantic from mark-gate (check completion)
                 # — subagents emit this at work start.
                 m_stage = _MARK_STAGE_RE.search(args)
                 if m_stage is not None:
@@ -956,13 +953,13 @@ class CollectorMapper:
                                  "stage_name": m_stage.group(1)})
                     if stage_marker is not None:
                         out.append(stage_marker)
-        # v0.0.19 Task 2: the capture model's POST face + the deletion
+        # The capture model's POST face + the deletion
         # scan. post_tool_call reads the FINAL disk state and emits ONLY
         # on a real change (the no-change gate); post_scan runs after ANY
         # tool call (deletion detection = disk-existence checks, never
-        # shell grammar — owner ruling (a)). Both are gated on the attach
+        # shell grammar). Both are gated on the attach
         # anchor: the observation's event_id must be a MINTED tool_call
-        # event (design §8 — the declaration join). With no run declared
+        # event (the declaration join). With no run declared
         # the pre-side event dropped — there is no event to name, so the
         # buffer stays EMPTY (door strictness: an unknown event_id 400s
         # the whole batch). Under map_hook's lock — never re-acquires.

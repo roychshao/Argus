@@ -1,7 +1,7 @@
 // Datasource Registry — Dashboard LOCAL state in localStorage under
-// 'argus.datasources' (integration-contract §3; NOT a backend endpoint).
+// 'argus.datasources' (NOT a backend endpoint).
 // ping() NEVER throws: failure returns {ok:false, error} so the UI can show
-// an honest offline state (Review Focus 5).
+// an honest offline state.
 
 import type { DataSourceEntry, InstanceInfo } from "./api";
 
@@ -34,8 +34,8 @@ const store = (s?: StorageLike): StorageLike =>
 // fine and then crash render on e.target.name access. Guard every element;
 // if the array had members but NONE survive, storage is corrupt -> defaults.
 // Audit E: 'connection_type' must NOT disqualify an entry — the structural
-// guard below replaced the old strict-http isEntry() (dead export removed in
-// the Task 5 cleanup, ledger m1); non-http survives loadEntries pinned offline.
+// guard below replaced the old strict-http isEntry() (dead export removed);
+// non-http survives loadEntries pinned offline.
 interface LooseEntry extends Omit<DataSourceEntry, "connection_type"> {
   connection_type: string;
 }
@@ -84,7 +84,7 @@ export function loadEntries(s?: StorageLike): DataSourceEntry[] {
 
 export function saveEntries(entries: DataSourceEntry[], s?: StorageLike): void {
   store(s).setItem(STORAGE_KEY, JSON.stringify(entries));
-  // CT3 (blade-7 review w2): same-tab registry changes are invisible to the
+  // same-tab registry changes are invisible to the
   // 'storage' event (cross-tab only) — announce them so App can rebind the
   // SSE client to the new active datasource.
   if (typeof window !== "undefined") {
@@ -125,7 +125,7 @@ export function removeEntry(entries: DataSourceEntry[], name: string): DataSourc
   return entries.filter((e) => e.name !== name);
 }
 
-// v0.0.6.1 decision 1: the ACTIVE datasource is index 0 (App.tsx syncs
+// The ACTIVE datasource is index 0 (App.tsx syncs
 // loadEntries()[0]?.endpoint). setActive is the pure reorder behind the
 // shell quick-switcher and the Datasources "Set current" button: the target
 // moves to the front, EVERY OTHER ENTRY KEEPS ITS RELATIVE ORDER (stability
@@ -190,7 +190,7 @@ export async function pingAndMark(
     status: result.ok ? "online" : "offline",
     last_checked: new Date().toISOString(),
     last_error: result.ok ? null : result.error ?? "unknown error",
-    // Task 5: cache the instance's dataset ids on the entry (dashboard-local
+    // cache the instance's dataset ids on the entry (dashboard-local
     // state) so the Datasources page can show "this-instance datasets" without
     // a second round-trip. Failure CLEARS the cache — stale ids of a dead
     // connection are never presented as current.

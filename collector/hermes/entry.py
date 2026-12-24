@@ -1,4 +1,4 @@
-"""argus-collector plugin entry — minimal rebuild (2026-12-12).
+"""argus-collector plugin entry — minimal standalone collector.
 
 Standalone Hermes native plugin: ``register(ctx)`` registers exactly the 8
 consumed observer hooks; a ``Collector`` holds an in-memory bounded queue +
@@ -13,8 +13,8 @@ SDK shape (docs/developer-guide/plugins + /observer-hooks): a plugin ships
 accept ``**kwargs``; the host injects ``telemetry_schema_version``; network
 export is offloaded to a background thread (endorsed by the docs).
 
-CUT for minimal (vs the pre-full-cut collector): spool write-ahead, dead-letter,
-reconciler reconciliation arm, delivery ledger, restart seq-restore. Additive later.
+Deliberately minimal: no spool write-ahead, dead-letter, reconciler arm,
+delivery ledger, or restart seq-restore — additive later.
 """
 import json
 import logging
@@ -48,7 +48,7 @@ _RETRY_STATUSES = frozenset({0, 408, 429})
 #: are dropped and counted (status().dropped), so the loss is observable.
 _QUEUE_MAX = 10_000
 
-#: v0.0.19 Task 2 — the observations HOLD queue caps: 500 entries OR
+#: The observations HOLD queue caps: 500 entries OR
 #: ~64 MB summed content bytes, WHICHEVER HITS FIRST. Overflow drops the
 #: OLDEST (one log line + the _dropped_obs counter — fail-open).
 #: Module-level so tests can monkeypatch them (same convention as the
@@ -71,7 +71,7 @@ class Collector:
         self._fail_streak = 0
         self._dropped = 0
         self._posted = 0
-        # v0.0.19 Task 2: the observations hold queue — bounded (caps
+        # The observations hold queue — bounded (caps
         # above), HOLD-UNTIL-CONFIRMED: an observation leaves it ONLY on
         # a 2xx confirmation (a transport failure re-queues it with its
         # event). Mutated only on the pump thread (absorb/retire); the
@@ -122,24 +122,24 @@ class Collector:
         order-preserving) + arm the backoff. Other 4xx -> drop + warn (a
         non-retryable schema/policy refusal is not re-sent).
 
-        v0.0.19 Task 2: the capture observations ride the POST body under
+        The capture observations ride the POST body under
         the additive ``artifact_observations`` key — ONLY entries whose
         event_id rides the chunk (the decls rule; door strictness).
         HOLD-UNTIL-CONFIRMED: observations leave the bounded queue ONLY
         on a 2xx confirmation; a transport failure re-queues them with
-        their event (Roy rejected best-effort loss — the transcript net
-        is impossible for captured content). Unlike the declarations
+        their event — best-effort loss was rejected: the transcript net
+        is impossible for captured content. Unlike the declarations
         (drained fresh per pump, lost on re-queue), the held observations
         survive the retry."""
         with self._lock:
             events = list(self._pending)
             self._pending.clear()
-        # Task 2: the mapper's buffered observations move into the bounded
+        # The mapper's buffered observations move into the bounded
         # hold queue FIRST (overflow -> drop-oldest + ONE log line).
         self._absorb_observations()
         if not events:
             return {"posted": 0, "failed": False, "dropped": 0}
-        # Task 6 (live arm): the mapper's buffered artifact declarations
+        # The mapper's buffered artifact declarations
         # ride the POST body (the ONE additive optional request key).
         # A declaration rides ONLY the chunk containing its event_id —
         # the door's strictness law (unknown event_id -> 400 whole
@@ -154,7 +154,7 @@ class Collector:
             status, body = self._post(chunk, decls, ride)
             if status == 200:
                 # a 200 carries a per-event results list; a rejected event
-                # is NOT stored, so it must not count as posted (review 4)
+                # is NOT stored, so it must not count as posted
                 results = body.get("results") if isinstance(body, dict) else None
                 rejected = sum(1 for r in (results or [])
                                if isinstance(r, dict)
@@ -336,7 +336,7 @@ class Collector:
 
     def _post(self, events, decls=(), obs=()):
         body_obj = {"events": events, "origin": "live"}
-        # Task 6: the additive optional key — ABSENT when nothing
+        # The additive optional key — ABSENT when nothing
         # declares (request-side absence law; the body shape stays
         # {events, origin}). Only declarations whose event_id is IN this
         # chunk ride (door strictness: the id must exist in the batch or
@@ -345,7 +345,7 @@ class Collector:
         ride = [d for d in decls if d.get("event_id") in ids]
         if ride:
             body_obj["artifact_declarations"] = ride
-        # v0.0.19 Task 2: the ADDITIVE observations key — ABSENT when
+        # The ADDITIVE observations key — ABSENT when
         # nothing rides (request-side absence law; the body shape stays
         # {events, origin}). Only observations whose event_id is IN this
         # chunk ride (door strictness — same rule as the declarations).

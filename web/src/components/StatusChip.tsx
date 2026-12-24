@@ -1,8 +1,8 @@
-// StatusChip — v0.0.8 R1 shared primitive: the DUAL-CODED status chip
-// (dot + text — the v0.0.3.1 rule carries over UNCHANGED: a chip never
+// StatusChip — shared primitive: the DUAL-CODED status chip
+// (dot + text — the rule carries over UNCHANGED: a chip never
 // ships a hue without its word; anchor geometry L35 via .ds-chip).
 // Sizes: md = the anchor 11px, sm = the 10.5px scale step (theme.css).
-// Views are NOT migrated in R1; components/components.test.ts pins that
+// Views are NOT migrated yet; components/components.test.ts pins that
 // removing the text branch makes the build RED.
 export type ChipTone =
   | "success"
@@ -48,7 +48,7 @@ export function StatusChip({
       title={title}
     >
       <span className={TONE_DOT[tone]} aria-hidden="true" />
-      {/* F-FIN-B1 (v0.0.9 N1): the former `ds-chip-label` class was a
+      {/* the former `ds-chip-label` class was a
           ghost — JSX emitted it, zero CSS declared it. Truncation law
           rides .truncate-1 alone (theme.css utilities; one layer owns the
           ellipsis; truncate.test.ts scans this line). */}

@@ -166,7 +166,7 @@ const gruvboxDark: ThemeConfig = {
   sidebarMuted: '#a89984',
   sidebarHover: '#3c3836',
 
-  // Accent - cream/beige (primary brand) - Roy 12/14: orange was too eye-straining, changed to beige
+  // Accent - cream/beige (primary brand) — beige chosen over orange for eye comfort
   accent: '#ebdbb2',
   accentRgb: '235 219 178',
   accentHover: '#d65d0e',

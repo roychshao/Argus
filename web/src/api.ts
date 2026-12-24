@@ -1,19 +1,19 @@
-// Typed client for the Argus HTTP surface (contracts/argus.openapi.yaml,
-// 12/12 full-cut RE-PIN). Base URL always comes from the registry entry.
+// Typed client for the Argus HTTP surface (contracts/argus.openapi.yaml).
+// Base URL always comes from the registry entry.
 // 4xx/5xx carry the ErrorEnvelope {error:{code,message,details?}} shape.
 //
-// full-cut wire law (Roy 12/12, zero backward compat): the methodology /
+// Wire law (zero backward compat): the methodology /
 // recognition / fingerprint / evidence / verification / rework /
 // artifacts / relations faces are CUT — they are ABSENT keys on the
 // wire (never null, never empty degradation). What remains: run facts
 // (title/started/stages/status/runtime/duration), the fact-gated tasks
 // projection, and the DECLARED profile faces (profile_meta +
 // steps.graph + steps.reserved_groups) from the on-disk TOML
-// declarations. The Sdd* M-4 wire-mirror types are cut with the
-// evidence grammar (Roy authorized).
+// declarations. The Sdd* wire-mirror types are cut with the
+// evidence grammar.
 
-// v0.0.19 (worker/run artifacts, Task 7): the artifact faces' wire
-// shape is the Task 6 PURE MODEL's ArtifactFace — imported, NOT
+// The artifact faces' wire
+// shape is the PURE MODEL's ArtifactFace — imported, NOT
 // re-derived (the model mirrors the openapi ArtifactFileList /
 // ArtifactFile schemas; one source, no drift).
 import type { ArtifactFace } from "./artifactsModel";
@@ -50,20 +50,20 @@ export interface RunSummary {
   stages_done: number;
   stages_total: number;
   status: RunStatus;
-  /** Contract amendment 2026-12-01 (Roy, additive/wire-compatible):
-   *  source runtime id(s) — single id when uniform, comma-joined sorted
-   *  ids when the run spans runtimes, null when no events (defensive). */
+  /** Additive/wire-compatible: source runtime id(s) — single id when
+   *  uniform, comma-joined sorted ids when the run spans runtimes,
+   *  null when no events (defensive). */
   runtime?: string | null;
-  /** v0.0.8 R3b: whole-ms run duration from the backend's ONE duration
+  /** Whole-ms run duration from the backend's ONE duration
    *  law (start -> main-stage terminal run_status). ABSENT == unmeasured
    *  run (never null, never 0) — tolerate. */
   duration_ms?: number;
-  /** v0.0.13 Run Project Grouping (Task 2, additive): the run's DERIVED
-   *  project — the bound declaration's meta.project (the ONE derivation,
-   *  run_profile_bind → meta.project join). ABSENT == the bound profile
-   *  declares no project (or the binding resolves to none) — the
-   *  absence law: never null-filled (same discipline duration_ms
-   *  rides); consumers MUST tolerate absence as "no project". */
+  /** The run's DERIVED project — the bound declaration's meta.project
+   *  (the ONE derivation, run_profile_bind → meta.project join).
+   *  ABSENT == the bound profile declares no project (or the binding
+   *  resolves to none) — the absence law: never null-filled (same
+   *  discipline duration_ms rides); consumers MUST tolerate absence
+   *  as "no project". */
   project?: string;
 }
 
@@ -88,20 +88,19 @@ export interface RunWorker {
   tools: ToolCall[];
   status: RunStatus;
   tools_total: number;
-  /** v0.0.12 explicit-run-lifecycle (Task 5, ADDITIVE optional): the id
-   *  of the INNER profile this worker bound (the worker_profile_bind
-   *  fact, first-wins). ABSENT == the worker never bound an inner
-   *  profile — the source never said (iron law; consumers MUST
-   *  tolerate absence). A bound id that matches no on-disk declaration
-   *  keeps the id with inner_meta absent. */
+  /** ADDITIVE optional: the id of the INNER profile this worker bound
+   *  (the worker_profile_bind fact, first-wins). ABSENT == the worker
+   *  never bound an inner profile — the source never said (consumers
+   *  MUST tolerate absence). A bound id that matches no on-disk
+   *  declaration keeps the id with inner_meta absent. */
   profile_id?: string;
-  /** v0.0.12 (Task 5, ADDITIVE optional): the worker's INNER profile
+  /** ADDITIVE optional: the worker's INNER profile
    *  face — the EXACT mirror of the run-level profile face, so the
    *  frontend projector renders it unchanged (reuse, no second
    *  engine). ABSENT == no inner declaration (never null-degraded,
    *  never a stand-in — the absence law). */
   inner_meta?: InnerProfileFace;
-  /** 2026-12-17 live-test fix (ADDITIVE optional): the worker's OWN
+  /** ADDITIVE optional: the worker's OWN
    *  inner-face OBSERVATION — the inner declaration x the worker's
    *  events x the worker's decl rows, derived query-time by the SAME
    *  engine as the run-level phases face. ABSENT == no carrier (the
@@ -110,7 +109,7 @@ export interface RunWorker {
   inner_phases?: StepPhase[];
 }
 
-/** The worker's inner profile face (Task 5 wire mirror): the run-level
+/** The worker's inner profile face (wire mirror): the run-level
  *  face's SAME shape — profile_meta + steps (graph / reserved_groups,
  *  each gated on its own declaration). */
 export interface InnerProfileFace {
@@ -130,9 +129,9 @@ export interface RunStage {
   worker: RunWorker | null;
 }
 
-// ---- the DECLARED faces (new-direction carrier; K4/K5) --------------
+// ---- the DECLARED faces (the carrier) ------------------------------
 
-// v0.0.10.3 K4 additive read model (openapi WorkflowGraph /
+// Additive read model (openapi WorkflowGraph /
 // WorkflowGraphNode / WorkflowGraphEdge): the declared workflow graph.
 // Typed fields = what the read faces consume; the wire is closed
 // (additionalProperties:false) and the domains live in the backend
@@ -159,29 +158,29 @@ export interface WorkflowGraph {
   edges?: WorkflowGraphEdge[];
 }
 
-/** v0.0.10.3 K4 additive (openapi RunDetail.profile_meta): the MINIMAL
+/** Additive (openapi RunDetail.profile_meta): the MINIMAL
  *  UI-projection set — profile id + declared display prose ONLY. NO
  *  stability / fingerprint / recognition / promotion data ever rides
- *  this face (Roy 12/12: the identity plane is phased out — K1 cut). */
+ *  this face (the identity plane is phased out). */
 export interface ProfileMeta {
   id: string;
   display_name?: string;
   description?: string;
 }
 
-/** post-full-cut steps face: DECLARED graph + reserved group labels +
- *  the OBSERVED phases face (Task 5 restoration, owner-signed). The
+/** steps face: DECLARED graph + reserved group labels +
+ *  the OBSERVED phases face. The
  *  old steps logic (order_notes/skill_steps) stays CUT — the projector
  *  consumes the declared graph + the wire's observed phases face (order
  *  Notes stay undefined in the pure input). */
 export interface StepsFace {
   /** ABSENT == not declared (the dark law). */
   graph?: WorkflowGraph;
-  /** K5 §4c: the profile's DECLARED reserved descriptor group labels.
+  /** The profile's DECLARED reserved descriptor group labels.
    *  ABSENT == not declared; the frontend literal fallback (wfTerms
    *  BOOTSTRAP/META) is the documented fallback, never the source. */
   reserved_groups?: string[];
-  /** Task 5 (observation-face, OWNER-signed): the run's OBSERVED phases
+  /** The run's OBSERVED phases
    *  face — the query-time matcher (declared artifacts rows × stored
    *  declarations × canonical events) over the binding profile's
    *  declarations. ABSENT (the absence law) == the binding profile
@@ -193,8 +192,8 @@ export interface StepsFace {
   phases?: StepPhaseRow[];
 }
 
-/** One observed instance in a `steps.phases` row (Task 5 wire, design
- *  Q3): pure observed facts — event_id + seq + ts + the VERBATIM-
+/** One observed instance in a `steps.phases` row:
+ *  pure observed facts — event_id + seq + ts + the VERBATIM-
  *  matched declared path. NO marker, NO skill (the recognition face
  *  stays CUT); `worker_id` rides ONLY when the event's trace carries
  *  one (never fabricated). Field names verbatim from the openapi. */
@@ -206,15 +205,15 @@ export interface StepPhaseInstance {
   /** present ONLY when the source stated it (trace worker_id). */
   worker_id?: string;
   /** the declared path the stored declaration matched VERBATIM
-   *  (byte-for-byte — no normalization, the Review-Focus-3 law). */
+   *  (byte-for-byte — no normalization). */
   path: string;
 }
 
-/** A `steps.phases` row (Task 5 wire, owner-signed): ONE declared node
+/** A `steps.phases` row: ONE declared node
  *  per row, IN DECLARATION order — the openapi item shape verbatim
  *  ({phase, status, span, instances}, all four required). Extends
  *  StepPhase, so the projector consumes the rows UNCHANGED (the RUN-
- *  level single source, Q4: `detail?.steps?.phases ?? []`). The BASE
+ *  level single source: `detail?.steps?.phases ?? []`). The BASE
  *  derivation emits ONLY `observed` (>=1 instance — evidence present)
  *  or `unobserved` (zero instances — observed-absence, a DISPLAY
  *  state, never a failure claim); the done_when overlay may ride
@@ -232,7 +231,7 @@ export interface StepPhaseRow extends StepPhase {
 /** The projector's pure status vocabulary (uiProjector input type).
  *  The wire's observed face rides StepPhaseRow (above) — it EXTENDS
  *  this type, so the projector consumes the wire rows unchanged.
- *  `observed` (Task 5, design Q2) is the EVIDENCE word — evidence
+ *  `observed` is the EVIDENCE word — evidence
  *  present; NOT `done` (a node-level observation never claims workflow
  *  completion — the #3 lifecycle truth). */
 export interface StepPhase {
@@ -242,7 +241,7 @@ export interface StepPhase {
     | "observed";
 }
 
-// ---- tasks (fact-gated, survived full-cut: pure fact derivation) --------
+// ---- tasks (fact-gated: pure fact derivation) ---------------------------
 
 /** The wire status vocabulary (argus/tasks.py TASK_STATUSES — the
  *  backend single source; off-vocabulary degrades to unknown). */
@@ -271,7 +270,7 @@ export interface TaskNode {
 }
 
 /** The ONE containment source: the explicit session-FK carrier
- *  trace.parent_worker_id — never inferred (design §0/§2.1). */
+ *  trace.parent_worker_id — never inferred. */
 export interface TaskContainmentEdge {
   child_task_id: string;
   parent_ref: string;
@@ -297,24 +296,24 @@ export interface TaskProjection {
   anomalies?: TaskAnomaly[];
 }
 
-// ---- run detail (full-cut wire) -----------------------------------------
+// ---- run detail ---------------------------------------------------------
 
 export interface RunDetail {
   run_id: string;
   title: string | null;
   started: string | null;
   stages: RunStage[];
-  /** v0.0.9 H1 (audit amendment F-1): the read-time TASK HIERARCHY
+  /** The read-time TASK HIERARCHY
    *  projection — gated by FACTS, not methodology. ABSENT == "No task
    *  data observed for this run." */
   tasks?: TaskProjection;
-  /** v0.0.10.3 K4: the MINIMAL UI-projection set (profile id + declared
+  /** The MINIMAL UI-projection set (profile id + declared
    *  display prose ONLY). ABSENT == no on-disk declaration. */
   profile_meta?: ProfileMeta;
-  /** v0.0.10.3 K4/K5: the DECLARED faces — steps.graph +
+  /** The DECLARED faces — steps.graph +
    *  steps.reserved_groups. ABSENT == not declared (dark law). */
   steps?: StepsFace;
-  /** 2026-12-17 live-test fix (ADDITIVE optional): the DERIVED
+  /** ADDITIVE optional: the DERIVED
    *  phase<->worker facts (the live chip carrier) — worker-stated
    *  markers resolved against the bound profile (node id, or a check
    *  id some node's done_when references). ABSENT == no worker stated
@@ -323,13 +322,13 @@ export interface RunDetail {
   phase_workers?: {
     phase: string;
     worker_id: string;
-    /** v0.0.19 (worker/run artifacts, Task 5, ADDITIVE optional): the
+    /** ADDITIVE optional: the
      *  worker's derived artifact file count — PRESENT IFF > 0 (the
      *  absence law). ABSENT == the worker observed no artifacts: the
      *  per-worker "Artifacts" entry hides (never a dead/zero button). */
     artifact_count?: number;
   }[];
-  /** 2026-12-17 fix loop on the DAG (Roy's decision, ADDITIVE optional):
+  /** ADDITIVE optional:
    *  the DERIVED per-node rework counts from `iteration_marker` events —
    *  a check the client iterates toward (mark-iteration <check-id>)
    *  resolves to the node that GATES on it (the earliest declared gate).
@@ -338,7 +337,7 @@ export interface RunDetail {
    *  resolved to a rework >= 1 (the absence law — never an empty list,
    *  never a 0). */
   node_reworks?: { phase: string; rework_count: number }[];
-  /** v0.0.19 (worker/run artifacts, Task 5, ADDITIVE optional): the MAIN
+  /** ADDITIVE optional: the MAIN
    *  agent's derived artifact file count — PRESENT IFF > 0 (the absence
    *  law). ABSENT == the run observed no main-agent artifacts: the
    *  run-level "Artifacts" entry hides (never a dead/zero button). */
@@ -361,7 +360,7 @@ export interface EventPage {
   next_after_seq: number | null;
 }
 
-// ---- stats (full-cut wire) -----------------------------------------------
+// ---- stats ---------------------------------------------------------------
 
 export interface ToolPerfRow {
   name: string;
@@ -384,9 +383,9 @@ export interface WorkerPerfRow {
 
 export interface TrendBucket {
   ts: string; // bucket start, UTC ISO floored to the granularity
-  /** v0.0.8 V-T (§7.5a): count columns carry TRUE numbers for every
+  /** Count columns carry TRUE numbers for every
    *  bucket in range — an event-less bucket is an OBSERVED zero of this
-   *  datasource-window (null stays type-legal for pre-V-T payloads and
+   *  datasource-window (null stays type-legal for legacy payloads and
    *  is then rendered as an unobserved gap, never a zero). */
   runs_n: number | null;
   failed_n: number | null;
@@ -400,10 +399,10 @@ export interface TrendBucket {
 export interface TrendsFace {
   granularity: "hour" | "day"; // span law over the window face (<=7d = hour)
   buckets: TrendBucket[];
-  /** V-T I-3 ledger: runs whose START cannot be bucketed (present iff
+  /** Ledger: runs whose START cannot be bucketed (present iff
    *  > 0; sum(runs_n) + unbucketed_runs == totals.runs). */
   unbucketed_runs?: number;
-  /** v0.0.8 V4a ledger (VT-N-2, present iff > 0): FAILED runs excluded
+  /** Ledger (present iff > 0): FAILED runs excluded
    *  from every failed_n bucket — a subset of unbucketed_runs. */
   unbucketed_failed_n?: number;
 }
@@ -419,7 +418,7 @@ export interface TokensFace {
   missing_n: number; // totals.runs - n_runs_with_usage (absent != 0)
 }
 
-// GET /api/v1/stats — post-full-cut shape: by_methodology / verification /
+// GET /api/v1/stats — the current shape: by_methodology / verification /
 // rework_count / avg_step_duration_ms / failure_facets / bottleneck /
 // runs_with_verification faces are CUT (the interpretation + evidence
 // grammar modules are gone). Every remaining key is REQUIRED (the
@@ -431,7 +430,7 @@ export interface StatsResponse {
   };
   duration: {
     avg_ms: number | null; p50_ms: number | null; count: number;
-    /** v0.0.8 V1 §7.1 duration-validity law (additive optional key,
+    /** Duration-validity law (additive optional key,
      *  present iff > 0): runs whose endpoints EXIST but are invalid —
      *  clock skew or an unparseable stamp. INVALID ⊆ missing; absent
      *  key == none observed. */
@@ -452,19 +451,18 @@ export interface StatsResponse {
 export interface ListRunsParams {
   runtime?: string;
   status?: RunStatus | "";
-  /** v0.0.13 Run Project Grouping (Task 2, additive): filter the list by
-   *  the run's DERIVED project (run_profile_bind → bound declaration's
-   *  meta.project). A value no run carries answers an empty page — never
-   *  an error. ABSENT == no project filter. */
+  /** Filter the list by the run's DERIVED project (run_profile_bind →
+   *  bound declaration's meta.project). A value no run carries answers
+   *  an empty page — never an error. ABSENT == no project filter. */
   project?: string;
   limit?: number;
   cursor?: string;
 }
 
-/** GET /api/v1/projects (v0.0.13 Run Project Grouping, additive) — the
+/** GET /api/v1/projects — the
  *  distinct sorted project names of the BOUND runs (run_profile_bind →
  *  declared meta.project join). WRAPPED shape `{"projects": [...]}` (NOT
- *  a bare array — Task 2 review note 1); the UI project-filter dropdown's
+ *  a bare array); the UI project-filter dropdown's
  *  data source. Run-bound: a profile whose runs are all unbound (or that
  *  declares no project) never appears here. */
 export interface ProjectList {
@@ -527,10 +525,10 @@ export const listRuns = (d: DataSourceEntry, params: ListRunsParams = {}): Promi
     cursor: params.cursor,
   });
 
-/** v0.0.13 Run Project Grouping (Task 3): the project roster for the
+/** The project roster for the
  *  runs-list filter dropdown — the wrapped {"projects": [...]} face of
  *  GET /api/v1/projects (the client reads `.projects`, never a bare
- *  array; Task 2 review note 1). Run-bound roster (full-mask law). */
+ *  array). Run-bound: only projects with bound runs appear. */
 export const listProjects = (d: DataSourceEntry): Promise<ProjectList> =>
   request(d, "/api/v1/projects");
 
@@ -543,8 +541,8 @@ export const listRunEvents = (d: DataSourceEntry, runId: string, afterSeq?: numb
 export const getStats = (d: DataSourceEntry): Promise<StatsResponse> =>
   request(d, "/api/v1/stats");
 
-// v0.0.19 (worker/run artifacts, Task 7): the two artifact faces. The
-// wire shape is the Task 6 PURE MODEL's ArtifactFace ({files: ...}) —
+// The two artifact faces. The
+// wire shape is the PURE MODEL's ArtifactFace ({files: ...}) —
 // one source, no drift (see the import at the top of this file).
 
 /** The worker's artifact face (GET .../workers/{worker_id}/artifacts):

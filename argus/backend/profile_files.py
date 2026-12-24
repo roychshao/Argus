@@ -1,26 +1,25 @@
 """E1 TOML profile carrier — the non-leaf loader + the import-profile tool
-(Profile-Spec §6 extension E1 / §9 knife K3;
-docs/architecture/profile-specification-v1.md).
+(Profile-Spec extension E1).
 
 What this module is
 -------------------
 The OFFLINE carrier that lets an external author's profile live as a ``.toml``
-file and join the declaration door. One-sentence law (spec §5.3, the import
+file and join the declaration door. One-sentence law (the import
 door): a profile passes the ``validate()`` door — the semantics "declaration
-IS lint, zero runtime validators" stay verbatim (12/12 full-cut: the register/
-freeze machinery is CUT; the door IS validate()). The loader does NOT
+IS lint, zero runtime validators" stay verbatim (there is NO register/
+freeze machinery; the door IS validate()). The loader does NOT
 invent a second validation path and does NOT maintain a second value-domain
 table: every value domain is whatever ``argus.profiles.validate`` already reads from
-``argus/profiles/domains.py:FIELD_DOMAINS`` (single source, §6.1).
+``argus/profiles/domains.py:FIELD_DOMAINS`` (single source).
 
-Why it lives in the BACKEND, not the profiles leaf (spec §6 E1, leaf directory zero-change)
+Why it lives in the BACKEND, not the profiles leaf (leaf directory zero-change)
 -------------------------------------------------------------------------
 The profiles leaf (``argus/profiles/__init__.py`` + ``domains.py``) is pinned
 stdlib-only by the leaf-purity tests. ``import tomllib`` here (a non-leaf
 backend module, same family as ``argus.backend.ingest``) keeps that pin
 untouched: the leaf gains NO new edge, the loader gains the file I/O.
 
-The two states (Roy 12/12 ruling — obey exactly)
+The two states
 ------------------------------------------------
 A profile's lifecycle has ONLY two states: parseable+presentable, or not.
 There is NO third "enters recognition" state and NO stability/candidate/
@@ -29,7 +28,7 @@ value domain is read from the single source ``domains.FIELD_DOMAINS``).
 The loader parses + validates; the CLI stores the file. Nothing here
 classifies, promotes, or gates recognition.
 
-Declared faces on the wire (12/12 full-cut ruling)
+Declared faces on the wire
 ----------------------------------------------
 The read API (``argus.backend.query``) projects the DECLARED profile faces
 (steps.graph / profile_meta / steps.reserved_groups) from the TOML files in
@@ -37,11 +36,11 @@ this dir — no registration table, no identification. An empty/missing dir
 is an EMPTY SET (missing-dir = empty-set): the declared faces stay absent and the wire
 carries facts only.
 
-CLI (spec §5.3): ``argus import-profile <file.toml>`` — offline tool, run as
+CLI: ``argus import-profile <file.toml>`` — offline tool, run as
 ``python -m argus.backend.profile_files <file.toml>``. NO HTTP endpoint (an
-endpoint name would need a PINNED_OPS freeze-table entry — unnecessary,
-§5.3). Destination: ``$ARGUS_DATA/profiles/<id>.toml`` (missing dir = empty
-set, §5 precedent).
+endpoint name would need a PINNED_OPS freeze-table entry — unnecessary).
+Destination: ``$ARGUS_DATA/profiles/<id>.toml`` (missing dir = empty
+set).
 """
 from __future__ import annotations
 
@@ -59,9 +58,8 @@ __all__ = [
     "profiles_dir", "import_profile_file", "main",
 ]
 
-#: The ONLY legal top-level tables — the two-block declaration after the
-#: 12/12 full-cut (spec §2 narrowed: the identity/grammar/conformance/gating
-#: blocks are CUT).
+#: The ONLY legal top-level tables — the two-block declaration
+#: (the identity/grammar/conformance/gating blocks are CUT).
 _BLOCK_TABLES = ("meta", "workflow")
 
 #: block -> dataclass. The loader constructs these; it never re-declares a
@@ -106,7 +104,7 @@ def profile_from_data(data: dict) -> Profile:
     """Map a parsed profile TOML dict onto a :class:`Profile`. Pure: no I/O,
     no validation (the door is :func:`load_profile_file`). An unknown
     top-level table or block key is malformed — ValueError. An ABSENT block
-    stays ``None`` (the absence law, spec §2)."""
+    stays ``None`` (the absence law)."""
     if not isinstance(data, dict):
         raise ValueError(
             f"profile file: top level must be a table, got "
@@ -134,7 +132,7 @@ def profile_from_data(data: dict) -> Profile:
 def load_profile_file(path):
     """Read + parse + map a profile ``.toml`` and run it through the
     ``validate()`` door (argus/profiles/__init__.py). Returns the validated
-    :class:`Profile`. The register machinery is CUT (12/12 full-cut) — this
+    :class:`Profile`. The register machinery is CUT — this
     function has zero in-memory side effects; the import-profile tool STORES the file, and the read API
     (query.py) projects declared faces from the stored dir. Raises
     ``OSError`` (missing/unreadable), ``tomllib.TOMLDecodeError``
@@ -150,10 +148,9 @@ def load_profile_file(path):
 
 def profiles_dir(data_dir=None) -> Path:
     """Resolve the profile-file home ``$ARGUS_DATA/profiles`` (the
-    import-profile destination, §5.3). A missing dir is an EMPTY SET (§5
-    precedent) — never an error. ``data_dir`` overrides for tests.
+    import-profile destination). A missing dir is an EMPTY SET — never an error. ``data_dir`` overrides for tests.
 
-    F5/RC5 default: when ``ARGUS_DATA`` is unset, fall back to ``~/.argus``
+    The default: when ``ARGUS_DATA`` is unset, fall back to ``~/.argus``
     — the SAME home the served app (``app.build_app``), the demo verifier,
     and the store all default to. The old ``./argus-data`` default was
     cwd-relative, so a standalone ``argus import-profile`` (run from the
@@ -166,7 +163,7 @@ def profiles_dir(data_dir=None) -> Path:
 
 
 def import_profile_file(path, *, data_dir=None) -> Path:
-    """The import-profile tool's core (spec §5.3): load + validate the TOML
+    """The import-profile tool's core: load + validate the TOML
     via the loader, then STORE it at ``$ARGUS_DATA/profiles/<id>.toml``. The
     missing destination dir is created (missing-dir = empty-set). Returns the destination
     ``Path``. The stored bytes are the SOURCE file verbatim — no
@@ -185,8 +182,7 @@ def import_profile_file(path, *, data_dir=None) -> Path:
 # ------------------------------------------------------------------- CLI ----
 
 def _mark_noop(verb: str, rest: list) -> int:
-    """``mark-gate`` / ``mark-iteration`` — the no-op convention emitters
-    (12/16 review Fix B).
+    """``mark-gate`` / ``mark-iteration`` — the no-op convention emitters.
 
     The collector observes the COMMAND STRING (the ``argus <verb> <check-id>``
     form) off the tool-call hook and mints the marker from it; the binary
@@ -211,13 +207,13 @@ def _mark_noop(verb: str, rest: list) -> int:
 
 
 def _validate_profile(rest: list) -> int:
-    """``validate-profile <file>`` — the dry-run validator (12/16 review F2).
+    """``validate-profile <file>`` — the dry-run validator.
 
     Runs the SAME load + validate door ``import-profile`` uses, but stores
     NOTHING and mints NO run. A client agent iterating a Profile against the
     gate must not pay a run per attempt — the run-declaration law makes every
     ``import-profile`` a fresh run, so validation-as-import was minting a run
-    per edit (a live test produced 7 runs / 6 empty shells for ONE task).
+    per edit.
 
     Exit 0 valid (prints the resolved id), 1 refusal (the door's message rides
     stderr — single source, same wording as the import refusal).
@@ -244,13 +240,12 @@ def main(argv=None) -> int:
     argus.backend.profile_files``). Three subcommands, NO HTTP endpoint:
 
     - ``import-profile <file>`` — load + validate + STORE at
-      ``$ARGUS_DATA/profiles/<id>.toml`` (this DECLARES A RUN; §5.3).
+      ``$ARGUS_DATA/profiles/<id>.toml`` (this DECLARES A RUN).
     - ``validate-profile <file>`` — load + validate, store NOTHING, mint NO
-      run (the dry-run for agent-side iteration; review F2).
+      run (the dry-run for agent-side iteration).
     - ``mark-gate <check-id>`` / ``mark-stage <node-id>`` /
       ``mark-iteration <check-id>`` — no-op convention emitters; the
-      collector observes the command string, the binary exits 0 cleanly
-      (review Fix B).
+      collector observes the command string, the binary exits 0 cleanly.
 
     Returns 0 on success, 1 on a refusal (malformed/invalid/missing) — the
     message rides stderr, nothing is stored on refusal.
@@ -259,16 +254,16 @@ def main(argv=None) -> int:
     both ``argus import-profile <file>`` (the documented form) and the bare
     ``argus <file>`` / ``python -m argus.backend.profile_files <file>``.
     When the first token is ``import-profile`` it is stripped and the rest is
-    parsed as before, so the bare-file path (and the K3 pin test, which calls
+    parsed as before, so the bare-file path (and the pin test, which calls
     ``main([file, "--data-dir", ...])``) is unchanged. The mark/validate
     subcommands dispatch BEFORE that strip, so a bare file path never
     collides with them."""
     argv = list(sys.argv[1:] if argv is None else argv)
-    # Review Fix B: the convention emitters are no-ops — dispatch them ahead
+    # The convention emitters are no-ops — dispatch them ahead
     # of the import path so they never reach the file argparse.
     if argv and argv[0] in ("mark-gate", "mark-stage", "mark-iteration"):
         return _mark_noop(argv[0], argv[1:])
-    # Review F2: the dry-run validator (no store, no run).
+    # The dry-run validator (no store, no run).
     if argv and argv[0] == "validate-profile":
         return _validate_profile(argv[1:])
     if argv and argv[0] == "import-profile":

@@ -1,4 +1,4 @@
-"""Collector configuration — minimal standalone rebuild (2026-12-12).
+"""Collector configuration — minimal standalone collector.
 
 One CollectorConfig per plugin instance (= per Hermes profile). Values also
 read from the environment (``ARGUS_COLLECTOR_*``) so a host install never
@@ -6,11 +6,11 @@ needs code edits: the native-plugin guide requires honoring env overrides
 named after each ``config_schema`` key, because the plugin.yaml -> ctx
 settings-delivery seam is unverified on-host. Both paths feed the same keys.
 
-Config file support (2026-12-18): the collector reads settings from a TOML
+Config file support: the collector reads settings from a TOML
 file at ``~/.hermes/plugins/argus-collector/config.toml`` (or the path in
 ``$ARGUS_COLLECTOR_CONFIG``). Environment variables are ephemeral (lost on
-terminal close or gateway restart); the file is persistent — the fix for
-the silent-breakage class where a custom backend vanishes with the shell.
+terminal close or gateway restart); the file is persistent — it fixes the
+silent-breakage class where a custom backend vanishes with the shell.
 
 Precedence: config file > environment variables > defaults. Each layer
 overrides only the keys it EXPLICITLY provides (presence-based resolution;
@@ -18,7 +18,7 @@ a value equal to the default still counts as provided). A present-but-
 invalid file logs a warning and falls back — fail-open, never silent.
 
 Minimal scope: tier / spool / reconciler / dead-letter / ledger knobs are
-NOT here — this rebuild is the live-push core only (see the plan doc).
+NOT here — this is the live-push core only.
 """
 import logging
 import os

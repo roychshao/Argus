@@ -1,9 +1,9 @@
-// WorkflowStrip — v0.0.10.3 K5 (§4b/§4c): the strip carrier. The
+// WorkflowStrip — the strip carrier. The
 // compact horizontal face: the plan's nodes in projection order (the
 // declared graph order, observed-only phases trailing) as a strip of
 // chips. Renders the plan ONLY — NO face is keyed on a run's identity
 // (the projector's structural enforcement: there is no name to branch
-// on). Wording law (§2:84): observation-face absence renders
+// on). Wording law: observation-face absence renders
 // `No progress reported`; declaration slots the profile did not commit render
 // `Unspecified` — the two words are never mixed (the hint row rides
 // the same law as the DAG carrier's).

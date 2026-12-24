@@ -1,17 +1,16 @@
-// Runs EXPLORER — the standalone #/runs route (12/12 full-cut REWRITE).
-// The full-cut wire cut the methodology face: the six-column table becomes
+// Runs EXPLORER — the standalone #/runs route.
+// The methodology face is cut: the table is
 // FIVE columns — Run (name + id secondary line) / Status / Runtime /
-// Duration / Started. The Duration face (v0.0.8 R3b, owner ruling B
-// 12/05): the server's optional duration_ms renders via the ONE shared
-// fmtDuration; an unmeasured run carries no key -> the honest em-dash +
-// title "timing in run view" (ruling A stays the absent face —
-// durations are NEVER derived client-side from partial fields).
+// Duration / Started. The Duration face: the server's optional duration_ms
+// renders via the ONE shared fmtDuration; an unmeasured run carries no
+// key -> the honest em-dash + title "timing in run view" (durations are
+// NEVER derived client-side from partial fields).
 //
 // Filters: runtime / status / project ride listRuns (the methodology
-// filter param is CUT with the identification face). v0.0.13 (Run
-// Project Grouping, Task 3): the project dropdown's options come from
-// GET /api/v1/projects — the run-bound roster (a project with zero
-// bound runs never appears; full-mask law), wrapped {"projects": [...]}.
+// filter param is cut with the identification face). The project
+// dropdown's options come from GET /api/v1/projects — the run-bound
+// roster (a project with zero bound runs never appears), wrapped
+// {"projects": [...]}.
 // The filter CHIPS are disclosures wrapping those exact controls; the
 // search box is CLIENT-side over the loaded page (name/id substring)
 // because the listRuns contract has no q param.
@@ -35,8 +34,8 @@ import {
 const PAGE_SIZE = 25;
 
 // --- table topology pure maps (views/RunsList.test.ts pins) ---------------
-/** Columns are BINDING (12/12 full-cut: the Methodology column is CUT —
- *  five columns, the ledger records the 6->5 edit). */
+/** Columns are BINDING (the Methodology column is cut —
+ *  five columns). */
 export const RUN_TABLE_COLUMNS = ["Run", "Status", "Runtime", "Duration", "Started"] as const;
 
 /** Fixed-layout column widths (%), one per column — CF-6.1 sizing law
@@ -46,8 +45,8 @@ export const RUN_TABLE_COLUMNS = ["Run", "Status", "Runtime", "Duration", "Start
 export const RUN_COL_WIDTHS = [30, 24, 14, 14, 18] as const;
 
 /** The run detail is a standalone page (#/run/:id) — the list never shows
- *  an inline detail panel. v0.0.12 Q2: the >=1280 master-detail split is
- *  CUT; clicking/Enter a row always navigates the deep link. */
+ *  an inline detail panel. The >=1280 master-detail split is
+ *  cut; clicking/Enter a row always navigates the deep link. */
 export function runsLayout(_width: number): "list-full" {
   return "list-full";
 }
@@ -69,10 +68,10 @@ export function fmtDuration(ms: number): string {
   return `${(m / 60).toFixed(1)}h`;
 }
 
-/** RunSummary -> the five columns (12/12 full-cut: inline fact mapping —
- *  the runRow identification model is CUT; honest fallbacks unchanged:
+/** RunSummary -> the five columns (inline fact mapping —
+ *  honest fallbacks:
  *  untitled -> "Untitled", runtime split verbatim, duration server-only
- *  or null). v0.0.13: project rides as an OPTIONAL badge under the title. */
+ *  or null). project rides as an OPTIONAL badge under the title. */
 export function runTableCells(row: RunSummary) {
   const runtimeIds = row.runtime
     ? row.runtime.split(",").map((s) => s.trim()).filter(Boolean)
@@ -81,7 +80,7 @@ export function runTableCells(row: RunSummary) {
     runId: row.run_id,
     objective: row.title ?? "Untitled",
     hasTitle: row.title !== null && row.title !== undefined,
-    project: row.project, // v0.0.13: OPTIONAL — absent key means no project
+    project: row.project, // OPTIONAL — absent key means no project
     status: row.status,
     runtimeIds: runtimeIds && runtimeIds.length > 0 ? runtimeIds : null,
     started: row.started, // raw ISO passthrough — fmtTime is the view's job
@@ -92,12 +91,11 @@ export function runTableCells(row: RunSummary) {
   };
 }
 
-// ---------------- Duration column (ruling B: server value, honest dash) ---
-/** v0.0.8 R3b (owner ruling B, ledger 12/05): a measured run ships
- *  duration_ms (the backend's ONE law) -> the cell renders the formatted
- *  span via fmtDuration (never raw ms digits). An unmeasured run carries
- *  no key -> ruling A's honest em-dash + timing pointer stays the ABSENT
- *  face, unchanged. */
+// ---------------- Duration column (server value, honest dash) ------------
+/** A measured run ships duration_ms (the backend's ONE law) -> the cell
+ *  renders the formatted span via fmtDuration (never raw ms digits). An
+ *  unmeasured run carries no key -> the honest em-dash + timing pointer
+ *  stays the ABSENT face, unchanged. */
 export const DURATION_CELL_TITLE = "timing in run view";
 export function durationCellText(durationText: string | null): string {
   return durationText ?? "—";
@@ -115,10 +113,8 @@ export function visibleRuns(runs: RunSummary[], query: string): RunSummary[] {
 }
 
 /** Any active narrowing (server filters OR the search box)? Drives the
- *  empty-state choice below. 12/12 full-cut: the methodology filter is gone.
- *  v0.0.13 Task 3: project joins the narrowing set (OPTIONAL key —
- *  the v0.0.4 pins that call this with runtime+status alone stay
- *  type-legal). */
+ *  empty-state choice below. Project joins the narrowing set (OPTIONAL
+ *  key — callers that pass runtime+status alone stay type-legal). */
 export function hasActiveNarrowing(f: { runtime: string; status: string; project?: string }, query: string): boolean {
   return Boolean(f.runtime || f.status || f.project || query.trim());
 }
@@ -149,7 +145,7 @@ const TableHead = () => (
       {RUN_COL_WIDTHS.map((w, i) => <col key={RUN_TABLE_COLUMNS[i]} style={{ width: `${w}%` }} />)}
     </colgroup>
     <thead>
-      {/* R3 header-fit law (vision pass): at the list-full bands the five
+      {/* header-fit law: at the list-full bands the five
           labels must still print whole — the cell padding steps 12->8
           below the lg breakpoint (token-equivalent space-3/space-2),
           buying each narrow column its label's width. */}
@@ -179,7 +175,7 @@ function SkeletonRows() {
 }
 
 // The anchor's filter chips (mock-runs pagehead): a button chip that
-// DISCLOSES the exact control the v0.0.4 filters used — same aria-labels,
+// DISCLOSES the exact controls the filters use — same aria-labels,
 // same values flowing into listRuns params. `summary` is the current face
 // ("all" when nothing is picked).
 function FilterChip({ kind, summary, active, children, highlight = false }:
@@ -241,10 +237,10 @@ function FilterOption({
 
 export default function RunsList({ invalidateSignal, datasourceEndpoint }:
 { invalidateSignal?: number; datasourceEndpoint?: string }) {
-  // v0.0.6.1: the snapshot reloads exactly when the ACTIVE endpoint string
+  // The snapshot reloads exactly when the ACTIVE endpoint string
   // changes; fetchPage below rides that identity (refetch on switch).
   const datasources = useDatasourceEntries(datasourceEndpoint);
-  // F-61-A: the tab index resets to 0 exactly when the active endpoint
+  // The tab index resets to 0 exactly when the active endpoint
   // identity changes (the new "current" entry sits at index 0); same-endpoint
   // re-renders keep the user's pick. setActive(0) below stays a no-op there.
   const [active, setActive] = useDatasourceTab(datasourceEndpoint);
@@ -252,16 +248,16 @@ export default function RunsList({ invalidateSignal, datasourceEndpoint }:
   const [cursor, setCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // R3: the search box is client-side (the listRuns contract carries no q
-  // param — API frozen, design §6). It never touches the fetch machine.
+  // The search box is client-side (the listRuns contract carries no q
+  // param — API frozen). It never touches the fetch machine.
   const [query, setQuery] = useState("");
-  // 12/12 full-cut: the methodology filter is CUT (no identification rides
-  // the wire) — the filter state carries runtime + status. v0.0.13
-  // (Run Project Grouping, Task 3): project joins the server-filter set.
+  // The methodology filter is cut (no identification rides the wire) —
+  // the filter state carries runtime + status; project joins the
+  // server-filter set.
   const [filters, setFilters] = useState<{ runtime: string; status: string; project: string }>({
     runtime: "", status: "", project: "",
   });
-  // v0.0.13 Task 3: the dropdown roster — GET /api/v1/projects, the
+  // The dropdown roster — GET /api/v1/projects, the
   // run-bound distinct project names (wrapped {"projects": [...]}).
   // Refetch rides the datasource identity; a failed/absent roster
   // degrades to [] (the dropdown then shows only "All projects" —
@@ -299,11 +295,11 @@ export default function RunsList({ invalidateSignal, datasourceEndpoint }:
   useEffect(() => {
     void fetchPage(false);
     // fetchPage identity covers mount, filters AND the datasource switch
-    // (v0.0.6.1: its ds closure changes only when the endpoint sync lands).
+    // (its ds closure changes only when the endpoint sync lands).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fetchPage, active]);
 
-  // v0.0.13 Task 3: the project roster refetches exactly when the ACTIVE
+  // The project roster refetches exactly when the ACTIVE
   // datasource changes (same identity law as the runs fetch). The stale-
   // response guard keeps a slow answer from a previous datasource from
   // overwriting the current roster.
@@ -324,7 +320,7 @@ export default function RunsList({ invalidateSignal, datasourceEndpoint }:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [invalidateSignal]);
 
-  // v0.0.12 Q2: the run detail is a standalone page (#/run/:id) — no inline
+  // The run detail is a standalone page (#/run/:id) — no inline
   // selection / right-pane. Clicking or pressing Enter on a row always
   // navigates the deep link.
   const onOpen = (runId: string) => {
@@ -465,13 +461,12 @@ export default function RunsList({ invalidateSignal, datasourceEndpoint }:
           <TableHead />
           <tbody aria-busy={loading}>
             {rows.map((r) => {
-              // Cells come from the inline fact mapping (12/12 full-cut: the
-              // runRow identification model is CUT): Duration shows the
-              // server's formatted duration_ms when the row carries it —
+              // Cells come from the inline fact mapping: Duration shows
+              // the server's formatted duration_ms when the row carries it —
               // the em-dash + pointer otherwise (never a client-side
               // derivation).
               const m = runTableCells(r);
-              // v0.0.4.1 T1 (Roy ruling) row typography: Run column title =
+              // Row typography: Run column title =
               // .clamp-2 (two lines, full value on title), run_id / chips =
               // .truncate-1 single line (full value on title + CopyButton).
               return (
@@ -489,7 +484,7 @@ export default function RunsList({ invalidateSignal, datasourceEndpoint }:
                           title={fullValueTitle(m.hasTitle ? r.title : null)}>
                       {m.objective}
                     </span>
-                    {/* v0.0.13: project badge under the title (OPTIONAL) */}
+                    {/* project badge under the title (OPTIONAL) */}
                     {m.project && (
                       <div className="mt-1">
                         <span className="chip text-xs" style={{ backgroundColor: 'var(--color-accent-soft)' }}>
