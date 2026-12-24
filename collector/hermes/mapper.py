@@ -870,9 +870,10 @@ class CollectorMapper:
                             # Same event_id as the declaration (the clean
                             # join). The ADDITIVE buffer — the declaration
                             # item itself is UNCHANGED.
-                            self._observations.append(
-                                self._capture.replay_added(p,
-                                                           tc["event_id"]))
+                            obs = self._capture.replay_added(
+                                p, tc["event_id"])
+                            if obs is not None:  # secret path -> no capture
+                                self._observations.append(obs)
         return out
 
     def _post_tool_call(self, kw):

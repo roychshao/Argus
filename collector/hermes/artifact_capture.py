@@ -34,6 +34,7 @@ __all__ = [
     "TEXT_PROBE_BYTES",
     "read_capped",
     "is_text",
+    "is_secret_path",
     "ArtifactCapture",
 ]
 
@@ -43,6 +44,33 @@ CONTENT_CAP_BYTES = 262_144
 
 #: text-probe window (first 8 KB): the NUL scan runs over this prefix.
 TEXT_PROBE_BYTES = 8192
+
+# Secret denylist (review point 2): files whose content must NEVER enter the
+# store. Matched on the exact basename or suffix — never a substring — so an
+# ordinary file that merely contains "env" (environment.yml, myenv.py) is not
+# over-blocked.
+_SECRET_BASENAMES = frozenset({
+    ".netrc", "_netrc", ".pgpass", ".htpasswd", "credentials", ".credentials",
+    "id_rsa", "id_dsa", "id_ecdsa", "id_ed25519",
+})
+_SECRET_SUFFIXES = frozenset({
+    ".pem", ".key", ".p12", ".pfx", ".jks", ".keystore",
+})
+
+
+def is_secret_path(path) -> bool:
+    """True iff ``path`` names a secret/credential file that must never be
+    captured: the .env family, key/cert stores, SSH private keys, and
+    credential files. The collector checks this BEFORE any disk read so the
+    bytes never enter the store — a secret path yields no observation
+    (honest absence)."""
+    base = os.path.basename(str(path).rstrip("/")).lower()
+    if base == ".env" or base.startswith(".env."):
+        return True
+    if base in _SECRET_BASENAMES:
+        return True
+    _, ext = os.path.splitext(base)
+    return ext in _SECRET_SUFFIXES
 
 
 def read_capped(path) -> tuple[str | None, bool]:
@@ -128,6 +156,8 @@ class ArtifactCapture:
         """
         for cand in artifact_candidates(name, args):
             raw = cand["path"]
+            if is_secret_path(raw):
+                continue  # secret file: never read, never tracked
             resolved = self._resolve(raw, cd_dir)
             if resolved is None:
                 continue
@@ -160,6 +190,8 @@ class ArtifactCapture:
         """
         for cand in artifact_candidates(name, args):
             raw = cand["path"]
+            if is_secret_path(raw):
+                continue  # secret file: never read (defensive; pre skips it)
             entry = self._pending.get(raw)
             if entry is None:
                 continue  # pre-state never observed -> nothing to compare
@@ -244,7 +276,7 @@ class ArtifactCapture:
         return out
 
     # --------------------------------------------------------- replay face
-    def replay_added(self, path, tool_call_event_id) -> dict:
+    def replay_added(self, path, tool_call_event_id) -> dict | None:
         """Pre-import replay: the content at REPLAY time, typed Added.
 
         The pre-state was never observed (the write happened before the
@@ -253,7 +285,12 @@ class ArtifactCapture:
         read as-is (resolved through the injected chain when the resolver
         can; the raw path otherwise), and the observation carries the
         raw path verbatim (the declaration join is byte-equality).
+
+        Returns None for a secret path (review point 2) — the replay never
+        reads a secret file's content into the store.
         """
+        if is_secret_path(path):
+            return None
         resolved = self._resolve(path, None)
         if resolved is None:
             resolved = path
