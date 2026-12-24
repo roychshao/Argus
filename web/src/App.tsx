@@ -231,7 +231,7 @@ export default function App() {
   const navLinks = (
     <>
       <NavLink href="#/" active={route.view === "dashboard"}>Dashboard</NavLink>
-      <NavLink href="#/runs" active={route.view === "runs" || route.view === "run"}>Runs</NavLink>
+      <NavLink href="#/runs" active={route.view === "runs" || route.view === "run" || route.view === "runArtifacts" || route.view === "workerArtifacts"}>Runs</NavLink>
       <NavLink href="#/datasources" active={route.view === "datasources"}>Datasources</NavLink>
       <NavLink href="#/themes" active={route.view === "themes"}>Themes</NavLink>
     </>
