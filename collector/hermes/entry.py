@@ -87,7 +87,21 @@ class Collector:
             events = self.mapper.map_hook(hook, **kwargs)
             if events:
                 with self._lock:
+                    # the deque silently drops its oldest on overflow; count
+                    # it so status() reports the loss instead of hiding it
+                    overflow = max(0, len(self._pending) + len(events)
+                                   - _QUEUE_MAX)
                     self._pending.extend(events)
+                    if overflow:
+                        self._dropped += overflow
+                if overflow:
+                    try:
+                        _logger.warning(
+                            "argus-collector: pending queue at cap %d — "
+                            "dropped %d event(s) (oldest first)",
+                            _QUEUE_MAX, overflow)
+                    except Exception:
+                        pass
         except Exception as exc:  # fail-open: the host sees nothing
             try:
                 _logger.warning("argus-collector hook %s failed fail-open (%s)",
@@ -137,9 +151,24 @@ class Collector:
         posted = 0
         for chunk in self._chunks(events):
             ride = self._ride_observations(chunk)
-            status, _body = self._post(chunk, decls, ride)
+            status, body = self._post(chunk, decls, ride)
             if status == 200:
-                posted += len(chunk)
+                # a 200 carries a per-event results list; a rejected event
+                # is NOT stored, so it must not count as posted (review 4)
+                results = body.get("results") if isinstance(body, dict) else None
+                rejected = sum(1 for r in (results or [])
+                               if isinstance(r, dict)
+                               and r.get("disposition") == "rejected")
+                posted += len(chunk) - rejected
+                if rejected:
+                    self._dropped += rejected
+                    try:
+                        _logger.warning(
+                            "argus-collector: /ingest 200 rejected %d of %d "
+                            "event(s) — counted dropped, not posted",
+                            rejected, len(chunk))
+                    except Exception:
+                        pass
                 self._fail_streak = 0
                 # CONFIRMED -> the riding observations leave the queue
                 self._retire_observations(ride)
@@ -147,12 +176,28 @@ class Collector:
                 mid = len(chunk) // 2
                 for sub in (chunk[:mid], chunk[mid:]):
                     sub_ride = self._ride_observations(sub)
-                    s, _ = self._post(sub, decls, sub_ride)
+                    s, sub_body = self._post(sub, decls, sub_ride)
                     if s == 200:
-                        posted += len(sub)
+                        # same law as the main loop: a rejected event is
+                        # not stored, so it does not count as posted
+                        results = (sub_body.get("results")
+                                   if isinstance(sub_body, dict) else None)
+                        rej = sum(1 for r in (results or [])
+                                  if isinstance(r, dict)
+                                  and r.get("disposition") == "rejected")
+                        posted += len(sub) - rej
+                        if rej:
+                            self._dropped += rej
                         self._retire_observations(sub_ride)
+                    elif s in _RETRY_STATUSES or s >= 500:
+                        retry_buf.extend(sub)  # transport pain: keep + back off
+                        self._fail_streak += 1
                     else:
-                        retry_buf.extend(sub)
+                        # non-retryable 4xx: drop, never re-queue — a schema
+                        # refusal will not succeed on retry, and the main
+                        # loop already drops these (review point 4c)
+                        self._dropped += len(sub)
+                        self._fail_streak += 1
             elif status in _RETRY_STATUSES or status >= 500:
                 retry_buf.extend(chunk)  # transport pain: keep + back off
                 self._fail_streak += 1
