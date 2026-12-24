@@ -4,9 +4,13 @@
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Version](https://img.shields.io/badge/version-0.0.18-green.svg)](CHANGELOG.md)
 
-![Argus run detail — a superpowers SDD delivery workflow captured mid-run: the Build phase is running with a worker's nested inner workflow DAG (Scaffold → Tests → Implement → Polish) expanded inline; Verify and Review have not started](assets/inner-workflow-dag.png)
+![Argus workflow DAG — a run's phase progression (Design → Implement → Verify → Complete) with PASS/FAIL edges; the run is mid-flight](assets/workflow-dag.png)
 
-*Sample run, still in progress — Spec and Plan are complete and the Build phase is **running** a worker through its own inner SDD workflow (Argus expands the nested DAG inline). Note the Running header chip, the rework ×2 badge on Build, and the partway progress bars.*
+*Sample run — the workflow DAG shows the phase structure (Design → Implement → Verify → Complete) with forward PASS edges and dashed FAIL rework loops. The sidebar shows the active-state treatment (surface fill + inset accent bar).*
+
+![Argus file-viewing — the Worker artifacts page for worker w2, showing the binary file notice ("Binary file — not displayed. Argus shows text diffs only; the file itself was observed but its contents are not rendered.") and the file list with change-type badges](assets/file-viewing.png)
+
+*File-viewing — the Worker artifacts page surfaces per-file change records (added / modified / deleted / binary). Binary files show a placeholder notice; text files show unified diffs. Retractions are hidden (the absence law).*
 
 Local-first, agent-agnostic observability for AI agent runs: a standalone
 ingest/query/SSE backend plus a datasource-driven dashboard. Argus replays
