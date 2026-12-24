@@ -50,6 +50,11 @@ package/plugin metadata that move on their own cadence.
 - **Runtime collectors** — per-runtime observer plugins push live events
   into the same `/ingest` door. Hermes is implemented today
   (`collector/hermes/`); other runtimes land as sibling directories.
+- **Artifact observation & file-viewing** — collectors can emit
+  `artifact_observations` (file-level change records: added / modified /
+  deleted / binary, with optional unified diff); the dashboard surfaces
+  them per worker and per run, with a dedicated Artifacts page showing
+  diffs, binary placeholders, and retraction hiding.
 - **Local-first, read-only stance** — the dashboard never writes to agent
   runtimes; Argus keeps its own SQLite store.
 
