@@ -1033,11 +1033,9 @@ body {
     grid-template-columns: repeat(12, minmax(0, 1fr));
     gap: var(--border-1);
     background-color: var(--color-border);
-    border: var(--border-1) solid var(--color-border);
-    border-radius: var(--radius-panel);
   }
   .ds-strip > * {
-    background-color: var(--color-surface);
+    background-color: var(--color-canvas);
     padding: var(--space-panel-y) var(--space-panel-x);
     min-width: 0;
   }
