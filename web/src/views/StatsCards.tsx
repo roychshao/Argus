@@ -313,7 +313,15 @@ export function kpiBandModel(data?: StatsResponse | null): {
   // omitted at the cell below, so there is no absent face to build):
   // grand total + the server's usage hint.
   const tokFace = { value: tokCard.value, note: tokCard.hint ?? null };
-  const cellSpan = (lg: number) => `col-span-12 md:col-span-6 lg:col-span-${lg}`;
+  // Literal span classes — Tailwind cannot detect `lg:col-span-${lg}`
+  // constructed dynamically, so the lg spans must appear as literal strings
+  // or the KPI band cells fall back to md:col-span-6 and wrap out of row.
+  const SPAN_CLASS: Record<number, string> = {
+    2: "col-span-12 md:col-span-6 lg:col-span-2",
+    4: "col-span-12 md:col-span-6 lg:col-span-4",
+    6: "col-span-12 md:col-span-6 lg:col-span-6",
+  };
+  const cellSpan = (lg: number) => SPAN_CLASS[lg] ?? SPAN_CLASS[2];
   return {
     statuses,
     runs,
