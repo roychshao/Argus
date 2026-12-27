@@ -59,7 +59,7 @@ body {
      active semantics, dual-coded with aria-current. */
   .sidebar-item-active {
     background-color: var(--color-sidebar-surface);
-    box-shadow: inset var(--rail-select) 0 0 var(--color-accent);
+    font-weight: 600;
   }
 
   /* Selected-row utility: accent-soft band + left accent rail, ink text —
@@ -839,7 +839,7 @@ body {
     margin-bottom: var(--space-pagehead-mb);
   }
   .ds-pagehead h1 {
-    font-size: var(--text-pagehead);
+    font-size: calc(var(--text-pagehead) + 6px);
     font-weight: 700;
     margin: 0;
   }

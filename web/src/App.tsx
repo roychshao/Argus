@@ -116,15 +116,50 @@ function LiveDot({ status }: { status: LiveStatus }) {
   );
 }
 
+const IconHome = () => (
+  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <path d="M2,8 L8,2 L14,8 M4,7 V13 H12 V7" />
+  </svg>
+);
+const IconList = () => (
+  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden>
+    <path d="M3,5 H13 M3,8 H13 M3,11 H13" />
+  </svg>
+);
+const IconDatabase = () => (
+  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden>
+    <ellipse cx="8" cy="4" rx="5" ry="2" />
+    <path d="M3,4 V12 C3,13.1 5.2,14 8,14 C10.8,14 13,13.1 13,12 V4" />
+  </svg>
+);
+const IconDroplet = () => (
+  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden>
+    <path d="M8,2 C8,2 3.5,6.5 3.5,9.5 A4.5,4.5 0 0 0 12.5,9.5 C12.5,6.5 8,2 8,2 Z" />
+  </svg>
+);
+
+function navIcon(href: string) {
+  if (href === "#/") return <IconHome />;
+  if (href === "#/runs") return <IconList />;
+  if (href === "#/datasources") return <IconDatabase />;
+  return <IconDroplet />;
+}
+
 function NavLink({ href, active, children }: { href: string; active: boolean; children: string }) {
   // keyboard-navigable by construction: plain anchors, focus ring is global
-  // (theme.css :focus-visible). Active = accent band (design-system).
+  // (theme.css :focus-visible). Active = accent dot + weight (design-system).
   return (
     <a
       href={href}
-      className={`sidebar-item min-h-[40px] px-3 py-2 text-sm inline-flex items-center${active ? " sidebar-item-active" : ""}`}
+      className={`sidebar-item min-h-[40px] px-3 py-2 text-sm inline-flex items-center gap-2${active ? " sidebar-item-active" : ""}`}
       {...(active ? { "aria-current": "page" as const } : {})}
     >
+      {active && (
+        <svg width="6" height="6" viewBox="0 0 6 6" aria-hidden>
+          <circle cx="3" cy="3" r="3" fill="var(--color-accent)" />
+        </svg>
+      )}
+      {navIcon(href)}
       {children}
     </a>
   );
@@ -217,8 +252,13 @@ export default function App() {
   }, []);
 
   const brand = (
-    <a href="#/" className="sidebar-item px-2 py-1 font-bold inline-flex items-center"
+    <a href="#/" className="sidebar-item px-2 py-1 font-bold inline-flex items-center gap-2"
        style={{ fontSize: "var(--text-brand)" }}>
+      <svg width="22" height="22" viewBox="0 0 28 28" fill="none" aria-hidden>
+        <circle cx="14" cy="14" r="12" stroke="currentColor" strokeWidth="2" />
+        <path d="M6,14 Q14,6.5 22,14 Q14,21.5 6,14 Z" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
+        <circle cx="14" cy="14" r="3.2" fill="var(--color-accent)" />
+      </svg>
       Argus
     </a>
   );
