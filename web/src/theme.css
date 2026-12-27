@@ -2468,7 +2468,7 @@ body {
   display: flex;
   gap: var(--space-1);
   padding: var(--space-2) var(--space-3) 0;
-  background: var(--color-surface-muted);
+  background: transparent;
   border-bottom: var(--border-1) solid var(--color-border);
 }
 .ap-vtab {
@@ -2485,7 +2485,7 @@ body {
 .ap-vtab-active {
   color: var(--color-accent);
   border-bottom-color: var(--color-accent);
-  background-color: var(--color-surface);
+  background-color: transparent;
   font-weight: 700;
 }
 /* the diff table: the hunk header + the rows (dual line numbers + the
@@ -2534,7 +2534,7 @@ body {
   border: var(--border-1) solid var(--color-border);
   border-left: var(--border-rail) solid var(--color-ink-soft);
   border-radius: var(--radius-sm);
-  background-color: var(--color-surface-muted);
+  background-color: transparent;
   color: var(--color-ink);
   font-size: var(--text-body);
 }
@@ -2544,7 +2544,7 @@ body {
   padding: var(--space-2) var(--space-3);
   margin-bottom: var(--space-2);
   border-left: var(--border-rail) solid var(--color-accent);
-  background-color: var(--color-accent-soft);
+  background-color: transparent;
   color: var(--color-ink);
   font-size: var(--text-sub);
 }
