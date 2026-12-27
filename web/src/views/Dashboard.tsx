@@ -70,7 +70,7 @@ export default function Dashboard({ invalidateSignal, datasourceEndpoint }:
   }
 
   return (
-    <div className="flex flex-col gap-4 min-w-0" data-testid="dashboard-view">
+    <div className="flex flex-col gap-4 min-w-0 max-w-[860px]" data-testid="dashboard-view">
       <div className="ds-pagehead">
         <h1>Observability</h1>
         {dashboardWindowNote(stats?.window?.since, stats?.window?.until) && !error && (
