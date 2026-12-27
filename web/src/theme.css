@@ -853,9 +853,10 @@ body {
 
   /* Panel + flat fields and the 12-col grid. */
   .ds-panel {
-    background-color: var(--color-surface);
-    border: var(--border-1) solid var(--color-border);
-    border-radius: var(--radius-panel);
+    background-color: transparent;
+    border: none;
+    border-bottom: var(--border-1) solid var(--color-border);
+    border-radius: 0;
     padding: var(--space-panel-y) var(--space-panel-x);
   }
   .ds-flat { padding: var(--space-flat-y) var(--space-flat-x); }
@@ -871,7 +872,7 @@ body {
     font-size: var(--text-caps);
     font-weight: 700;
     letter-spacing: var(--tracking-caps);
-    text-transform: uppercase;
+    text-transform: lowercase;
     color: var(--color-ink-soft);
     margin: var(--space-sect-mt) 0 var(--space-sect-mb);
     display: flex;
@@ -900,6 +901,7 @@ body {
 
   /* KPI type. */
   .ds-kpi-num {
+    font-family: Georgia, "Times New Roman", serif;
     font-size: var(--text-kpi);
     font-weight: 700;
     font-variant-numeric: tabular-nums;

@@ -156,7 +156,7 @@ function NavLink({ href, active, children }: { href: string; active: boolean; ch
     >
       {active && (
         <svg width="6" height="6" viewBox="0 0 6 6" aria-hidden>
-          <circle cx="3" cy="3" r="3" fill="var(--color-canvas)" />
+          <circle cx="3" cy="3" r="3" fill="var(--color-running)" />
         </svg>
       )}
       {navIcon(href)}

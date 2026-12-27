@@ -60,7 +60,7 @@ export default function Dashboard({ invalidateSignal, datasourceEndpoint }:
     // no datasource at all is an ABSENCE, stated — never a silent
     // all-Not-available dashboard (V4b state audit).
     return (
-      <div className="flex flex-col gap-4 min-w-0" data-testid="dashboard-view">
+      <div className="flex flex-col gap-4 min-w-0 max-w-[860px]" data-testid="dashboard-view">
         <div className="ds-pagehead"><h1>Observability</h1></div>
         <p className="card p-6 text-center text-ink-soft" data-testid="no-datasource">
           {NO_DATASOURCE_TEXT}
