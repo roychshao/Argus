@@ -645,7 +645,7 @@ export default function StatsCards({
           (the methodology composition panel is cut with the
           identification face — the run-status bar carries the zone). ---- */}
       <Section label="Trends" id="sect-trends">
-        <div className="ds-grid">
+        <div className="flex flex-col gap-2">
           {trends && (
             <div className="ds-panel min-w-0 col-span-12 lg:col-span-8">
               <TrendChart trends={trends} />
@@ -673,7 +673,7 @@ export default function StatsCards({
           silence); the metrics face always renders with its honest
           Not-available rows (it is core-shape, like the KPI band). ---- */}
       <Section label="Performance" id="sect-performance">
-        <div className="ds-grid">
+        <div className="flex flex-col gap-2">
           {a.tools !== null && <ToolPerfTable rows={a.tools} />}
           {a.workers !== null && <WorkerPerfCards cells={a.workers} />}
           <div className="ds-panel min-w-0 col-span-12 lg:col-span-5"
