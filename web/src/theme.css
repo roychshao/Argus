@@ -2351,12 +2351,24 @@ body {
 /* the two-pane layout: the file list + the diff pane */
 .ap-layout {
   display: grid;
-  grid-template-columns: 340px 1fr;
-  gap: var(--space-4);
+  grid-template-columns: var(--ap-left, 340px) 5px 1fr;
+  gap: 0;
   align-items: start;
 }
+/* the draggable divider between the file list and the content pane */
+.ap-resizer {
+  width: 5px;
+  align-self: stretch;
+  cursor: col-resize;
+  background: transparent;
+  border-left: var(--border-1) solid var(--color-border);
+  border-right: var(--border-1) solid var(--color-border);
+  touch-action: none;
+}
+.ap-resizer:hover { background-color: var(--color-accent-soft); }
 @media (max-width: 767px) {
   .ap-layout { grid-template-columns: 1fr; }
+  .ap-resizer { display: none; }
 }
 /* the file list */
 .ap-filelist { padding: 0; overflow: hidden; }
@@ -2503,12 +2515,12 @@ body {
   vertical-align: top;
 }
 .ap-hunk td {
-  background-color: transparent;
+  background-color: rgb(var(--color-info-rgb) / 0.14);
   color: var(--color-ink-soft);
   padding: var(--space-1) var(--space-2);
 }
-.ap-diff-add td { background-color: transparent; }
-.ap-diff-del td { background-color: transparent; }
+.ap-diff-add td { background-color: rgb(var(--color-success-rgb) / 0.16); }
+.ap-diff-del td { background-color: rgb(var(--color-error-rgb) / 0.14); }
 .ap-diff-add .ap-g { color: rgb(var(--color-success-rgb)); }
 .ap-diff-del .ap-g { color: rgb(var(--color-error-rgb)); }
 .ap-ln {

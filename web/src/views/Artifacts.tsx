@@ -21,8 +21,8 @@
 //   explanatory suffixes.
 // - No clock reads — the face is a pure function of the wire; colors
 //   are tokens (no hex in TSX).
-import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
-import type { ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { CSSProperties, PointerEvent as ReactPointerEvent, ReactNode } from "react";
 import {
   getRunArtifacts, getWorkerArtifacts,
 } from "../api";
@@ -353,6 +353,28 @@ export default function Artifacts({ datasourceEndpoint, runId, workerId, invalid
   // read, so a changed signal simply re-reads it).
   useEffect(() => { void load(); }, [load, invalidateSignal]);
 
+  // Resizable split: the file list and the content pane share the
+  // `.ap-layout` grid; the middle resizer drags the `--ap-left` column.
+  const [leftWidth, setLeftWidth] = useState(340);
+  const dragRef = useRef<{ startX: number; startWidth: number } | null>(null);
+  const onResizerDown = useCallback((e: ReactPointerEvent) => {
+    e.preventDefault();
+    dragRef.current = { startX: e.clientX, startWidth: leftWidth };
+    const onMove = (ev: PointerEvent) => {
+      if (!dragRef.current) return;
+      const next = dragRef.current.startWidth
+        + (ev.clientX - dragRef.current.startX);
+      setLeftWidth(Math.max(180, Math.min(720, next)));
+    };
+    const onUp = () => {
+      dragRef.current = null;
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+  }, [leftWidth]);
+
   if (!ds) {
     return <div className="p-4 text-ink-soft">{NO_DATASOURCE_TEXT}</div>;
   }
@@ -385,10 +407,19 @@ export default function Artifacts({ datasourceEndpoint, runId, workerId, invalid
       {files.length === 0 ? (
         <ArtifactEmpty workerFace={workerFace} />
       ) : (
-        <div className="ap-layout">
+        <div className="ap-layout" style={{ "--ap-left": `${leftWidth}px` } as CSSProperties}>
           <ArtifactFileList files={files} selected={selected} onSelect={setSelected} />
           {sel && (
-            <ArtifactDiffPane file={sel} view={view} onView={setView} />
+            <Fragment>
+              <div
+                className="ap-resizer"
+                role="separator"
+                aria-orientation="vertical"
+                aria-label="Resize file list and content panes"
+                onPointerDown={onResizerDown}
+              />
+              <ArtifactDiffPane file={sel} view={view} onView={setView} />
+            </Fragment>
           )}
         </div>
       )}
