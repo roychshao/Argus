@@ -43,6 +43,9 @@ body {
   .sidebar-shell {
     background-color: var(--color-sidebar);
     color: var(--color-sidebar-text);
+    /* subtle vertical divider between the nav rail and the content —
+       without it a white sidebar on a white canvas has no edge */
+    border-right: var(--border-1) solid var(--color-border);
   }
   .sidebar-item {
     color: var(--color-sidebar-text);
