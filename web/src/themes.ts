@@ -1315,11 +1315,77 @@ const ivoryCoffee: ThemeConfig = {
   sidebarHover: '#e6dcc8',
 };
 
+const sageLight: ThemeConfig = {
+  ...ivoryCoffee,
+  name: 'sage-light',
+  description: 'White canvas with a calm sage-green accent',
+  canvas: '#ffffff', canvasRgb: '255 255 255',
+  surface: '#f4f7f1', surfaceRgb: '244 247 241',
+  surfaceMuted: '#e9efe4', surfaceMutedRgb: '233 239 228',
+  border: '#d4ddcc', borderRgb: '212 221 204',
+  ink: '#2f3a2c', inkRgb: '47 58 44',
+  inkSoft: '#4a5746', inkSoftRgb: '74 87 70',
+  inkMuted: '#6a7564', inkMutedRgb: '106 117 100',
+  accent: '#5f7a5a', accentRgb: '95 122 90',
+  accentHover: '#4e664a', accentHoverRgb: '78 102 74',
+  accentSoft: '#e6ede2', accentSoftRgb: '230 237 226',
+  sidebar: '#eef3ea', sidebarRgb: '238 243 234',
+  sidebarSurface: '#e2eadf', sidebarSurfaceRgb: '226 234 223',
+  sidebarText: '#2f3a2c', sidebarTextRgb: '47 58 44',
+  sidebarMuted: '#6a7564',
+  sidebarHover: '#d8e2d2',
+};
+
+const oceanLight: ThemeConfig = {
+  ...ivoryCoffee,
+  name: 'ocean-light',
+  description: 'White canvas with a cool teal-blue accent',
+  canvas: '#ffffff', canvasRgb: '255 255 255',
+  surface: '#f2f7fa', surfaceRgb: '242 247 250',
+  surfaceMuted: '#e4eef4', surfaceMutedRgb: '228 238 244',
+  border: '#c9dce6', borderRgb: '201 220 230',
+  ink: '#22333f', inkRgb: '34 51 63',
+  inkSoft: '#3d5261', inkSoftRgb: '61 82 97',
+  inkMuted: '#5d7280', inkMutedRgb: '93 114 128',
+  accent: '#2f6f8f', accentRgb: '47 111 143',
+  accentHover: '#265a75', accentHoverRgb: '38 90 117',
+  accentSoft: '#e0edf3', accentSoftRgb: '224 237 243',
+  sidebar: '#eaf2f7', sidebarRgb: '234 242 247',
+  sidebarSurface: '#dceaf1', sidebarSurfaceRgb: '220 234 241',
+  sidebarText: '#22333f', sidebarTextRgb: '34 51 63',
+  sidebarMuted: '#5d7280',
+  sidebarHover: '#cfe0ea',
+};
+
+const roseLight: ThemeConfig = {
+  ...ivoryCoffee,
+  name: 'rose-light',
+  description: 'White canvas with a soft rose accent',
+  canvas: '#ffffff', canvasRgb: '255 255 255',
+  surface: '#fbf4f5', surfaceRgb: '251 244 245',
+  surfaceMuted: '#f4e7ea', surfaceMutedRgb: '244 231 234',
+  border: '#e6ccd2', borderRgb: '230 204 210',
+  ink: '#3f2a30', inkRgb: '63 42 48',
+  inkSoft: '#5c424a', inkSoftRgb: '92 66 74',
+  inkMuted: '#7a5f68', inkMutedRgb: '122 95 104',
+  accent: '#b05a6a', accentRgb: '176 90 106',
+  accentHover: '#954856', accentHoverRgb: '149 72 86',
+  accentSoft: '#f6e4e8', accentSoftRgb: '246 228 232',
+  sidebar: '#f9eef0', sidebarRgb: '249 238 240',
+  sidebarSurface: '#f3e0e4', sidebarSurfaceRgb: '243 224 228',
+  sidebarText: '#3f2a30', sidebarTextRgb: '63 42 48',
+  sidebarMuted: '#7a5f68',
+  sidebarHover: '#ecd2d8',
+};
+
 // ============================================================
 // Theme Registry
 // ============================================================
 export const themes: Record<string, ThemeConfig> = {
   'ivory-coffee': ivoryCoffee,
+  'sage-light': sageLight,
+  'ocean-light': oceanLight,
+  'rose-light': roseLight,
   'gruvbox-dark': gruvboxDark,
   'tokyo-night': tokyoNight,
   'nord': nord,
