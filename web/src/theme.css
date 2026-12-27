@@ -58,7 +58,8 @@ body {
   /* sidebar-text on sidebar-surface ≈ 11:1 — the accent bar carries the
      active semantics, dual-coded with aria-current. */
   .sidebar-item-active {
-    background-color: var(--color-sidebar-surface);
+    background-color: var(--color-accent);
+    color: var(--color-canvas);
     font-weight: 600;
   }
 
@@ -124,7 +125,7 @@ body {
     border-radius: 0;
   }
   .card-raised {
-    box-shadow: var(--shadow-card); /* the ONE reserved elevation, for the master-detail panel */
+    box-shadow: none;
   }
   .band-muted {
     background-color: var(--color-surface-muted);
