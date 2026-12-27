@@ -2386,8 +2386,9 @@ body {
 .ap-fileitem:last-child { border-bottom: 0; }
 .ap-fileitem:hover { background-color: var(--color-surface-muted); }
 .ap-fileitem-sel {
-  background-color: var(--color-accent-soft);
-  box-shadow: inset var(--rail-select) 0 0 var(--color-accent);
+  background-color: transparent;
+  color: var(--color-accent);
+  font-weight: 600;
 }
 .ap-fpath {
   flex: 1;
@@ -2502,12 +2503,12 @@ body {
   vertical-align: top;
 }
 .ap-hunk td {
-  background-color: rgb(var(--color-info-rgb) / 0.10);
+  background-color: transparent;
   color: var(--color-ink-soft);
   padding: var(--space-1) var(--space-2);
 }
-.ap-diff-add td { background-color: rgb(var(--color-success-rgb) / 0.12); }
-.ap-diff-del td { background-color: rgb(var(--color-error-rgb) / 0.10); }
+.ap-diff-add td { background-color: transparent; }
+.ap-diff-del td { background-color: transparent; }
 .ap-diff-add .ap-g { color: rgb(var(--color-success-rgb)); }
 .ap-diff-del .ap-g { color: rgb(var(--color-error-rgb)); }
 .ap-ln {
