@@ -5,7 +5,7 @@
  * Each theme is a ThemeConfig object with all CSS variable values.
  * 
  * Usage:
- * 1. Apply theme: applyTheme('warm-gruvbox')
+ * 1. Apply theme: applyTheme('ivory-coffee')
  * 2. Switch theme: applyTheme('dark')
  * 3. Get current theme: getCurrentTheme()
  */
@@ -1274,10 +1274,52 @@ const oneDark: ThemeConfig = {
   tealRgb: '86 182 194',
 };
 
+
+// ============================================================
+// Ivory Coffee — pure white canvas with coffee-brown and
+// light-beige accents (default theme). Built on gruvbox-light
+// tokens with the ivory/coffee palette overrides.
+// ============================================================
+const ivoryCoffee: ThemeConfig = {
+  ...gruvboxLight,
+  name: 'ivory-coffee',
+  description: 'Pure white canvas with coffee-brown and light-beige accents',
+
+  canvas: '#ffffff',
+  canvasRgb: '255 255 255',
+  surface: '#f7f1e3',
+  surfaceRgb: '247 241 227',
+  surfaceMuted: '#efe6d5',
+  surfaceMutedRgb: '239 230 213',
+  border: '#e6dcc8',
+  borderRgb: '230 220 200',
+  ink: '#3e2f23',
+  inkRgb: '62 47 35',
+  inkSoft: '#5c4f40',
+  inkSoftRgb: '92 79 64',
+  inkMuted: '#7a6a58',
+  inkMutedRgb: '122 106 88',
+  accent: '#6f4e37',
+  accentRgb: '111 78 55',
+  accentHover: '#5d4130',
+  accentHoverRgb: '93 65 48',
+  accentSoft: '#f0e6d8',
+  accentSoftRgb: '240 230 216',
+  sidebar: '#f7f1e3',
+  sidebarRgb: '247 241 227',
+  sidebarSurface: '#efe6d5',
+  sidebarSurfaceRgb: '239 230 213',
+  sidebarText: '#3e2f23',
+  sidebarTextRgb: '62 47 35',
+  sidebarMuted: '#7a6a58',
+  sidebarHover: '#e6dcc8',
+};
+
 // ============================================================
 // Theme Registry
 // ============================================================
 export const themes: Record<string, ThemeConfig> = {
+  'ivory-coffee': ivoryCoffee,
   'gruvbox-dark': gruvboxDark,
   'tokyo-night': tokyoNight,
   'nord': nord,
@@ -1412,10 +1454,10 @@ export function restoreTheme(): void {
       applyTheme(savedTheme);
     } else {
       // Default theme
-      applyTheme('warm-gruvbox');
+      applyTheme('ivory-coffee');
     }
   } catch (e) {
     // localStorage unavailable, use default theme
-    applyTheme('warm-gruvbox');
+    applyTheme('ivory-coffee');
   }
 }
