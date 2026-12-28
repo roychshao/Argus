@@ -342,6 +342,11 @@ export interface RunDetail {
    *  law). ABSENT == the run observed no main-agent artifacts: the
    *  run-level "Artifacts" entry hides (never a dead/zero button). */
   artifact_count?: number;
+  /** ADDITIVE optional: the run's token usage, derived from the
+   *  run_status usage fact — PRESENT IFF a usage fact exists (the
+   *  absence law). ABSENT == the run observed no usage: tokens hide
+   *  (never a fabricated 0). */
+  tokens?: { input: number | null; output: number | null; cost_estimated: number | null };
 }
 
 export interface CanonicalEvent {

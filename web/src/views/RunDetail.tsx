@@ -651,6 +651,13 @@ export default function RunDetail({ datasourceEndpoint, runId, invalidateSignal 
             </span>
           )}
           <span className="text-sm text-ink-soft">started {fmtTime(detail.started)}</span>
+          {detail.tokens && (
+            <span className="chip" title="token usage — input / output">
+              <span className="font-mono">
+                {detail.tokens.input ?? "—"} in · {detail.tokens.output ?? "—"} out
+              </span>
+            </span>
+          )}
         </div>
         <OverviewBadges detail={detail} />
       </header>

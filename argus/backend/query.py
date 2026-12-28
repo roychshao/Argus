@@ -661,6 +661,17 @@ def run_detail(store: Store, run_id: str) -> dict:
     main_files = derive_artifacts(store, run_id, None)["files"]
     if main_files:
         detail["artifact_count"] = len(main_files)
+    # additive OPTIONAL key — per-run token usage, derived from the
+    # run's run_status usage fact (_usage_fact). PRESENT IFF a usage
+    # fact exists; absent otherwise (the absence law — never a 0).
+    usage_fact = _usage_fact(f["events"])
+    if usage_fact is not None:
+        _occ, usage = usage_fact
+        detail["tokens"] = {
+            "input": usage.get("input_tokens"),
+            "output": usage.get("output_tokens"),
+            "cost_estimated": usage.get("estimated_cost_usd"),
+        }
     # The DECLARED faces — the run's OWN bound profile: the binding is a per-run fact
     # (the run_profile_bind row the ingest door recorded); the bound id
     # resolves against the on-disk declarations. Each key still gates on
