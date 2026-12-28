@@ -4,13 +4,13 @@
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Version](https://img.shields.io/badge/version-0.0.19-green.svg)](CHANGELOG.md)
 
-![Argus workflow DAG — a completed run with all four phases done (Design → Implement → Verify → Complete, 4/4 steps) joined by forward PASS edges](assets/workflow-dag.png)
+![Argus dashboard (ivory-coffee) — KPI band, Trends chart drawn from the demo corpus buckets, run-status and performance zones](assets/dashboard-ivory.png)
 
-*Sample run (completed) — every declared phase is done (4/4 steps): Design → Implement → Verify → Complete, joined by forward PASS edges. The sidebar's active item carries the surface-fill + inset-accent treatment.*
+*Dashboard (ivory-coffee) — the KPI band (serif numerals), the Trends chart drawn from the demo corpus buckets, and the run-status / performance zones on a hairline layout with a light-beige sidebar.*
 
-![Argus file-viewing — the Worker artifacts page: changed files grouped under their real directory tree (collapsible folders), a code file (App.tsx) selected showing its unified diff](assets/file-viewing.png)
+![Argus run detail DAG (ivory-coffee) — a completed run's four phases joined by forward PASS edges](assets/run-detail-ivory.png)
 
-*File-viewing — the Worker artifacts page groups changed files under their real directory tree (collapsible folders); each file carries its change record (added / modified / deleted / binary). Selecting a code file renders its unified diff; binary files show a placeholder. Retractions stay hidden (the absence law).*
+*Run detail (ivory-coffee) — every declared phase is done (4/4 steps): Design → Implement → Verify → Complete, joined by forward PASS edges.*
 
 Local-first, agent-agnostic observability for AI agent runs: a standalone
 ingest/query/SSE backend plus a datasource-driven dashboard. Argus replays
