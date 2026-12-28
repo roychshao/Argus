@@ -4,13 +4,13 @@
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Version](https://img.shields.io/badge/version-0.0.19-green.svg)](CHANGELOG.md)
 
-![Argus dashboard (ivory-coffee) — KPI band, Trends chart drawn from the demo corpus buckets, run-status and performance zones](assets/dashboard-ivory.png)
-
-*Dashboard (ivory-coffee) — the KPI band (serif numerals), the Trends chart drawn from the demo corpus buckets, and the run-status / performance zones on a hairline layout with a light-beige sidebar.*
-
 ![Argus run detail DAG (ivory-coffee) — a completed run's four phases joined by forward PASS edges](assets/run-detail-ivory.png)
 
 *Run detail (ivory-coffee) — every declared phase is done (4/4 steps): Design → Implement → Verify → Complete, joined by forward PASS edges.*
+
+![Argus file-viewing (ivory-coffee) — the Worker artifacts page: changed files grouped under their directory tree, a code file selected showing its unified diff](assets/file-viewing-ivory.png)
+
+*File-viewing (ivory-coffee) — the Worker artifacts page groups changed files under their real directory tree; selecting a code file renders its unified diff.*
 
 Local-first, agent-agnostic observability for AI agent runs: a standalone
 ingest/query/SSE backend plus a datasource-driven dashboard. Argus replays
