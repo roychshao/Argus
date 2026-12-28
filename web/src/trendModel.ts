@@ -54,6 +54,8 @@ export interface TrendBridge {
 export interface TrendSeriesModel {
   key: keyof TrendBucket;
   label: string;
+  /** which y-axis this series rides — count series left, token series right. */
+  axis: "left" | "right";
   /** tokens.css variable the stroke/fill rides (never a hex literal). */
   colorVar: string;
   /** (anchor legend law): the runs series is the ONE area-filled line;
@@ -86,9 +88,12 @@ export interface TrendChartModel {
   bucketCount: number;
   /** hour | day — VERBATIM from the API field (the label maps it at render). */
   granularity: "hour" | "day";
-  /** nice-rounded axis ceiling, always >= 1 so y-scaling never divides by 0. */
+  /** nice-rounded LEFT (count) axis ceiling, always >= 1 so y-scaling never divides by 0. */
   yMax: number;
+  /** nice-rounded RIGHT (token) axis ceiling. */
+  yMaxRight: number;
   yTicks: { y: number; label: string }[];
+  yTicksRight: { y: number; label: string }[];
   xTicks: TrendAxisTick[];
   series: TrendSeriesModel[];
   /** buckets.length === 0 — the honest empty line, drawn instead of axes. */
@@ -113,18 +118,18 @@ export interface TrendChartModel {
 
 export const CHART_W = 760;
 export const CHART_H = 240;
-const PAD = { left: 48, right: 16, top: 16, bottom: 36 };
+const PAD = { left: 48, right: 44, top: 16, bottom: 36 };
 
 // Series list (declaration order == legend order). The three count
 // series always render when data exists; the token series ride the
 // usage facts — pre-amendment history is honestly all-null (absent != 0).
 const SERIES: Array<{ key: keyof TrendBucket; label: string; colorVar: string;
-                      showArea?: boolean; dash?: string }> = [
-  { key: "runs_n", label: "Runs started", colorVar: "var(--color-accent)", showArea: true },
-  { key: "failed_n", label: "Failed", colorVar: "var(--color-error)", dash: "5 4" },
-  { key: "tool_calls", label: "Tool calls", colorVar: "var(--color-info)" },
-  { key: "tokens_in", label: "Tokens in", colorVar: "var(--color-success)" },
-  { key: "tokens_out", label: "Tokens out", colorVar: "var(--color-muted-purple)" },
+                      axis: "left" | "right"; showArea?: boolean; dash?: string }> = [
+  { key: "runs_n", label: "Runs started", colorVar: "var(--color-accent)", axis: "left", showArea: true },
+  { key: "failed_n", label: "Failed", colorVar: "var(--color-error)", axis: "left", dash: "5 4" },
+  { key: "tool_calls", label: "Tool calls", colorVar: "var(--color-info)", axis: "left" },
+  { key: "tokens_in", label: "Tokens in", colorVar: "var(--color-success)", axis: "right" },
+  { key: "tokens_out", label: "Tokens out", colorVar: "var(--color-muted-purple)", axis: "right" },
 ];
 
 function isNum(v: unknown): v is number {
@@ -170,23 +175,31 @@ export function trendChartModel(trends?: TrendsFace | null): TrendChartModel {
   const xAt = (i: number): number =>
     n <= 1 ? PAD.left + plotW / 2 : PAD.left + (i * plotW) / (n - 1);
 
-  // yMax over EVERY non-null value of EVERY series (one shared scale —
-  // the honest picture of relative magnitudes is the chart's whole point).
-  let observedMax = 0;
+  // Dual axis: the three count series share the LEFT scale; the two token
+  // series ride a separate RIGHT scale. Tokens are a different unit and
+  // their magnitude must not flatten the count lines onto the baseline.
+  let maxLeft = 0;
+  let maxRight = 0;
   for (const b of buckets) {
     for (const s of SERIES) {
       const v = (b as unknown as Record<string, unknown>)[s.key];
-      if (isNum(v) && v > observedMax) observedMax = v;
+      if (!isNum(v)) continue;
+      if (s.axis === "left") maxLeft = Math.max(maxLeft, v);
+      else maxRight = Math.max(maxRight, v);
     }
   }
-  const yMax = niceCeil(observedMax);
-  const yAt = (v: number): number =>
+  const yMax = niceCeil(maxLeft);        // left (count) axis — keeps the field
+  const yMaxRight = niceCeil(maxRight);  // right (token) axis
+  const yAtLeft = (v: number): number =>
     PAD.top + plotH * (1 - v / yMax); // yMax >= 1 always — no 0 division
+  const yAtRight = (v: number): number =>
+    PAD.top + plotH * (1 - v / yMaxRight);
+  const yAtFor = (axis: "left" | "right") => (axis === "left" ? yAtLeft : yAtRight);
 
   const series: TrendSeriesModel[] = SERIES.map((s) => {
     const points: TrendPoint[] = buckets.map((b, i) => {
       const v = (b as unknown as Record<string, unknown>)[s.key];
-      return { x: xAt(i), y: isNum(v) ? yAt(v) : null, v: isNum(v) ? v : null };
+      return { x: xAt(i), y: isNum(v) ? yAtFor(s.axis)(v) : null, v: isNum(v) ? v : null };
     });
     const segments: { x: number; y: number }[][] = [];
     let run: { x: number; y: number }[] = [];
@@ -214,7 +227,7 @@ export function trendChartModel(trends?: TrendsFace | null): TrendChartModel {
         lastReal = i;
       }
     }
-    return { key: s.key, label: s.label, colorVar: s.colorVar,
+    return { key: s.key, label: s.label, colorVar: s.colorVar, axis: s.axis,
              showArea: s.showArea === true, dash: s.dash ?? null,
              points, segments, bridges,
              hasData: points.some((p) => p.v !== null) };
@@ -236,7 +249,10 @@ export function trendChartModel(trends?: TrendsFace | null): TrendChartModel {
 
   // y ticks: 0, half, top — labels ride the nice max, never fake decimals.
   const yTicks = n > 0
-    ? [0, yMax / 2, yMax].map((v) => ({ y: yAt(v), label: tickLabel(v) }))
+    ? [0, yMax / 2, yMax].map((v) => ({ y: yAtLeft(v), label: tickLabel(v) }))
+    : [];
+  const yTicksRight = n > 0 && maxRight > 0
+    ? [0, yMaxRight / 2, yMaxRight].map((v) => ({ y: yAtRight(v), label: tickLabel(v) }))
     : [];
 
   // the runs-cohort ledger halves, computed HERE so the
@@ -263,7 +279,9 @@ export function trendChartModel(trends?: TrendsFace | null): TrendChartModel {
     bucketCount: n,
     granularity,
     yMax,
+    yMaxRight,
     yTicks,
+    yTicksRight,
     xTicks,
     series,
     empty: n === 0,

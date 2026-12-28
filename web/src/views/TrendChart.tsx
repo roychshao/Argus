@@ -115,6 +115,15 @@ export function TrendChart({ trends }: { trends?: TrendsFace | null }) {
               stroke="var(--color-ink-soft)" strokeWidth={1} />
         <line x1={m.plot.left} x2={m.plot.left} y1={m.plot.top} y2={m.baselineY}
               stroke="var(--color-ink-soft)" strokeWidth={1} />
+        {/* right y axis: the token series ride their own scale */}
+        {m.yTicksRight.map((t) => (
+          <text key={`yr:${t.label}`} x={m.plot.right + 6} y={t.y + 3} textAnchor="start"
+                fill="var(--color-ink-soft)" style={{ fontSize: "var(--text-th)" }}>
+            {t.label}
+          </text>
+        ))}
+        <line x1={m.plot.right} x2={m.plot.right} y1={m.plot.top} y2={m.baselineY}
+              stroke="var(--color-ink-soft)" strokeWidth={1} />
         {/* x date labels under the baseline */}
         {m.xTicks.map((t, i) => (
           <text key={`x:${i}`} x={t.x} y={m.plot.bottom + 14}
