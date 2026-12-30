@@ -137,7 +137,12 @@ def _group_status(evs: list[dict], is_main: bool) -> str:
     kind = "run_status" if is_main else "worker_status"
     last = [e for e in evs if e["kind"] == kind]
     if not last:
-        return "unknown"
+        # No terminal status event yet. A WORKER group that already
+        # carries events is ACTIVE — the subagent is running (it has
+        # not stopped, so no worker_status has been emitted). Honest
+        # "running", never "unknown" for a live worker. The MAIN group
+        # (the run itself) keeps "unknown" until a run_status lands.
+        return "running" if (evs and not is_main) else "unknown"
     return _project_status(last[-1]["payload"].get("status"))
 
 

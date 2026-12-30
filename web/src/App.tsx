@@ -253,7 +253,8 @@ export default function App() {
 
   const brand = (
     <a href="#/" className="sidebar-item px-2 py-1 font-bold inline-flex items-center gap-2"
-       style={{ fontSize: "var(--text-brand)" }}>
+       style={{ fontSize: "var(--text-brand)",
+                 fontFamily: "Georgia, 'Times New Roman', serif" }}>
       <svg width="22" height="22" viewBox="0 0 28 28" fill="none" aria-hidden>
         <circle cx="14" cy="14" r="12" stroke="currentColor" strokeWidth="2" />
         <path d="M6,14 Q14,6.5 22,14 Q14,21.5 6,14 Z" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />

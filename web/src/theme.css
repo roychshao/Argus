@@ -872,11 +872,11 @@ body {
   /* Section label: 11px caps .8 tracking ink-soft 700 riding a 1px
      hairline that flex-fills the row — consumed by components/Section. */
   .ds-sect {
-    font-size: var(--text-caps);
+    font-size: 13px;
     font-weight: 700;
     letter-spacing: var(--tracking-caps);
     text-transform: lowercase;
-    color: var(--color-ink-soft);
+    color: var(--color-ink);
     margin: var(--space-sect-mt) 0 var(--space-sect-mb);
     display: flex;
     align-items: center;
