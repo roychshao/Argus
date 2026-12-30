@@ -425,9 +425,13 @@ class CollectorMapper:
             return []  # no declared run -> nothing to close
         reason = _str_or_none(kw.get("reason"))
         payload = {"status": self._end_status(kw, reason), "end_reason": reason}
-        # Attach accumulated token usage (from post_api_request hooks) — the
+        # Attach the RUN's accumulated token usage (from post_api_request
+        # hooks), keyed by run_id (run-level, not session-level) — the
         # absence law: only when usage was actually observed, never a 0.
-        usage = getattr(self, "_usage_buf", {}).pop(str(sid), None)
+        # Not popped: each run_status carries the run's cumulative total, and
+        # Argus's last-by-seq usage law keeps the final (complete) total.
+        run_id = self.run_id_for(sid)
+        usage = getattr(self, "_usage_buf", {}).get(run_id) if run_id else None
         if usage:
             payload["usage"] = usage
         return [self._event("run_status", "on_session_end", sid, kw, payload=payload)]
@@ -462,10 +466,13 @@ class CollectorMapper:
         usage = kw.get("usage")
         if not isinstance(usage, dict) or not usage:
             return []
+        run_id = self.run_id_for(sid)
+        if run_id is None:
+            return []  # no declared run -> never fabricate
         buf = getattr(self, "_usage_buf", None)
         if buf is None:
             buf = self._usage_buf = {}
-        acc = buf.setdefault(str(sid), {})
+        acc = buf.setdefault(run_id, {})
         prompt = usage.get("prompt_tokens") or 0
         total = usage.get("total_tokens") or 0
         completion = usage.get("completion_tokens")
