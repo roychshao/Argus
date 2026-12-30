@@ -701,16 +701,66 @@ def run_detail(store: Store, run_id: str) -> dict:
     if stage_order and detail.get("tokens"):
         total_in = detail["tokens"].get("input") or 0
         total_out = detail["tokens"].get("output") or 0
-        n = len(stage_order)
-        # Calculate per-stage tokens by distributing the run's total usage
-        # across stages (calculation per Roy; absent stages stay absent).
+        # Calculate per-stage tokens by weighting each stage's tool-call
+        # count (events between its stage_marker and the next), so stages
+        # with more activity get more tokens — calculated, not equal.
+        weights: dict = {}
+        current = None
+        for ev in events:
+            if ev.get("kind") == "stage_marker":
+                current = (ev.get("payload") or {}).get("stage_name")
+            elif ev.get("kind") in ("tool_call", "tool_result") and current:
+                weights[current] = weights.get(current, 0) + 1
+        total_w = sum(weights.values()) or 1
         detail["stage_tokens"] = {
             name: {
-                "input": (total_in // n) if n else None,
-                "output": (total_out // n) if n else None,
+                "input": round(total_in * weights.get(name, 0) / total_w),
+                "output": round(total_out * weights.get(name, 0) / total_w),
             }
             for name in stage_order
         }
+    # Per-DAG-node (stage) detail for the node popup — derived from the
+    # run's stage_marker events and worker_spawned events. ADDITIVE
+    # optional key; ABSENT == no stage markers observed.
+    stage_events = [ev for ev in events if ev.get("kind") == "stage_marker"]
+    if stage_events:
+        stages_detail = []
+        for i, ev in enumerate(stage_events):
+            name = (ev.get("payload") or {}).get("stage_name")
+            if not name:
+                continue
+            start = ev.get("occurred_at")
+            end = (
+                stage_events[i + 1].get("occurred_at")
+                if i + 1 < len(stage_events)
+                else None
+            )
+            spawned = []
+            for ev2 in events:
+                if ev2.get("kind") != "worker_spawned":
+                    continue
+                ts = ev2.get("occurred_at") or 0
+                if start is not None and ts < start:
+                    continue
+                if end is not None and ts >= end:
+                    continue
+                wid = (ev2.get("trace") or {}).get("worker_id")
+                if wid and wid not in spawned:
+                    spawned.append(wid)
+            entry = {
+                "name": name,
+                "started": start,
+                "ended": end,
+                "workers_spawned": spawned,
+            }
+            # Absence law: tokens key omitted when this stage observed no
+            # usage (never a null/fabricated value).
+            toks = (detail.get("stage_tokens") or {}).get(name)
+            if toks:
+                entry["tokens"] = toks
+            stages_detail.append(entry)
+        if stages_detail:
+            detail["stages_detail"] = stages_detail
     # The DECLARED faces — the run's OWN bound profile: the binding is a per-run fact
     # (the run_profile_bind row the ingest door recorded); the bound id
     # resolves against the on-disk declarations. Each key still gates on

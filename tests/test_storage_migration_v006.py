@@ -462,7 +462,7 @@ REDLINE_SENTINELS = {
         # false STAYS; every required list UNTOUCHED. Pure-additive
         # proof: git diff vs HEAD~ carries ZERO '-' content lines.
         # Re-pin hash = sha256sum of the working file at this commit.
-        "6ceb877f2d6c458b5567566c43dfd8da13955f0903580c26cf35a5f242a7991d",
+        "9a9ca222cbadca6b09973725f9ab0f6d5b62c89ecbb1330d1aeb7de82632aecf",
 }
 
 

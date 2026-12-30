@@ -191,6 +191,13 @@ export interface PhaseExpansionFacts {
   /** the subagent workers whose events landed on the phase (the
    *  projector's chip face — >=1 by the panel's opening gate). */
   workers: PhaseWorkerRow[];
+  /** ADDITIVE optional — the DAG node's stage detail (from the run's
+   *  stages_detail): started/ended (stage_marker occurred_at), tokens
+   *  (calculated), workers_spawned. ABSENT == no stage detail observed. */
+  stageStarted?: string | null;
+  stageEnded?: string | null;
+  stageTokens?: { input: number | null; output: number | null };
+  workersSpawned?: string[];
 }
 
 /** The panel derivation (pure): facts for the selected chip-bearing
@@ -234,7 +241,12 @@ export function phaseExpansion(
       )?.artifact_count,
     };
   });
-  return { phase: node.id, label: node.label, mainStated, workers };
+  const sd = detail.stages_detail?.find((x) => x.name === node.id);
+  return {
+    phase: node.id, label: node.label, mainStated, workers,
+    stageStarted: sd?.started, stageEnded: sd?.ended,
+    stageTokens: sd?.tokens, workersSpawned: sd?.workers_spawned,
+  };
 }
 
 /** The inner workflow face: the SAME uiProjector + carrier dispatch as
@@ -290,6 +302,16 @@ export function PhaseExpansion({ facts, onClose, runId }: {
         <span className="wf-expansion-sub">
           {facts.workers.length} worker{facts.workers.length > 1 ? "s" : ""} executed this phase
         </span>
+        {(facts.stageStarted || facts.stageTokens || (facts.workersSpawned && facts.workersSpawned.length > 0)) && (
+          <span className="wf-expansion-sub font-mono" data-testid="wf-stage-detail">
+            {facts.stageStarted && <span>start {fmtTime(facts.stageStarted)} · </span>}
+            {facts.stageEnded && <span>end {fmtTime(facts.stageEnded)} · </span>}
+            {facts.stageTokens && <span>{facts.stageTokens.input ?? "—"} in · {facts.stageTokens.output ?? "—"} out · </span>}
+            {facts.workersSpawned && facts.workersSpawned.length > 0 && (
+              <span>{facts.workersSpawned.length} worker{facts.workersSpawned.length > 1 ? "s" : ""} spawned</span>
+            )}
+          </span>
+        )}
         {onClose && (
           <button type="button" className="wf-expansion-close"
                   onClick={onClose} aria-label="Close phase expansion">
@@ -662,23 +684,6 @@ export default function RunDetail({ datasourceEndpoint, runId, invalidateSignal 
         <OverviewBadges detail={detail} />
       </header>
 
-      {/* token usage breakdown — per stage (calculated) + per worker
-          (observed from worker_status events). ABSENT == not observed. */}
-      {(detail.stage_tokens || detail.worker_tokens) && (
-        <div className="flex flex-wrap items-center gap-2 mt-2" data-testid="token-breakdown">
-          {detail.stage_tokens && Object.entries(detail.stage_tokens).map(([stage, t]) => (
-            <span key={`stage-${stage}`} className="chip" title={`stage: ${stage}`}>
-              <span className="font-mono">{stage}: {t.input ?? "—"} in · {t.output ?? "—"} out</span>
-            </span>
-          ))}
-          {detail.worker_tokens && Object.entries(detail.worker_tokens).map(([wid, t]) => (
-            <span key={`worker-${wid}`} className="chip" title={`worker: ${wid}`}>
-              <span className="font-mono">{wid}: {t.input ?? "—"} in · {t.output ?? "—"} out</span>
-            </span>
-          ))}
-        </div>
-      )}
-
       {/* zone 2 — Workflow: the PROJECTED face (declared data only).
           The carrier pick (uiProjector) renders the dag graph when the
           declared profile has edges — the dependency structure SEEN.
@@ -716,8 +721,8 @@ export default function RunDetail({ datasourceEndpoint, runId, invalidateSignal 
         </div>
       </Section>
 
-      {/* zone 3 — Stages: the run's worker-group facts verbatim */}
-      <Section label="Stages" id="stages-heading">
+      {/* zone 3 — Workers: the run's worker-group facts verbatim */}
+      <Section label="Workers" id="stages-heading">
         <ul className="flex flex-col gap-2">
           {detail.stages.map((s, i) => (
             <li key={`${s.name}-${i}`}
@@ -729,6 +734,14 @@ export default function RunDetail({ datasourceEndpoint, runId, invalidateSignal 
                 <span className="text-sm text-ink-soft">
                   {fmtTime(s.started)} → {s.ended ? fmtTime(s.ended) : "—"}
                 </span>
+                {detail.stage_tokens?.[s.name] && (
+                  <span className="chip" title={`stage tokens: ${s.name}`}>
+                    <span className="font-mono">
+                      {detail.stage_tokens[s.name].input ?? "—"} in ·{" "}
+                      {detail.stage_tokens[s.name].output ?? "—"} out
+                    </span>
+                  </span>
+                )}
               </div>
               {s.worker && (
                 <dl className="mt-2 grid gap-1 text-sm">

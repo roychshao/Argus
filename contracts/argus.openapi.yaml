@@ -1406,6 +1406,61 @@ components:
             "Artifacts" affordance renders ONLY on a present count).
             NOT profile-gated (the face is observation-based — Task
             4's side tables are the fact). required list UNCHANGED.
+        tokens:
+          type: object
+          additionalProperties: false
+          description: ADDITIVE optional (absence law) - run-level token usage.
+          properties:
+            input:
+              type: ["integer", "null"]
+            output:
+              type: ["integer", "null"]
+            cost_estimated:
+              type: ["number", "null"]
+        worker_tokens:
+          type: object
+          description: ADDITIVE optional (absence law) - per-worker token usage keyed by worker_id.
+          additionalProperties:
+            type: object
+            properties:
+              input:
+                type: ["integer", "null"]
+              output:
+                type: ["integer", "null"]
+        stage_tokens:
+          type: object
+          description: ADDITIVE optional (absence law) - per-stage token usage (calculated).
+          additionalProperties:
+            type: object
+            properties:
+              input:
+                type: ["integer", "null"]
+              output:
+                type: ["integer", "null"]
+        stages_detail:
+          type: array
+          description: ADDITIVE optional (absence law) - per-DAG-node stage detail for the node popup.
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              name:
+                type: string
+              started:
+                type: ["string", "null"]
+              ended:
+                type: ["string", "null"]
+              tokens:
+                type: object
+                properties:
+                  input:
+                    type: ["integer", "null"]
+                  output:
+                    type: ["integer", "null"]
+              workers_spawned:
+                type: array
+                items:
+                  type: string
         phase_workers:
           type: array
           description: >-

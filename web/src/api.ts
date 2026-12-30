@@ -355,6 +355,15 @@ export interface RunDetail {
    *  the run's total usage across the run's stages (stage_marker order).
    *  ABSENT == no stages or no run usage observed. */
   stage_tokens?: Record<string, { input: number | null; output: number | null }>;
+  /** ADDITIVE optional — per-DAG-node (stage) detail for the node popup:
+   *  name, started/ended, tokens, workers_spawned. */
+  stages_detail?: Array<{
+    name: string;
+    started?: string | null;
+    ended?: string | null;
+    tokens?: { input: number | null; output: number | null };
+    workers_spawned?: string[];
+  }>;
 }
 
 export interface CanonicalEvent {

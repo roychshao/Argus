@@ -146,7 +146,13 @@ CONTRACT_SHA256 = (
     # Pure-additive proof: git diff vs HEAD~ carries ZERO '-' content
     # lines. Old pin 987fe16e... -> new, recorded honestly per the
     # re-pin law.
-    "6ceb877f2d6c458b5567566c43dfd8da13955f0903580c26cf35a5f242a7991d")
+    # RE-PIN (token usage faces, this blade): the legitimate openapi
+    # edits are PURE-ADDITIVE — RunDetail gets FOUR new additive OPTIONAL
+    # keys (`tokens`, `worker_tokens`, `stage_tokens`, `stages_detail` —
+    # the run/stage/worker token usage + per-DAG-node popup detail).
+    # additionalProperties:false STAYS; every required list UNTOUCHED.
+    # Old pin 6ceb877f... -> new, recorded honestly per the re-pin law.
+    "9a9ca222cbadca6b09973725f9ab0f6d5b62c89ecbb1330d1aeb7de82632aecf")
 
 #: the CUT component names — they must never come back.
 CUT_COMPONENTS = (
