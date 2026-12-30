@@ -59,6 +59,13 @@ package/plugin metadata that move on their own cadence.
   deleted / binary, with optional unified diff); the dashboard surfaces
   them per worker and per run, with a dedicated Artifacts page showing
   diffs, binary placeholders, and retraction hiding.
+- **Token usage observability** — the Hermes collector captures per-LLM-call
+  token usage from the `post_api_request` hook and accumulates it per run
+  (run total), per stage (calculated from stage markers), and per worker
+  (subagent). The run detail surfaces run-level tokens, a DAG node popup
+  with per-stage detail (start/end/tokens/workers spawned), and a Workers
+  section with per-worker facts. Usage is evidence-only — absent when not
+  observed, never fabricated.
 - **Local-first, read-only stance** — the dashboard never writes to agent
   runtimes; Argus keeps its own SQLite store.
 
