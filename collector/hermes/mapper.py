@@ -424,9 +424,13 @@ class CollectorMapper:
         if self.run_id_for(sid) is None:
             return []  # no declared run -> nothing to close
         reason = _str_or_none(kw.get("reason"))
-        return [self._event("run_status", "on_session_end", sid, kw,
-                            payload={"status": self._end_status(kw, reason),
-                                     "end_reason": reason})]
+        payload = {"status": self._end_status(kw, reason), "end_reason": reason}
+        # Attach accumulated token usage (from post_api_request hooks) — the
+        # absence law: only when usage was actually observed, never a 0.
+        usage = getattr(self, "_usage_buf", {}).pop(str(sid), None)
+        if usage:
+            payload["usage"] = usage
+        return [self._event("run_status", "on_session_end", sid, kw, payload=payload)]
 
     def _on_session_reset(self, kw):
         old, new = kw.get("old_session_id"), kw.get("new_session_id")
@@ -448,6 +452,28 @@ class CollectorMapper:
                 out.append(self._event("message", "post_llm_call", sid, kw,
                                        payload={"role": role, "text": text}))
         return out
+
+    def _post_api_request(self, kw):
+        # Capture per-LLM-call token usage from the post_api_request hook and
+        # accumulate it per session; attached to run_status at session end.
+        # The hook's `usage` summary carries prompt_tokens/total_tokens etc.
+        # (normalized by Hermes via normalize_usage). Absent usage -> no-op.
+        sid = self._sid(kw)
+        usage = kw.get("usage")
+        if not isinstance(usage, dict) or not usage:
+            return []
+        buf = getattr(self, "_usage_buf", None)
+        if buf is None:
+            buf = self._usage_buf = {}
+        acc = buf.setdefault(str(sid), {})
+        prompt = usage.get("prompt_tokens") or 0
+        total = usage.get("total_tokens") or 0
+        completion = usage.get("completion_tokens")
+        if completion is None:
+            completion = max(0, total - prompt)
+        acc["input_tokens"] = acc.get("input_tokens", 0) + prompt
+        acc["output_tokens"] = acc.get("output_tokens", 0) + completion
+        return []
 
     # --------------------------------------------------------- tool face
     def _pre_tool_call(self, kw):
