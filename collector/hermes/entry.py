@@ -37,6 +37,7 @@ HOOK_NAMES = (
     "pre_tool_call",
     "post_tool_call",
     "post_llm_call",
+    "post_api_request",
     "subagent_start",
     "subagent_stop",
 )

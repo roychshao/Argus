@@ -480,6 +480,17 @@ class CollectorMapper:
             completion = max(0, total - prompt)
         acc["input_tokens"] = acc.get("input_tokens", 0) + prompt
         acc["output_tokens"] = acc.get("output_tokens", 0) + completion
+        # Per-worker (subagent) usage: if this session is a known child
+        # (worker), also accumulate under the worker's session id so the
+        # worker's token usage can be reported separately from the parent.
+        parents = getattr(self, "_parents", {})
+        if str(sid) in parents:
+            wbuf = getattr(self, "_worker_usage_buf", None)
+            if wbuf is None:
+                wbuf = self._worker_usage_buf = {}
+            wacc = wbuf.setdefault(str(sid), {"input_tokens": 0, "output_tokens": 0})
+            wacc["input_tokens"] += prompt
+            wacc["output_tokens"] += completion
         return []
 
     # --------------------------------------------------------- tool face
@@ -1031,8 +1042,14 @@ class CollectorMapper:
             self._parents.setdefault(str(child), str(parent))
         raw = _str_or_none(kw.get("child_status") or kw.get("status"))
         status = _STATUS_MAP.get(raw.lower(), "unknown") if raw else "unknown"
+        payload = {"status": status}
+        # Attach the worker's accumulated token usage (absence law: only when
+        # usage was actually observed for this worker session).
+        wusage = getattr(self, "_worker_usage_buf", {}).pop(str(child), None)
+        if wusage:
+            payload["usage"] = wusage
         return [self._event("worker_status", "subagent_stop", str(child), kw,
-                            payload={"status": status},
+                            payload=payload,
                             worker=str(child),
                             parent_worker=str(parent) if parent else None)]
 
