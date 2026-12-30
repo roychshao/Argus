@@ -662,6 +662,23 @@ export default function RunDetail({ datasourceEndpoint, runId, invalidateSignal 
         <OverviewBadges detail={detail} />
       </header>
 
+      {/* token usage breakdown — per stage (calculated) + per worker
+          (observed from worker_status events). ABSENT == not observed. */}
+      {(detail.stage_tokens || detail.worker_tokens) && (
+        <div className="flex flex-wrap items-center gap-2 mt-2" data-testid="token-breakdown">
+          {detail.stage_tokens && Object.entries(detail.stage_tokens).map(([stage, t]) => (
+            <span key={`stage-${stage}`} className="chip" title={`stage: ${stage}`}>
+              <span className="font-mono">{stage}: {t.input ?? "—"} in · {t.output ?? "—"} out</span>
+            </span>
+          ))}
+          {detail.worker_tokens && Object.entries(detail.worker_tokens).map(([wid, t]) => (
+            <span key={`worker-${wid}`} className="chip" title={`worker: ${wid}`}>
+              <span className="font-mono">{wid}: {t.input ?? "—"} in · {t.output ?? "—"} out</span>
+            </span>
+          ))}
+        </div>
+      )}
+
       {/* zone 2 — Workflow: the PROJECTED face (declared data only).
           The carrier pick (uiProjector) renders the dag graph when the
           declared profile has edges — the dependency structure SEEN.

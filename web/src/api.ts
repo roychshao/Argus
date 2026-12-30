@@ -347,6 +347,14 @@ export interface RunDetail {
    *  absence law). ABSENT == the run observed no usage: tokens hide
    *  (never a fabricated 0). */
   tokens?: { input: number | null; output: number | null; cost_estimated: number | null };
+  /** ADDITIVE optional: per-worker token usage, keyed by worker_id — from
+   *  worker_status events' usage payload (collector at subagent_stop).
+   *  ABSENT == no worker observed usage. */
+  worker_tokens?: Record<string, { input: number | null; output: number | null }>;
+  /** ADDITIVE optional: per-stage token usage, calculated by distributing
+   *  the run's total usage across the run's stages (stage_marker order).
+   *  ABSENT == no stages or no run usage observed. */
+  stage_tokens?: Record<string, { input: number | null; output: number | null }>;
 }
 
 export interface CanonicalEvent {

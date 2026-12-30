@@ -672,6 +672,45 @@ def run_detail(store: Store, run_id: str) -> dict:
             "output": usage.get("output_tokens"),
             "cost_estimated": usage.get("estimated_cost_usd"),
         }
+    # additive OPTIONAL keys — per-worker and per-stage token usage.
+    # Per-worker: from worker_status events' usage payload (emitted by the
+    # collector at subagent_stop). PRESENT IFF a worker observed usage.
+    # Per-stage: calculated — the run's total usage distributed across the
+    # run's stages by stage_marker boundaries (calculation, per Roy).
+    events = f["events"]
+    worker_tokens: dict = {}
+    stage_order: list = []
+    for ev in events:
+        kind = ev.get("kind")
+        payload = ev.get("payload") or {}
+        trace = ev.get("trace") or {}
+        if kind == "worker_status":
+            wid = trace.get("worker_id")
+            usage = payload.get("usage")
+            if wid and isinstance(usage, dict) and usage:
+                worker_tokens[str(wid)] = {
+                    "input": usage.get("input_tokens"),
+                    "output": usage.get("output_tokens"),
+                }
+        elif kind == "stage_marker":
+            sname = payload.get("stage_name")
+            if sname and sname not in stage_order:
+                stage_order.append(sname)
+    if worker_tokens:
+        detail["worker_tokens"] = worker_tokens
+    if stage_order and detail.get("tokens"):
+        total_in = detail["tokens"].get("input") or 0
+        total_out = detail["tokens"].get("output") or 0
+        n = len(stage_order)
+        # Calculate per-stage tokens by distributing the run's total usage
+        # across stages (calculation per Roy; absent stages stay absent).
+        detail["stage_tokens"] = {
+            name: {
+                "input": (total_in // n) if n else None,
+                "output": (total_out // n) if n else None,
+            }
+            for name in stage_order
+        }
     # The DECLARED faces — the run's OWN bound profile: the binding is a per-run fact
     # (the run_profile_bind row the ingest door recorded); the bound id
     # resolves against the on-disk declarations. Each key still gates on
