@@ -150,9 +150,13 @@ CONTRACT_SHA256 = (
     # edits are PURE-ADDITIVE — RunDetail gets FOUR new additive OPTIONAL
     # keys (`tokens`, `worker_tokens`, `stage_tokens`, `stages_detail` —
     # the run/stage/worker token usage + per-DAG-node popup detail).
-    # additionalProperties:false STAYS; every required list UNTOUCHED.
-    # Old pin 6ceb877f... -> new, recorded honestly per the re-pin law.
-    "9a9ca222cbadca6b09973725f9ab0f6d5b62c89ecbb1330d1aeb7de82632aecf")
+    # RE-PINNED AGAIN for the artifact STAGE GROUPING: ArtifactFileList
+    # gains ONE new additive OPTIONAL key (`stages`) + a new
+    # ArtifactStageGroup component. additionalProperties:false STAYS;
+    # every required list UNTOUCHED.
+    # Old pin 6ceb877f... -> 9a9ca222... -> new, recorded honestly per
+    # the re-pin law.
+    "57b2a073550413016498fb035d5defbd564762bebdc457aa04b5c7bb3cef1c55")
 
 #: the CUT component names — they must never come back.
 CUT_COMPONENTS = (
@@ -285,7 +289,9 @@ def test_component_roster_is_pinned():
     assert sorted(SCHEMAS) == sorted([
         "ArtifactFile", "ArtifactFileList", "ArtifactHunk",
         "ArtifactHunkRow",            # v0.0.19 additive (Task 5)
-        "ArtifactPayload", "CanonicalEvent", "ErrorEnvelope", "EventKind",
+        "ArtifactPayload",
+        "ArtifactStageGroup",         # v0.0.20 additive (the stage grouping)
+        "CanonicalEvent", "ErrorEnvelope", "EventKind",
         "EventPage", "EventSource", "EventStatus", "EventTrace",
         "IngestRequest", "IngestResponse", "InstanceInfo",
         "IterationMarkerPayload", "MessagePayload", "ProfileBoundPayload",

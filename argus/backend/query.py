@@ -37,7 +37,7 @@ from datetime import datetime, timedelta, timezone
 from types import MappingProxyType
 
 from .. import tasks as _tasks
-from .artifacts import derive_artifacts
+from .artifacts import derive_artifacts, derive_stage_groups
 from .observation import (derive_phases, iteration_facts, mark_done,
                           worker_phase_facts)
 from .profile_files import load_profile_file, profiles_dir
@@ -859,6 +859,50 @@ def run_detail(store: Store, run_id: str) -> dict:
         if reworks is not None:
             detail["node_reworks"] = reworks
     return detail
+
+
+def run_artifacts(store: Store, run_id: str) -> dict:
+    """GET /api/v1/runs/{run_id}/artifacts — the run-level artifact face
+    PLUS the STAGE GROUPING (the additive `stages` carrier).
+
+    The grouping answers "which files did a given stage change" without
+    dumping every touched file at once: one group per emitting
+    ``trace.worker_id`` (the MAIN agent leads, worker groups follow by
+    first-observation seq), each group carrying that worker's OWN
+    derived file face + the stage names that worker STATED.
+
+    The stage names come from ``worker_phase_facts`` — the SAME
+    resolution the chip carrier uses (a name resolving to nothing is NOT
+    a fact, never guessed) — against the run's OWN bound profile's
+    declared nodes. UNBOUND / no resolvable facts -> every group's
+    ``stage_names`` stays empty (the label rides nothing).
+
+    ABSENCE LAW: ``stages`` rides the wire ONLY when a WORKER group
+    carries files (``derive_stage_groups`` returns None otherwise) — a
+    main-agent-only run keeps the flat ``files`` face alone, never an
+    empty carrier.
+    """
+    face = derive_artifacts(store, run_id, None)
+    pid = store.profile_bound_for(run_id)
+    prof = (next((p for p in _declared_profiles() if p.meta.id == pid), None)
+            if pid else None)
+    nodes = (prof.workflow.nodes
+             if (prof is not None and prof.workflow is not None) else ())
+    facts = worker_phase_facts(_run_events(store, run_id), nodes)
+    # worker_id -> the stage names that worker stated, first-stated order
+    # (worker_phase_facts already returns the distinct facts in that
+    # deterministic order).
+    stage_names: dict[str, list[str]] = {}
+    for fact in facts or ():
+        stage_names.setdefault(str(fact["worker_id"]), []).append(
+            fact["phase"])
+    groups = derive_stage_groups(store, run_id, stage_names)
+    if groups is not None:
+        # additive OPTIONAL key — the absence law: present iff a worker
+        # touched files (the RunDetail wire's additionalProperties:false
+        # counterpart rides the artifacts face).
+        face["stages"] = groups
+    return face
 
 
 def run_events_page(store: Store, run_id: str, *, after_seq: int | None = None,

@@ -458,11 +458,14 @@ REDLINE_SENTINELS = {
         # (ArtifactFileList/ArtifactFile/ArtifactHunk/ArtifactHunkRow)
         # + RunDetail's additive OPTIONAL keys (`artifact_count`
         # PRESENT IFF > 0 + the `phase_workers` declaration with its
-        # per-row OPTIONAL `artifact_count`). additionalProperties:
-        # false STAYS; every required list UNTOUCHED. Pure-additive
-        # proof: git diff vs HEAD~ carries ZERO '-' content lines.
+        # per-row OPTIONAL `artifact_count`). RE-PINNED AGAIN for the
+        # artifact STAGE GROUPING: ArtifactFileList gains ONE additive
+        # OPTIONAL key (`stages`) + the ArtifactStageGroup component.
+        # additionalProperties: false STAYS; every required list
+        # UNTOUCHED. Pure-additive proof: git diff vs HEAD~ carries
+        # ZERO '-' content lines.
         # Re-pin hash = sha256sum of the working file at this commit.
-        "9a9ca222cbadca6b09973725f9ab0f6d5b62c89ecbb1330d1aeb7de82632aecf",
+        "57b2a073550413016498fb035d5defbd564762bebdc457aa04b5c7bb3cef1c55",
 }
 
 

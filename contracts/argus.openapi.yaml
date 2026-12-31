@@ -2330,6 +2330,48 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ArtifactFile'
+        stages:
+          type: array
+          description: >-
+            v0.0.20 (additive): the STAGE GROUPING — one group per
+            emitting trace.worker_id (the MAIN agent leads, worker
+            groups follow by first-observation seq), each group
+            carrying that worker's OWN derived file face plus the
+            stage names that worker stated. Answers "which files did a
+            given stage change" without dumping every touched file at
+            once. RIDES the run route ONLY (the worker route's face is
+            one group by construction), and ONLY when a worker group
+            carries files — a main-agent-only run keeps the flat
+            `files` face alone (the absence law: never an empty
+            carrier).
+          items:
+            $ref: '#/components/schemas/ArtifactStageGroup'
+    ArtifactStageGroup:
+      type: object
+      additionalProperties: false
+      description: >-
+        One worker's slice of the run's artifact files — the files that
+        worker touched, labelled with the stages that worker stated.
+      required: [files, stage_names]
+      properties:
+        worker_id:
+          type: ["string", "null"]
+          description: >-
+            The emitting trace.worker_id; null == the MAIN agent — a
+            fact the source stated, never an inference.
+        stage_names:
+          type: array
+          items:
+            type: string
+          description: >-
+            The stage names that worker STATED (the worker_phase_facts
+            resolution — a name resolving to nothing is NOT a fact).
+            EMPTY when no resolvable fact: the label rides nothing,
+            never a guess.
+        files:
+          type: array
+          items:
+            $ref: '#/components/schemas/ArtifactFile'
     ArtifactFile:
       type: object
       additionalProperties: false

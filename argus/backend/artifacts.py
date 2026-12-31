@@ -43,7 +43,7 @@ The net-state matrix on the NET (last) observation:
 import difflib
 import re
 
-__all__ = ["derive_artifacts"]
+__all__ = ["derive_artifacts", "derive_stage_groups"]
 
 # The unified-diff hunk header. difflib emits "@@ -a,b +c,d @@" but
 # OMITS the ",count" when the count is 1 (GNU convention: "@@ -1 +1
@@ -116,6 +116,72 @@ def derive_artifacts(store, run_id: str, worker_id: str | None) -> dict:
         if f is not None:
             files.append(f)
     return {"files": files}
+
+
+def derive_stage_groups(
+    store, run_id: str, stage_names_by_worker: dict[str, list[str]],
+) -> list[dict] | None:
+    """The run's artifact files GROUPED BY THE WORKER THAT TOUCHED THEM —
+    one group per emitting ``trace.worker_id`` (the empty string / None
+    group is the MAIN agent), each labelled with the stage names that
+    worker STATED (``worker_phase_facts`` — the same resolution the chip
+    carrier uses, so a label is never guessed).
+
+    The grouping is the EVIDENCE LAW applied one level up: attribution
+    rides the explicit trace fact, never an inference. A group's ``files``
+    are that group's OWN face (``derive_artifacts`` per worker), so the
+    groups are disjoint + each file keeps its net-state derivation.
+
+    ORDER: the main group first, then the worker groups by their
+    first-observation seq (the same total order the flat face uses).
+
+    ABSENCE LAW: ``None`` when NO worker group carries files — the run
+    face's own ``files`` already carries the main agent's, so a stages
+    carrier only rides when a WORKER touched files (never an empty
+    carrier, never a group of one).
+    """
+    obs_rows = store.artifact_obs_for_run(run_id)
+    if not obs_rows:
+        return None
+    # The attribution join: (seq, worker_id) per distinct event — the
+    # same point-read discipline derive_artifacts uses (bounded by the
+    # run's own observation rows, no whole-run sweep).
+    events: dict[str, tuple[int, str | None]] = {}
+    for row in obs_rows:
+        eid = row["event_id"]
+        if eid in events:
+            continue
+        ev = store.get_canonical(eid)
+        if ev is None:
+            continue
+        events[eid] = (ev["seq"], (ev.get("trace") or {}).get("worker_id"))
+    # Group by worker key ("" == the main agent). Track each group's
+    # first seq (the ordering key) + whether it carries any observation.
+    first_seq: dict[str, int] = {}
+    for row in obs_rows:
+        info = events.get(row["event_id"])
+        if info is None:
+            continue
+        seq, wid = info
+        key = wid or ""
+        if key not in first_seq or seq < first_seq[key]:
+            first_seq[key] = seq
+    if not any(k for k in first_seq):
+        return None  # no worker group at all -> no stages carrier
+    groups: list[dict] = []
+    # main first, then workers by first-observation seq.
+    for key in sorted(first_seq, key=lambda k: (k != "", first_seq[k])):
+        wid = key or None
+        face = derive_artifacts(store, run_id, wid)
+        gfiles = face["files"]
+        if not gfiles:
+            continue  # net-absent group -> never an empty carrier
+        groups.append({
+            "worker_id": wid,
+            "stage_names": list(stage_names_by_worker.get(key, ())),
+            "files": gfiles,
+        })
+    return groups or None
 
 def _derive_file(store, path: str, obs: list) -> dict | None:
     """One path's net-state file face — or None when NET-ABSENT (the

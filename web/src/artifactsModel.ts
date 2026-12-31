@@ -54,10 +54,26 @@ export interface ArtifactFile {
   content?: string;
 }
 
+/** One worker's slice of the run's artifact files (mirrors the wire
+ *  ArtifactStageGroup): the files that worker touched, labelled with
+ *  the stages that worker stated. */
+export interface ArtifactStageGroup {
+  /** The emitting trace.worker_id; null == the MAIN agent. */
+  worker_id: string | null;
+  /** The stage names that worker stated; EMPTY when no resolvable fact. */
+  stage_names: string[];
+  files: ArtifactFile[];
+}
+
 /** The derived face for one run/worker (mirrors the wire
  *  ArtifactFileList): the files, ordered by first-observation seq. */
 export interface ArtifactFace {
   files: ArtifactFile[];
+  /** The STAGE GROUPING — one group per emitting worker, each carrying
+   *  that worker's own files + the stage names it stated. RIDES the run
+   *  route ONLY, and ONLY when a worker touched files (the absence
+   *  law). Absent == the flat `files` face is the whole story. */
+  stages?: ArtifactStageGroup[];
 }
 
 /** The summary-chip counts. ZERO groups are OMITTED (absent keys) — a
@@ -197,7 +213,16 @@ export interface FileTreeFile {
 }
 export type FileTreeNode = FileTreeDir | FileTreeFile;
 
-export function buildFileTree(files: ArtifactFile[]): FileTreeNode[] {
+/** Build the directory tree over `files`. Each file node carries its
+ *  FLAT index so selection + the diff viewer keep addressing
+ *  `files[selected]` unchanged. `indexOffset` lets a caller build a
+ *  tree over a SLICE of a larger flat array (the stage groups: each
+ *  group's tree is built over its own files, but the indices must keep
+ *  addressing the CONCATENATED array) — the node indices become
+ *  `index + indexOffset`. */
+export function buildFileTree(
+  files: ArtifactFile[], indexOffset = 0,
+): FileTreeNode[] {
   const root: FileTreeNode[] = [];
   const dirs = new Map<string, FileTreeDir>();
   const dirFor = (path: string, name: string): FileTreeDir => {
@@ -219,7 +244,10 @@ export function buildFileTree(files: ArtifactFile[]): FileTreeNode[] {
       if (!level.includes(d)) level.push(d);
       level = d.children;
     }
-    level.push({ kind: "file", name, path: file.path, index, file });
+    level.push({
+      kind: "file", name, path: file.path,
+      index: index + indexOffset, file,
+    });
   });
   const sortLevel = (nodes: FileTreeNode[]): void => {
     nodes.sort((a, b) =>

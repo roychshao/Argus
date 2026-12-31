@@ -528,10 +528,38 @@ def test_worker_artifacts_route_and_run_face_split(client_and_store):
     assert rw.status_code == 200, rw.text
     assert len(rw.json()["files"]) == 1
     assert rw.json()["files"][0]["path"] == "src/feature.py"
-    # the run face (main agent) does NOT carry a worker's files
+    # the run face (main agent) does NOT carry a worker's files — the
+    # flat `files` stays honestly empty; the worker's slice rides the
+    # ADDITIVE `stages` carrier instead (one group per emitting worker,
+    # labelled with the stages that worker stated — here w1 stated
+    # nothing, so the label rides nothing: an empty stage_names).
     rr = client.get("/api/v1/runs/run-19/artifacts")
     assert rr.status_code == 200, rr.text
-    assert rr.json() == {"files": []}
+    assert rr.json()["files"] == []
+    stages = rr.json().get("stages")
+    assert stages is not None, "the worker's files must ride `stages`"
+    assert len(stages) == 1
+    assert stages[0]["worker_id"] == "w1"
+    assert stages[0]["stage_names"] == []
+    assert [f["path"] for f in stages[0]["files"]] == ["src/feature.py"]
+
+
+def test_run_face_without_worker_files_carries_no_stages(client_and_store):
+    """The absence law at the wire: a run whose ONLY observations are
+    the main agent's carries NO `stages` key — the flat `files` face is
+    the whole story (never an empty carrier, never a group of one)."""
+    client, store = client_and_store
+    ev = _tool_call_event("run-21")  # no worker_id -> the main agent
+    resp = client.post("/ingest", json={
+        "events": [ev], "origin": "live",
+        "artifact_observations": [
+            _obs_item(ev["event_id"], "docs/plan.md", final="x\n")]})
+    assert resp.status_code == 200, resp.text
+    rr = client.get("/api/v1/runs/run-21/artifacts")
+    assert rr.status_code == 200, rr.text
+    body = rr.json()
+    assert "stages" not in body
+    assert [f["path"] for f in body["files"]] == ["docs/plan.md"]
 
 
 def test_artifacts_routes_unknown_run_404(client_and_store):

@@ -45,8 +45,8 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from .artifacts import derive_artifacts
 from .ingest import MAX_BODY_BYTES, ingest_events
 from .query import (decode_cursor, instance_info,
-                    list_projects, list_runs_page, run_detail,
-                    run_events_page, run_exists, stats_view)
+                    list_projects, list_runs_page, run_artifacts,
+                    run_detail, run_events_page, run_exists, stats_view)
 from .sse import RECONNECT_TOO_OLD, EventBus
 from .storage import Store, json_bytes_default
 
@@ -333,11 +333,15 @@ def create_app(store: Store, bus: EventBus | None = None) -> FastAPI:
         # the MAIN agent's artifact face —
         # the canonical events WITHOUT trace.worker_id (a fact the
         # source stated; a worker's files never surface here). Same
-        # 404 discipline + absence law as the worker route.
+        # 404 discipline + absence law as the worker route. PLUS the
+        # STAGE GROUPING (query.run_artifacts): the additive `stages`
+        # carrier groups the run's files by the worker that touched
+        # them, labelled with the stages that worker STATED — riding
+        # ONLY when a worker touched files (the absence law).
         if not run_exists(store, run_id):
             return JSONResponse(_envelope("run-not-found", run_id),
                                     status_code=404)
-        return derive_artifacts(store, run_id, None)
+        return run_artifacts(store, run_id)
 
     @app.get("/api/v1/stats")
     def get_stats(request: Request):

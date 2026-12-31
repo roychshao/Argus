@@ -30,7 +30,8 @@ import { useDatasourceEntries } from "../endpointSync";
 import {
   binaryNote, buildFileTree, changeLabel, fullNote, groupSummary, statsText,
   toggleState, truncatedNote,
-  type ArtifactFile, type ArtifactFace, type FileTreeNode,
+  type ArtifactFile, type ArtifactFace, type ArtifactStageGroup,
+  type FileTreeNode,
 } from "../artifactsModel";
 import { ErrorPanel, NO_DATASOURCE_TEXT } from "./shared";
 
@@ -88,6 +89,14 @@ export function ArtifactSummary({ files }: { files: ArtifactFile[] }) {
   );
 }
 
+/** A stage group's header label: the stage names that worker stated
+ *  (the evidence — a name resolving to nothing is not a fact), else the
+ *  worker's own id, else the main agent. NEVER a guess. */
+function stageGroupLabel(g: ArtifactStageGroup): string {
+  if (g.stage_names.length > 0) return g.stage_names.join(" · ");
+  return g.worker_id ?? "main agent";
+}
+
 /** The file list: a DIRECTORY TREE — files grouped under
  *  their real folders instead of one flat path list. Directories are
  *  collapsible (default expanded, the VS Code shape); a file row shows the
@@ -96,13 +105,36 @@ export function ArtifactSummary({ files }: { files: ArtifactFile[] }) {
  *  no stats — unknown, never "+0 -0"). The selected file carries the
  *  selected state (the accent rail + aria-current); selection still
  *  addresses the flat `files` array via the node's index. */
-export function ArtifactFileList({ files, selected, onSelect }: {
+export function ArtifactFileList({ files, groups, selected, onSelect }: {
   files: ArtifactFile[];
+  /** The STAGE GROUPING (the run route's additive carrier). When
+   *  present the list renders ONE GROUP PER WORKER — a labelled header
+   *  over that worker's file tree — so "which files did a given stage
+   *  change" is readable without dumping every touched file at once.
+   *  Each group's tree is built over its OWN files with the
+   *  CONCATENATED flat indices, so `selected` keeps addressing
+   *  `files[selected]` unchanged. */
+  groups?: ArtifactStageGroup[];
   selected: number;
   onSelect: (index: number) => void;
 }) {
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
-  const tree = useMemo(() => buildFileTree(files), [files]);
+  // The staged trees: one per group, built with the running offset so
+  // the node indices address the CONCATENATED array (the same array
+  // `selected` indexes). null when the face carries no groups.
+  const trees = useMemo(() => {
+    if (!groups) return null;
+    let offset = 0;
+    return groups.map((g) => {
+      const t = buildFileTree(g.files, offset);
+      offset += g.files.length;
+      return t;
+    });
+  }, [groups]);
+  const tree = useMemo(
+    () => (trees ? ([] as FileTreeNode[]) : buildFileTree(files)),
+    [files, trees],
+  );
 
   const toggleDir = (path: string) =>
     setCollapsed((prev) => {
@@ -157,6 +189,26 @@ export function ArtifactFileList({ files, selected, onSelect }: {
         </button>
       );
     });
+
+  if (trees && groups) {
+    const gs = groups;
+    return (
+      <div className="card ap-filelist" data-testid="ap-filelist-staged">
+        <div className="ap-filelist-head">Files · {files.length}</div>
+        {trees.map((t, gi) => (
+          <Fragment key={gs[gi].worker_id ?? `group-${gi}`}>
+            <div className="ap-stagegroup">
+              <span className="ap-stagegroup-name">
+                {stageGroupLabel(gs[gi])}
+              </span>
+              <span className="ap-stagegroup-n">{gs[gi].files.length}</span>
+            </div>
+            {renderNodes(t, 0)}
+          </Fragment>
+        ))}
+      </div>
+    );
+  }
 
   return (
     <div className="card ap-filelist">
@@ -385,8 +437,14 @@ export default function Artifacts({ datasourceEndpoint, runId, workerId, invalid
     return <div className="p-4 text-ink-soft" data-testid="ap-loading">Loading…</div>;
   }
 
-  const files = face.files;
   const workerFace = workerId !== undefined;
+  // The STAGE GROUPING (the run route's additive carrier): the flat
+  // array `selected` indexes becomes the CONCATENATION of the groups'
+  // files (in group order), so every group's tree keeps addressing the
+  // same array. No groups -> the face's own `files` IS the flat array
+  // (the worker face is one group by construction, so it never groups).
+  const groups = workerFace ? undefined : face.stages;
+  const files = groups ? groups.flatMap((g) => g.files) : face.files;
   const sel = files.length > 0 ? files[Math.min(selected, files.length - 1)] : undefined;
 
   return (
@@ -408,7 +466,8 @@ export default function Artifacts({ datasourceEndpoint, runId, workerId, invalid
         <ArtifactEmpty workerFace={workerFace} />
       ) : (
         <div className="ap-layout" style={{ "--ap-left": `${leftWidth}px` } as CSSProperties}>
-          <ArtifactFileList files={files} selected={selected} onSelect={setSelected} />
+          <ArtifactFileList files={files} groups={groups}
+                             selected={selected} onSelect={setSelected} />
           {sel && (
             <Fragment>
               <div
