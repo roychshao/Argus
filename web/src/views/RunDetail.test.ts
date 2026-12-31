@@ -536,7 +536,10 @@ describe("v0.0.19 Task 7 — the gated artifacts entries (absence law)", () => {
     const html = renderToStaticMarkup(
       createElement(RunArtifactsEntry, { runId: "r1", count: 3 }),
     );
-    expect(html).toContain("Artifacts →");
+    // the count RIDES the label (a bare "Artifacts →" was invisible
+    // enough that the entry went unseen) — the number is evidence.
+    expect(html).toContain("Artifacts");
+    expect(html).toContain("(3)");
     expect(html).toContain("#/run/r1/artifacts");
   });
 

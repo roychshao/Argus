@@ -872,7 +872,7 @@ body {
   /* Section label: 11px caps .8 tracking ink-soft 700 riding a 1px
      hairline that flex-fills the row — consumed by components/Section. */
   .ds-sect {
-    font-size: 13px;
+    font-size: 16px;
     font-weight: 700;
     letter-spacing: var(--tracking-caps);
     text-transform: lowercase;
@@ -1878,7 +1878,9 @@ body {
    Colors ONLY through tokens.css vars (hex-zero guard). */
 
 .wf-graph {
-  width: 100%;
+  /* natural size, never scaled UP (the SVG carries width/height attrs
+     matching its viewBox); shrinks only when the column is narrower. */
+  max-width: 100%;
   height: auto;
   display: block;
   overflow: visible;
@@ -2382,6 +2384,37 @@ body {
   letter-spacing: var(--tracking-caps);
   text-transform: uppercase;
   color: var(--color-ink-soft);
+}
+/* The STAGE GROUP header (the run route's additive `stages` carrier):
+   a labelled band over one worker's file tree, so "which files did a
+   given stage change" reads as a group, not a flat dump. The band is a
+   quieter sibling of .ap-filelist-head — the stage names ride the
+   ink, the count rides a mono chip. */
+.ap-stagegroup {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: var(--border-1) solid var(--color-border);
+  background: var(--color-surface-2, transparent);
+}
+.ap-stagegroup-name {
+  font-size: var(--text-caption);
+  font-weight: 700;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--color-ink);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ap-stagegroup-n {
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  color: var(--color-ink-soft);
+  flex: none;
 }
 .ap-fileitem {
   display: flex;

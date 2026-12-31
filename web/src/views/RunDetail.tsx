@@ -382,7 +382,10 @@ export function RunArtifactsEntry({ runId, count }: {
   if (count === undefined || count <= 0) return null;
   return (
     <a href={`#/run/${encodeURIComponent(runId)}/artifacts`}
-       className="artifacts-btn">Artifacts →</a>
+       className="artifacts-btn"
+       title={`${count} artifact file${count > 1 ? "s" : ""} on this run`}>
+      Artifacts <span className="font-mono">({count})</span> →
+    </a>
   );
 }
 

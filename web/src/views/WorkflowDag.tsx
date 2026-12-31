@@ -234,8 +234,12 @@ export default function WorkflowDag({ plan, onNodeSelect, expandedId, expansionR
         </div>
       )}
 
-      {/* the graph: nodes as boxes, edges as arrows */}
+      {/* the graph: nodes as boxes, edges as arrows. width/height ride
+          the viewBox so the graph renders at its NATURAL size and never
+          scales UP to fill the column (the "DAG too big" complaint);
+          max-width:100% still shrinks it on a narrow container. */}
       <svg className="wf-graph" viewBox={`0 0 ${width} ${height}`}
+           width={width} height={height}
            role="img" aria-label="Workflow dependency graph"
            data-testid="wf-graph-svg">
         <defs>
